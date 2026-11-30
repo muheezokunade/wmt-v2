@@ -1,0 +1,94 @@
+.page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px var(--page-pad) 64px;
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.sub {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.stage {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.stageHeader {
+  min-height: 180px;
+  padding: 16px;
+}
+
+.caption {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.captionTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.captionLine {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+
+.dark {
+  background: #0c0d10;
+}
+
+.light {
+  background: #ffffff;
+}
+
+.teal {
+  background: var(--accent);
+}
+
+.sideMenu {
+  width: 220px;
+  min-height: 180px;
+  background: #ffffff;
+  border-right: 1px solid var(--line);
+  padding: 16px;
+}
+
+.icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 20px;
+}
+
+.icons img {
+  display: block;
+}
+
+.round {
+  border-radius: 22%;
+}
