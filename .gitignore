@@ -1,6 +1,5 @@
 node_modules
 dist
-.vite
 *.local
 .env
 .env.*
@@ -8,3 +7,4 @@ dist
 .wrangler
 .DS_Store
 coverage
+.vite
