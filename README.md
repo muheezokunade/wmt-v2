@@ -37,13 +37,13 @@ npm run dev
 ## How work lands
 
 - One tracker task per branch and pull request. Never push straight to `main`.
-- Every pull request runs CI (`ci.yml`, parked in `ops/workflows/` for now: type check, lint, tests, build, a 200 KB budget on first-route JavaScript) and gets a Cloudflare Pages preview link.
+- Every pull request runs CI (`.github/workflows/ci.yml`: type check, lint, tests, build, a 200 KB budget on first-route JavaScript) and gets a Cloudflare Pages preview link.
 - Test every change at 390, 820 and 1440 px wide before the task is marked Done.
 - Never use real member data or live Paystack keys in staging.
 
 ## Deploys
 
-`deploy.yml` (parked in `ops/workflows/` until the GitHub token has the `workflow` scope; see the README there) deploys `main` to production and every pull request to a preview, then comments the preview link on the pull request. It stays off until these repository secrets exist:
+`.github/workflows/deploy.yml` deploys `main` to production and every pull request to a preview, then comments the preview link on the pull request. It stays off until these repository secrets exist:
 
 1. Create the Cloudflare account (tracker B-13).
 2. In Cloudflare: Workers and Pages, Create, Pages, **Direct Upload**, project name `wmt-v2`. Upload any folder once to create it (or let the first workflow run create it).
