@@ -5,7 +5,7 @@ import blackUrl from '../assets/brand/wmt-black.svg';
 import markUrl from '../assets/brand/wmt-mark-coloured.svg';
 
 /**
- * The official WMT logo (DS-02). Files come unchanged from the WMT Design Asset folder;
+ * The official WMT logo (DS-02). Files come unchanged from WMT Rebuild > Logo (official WMT files);
  * see scripts/build-brand.mjs. Never redraw, stretch or recolour: only `height` is set,
  * and the width follows the file's own aspect ratio.
  *
@@ -14,7 +14,7 @@ import markUrl from '../assets/brand/wmt-mark-coloured.svg';
  * - `coloured-on-light`: on white. Admin console, top of the side menu; documents.
  * - `white`: one colour, on teal or any busy colour.
  * - `black`: one colour, print and stamps.
- * - `mark`: the mark alone, for app icons, splash and small brand moments.
+ * - `mark`: the official coloured "Logo solo" mark, for icons and small brand moments.
  * Not on the five tab headers: they show the page name.
  */
 export type LogoVariant = 'coloured' | 'coloured-on-light' | 'white' | 'black' | 'mark';
@@ -24,7 +24,7 @@ const FILES: Record<LogoVariant, { src: string; width: number; height: number }>
   'coloured-on-light': { src: colouredOnLightUrl, width: 372, height: 275 },
   white: { src: whiteUrl, width: 372, height: 275 },
   black: { src: blackUrl, width: 372, height: 275 },
-  mark: { src: markUrl, width: 192, height: 116 },
+  mark: { src: markUrl, width: 187, height: 110 },
 };
 
 type LogoProps = {

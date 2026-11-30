@@ -12,8 +12,8 @@ describe('Logo', () => {
   });
 
   it('keeps the mark aspect ratio', () => {
-    render(<Logo variant="mark" height={58} alt="WMT mark" />);
-    expect(screen.getByRole('img', { name: 'WMT mark' }).getAttribute('width')).toBe('96');
+    render(<Logo variant="mark" height={55} alt="WMT mark" />);
+    expect(screen.getByRole('img', { name: 'WMT mark' }).getAttribute('width')).toBe('94');
   });
 });
 
@@ -26,15 +26,18 @@ describe('brand files', () => {
     expect(asset('wmt-white.svg')).toBe(official('WMT WHITE.svg'));
     expect(asset('wmt-black.svg')).toBe(official('WMT BLACK.svg'));
     expect(readFileSync('public/brand/wmt-coloured.svg', 'utf8')).toBe(official('WMT COLOURED.svg'));
+    expect(asset('wmt-mark-coloured.svg')).toBe(official('coloured Logo solo.svg'));
+    expect(asset('wmt-mark-white.svg')).toBe(official('white Logo solo.svg'));
+    expect(asset('wmt-mark-black.svg')).toBe(official('black Logo solo.svg'));
   });
 
   it('builds derived files only from official path data', () => {
     const officialPaths = new Set(
-      ['WMT COLOURED.svg', 'WMT WHITE.svg', 'WMT BLACK.svg'].flatMap((f) =>
+      ['WMT COLOURED.svg', 'WMT WHITE.svg', 'WMT BLACK.svg', 'coloured Logo solo.svg'].flatMap((f) =>
         [...official(f).matchAll(/<path\b[\s\S]*?\/>/g)].map((m) => m[0]),
       ),
     );
-    for (const name of ['wmt-coloured-on-light.svg', 'wmt-mark-coloured.svg', 'wmt-mark-white.svg']) {
+    for (const name of ['wmt-coloured-on-light.svg']) {
       const paths = [...asset(name).matchAll(/<path\b[\s\S]*?\/>/g)].map((m) => m[0]);
       expect(paths.length).toBeGreaterThan(0);
       for (const p of paths) expect(officialPaths.has(p)).toBe(true);
