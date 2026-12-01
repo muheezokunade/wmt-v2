@@ -4,6 +4,9 @@ name: Deploy to Cloudflare Pages
 # Needs (see the accounts handover doc, "Already added (30 Nov)"):
 #   secrets.CLOUDFLARE_API_TOKEN  - Pages Edit + Workers Scripts Edit, this account only
 #   vars.CLOUDFLARE_ACCOUNT_ID    - a repository variable, not a secret
+#   secrets.SUPABASE_ACCESS_TOKEN - reads the project's public (anon) key at build time
+#   vars.SUPABASE_PROJECT_REF     - per environment: pull requests build against staging,
+#                                   main against production (F-06)
 # Until both are set, this workflow skips the deploy and says so.
 # The first run creates the Pages project if it does not exist yet.
 
@@ -25,6 +28,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
     # Write access is asked for per job; the repo default stays read-only.
     permissions:
       contents: read
@@ -44,6 +48,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: supabase/setup-cli@v1
+        if: env.HAS_CF == 'true'
+        with:
+          version: 2.122.1
+      # Only the public URL and the anon/publishable key go into the app; RLS protects the data.
+      # jq keeps that one key; nothing else from the key list is printed or stored.
+      - name: Supabase settings for this build
+        if: env.HAS_CF == 'true'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+            | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$key" ]; then
+            echo "::error::No anon or publishable key found for project $PROJECT_REF"
+            exit 1
+          fi
+          echo "VITE_SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
+          echo "VITE_SUPABASE_ANON_KEY=${key}" >> "$GITHUB_ENV"
+          echo "Building against Supabase project ${PROJECT_REF}"
       - if: env.HAS_CF == 'true'
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist

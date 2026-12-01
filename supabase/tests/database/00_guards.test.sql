@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(4);
+select plan(5);
 
 select is_empty(
   $$ select c.relname::text
@@ -40,6 +40,16 @@ select is_empty(
       where grantee = 'anon'
         and table_schema = 'public' $$,
   'anon has no privileges on any table in public'
+);
+
+select is_empty(
+  $$ select n.nspname::text || '.' || p.proname::text
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname in ('public', 'private')
+        and p.prosecdef
+        and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%') $$,
+  'every security definer function in public and private pins its search_path'
 );
 
 select * from finish();

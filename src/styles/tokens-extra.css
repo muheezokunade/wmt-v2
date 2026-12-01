@@ -9,4 +9,11 @@
   --avatar: 36px;                          /* tab header initials avatar */
   --goal-ring: 52px;                       /* goal ring diameter */
   --toggle-knob: 0 1px 2px rgba(0, 0, 0, 0.2);
+  /* Photo screens: sign in, sign-in code, join (canvas SignIn, SignInCode) */
+  --photo-bg: #141118;
+  --photo-shade: linear-gradient(180deg, rgba(20, 17, 24, 0.55) 0%, rgba(20, 17, 24, 0.15) 45%, rgba(20, 17, 24, 0.75) 100%);
+  --glass: rgba(255, 255, 255, 0.12);
+  --glass-strong: rgba(255, 255, 255, 0.16);
+  --glass-border: rgba(255, 255, 255, 0.28);
+  --on-photo-muted: rgba(255, 255, 255, 0.85);
 }

@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - name: Sign-in stays in src/lib/auth (F-11)
+        run: npm run check:auth
       - run: npm test
       - run: npm run build
       - name: First route JavaScript budget (200 KB compressed, 01 Engineering Design 12)

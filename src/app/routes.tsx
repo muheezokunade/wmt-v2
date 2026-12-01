@@ -1,6 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
-import { AppShell } from './AppShell';
+import { AppGate } from './AppGate';
 import * as Today from '../routes/tabs/Today';
 
 // Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
@@ -8,7 +8,8 @@ import * as Today from '../routes/tabs/Today';
 export const routes: RouteObject[] = [
   { path: '/', element: <Navigate to="/today" replace />, errorElement: <NotFound /> },
   {
-    element: <AppShell />,
+    // Signed-in members of a Space only (F-06); everyone else goes to sign in.
+    element: <AppGate />,
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
@@ -21,6 +22,11 @@ export const routes: RouteObject[] = [
       { path: '/you', lazy: () => import('../routes/tabs/You') },
     ],
   },
+  // Sign in (07 C20) and joining a Space by invite link (F-06).
+  { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
+  { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
+  { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
+  { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
   { path: '/terms', lazy: () => import('../routes/public/Terms') },

@@ -1,0 +1,225 @@
+/* Photo screens from the canvas (SignIn, SignInCode): 06-sign-in-join photo, shade, white text. */
+.screen {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--photo-bg);
+  color: #ffffff;
+}
+.photo {
+  position: absolute;
+  inset: 0;
+  background: var(--photo-bg) center 75% / cover no-repeat;
+  background-image: image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x);
+  animation: settle 9s ease-out both;
+}
+@keyframes settle {
+  from { transform: scale(1.06); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo { animation: none; }
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: var(--photo-shade);
+}
+.column {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 18px var(--page-x) 28px;
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: 34px;
+}
+.title {
+  margin: 0;
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 600;
+}
+.titleSmall {
+  font-size: 30px;
+  line-height: 36px;
+}
+.lead {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--on-photo-muted);
+}
+.spacer {
+  flex: 1;
+  min-height: 24px;
+}
+.footer {
+  text-align: center;
+  font-size: var(--fs-meta);
+  line-height: 20px;
+  color: var(--on-photo-muted);
+}
+.footer a,
+.footer button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.footer button:disabled {
+  color: var(--on-photo-muted);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: default;
+}
+
+/* Fields and buttons on the photo */
+.field {
+  display: block;
+  margin-top: 14px;
+}
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--on-photo-muted);
+}
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-button);
+  background: var(--glass);
+  color: #ffffff;
+  font: inherit;
+  font-size: 16px;
+  backdrop-filter: blur(10px);
+}
+.input:focus-visible,
+.button:focus-visible,
+.footer a:focus-visible,
+.footer button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: var(--radius-button);
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.glassButton {
+  background: var(--glass-strong);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.error {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-button);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--danger);
+  font-size: var(--fs-meta);
+  line-height: 20px;
+  font-weight: 600;
+}
+
+/* Six code boxes over one real input, so paste and SMS/email autofill work */
+.code {
+  position: relative;
+  margin-top: 24px;
+}
+.codeInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  border: none;
+  font-size: 16px;
+  color: transparent;
+  caret-color: transparent;
+}
+.boxes {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.box {
+  width: 46px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-button);
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.boxActive {
+  border-color: #ffffff;
+}
+.codeInput:focus-visible + .boxes .boxActive {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* The Toggle component on a photo: white text, no hairline */
+.remember {
+  margin-top: 18px;
+}
+.remember > div {
+  padding: 0;
+  border-bottom: none;
+}
+.remember span {
+  color: #ffffff;
+  font-weight: 500;
+  font-size: 15px;
+}

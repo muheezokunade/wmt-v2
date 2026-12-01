@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
-import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { renderApp } from '../test/renderApp';
 import { isIosBrowser } from './installPrompt';
-import { routes } from './routes';
 
-const open = (path: string) => render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+// Signed in as a member of one Space (F-06 puts the tabs behind sign-in).
+const open = (path: string) => renderApp(path);
 
 describe('app shell', () => {
   it('sends / to Today and shows the five tabs', async () => {

@@ -1,0 +1,162 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as auth from '../../lib/auth';
+import * as spaces from '../../lib/spaces';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+import { peekNext, safePath } from '../../app/next';
+import { authStorage, dropExpiredRememberedSession, isRemembered, setRemember } from '../../lib/auth/storage';
+
+vi.mock('../../lib/auth', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/auth')>();
+  return { ...real, sendCode: vi.fn(), verifyCode: vi.fn(), signInWithGoogle: vi.fn(), signOut: vi.fn() };
+});
+vi.mock('../../lib/spaces', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/spaces')>();
+  return { ...real, joinSpace: vi.fn() };
+});
+
+const signedOut: auth.AuthState = { status: 'signed-out', user: null };
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  vi.mocked(auth.sendCode).mockResolvedValue();
+  vi.mocked(auth.verifyCode).mockResolvedValue();
+});
+afterEach(() => vi.clearAllMocks());
+
+describe('sign in (07 C20)', () => {
+  it('sends a signed-out visitor from a tab to sign in, and remembers where they were going', async () => {
+    renderApp('/goals/year', { auth: signedOut });
+    expect(await screen.findByRole('heading', { level: 1, name: 'As salaamu alaykum' })).toBeTruthy();
+    expect(peekNext()).toBe('/goals/year');
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+  });
+
+  it('emails a code, then signs in with the 6 digits and keeps the phone remembered by default', async () => {
+    const user = userEvent.setup();
+    renderApp('/signin', { auth: signedOut });
+    await user.type(await screen.findByLabelText('Email'), ' Amina@Example.test ');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    expect(auth.sendCode).toHaveBeenCalledWith('amina@example.test');
+
+    expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy();
+    expect(screen.getByText(/a•••••@example\.test/)).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Remember this phone for 60 days' }).getAttribute('aria-checked')).toBe('true');
+    await user.type(screen.getByLabelText('6-digit code'), '123456');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '123456', true));
+  });
+
+  it('can sign in without remembering the phone', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.click(await screen.findByRole('switch', { name: 'Remember this phone for 60 days' }));
+    await user.type(screen.getByLabelText('6-digit code'), '654321');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '654321', false));
+  });
+
+  it('says so when the code is wrong', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.verifyCode).mockRejectedValue(new auth.SignInError('bad-code', 'Token has expired or is invalid'));
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.type(await screen.findByLabelText('6-digit code'), '000000');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/wrong or has expired/);
+  });
+
+  it('waits a minute before sending the code again', async () => {
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    window.sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
+    renderApp('/signin/code', { auth: signedOut });
+    const resend = await screen.findByRole('button', { name: 'Send it again' });
+    expect(resend.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/in 1:00|in 0:5\d/)).toBeTruthy();
+  });
+
+  it('opens the code screen only after an email was entered', async () => {
+    renderApp('/signin/code', { auth: signedOut });
+    expect(await screen.findByRole('heading', { name: 'As salaamu alaykum' })).toBeTruthy();
+  });
+});
+
+describe('the app gate (F-06)', () => {
+  it('shows Today to a signed-in member of a Space', async () => {
+    renderApp('/today');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+  });
+
+  it('asks someone signed in without a Space for an invite link', async () => {
+    renderApp('/today', { spaces: [] });
+    expect(await screen.findByRole('heading', { name: "You're signed in" })).toBeTruthy();
+    expect(screen.getByText(`Signed in as ${TEST_USER.email}`)).toBeTruthy();
+  });
+
+  it('lets a member sign out from You', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.signOut).mockResolvedValue();
+    renderApp('/you');
+    await user.click(await screen.findByRole('button', { name: /Sign out/ }));
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+});
+
+describe('join by invite link (F-06)', () => {
+  it('sends a signed-out visitor to sign in and comes back to the invite', async () => {
+    renderApp('/invite/abc123', { auth: signedOut });
+    expect(await screen.findByRole('heading', { name: 'As salaamu alaykum' })).toBeTruthy();
+    expect(peekNext()).toBe('/invite/abc123');
+  });
+
+  it('joins the Space and lands on Today', async () => {
+    vi.mocked(spaces.joinSpace).mockResolvedValue(TEST_SPACE.id);
+    const { router } = renderApp('/invite/abc123', { spaces: [TEST_SPACE] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    expect(spaces.joinSpace).toHaveBeenCalledTimes(1);
+    expect(spaces.joinSpace).toHaveBeenCalledWith('abc123');
+    expect(router.state.location.pathname).toBe('/today');
+    expect(window.localStorage.getItem('wmt.space')).toBe(TEST_SPACE.id);
+  });
+
+  it('explains an expired invite', async () => {
+    vi.mocked(spaces.joinSpace).mockRejectedValue(new spaces.JoinError('invite_expired'));
+    renderApp('/invite/old', { spaces: [] });
+    expect(await screen.findByRole('heading', { name: "This invite link didn't work" })).toBeTruthy();
+    expect(screen.getByText(/This invite has expired/)).toBeTruthy();
+  });
+});
+
+describe('where to go after sign-in', () => {
+  it('only accepts paths on this site', () => {
+    expect(safePath('/invite/abc')).toBe('/invite/abc');
+    expect(safePath('//evil.example')).toBeNull();
+    expect(safePath('https://evil.example')).toBeNull();
+    expect(safePath('/signin')).toBeNull();
+  });
+});
+
+describe('remember this phone for 60 days', () => {
+  it('keeps the session in localStorage when remembered and sessionStorage when not', () => {
+    setRemember(true);
+    authStorage.setItem('wmt-auth', 'session-a');
+    expect(window.localStorage.getItem('wmt-auth')).toBe('session-a');
+    expect(window.sessionStorage.getItem('wmt-auth')).toBeNull();
+
+    setRemember(false);
+    authStorage.setItem('wmt-auth', 'session-b');
+    expect(window.sessionStorage.getItem('wmt-auth')).toBe('session-b');
+    expect(window.localStorage.getItem('wmt-auth')).toBeNull();
+    expect(authStorage.getItem('wmt-auth')).toBe('session-b');
+  });
+
+  it('drops a remembered session after 60 days', () => {
+    const start = Date.UTC(2027, 0, 1);
+    setRemember(true, start);
+    act(() => authStorage.setItem('wmt-auth', 'session'));
+    expect(isRemembered(start + 59 * 86_400_000)).toBe(true);
+    dropExpiredRememberedSession('wmt-auth', start + 61 * 86_400_000);
+    expect(window.localStorage.getItem('wmt-auth')).toBeNull();
+    expect(window.localStorage.getItem('wmt.remember_until')).toBeNull();
+  });
+});
