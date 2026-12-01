@@ -45,8 +45,10 @@ select throws_ok($$ select private.delete_account('00000000-0000-0000-0000-00000
   'members can''t run the deletion itself');
 reset role;
 
-select results_eq($$ select user_id from private.accounts_due_for_deletion() $$,
-  $$ values ('00000000-0000-0000-0000-00000000aa11'::uuid) $$, 'the job sees the account waiting');
+-- Only this test's own accounts (aa11, aa12): a restored copy of staging (F-09) may hold others.
+select results_eq($$ select user_id from private.accounts_due_for_deletion(500)
+                     where user_id in ('00000000-0000-0000-0000-00000000aa11', '00000000-0000-0000-0000-00000000aa12') $$,
+  $$ values ('00000000-0000-0000-0000-00000000aa11'::uuid) $$, 'the job sees the account waiting, and not the one that didn''t ask');
 select throws_ok($$ select private.delete_account('00000000-0000-0000-0000-00000000aa11') $$, 'P0001', 'files_still_in_r2',
   'the account isn''t deleted while its files are still in R2');
 select private.forget_file(id) from private.account_files('00000000-0000-0000-0000-00000000aa11');
