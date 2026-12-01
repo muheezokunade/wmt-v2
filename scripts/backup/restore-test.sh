@@ -23,6 +23,15 @@ supabase db start
 # supabase_admin is the local superuser: the roles dump sets role parameters (for example
 # log_min_messages) and the data load needs session_replication_role, which postgres may not set.
 DB_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+# Like the projects, the scratch database must not hand new tables to anon automatically (the
+# dashboard's "automatic API access" is off on staging and production). Otherwise the restore
+# would add grants the backed-up project never had, and the guard tests would rightly fail.
+for owner in postgres supabase_admin; do
+  for kind in tables sequences functions; do
+    psql "$DB_URL" -q -c "alter default privileges for role $owner in schema public revoke all on $kind from anon, authenticated, service_role"
+  done
+done
+
 psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/roles.sql" \
   --file "$dump/schema.sql" \

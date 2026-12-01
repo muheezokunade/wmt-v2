@@ -47,7 +47,8 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
    age -d -i wmt-backups.key 2026-12-01T0230Z.tar.gz.age | tar -xzf -
    ```
 3. **Check the manifest:** `manifest.txt` shows the time and the migrations.
-4. **Restore into a fresh Supabase project:** get its connection string from the dashboard (Connect → Session pooler), then run:
+4. **Turn off automatic API access first.** In the new project, switch off "automatic API access" (Data API settings), as on staging and production. Otherwise new tables are handed to `anon`, and the restored database would grant more than the original did.
+5. **Restore into a fresh Supabase project:** get its connection string from the dashboard (Connect → Session pooler), then run:
    ```bash
    psql "$NEW_DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
      --file roles.sql --file schema.sql \
