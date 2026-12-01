@@ -1,0 +1,25 @@
+import { Navigate, type RouteObject } from 'react-router-dom';
+import { NotFound } from '../routes/NotFound';
+import { AppShell } from './AppShell';
+
+// Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
+export const routes: RouteObject[] = [
+  { path: '/', element: <Navigate to="/today" replace />, errorElement: <NotFound /> },
+  {
+    element: <AppShell />,
+    errorElement: <NotFound />,
+    children: [
+      { path: '/today', lazy: () => import('../routes/tabs/Today') },
+      { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
+      { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
+      { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
+      { path: '/community', lazy: () => import('../routes/tabs/Community') },
+      { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
+      { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
+      { path: '/you', lazy: () => import('../routes/tabs/You') },
+    ],
+  },
+  { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
+  { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
+  { path: '*', element: <NotFound /> },
+];

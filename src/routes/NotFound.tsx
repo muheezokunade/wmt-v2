@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import styles from './Hello.module.css';
+import styles from './NotFound.module.css';
 
 // Placeholder until F-13 builds the real 404 page.
 export function NotFound() {
