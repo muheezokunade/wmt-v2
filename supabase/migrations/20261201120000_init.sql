@@ -1,0 +1,12 @@
+-- WMT v2: first migration (tracker F-02).
+--
+-- Intentionally empty: it proves CI can apply migrations to staging.
+-- The Spaces core (spaces, memberships, profiles, RLS helpers) arrives in F-05.
+--
+-- Conventions for every migration in this folder (01 Engineering Design 5.5 and 13):
+--   * Applied only by CI (.github/workflows/migrations.yml), never by hand in production.
+--   * Every table holding Space data has space_id uuid not null and RLS enabled.
+--   * Both projects have automatic API access for new tables turned off, so each
+--     migration grants the access it needs explicitly.
+--   * Plain Postgres only, so the database can move to another Postgres host.
+select 1;

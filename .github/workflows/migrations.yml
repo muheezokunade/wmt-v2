@@ -1,0 +1,102 @@
+name: Database migrations
+
+# 01 Engineering Design 13: migrations live in supabase/migrations and are applied
+# by CI, never by hand in production.
+#
+#   Pull request  -> apply every migration to a fresh local Postgres, then a dry run
+#                    against staging (shows what would be applied; changes nothing).
+#   Push to main  -> apply to staging.
+#   Run workflow  -> apply to staging or production (production only from main).
+#
+# Needs (accounts handover doc, "Already added (30 Nov)"):
+#   secrets.SUPABASE_ACCESS_TOKEN               repository secret
+#   SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD  per environment: staging, production
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - ".github/workflows/migrations.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/migrations.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Database to apply migrations to"
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  local:
+    name: Apply all migrations to a fresh database
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Show applied migrations
+        run: supabase migration list --local
+
+  staging-dry-run:
+    name: Dry run against staging
+    if: github.event_name == 'pull_request'
+    needs: local
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: db-staging
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Link the staging project
+        run: supabase link --project-ref "$PROJECT_REF"
+      - name: Migrations that would be applied
+        run: supabase db push --linked --dry-run
+
+  apply:
+    name: Apply migrations
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.target == 'staging' || github.ref == 'refs/heads/main'))
+    needs: local
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    concurrency:
+      group: db-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Link the project
+        run: supabase link --project-ref "$PROJECT_REF"
+      - name: Apply pending migrations
+        run: supabase db push --linked
+      - name: Migrations now on the database
+        run: supabase migration list --linked

@@ -1,0 +1,1 @@
+-- Local development seed only (supabase db reset). Never real member data.
