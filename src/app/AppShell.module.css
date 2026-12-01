@@ -1,0 +1,27 @@
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: 600px;
+  margin: 0 auto;
+  background: var(--surface);
+}
+@media (min-width: 640px) {
+  .shell {
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+  }
+}
+.main {
+  flex: 1;
+  padding-bottom: 24px;
+}
+.nav {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+}
+.loading {
+  min-height: 50vh;
+}

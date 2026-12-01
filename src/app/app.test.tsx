@@ -1,0 +1,40 @@
+import { render, screen } from '@testing-library/react';
+import { RouterProvider, createMemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { isIosBrowser } from './installPrompt';
+import { routes } from './routes';
+
+const open = (path: string) => render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
+
+describe('app shell', () => {
+  it('sends / to Today and shows the five tabs', async () => {
+    open('/');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Today', 'Goals', 'Community', 'Grow', 'You']);
+    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('opens Grow on Qur\'an and keeps Grow as the current tab', async () => {
+    open('/grow');
+    expect(await screen.findByRole('tab', { name: "Qur'an", selected: true })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Grow' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('shows the Goals year view from its own route', async () => {
+    open('/goals/year');
+    expect(await screen.findByRole('tab', { name: 'Year', selected: true })).toBeTruthy();
+  });
+
+  it('shows Page not found for an unknown path', async () => {
+    open('/nowhere');
+    expect(await screen.findByText('Page not found')).toBeTruthy();
+  });
+});
+
+describe('install prompt', () => {
+  it('recognises iPhone Safari and not Android Chrome', () => {
+    expect(isIosBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1')).toBe(true);
+    expect(isIosBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')).toBe(false);
+  });
+});

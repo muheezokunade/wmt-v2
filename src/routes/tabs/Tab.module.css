@@ -1,0 +1,9 @@
+.body {
+  padding: 0 var(--page-x);
+}
+.empty {
+  margin: 24px 0 0;
+  font-size: var(--fs-body);
+  line-height: 22px;
+  color: var(--ink-muted);
+}

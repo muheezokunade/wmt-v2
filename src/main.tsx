@@ -1,7 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startInstallListener } from './app/installPrompt';
 import './styles/base.css';
+
+// Listen before React renders: Chrome fires its install prompt only once.
+startInstallListener();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
