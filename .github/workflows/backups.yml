@@ -63,7 +63,7 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - run: supabase link --project-ref "$PROJECT_REF"
       - name: Database address (session pooler)
-        run: echo "DB_URL=$(bash scripts/backup/db-url.sh)" >> "$GITHUB_ENV"
+        run: bash scripts/backup/db-url.sh
       - name: Dump staging
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
       - name: Restore into a scratch database and run the tests
@@ -123,7 +123,7 @@ jobs:
         run: supabase link --project-ref "$PROJECT_REF"
       - name: Database address (session pooler)
         if: env.RUN == 'true'
-        run: echo "DB_URL=$(bash scripts/backup/db-url.sh)" >> "$GITHUB_ENV"
+        run: bash scripts/backup/db-url.sh
       - name: Dump
         if: env.RUN == 'true'
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"

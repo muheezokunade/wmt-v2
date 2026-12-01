@@ -16,7 +16,7 @@ supabase db dump --linked --data-only --use-copy --schema public,private -f "$ou
 
 # Triggers we put on Supabase Auth's tables (the profile made at sign-up, F-05). The schema
 # dump leaves the auth schema out, so without this a restored project would stop making
-# profiles. Needs DB_URL (scripts/backup/db-url.sh).
+# profiles. Needs DB_URL (scripts/backup/db-url.sh sets it in GitHub Actions).
 psql "${DB_URL:?DB_URL is needed to save our triggers on auth tables}" -At -v ON_ERROR_STOP=1 -c "
   select pg_get_triggerdef(t.oid) || ';'
     from pg_trigger t
