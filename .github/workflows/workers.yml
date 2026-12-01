@@ -122,7 +122,8 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
             --var "SUPABASE_URL:${SUPABASE_URL}" \
             --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
-            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
+            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
+            --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}"
       - name: R2 keys as Worker secrets
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
