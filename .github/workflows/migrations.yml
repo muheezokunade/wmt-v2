@@ -49,6 +49,10 @@ jobs:
         run: supabase db start
       - name: Show applied migrations
         run: supabase migration list --local
+      # pgTAP (01 Engineering Design 5.5, 13): fails the build if any table in
+      # public has RLS off, or if one Space can read or write another's rows.
+      - name: Database tests (supabase/tests/database)
+        run: supabase test db
 
   staging-dry-run:
     name: Dry run against staging

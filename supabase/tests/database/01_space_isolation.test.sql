@@ -1,0 +1,271 @@
+-- F-05 done when: a member of Space A cannot read or write anything in Space B
+-- (01 Engineering Design 5.5).
+--
+-- Space A: a1 owner, a2 member, a3 admin.  Space B: b1 owner, b2 member.
+-- x is signed in but belongs to no Space.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = extensions, public;
+
+select plan(41);
+
+-- Fixtures (as postgres) -------------------------------------------------------
+
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000000a1', 'a1@example.test'),
+  ('00000000-0000-0000-0000-0000000000a2', 'a2@example.test'),
+  ('00000000-0000-0000-0000-0000000000a3', 'a3@example.test'),
+  ('00000000-0000-0000-0000-0000000000b1', 'b1@example.test'),
+  ('00000000-0000-0000-0000-0000000000b2', 'b2@example.test'),
+  ('00000000-0000-0000-0000-0000000000ff', 'x@example.test');
+
+insert into public.spaces (id, slug, name) values
+  ('0000000a-0000-0000-0000-000000000000', 'space-a', 'Space A'),
+  ('0000000b-0000-0000-0000-000000000000', 'space-b', 'Space B');
+
+insert into public.space_settings (space_id) values
+  ('0000000a-0000-0000-0000-000000000000'),
+  ('0000000b-0000-0000-0000-000000000000');
+
+insert into public.memberships (space_id, user_id, role) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'owner'),
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a2', 'member'),
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a3', 'admin'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'owner'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b2', 'member');
+
+insert into public.invites (space_id, created_by) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
+
+insert into public.audit_log (space_id, action) values
+  ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
+  ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
+
+-- Test helpers -------------------------------------------------------------------
+
+create schema tests;
+grant usage on schema tests to authenticated, anon;
+
+create function tests.act_as(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+
+create function tests.act_as_anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  execute 'set local role anon';
+end $$;
+
+-- Rows the current user can see in p_space, for every table in public that has
+-- a space_id column and that the current role may select from. Runs as the
+-- caller, so RLS applies. New Space tables are covered without editing this test.
+create function tests.rows_in_space(p_space uuid)
+returns table (tbl text, n bigint)
+language plpgsql as $$
+declare r record;
+begin
+  for r in
+    select c.relname
+      from pg_catalog.pg_class c
+      join pg_catalog.pg_namespace ns on ns.oid = c.relnamespace
+      join pg_catalog.pg_attribute a on a.attrelid = c.oid and a.attname = 'space_id' and not a.attisdropped
+     where ns.nspname = 'public' and c.relkind in ('r', 'p')
+       and has_table_privilege(c.oid, 'select')
+     order by c.relname
+  loop
+    tbl := r.relname;
+    execute format('select count(*) from public.%I where space_id = $1', r.relname) into n using p_space;
+    return next;
+  end loop;
+end $$;
+
+grant execute on all functions in schema tests to authenticated, anon;
+
+-- a1, owner of Space A ---------------------------------------------------------------
+select tests.act_as('00000000-0000-0000-0000-0000000000a1');
+
+select is_empty(
+  $$ select tbl from tests.rows_in_space('0000000a-0000-0000-0000-000000000000') where n = 0 $$,
+  'A owner sees their own rows in every Space table (the fixtures are real)');
+select is_empty(
+  $$ select tbl from tests.rows_in_space('0000000b-0000-0000-0000-000000000000') where n > 0 $$,
+  'A owner sees no Space B rows in any Space table');
+select results_eq(
+  $$ select id from public.spaces $$,
+  $$ values ('0000000a-0000-0000-0000-000000000000'::uuid) $$,
+  'A owner sees only Space A in spaces');
+select is_empty(
+  $$ select id from public.profiles
+      where id in ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b2') $$,
+  'A owner cannot read the profiles of Space B members');
+select ok(
+  exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-0000000000a2'),
+  'A owner can read the profile of a Space A member');
+select is(private.is_member('0000000b-0000-0000-0000-000000000000'), false,
+  'is_member(B) is false for A owner');
+select is(private.has_role('0000000b-0000-0000-0000-000000000000',
+            '{owner,admin,mentor,moderator,member}'), false,
+  'has_role(B, any role) is false for A owner');
+
+-- Writes into Space B: filtered out by RLS (updates) or refused (the rest).
+select is_empty(
+  $$ update public.space_settings set lock_time = '20:00'
+      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
+  'A owner cannot change Space B settings');
+select is_empty(
+  $$ update public.memberships set role = 'admin'
+      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
+  'A owner cannot change Space B memberships');
+select is_empty(
+  $$ update public.invites set revoked_at = now()
+      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
+  'A owner cannot revoke Space B invites');
+select is_empty(
+  $$ update public.profiles set first_name = 'Hacked'
+      where id = '00000000-0000-0000-0000-0000000000b2' returning 1 $$,
+  'A owner cannot edit a Space B member''s profile');
+select throws_ok(
+  $$ insert into public.invites (space_id, role)
+     values ('0000000b-0000-0000-0000-000000000000', 'admin') $$,
+  '42501', null, 'A owner cannot create an invite to Space B');
+select throws_ok(
+  $$ insert into public.memberships (space_id, user_id)
+     values ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1') $$,
+  '42501', null, 'A owner cannot add themselves to Space B');
+select throws_ok(
+  $$ delete from public.memberships where space_id = '0000000b-0000-0000-0000-000000000000' $$,
+  '42501', null, 'A owner cannot delete Space B memberships');
+select throws_ok(
+  $$ delete from public.spaces where id = '0000000b-0000-0000-0000-000000000000' $$,
+  '42501', null, 'A owner cannot delete Space B');
+select throws_ok(
+  $$ update public.spaces set name = 'Taken' where id = '0000000b-0000-0000-0000-000000000000' $$,
+  '42501', null, 'A owner cannot rename Space B');
+select throws_ok(
+  $$ insert into public.audit_log (space_id, action)
+     values ('0000000b-0000-0000-0000-000000000000', 'forged') $$,
+  '42501', null, 'A owner cannot write to the audit log');
+
+-- What A owner may do in their own Space (the policies are not just "deny all").
+select results_eq(
+  $$ update public.space_settings set lock_time = '22:00'
+      where space_id = '0000000a-0000-0000-0000-000000000000' returning lock_time $$,
+  $$ values ('22:00'::time) $$,
+  'A owner can change Space A settings');
+select ok(
+  exists (select 1 from public.audit_log
+           where space_id = '0000000a-0000-0000-0000-000000000000'
+             and action = 'space_settings.update'
+             and actor_id = '00000000-0000-0000-0000-0000000000a1'
+             and details -> 'changed' -> 'lock_time' ->> 'to' = '22:00:00'),
+  'the settings change is in the audit log with who made it');
+select lives_ok(
+  $$ insert into public.invites (space_id) values ('0000000a-0000-0000-0000-000000000000') $$,
+  'A owner can create a Space A invite');
+
+-- b1, owner of Space B: the same isolation the other way round -----------------------
+reset role;
+select tests.act_as('00000000-0000-0000-0000-0000000000b1');
+
+select is_empty(
+  $$ select tbl from tests.rows_in_space('0000000a-0000-0000-0000-000000000000') where n > 0 $$,
+  'B owner sees no Space A rows in any Space table');
+select results_eq(
+  $$ select id from public.spaces $$,
+  $$ values ('0000000b-0000-0000-0000-000000000000'::uuid) $$,
+  'B owner sees only Space B in spaces');
+
+-- Space B is untouched (checked as postgres, without RLS) ----------------------------
+reset role;
+
+select is((select lock_time from public.space_settings
+            where space_id = '0000000b-0000-0000-0000-000000000000'), '23:00'::time,
+  'Space B lock time is unchanged');
+select is((select count(*) from public.memberships
+            where space_id = '0000000b-0000-0000-0000-000000000000' and role = 'admin'), 0::bigint,
+  'Space B memberships are unchanged');
+select is((select count(*) from public.invites
+            where space_id = '0000000b-0000-0000-0000-000000000000' and revoked_at is not null), 0::bigint,
+  'Space B invites are unchanged');
+select is((select first_name from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'), null,
+  'Space B member''s profile is unchanged');
+
+-- a2, plain member of Space A --------------------------------------------------------
+select tests.act_as('00000000-0000-0000-0000-0000000000a2');
+
+select is_empty(
+  $$ update public.space_settings set lock_time = '21:00'
+      where space_id = '0000000a-0000-0000-0000-000000000000' returning 1 $$,
+  'a member cannot change their Space''s settings');
+select throws_ok(
+  $$ insert into public.invites (space_id) values ('0000000a-0000-0000-0000-000000000000') $$,
+  '42501', null, 'a member cannot create invites');
+select is_empty($$ select id from public.invites $$, 'a member cannot see invites');
+select is_empty($$ select id from public.audit_log $$, 'a member cannot read the audit log');
+select results_eq(
+  $$ update public.profiles set first_name = 'Amina'
+      where id = '00000000-0000-0000-0000-0000000000a2' returning first_name $$,
+  $$ values ('Amina'::text) $$,
+  'a member can edit their own profile');
+
+-- a3, admin of Space A: manages members but never ownership --------------------------
+reset role;
+select tests.act_as('00000000-0000-0000-0000-0000000000a3');
+
+select results_eq(
+  $$ update public.memberships set role = 'moderator'
+      where user_id = '00000000-0000-0000-0000-0000000000a2'
+        and space_id = '0000000a-0000-0000-0000-000000000000' returning role::text $$,
+  $$ values ('moderator') $$,
+  'an admin can change a member''s role');
+select throws_ok(
+  $$ update public.memberships set role = 'owner'
+      where user_id = '00000000-0000-0000-0000-0000000000a2'
+        and space_id = '0000000a-0000-0000-0000-000000000000' $$,
+  '42501', null, 'an admin cannot make anyone owner');
+select is_empty(
+  $$ update public.memberships set status = 'removed'
+      where user_id = '00000000-0000-0000-0000-0000000000a1' returning 1 $$,
+  'an admin cannot change the owner''s membership');
+select is_empty(
+  $$ update public.space_settings set lock_time = '21:00'
+      where space_id = '0000000a-0000-0000-0000-000000000000' returning 1 $$,
+  'an admin cannot change the rules (owner only, 01 5.3)');
+
+-- x: signed in, in no Space ----------------------------------------------------------
+reset role;
+select tests.act_as('00000000-0000-0000-0000-0000000000ff');
+
+select is_empty(
+  $$ select tbl from tests.rows_in_space('0000000a-0000-0000-0000-000000000000') where n > 0
+     union all
+     select tbl from tests.rows_in_space('0000000b-0000-0000-0000-000000000000') where n > 0 $$,
+  'someone in no Space sees no Space rows');
+select results_eq(
+  $$ select id from public.profiles $$,
+  $$ values ('00000000-0000-0000-0000-0000000000ff'::uuid) $$,
+  'someone in no Space sees only their own profile');
+
+-- anon: nothing at all ---------------------------------------------------------------
+reset role;
+select tests.act_as_anon();
+
+select throws_ok($$ select 1 from public.spaces $$, '42501', null, 'anon cannot read spaces');
+select throws_ok($$ select 1 from public.profiles $$, '42501', null, 'anon cannot read profiles');
+select throws_ok(
+  $$ select private.is_member('0000000a-0000-0000-0000-000000000000') $$,
+  '42501', null, 'anon cannot call the policy helpers');
+
+-- audit_log is append-only, even for the table owner ---------------------------------
+reset role;
+
+select throws_ok(
+  $$ update public.audit_log set action = 'edited' $$,
+  '42501', null, 'audit_log rows cannot be changed');
+
+select * from finish();
+rollback;
