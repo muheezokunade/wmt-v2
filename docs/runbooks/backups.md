@@ -13,7 +13,7 @@ Supabase Free has no automatic backups, so this is the only copy. It must work b
 | Every night, 02:30 UTC | Dump staging, encrypt with age, upload | `wmt-v2-backups/staging/<time>.tar.gz.age` |
 | Every night, 02:30 UTC | The same for production, **only when** the repo variable `BACKUPS_PRODUCTION_ENABLED` is `true` (off for now) | `wmt-v2-backups/production/…` |
 | First Sunday, 04:00 UTC | Download the newest staging backup, decrypt it, restore it into a scratch database, run the pgTAP tests | GitHub Actions, "Backups" |
-| Every pull request that touches migrations or backups | Dump staging, restore it, add the pull request's own new migrations (staging doesn't have them yet), run the tests. **Nothing is uploaded.** | GitHub Actions, "Dry run" |
+| Every pull request that touches migrations or backups | Dump staging, restore it, run the tests. **Nothing is uploaded.** | GitHub Actions, "Dry run" |
 
 Each backup is a `tar.gz` made with Supabase's own CLI. It holds:
 - `roles.sql`
