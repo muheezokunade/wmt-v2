@@ -55,8 +55,8 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
      --command 'SET session_replication_role = replica' --file data.sql
    ```
    If `roles.sql` stops at `permission denied for parameter …`, delete that `ALTER ROLE … SET …` line and run it again. A hosted project's `postgres` user may not set some role parameters.
-5. **Point the app at it:** set the new project ref in the GitHub environment (`SUPABASE_PROJECT_REF`), then re-run the deploys.
-6. **Practise first:** try it on a scratch project with `scripts/backup/restore-test.sh <folder>`. It does steps 4–5 on a local scratch database and runs the tests.
+6. **Point the app at it:** set the new project ref in the GitHub environment (`SUPABASE_PROJECT_REF`), then re-run the deploys.
+7. **Practise first:** try it on a scratch project with `scripts/backup/restore-test.sh <folder>`. It does steps 4–5 on a local scratch database and runs the tests.
 
 ## What the monthly test checks, and what it doesn't
 
