@@ -43,12 +43,11 @@ npm run dev
 
 ## Deploys
 
-`.github/workflows/deploy.yml` deploys `main` to production and every pull request to a preview, then comments the preview link on the pull request. It stays off until these repository secrets exist:
+`.github/workflows/deploy.yml` deploys `main` to production and every pull request to a preview, then comments the preview link on the pull request. It needs:
 
-1. Create the Cloudflare account (tracker B-13).
-2. In Cloudflare: Workers and Pages, Create, Pages, **Direct Upload**, project name `wmt-v2`. Upload any folder once to create it (or let the first workflow run create it).
-3. Create an API token with only **Account, Cloudflare Pages, Edit**.
-4. In GitHub, Settings, Secrets and variables, Actions, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-5. Re-run the Deploy workflow on any open pull request. The hello page is then live at `https://wmt-v2.pages.dev`.
+- `CLOUDFLARE_API_TOKEN`: a repository **secret** (Pages Edit and Workers Scripts Edit, this account only).
+- `CLOUDFLARE_ACCOUNT_ID`: a repository **variable** (not secret).
+
+Both were added on 30 Nov (see the accounts handover doc). The first run creates the Pages project `wmt-v2`; the app is then at `https://wmt-v2.pages.dev` and each pull request at `https://<branch>.wmt-v2.pages.dev`.
 
 `public/_redirects` sends every path to the app so client-side routes work on refresh.

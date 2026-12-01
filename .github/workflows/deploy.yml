@@ -1,10 +1,11 @@
 name: Deploy to Cloudflare Pages
 
 # Production deploy on main, preview deploy on every pull request.
-# Needs two repository secrets (set by Muheez once the Cloudflare account exists, B-13):
-#   CLOUDFLARE_API_TOKEN  - token with "Cloudflare Pages: Edit" only
-#   CLOUDFLARE_ACCOUNT_ID
+# Needs (see the accounts handover doc, "Already added (30 Nov)"):
+#   secrets.CLOUDFLARE_API_TOKEN  - Pages Edit + Workers Scripts Edit, this account only
+#   vars.CLOUDFLARE_ACCOUNT_ID    - a repository variable, not a secret
 # Until both are set, this workflow skips the deploy and says so.
+# The first run creates the Pages project if it does not exist yet.
 
 on:
   pull_request:
@@ -13,8 +14,6 @@ on:
 
 permissions:
   contents: read
-  deployments: write
-  pull-requests: write
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -26,12 +25,18 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # Write access is asked for per job; the repo default stays read-only.
+    permissions:
+      contents: read
+      deployments: write
+      pull-requests: write
     env:
-      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && (vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '') }}
     steps:
-      - name: Cloudflare secrets missing
+      - name: Cloudflare settings missing
         if: env.HAS_CF != 'true'
-        run: echo "::notice::Cloudflare secrets are not set yet, so no Pages deploy ran. See README, Deploys."
+        run: echo "::notice::CLOUDFLARE_API_TOKEN (secret) or CLOUDFLARE_ACCOUNT_ID (variable) is not set, so no Pages deploy ran. See README, Deploys."
       - uses: actions/checkout@v4
         if: env.HAS_CF == 'true'
       - uses: actions/setup-node@v4
@@ -41,13 +46,23 @@ jobs:
           cache: npm
       - if: env.HAS_CF == 'true'
         run: npm ci && npm run build
+      - name: Create the Pages project if it does not exist
+        if: env.HAS_CF == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if npx --yes wrangler@4 pages project list 2>/dev/null | grep -qw "${PAGES_PROJECT}"; then
+            echo "Pages project ${PAGES_PROJECT} exists."
+          else
+            npx --yes wrangler@4 pages project create "${PAGES_PROJECT}" --production-branch=main
+          fi
       - name: Deploy
         id: deploy
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
       - name: Comment the preview link on the pull request
         if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
