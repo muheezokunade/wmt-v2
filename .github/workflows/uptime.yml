@@ -1,13 +1,11 @@
 name: Uptime
 
-# F-08 interim uptime check, until the UptimeRobot monitors in docs/runbooks/uptime.md exist.
-# Every 15 minutes it checks that the app and the production files Worker answer. A failed run
-# makes GitHub email the person who last changed this schedule, and shows on the Actions tab.
-# GitHub may delay scheduled runs by a few minutes; UptimeRobot replaces this once set up.
+# F-08: a manual check that the app and the production files Worker answer (Actions > Uptime >
+# Run workflow). Uptime monitoring itself is UptimeRobot (DEC-31; docs/runbooks/uptime.md):
+# a GitHub check every 15 minutes would use about 2,900 of the 2,000 free Actions minutes a
+# month on this private repository, so this runs only by hand.
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:

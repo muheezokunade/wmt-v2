@@ -16,11 +16,10 @@
   - **Worker (staging only):** open `https://wmt-files-staging.<account>.workers.dev/v1/debug/sentry`. It answers 500 on purpose. In Sentry → `wmt-v2-workers` → Issues, find "WMT files Worker test error".
 - **Alerts:** Sentry emails new issues to the project's members by default. Check this under Alerts → the default "Notify on new issue" rule.
 
-## Uptime: what runs today (interim)
+## Uptime: a manual check
 
-- **What:** `.github/workflows/uptime.yml` runs every 15 minutes. It checks `https://wmt-v2.pages.dev/today` and the production files Worker's `/v1/health`, three tries each.
-- **Alerts:** a failed run makes GitHub email whoever last changed that schedule.
-- **Limits:** GitHub can delay scheduled runs, and it pauses schedules after 60 days without repository activity. So this is a stop-gap.
+- **What:** `.github/workflows/uptime.yml` runs only by hand (Actions → Uptime → Run workflow). It checks `https://wmt-v2.pages.dev/today` and the production files Worker's `/v1/health`, three tries each.
+- **Why it isn't scheduled (DEC-31):** a GitHub check every 15 minutes would use about 2,900 of the free 2,000 Actions minutes a month on this private repo. Monitoring is UptimeRobot, below.
 
 ## Uptime: UptimeRobot (needs Muheez: a new free account)
 
@@ -37,4 +36,4 @@ The tracker names UptimeRobot (free plan: 50 monitors, 5-minute checks, email al
    | Paystack webhook | Added when the webhook Worker exists (PAY tasks) | |
 
 4. **Check it works:** pause the app monitor's URL by changing it to `/nowhere-404`. Wait for the alert email, then put the URL back.
-5. **Then:** delete `.github/workflows/uptime.yml` in a small pull request, or keep it as a second check.
+5. **Then:** keep `.github/workflows/uptime.yml` as a manual check. It has no schedule.
