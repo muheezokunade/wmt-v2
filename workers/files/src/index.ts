@@ -21,6 +21,16 @@ function r2(env: Env): Storage {
       });
       return response.ok;
     },
+    async get(key) {
+      const response = await client.fetch(objectUrl(key), { method: 'GET' });
+      if (!response.ok || !response.body) return null;
+      const length = response.headers.get('Content-Length');
+      return {
+        body: response.body,
+        contentType: response.headers.get('Content-Type') ?? 'application/octet-stream',
+        size: length ? Number(length) : null,
+      };
+    },
     async signedGetUrl(key, seconds) {
       const signed = await client.sign(new Request(`${objectUrl(key)}?X-Amz-Expires=${seconds}`, { method: 'GET' }), {
         aws: { signQuery: true },

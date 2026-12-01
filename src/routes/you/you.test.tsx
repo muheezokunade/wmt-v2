@@ -1,0 +1,162 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as auth from '../../lib/auth';
+import * as you from '../../lib/you';
+import { crc32, makeZip } from '../../lib/zip';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/you', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/you')>();
+  return {
+    ...real,
+    updateProfile: vi.fn().mockResolvedValue(undefined),
+    setFamilySharing: vi.fn().mockResolvedValue(undefined),
+    requestAccountDeletion: vi.fn().mockResolvedValue(undefined),
+    buildMyDataZip: vi.fn(),
+  };
+});
+vi.mock('../../lib/auth', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/auth')>();
+  return { ...real, signOut: vi.fn().mockResolvedValue(undefined) };
+});
+afterEach(() => vi.clearAllMocks());
+
+const PROFILE: you.Profile = {
+  id: TEST_USER.id,
+  first_name: 'Amina',
+  gender: 'sister',
+  time_zone: 'Africa/Lagos',
+  family_visibility_at: null,
+  deletion_requested_at: null,
+  created_at: '2026-11-03T09:00:00Z',
+};
+
+function open(path: string, profile: you.Profile = PROFILE, spaces = [TEST_SPACE]) {
+  const view = renderApp(path, { spaces });
+  view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
+  view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+  return view;
+}
+
+/** Reads a stored zip back: the names and bytes from the central directory. */
+function unzip(zip: Uint8Array): Array<{ name: string; data: Uint8Array; crc: number }> {
+  const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+  const end = zip.length - 22;
+  expect(v.getUint32(end, true)).toBe(0x06054b50);
+  const count = v.getUint16(end + 10, true);
+  let at = v.getUint32(end + 16, true);
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    expect(v.getUint32(at, true)).toBe(0x02014b50);
+    const crc = v.getUint32(at + 16, true);
+    const size = v.getUint32(at + 20, true);
+    const nameLength = v.getUint16(at + 28, true);
+    const local = v.getUint32(at + 42, true);
+    const name = new TextDecoder().decode(zip.subarray(at + 46, at + 46 + nameLength));
+    expect(v.getUint32(local, true)).toBe(0x04034b50);
+    const start = local + 30 + v.getUint16(local + 26, true);
+    out.push({ name, data: zip.subarray(start, start + size), crc });
+    at += 46 + nameLength;
+  }
+  return out;
+}
+
+describe('the data download zip (G-10)', () => {
+  it('uses the standard CRC-32', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+    expect(crc32(new Uint8Array())).toBe(0);
+  });
+
+  it('writes a zip any unzip tool can read back', () => {
+    const enc = new TextEncoder();
+    const entries = [
+      { name: 'README.txt', data: enc.encode('Your WMT data') },
+      { name: 'files/2026-11-03-reflection_note.webm', data: new Uint8Array([1, 2, 3, 255]) },
+    ];
+    const read = unzip(makeZip(entries));
+    expect(read.map((e) => e.name)).toEqual(entries.map((e) => e.name));
+    read.forEach((e, i) => {
+      expect([...e.data]).toEqual([...(entries[i]?.data ?? [])]);
+      expect(e.crc).toBe(crc32(e.data));
+    });
+  });
+});
+
+describe('You (G-10)', () => {
+  it('shows the profile, the belt journey and the rows', async () => {
+    open('/you');
+    expect(await screen.findByText('Amina')).toBeTruthy();
+    expect(screen.getByText('day streak')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'White belt' })).toBeTruthy();
+    expect(screen.getByText('with WMT since November 2026')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Settings and covenant/ }).getAttribute('href')).toBe('/you/settings');
+    expect(screen.queryByText('Families')).toBeNull(); // admins only
+  });
+});
+
+describe('Settings (G-10)', () => {
+  it('saves the profile and turns family sharing on', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = await screen.findByLabelText('First name');
+    await waitFor(() => expect((name as HTMLInputElement).value).toBe('Amina'));
+    await user.clear(name);
+    await user.type(name, 'Aminah');
+    await user.click(screen.getByRole('radio', { name: 'Brother' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(you.updateProfile).toHaveBeenCalledWith(TEST_USER.id, { first_name: 'Aminah', gender: 'brother' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+
+    const sharing = screen.getByRole('switch', { name: /Family sharing/ });
+    expect(sharing.getAttribute('aria-checked')).toBe('false');
+    await user.click(sharing);
+    await waitFor(() => expect(you.setFamilySharing).toHaveBeenCalledWith(TEST_USER.id, true));
+  });
+
+  it('only shows the Space switcher to members of more than one Space', async () => {
+    open('/you/settings');
+    await screen.findByLabelText('First name');
+    expect(screen.queryByRole('heading', { name: 'Your Spaces' })).toBeNull();
+  });
+
+  it('downloads my data as a zip', async () => {
+    const user = userEvent.setup();
+    vi.mocked(you.buildMyDataZip).mockResolvedValue({ blob: new Blob(['zip']), missing: 0 });
+    const createObjectURL = vi.fn(() => 'blob:wmt');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    open('/you/settings');
+    await user.click(await screen.findByRole('button', { name: 'Download my data' }));
+    expect(await screen.findByText('Downloaded.')).toBeTruthy();
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+});
+
+describe('Delete my account (G-10)', () => {
+  it('needs DELETE typed, then asks for deletion and signs out', async () => {
+    const user = userEvent.setup();
+    const view = open('/you/delete');
+    const visited: string[] = [];
+    view.router.subscribe((state) => visited.push(state.location.pathname));
+    expect(await screen.findByText(/This permanently deletes your goals, history, coins and posts\. It can't be undone\./)).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Delete my account' });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText('Type DELETE to confirm'), 'delete');
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(screen.getByLabelText('Type DELETE to confirm'));
+    await user.type(screen.getByLabelText('Type DELETE to confirm'), 'DELETE');
+    await user.click(button);
+    // Sent to sign in. (Here the test session stays signed in, so /signin passes it on again.)
+    await waitFor(() => expect(visited).toContain('/signin'));
+    expect(you.requestAccountDeletion).toHaveBeenCalledTimes(1);
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps an account waiting for deletion out of the app', async () => {
+    open('/today', { ...PROFILE, deletion_requested_at: '2026-12-01T10:00:00Z' });
+    expect(await screen.findByText('Your account is being deleted')).toBeTruthy();
+  });
+});

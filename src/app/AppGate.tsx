@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { lastSpaceId, pickSpace, useMySpaces } from '../lib/spaces';
-import { LoadFailed, NoSpace, NotConfigured, SendToSignIn, Waiting } from '../routes/auth/Gate';
+import { useProfile } from '../lib/you';
+import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { AppShell } from './AppShell';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
@@ -15,6 +16,7 @@ export function AppGate() {
   const auth = useAuth();
   const location = useLocation();
   const spaces = useMySpaces(auth.user?.id ?? null);
+  const profile = useProfile(auth.user?.id ?? null);
   const space = spaces.data ? pickSpace(spaces.data, lastSpaceId()) : null;
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export function AppGate() {
   if (!spaces.data) {
     return spaces.isError ? <LoadFailed onRetry={() => void spaces.refetch()} /> : <Waiting />;
   }
+  if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) return <NoSpace />;
 
   return (
