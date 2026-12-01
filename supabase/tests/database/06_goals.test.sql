@@ -2,6 +2,8 @@
 -- or dropping only in the month-end window. History, Plan the month, families with consent
 -- (DEC-15), and who may write.
 -- The rules' clock is set with wmt.test_now; members are on UTC to keep dates simple.
+-- Checks run as the admin look only at this test's own member (f1), so they also pass on a
+-- restored copy of staging (the F-09 backup dry run).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
@@ -86,7 +88,7 @@ select lives_ok($$
   'a goal can still be added mid-month, at any time (DEC-29)');
 reset role;
 select ok((select bool_and(t.effective_from = '2027-01-21') from public.tasks t join public.goals g on g.id = t.goal_id
-            where g.title = 'Another goal'), 'it starts the next day');
+            where g.title = 'Another goal' and g.owner_id = '00000000-0000-0000-0000-0000000000f1'), 'it starts the next day');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$ select public.drop_goal((select id from ids where name = 'jan')) $$,
   'P0001', 'edit_window_closed', 'but goals can''t be dropped outside the window');
@@ -141,7 +143,8 @@ select is(private.goal_window_open('2027-02-01', '00000000-0000-0000-0000-000000
 -- History ------------------------------------------------------------------------------------
 select ok((select count(*) >= 1 from public.goal_revisions where goal_id = (select id from ids where name = 'feb')),
   'earlier versions of the goal are kept');
-select is((select count(distinct series_id) from public.tasks where title = 'Pray Fajr on time'), 1::bigint,
+select is((select count(distinct series_id) from public.tasks
+            where title = 'Pray Fajr on time' and owner_id = '00000000-0000-0000-0000-0000000000f1'), 1::bigint,
   'the Fajr action is one series across months and versions');
 
 -- Who sees what --------------------------------------------------------------------------------
