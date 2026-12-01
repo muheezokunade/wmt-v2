@@ -89,7 +89,7 @@ create trigger goals_revision after update on public.goals
   for each row execute function private.goal_revision();
 
 -- The member's own "today" (DEC-19), or the Space's default zone when they have none.
-create function private.member_today(p_user uuid default private.current_user_id())
+create or replace function private.member_today(p_user uuid default private.current_user_id())
 returns date
 language sql
 stable
