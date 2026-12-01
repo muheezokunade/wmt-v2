@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from './ui';
+import { OpusEncoder, canEncodeOpus } from '../lib/opus/encoder';
 import { MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
 import s from './VoiceRecorder.module.css';
 
@@ -9,7 +10,10 @@ const IDLE_LEVELS = [0.33, 0.52, 0.3, 0.2, 0.41, 0.28, 0.17, 0.14];
 
 export type Recording = { blob: Blob; seconds: number; type: string };
 
-type Phase = 'idle' | 'starting' | 'recording' | 'recorded' | 'sending' | 'blocked' | 'unsupported';
+type Phase = 'idle' | 'starting' | 'recording' | 'finishing' | 'recorded' | 'sending' | 'blocked' | 'failed' | 'unsupported';
+
+/** One way of turning the microphone into a file. */
+type Engine = { stop: () => void; cancel: () => void };
 
 type VoiceRecorderProps = {
   /** The length asked for, shown as "of 2:00": 120 for a buddy note, 300 for a reflection (07 C5). */
@@ -23,40 +27,50 @@ type VoiceRecorderProps = {
   sendError?: string | null;
 };
 
+const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
+
 /**
- * Records a voice note in the browser (Opus, about 24 kbps), up to 5 minutes:
- * big timer, "of 2:00", a waveform that fills as you speak, Redo, Stop and Send (canvas VoiceNote).
+ * Records a voice note in the browser, up to 5 minutes: big timer, "of 2:00", a waveform that
+ * fills as you speak, Redo, Stop and Send (canvas VoiceNote).
+ *
+ * Encoding: Opus at 24 kbps by the in-browser encoder (src/lib/opus), so every phone makes the
+ * same size, about 0.8 MB for 5 minutes. If that can't load, the browser's own MediaRecorder is
+ * used (iPhone's ignores the bitrate, so those notes can be about twice the size).
  */
 export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, sendError }: VoiceRecorderProps) {
-  const [phase, setPhase] = useState<Phase>(() => (pickRecordingType() ? 'idle' : 'unsupported'));
+  const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [playing, setPlaying] = useState(false);
 
-  const recorder = useRef<MediaRecorder | null>(null);
+  const engine = useRef<Engine | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
-  const chunks = useRef<Blob[]>([]);
   const startedAt = useRef(0);
   const tick = useRef<number | null>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const previewUrl = useRef<string | null>(null);
   const sendAfterStop = useRef(false);
 
-  const cleanup = useCallback(() => {
+  const stopCapture = useCallback(() => {
     if (tick.current !== null) window.clearInterval(tick.current);
     tick.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
+  }, []);
+
+  const cleanup = useCallback(() => {
+    stopCapture();
     void audioContext.current?.close().catch(() => undefined);
     audioContext.current = null;
-  }, []);
+  }, [stopCapture]);
 
   useEffect(
     () => () => {
+      engine.current?.cancel();
+      engine.current = null;
       cleanup();
-      if (recorder.current?.state === 'recording') recorder.current.stop();
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     },
     [cleanup],
@@ -75,62 +89,131 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
     [onSend],
   );
 
-  const stop = useCallback(() => {
-    if (recorder.current?.state === 'recording') recorder.current.stop();
-  }, []);
-
-  async function start() {
-    const type = pickRecordingType();
-    if (!type) return setPhase('unsupported');
-    setPhase('starting');
-    setRecording(null);
-    setElapsed(0);
-    setLevels([]);
-    chunks.current = [];
-    try {
-      stream.current = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
-    } catch {
-      return setPhase('blocked');
-    }
-
-    // Levels for the waveform: one sample per bar's share of the target length.
-    const context = new AudioContext();
-    audioContext.current = context;
-    const analyser = context.createAnalyser();
-    analyser.fftSize = 512;
-    context.createMediaStreamSource(stream.current).connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-    const sampleEvery = Math.max(200, (targetSeconds * 1000) / BARS);
-    let peak = 0;
-    let lastSample = 0;
-
-    const media = new MediaRecorder(stream.current, recorderOptions(type));
-    recorder.current = media;
-    media.ondataavailable = (event) => {
-      if (event.data.size > 0) chunks.current.push(event.data);
-    };
-    media.onstop = () => {
-      const seconds = Math.min(maxSeconds, (performance.now() - startedAt.current) / 1000);
+  const finished = useCallback(
+    (note: Recording) => {
       cleanup();
-      const blob = new Blob(chunks.current, { type: type.split(';')[0] });
+      engine.current = null;
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
-      previewUrl.current = URL.createObjectURL(blob);
-      const note = { blob, seconds, type: blob.type };
-      setElapsed(seconds);
+      previewUrl.current = URL.createObjectURL(note.blob);
+      setElapsed(note.seconds);
       setRecording(note);
       setPhase('recorded');
       if (sendAfterStop.current) {
         sendAfterStop.current = false;
         void send(note);
       }
-    };
+    },
+    [cleanup, send],
+  );
 
-    media.start(1000);
+  const stop = useCallback(() => {
+    if (!engine.current) return;
+    const current = engine.current;
+    stopCapture();
+    setPhase('finishing');
+    current.stop();
+  }, [stopCapture]);
+
+  const seconds = () => Math.min(maxSeconds, (performance.now() - startedAt.current) / 1000);
+
+  function opusEngine(context: AudioContext, source: MediaStreamAudioSourceNode, encoder: OpusEncoder): Engine {
+    const node = context.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = (event) => encoder.encode(new Float32Array(event.inputBuffer.getChannelData(0)));
+    source.connect(node);
+    node.connect(context.destination);
+    return {
+      stop: () => {
+        const length = seconds();
+        node.disconnect();
+        encoder.finish().then(
+          ({ blob }) => finished({ blob, seconds: length, type: blob.type }),
+          () => {
+            cleanup();
+            engine.current = null;
+            setPhase('failed');
+          },
+        );
+      },
+      cancel: () => {
+        node.disconnect();
+        encoder.cancel();
+      },
+    };
+  }
+
+  function mediaRecorderEngine(media: MediaStream, type: string): Engine {
+    const chunks: Blob[] = [];
+    const recorder = new MediaRecorder(media, recorderOptions(type));
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: type.split(';')[0] });
+      finished({ blob, seconds: seconds(), type: blob.type });
+    };
+    recorder.start(1000);
+    return {
+      stop: () => {
+        if (recorder.state === 'recording') recorder.stop();
+      },
+      cancel: () => {
+        recorder.onstop = null;
+        if (recorder.state === 'recording') recorder.stop();
+      },
+    };
+  }
+
+  async function start() {
+    setPhase('starting');
+    setRecording(null);
+    setElapsed(0);
+    setLevels([]);
+    // Made inside the tap, before any await: iPhones only start audio during a user gesture.
+    const context = new AudioContext();
+    audioContext.current = context;
+    void context.resume().catch(() => undefined);
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS);
+    } catch {
+      cleanup();
+      return setPhase('blocked');
+    }
+    const source = context.createMediaStreamSource(stream.current);
+
+    // Levels for the waveform: one sample per bar's share of the target length.
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    const sampleEvery = Math.max(200, (targetSeconds * 1000) / BARS);
+    let peak = 0;
+    let lastSample = 0;
+
+    let chosen: Engine | null = null;
+    if (canEncodeOpus()) {
+      const encoder = new OpusEncoder(context.sampleRate);
+      try {
+        await encoder.whenReady();
+        chosen = opusEngine(context, source, encoder);
+      } catch {
+        encoder.cancel();
+      }
+    }
+    if (!chosen) {
+      const type = pickRecordingType();
+      if (!type) {
+        cleanup();
+        return setPhase('unsupported');
+      }
+      chosen = mediaRecorderEngine(stream.current, type);
+    }
+    engine.current = chosen;
+
     startedAt.current = performance.now();
     setPhase('recording');
     tick.current = window.setInterval(() => {
       const now = performance.now();
-      const seconds = (now - startedAt.current) / 1000;
+      const at = (now - startedAt.current) / 1000;
       analyser.getByteTimeDomainData(samples);
       let sum = 0;
       for (const v of samples) sum += ((v - 128) / 128) ** 2;
@@ -141,17 +224,16 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         peak = 0;
         setLevels((previous) => (previous.length >= BARS ? previous : [...previous, level]));
       }
-      setElapsed(seconds);
-      if (seconds >= maxSeconds) media.stop();
+      setElapsed(at);
+      if (at >= maxSeconds) stop();
     }, 100);
   }
 
   function redo() {
     sendAfterStop.current = false;
-    if (recorder.current?.state === 'recording') {
-      recorder.current.onstop = () => cleanup();
-      recorder.current.stop();
-    }
+    engine.current?.cancel();
+    engine.current = null;
+    cleanup();
     player.current?.pause();
     setPlaying(false);
     setRecording(null);
@@ -209,14 +291,19 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
       </div>
 
       <div className={s.controls}>
-        <button type="button" className={s.side} onClick={redo} disabled={phase === 'idle' || phase === 'starting' || phase === 'sending'}>
+        <button
+          type="button"
+          className={s.side}
+          onClick={redo}
+          disabled={phase === 'idle' || phase === 'starting' || phase === 'finishing' || phase === 'sending'}
+        >
           Redo
         </button>
         {phase === 'recording' ? (
           <button type="button" className={s.big} aria-label="Stop recording" onClick={stop}>
             <span className={s.square} />
           </button>
-        ) : phase === 'recorded' || phase === 'sending' ? (
+        ) : phase === 'recorded' || phase === 'sending' || phase === 'finishing' ? (
           <button type="button" className={s.big} aria-label={playing ? 'Pause' : 'Play your note'} onClick={togglePreview}>
             <span className={playing ? s.pause : s.play} />
           </button>
@@ -231,13 +318,18 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           onClick={onSendClick}
           disabled={!longEnough || !(phase === 'recording' || phase === 'recorded')}
         >
-          {phase === 'sending' ? 'Sending…' : 'Send'}
+          {phase === 'sending' || (phase === 'finishing' && sendAfterStop.current) ? 'Sending…' : 'Send'}
         </button>
       </div>
 
       {phase === 'blocked' && (
         <p className={`${s.message} ${s.error}`} role="alert">
           WMT needs your microphone to record. Allow it in your browser settings, then try again.
+        </p>
+      )}
+      {phase === 'failed' && (
+        <p className={`${s.message} ${s.error}`} role="alert">
+          Something went wrong saving that note. Please record it again.
         </p>
       )}
       {phase === 'recording' && !longEnough && (

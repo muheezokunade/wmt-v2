@@ -14,7 +14,8 @@ export default defineConfig({
       injectRegister: 'script-defer',
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
-        globIgnores: ['splash/**', '**/*.map'],
+        // The Opus encoder (~180 KB compressed) loads only when someone records, never at install.
+        globIgnores: ['splash/**', '**/*.map', '**/encoderWorker*'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
