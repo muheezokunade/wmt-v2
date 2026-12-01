@@ -18,7 +18,9 @@ supabase init --force >/dev/null
 sed -i.bak 's/^major_version = .*/major_version = 17/' supabase/config.toml
 supabase db start
 
-DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+# supabase_admin is the local superuser: the roles dump sets role parameters (for example
+# log_min_messages) and the data load needs session_replication_role, which postgres may not set.
+DB_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
 psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/roles.sql" \
   --file "$dump/schema.sql" \
