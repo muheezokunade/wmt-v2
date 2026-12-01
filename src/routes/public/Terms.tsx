@@ -1,0 +1,121 @@
+import { Link } from 'react-router-dom';
+import { PublicPage } from './PublicPage';
+import s from './PublicPage.module.css';
+
+// Carried over from the live terms (wemovetomorrow.com/terms, effective 6 July 2026) with the v2
+// changes added: 18 and over (DEC-26), family visibility (DEC-15), trial and renewal (DEC-20),
+// blocked days (DEC-21), the early-exit charge (DEC-23, no "cancel anytime") and pause (DEC-24).
+// Numbers are the WMT Space defaults (07 App Spec C1, C5, C6, C19).
+// This address is linked from Google's sign-in screen: keep it at /terms.
+export function Component() {
+  return (
+    <PublicPage
+      documentTitle="Terms"
+      eyebrow="Member agreement"
+      title="Terms of Service"
+      lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
+      meta="For the new WMT app. Last updated 1 December 2026."
+    >
+      <h2>Joining WMT</h2>
+      <p>
+        You must be 18 or over, give accurate account information, keep access to your email or Google account secure, and
+        complete the first 10 days set-up, including the covenant. We record when you accept the covenant and which version of
+        the rulebook you accepted.
+      </p>
+
+      <h2>Accountability commitments</h2>
+      <p>
+        WMT calculates your progress from the tasks and check-ins you record. You are responsible for choosing honest,
+        measurable commitments and recording them truthfully. The main rules for the WMT community are:
+      </p>
+      <ul>
+        <li>A day counts when you complete 80% or more of that day's tasks by 11pm in your own time zone. Missing a non-negotiable task makes it a missed day.</li>
+        <li>
+          After a missed day, three things are due: a reflection voice note of at least 5 minutes by 9am the next morning, a
+          2-minute voice note from your buddy by 9am, and a ₦5,000 donation to a charity of your choice, with proof, by 11pm on
+          the third day after the missed day. Each is confirmed by an admin.
+        </li>
+        <li>You can clear your own voice note with 100 coins, or the donation with 50 coins. A buddy's voice note can't be cleared with coins.</li>
+        <li>While anything is overdue, you can't tick tasks.</li>
+        <li>Leave, buddy pardons, comeback mode and support plans work as described in the rulebook.</li>
+      </ul>
+      <p>
+        Streaks, XP, belts, coins, missed-day items, buddy duties, pardons, leave and membership follow the rules in force for
+        the date concerned. They are community mechanisms, not money, employment benefits or professional judgements. Coins
+        cannot be bought or exchanged for money.
+      </p>
+
+      <h2>Your Buddy Family</h2>
+      <p>
+        You'll be part of a family of ten. Your family can see your goals, daily tasks, day results, streak and status, as the{' '}
+        <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.
+      </p>
+
+      <h2>Membership and payment</h2>
+      <ul>
+        <li>WMT membership is ₦5,000 a month. It is an administrative fee and is separate from donations.</li>
+        <li>Your first 10 days are free from your first check-in. No card is needed to start; from day 8 you'll be asked to pay.</li>
+        <li>Your membership renews on the same date each month as your first payment. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
+        <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
+        <li>Every day on which ticking is blocked, whether by an overdue item or an unpaid fee, counts as a missed day, with its own voice notes and donation.</li>
+        <li>Donations for missed days go to charity, not to WMT.</li>
+      </ul>
+
+      <h2>Pausing and leaving</h2>
+      <div className={s.callout}>
+        <p>
+          <strong>Early-exit charge.</strong> If you leave after your 10-day free trial, before the end of your membership
+          period, you owe ₦5,000 for each day remaining in that period, plus your buddy voice notes for each day remaining. This
+          is shown again on the cancel screen before you confirm.
+        </p>
+      </div>
+      <ul>
+        <li>You can pause your membership once in 6 months, for 7 to 30 days, booked at least a day ahead and only when nothing is overdue.</li>
+        <li>While paused, your streak is frozen, no fee is charged, no XP or coins are earned, and your family seat is held.</li>
+        <li>When you cancel, your access continues to the end of the period you've paid for.</li>
+      </ul>
+
+      <h2>Community conduct</h2>
+      <h3>Be respectful</h3>
+      <p>Do not harass, threaten, impersonate, shame, exploit, discriminate against, or expose another member's private information.</p>
+      <h3>Post responsibly</h3>
+      <p>Only upload content you have the right to share. Do not post unlawful, deceptive, sexually explicit, malicious or dangerous content.</p>
+      <h3>Protect access</h3>
+      <p>Do not probe, scrape, disrupt, bypass permissions, automate abuse, or try to reach another member's data.</p>
+      <h3>Use support routes</h3>
+      <p>Report suspected errors, harmful content or unfair outcomes through WMT support rather than retaliating against another member.</p>
+
+      <h2>Moderation and account action</h2>
+      <p>
+        WMT may hide or remove content, restrict features, pause obligations, deactivate an account or end membership when needed
+        to keep the community safe, protect the service, respond to inactivity or comply with the law. Where practical, you may
+        ask for a decision to be reviewed. Serious safety or security risks may need immediate action.
+      </p>
+
+      <h2>Availability and corrections</h2>
+      <p>
+        We work to keep WMT reliable, but the service may be interrupted or contain errors. WMT may correct calculation,
+        notification, coin, XP, missed-day, streak, membership or display errors using audited records. Please report a
+        suspected error promptly. WMT is not a substitute for medical, legal, financial, mental-health or religious professional
+        advice.
+      </p>
+
+      <h2>Your content and privacy</h2>
+      <p>
+        You keep ownership of the content you create. You give WMT the limited permission needed to store, display, moderate,
+        process and deliver it through the features you choose. Our <Link to="/privacy">Privacy notice</Link> explains how
+        information is handled.
+      </p>
+
+      <h2>Ending your account and changes to these terms</h2>
+      <p>
+        You can delete your account from You › Settings in the app. Some records may be kept or anonymised for safety, financial
+        integrity, disputes, backups or another member's conversation history. We may update these terms as WMT changes and will
+        give notice of material changes.
+      </p>
+      <p>
+        Questions? See <Link to="/contact">Contact</Link>.
+      </p>
+    </PublicPage>
+  );
+}

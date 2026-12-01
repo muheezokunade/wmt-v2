@@ -1,0 +1,124 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px var(--page-x);
+  border-bottom: 1px solid var(--line);
+}
+.logoLink {
+  display: inline-flex;
+}
+.headerLink {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 32px var(--page-x) 48px;
+}
+.eyebrow {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 16px;
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--label-today);
+}
+.title {
+  margin: 8px 0 0;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.lead {
+  margin: 12px 0 0;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--ink-soft);
+}
+.meta {
+  margin: 12px 0 0;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+.body h2 {
+  margin: 36px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+}
+.body h3 {
+  margin: 20px 0 0;
+  font-size: var(--fs-row);
+  line-height: 22px;
+  font-weight: var(--fw-row);
+}
+.body p,
+.body li {
+  font-size: var(--fs-body);
+  line-height: 24px;
+}
+.body p {
+  margin: 8px 0 0;
+}
+.body ul,
+.body ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+.body li + li {
+  margin-top: 6px;
+}
+/* Links inside text only; button-style links keep their own colours. */
+.body p a,
+.body li a {
+  color: var(--ink);
+  font-weight: 600;
+}
+.callout {
+  margin-top: 16px;
+  padding: 18px 20px;
+  background: var(--tint-today);
+  border-radius: var(--radius-button);
+}
+.callout p:first-child {
+  margin-top: 0;
+}
+.footer {
+  padding: 20px var(--page-x) 28px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: space-between;
+  font-size: var(--fs-small);
+  color: var(--ink-muted);
+}
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.footerLinks a {
+  color: var(--ink);
+}
+.actions {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

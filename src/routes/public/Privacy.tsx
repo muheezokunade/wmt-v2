@@ -1,0 +1,122 @@
+import { Link } from 'react-router-dom';
+import { PublicPage } from './PublicPage';
+import s from './PublicPage.module.css';
+
+// Carried over from the live notice (wemovetomorrow.com/privacy, effective 12 August 2026) with the
+// v2 changes added: 18 and over (DEC-26), family visibility and its consent (DEC-15), email-code and
+// Google sign-in, Paystack payments, file retention (01 Engineering Design 9) and the v2 providers.
+// This address is linked from Google's sign-in screen: keep it at /privacy.
+export function Component() {
+  return (
+    <PublicPage
+      documentTitle="Privacy"
+      eyebrow="Your information"
+      title="Privacy at We Move Tomorrow"
+      lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
+      meta="For the new WMT app. Last updated 1 December 2026."
+    >
+      <h2>Information we collect</h2>
+      <h3>Account and profile</h3>
+      <p>
+        Your name, email address and WhatsApp number; whether you are a brother or a sister (so your buddy is always the same
+        gender); your confirmation that you are 18 or over; your time zone and the city you choose for prayer times; sign-in
+        records; your answers in the first 10 days; membership status; and notification preferences. WMT does not use
+        passwords: you sign in with a one-time code sent to your email, or with Google.
+      </p>
+      <h3>Accountability activity</h3>
+      <p>
+        Goals and their earlier versions, daily tasks and check-ins, day results, streaks, XP, belts, coins, leave days,
+        pauses, missed-day items (voice notes, buddy notes, donation proofs), pardons, buddy and family membership, Qur'an
+        Circle progress, courses, seasons, weekly reviews and your evening reflections.
+      </p>
+      <h3>Community content</h3>
+      <p>Rants, du'a requests, wins, good deeds, replies, reactions, voice notes, images, reports and moderation records that you choose to submit.</p>
+      <h3>Payments</h3>
+      <p>
+        Your membership plan, payment dates, receipts and references. Card payments are handled by Paystack: WMT never sees or
+        stores your full card number. We keep the card type, its last four digits and the reusable reference Paystack gives us
+        so renewals can be charged.
+      </p>
+      <h3>Technical information</h3>
+      <p>
+        Security events, device and browser details, error reports, push subscriptions and delivery records needed to keep
+        the service reliable. WMT should not place sign-in codes, tokens, phone numbers or private community content in
+        application logs.
+      </p>
+
+      <h2>How we use information</h2>
+      <p>
+        We use information to create and secure accounts, calculate accountability progress, run buddy, family and community
+        features, send the service messages you ask for, process membership payments, prevent abuse, correct errors, support
+        members, respond responsibly to safeguarding or emergency situations, and improve reliability. We do not sell member
+        information.
+      </p>
+
+      <h2>Who can see what</h2>
+      <div className={s.callout}>
+        <p>
+          <strong>Your Buddy Family sees your day.</strong> The members of your family of ten can see your goals, your daily
+          tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
+          this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
+          Nobody outside your family sees these details.
+        </p>
+      </div>
+      <ul>
+        <li>Your buddy checks on you daily and sees what your family sees.</li>
+        <li>
+          Community posts are visible to all of WMT or to your family only, as you choose when posting. Anonymous Rant and Du'a
+          posts hide your name from members, but not from WMT's moderators.
+        </li>
+        <li>
+          Your evening reflections are private. They are never visible to admins, and are shared with your family, your buddy
+          or a mentor only if you choose to share an entry.
+        </li>
+        <li>
+          Authorised WMT administrators can see accountability and membership records where they need to run the community,
+          confirm missed-day items or payments, or support you. Every admin action that changes your records is written to an
+          audit log.
+        </li>
+        <li>Your WhatsApp number is visible only to you and authorised administrators who need it to support you.</li>
+      </ul>
+
+      <h2>Service providers</h2>
+      <p>WMT relies on these providers to run the app. They process information only as needed to provide their service and under their own terms.</p>
+      <ul>
+        <li>Supabase: database and sign-in (data stored in London, UK).</li>
+        <li>Cloudflare: hosting the app, storing files such as voice notes and proofs (Western Europe), and running background jobs.</li>
+        <li>Resend: sending sign-in codes and service emails.</li>
+        <li>Paystack: membership payments.</li>
+        <li>Google: sign-in, only if you choose Continue with Google.</li>
+        <li>Sentry: error reports, so we can fix problems.</li>
+        <li>Aladhan: prayer times for the city you choose (only the city and calculation method are sent).</li>
+      </ul>
+
+      <h2>Retention, download and deletion</h2>
+      <ul>
+        <li>Reflection and buddy voice notes are deleted after 90 days, unless you star them.</li>
+        <li>Donation proofs are deleted 90 days after an admin confirms them.</li>
+        <li>Payment receipts are kept for 6 years; certificates are kept for as long as WMT exists.</li>
+        <li>Encrypted backups are kept for 30 days.</li>
+        <li>Other information is kept while your account is active, and for limited operational, safety, dispute, backup or legal periods afterwards.</li>
+      </ul>
+      <p>
+        You can download your data and delete your account from You › Settings in the app. Some records may be anonymised
+        rather than removed where that is needed for financial integrity, safety, or another member's conversation history.
+      </p>
+
+      <h2>Age</h2>
+      <p>WMT is for adults. You must be 18 or over to join.</p>
+
+      <h2>Security and changes</h2>
+      <p>
+        We use access controls, row-level database security, audit records, encrypted backups and monitoring, but no online
+        service can promise absolute security. We will update this page when our practices change and will tell members when an
+        update significantly affects their choices.
+      </p>
+      <p>
+        Questions or requests? See <Link to="/contact">Contact</Link>. Our <Link to="/terms">Terms of Service</Link> explain the
+        member agreement.
+      </p>
+    </PublicPage>
+  );
+}

@@ -1,16 +1,22 @@
-import { Link } from 'react-router-dom';
-import styles from './NotFound.module.css';
+import { ButtonLink } from '../components/ui';
+import { PublicPage } from './public/PublicPage';
+import s from './public/PublicPage.module.css';
 
-// Placeholder until F-13 builds the real 404 page.
+/** Shown for any unknown address (and if a page fails to load). */
 export function NotFound() {
   return (
-    <main className={styles.page}>
-      <div className={styles.inner}>
-        <h1 className={styles.title}>Page not found</h1>
-        <p className={styles.line}>
-          <Link to="/">Go home</Link>
-        </p>
+    <PublicPage
+      documentTitle="Page not found"
+      eyebrow="404"
+      title="Page not found"
+      lead="This page isn't here. The address may be mistyped, or the page may have moved."
+    >
+      <div className={s.actions}>
+        <ButtonLink to="/today">Open the app</ButtonLink>
+        <ButtonLink to="/contact" variant="secondary">
+          Contact WMT
+        </ButtonLink>
       </div>
-    </main>
+    </PublicPage>
   );
 }
