@@ -38,7 +38,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  new.owner_id := private.current_user_id();
+  -- A member is always the owner of what they upload. With no signed-in user (the database
+  -- owner, migrations, tests) the given owner stands; members cannot set owner_id at all.
+  new.owner_id := coalesce(private.current_user_id(), new.owner_id);
   new.r2_key := new.space_id::text || '/' || new.kind || '/' || new.id::text;
   new.starred := false;
   -- Voice notes: 90 days unless starred. Donation proofs: 90 days after confirmation (set by A-01).

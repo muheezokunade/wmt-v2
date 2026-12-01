@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000c0', 'o@example.test'),
@@ -34,10 +34,13 @@ end $$;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c2');
 
 select lives_ok(
-  $$ insert into public.files (id, space_id, kind, mime, size_bytes, duration_seconds)
-     values ('00000000-0000-0000-0000-00000000f001', '00000000-0000-0000-0000-0000000000fa',
-             'reflection_note', 'audio/webm', 912000, 300) $$,
+  $$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds)
+     values ('00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'audio/webm', 912000, 300) $$,
   'a member uploads a voice note into their own Space');
+select throws_ok(
+  $$ insert into public.files (id, space_id, kind, mime, size_bytes, duration_seconds)
+     values (gen_random_uuid(), '00000000-0000-0000-0000-0000000000fa', 'reflection_note', 'audio/webm', 1000, 10) $$,
+  '42501', null, 'the client cannot choose the file id');
 select throws_ok(
   $$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds)
      values ('00000000-0000-0000-0000-0000000000fb', 'reflection_note', 'audio/webm', 1000, 10) $$,
@@ -65,16 +68,14 @@ select throws_ok(
   '23514', null, 'only audio, images and PDF are accepted');
 
 select results_eq(
-  $$ select r2_key, owner_id from public.files where id = '00000000-0000-0000-0000-00000000f001' $$,
-  $$ values ('00000000-0000-0000-0000-0000000000fa/reflection_note/00000000-0000-0000-0000-00000000f001'::text,
-             '00000000-0000-0000-0000-0000000000c2'::uuid) $$,
-  'the server sets the R2 key and the owner');
+  $$ select r2_key = space_id::text || '/reflection_note/' || id::text, owner_id from public.files $$,
+  $$ values (true, '00000000-0000-0000-0000-0000000000c2'::uuid) $$,
+  'the server sets the R2 key (space/kind/id) and the owner');
 select ok(
-  (select retention_until between now() + interval '89 days' and now() + interval '91 days'
-     from public.files where id = '00000000-0000-0000-0000-00000000f001'),
+  (select retention_until between now() + interval '89 days' and now() + interval '91 days' from public.files),
   'voice notes are kept 90 days (F-14 deletes them unless starred)');
 select results_eq(
-  $$ update public.files set starred = true where id = '00000000-0000-0000-0000-00000000f001' returning starred $$,
+  $$ update public.files set starred = true returning starred $$,
   $$ values (true) $$,
   'the owner can star their note');
 reset role;
@@ -83,7 +84,7 @@ reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c3');
 select is_empty($$ select id from public.files $$, 'another member of the Space cannot see it');
 select is_empty(
-  $$ update public.files set starred = false where id = '00000000-0000-0000-0000-00000000f001' returning 1 $$,
+  $$ update public.files set starred = false returning 1 $$,
   'and cannot change it');
 reset role;
 
@@ -92,12 +93,12 @@ select is_empty($$ select id from public.files $$, 'a member of another Space ca
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
-select results_eq($$ select id from public.files $$, $$ values ('00000000-0000-0000-0000-00000000f001'::uuid) $$,
+select results_eq($$ select owner_id from public.files $$, $$ values ('00000000-0000-0000-0000-0000000000c2'::uuid) $$,
   'the Space admin can see it (they confirm missed-day notes)');
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c0');
-select results_eq($$ select id from public.files $$, $$ values ('00000000-0000-0000-0000-00000000f001'::uuid) $$,
+select results_eq($$ select owner_id from public.files $$, $$ values ('00000000-0000-0000-0000-0000000000c2'::uuid) $$,
   'the Space owner can see it');
 select throws_ok($$ delete from public.files $$, '42501', null, 'nobody deletes files through the API (F-14 does)');
 reset role;
@@ -108,11 +109,11 @@ select throws_ok($$ select id from public.files $$, '42501', null, 'anon cannot 
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c2');
-insert into public.files (id, space_id, kind, mime, size_bytes)
-values ('00000000-0000-0000-0000-00000000f002', '00000000-0000-0000-0000-0000000000fa', 'donation_proof', 'image/jpeg', 240000);
+insert into public.files (space_id, kind, mime, size_bytes)
+values ('00000000-0000-0000-0000-0000000000fa', 'donation_proof', 'image/jpeg', 240000);
 reset role;
 select is(
-  (select retention_until from public.files where id = '00000000-0000-0000-0000-00000000f002'), null,
+  (select retention_until from public.files where kind = 'donation_proof'), null,
   'a donation proof has no deletion date until an admin confirms it (A-01, F-14)');
 
 select * from finish();
