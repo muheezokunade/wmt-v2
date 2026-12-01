@@ -45,10 +45,10 @@ select ok(
 
 -- The job passes everything it listed (and, here, more): only due rows go.
 select results_eq(
-  $$ select id from private.delete_expired_files(array[
+  $$ select d from private.delete_expired_files(array[
        '00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa02',
        '00000000-0000-0000-0000-00000000aa03', '00000000-0000-0000-0000-00000000aa04',
-       '00000000-0000-0000-0000-00000000aa05']::uuid[]) order by 1 $$,
+       '00000000-0000-0000-0000-00000000aa05']::uuid[]) d order by 1 $$,
   $$ values ('00000000-0000-0000-0000-00000000aa01'::uuid), ('00000000-0000-0000-0000-00000000aa04'::uuid) $$,
   'only the due rows are deleted');
 
