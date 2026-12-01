@@ -5,7 +5,9 @@
 #   scripts/backup/restore-test.sh <dump-dir>
 #
 # The scratch project is a fresh `supabase init` in a temporary folder, so none of this repo's
-# migrations are applied: everything in it comes from the backup.
+# migrations are applied: everything in it comes from the backup. It loads app-data.sql (public
+# and private schemas). data.sql also holds Supabase Auth's tables, which only restore into a
+# project on the same Auth version, so they are for real restores into a hosted project.
 set -euo pipefail
 dump="$(cd "${1:?usage: restore-test.sh <dump-dir>}" && pwd)"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -25,14 +27,13 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/roles.sql" \
   --file "$dump/schema.sql" \
   --command 'SET session_replication_role = replica' \
-  --file "$dump/data.sql"
+  --file "$dump/app-data.sql"
 
 echo "Restored. Rows now in the scratch database:"
 psql "$DB_URL" -At -c "select 'spaces', count(*) from public.spaces union all
                        select 'memberships', count(*) from public.memberships union all
                        select 'profiles', count(*) from public.profiles union all
-                       select 'files', count(*) from public.files union all
-                       select 'auth.users', count(*) from auth.users"
+                       select 'files', count(*) from public.files"
 
 # The repo's database tests, run against the restored copy.
 mkdir -p supabase/tests

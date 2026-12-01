@@ -57,6 +57,12 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
 5. **Point the app at it:** set the new project ref in the GitHub environment (`SUPABASE_PROJECT_REF`), then re-run the deploys.
 6. **Practise first:** try it on a scratch project with `scripts/backup/restore-test.sh <folder>`. It does steps 4–5 on a local scratch database and runs the tests.
 
+## What the monthly test checks, and what it doesn't
+
+- **What it checks:** the restore test loads `roles.sql`, `schema.sql` and `app-data.sql` (the app's own tables) into a scratch database, then runs every pgTAP test.
+- **What it doesn't:** Supabase Auth's tables (`auth.users` and others) are only in `data.sql`. They restore only into a project on the same Auth version as the one backed up, so the scratch test can't load them.
+- **For a real restore:** use `data.sql` into a fresh hosted project, as in step 4 above.
+
 ## What a backup does not hold
 
 - **Voice notes and proofs.** They live in R2 (`wmt-v2-files`, `wmt-v2-files-staging`), not in the database.
