@@ -32,6 +32,7 @@ export const routes: RouteObject[] = [
   { path: '/terms', lazy: () => import('../routes/public/Terms') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
+  { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
 ];

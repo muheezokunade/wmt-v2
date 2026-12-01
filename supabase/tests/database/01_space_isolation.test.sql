@@ -38,6 +38,10 @@ insert into public.invites (space_id, created_by) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
 
+insert into public.files (space_id, owner_id, kind, mime, size_bytes, duration_seconds) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'reflection_note', 'audio/webm', 1000, 10),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'reflection_note', 'audio/webm', 1000, 10);
+
 insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');

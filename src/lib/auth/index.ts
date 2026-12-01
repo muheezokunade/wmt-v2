@@ -3,6 +3,7 @@ export { AuthProvider } from './AuthProvider';
 export { AuthContext, useAuth, type AuthState } from './context';
 export {
   SignInError,
+  accessToken,
   callbackError,
   currentUser,
   sendCode,

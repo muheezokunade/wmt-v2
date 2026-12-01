@@ -1,0 +1,168 @@
+/**
+ * The files Worker (F-07, 01 Engineering Design 9).
+ *
+ *   POST /v1/files?space=<uuid>&kind=<kind>[&seconds=<n>]   body: the file    -> 201 { id, ... }
+ *   GET  /v1/files/<uuid>/link                                                -> 200 { url, expiresAt }
+ *   GET  /v1/health                                                           -> 200 ok
+ *
+ * Both file routes act with the member's own Supabase sign-in (Authorization: Bearer <token>).
+ * The files table's RLS decides who may upload into a Space and who may see a file; this Worker
+ * only moves bytes to and from R2. It never holds the Supabase service key.
+ */
+
+export interface Env {
+  SUPABASE_URL: string;
+  SUPABASE_ANON_KEY: string;
+  R2_ACCOUNT_ID: string;
+  /** wmt-v2-files-staging or wmt-v2-files: one bucket per environment, each with its own keys. */
+  R2_BUCKET: string;
+  /** Comma-separated exact origins allowed to call this Worker. */
+  ALLOWED_ORIGINS: string;
+  /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
+  ALLOW_PREVIEW_ORIGINS?: string;
+  R2_ACCESS_KEY_ID: string;
+  R2_SECRET_ACCESS_KEY: string;
+}
+
+/** What the Worker needs from R2, so tests can stand in for it. */
+export interface Storage {
+  put(key: string, body: ArrayBuffer, contentType: string): Promise<boolean>;
+  signedGetUrl(key: string, seconds: number): Promise<string>;
+}
+
+export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
+export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
+export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
+
+const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'donation_proof']);
+const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note']);
+const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
+
+function allowedOrigin(origin: string | null, env: Env): string | null {
+  if (!origin) return null;
+  const listed = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
+  if (listed.includes(origin)) return origin;
+  return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
+}
+
+function cors(origin: string | null): Record<string, string> {
+  return origin
+    ? {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin',
+      }
+    : { Vary: 'Origin' };
+}
+
+function json(status: number, body: unknown, origin: string | null): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(origin) },
+  });
+}
+
+const fail = (status: number, error: string, origin: string | null) => json(status, { error }, origin);
+
+function bearer(request: Request): string | null {
+  const header = request.headers.get('Authorization') ?? '';
+  const match = /^Bearer\s+(\S+)$/i.exec(header);
+  return match?.[1] ?? null;
+}
+
+function rest(env: Env, token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  });
+}
+
+/** Maps a PostgREST refusal to our answer. 401: not signed in; RLS or grants: 403; checks: 400. */
+async function restFailure(response: Response, origin: string | null): Promise<Response> {
+  if (response.status === 401) return fail(401, 'not_signed_in', origin);
+  const body = (await response.json().catch(() => ({}))) as { code?: string };
+  if (response.status === 403 || body.code === '42501') return fail(403, 'not_allowed', origin);
+  if (body.code === '23514' || body.code === '22P02' || response.status === 400) return fail(400, 'invalid_file', origin);
+  return fail(502, 'database_error', origin);
+}
+
+async function upload(request: Request, url: URL, env: Env, storage: Storage, origin: string | null): Promise<Response> {
+  const token = bearer(request);
+  if (!token) return fail(401, 'not_signed_in', origin);
+
+  const space = url.searchParams.get('space') ?? '';
+  const kind = url.searchParams.get('kind') ?? '';
+  const mime = (request.headers.get('Content-Type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  if (!UUID.test(space) || !KINDS.has(kind)) return fail(400, 'bad_request', origin);
+  if (!MIMES.has(mime)) return fail(415, 'unsupported_type', origin);
+
+  const isVoice = VOICE_KINDS.has(kind);
+  if (isVoice !== mime.startsWith('audio/')) return fail(415, 'unsupported_type', origin);
+  const seconds = isVoice ? Math.round(Number(url.searchParams.get('seconds'))) : null;
+  if (isVoice && (!Number.isFinite(seconds) || (seconds ?? 0) < 1 || (seconds ?? 0) > MAX_VOICE_SECONDS)) {
+    return fail(400, 'bad_duration', origin);
+  }
+
+  const declared = Number(request.headers.get('Content-Length') ?? '0');
+  if (declared > MAX_BYTES) return fail(413, 'too_large', origin);
+  const body = await request.arrayBuffer();
+  if (body.byteLength === 0) return fail(400, 'empty_file', origin);
+  if (body.byteLength > MAX_BYTES) return fail(413, 'too_large', origin);
+
+  // 1. The row, as the member: RLS checks they are in the Space; the database sets the key.
+  const created = await rest(env, token, 'files?select=id,kind,mime,size_bytes,duration_seconds,r2_key,created_at', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ space_id: space, kind, mime, size_bytes: body.byteLength, duration_seconds: seconds }),
+  });
+  if (!created.ok) return restFailure(created, origin);
+  const [row] = (await created.json()) as Array<{ id: string; r2_key: string } & Record<string, unknown>>;
+  if (!row) return fail(502, 'database_error', origin);
+
+  // 2. The bytes, under the key the database chose.
+  const stored = await storage.put(row.r2_key, body, mime);
+  if (!stored) return fail(502, 'storage_error', origin);
+
+  const { r2_key: _key, ...file } = row;
+  void _key;
+  return json(201, file, origin);
+}
+
+async function link(request: Request, id: string, env: Env, storage: Storage, origin: string | null): Promise<Response> {
+  const token = bearer(request);
+  if (!token) return fail(401, 'not_signed_in', origin);
+  if (!UUID.test(id)) return fail(404, 'not_found', origin);
+
+  // RLS returns the row only to people allowed to see the file. Anyone else gets "not found".
+  const found = await rest(env, token, `files?id=eq.${id}&select=id,r2_key`);
+  if (!found.ok) return restFailure(found, origin);
+  const [row] = (await found.json()) as Array<{ id: string; r2_key: string }>;
+  if (!row) return fail(404, 'not_found', origin);
+
+  const url = await storage.signedGetUrl(row.r2_key, LINK_SECONDS);
+  return json(200, { url, expiresAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString() }, origin);
+}
+
+export async function handle(request: Request, env: Env, storage: Storage): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = allowedOrigin(request.headers.get('Origin'), env);
+
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
+  if (request.headers.get('Origin') && !origin) return fail(403, 'origin_not_allowed', null);
+
+  if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true }, origin);
+  if (url.pathname === '/v1/files' && request.method === 'POST') return upload(request, url, env, storage, origin);
+  const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
+  if (linkMatch && request.method === 'GET') return link(request, linkMatch[1] ?? '', env, storage, origin);
+
+  return fail(404, 'not_found', origin);
+}

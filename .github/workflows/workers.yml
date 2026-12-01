@@ -1,0 +1,143 @@
+name: Workers
+
+# The files Worker (F-07): signed links to voice notes and proofs in private R2 buckets.
+#
+#   Pull request  -> deploy wmt-files-staging (staging is for testing; it talks to staging Supabase)
+#   Push to main  -> deploy wmt-files-staging, then wmt-files-production
+#
+# One bucket and one bucket-scoped R2 token per environment. Pull request code runs on the
+# staging Worker, so staging keys must never be able to read production voice notes:
+#   staging     -> bucket wmt-v2-files-staging, keys from the "staging" GitHub Environment
+#   production  -> bucket wmt-v2-files,         keys from the "production" GitHub Environment
+# Before deploying, the job proves the keys reach their own bucket and are refused on the other.
+#
+# Needs:
+#   secrets.CLOUDFLARE_API_TOKEN, vars.CLOUDFLARE_ACCOUNT_ID  - Workers Scripts Edit (no R2 access;
+#                                                               buckets are made in the dashboard)
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY                     - per Environment, object read/write on
+#                                                               that environment's bucket only
+#   secrets.SUPABASE_ACCESS_TOKEN, vars.SUPABASE_PROJECT_REF   - to read the public anon key
+
+on:
+  pull_request:
+    paths:
+      - "workers/**"
+      - ".github/workflows/workers.yml"
+  push:
+    branches: [main]
+    paths:
+      - "workers/**"
+      - ".github/workflows/workers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: 4.170.0
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  deploy:
+    name: Deploy files Worker (${{ matrix.target }})
+    strategy:
+      max-parallel: 1
+      matrix:
+        target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.target }}
+    concurrency:
+      group: worker-files-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      OWN_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files' || 'wmt-v2-files-staging' }}
+      OTHER_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files-staging' || 'wmt-v2-files' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Worker tests
+        run: npx vitest run workers
+      # Buckets are made in the Cloudflare dashboard, never from CI, and the CI token is not
+      # widened to list them. The key check below is the real gate: it fails if the bucket is
+      # missing or the keys reach the other environment's bucket.
+      - name: Staging bucket exists (informational)
+        if: matrix.target == 'staging'
+        run: |
+          if ! list=$(npx --yes wrangler@${WRANGLER_VERSION} r2 bucket list 2>&1); then
+            echo "::warning::The CI Cloudflare token cannot list R2 buckets, so this step is skipped. The R2 key check below still proves ${OWN_BUCKET} exists and is reachable."
+            exit 0
+          fi
+          if echo "$list" | grep -Eq "^name:[[:space:]]+${OWN_BUCKET}$"; then
+            echo "Bucket ${OWN_BUCKET} exists."
+          else
+            echo "::error::Bucket ${OWN_BUCKET} is missing. Create it in the Cloudflare dashboard (R2, Western Europe)."
+            exit 1
+          fi
+      - name: R2 keys belong to this environment and reach only its bucket
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::error::R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY are missing from the ${{ matrix.target }} GitHub Environment."
+            exit 1
+          fi
+          probe() {
+            curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "aws:amz:auto:s3" \
+              --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
+              "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/$1?list-type=2&max-keys=1"
+          }
+          own=$(probe "$OWN_BUCKET")
+          other=$(probe "$OTHER_BUCKET")
+          echo "Keys on ${OWN_BUCKET}: HTTP ${own}. Keys on ${OTHER_BUCKET}: HTTP ${other}."
+          if [ "$own" != "200" ]; then
+            echo "::error::The ${{ matrix.target }} R2 keys cannot read ${OWN_BUCKET}. Add a token scoped to ${OWN_BUCKET} to the ${{ matrix.target }} Environment."
+            exit 1
+          fi
+          if [ "$other" = "200" ]; then
+            echo "::error::The ${{ matrix.target }} R2 keys can also read ${OTHER_BUCKET}. Use a token scoped to ${OWN_BUCKET} only (the repository-level R2 secrets may be shadowing a missing Environment secret)."
+            exit 1
+          fi
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Supabase public settings
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+            | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$key" ]; then echo "::error::No anon or publishable key for $PROJECT_REF"; exit 1; fi
+          echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
+          echo "SUPABASE_ANON_KEY=${key}" >> "$GITHUB_ENV"
+      - name: Deploy
+        run: |
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
+            --var "SUPABASE_URL:${SUPABASE_URL}" \
+            --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
+            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
+      - name: R2 keys as Worker secrets
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY}))' \
+            | npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/files/wrangler.toml --env ${{ matrix.target }}
+      - name: Health check
+        run: |
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
+          url="https://wmt-files-${{ matrix.target }}.${sub}.workers.dev"
+          # A new workers.dev address can take a minute or two to answer.
+          for i in $(seq 1 24); do
+            if curl -fsS "${url}/v1/health" 2>/dev/null; then echo; echo "::notice::Files Worker live at ${url}"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::${url}/v1/health did not answer"; exit 1
