@@ -62,6 +62,8 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - run: supabase link --project-ref "$PROJECT_REF"
+      - name: Database address (session pooler)
+        run: echo "DB_URL=$(bash scripts/backup/db-url.sh)" >> "$GITHUB_ENV"
       - name: Dump staging
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
       - name: Restore into a scratch database and run the tests
@@ -119,6 +121,9 @@ jobs:
           sudo install age/age age/age-keygen /usr/local/bin/
       - if: env.RUN == 'true'
         run: supabase link --project-ref "$PROJECT_REF"
+      - name: Database address (session pooler)
+        if: env.RUN == 'true'
+        run: echo "DB_URL=$(bash scripts/backup/db-url.sh)" >> "$GITHUB_ENV"
       - name: Dump
         if: env.RUN == 'true'
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"

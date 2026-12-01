@@ -15,10 +15,12 @@ Supabase Free has no automatic backups, so this is the only copy. It must work b
 | First Sunday, 04:00 UTC | Download the newest staging backup, decrypt it, restore it into a scratch database, run the pgTAP tests | GitHub Actions, "Backups" |
 | Every pull request that touches migrations or backups | Dump staging, restore it, run the tests. **Nothing is uploaded.** | GitHub Actions, "Dry run" |
 
-Each backup is a `tar.gz` of four files, made with Supabase's own CLI:
+Each backup is a `tar.gz` made with Supabase's own CLI. It holds:
 - `roles.sql`
 - `schema.sql`
 - `data.sql` (with `COPY`)
+- `app-data.sql`: the app's own tables, which the restore test loads
+- `auth-triggers.sql`: our triggers on Supabase Auth's tables, such as the profile made at sign-up. The schema dump leaves the auth schema out, so without this a restored project would stop making profiles.
 - `manifest.txt`: the time, the project, the git commit and the migrations
 
 The `tar.gz` is encrypted to one age public key, then uploaded.
@@ -51,7 +53,7 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
 5. **Restore into a fresh Supabase project:** get its connection string from the dashboard (Connect → Session pooler), then run:
    ```bash
    psql "$NEW_DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
-     --file roles.sql --file schema.sql \
+     --file roles.sql --file schema.sql --file auth-triggers.sql \
      --command 'SET session_replication_role = replica' --file data.sql
    ```
    If `roles.sql` stops at `permission denied for parameter …`, delete that `ALTER ROLE … SET …` line and run it again. A hosted project's `postgres` user may not set some role parameters.

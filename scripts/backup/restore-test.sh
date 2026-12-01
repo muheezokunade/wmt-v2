@@ -35,6 +35,7 @@ done
 psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/roles.sql" \
   --file "$dump/schema.sql" \
+  --file "$dump/auth-triggers.sql" \
   --command 'SET session_replication_role = replica' \
   --file "$dump/app-data.sql"
 
