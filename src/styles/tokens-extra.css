@@ -4,7 +4,7 @@
  * Recorded in the WMT Design System (D-10) as "to add to tokens.css or replace".
  */
 :root {
-  --quiet: #c9cacc;                        /* quiet story ring, toggle off track (canvas) */
+  --quiet: #8d8f93;                        /* quiet story ring, toggle off track (DEC-28: 3.2:1 on white) */
   --accent-track: rgba(15, 110, 98, 0.18); /* track behind a hero progress line (canvas) */
   --avatar: 36px;                          /* tab header initials avatar */
   --goal-ring: 52px;                       /* goal ring diameter */
