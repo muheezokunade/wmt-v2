@@ -38,3 +38,37 @@ describe('install prompt', () => {
     expect(isIosBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')).toBe(false);
   });
 });
+
+describe('public pages', () => {
+  it.each([
+    ['/privacy', 'Privacy at We Move Tomorrow'],
+    ['/privacy/', 'Privacy at We Move Tomorrow'],
+    ['/terms', 'Terms of Service'],
+    ['/terms/', 'Terms of Service'],
+    ['/contact', 'Contact WMT'],
+  ])('%s renders its page', async (path, heading) => {
+    open(path);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy();
+  });
+
+  it('terms state the early-exit charge and never say cancel anytime', async () => {
+    open('/terms');
+    expect(await screen.findByText(/Early-exit charge\./)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/cancel any ?time/i);
+    expect(document.body.textContent).toMatch(/18 or over/);
+  });
+
+  it('privacy says the family of ten sees your day and that you must be 18', async () => {
+    open('/privacy');
+    expect(await screen.findByText(/Your Buddy Family sees your day\./)).toBeTruthy();
+    expect(document.body.textContent).toMatch(/18 or over/);
+  });
+
+  it('the 404 page links to the app and contact', async () => {
+    open('/no-such-page');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeTruthy();
+    const appLinks = screen.getAllByRole('link', { name: 'Open the app' });
+    expect(appLinks.every((a) => a.getAttribute('href') === '/today')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
+  });
+});

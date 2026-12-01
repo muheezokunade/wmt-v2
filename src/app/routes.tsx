@@ -21,6 +21,10 @@ export const routes: RouteObject[] = [
       { path: '/you', lazy: () => import('../routes/tabs/You') },
     ],
   },
+  // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
+  { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
+  { path: '/terms', lazy: () => import('../routes/public/Terms') },
+  { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
