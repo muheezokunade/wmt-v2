@@ -67,6 +67,9 @@ jobs:
       - name: Dump staging
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
       - name: Restore into a scratch database and run the tests
+        # The pull request's own new migrations go on top of the restored copy first.
+        env:
+          APPLY_NEW_MIGRATIONS: "true"
         run: bash scripts/backup/restore-test.sh "$RUNNER_TEMP/dump"
 
   backup:
