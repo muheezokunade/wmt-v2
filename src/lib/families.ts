@@ -1,0 +1,140 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
+/** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
+
+export type Gender = 'brother' | 'sister' | null;
+export type FamilyMember = { userId: string; firstName: string | null; gender: Gender };
+export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support' };
+export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
+
+/** "Amina" -> "AM"; no name yet -> "?" */
+export function initials(name: string | null): string {
+  const clean = (name ?? '').trim();
+  if (!clean) return '?';
+  const parts = clean.split(/\s+/);
+  return (parts.length > 1 ? (parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '') : clean.slice(0, 2)).toUpperCase();
+}
+
+export function buddyOf(family: Family, userId: string): FamilyMember | null {
+  const pair = family.pairs.find((p) => p.kind === 'buddy' && (p.a === userId || p.b === userId));
+  if (!pair) return null;
+  const other = pair.a === userId ? pair.b : pair.a;
+  return family.members.find((m) => m.userId === other) ?? null;
+}
+
+async function loadFamilies(spaceId: string, onlyIds?: string[]): Promise<Family[]> {
+  const db = supabase();
+  let families = db.from('buddy_families').select('id, name').eq('space_id', spaceId).is('archived_at', null).order('name');
+  if (onlyIds) families = families.in('id', onlyIds);
+  const { data: fams, error } = await families;
+  if (error) throw error;
+  if (!fams?.length) return [];
+  const ids = fams.map((f) => f.id as string);
+  const [{ data: members, error: mErr }, { data: pairs, error: pErr }] = await Promise.all([
+    db.from('buddy_family_members').select('family_id, user_id').in('family_id', ids).is('left_on', null),
+    db.from('buddy_pairs').select('id, family_id, member_a, member_b, kind').in('family_id', ids).is('ended_on', null),
+  ]);
+  if (mErr) throw mErr;
+  if (pErr) throw pErr;
+  const userIds = [...new Set((members ?? []).map((m) => m.user_id as string))];
+  const { data: profiles, error: prErr } = userIds.length
+    ? await db.from('profiles').select('id, first_name, gender').in('id', userIds)
+    : { data: [], error: null };
+  if (prErr) throw prErr;
+  const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+  return fams.map((f) => ({
+    id: f.id as string,
+    name: f.name as string,
+    members: (members ?? [])
+      .filter((m) => m.family_id === f.id)
+      .map((m) => {
+        const p = byId.get(m.user_id as string);
+        return { userId: m.user_id as string, firstName: (p?.first_name as string | null) ?? null, gender: (p?.gender as Gender) ?? null };
+      }),
+    pairs: (pairs ?? [])
+      .filter((p) => p.family_id === f.id)
+      .map((p) => ({ id: p.id as string, a: p.member_a as string, b: p.member_b as string, kind: p.kind as Pair['kind'] })),
+  }));
+}
+
+/** The signed-in member's family (RLS shows only their own). */
+export function useMyFamily(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['my-family', spaceId, userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { data, error } = await supabase()
+        .from('buddy_family_members')
+        .select('family_id')
+        .eq('space_id', spaceId)
+        .eq('user_id', userId as string)
+        .is('left_on', null)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      const [family] = await loadFamilies(spaceId, [data.family_id as string]);
+      return family ?? null;
+    },
+  });
+}
+
+/** Every family in the Space, and the members not in one yet (owners and admins). */
+export function useFamiliesAdmin(spaceId: string) {
+  return useQuery({
+    queryKey: ['families-admin', spaceId],
+    queryFn: async () => {
+      const families = await loadFamilies(spaceId);
+      const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
+      const { data: memberships, error } = await supabase()
+        .from('memberships')
+        .select('user_id')
+        .eq('space_id', spaceId)
+        .eq('status', 'active');
+      if (error) throw error;
+      const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
+      const { data: profiles, error: pErr } = free.length
+        ? await supabase().from('profiles').select('id, first_name, gender').in('id', free)
+        : { data: [], error: null };
+      if (pErr) throw pErr;
+      const unassigned: FamilyMember[] = (profiles ?? []).map((p) => ({
+        userId: p.id as string,
+        firstName: (p.first_name as string | null) ?? null,
+        gender: (p.gender as Gender) ?? null,
+      }));
+      return { families, unassigned };
+    },
+  });
+}
+
+const FAILURES: Record<string, string> = {
+  not_allowed: 'Only the Space owner and admins can build families.',
+  family_full: 'That family already has ten members.',
+  already_in_a_family: 'That member is already in a family.',
+  not_a_member: "That person isn't an active member of this Space.",
+  mixed_gender_buddies: 'Buddies must both be brothers or both be sisters.',
+  gender_unknown: "One of them hasn't said brother or sister yet.",
+  not_in_family: 'Both must be in this family.',
+  same_person: 'Pick two different members.',
+  family_not_found: 'That family is no longer there.',
+};
+
+export function familyMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const key = Object.keys(FAILURES).find((k) => message.includes(k));
+  if (key) return FAILURES[key] ?? '';
+  if (/duplicate key.*name/i.test(message)) return 'A family with that name already exists.';
+  return 'Something went wrong on our side. Please try again.';
+}
+
+async function rpc(name: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const createFamily = (spaceId: string, name: string) => rpc('create_family', { p_space: spaceId, p_name: name }) as Promise<string>;
+export const addFamilyMember = (familyId: string, userId: string) => rpc('add_family_member', { p_family: familyId, p_user: userId });
+export const removeFamilyMember = (familyId: string, userId: string) => rpc('remove_family_member', { p_family: familyId, p_user: userId });
+export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support' = 'buddy') =>
+  rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind });
