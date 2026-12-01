@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// F-12: keep Supabase Auth's email settings in the repo (supabase/auth.json + supabase/templates).
+//
+//   node scripts/auth-config.mjs check   compare a project with the repo; print what differs
+//   node scripts/auth-config.mjs apply   write the repo's settings to the project, then re-check
+//
+// Needs SUPABASE_ACCESS_TOKEN and PROJECT_REF. Only the keys in auth.json are read or written;
+// SMTP host, user and password stay in the dashboard and are never printed.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const mode = process.argv[2];
+const token = process.env.SUPABASE_ACCESS_TOKEN;
+const ref = process.env.PROJECT_REF;
+
+if (!['check', 'apply'].includes(mode ?? '')) {
+  console.error('Usage: node scripts/auth-config.mjs check|apply');
+  process.exit(2);
+}
+if (!token || !ref) {
+  console.error('SUPABASE_ACCESS_TOKEN and PROJECT_REF are required.');
+  process.exit(2);
+}
+
+/** The settings from supabase/auth.json, with "@templates/x.html" replaced by the file's text. */
+export function desiredSettings() {
+  const raw = JSON.parse(readFileSync(join(root, 'supabase', 'auth.json'), 'utf8'));
+  delete raw._comment;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === 'string' && value.startsWith('@')) {
+      raw[key] = readFileSync(join(root, 'supabase', value.slice(1)), 'utf8');
+    }
+  }
+  return raw;
+}
+
+const api = (path, init = {}) =>
+  fetch(`https://api.supabase.com/v1/projects/${ref}/${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+  });
+
+const short = (value) =>
+  typeof value === 'string' && value.length > 60
+    ? `${value.length} chars, sha256 ${createHash('sha256').update(value).digest('hex').slice(0, 12)}`
+    : JSON.stringify(value);
+
+async function current() {
+  const response = await api('config/auth');
+  if (!response.ok) throw new Error(`Reading auth settings failed: HTTP ${response.status}`);
+  return response.json();
+}
+
+function differences(want, have) {
+  return Object.keys(want).filter((key) => want[key] !== have[key]);
+}
+
+const want = desiredSettings();
+const before = await current();
+const changed = differences(want, before);
+
+console.log(`Project ${ref}: ${Object.keys(want).length} settings kept in the repo.`);
+for (const key of Object.keys(want)) {
+  const same = !changed.includes(key);
+  console.log(`  ${same ? 'same   ' : 'differs'} ${key}${same ? '' : `: ${short(before[key])} -> ${short(want[key])}`}`);
+}
+
+if (mode === 'check') {
+  if (changed.length) console.log(`::notice::${changed.length} setting(s) would change on ${ref} when this is applied.`);
+  process.exit(0);
+}
+
+if (!changed.length) {
+  console.log('Nothing to change.');
+  process.exit(0);
+}
+
+const patch = Object.fromEntries(changed.map((key) => [key, want[key]]));
+const response = await api('config/auth', { method: 'PATCH', body: JSON.stringify(patch) });
+if (!response.ok) {
+  console.error(`::error::Updating auth settings failed: HTTP ${response.status}`);
+  process.exit(1);
+}
+const left = differences(want, await current());
+if (left.length) {
+  console.error(`::error::Still different after the update: ${left.join(', ')}`);
+  process.exit(1);
+}
+console.log(`Applied ${changed.length} setting(s) to ${ref}: ${changed.join(', ')}.`);
