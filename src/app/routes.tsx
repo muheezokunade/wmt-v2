@@ -16,6 +16,10 @@ export const routes: RouteObject[] = [
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
+      // D-01: add, edit and plan (07 Part B: /goals/:id/edit, /goals/plan).
+      { path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
+      { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { path: '/community', lazy: () => import('../routes/tabs/Community') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
@@ -33,6 +37,16 @@ export const routes: RouteObject[] = [
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
+  {
+    path: '/dev/goals',
+    lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/tabs/Goals') },
+      { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
+      { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+    ],
+  },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
 ];

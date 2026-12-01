@@ -1,0 +1,291 @@
+/* Goals, Edit goal, Plan the month (canvas Goals, GoalEditor, PlanMonth) */
+.body {
+  padding: 0 var(--page-x) 24px;
+}
+.heroBleed {
+  margin: 16px calc(-1 * var(--page-x)) 0;
+}
+.heroButton {
+  width: 100%;
+}
+
+/* Goal list */
+.goal {
+  border-bottom: 1px solid var(--line);
+}
+.goalHead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.goalText {
+  flex: 1;
+  min-width: 0;
+}
+.goalTitle {
+  display: block;
+  font-size: var(--fs-row);
+  line-height: 22px;
+  font-weight: 600;
+}
+.goalSub {
+  display: block;
+  font-size: var(--fs-meta);
+  line-height: 20px;
+  color: var(--ink-muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.actions {
+  padding: 0 0 16px 66px;
+}
+.actionLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-size: 15px;
+}
+.actionLine > span:first-child {
+  flex: 1;
+}
+.when {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.must {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  color: var(--must);
+}
+.textLink {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.center {
+  display: block;
+  margin-top: 20px;
+  text-align: center;
+}
+.empty {
+  margin: 24px 0 12px;
+  font-size: var(--fs-body);
+  line-height: 22px;
+  color: var(--ink-muted);
+}
+
+/* Forms */
+.label {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.input,
+.textarea,
+.select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+}
+.textarea {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  line-height: 22px;
+  resize: vertical;
+}
+.input:focus-visible,
+.textarea:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.target {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+}
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 24px 0 6px;
+}
+.sectionHead h2 {
+  margin: 0;
+  font-size: var(--fs-subtitle);
+  font-weight: 700;
+}
+.actionRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.actionRow > span:first-child {
+  flex: 1;
+}
+.actionName {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.actionEditor {
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--line);
+}
+.days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.editorFoot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.danger {
+  color: var(--danger);
+  text-decoration: none;
+}
+.note {
+  margin-top: 18px;
+  padding: 12px 14px;
+  background: var(--chip);
+  border-radius: var(--radius-button);
+  font-size: var(--fs-meta);
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+.errors {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-button);
+  color: var(--danger);
+  font-size: var(--fs-meta);
+  line-height: 20px;
+}
+.errors ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.save {
+  margin-top: 14px;
+}
+
+/* Plan the month */
+.planGoal {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.planTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.planTitle > span:nth-child(2) {
+  flex: 1;
+  font-size: var(--fs-row);
+  font-weight: 600;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  flex: none;
+}
+.dot.faith { background: var(--faith); }
+.dot.health { background: var(--health); }
+.dot.learning { background: var(--learning); }
+.dot.work { background: var(--work); }
+.choices {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.choice {
+  min-height: 38px;
+  border: none;
+  border-radius: var(--radius-button);
+  background: var(--chip);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.choice[aria-checked='true'] {
+  background: var(--ink);
+  color: #ffffff;
+}
+.addGoal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  color: var(--ink);
+}
+.plus {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex: none;
+}
+.summary {
+  margin-top: 16px;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+@media (min-width: 640px) {
+  .target {
+    grid-template-columns: 160px 1fr;
+  }
+}

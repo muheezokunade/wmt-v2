@@ -42,6 +42,16 @@ insert into public.files (space_id, owner_id, kind, mime, size_bytes, duration_s
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'reflection_note', 'audio/webm', 1000, 10),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'reflection_note', 'audio/webm', 1000, 10);
 
+insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
+  ('0000000a-0000-0000-0000-0000000000a6', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1',
+   date_trunc('month', now())::date, 'faith', 'Goal A', 10, 'days'),
+  ('0000000b-0000-0000-0000-0000000000b6', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1',
+   date_trunc('month', now())::date, 'work', 'Goal B', 10, 'days');
+insert into public.tasks (space_id, owner_id, goal_id, title, effective_from) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000a6', 'Task A', current_date),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000b6', 'Task B', current_date);
+update public.goals set title = title || ' (edited)';  -- one goal_revisions row per Space
+
 insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');

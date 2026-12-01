@@ -1,0 +1,351 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Chip, ChipGroup, SubHeader, Toggle } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import {
+  ANCHORS,
+  PILLARS,
+  SCHEDULES,
+  WEEKDAYS,
+  GoalError,
+  actionWhen,
+  changesStart,
+  draftProblems,
+  dropGoal,
+  isoDate,
+  monthName,
+  monthStart,
+  saveGoal,
+  shortDay,
+  useGoals,
+  type Action,
+  type GoalDraft,
+} from '../../lib/goals';
+import s from './Goals.module.css';
+
+const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
+
+const WHY: Record<string, string> = {
+  needs_an_action: 'Add at least one daily action.',
+  month_closed: 'That month has ended, so its goals can no longer change.',
+  goal_not_found: 'This goal is no longer there. It may have been dropped.',
+  not_a_member: "You're not a member of this Space.",
+  invalid: 'Something in the goal was refused. Check the target and the actions.',
+  network: 'No connection. Check your internet and try again.',
+};
+
+/** Add a goal (/goals/new) and Edit goal (/goals/:id/edit): canvas GoalEditor (07 C7). */
+export function Component() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const space = useSpace();
+  const auth = useAuth();
+  const today = new Date();
+  const month = params.get('month') ?? monthStart(today);
+  const tomorrow = isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+  const goals = useGoals(space.id, auth.user?.id ?? null, month, tomorrow);
+  const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
+
+  const [draft, setDraft] = useState<GoalDraft | null>(
+    id ? null : { month, pillar: 'faith', title: '', why: '', target_value: 0, target_unit: '', actions: [{ ...NEW_ACTION }] },
+  );
+  const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (existing && !draft) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
+  }, [existing, draft]);
+
+  if (id && !draft) {
+    return (
+      <>
+        <SubHeader title="Edit goal" backTo="/goals" />
+        <div className={s.body}>
+          {goals.isLoading ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={s.empty}>This goal is no longer there.</p>}
+        </div>
+      </>
+    );
+  }
+  if (!draft) return null;
+
+  const starts = changesStart(today, draft.month);
+  const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
+  const updateAction = (index: number, patch: Partial<Action>) =>
+    update({ actions: draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
+
+  async function onSave() {
+    if (!draft) return;
+    const found = draftProblems(draft);
+    setProblems(found);
+    if (found.length) return;
+    setBusy(true);
+    try {
+      await saveGoal(space.id, draft);
+      await queryClient.invalidateQueries({ queryKey: ['goals'] });
+      navigate('/goals', { replace: true });
+    } catch (err) {
+      setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
+      setBusy(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!draft?.id) return;
+    if (!window.confirm(`Delete "${draft.title}"? Its daily actions stop tomorrow. Your history stays.`)) return;
+    setBusy(true);
+    try {
+      await dropGoal(draft.id);
+      await queryClient.invalidateQueries({ queryKey: ['goals'] });
+      navigate('/goals', { replace: true });
+    } catch (err) {
+      setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? '']);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <SubHeader
+        title={draft.id ? 'Edit goal' : 'New goal'}
+        subline={draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : undefined}
+        backTo="/goals"
+      />
+      <div className={s.body}>
+        {draft.id && (
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="button" className={`${s.textLink} ${s.danger}`} onClick={() => void onDelete()} disabled={busy}>
+              Delete
+            </button>
+          </div>
+        )}
+
+        <span className={s.label} id="pillar-label">
+          Pillar
+        </span>
+        <ChipGroup label="Pillar" single>
+          {PILLARS.map((p) => (
+            <Chip key={p.id} mode="radio" selected={draft.pillar === p.id} onClick={() => update({ pillar: p.id })}>
+              {p.label}
+            </Chip>
+          ))}
+        </ChipGroup>
+
+        <label className={s.label} htmlFor="goal-title">
+          Goal
+        </label>
+        <input
+          id="goal-title"
+          className={s.input}
+          placeholder="What do you want to achieve?"
+          value={draft.title}
+          maxLength={120}
+          onChange={(e) => update({ title: e.target.value })}
+        />
+
+        <label className={s.label} htmlFor="goal-why">
+          Why it matters to you
+        </label>
+        <textarea
+          id="goal-why"
+          className={s.textarea}
+          placeholder="This shows when you open the goal"
+          value={draft.why ?? ''}
+          maxLength={500}
+          onChange={(e) => update({ why: e.target.value })}
+        />
+
+        <span className={s.label}>Target this month</span>
+        <div className={s.target}>
+          <input
+            aria-label="Target number"
+            className={s.input}
+            inputMode="numeric"
+            placeholder="150"
+            value={draft.target_value ? String(draft.target_value) : ''}
+            onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
+          />
+          <input
+            aria-label="Target unit"
+            className={s.input}
+            placeholder="prayers on time"
+            value={draft.target_unit}
+            maxLength={40}
+            onChange={(e) => update({ target_unit: e.target.value })}
+          />
+        </div>
+
+        <div className={s.sectionHead}>
+          <h2>Daily actions</h2>
+          <button
+            type="button"
+            className={s.textLink}
+            onClick={() => {
+              update({ actions: [...draft.actions, { ...NEW_ACTION }] });
+              setOpenAction(draft.actions.length);
+            }}
+          >
+            Add an action
+          </button>
+        </div>
+
+        {draft.actions.map((action, index) =>
+          openAction === index ? (
+            <ActionEditor
+              key={index}
+              action={action}
+              onChange={(patch) => updateAction(index, patch)}
+              onDone={() => setOpenAction(null)}
+              onRemove={() => {
+                update({ actions: draft.actions.filter((_, i) => i !== index) });
+                setOpenAction(null);
+              }}
+            />
+          ) : (
+            <button key={index} type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
+              <span>
+                <span className={s.actionName}>{action.title || 'New action'}</span>
+                <span className={s.when}>{actionWhen(action)}</span>
+              </span>
+              {action.must && <span className={s.must}>MUST</span>}
+            </button>
+          ),
+        )}
+
+        <p className={s.note}>
+          {starts.toDateString() === new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).toDateString()
+            ? `Changes start tomorrow, ${shortDay(starts)}.`
+            : `Changes start on ${shortDay(starts)}.`}
+        </p>
+
+        {problems.length > 0 && (
+          <div className={s.errors} role="alert">
+            <ul>
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className={s.save}>
+          <Button block onClick={() => void onSave()} disabled={busy}>
+            {busy ? 'Saving…' : 'Save goal'}
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ActionEditor({
+  action,
+  onChange,
+  onDone,
+  onRemove,
+}: {
+  action: Action;
+  onChange: (patch: Partial<Action>) => void;
+  onDone: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className={s.actionEditor}>
+      <label className={s.label} htmlFor="action-title">
+        Action
+      </label>
+      <input
+        id="action-title"
+        className={s.input}
+        placeholder="e.g. Read 2 pages of Qur'an"
+        value={action.title}
+        maxLength={120}
+        autoFocus
+        onChange={(e) => onChange({ title: e.target.value })}
+      />
+
+      <span className={s.label}>How often</span>
+      <ChipGroup label="How often" single>
+        {SCHEDULES.map((sch) => (
+          <Chip
+            key={sch.id}
+            mode="radio"
+            selected={action.schedule === sch.id}
+            onClick={() => onChange({ schedule: sch.id, days: sch.id === 'days' ? (action.days ?? []) : null })}
+          >
+            {sch.label}
+          </Chip>
+        ))}
+      </ChipGroup>
+      {action.schedule === 'days' && (
+        <div className={s.days} role="group" aria-label="Days">
+          {WEEKDAYS.map((day, d) => {
+            const on = (action.days ?? []).includes(d);
+            return (
+              <Chip
+                key={day}
+                selected={on}
+                onClick={() =>
+                  onChange({ days: on ? (action.days ?? []).filter((x) => x !== d) : [...(action.days ?? []), d].sort() })
+                }
+              >
+                {day}
+              </Chip>
+            );
+          })}
+        </div>
+      )}
+
+      <label className={s.label} htmlFor="action-when">
+        When
+      </label>
+      <select
+        id="action-when"
+        className={s.select}
+        value={action.anchor}
+        onChange={(e) => {
+          const anchor = e.target.value as Action['anchor'];
+          onChange({ anchor, at_time: anchor === 'at_time' ? (action.at_time ?? '21:30') : null });
+        }}
+      >
+        {ANCHORS.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.label}
+          </option>
+        ))}
+      </select>
+      {action.anchor === 'at_time' && (
+        <input
+          aria-label="Time"
+          type="time"
+          className={s.input}
+          style={{ marginTop: 10 }}
+          value={action.at_time ?? ''}
+          onChange={(e) => onChange({ at_time: e.target.value })}
+        />
+      )}
+
+      <div style={{ marginTop: 8 }}>
+        <Toggle
+          title="Non-negotiable"
+          subline="Missing it means the day counts as missed."
+          checked={action.must}
+          onChange={(must) => onChange({ must })}
+        />
+      </div>
+
+      <div className={s.editorFoot}>
+        <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
+          Remove action
+        </button>
+        <button type="button" className={s.textLink} onClick={onDone}>
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
