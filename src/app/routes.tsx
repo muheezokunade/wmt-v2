@@ -17,6 +17,9 @@ export const routes: RouteObject[] = [
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
       { path: '/community', lazy: () => import('../routes/tabs/Community') },
+      // D-07: the family space (07 Part B) and, for owners and admins, building families.
+      { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
+      { path: '/admin/families', lazy: () => import('../routes/admin/Families') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
@@ -32,7 +35,16 @@ export const routes: RouteObject[] = [
   { path: '/terms', lazy: () => import('../routes/public/Terms') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
+  { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
+  {
+    path: '/dev/family',
+    lazy: () => import('../routes/dev/FamilyPreview').then((m) => ({ Component: m.FamilyPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/community/FamilySpace') },
+      { path: 'admin', lazy: () => import('../routes/admin/Families') },
+    ],
+  },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
 ];

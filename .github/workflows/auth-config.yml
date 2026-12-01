@@ -1,0 +1,72 @@
+name: Auth email settings
+
+# F-12: the sign-in code email, OTP length and expiry, and the email send limit are kept in
+# supabase/auth.json and supabase/templates, and applied by CI, never edited by hand.
+#
+#   Pull request  -> compare staging with the repo and show what would change (changes nothing)
+#   Push to main  -> apply to staging
+#   Run workflow  -> apply to staging or production (production only from main)
+#
+# Needs: secrets.SUPABASE_ACCESS_TOKEN; vars.SUPABASE_PROJECT_REF per environment.
+
+on:
+  pull_request:
+    paths:
+      - "supabase/auth.json"
+      - "supabase/templates/**"
+      - "scripts/auth-config.mjs"
+      - ".github/workflows/auth-config.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/auth.json"
+      - "supabase/templates/**"
+      - "scripts/auth-config.mjs"
+      - ".github/workflows/auth-config.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Project to apply the auth email settings to"
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Compare staging auth settings
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/auth-config.mjs check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+
+  apply:
+    name: Apply auth settings
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' &&
+        (inputs.target == 'staging' || github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    concurrency:
+      group: auth-config-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/auth-config.mjs apply
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

@@ -1,0 +1,118 @@
+name: File retention
+
+# F-14 (01 Engineering Design 9): voice notes are deleted 90 days after upload unless starred;
+# donation proofs 90 days after an admin confirms them. Files go from R2 first, then their rows.
+#
+#   Nightly 03:15 UTC -> staging. A dry run (list only) until the repository variable
+#                        RETENTION_DELETE is "true". Production is not in this workflow yet:
+#                        add it once production holds real files and Muheez agrees.
+#   Run workflow      -> staging, dry run or delete (delete only if RETENTION_DELETE is "true").
+#
+# Needs (staging environment): SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD, R2_ACCESS_KEY_ID,
+# R2_SECRET_ACCESS_KEY (scoped to wmt-v2-files-staging); secrets.SUPABASE_ACCESS_TOKEN;
+# vars.CLOUDFLARE_ACCOUNT_ID.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/retention/**"
+      - ".github/workflows/retention.yml"
+      - "supabase/migrations/*retention*"
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: "Delete (only works when RETENTION_DELETE is true); otherwise list only"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  end-to-end:
+    # The Done-when, on every pull request: a test file past its date is gone from R2 and from
+    # the files table after the job runs. Local database; one test object in the staging bucket
+    # that this job uploads itself. Nothing else is touched.
+    name: End-to-end (local database, one test object)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: wmt-v2-files-staging
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A test file past its date, row and object
+        run: |
+          key=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000ce01', 'retention-ci@example.test');
+          insert into public.spaces (id, slug, name) values ('00000000-0000-4000-8000-00000000ce02', 'retention-ci', 'Retention CI');
+          insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds)
+            values ('00000000-0000-4000-8000-00000000ce03', '00000000-0000-4000-8000-00000000ce02',
+                    '00000000-0000-4000-8000-00000000ce01', 'reflection_note', 'audio/webm', 4, 1);
+          update public.files set retention_until = now() - interval '1 day' where id = '00000000-0000-4000-8000-00000000ce03';
+          select r2_key from public.files where id = '00000000-0000-4000-8000-00000000ce03';
+          SQL
+          )
+          key=$(echo "$key" | tail -1)
+          echo "TEST_KEY=ci-retention-test/${GITHUB_RUN_ID}/${key}" >> "$GITHUB_ENV"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "update public.files set r2_key = 'ci-retention-test/${GITHUB_RUN_ID}/${key}' where id = '00000000-0000-4000-8000-00000000ce03'"
+          printf 'test' > "$RUNNER_TEMP/test.webm"
+          curl -fsS --aws-sigv4 "aws:amz:auto:s3" --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
+            -X PUT --upload-file "$RUNNER_TEMP/test.webm" \
+            "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/ci-retention-test/${GITHUB_RUN_ID}/${key}" -o /dev/null
+          echo "Uploaded the test object."
+      - name: Run the retention job (delete on)
+        env:
+          RETENTION_DELETE: "true"
+        run: bash scripts/retention/run.sh
+      - name: The object and the row are gone; the deletion is logged
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -I --aws-sigv4 "aws:amz:auto:s3" \
+            --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
+            "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${TEST_KEY}")
+          rows=$(psql "$DB_URL" -At -c "select count(*) from public.files where id = '00000000-0000-4000-8000-00000000ce03'")
+          logged=$(psql "$DB_URL" -At -c "select count(*) from public.audit_log where action = 'file.retention_delete' and target_id = '00000000-0000-4000-8000-00000000ce03'")
+          echo "R2 object: HTTP ${status} · rows left: ${rows} · audit lines: ${logged}"
+          [ "$status" = "404" ] && [ "$rows" = "0" ] && [ "$logged" = "1" ]
+
+  retention:
+    name: Retention (staging)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: retention-staging
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: wmt-v2-files-staging
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RETENTION_DELETE: ${{ vars.RETENTION_DELETE == 'true' && (github.event_name == 'schedule' || inputs.delete) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Database address (session pooler)
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          hostport_db=${pooler%%|*}
+          user=${pooler##*|}
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "DB_URL=postgresql://${user}:$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')@${hostport_db}?sslmode=require" >> "$GITHUB_ENV"
+      - name: Delete files past their date
+        run: bash scripts/retention/run.sh

@@ -219,6 +219,15 @@ async function main() {
     });
   }
 
+  // Email header (F-12): email apps can't show SVG, so the official coloured-on-white logo is
+  // rasterized as it is (no redraw) at 2x for a 48 px tall header.
+  mkdirSync(join(OUT_PUBLIC, 'email'), { recursive: true });
+  const emailHeight = 96;
+  await png(logoFiles['wmt-coloured-on-light.svg'], join(OUT_PUBLIC, 'email/wmt-logo.png'), {
+    width: Math.round((emailHeight * FULL_VIEWBOX.w) / FULL_VIEWBOX.h),
+    height: emailHeight,
+  });
+
   console.log('Brand files written to public/ and src/assets/brand/.');
 }
 

@@ -1,0 +1,41 @@
+/* Family space (canvas FamilySpace) */
+.body {
+  padding: 0 var(--page-x) 24px;
+}
+.heroBleed {
+  margin: 8px calc(-1 * var(--page-x)) 0;
+}
+.circles {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  row-gap: 14px;
+  justify-items: center;
+}
+.person {
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+.pct {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.tag {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  color: var(--accent);
+}
+.empty {
+  margin: 24px var(--page-x);
+  font-size: var(--fs-body);
+  line-height: 22px;
+  color: var(--ink-muted);
+}
