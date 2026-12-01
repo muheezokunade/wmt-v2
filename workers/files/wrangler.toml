@@ -1,22 +1,20 @@
 # The files Worker (F-07). Deployed by .github/workflows/workers.yml, never by hand.
 # Names: wmt-files-staging (pull requests and main) and wmt-files-production (main).
+# Each environment has its own bucket and its own bucket-scoped R2 keys, because pull request
+# code runs on the staging Worker: staging keys must never reach production voice notes.
 # SUPABASE_URL, SUPABASE_ANON_KEY and R2_ACCOUNT_ID are passed with --var at deploy time;
-# R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are Worker secrets set from GitHub secrets.
+# R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are Worker secrets from that GitHub Environment.
 name = "wmt-files"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
-[vars]
-R2_BUCKET = "wmt-v2-files"
-
 [env.staging.vars]
-R2_BUCKET = "wmt-v2-files"
-KEY_PREFIX = "staging"
+R2_BUCKET = "wmt-v2-files-staging"
 ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
 
 [env.production.vars]
 R2_BUCKET = "wmt-v2-files"
-KEY_PREFIX = "production"
 ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"

@@ -6,9 +6,9 @@ const env: Env = {
   SUPABASE_URL: 'https://db.example.test',
   SUPABASE_ANON_KEY: 'anon',
   R2_ACCOUNT_ID: 'acct',
-  R2_BUCKET: 'wmt-v2-files',
-  KEY_PREFIX: 'staging',
+  R2_BUCKET: 'wmt-v2-files-staging',
   ALLOWED_ORIGINS: 'http://localhost:5173',
+  ALLOW_PREVIEW_ORIGINS: 'true',
   R2_ACCESS_KEY_ID: 'id',
   R2_SECRET_ACCESS_KEY: 'secret',
 };
@@ -65,7 +65,7 @@ describe('upload', () => {
     const r2 = storage();
     const response = await handle(uploadRequest('member'), env, r2);
     expect(response.status).toBe(201);
-    expect(r2.put).toHaveBeenCalledWith(`staging/${KEY}`, expect.any(ArrayBuffer), 'audio/webm');
+    expect(r2.put).toHaveBeenCalledWith(KEY, expect.any(ArrayBuffer), 'audio/webm');
     const body = await response.json();
     expect(body).toMatchObject({ id: FILE, size_bytes: 912_000, duration_seconds: 300 });
     expect(body).not.toHaveProperty('r2_key');
@@ -105,7 +105,7 @@ describe('download link', () => {
     const r2 = storage();
     const response = await handle(linkRequest('member'), env, r2);
     expect(response.status).toBe(200);
-    expect(r2.signedGetUrl).toHaveBeenCalledWith(`staging/${KEY}`, LINK_SECONDS);
+    expect(r2.signedGetUrl).toHaveBeenCalledWith(KEY, LINK_SECONDS);
     expect(LINK_SECONDS).toBe(600);
     expect((await response.json()).url).toContain('X-Amz-Expires=600');
   });
@@ -119,7 +119,22 @@ describe('download link', () => {
 });
 
 describe('origins', () => {
-  it('allows the app and previews, and refuses other sites', async () => {
+  it('production allows only the app, never pull request previews', async () => {
+    const production: Env = {
+      ...env,
+      R2_BUCKET: 'wmt-v2-files',
+      ALLOWED_ORIGINS: 'https://app.wemovetomorrow.com,https://wmt-v2.pages.dev',
+      ALLOW_PREVIEW_ORIGINS: undefined,
+    };
+    const from = (origin: string) =>
+      handle(new Request('https://files.example.test/v1/health', { headers: { Origin: origin } }), production, storage());
+    expect((await from('https://app.wemovetomorrow.com')).status).toBe(200);
+    expect((await from('https://wmt-v2.pages.dev')).status).toBe(200);
+    expect((await from('https://f-07-voice-notes.wmt-v2.pages.dev')).status).toBe(403);
+    expect((await from('http://localhost:5173')).status).toBe(403);
+  });
+
+  it('staging allows previews and localhost, and refuses other sites', async () => {
     const r2 = storage();
     const from = (origin: string) =>
       handle(new Request('https://files.example.test/v1/health', { headers: { Origin: origin } }), env, r2);

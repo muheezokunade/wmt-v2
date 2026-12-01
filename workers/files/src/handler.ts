@@ -14,11 +14,12 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
   R2_ACCOUNT_ID: string;
+  /** wmt-v2-files-staging or wmt-v2-files: one bucket per environment, each with its own keys. */
   R2_BUCKET: string;
-  /** "staging" or "production": both share the bucket, each under its own prefix. */
-  KEY_PREFIX: string;
-  /** Comma-separated exact origins; preview origins *.wmt-v2.pages.dev are always allowed. */
+  /** Comma-separated exact origins allowed to call this Worker. */
   ALLOWED_ORIGINS: string;
+  /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
+  ALLOW_PREVIEW_ORIGINS?: string;
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
 }
@@ -42,7 +43,8 @@ const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
 function allowedOrigin(origin: string | null, env: Env): string | null {
   if (!origin) return null;
   const listed = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
-  return listed.includes(origin) || PREVIEW_ORIGIN.test(origin) ? origin : null;
+  if (listed.includes(origin)) return origin;
+  return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
 }
 
 function cors(origin: string | null): Record<string, string> {
@@ -127,7 +129,7 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   if (!row) return fail(502, 'database_error', origin);
 
   // 2. The bytes, under the key the database chose.
-  const stored = await storage.put(`${env.KEY_PREFIX}/${row.r2_key}`, body, mime);
+  const stored = await storage.put(row.r2_key, body, mime);
   if (!stored) return fail(502, 'storage_error', origin);
 
   const { r2_key: _key, ...file } = row;
@@ -146,7 +148,7 @@ async function link(request: Request, id: string, env: Env, storage: Storage, or
   const [row] = (await found.json()) as Array<{ id: string; r2_key: string }>;
   if (!row) return fail(404, 'not_found', origin);
 
-  const url = await storage.signedGetUrl(`${env.KEY_PREFIX}/${row.r2_key}`, LINK_SECONDS);
+  const url = await storage.signedGetUrl(row.r2_key, LINK_SECONDS);
   return json(200, { url, expiresAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString() }, origin);
 }
 

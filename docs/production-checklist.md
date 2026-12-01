@@ -19,6 +19,13 @@ Tick each item once it's done and checked, and add new items as tasks find them.
 - [ ] **WMT owner:** after Muheez first signs in on production, make him owner of the WMT Space (F-10 seeds the Space without one).
 - [ ] **Supabase Pro** for production before the switch (DEC-01). Not needed for the beta itself.
 
+## Files (R2, from F-07)
+
+- [ ] **One bucket per environment:** staging uses `wmt-v2-files-staging` and production `wmt-v2-files`. Pull request code runs on the staging Worker, so staging keys must never reach production voice notes.
+- [ ] **Production keys:** the `production` GitHub Environment has `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for a token scoped to `wmt-v2-files` only. Staging's token is scoped to `wmt-v2-files-staging` only.
+- [ ] **Remove the repository-level R2 secrets** once both Environments have their own. Otherwise they stand in for a missing Environment secret. The Workers deploy refuses keys that can read the other environment's bucket.
+- [ ] **Production Worker** `wmt-files-production` passes its deploy health check. It allows only `app.wemovetomorrow.com` and `wmt-v2.pages.dev`, never previews.
+
 ## Payments
 
 - [ ] **Paystack:** compliance finished and live keys saved, per B-15. The live keys go only in the production Workers.

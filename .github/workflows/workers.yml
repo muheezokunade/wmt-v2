@@ -1,14 +1,22 @@
 name: Workers
 
-# The files Worker (F-07): signed links to voice notes and proofs in the private R2 bucket.
+# The files Worker (F-07): signed links to voice notes and proofs in private R2 buckets.
 #
 #   Pull request  -> deploy wmt-files-staging (staging is for testing; it talks to staging Supabase)
 #   Push to main  -> deploy wmt-files-staging, then wmt-files-production
 #
-# Needs (accounts handover doc, "Already added (30 Nov)"):
-#   secrets.CLOUDFLARE_API_TOKEN, vars.CLOUDFLARE_ACCOUNT_ID   - Workers Scripts Edit
-#   secrets.R2_ACCESS_KEY_ID, secrets.R2_SECRET_ACCESS_KEY      - object read/write on wmt-v2-files
-#   secrets.SUPABASE_ACCESS_TOKEN, vars.SUPABASE_PROJECT_REF    - to read the public anon key
+# One bucket and one bucket-scoped R2 token per environment. Pull request code runs on the
+# staging Worker, so staging keys must never be able to read production voice notes:
+#   staging     -> bucket wmt-v2-files-staging, keys from the "staging" GitHub Environment
+#   production  -> bucket wmt-v2-files,         keys from the "production" GitHub Environment
+# Before deploying, the job proves the keys reach their own bucket and are refused on the other.
+#
+# Needs:
+#   secrets.CLOUDFLARE_API_TOKEN, vars.CLOUDFLARE_ACCOUNT_ID  - Workers Scripts Edit (and R2 Edit to
+#                                                               create the staging bucket once)
+#   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY                     - per Environment, object read/write on
+#                                                               that environment's bucket only
+#   secrets.SUPABASE_ACCESS_TOKEN, vars.SUPABASE_PROJECT_REF   - to read the public anon key
 
 on:
   pull_request:
@@ -44,6 +52,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      OWN_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files' || 'wmt-v2-files-staging' }}
+      OTHER_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files-staging' || 'wmt-v2-files' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,6 +63,44 @@ jobs:
       - run: npm ci
       - name: Worker tests
         run: npx vitest run workers
+      - name: Staging bucket exists
+        if: matrix.target == 'staging'
+        run: |
+          if ! list=$(npx --yes wrangler@${WRANGLER_VERSION} r2 bucket list 2>&1); then
+            echo "$list" | tail -5
+            echo "::error::The Cloudflare API token cannot list R2 buckets. Create ${OWN_BUCKET} in the dashboard (R2, Western Europe) or give the token R2 Edit."
+            exit 1
+          fi
+          if echo "$list" | grep -Eq "^name:[[:space:]]+${OWN_BUCKET}$"; then
+            echo "Bucket ${OWN_BUCKET} exists."
+          else
+            npx --yes wrangler@${WRANGLER_VERSION} r2 bucket create "${OWN_BUCKET}" --location weur
+          fi
+      - name: R2 keys belong to this environment and reach only its bucket
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::error::R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY are missing from the ${{ matrix.target }} GitHub Environment."
+            exit 1
+          fi
+          probe() {
+            curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 "aws:amz:auto:s3" \
+              --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
+              "https://${CLOUDFLARE_ACCOUNT_ID}.r2.cloudflarestorage.com/$1?list-type=2&max-keys=1"
+          }
+          own=$(probe "$OWN_BUCKET")
+          other=$(probe "$OTHER_BUCKET")
+          echo "Keys on ${OWN_BUCKET}: HTTP ${own}. Keys on ${OTHER_BUCKET}: HTTP ${other}."
+          if [ "$own" != "200" ]; then
+            echo "::error::The ${{ matrix.target }} R2 keys cannot read ${OWN_BUCKET}. Add a token scoped to ${OWN_BUCKET} to the ${{ matrix.target }} Environment."
+            exit 1
+          fi
+          if [ "$other" = "200" ]; then
+            echo "::error::The ${{ matrix.target }} R2 keys can also read ${OTHER_BUCKET}. Use a token scoped to ${OWN_BUCKET} only (the repository-level R2 secrets may be shadowing a missing Environment secret)."
+            exit 1
+          fi
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
