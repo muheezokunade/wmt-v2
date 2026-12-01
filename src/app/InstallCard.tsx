@@ -1,11 +1,17 @@
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/ui';
-import { hideForToday, hiddenToday, installMode, promptInstall, subscribe } from './installPrompt';
+import { hideForToday, hiddenToday, installMode, iosBrowser, promptInstall, subscribe, type IosBrowser } from './installPrompt';
 import s from './InstallCard.module.css';
+
+const SHARE_STEP: Record<IosBrowser, string> = {
+  safari: 'In Safari, tap the Share button (or ••• then Share).',
+  chrome: 'In Chrome, tap the Share button next to the address bar.',
+  other: "Tap your browser's Share button.",
+};
 
 /**
  * Offers to install WMT on the phone. Android: the browser's own install prompt.
- * iPhone: the Share > Add to Home Screen steps, which reminders need on iPhone (01 Engineering Design 10).
+ * iPhone (Safari, Chrome and others): the Share > Add to Home Screen steps, which reminders need on iPhone (01 Engineering Design 10).
  * "Later" hides it for today; on You it is always offered while the app is not installed.
  */
 export function InstallCard({ alwaysOffer = false }: { alwaysOffer?: boolean }) {
@@ -31,7 +37,7 @@ export function InstallCard({ alwaysOffer = false }: { alwaysOffer?: boolean }) 
         <>
           <p className={s.text}>On iPhone, reminders only arrive once WMT is on your home screen (iOS 16.4 or later).</p>
           <ol className={s.steps}>
-            <li>Tap the Share button in Safari.</li>
+            <li>{SHARE_STEP[iosBrowser()]}</li>
             <li>Choose Add to Home Screen, then Add.</li>
           </ol>
         </>

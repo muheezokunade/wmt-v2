@@ -5,7 +5,16 @@ export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
 export type MySpace = { id: string; slug: string; name: string; role: SpaceRole };
 
 /** Why joining by invite link failed. The words come from public.join_space (F-06 migration). */
-export type JoinFailure = 'invite_not_found' | 'invite_expired' | 'invite_used_up' | 'space_closed' | 'removed' | 'unknown';
+export type JoinFailure =
+  | 'invite_not_found'
+  | 'invite_expired'
+  | 'invite_used_up'
+  | 'space_closed'
+  | 'removed'
+  /** The request never reached the server. */
+  | 'network'
+  /** The server answered with an error we have no words for. */
+  | 'unknown';
 
 export class JoinError extends Error {
   readonly reason: JoinFailure;
@@ -17,6 +26,15 @@ export class JoinError extends Error {
 }
 
 const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'removed'];
+
+/**
+ * supabase-js reports a request that never reached the server with status 0 and the browser's
+ * fetch message (Chrome "Failed to fetch", Safari "Load failed", Firefox "NetworkError…").
+ */
+export function isNetworkFailure(status: number, message: string): boolean {
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  return offline || status === 0 || /failed to fetch|load failed|networkerror|fetch failed/i.test(message);
+}
 
 export const mySpacesKey = (userId: string) => ['my-spaces', userId] as const;
 
@@ -43,10 +61,10 @@ export function useMySpaces(userId: string | null) {
 
 /** Joins the Space an invite link belongs to and returns its id. Safe to call twice. */
 export async function joinSpace(code: string): Promise<string> {
-  const { data, error } = await supabase().rpc('join_space', { p_code: code });
+  const { data, error, status } = await supabase().rpc('join_space', { p_code: code });
   if (error) {
-    const reason = JOIN_FAILURES.find((r) => error.message.includes(r)) ?? 'unknown';
-    throw new JoinError(reason);
+    const known = JOIN_FAILURES.find((r) => error.message.includes(r));
+    throw new JoinError(known ?? (isNetworkFailure(status, error.message) ? 'network' : 'unknown'));
   }
   return data as string;
 }

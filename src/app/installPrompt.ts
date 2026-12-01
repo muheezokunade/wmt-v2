@@ -24,6 +24,15 @@ export function isIosBrowser(ua = typeof navigator === 'undefined' ? '' : naviga
   return iOS && !isStandalone();
 }
 
+export type IosBrowser = 'safari' | 'chrome' | 'other';
+
+/** Which iPhone browser, so the Add to Home Screen steps point at the right Share button. */
+export function iosBrowser(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): IosBrowser {
+  if (/CriOS\//.test(ua)) return 'chrome';
+  if (/FxiOS\/|EdgiOS\/|OPiOS\/|DuckDuckGo\//.test(ua)) return 'other';
+  return /Safari\//.test(ua) ? 'safari' : 'other';
+}
+
 export function installMode(): InstallMode {
   if (isStandalone()) return 'installed';
   if (deferred) return 'prompt';

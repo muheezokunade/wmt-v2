@@ -14,7 +14,8 @@ const WHY: Record<JoinFailure, string> = {
   invite_used_up: 'This invite has been used as many times as it allows. Ask for a new link.',
   space_closed: 'This Space is not open right now.',
   removed: "You were removed from this Space, so this link can't add you back. Speak to the Space's admins.",
-  unknown: 'Something went wrong. Check your connection and try again.',
+  network: 'No connection. Check your internet and try again.',
+  unknown: 'Something went wrong on our side. Please try again in a moment.',
 };
 
 /** /invite/:code: sign in if needed, join the Space, land on Today (F-06). */
@@ -45,17 +46,20 @@ function Join({ code }: { code: string }) {
         await queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
         navigate('/today', { replace: true });
       })
-      .catch((err: unknown) => setFailure(err instanceof JoinError ? err.reason : 'unknown'));
+      .catch((err: unknown) =>
+        setFailure(err instanceof JoinError ? err.reason : err instanceof TypeError ? 'network' : 'unknown'),
+      );
   }, [attempt, code, navigate, queryClient]);
 
   if (!failure) {
     return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your Space." />;
   }
 
+  const retryable = failure === 'network' || failure === 'unknown';
   return (
     <AuthScreen documentTitle="Invite link" title="This invite link didn't work" compactTitle lead={WHY[failure]}>
       <div className={s.actions}>
-        {failure === 'unknown' && (
+        {retryable && (
           <button
             type="button"
             className={s.button}
@@ -67,7 +71,7 @@ function Join({ code }: { code: string }) {
             Try again
           </button>
         )}
-        <a className={`${s.button} ${failure === 'unknown' ? s.glassButton : ''}`} href="/today">
+        <a className={`${s.button} ${retryable ? s.glassButton : ''}`} href="/today">
           Open the app
         </a>
       </div>

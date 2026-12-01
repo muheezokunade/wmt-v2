@@ -127,6 +127,29 @@ describe('join by invite link (F-06)', () => {
   });
 });
 
+describe('invite errors: server or connection', () => {
+  it('does not blame the connection for a server error', async () => {
+    vi.mocked(spaces.joinSpace).mockRejectedValue(new spaces.JoinError('unknown'));
+    renderApp('/invite/abc', { spaces: [] });
+    expect(await screen.findByText(/Something went wrong on our side/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/connection|internet/i);
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('says so when the request never left the phone', async () => {
+    vi.mocked(spaces.joinSpace).mockRejectedValue(new spaces.JoinError('network'));
+    renderApp('/invite/abc', { spaces: [] });
+    expect(await screen.findByText(/No connection/)).toBeTruthy();
+  });
+
+  it('reads supabase-js fetch failures as network failures, and HTTP errors as server errors', () => {
+    expect(spaces.isNetworkFailure(0, 'TypeError: Failed to fetch')).toBe(true);
+    expect(spaces.isNetworkFailure(0, 'TypeError: Load failed')).toBe(true);
+    expect(spaces.isNetworkFailure(500, 'internal error')).toBe(false);
+    expect(spaces.isNetworkFailure(400, 'some database error')).toBe(false);
+  });
+});
+
 describe('where to go after sign-in', () => {
   it('only accepts paths on this site', () => {
     expect(safePath('/invite/abc')).toBe('/invite/abc');

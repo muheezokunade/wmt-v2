@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
-import { isIosBrowser } from './installPrompt';
+import { iosBrowser, isIosBrowser } from './installPrompt';
 
 // Signed in as a member of one Space (F-06 puts the tabs behind sign-in).
 const open = (path: string) => renderApp(path);
@@ -33,6 +33,16 @@ describe('app shell', () => {
 });
 
 describe('install prompt', () => {
+  it('names the right Share button for Safari and Chrome on iPhone', () => {
+    const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+    const chrome = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
+    const firefox = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15';
+    expect(iosBrowser(safari)).toBe('safari');
+    expect(iosBrowser(chrome)).toBe('chrome');
+    expect(iosBrowser(firefox)).toBe('other');
+    expect(isIosBrowser(chrome)).toBe(true);
+  });
+
   it('recognises iPhone Safari and not Android Chrome', () => {
     expect(isIosBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1')).toBe(true);
     expect(isIosBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36')).toBe(false);
