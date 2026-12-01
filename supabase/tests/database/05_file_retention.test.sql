@@ -1,4 +1,6 @@
 -- F-14: which files the retention job deletes, and that only those rows go.
+-- Every check looks only at this test's own files (aa01-aa05), so it also passes on a
+-- restored copy of staging that already holds real files (the F-09 backup dry run).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
@@ -25,7 +27,7 @@ update public.files set retention_until = now() - interval '1 day', starred = tr
 select private.set_file_retention_from_confirmation('00000000-0000-0000-0000-00000000aa04', now() - interval '100 days');
 
 select results_eq(
-  $$ select id from private.files_due_for_deletion() order by id $$,
+  $$ select id from private.files_due_for_deletion() where id::text like '00000000-0000-0000-0000-00000000aa0_' order by id $$,
   $$ values ('00000000-0000-0000-0000-00000000aa01'::uuid), ('00000000-0000-0000-0000-00000000aa04'::uuid) $$,
   'due: the expired voice note and the proof confirmed over 90 days ago; not starred, not future, not unconfirmed');
 
@@ -53,13 +55,14 @@ select results_eq(
   'only the due rows are deleted');
 
 select results_eq(
-  $$ select id from public.files order by id $$,
+  $$ select id from public.files where id::text like '00000000-0000-0000-0000-00000000aa0_' order by id $$,
   $$ values ('00000000-0000-0000-0000-00000000aa02'::uuid), ('00000000-0000-0000-0000-00000000aa03'::uuid),
             ('00000000-0000-0000-0000-00000000aa05'::uuid) $$,
   'the starred note, the note not yet due and the unconfirmed proof are kept');
 
 select is(
-  (select count(*) from public.audit_log where action = 'file.retention_delete'), 2::bigint,
+  (select count(*) from public.audit_log where action = 'file.retention_delete'
+     and target_id in ('00000000-0000-0000-0000-00000000aa01', '00000000-0000-0000-0000-00000000aa04')), 2::bigint,
   'each deletion is in the audit log');
 
 select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-0000-0000-0000000000d1', 'role', 'authenticated')::text, true);
