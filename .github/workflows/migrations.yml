@@ -71,10 +71,10 @@ jobs:
       - name: Link the staging project
         run: supabase link --project-ref "$PROJECT_REF"
       - name: Migrations that would be applied
-        run: supabase db push --dry-run
+        run: supabase db push --linked --dry-run
 
   apply:
-    name: Apply to ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    name: Apply migrations
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' &&
@@ -97,6 +97,6 @@ jobs:
       - name: Link the project
         run: supabase link --project-ref "$PROJECT_REF"
       - name: Apply pending migrations
-        run: supabase db push
+        run: supabase db push --linked
       - name: Migrations now on the database
         run: supabase migration list --linked
