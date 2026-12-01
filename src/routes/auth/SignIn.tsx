@@ -1,0 +1,87 @@
+import { useState, type FormEvent } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { peekNext } from '../../app/next';
+import { AuthScreen } from './AuthScreen';
+import { JOIN_URL, pendingEmail, savePendingEmail, signInMessage } from './signInMessages';
+import s from './AuthScreen.module.css';
+
+/** Sign in, step 1: email, then a 6-digit code or Google (07 C20; canvas SignIn). */
+export function Component() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
+  const [busy, setBusy] = useState<'code' | 'google' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const address = email.trim().toLowerCase();
+    if (!address) return;
+    setBusy('code');
+    setError(null);
+    try {
+      await sendCode(address);
+      savePendingEmail(address);
+      navigate('/signin/code');
+    } catch (err) {
+      setError(signInMessage(err));
+      setBusy(null);
+    }
+  }
+
+  async function onGoogle() {
+    setBusy('google');
+    setError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(signInMessage(err));
+      setBusy(null);
+    }
+  }
+
+  return (
+    <AuthScreen
+      documentTitle="Sign in"
+      title="As salaamu alaykum"
+      lead="Welcome back. We'll send a 6-digit code to your email."
+      footer={
+        <>
+          New here? <a href={JOIN_URL}>Join WMT 2027</a>
+        </>
+      }
+    >
+      <form onSubmit={onSubmit} noValidate={false}>
+        <label className={s.field}>
+          <span className={s.label}>Email</span>
+          <input
+            className={s.input}
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={s.actions}>
+          <button type="submit" className={s.button} disabled={busy !== null}>
+            {busy === 'code' ? 'Sending…' : 'Send me a code'}
+          </button>
+          <button type="button" className={`${s.button} ${s.glassButton}`} disabled={busy !== null} onClick={onGoogle}>
+            Continue with Google
+          </button>
+        </div>
+      </form>
+    </AuthScreen>
+  );
+}

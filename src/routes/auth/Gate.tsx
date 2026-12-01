@@ -1,0 +1,73 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { signOut, useAuth } from '../../lib/auth';
+import { setNext } from '../../app/next';
+import { AuthScreen } from './AuthScreen';
+import s from './AuthScreen.module.css';
+
+/** Saves where the member was going, then opens sign in. */
+export function SendToSignIn({ from }: { from: string }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    setNext(from);
+    navigate('/signin', { replace: true });
+  }, [from, navigate]);
+  return null;
+}
+
+/** Shown while the session or the member's Spaces load: the launch splash stays in view. */
+export function Waiting() {
+  return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
+}
+
+/** Signed in, but not in any Space yet: they need an invite link. */
+export function NoSpace() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  return (
+    <AuthScreen
+      documentTitle="You're signed in"
+      title="You're signed in"
+      lead="To join WMT, open the invite link you were sent. If you don't have one, ask the WMT team."
+      footer={<a href="/contact">Contact WMT</a>}
+    >
+      {auth.user?.email && <p className={s.lead}>Signed in as {auth.user.email}</p>}
+      <div className={s.actions}>
+        <button
+          type="button"
+          className={`${s.button} ${s.glassButton}`}
+          onClick={async () => {
+            await signOut();
+            navigate('/signin', { replace: true });
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    </AuthScreen>
+  );
+}
+
+/** A build without Supabase settings (local dev without .env). Previews and production always have them. */
+export function NotConfigured() {
+  return (
+    <AuthScreen
+      documentTitle="Not connected"
+      title="Not connected"
+      lead="This copy of the app has no database settings, so nobody can sign in. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local."
+    />
+  );
+}
+
+/** Something failed loading the member's Spaces. */
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <AuthScreen documentTitle="Something went wrong" title="Something went wrong" lead="We couldn't load your Space. Check your connection and try again.">
+      <div className={s.actions}>
+        <button type="button" className={s.button} onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    </AuthScreen>
+  );
+}

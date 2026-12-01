@@ -1,0 +1,75 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
+export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
+export type MySpace = { id: string; slug: string; name: string; role: SpaceRole };
+
+/** Why joining by invite link failed. The words come from public.join_space (F-06 migration). */
+export type JoinFailure = 'invite_not_found' | 'invite_expired' | 'invite_used_up' | 'space_closed' | 'removed' | 'unknown';
+
+export class JoinError extends Error {
+  readonly reason: JoinFailure;
+  constructor(reason: JoinFailure) {
+    super(reason);
+    this.reason = reason;
+    this.name = 'JoinError';
+  }
+}
+
+const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'removed'];
+
+export const mySpacesKey = (userId: string) => ['my-spaces', userId] as const;
+
+/** The Spaces the signed-in member is active in (RLS shows only their own Spaces). */
+export async function fetchMySpaces(userId: string): Promise<MySpace[]> {
+  const { data, error } = await supabase()
+    .from('memberships')
+    .select('role, space:spaces!inner(id, slug, name)')
+    .eq('user_id', userId)
+    .eq('status', 'active')
+    .order('created_at');
+  if (error) throw error;
+  type Row = { role: SpaceRole; space: { id: string; slug: string; name: string } };
+  return ((data ?? []) as unknown as Row[]).map((row) => ({ ...row.space, role: row.role }));
+}
+
+export function useMySpaces(userId: string | null) {
+  return useQuery({
+    queryKey: mySpacesKey(userId ?? 'none'),
+    queryFn: () => fetchMySpaces(userId as string),
+    enabled: Boolean(userId),
+  });
+}
+
+/** Joins the Space an invite link belongs to and returns its id. Safe to call twice. */
+export async function joinSpace(code: string): Promise<string> {
+  const { data, error } = await supabase().rpc('join_space', { p_code: code });
+  if (error) {
+    const reason = JOIN_FAILURES.find((r) => error.message.includes(r)) ?? 'unknown';
+    throw new JoinError(reason);
+  }
+  return data as string;
+}
+
+const LAST_SPACE_KEY = 'wmt.space';
+
+/** The app opens the Space the member used last (01 Engineering Design 5.2). */
+export function lastSpaceId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_SPACE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function rememberSpace(spaceId: string): void {
+  try {
+    window.localStorage.setItem(LAST_SPACE_KEY, spaceId);
+  } catch {
+    // Private window: the app falls back to the member's first Space.
+  }
+}
+
+export function pickSpace(spaces: MySpace[], preferredId: string | null): MySpace | null {
+  return spaces.find((space) => space.id === preferredId) ?? spaces[0] ?? null;
+}

@@ -60,4 +60,13 @@ Supabase Postgres, two projects on the Free plan until the switch (DEC-01): `wmt
 
 Both were added on 30 Nov (see the accounts handover doc). The first run creates the Pages project `wmt-v2`; the app is then at `https://wmt-v2.pages.dev` and each pull request at `https://<branch>.wmt-v2.pages.dev`.
 
+The build also needs Supabase's public settings. The deploy workflow reads them for each build: pull request previews use the **staging** project and `main` uses **production** (`SUPABASE_PROJECT_REF` per GitHub environment, plus the `SUPABASE_ACCESS_TOKEN` secret). To sign in locally, put the staging values in `.env.local`:
+
+```bash
+VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
+VITE_SUPABASE_ANON_KEY=<staging anon or publishable key>
+```
+
+Sign-in code lives only in `src/lib/auth` (F-11); `npm run check:auth` fails the build otherwise.
+
 `public/_redirects` sends every path to the app so client-side routes work on refresh.
