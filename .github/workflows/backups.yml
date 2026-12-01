@@ -66,10 +66,17 @@ jobs:
         run: bash scripts/backup/db-url.sh
       - name: Dump staging
         run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
-      - name: Restore into a scratch database and run the tests
-        # The pull request's own new migrations go on top of the restored copy first.
+      - name: Migrations already on staging
+        run: |
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 \
+            -c "select version from supabase_migrations.schema_migrations order by 1" \
+            > "$RUNNER_TEMP/applied-migrations.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/applied-migrations.txt") migrations are on staging."
+      - name: Restore into a scratch database, apply this PR's new migrations, run the tests
         env:
-          APPLY_NEW_MIGRATIONS: "true"
+          # A PR that adds migrations brings tests for tables staging doesn't have yet. Apply the
+          # PR's migrations that staging hasn't run, on top of the restored copy, before testing.
+          APPLIED_MIGRATIONS_FILE: ${{ runner.temp }}/applied-migrations.txt
         run: bash scripts/backup/restore-test.sh "$RUNNER_TEMP/dump"
 
   backup:
