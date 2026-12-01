@@ -41,6 +41,16 @@ npm run dev
 - Test every change at 390, 820 and 1440 px wide before the task is marked Done.
 - Never use real member data or live Paystack keys in staging.
 
+## Database
+
+Supabase Postgres, two projects on the Free plan until the switch (DEC-01): `wmt-v2-staging` (ref `ymyijyrbcnudogecvacd`) and `wmt-v2-prod` (ref `hnrqxljywcecfucvtyrh`), both in eu-west-2.
+
+- Migrations live in `supabase/migrations/` and are applied only by CI (`.github/workflows/migrations.yml`), never by hand in production.
+- Every pull request that touches `supabase/` applies all migrations to a fresh local Postgres and does a dry run against staging.
+- A merge to `main` applies them to staging. Production is applied with **Actions > Database migrations > Run workflow > production**, from `main` only.
+- Both projects have automatic API access for new tables turned off and RLS on by default, so every migration grants the access it needs.
+- The Supabase CLI version is pinned in the workflow (`SUPABASE_CLI_VERSION`). Locally: `npx supabase@2.122.1 db start` applies every migration to a local database.
+
 ## Deploys
 
 `.github/workflows/deploy.yml` deploys `main` to production and every pull request to a preview, then comments the preview link on the pull request. It needs:
