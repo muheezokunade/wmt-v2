@@ -11,3 +11,11 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+
+// Fade out the installed-app launch splash once the first screen has rendered.
+requestAnimationFrame(() => {
+  const splash = document.getElementById('wmt-splash');
+  if (!splash) return;
+  splash.style.opacity = '0';
+  window.setTimeout(() => splash.remove(), 250);
+});
