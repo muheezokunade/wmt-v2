@@ -66,6 +66,12 @@ export async function signOut(): Promise<void> {
   await supabase().auth.signOut();
 }
 
+/** The member's current access token, for our own Workers (they pass it to Supabase so RLS applies). */
+export async function accessToken(): Promise<string | null> {
+  const { data } = await supabase().auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
 export async function currentUser(): Promise<AuthUser | null> {
   const { data } = await supabase().auth.getSession();
   return toAuthUser(data.session);

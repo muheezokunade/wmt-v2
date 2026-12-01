@@ -46,6 +46,7 @@ F-10 seeds the WMT Space (`slug = 'wmt'`). The values come from 07 App Spec Part
 | C1, DEC-17: free days | List kept by admins | D-12 |
 | C19, DEC-20: payment | Asked from day 8; renews on the payment date; 5 days' grace | PAY-* |
 | C10, DEC-10: referral | 50 coins once the friend finishes the trial and makes a first full-member payment | G-* |
+| C6, DEC-23: early-exit charge | Leaving after the 10-day trial: NGN 5,000 × days remaining in the period, plus buddy voice notes × days remaining | PAY-06, A-03 |
 
 ## Not seeded
 

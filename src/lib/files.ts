@@ -1,0 +1,93 @@
+import { useQuery } from '@tanstack/react-query';
+import { accessToken } from './auth';
+import { supabase } from './supabase';
+
+/**
+ * Files in the private R2 bucket, through the files Worker (F-07, 01 Engineering Design 9).
+ * The Worker acts with the member's own sign-in, so RLS on public.files decides who may
+ * upload and who may play.
+ */
+
+export type FileKind = 'reflection_note' | 'buddy_note' | 'post_voice_note' | 'donation_proof';
+
+export type StoredFile = {
+  id: string;
+  kind: FileKind;
+  mime: string;
+  size_bytes: number;
+  duration_seconds: number | null;
+  created_at: string;
+};
+
+export type FileFailure = 'not_signed_in' | 'not_allowed' | 'too_large' | 'invalid_file' | 'network' | 'unavailable' | 'server';
+
+export class FileError extends Error {
+  readonly reason: FileFailure;
+  constructor(reason: FileFailure) {
+    super(reason);
+    this.reason = reason;
+    this.name = 'FileError';
+  }
+}
+
+const filesUrl = import.meta.env.VITE_FILES_URL;
+export const isFilesConfigured = Boolean(filesUrl);
+
+async function call(path: string, init: RequestInit): Promise<Response> {
+  if (!filesUrl) throw new FileError('unavailable');
+  const token = await accessToken();
+  if (!token) throw new FileError('not_signed_in');
+  let response: Response;
+  try {
+    response = await fetch(`${filesUrl}${path}`, {
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new FileError('network');
+  }
+  if (response.ok) return response;
+  if (response.status === 401) throw new FileError('not_signed_in');
+  if (response.status === 403 || response.status === 404) throw new FileError('not_allowed');
+  if (response.status === 413) throw new FileError('too_large');
+  if (response.status === 400 || response.status === 415) throw new FileError('invalid_file');
+  throw new FileError('server');
+}
+
+/** Uploads a recording (or a proof) into the member's Space. */
+export async function uploadFile(args: { spaceId: string; kind: FileKind; blob: Blob; seconds?: number }): Promise<StoredFile> {
+  const params = new URLSearchParams({ space: args.spaceId, kind: args.kind });
+  if (args.seconds !== undefined) params.set('seconds', String(Math.max(1, Math.round(args.seconds))));
+  const response = await call(`/v1/files?${params.toString()}`, {
+    method: 'POST',
+    headers: { 'Content-Type': args.blob.type || 'application/octet-stream' },
+    body: args.blob,
+  });
+  return (await response.json()) as StoredFile;
+}
+
+/** A link that plays the file for 10 minutes. Only people allowed to see the file get one. */
+export async function fileLink(id: string): Promise<string> {
+  const response = await call(`/v1/files/${encodeURIComponent(id)}/link`, { method: 'GET' });
+  const { url } = (await response.json()) as { url: string };
+  return url;
+}
+
+/** The signed-in member's own files in a Space, newest first. */
+export function useMyFiles(spaceId: string | null, userId: string | null) {
+  return useQuery({
+    queryKey: ['files', spaceId, userId],
+    enabled: Boolean(spaceId && userId),
+    queryFn: async () => {
+      const { data, error } = await supabase()
+        .from('files')
+        .select('id, kind, mime, size_bytes, duration_seconds, created_at')
+        .eq('space_id', spaceId as string)
+        .eq('owner_id', userId as string)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return (data ?? []) as StoredFile[];
+    },
+  });
+}

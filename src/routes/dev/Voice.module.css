@@ -1,0 +1,6 @@
+.page { max-width: 600px; margin: 0 auto; padding: 0 0 64px; }
+.section { padding: 0 var(--page-x); margin-top: 16px; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-soft); }
+.section h2 { font-size: var(--fs-subtitle); color: var(--ink); margin: 24px 0 8px; }
+.kinds { display: flex; gap: 8px; flex-wrap: wrap; }
+.kinds button { padding: 8px 12px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); font: inherit; cursor: pointer; }
+.kinds button[aria-checked='true'] { border-color: var(--ink); font-weight: 700; }

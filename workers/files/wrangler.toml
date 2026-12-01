@@ -1,0 +1,22 @@
+# The files Worker (F-07). Deployed by .github/workflows/workers.yml, never by hand.
+# Names: wmt-files-staging (pull requests and main) and wmt-files-production (main).
+# SUPABASE_URL, SUPABASE_ANON_KEY and R2_ACCOUNT_ID are passed with --var at deploy time;
+# R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY are Worker secrets set from GitHub secrets.
+name = "wmt-files"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+R2_BUCKET = "wmt-v2-files"
+
+[env.staging.vars]
+R2_BUCKET = "wmt-v2-files"
+KEY_PREFIX = "staging"
+ALLOWED_ORIGINS = "http://localhost:5173"
+
+[env.production.vars]
+R2_BUCKET = "wmt-v2-files"
+KEY_PREFIX = "production"
+ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"

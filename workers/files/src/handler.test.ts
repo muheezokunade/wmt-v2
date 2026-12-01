@@ -1,0 +1,131 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LINK_SECONDS, handle, type Env, type Storage } from './handler';
+
+const env: Env = {
+  SUPABASE_URL: 'https://db.example.test',
+  SUPABASE_ANON_KEY: 'anon',
+  R2_ACCOUNT_ID: 'acct',
+  R2_BUCKET: 'wmt-v2-files',
+  KEY_PREFIX: 'staging',
+  ALLOWED_ORIGINS: 'http://localhost:5173',
+  R2_ACCESS_KEY_ID: 'id',
+  R2_SECRET_ACCESS_KEY: 'secret',
+};
+
+const SPACE = '11111111-1111-4111-8111-111111111111';
+const FILE = '22222222-2222-4222-8222-222222222222';
+const KEY = `${SPACE}/reflection_note/${FILE}`;
+
+/** Stands in for Supabase: a "member" token sees the file; anyone else gets what RLS gives them. */
+function fakeSupabase(fetchMock: ReturnType<typeof vi.fn>) {
+  fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const auth = new Headers(init?.headers).get('Authorization');
+    if (auth === 'Bearer expired') return new Response('{"code":"PGRST301"}', { status: 401 });
+    if (init?.method === 'POST') {
+      if (auth !== 'Bearer member') return new Response('{"code":"42501"}', { status: 403 });
+      const body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify([{ id: FILE, r2_key: KEY, ...body }]), { status: 201 });
+    }
+    if (url.includes(`files?id=eq.${FILE}`)) {
+      return new Response(JSON.stringify(auth === 'Bearer member' ? [{ id: FILE, r2_key: KEY }] : []), { status: 200 });
+    }
+    return new Response('[]', { status: 200 });
+  });
+}
+
+function storage(): Storage & { put: ReturnType<typeof vi.fn>; signedGetUrl: ReturnType<typeof vi.fn> } {
+  return {
+    put: vi.fn(async () => true),
+    signedGetUrl: vi.fn(async (key: string, seconds: number) => `https://r2.example.test/${key}?X-Amz-Expires=${seconds}&sig=x`),
+  };
+}
+
+const fiveMinuteNote = new Uint8Array(912_000);
+
+function uploadRequest(token: string | null, { body = fiveMinuteNote, seconds = '300', type = 'audio/webm;codecs=opus' } = {}) {
+  return new Request(`https://files.example.test/v1/files?space=${SPACE}&kind=reflection_note&seconds=${seconds}`, {
+    method: 'POST',
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': type, Origin: 'http://localhost:5173' },
+    body,
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  fakeSupabase(fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('upload', () => {
+  it('stores a 5-minute note under the key the database chose, for a member of the Space', async () => {
+    const r2 = storage();
+    const response = await handle(uploadRequest('member'), env, r2);
+    expect(response.status).toBe(201);
+    expect(r2.put).toHaveBeenCalledWith(`staging/${KEY}`, expect.any(ArrayBuffer), 'audio/webm');
+    const body = await response.json();
+    expect(body).toMatchObject({ id: FILE, size_bytes: 912_000, duration_seconds: 300 });
+    expect(body).not.toHaveProperty('r2_key');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+  });
+
+  it('refuses without sign-in, and stores nothing', async () => {
+    const r2 = storage();
+    expect((await handle(uploadRequest(null), env, r2)).status).toBe(401);
+    expect((await handle(uploadRequest('expired'), env, r2)).status).toBe(401);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+
+  it('refuses when RLS says no (not in the Space), and stores nothing', async () => {
+    const r2 = storage();
+    expect((await handle(uploadRequest('outsider'), env, r2)).status).toBe(403);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+
+  it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
+    const r2 = storage();
+    expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
+    expect((await handle(uploadRequest('member', { body: new Uint8Array(10 * 1024 * 1024 + 1) }), env, r2)).status).toBe(413);
+    expect((await handle(uploadRequest('member', { type: 'text/html' }), env, r2)).status).toBe(415);
+    expect((await handle(uploadRequest('member', { type: 'image/png' }), env, r2)).status).toBe(415);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('download link', () => {
+  const linkRequest = (token: string | null) =>
+    new Request(`https://files.example.test/v1/files/${FILE}/link`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+
+  it('gives an allowed member a 10-minute link', async () => {
+    const r2 = storage();
+    const response = await handle(linkRequest('member'), env, r2);
+    expect(response.status).toBe(200);
+    expect(r2.signedGetUrl).toHaveBeenCalledWith(`staging/${KEY}`, LINK_SECONDS);
+    expect(LINK_SECONDS).toBe(600);
+    expect((await response.json()).url).toContain('X-Amz-Expires=600');
+  });
+
+  it('answers "not found" to anyone RLS hides the file from', async () => {
+    const r2 = storage();
+    expect((await handle(linkRequest('other-member'), env, r2)).status).toBe(404);
+    expect((await handle(linkRequest(null), env, r2)).status).toBe(401);
+    expect(r2.signedGetUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('origins', () => {
+  it('allows the app and previews, and refuses other sites', async () => {
+    const r2 = storage();
+    const from = (origin: string) =>
+      handle(new Request('https://files.example.test/v1/health', { headers: { Origin: origin } }), env, r2);
+    expect((await from('https://f-07-voice-notes.wmt-v2.pages.dev')).status).toBe(200);
+    expect((await from('http://localhost:5173')).status).toBe(200);
+    expect((await from('https://evil.example')).status).toBe(403);
+    expect((await from('https://wmt-v2.pages.dev.evil.example')).status).toBe(403);
+  });
+});
