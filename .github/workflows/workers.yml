@@ -12,8 +12,8 @@ name: Workers
 # Before deploying, the job proves the keys reach their own bucket and are refused on the other.
 #
 # Needs:
-#   secrets.CLOUDFLARE_API_TOKEN, vars.CLOUDFLARE_ACCOUNT_ID  - Workers Scripts Edit (and R2 Edit to
-#                                                               create the staging bucket once)
+#   secrets.CLOUDFLARE_API_TOKEN, vars.CLOUDFLARE_ACCOUNT_ID  - Workers Scripts Edit (no R2 access;
+#                                                               buckets are made in the dashboard)
 #   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY                     - per Environment, object read/write on
 #                                                               that environment's bucket only
 #   secrets.SUPABASE_ACCESS_TOKEN, vars.SUPABASE_PROJECT_REF   - to read the public anon key
@@ -63,18 +63,21 @@ jobs:
       - run: npm ci
       - name: Worker tests
         run: npx vitest run workers
-      - name: Staging bucket exists
+      # Buckets are made in the Cloudflare dashboard, never from CI, and the CI token is not
+      # widened to list them. The key check below is the real gate: it fails if the bucket is
+      # missing or the keys reach the other environment's bucket.
+      - name: Staging bucket exists (informational)
         if: matrix.target == 'staging'
         run: |
           if ! list=$(npx --yes wrangler@${WRANGLER_VERSION} r2 bucket list 2>&1); then
-            echo "$list" | tail -5
-            echo "::error::The Cloudflare API token cannot list R2 buckets. Create ${OWN_BUCKET} in the dashboard (R2, Western Europe) or give the token R2 Edit."
-            exit 1
+            echo "::warning::The CI Cloudflare token cannot list R2 buckets, so this step is skipped. The R2 key check below still proves ${OWN_BUCKET} exists and is reachable."
+            exit 0
           fi
           if echo "$list" | grep -Eq "^name:[[:space:]]+${OWN_BUCKET}$"; then
             echo "Bucket ${OWN_BUCKET} exists."
           else
-            npx --yes wrangler@${WRANGLER_VERSION} r2 bucket create "${OWN_BUCKET}" --location weur
+            echo "::error::Bucket ${OWN_BUCKET} is missing. Create it in the Cloudflare dashboard (R2, Western Europe)."
+            exit 1
           fi
       - name: R2 keys belong to this environment and reach only its bucket
         env:
