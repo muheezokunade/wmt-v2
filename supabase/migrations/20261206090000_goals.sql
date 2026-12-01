@@ -1,11 +1,20 @@
 -- D-01: goals and their daily actions (07 App Spec C1, C7; 01 Engineering Design 6).
 --
 -- A goal belongs to one member, one Space and one month, in one pillar. Its daily actions
--- (tasks) are versioned by date: an edit closes the current version today and opens a new one
--- tomorrow, member's own time (C7: "Changes start the next day"), so the day engine (D-03)
--- always scores a day on the actions that were set for it. Earlier versions of a goal are kept
--- in goal_revisions (C7: "goal edits keep the history of earlier versions").
+-- (tasks) are versioned by date, so the day engine (D-03) always scores a day on the actions
+-- that were set for it. Earlier versions of a goal are kept in goal_revisions (C7).
 --
+-- When goals can change (DEC-29, 07 C7): only from noon on the last day of a month to noon on
+-- the 1st, member's own time (DEC-19). Edits on the last day start the next day (the 1st);
+-- edits on the 1st start that day. That window belongs to the month that starts on that 1st.
+-- Two things are allowed outside it, because nothing has started yet:
+--   - a member's first goals for the current month (a new member joining mid-month); they
+--     start tomorrow;
+--   - changing or dropping a goal none of whose actions has started yet.
+--
+-- A task counts on a day only inside its goal's month and between its effective dates (the day
+-- engine, D-03, reads it that way); a dropped goal counts until the day before dropped_from.
+-- Families see each other's goals and actions once the owner has consented (DEC-15, D-07).
 -- Members write only through save_goal, drop_goal and confirm_month_plan.
 
 create type public.pillar as enum ('faith', 'health', 'learning', 'work');
@@ -88,7 +97,21 @@ $$;
 create trigger goals_revision after update on public.goals
   for each row execute function private.goal_revision();
 
--- The member's own "today" (DEC-19), or the Space's default zone when they have none.
+-- Clock -------------------------------------------------------------------------------------
+
+-- The time the rules use. Tests set wmt.test_now to try any day and hour (01 Engineering
+-- Design 7: "the functions take the date as a parameter so tests can run any day"); the API
+-- offers no way for a member to set it.
+create or replace function private.rules_now()
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(nullif(current_setting('wmt.test_now', true), '')::timestamptz, now())
+$$;
+
+-- The member's own "today" (DEC-19). The same helper first came with D-07.
 create or replace function private.member_today(p_user uuid default private.current_user_id())
 returns date
 language sql
@@ -96,13 +119,29 @@ stable
 security definer
 set search_path = ''
 as $$
-  select (now() at time zone coalesce(
+  select (private.rules_now() at time zone coalesce(
             (select time_zone from public.profiles where id = p_user),
             'Africa/Lagos'))::date
 $$;
 
--- RLS: a member sees their own goals; the Space's owner and admins see everyone's (A-02).
--- Buddy Families see each other's goals from D-07 (DEC-15).
+-- The month-end window for goals of p_month (DEC-29): open from noon on the day before
+-- p_month to noon on p_month, member's time. While it is open, changes start on p_month.
+create function private.goal_window_open(p_month date, p_user uuid default private.current_user_id())
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with local as (
+    select (private.rules_now() at time zone coalesce(
+              (select time_zone from public.profiles where id = p_user), 'Africa/Lagos')) as ts
+  )
+  select ts >= (p_month - 1) + time '12:00' and ts < p_month + time '12:00' from local
+$$;
+
+-- RLS: a member sees their own goals; the Space's owner and admins see everyone's (A-02);
+-- their Buddy Family sees them once the member has consented (DEC-15, D-07).
 alter table public.goals enable row level security;
 alter table public.tasks enable row level security;
 alter table public.goal_revisions enable row level security;
@@ -110,19 +149,58 @@ revoke all on public.goals, public.tasks, public.goal_revisions from public, ano
 grant select on public.goals, public.tasks, public.goal_revisions to authenticated;
 
 create policy goals_select on public.goals for select to authenticated
-  using (owner_id = (select private.current_user_id()) or private.has_role(space_id, '{owner,admin}'));
+  using (owner_id = (select private.current_user_id())
+         or private.has_role(space_id, '{owner,admin}')
+         or private.family_can_see(owner_id));
 create policy tasks_select on public.tasks for select to authenticated
-  using (owner_id = (select private.current_user_id()) or private.has_role(space_id, '{owner,admin}'));
+  using (owner_id = (select private.current_user_id())
+         or private.has_role(space_id, '{owner,admin}')
+         or private.family_can_see(owner_id));
 create policy goal_revisions_select on public.goal_revisions for select to authenticated
   using (private.has_role(space_id, '{owner,admin}')
          or exists (select 1 from public.goals g where g.id = goal_id and g.owner_id = (select private.current_user_id())));
 
+-- When a change to month p_month's goals starts, or an exception: 'edit_window_closed'.
+--   p_goal: the goal being changed (null for a new goal).
+create function private.goal_change_starts(p_month date, p_goal uuid default null)
+returns date
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := private.current_user_id();
+  v_today date := private.member_today(v_user);
+begin
+  if private.goal_window_open(p_month, v_user) then
+    return p_month;                                   -- last day: from tomorrow; the 1st: today
+  end if;
+  -- An existing goal none of whose actions has started yet can still be changed.
+  if p_goal is not null and not exists (
+       select 1 from public.tasks where goal_id = p_goal and effective_from <= v_today) then
+    return greatest(v_today + 1, p_month);
+  end if;
+  -- A member's first goals for the current month, at any time.
+  if p_goal is null and p_month = date_trunc('month', v_today)::date and not exists (
+       select 1 from public.goals where owner_id = v_user and month = p_month and dropped_from is null) then
+    return v_today + 1;
+  end if;
+  -- More first goals the same day, before any has started.
+  if p_goal is null and p_month = date_trunc('month', v_today)::date and not exists (
+       select 1 from public.tasks t join public.goals g on g.id = t.goal_id
+        where g.owner_id = v_user and g.month = p_month and t.effective_from <= v_today) then
+    return v_today + 1;
+  end if;
+  raise exception 'edit_window_closed';
+end;
+$$;
+
 -- save_goal ------------------------------------------------------------------------------
 -- p: { id?, space_id, month: 'YYYY-MM-01', pillar, title, why?, target_value, target_unit,
 --      actions: [{ id?, title, schedule, days?, anchor, at_time?, must }] }
--- New goal: its actions start tomorrow (or on the 1st, when planning a month ahead).
--- Existing goal: changed or removed actions end today and the new versions start tomorrow;
--- an action that hasn't started yet is replaced in place.
+-- Changed or removed actions end the day before the change starts; new versions start then.
+-- An action that hasn't started yet is replaced in place.
 create function public.save_goal(p jsonb)
 returns uuid
 language plpgsql
@@ -134,7 +212,7 @@ declare
   v_space uuid := (p ->> 'space_id')::uuid;
   v_month date := (p ->> 'month')::date;
   v_goal uuid := nullif(p ->> 'id', '')::uuid;
-  v_today date := private.member_today();
+  v_today date;
   v_start date;
   v_action jsonb;
   v_keep uuid[] := '{}';
@@ -146,10 +224,15 @@ begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not private.is_member(v_space) then raise exception 'not_a_member' using errcode = '42501'; end if;
   if v_month is null or extract(day from v_month) <> 1 then raise exception 'bad_month'; end if;
+  v_today := private.member_today(v_user);
   if v_month < date_trunc('month', v_today)::date then raise exception 'month_closed'; end if;
   if jsonb_array_length(coalesce(p -> 'actions', '[]'::jsonb)) = 0 then raise exception 'needs_an_action'; end if;
+  if v_goal is not null and not exists (
+       select 1 from public.goals where id = v_goal and owner_id = v_user and space_id = v_space and dropped_from is null) then
+    raise exception 'goal_not_found';
+  end if;
 
-  v_start := greatest(v_today + 1, v_month);
+  v_start := private.goal_change_starts(v_month, v_goal);
 
   if v_goal is null then
     insert into public.goals (space_id, owner_id, month, pillar, title, why, target_value, target_unit, position)
@@ -164,8 +247,7 @@ begin
            why = nullif(btrim(p ->> 'why'), ''),
            target_value = (p ->> 'target_value')::integer,
            target_unit = btrim(p ->> 'target_unit')
-     where id = v_goal and owner_id = v_user and space_id = v_space and dropped_from is null;
-    if not found then raise exception 'goal_not_found'; end if;
+     where id = v_goal;
   end if;
 
   for v_action in select * from jsonb_array_elements(p -> 'actions') loop
@@ -173,7 +255,7 @@ begin
     if nullif(v_action ->> 'id', '') is not null then
       select * into v_old from public.tasks
        where id = (v_action ->> 'id')::uuid and goal_id = v_goal and owner_id = v_user
-         and (effective_to is null or effective_to >= v_today);
+         and (effective_to is null or effective_to >= v_start);
       v_had_old := found;
     end if;
     if v_had_old then
@@ -209,7 +291,7 @@ begin
     v_keep := v_keep || v_new_id;
   end loop;
 
-  -- Actions left out of the list: end today (or vanish if they hadn't started).
+  -- Actions left out of the list: end before the change starts (or vanish if not started).
   delete from public.tasks
    where goal_id = v_goal and owner_id = v_user and not (id = any (v_keep)) and effective_from >= v_start;
   update public.tasks set effective_to = v_start - 1
@@ -220,7 +302,7 @@ begin
 end;
 $$;
 
--- drop_goal: from tomorrow the goal and its actions no longer count.
+-- drop_goal: the goal and its actions stop counting when the change starts. History stays.
 create function public.drop_goal(p_goal uuid)
 returns void
 language plpgsql
@@ -229,19 +311,22 @@ set search_path = ''
 as $$
 declare
   v_user uuid := private.current_user_id();
-  v_start date := private.member_today() + 1;
+  v_month date;
+  v_start date;
 begin
-  update public.goals set dropped_from = greatest(v_start, month)
-   where id = p_goal and owner_id = v_user and dropped_from is null;
-  if not found then raise exception 'goal_not_found'; end if;
+  select month into v_month from public.goals where id = p_goal and owner_id = v_user and dropped_from is null;
+  if v_month is null then raise exception 'goal_not_found'; end if;
+  v_start := private.goal_change_starts(v_month, p_goal);
+  update public.goals set dropped_from = v_start where id = p_goal;
   delete from public.tasks where goal_id = p_goal and owner_id = v_user and effective_from >= v_start;
   update public.tasks set effective_to = v_start - 1
    where goal_id = p_goal and owner_id = v_user and (effective_to is null or effective_to >= v_start);
 end;
 $$;
 
--- confirm_month_plan: Keep or Change copies a goal (and the actions in force on the new month's
--- 1st) into the new month; Drop leaves it behind. Returns old id -> new id for the goals copied.
+-- confirm_month_plan: during p_month's window (DEC-29), Keep or Change copies a goal and the
+-- actions in force at the end of its month into p_month; Drop leaves it behind. Copying twice
+-- is a no-op. Returns old id -> new id for the goals copied.
 -- p_decisions: [{ goal_id, decision: 'keep' | 'change' | 'drop' }]
 create function public.confirm_month_plan(p_space uuid, p_month date, p_decisions jsonb)
 returns jsonb
@@ -258,27 +343,23 @@ declare
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not private.is_member(p_space) then raise exception 'not_a_member' using errcode = '42501'; end if;
-  if p_month is null or extract(day from p_month) <> 1 or p_month < date_trunc('month', private.member_today())::date then
-    raise exception 'bad_month';
-  end if;
+  if p_month is null or extract(day from p_month) <> 1 then raise exception 'bad_month'; end if;
+  if not private.goal_window_open(p_month, v_user) then raise exception 'edit_window_closed'; end if;
   for v_item in select * from jsonb_array_elements(p_decisions) loop
     continue when v_item ->> 'decision' not in ('keep', 'change');
     select * into v_old from public.goals
      where id = (v_item ->> 'goal_id')::uuid and owner_id = v_user and space_id = p_space and month < p_month;
     continue when not found;
-    -- Already copied into this month: don't copy twice.
     select id into v_new from public.goals where kept_from = v_old.id and month = p_month and owner_id = v_user;
     if v_new is null then
       insert into public.goals (space_id, owner_id, month, pillar, title, why, target_value, target_unit, position, kept_from)
       values (p_space, v_user, p_month, v_old.pillar, v_old.title, v_old.why, v_old.target_value, v_old.target_unit, v_old.position, v_old.id)
       returning id into v_new;
       insert into public.tasks (space_id, owner_id, goal_id, series_id, title, schedule, days, anchor, at_time, must, effective_from)
-      select p_space, v_user, v_new, t.series_id, t.title, t.schedule, t.days, t.anchor, t.at_time, t.must,
-             greatest(p_month, private.member_today() + 1)
+      select p_space, v_user, v_new, t.series_id, t.title, t.schedule, t.days, t.anchor, t.at_time, t.must, p_month
         from public.tasks t
-       where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= p_month);
-      update public.tasks set effective_to = p_month - 1
-       where goal_id = v_old.id and (effective_to is null or effective_to >= p_month);
+       where t.goal_id = v_old.id and (t.effective_to is null or t.effective_to >= p_month - 1)
+         and t.effective_from < p_month;
     end if;
     v_map := v_map || jsonb_build_object(v_old.id::text, v_new);
     v_new := null;
@@ -291,5 +372,8 @@ revoke execute on function public.save_goal(jsonb), public.drop_goal(uuid), publ
   from public, anon;
 grant execute on function public.save_goal(jsonb), public.drop_goal(uuid), public.confirm_month_plan(uuid, date, jsonb)
   to authenticated;
-revoke execute on function private.member_today(uuid), private.goal_revision() from public, anon, authenticated;
-grant execute on function private.member_today(uuid) to authenticated;
+revoke execute on function private.member_today(uuid), private.goal_revision(), private.rules_now(),
+  private.goal_window_open(date, uuid), private.goal_change_starts(date, uuid) from public, anon;
+grant execute on function private.member_today(uuid), private.rules_now(), private.goal_window_open(date, uuid)
+  to authenticated;
+revoke execute on function private.goal_revision(), private.goal_change_starts(date, uuid) from authenticated;

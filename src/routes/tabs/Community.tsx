@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { TabHeader, Tabs } from '../../components/ui';
+import { ButtonLink, TabHeader, Tabs } from '../../components/ui';
 import s from './Tab.module.css';
 
 const SECTIONS = [
@@ -19,6 +19,13 @@ export function Component() {
       <TabHeader title="Community" subline="Your family and all of WMT" unread={0} />
       <Tabs label="Community sections" tabs={SECTIONS} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
       <div className={s.body}>
+        {tab === 'family' && (
+          <div style={{ marginTop: 16 }}>
+            <ButtonLink to="/community/family" block>
+              Open your family
+            </ButtonLink>
+          </div>
+        )}
         <p className={s.empty}>Posts from your family and all of WMT appear here.</p>
       </div>
     </>

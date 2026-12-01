@@ -6,12 +6,13 @@ import { useAuth } from '../../lib/auth';
 import {
   actionWhen,
   daysLeftInMonth,
+  goalWindow,
   isoDate,
   monthName,
   monthStart,
-  nextMonthStart,
   useGoals,
   usePastMonths,
+  windowSentence,
   type Goal,
 } from '../../lib/goals';
 import s from '../goals/Goals.module.css';
@@ -21,9 +22,6 @@ const VIEWS = [
   { id: '/goals/year', label: 'Year' },
   { id: '/goals/archive', label: 'Archive' },
 ];
-
-/** Plan the next month from the last 3 days (07 C7). */
-const PLAN_DAYS = 3;
 
 /** Goals tab (07 Part B; canvas Goals): This month, Year, Archive. */
 export function Component() {
@@ -60,7 +58,7 @@ export function Component() {
 
 function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined; loading: boolean; today: Date; month: string }) {
   const left = daysLeftInMonth(today);
-  const next = nextMonthStart(today);
+  const win = goalWindow(today);
   const name = monthName(month).toUpperCase();
 
   if (loading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
@@ -69,9 +67,15 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
     return (
       <>
         <p className={s.empty}>Your month starts with one goal.</p>
-        <ButtonLink to="/goals/new" block>
-          Add a goal
-        </ButtonLink>
+        {win.open && win.month === month ? (
+          <ButtonLink to="/goals/plan" block>
+            Plan {monthName(month)}
+          </ButtonLink>
+        ) : (
+          <ButtonLink to="/goals/new" block>
+            Add a goal
+          </ButtonLink>
+        )}
       </>
     );
   }
@@ -86,9 +90,9 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
           line="of this month's targets reached"
           large
         >
-          {left < PLAN_DAYS && (
+          {win.open && (
             <ButtonLink to="/goals/plan" block className={s.heroButton}>
-              Plan {monthName(next)}
+              Plan {monthName(win.month)}
             </ButtonLink>
           )}
         </Hero>
@@ -98,6 +102,7 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
           <GoalItem key={goal.id} goal={goal} />
         ))}
       </div>
+      {!win.open && <p className={s.empty}>{windowSentence(win)}</p>}
     </>
   );
 }

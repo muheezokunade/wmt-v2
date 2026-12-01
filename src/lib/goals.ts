@@ -65,9 +65,11 @@ export type Goal = {
   dropped_from: string | null;
   /** The actions that count from tomorrow (the current versions). */
   actions: Action[];
+  /** True once any of its actions has started counting. */
+  started: boolean;
 };
 
-export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from'> & { id?: string };
+export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'started'> & { id?: string };
 
 // Dates -----------------------------------------------------------------------------------
 
@@ -99,13 +101,119 @@ export function shortDay(d: Date): string {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 }
 
-/** When saved changes start: tomorrow, or the 1st when planning a month ahead. */
-export function changesStart(today: Date, month: string): Date {
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  const [y, m] = month.split('-').map(Number);
-  const first = new Date(y ?? today.getFullYear(), (m ?? 1) - 1, 1);
-  return first > tomorrow ? first : tomorrow;
+// The month-end window (DEC-29, 07 C7) ----------------------------------------------------
+// Goals change only from noon on the last day of a month to noon on the 1st, member's time.
+// The window belongs to the month that starts on that 1st; changes start on that 1st. Outside
+// it, a member can still set their first goals for the current month (from tomorrow), and can
+// change a goal none of whose actions has started yet. The database enforces the same rules.
+
+const atNoon = (y: number, m: number, d: number) => new Date(y, m, d, 12, 0, 0, 0);
+
+export type GoalWindow = {
+  /** "YYYY-MM-01": the month this window (open now, or the next one) belongs to. */
+  month: string;
+  open: boolean;
+  opens: Date;
+  closes: Date;
+};
+
+export function goalWindow(now: Date): GoalWindow {
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  // On the 1st before noon: this month's window, open.
+  if (now.getDate() === 1 && now < atNoon(y, m, 1)) {
+    return { month: isoDate(new Date(y, m, 1)), open: true, opens: atNoon(y, m - 1, new Date(y, m, 0).getDate()), closes: atNoon(y, m, 1) };
+  }
+  // Otherwise the next window is next month's: opens at noon on this month's last day.
+  const opens = atNoon(y, m, lastDay);
+  return { month: isoDate(new Date(y, m + 1, 1)), open: now >= opens, opens, closes: atNoon(y, m + 1, 1) };
 }
+
+export function tomorrowOf(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+}
+
+/** Can this goal (or a new one, goal undefined) for `month` be saved now, and when would it start? */
+export function goalChange(
+  now: Date,
+  month: string,
+  goal: Pick<Goal, 'started'> | undefined,
+  monthGoals: Array<Pick<Goal, 'started'>>,
+): { allowed: boolean; starts: Date } {
+  const win = goalWindow(now);
+  const [y, m] = month.split('-').map(Number);
+  const first = new Date(y ?? now.getFullYear(), (m ?? 1) - 1, 1);
+  if (win.open && win.month === month) return { allowed: true, starts: first };
+  const tomorrow = tomorrowOf(now);
+  const starts = first > tomorrow ? first : tomorrow;
+  if (goal && !goal.started) return { allowed: true, starts };
+  if (!goal && month === monthStart(now) && monthGoals.every((g) => !g.started)) return { allowed: true, starts };
+  return { allowed: false, starts };
+}
+
+/** "Goals can change from noon on Thu 31 Dec to noon on Fri 1 Jan." */
+export function windowSentence(win: GoalWindow): string {
+  return `Goals can change from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+}
+
+// Templates (07 C7: Plan the month adds new goals from templates) ---------------------------
+// From the canvas: the Edit goal example and the First 10 days launchpad actions. Targets are
+// starting points; the member edits everything before saving.
+
+export type GoalTemplate = Omit<GoalDraft, 'month'> & { key: string };
+
+export const GOAL_TEMPLATES: GoalTemplate[] = [
+  {
+    key: 'salah',
+    pillar: 'faith',
+    title: 'Pray all five on time',
+    why: '',
+    target_value: 150,
+    target_unit: 'prayers on time',
+    actions: [
+      { title: 'Pray Fajr on time', schedule: 'daily', days: null, anchor: 'at_time', at_time: '05:30', must: true },
+      { title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false },
+      { title: 'Evening muhasabah', schedule: 'daily', days: null, anchor: 'at_time', at_time: '21:30', must: false },
+    ],
+  },
+  {
+    key: 'quran',
+    pillar: 'faith',
+    title: "Read Qur'an every day",
+    why: '',
+    target_value: 60,
+    target_unit: 'pages',
+    actions: [{ title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false }],
+  },
+  {
+    key: 'walk',
+    pillar: 'health',
+    title: 'Walk every day',
+    why: '',
+    target_value: 30,
+    target_unit: 'walks',
+    actions: [{ title: 'Walk for 20 minutes', schedule: 'daily', days: null, anchor: 'after_asr', at_time: null, must: false }],
+  },
+  {
+    key: 'sleep',
+    pillar: 'health',
+    title: 'Sleep earlier',
+    why: '',
+    target_value: 30,
+    target_unit: 'nights',
+    actions: [{ title: 'Phone away by 10pm', schedule: 'daily', days: null, anchor: 'evening', at_time: null, must: false }],
+  },
+  {
+    key: 'focus',
+    pillar: 'work',
+    title: 'Do focused work',
+    why: '',
+    target_value: 20,
+    target_unit: 'focused sessions',
+    actions: [{ title: 'One focused work session', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null, must: false }],
+  },
+];
 
 // Labels ----------------------------------------------------------------------------------
 
@@ -139,7 +247,7 @@ type TaskRow = Action & { id: string; goal_id: string; effective_from: string; e
 
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
 
-/** The member's goals for a month, with the actions that count from tomorrow. */
+/** The member's goals for a month, with each action's latest version. */
 export async function fetchGoals(spaceId: string, userId: string, month: string, tomorrow: string): Promise<Goal[]> {
   const db = supabase();
   const { data: goals, error } = await db
@@ -156,14 +264,14 @@ export async function fetchGoals(spaceId: string, userId: string, month: string,
     .from('tasks')
     .select('id, goal_id, title, schedule, days, anchor, at_time, must, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
-    .or(`effective_to.is.null,effective_to.gte.${tomorrow}`)
     .order('created_at');
   if (taskError) throw taskError;
   return goals.map((g) => ({
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
-      .filter((t) => t.goal_id === g.id)
-      .map((t) => ({ ...t, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .filter((t) => t.goal_id === g.id && t.effective_to === null)
+      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+    started: ((tasks ?? []) as TaskRow[]).some((t) => t.goal_id === g.id && t.effective_from < tomorrow),
   }));
 }
 
@@ -198,7 +306,14 @@ export function usePastMonths(spaceId: string | null, userId: string | null, bef
 
 // Writing ---------------------------------------------------------------------------------
 
-export type GoalFailure = 'needs_an_action' | 'month_closed' | 'goal_not_found' | 'not_a_member' | 'invalid' | 'network';
+export type GoalFailure =
+  | 'needs_an_action'
+  | 'month_closed'
+  | 'goal_not_found'
+  | 'not_a_member'
+  | 'edit_window_closed'
+  | 'invalid'
+  | 'network';
 
 export class GoalError extends Error {
   readonly reason: GoalFailure;
@@ -210,7 +325,9 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member'] as const).find((r) => error.message.includes(r));
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed'] as const).find((r) =>
+    error.message.includes(r),
+  );
   if (known) return new GoalError(known);
   if (status === 0) return new GoalError('network');
   return new GoalError('invalid');

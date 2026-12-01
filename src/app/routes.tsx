@@ -21,6 +21,9 @@ export const routes: RouteObject[] = [
       { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { path: '/community', lazy: () => import('../routes/tabs/Community') },
+      // D-07: the family space (07 Part B) and, for owners and admins, building families.
+      { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
+      { path: '/admin/families', lazy: () => import('../routes/admin/Families') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
@@ -45,6 +48,14 @@ export const routes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+    ],
+  },
+  {
+    path: '/dev/family',
+    lazy: () => import('../routes/dev/FamilyPreview').then((m) => ({ Component: m.FamilyPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/community/FamilySpace') },
+      { path: 'admin', lazy: () => import('../routes/admin/Families') },
     ],
   },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
