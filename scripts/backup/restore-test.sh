@@ -45,6 +45,25 @@ psql "$DB_URL" -At -c "select 'spaces', count(*) from public.spaces union all
                        select 'profiles', count(*) from public.profiles union all
                        select 'files', count(*) from public.files"
 
+# Pull request dry run only: apply this branch's migrations that the backed-up project hasn't
+# run yet (APPLIED_MIGRATIONS_FILE lists the versions it has), so the PR's new tests find their
+# tables, and so each new migration is proven on a copy of real data. The monthly restore test
+# leaves APPLIED_MIGRATIONS_FILE unset and tests the backup exactly as it is.
+if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
+  [ -s "$APPLIED_MIGRATIONS_FILE" ] || { echo "APPLIED_MIGRATIONS_FILE is empty or missing" >&2; exit 1; }
+  pending=0
+  for f in "$repo"/supabase/migrations/*.sql; do
+    version="$(basename "$f")"; version="${version%%_*}"
+    if ! grep -qx "$version" "$APPLIED_MIGRATIONS_FILE"; then
+      echo "Applying new migration $(basename "$f")"
+      psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+        --single-transaction --variable ON_ERROR_STOP=1 --quiet --file "$f"
+      pending=$((pending + 1))
+    fi
+  done
+  echo "$pending new migration(s) applied on top of the restored copy."
+fi
+
 # The repo's database tests, run against the restored copy.
 mkdir -p supabase/tests
 cp -R "$repo/supabase/tests/database" supabase/tests/
