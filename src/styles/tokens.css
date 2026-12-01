@@ -1,0 +1,30 @@
+/*
+ * Provisional design tokens, copied from 07 App Spec Part A2.
+ * F-03 replaces this file with tokens.css from the 07 App Design Package (B-08).
+ * Use only these values. No black-and-gold.
+ */
+:root {
+  --font-ui: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --ink: #171a20;
+  --ink-muted: #5c5e62;
+  --line: #ececec;
+  --chip: #f2f2f2;
+  --paper: #ffffff;
+  --accent: #0f6e62;
+  --danger: #b3362b;
+  --must: #9a3a12;
+  --border-secondary: #d6d7d9;
+
+  --pillar-faith: #0f6e62;
+  --pillar-health: #3e7d3a;
+  --pillar-learning: #2c64a0;
+  --pillar-work: #7a4a9b;
+
+  --hero-today-panel: #eef4f2;
+  --hero-today-label: #0b5a50;
+
+  --radius: 4px;
+  --page-pad: 16px;
+  --button-min-h: 46px;
+}

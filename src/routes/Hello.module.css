@@ -1,0 +1,49 @@
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px var(--page-pad);
+}
+
+.inner {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.hero {
+  background: var(--hero-today-panel);
+  padding: 28px 24px;
+  border-radius: var(--radius);
+}
+
+.label {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hero-today-label);
+}
+
+.title {
+  margin: 12px 0 0;
+  font-size: clamp(40px, 12vw, 72px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.line {
+  margin: 12px 0 0;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+
+.meta {
+  margin: 24px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
