@@ -1,0 +1,41 @@
+name: Uptime
+
+# F-08 interim uptime check, until the UptimeRobot monitors in docs/runbooks/uptime.md exist.
+# Every 15 minutes it checks that the app and the production files Worker answer. A failed run
+# makes GitHub email the person who last changed this schedule, and shows on the Actions tab.
+# GitHub may delay scheduled runs by a few minutes; UptimeRobot replaces this once set up.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Site and files Worker answer
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: App (production Pages)
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -fsS --max-time 20 https://wmt-v2.pages.dev/today) && echo "$body" | grep -q '<div id="root"' && { echo "App answers."; exit 0; }
+            sleep 20
+          done
+          echo "::error::https://wmt-v2.pages.dev did not answer three times in a row"; exit 1
+      - name: Files Worker (production)
+        run: |
+          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty')
+          [ -n "$sub" ] || { echo "::warning::Could not read the workers.dev name; skipping"; exit 0; }
+          for i in 1 2 3; do
+            curl -fsS --max-time 20 "https://wmt-files-production.${sub}.workers.dev/v1/health" && { echo; echo "Files Worker answers."; exit 0; }
+            sleep 20
+          done
+          echo "::error::The production files Worker did not answer three times in a row"; exit 1

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
+import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
 import { watchUser } from './session';
 
@@ -14,6 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
     return watchUser((user) => {
+      setMonitoringUser(user?.id ?? null);
       setState((previous) => {
         if (!user) {
           if (previous.status === 'signed-in') queryClient.clear();
