@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronIcon } from './icons';
+import s from './Row.module.css';
+
+export type TagKind = 'must' | 'hit' | 'missed' | 'done';
+const TAG_WORD: Record<TagKind, string> = { must: 'Must', hit: 'Hit', missed: 'Missed', done: 'Done' };
+
+/** MUST, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). */
+export function Tag({ kind }: { kind: TagKind }) {
+  return <span className={`${s.tag} ${s[kind]}`}>{TAG_WORD[kind]}</span>;
+}
+
+type RowProps = {
+  title: ReactNode;
+  subline?: ReactNode;
+  /** A value on the right (82%), or a tag. */
+  value?: ReactNode;
+  tag?: TagKind;
+  /** Before the text: a goal ring or a story circle. */
+  leading?: ReactNode;
+  to?: string;
+  onClick?: () => void;
+};
+
+/** Title, one subline, value or tag, chevron when it opens something, hairline (07 A3). */
+export function Row({ title, subline, value, tag, leading, to, onClick }: RowProps) {
+  const inner = (
+    <>
+      {leading}
+      <span className={s.body}>
+        <span className={s.title}>{title}</span>
+        {subline && <span className={s.sub}>{subline}</span>}
+      </span>
+      {value !== undefined && <span className={s.value}>{value}</span>}
+      {tag && <Tag kind={tag} />}
+      {(to || onClick) && value === undefined && !tag && <ChevronIcon />}
+    </>
+  );
+  if (to) return <Link to={to} className={s.row}>{inner}</Link>;
+  if (onClick) return <button type="button" className={s.row} onClick={onClick}>{inner}</button>;
+  return <div className={`${s.row} ${s.static}`}>{inner}</div>;
+}

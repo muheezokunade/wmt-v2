@@ -1,0 +1,69 @@
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 18px;
+  font-weight: 600;
+}
+/* The visible chip is 34px (canvas); the hit area grows to the 44px tap target. */
+.chip::before { content: ''; position: absolute; inset: -5px 0; }
+.chip[aria-pressed='true'], .chip[aria-checked='true'] { background: var(--ink); color: #ffffff; }
+.dot { width: 8px; height: 8px; flex: none; border-radius: var(--radius-pill); background: currentColor; }
+.faith { color: var(--faith); }
+.health { color: var(--health); }
+.learning { color: var(--learning); }
+.work { color: var(--work); }
+
+.toggleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: var(--row-pad-y) 0;
+  border-bottom: 1px solid var(--line);
+}
+.toggleText { flex: 1; }
+.toggleTitle { display: block; font-size: var(--fs-body); line-height: 22px; font-weight: 600; }
+.toggleSub { display: block; font-size: var(--fs-small); line-height: 18px; color: var(--ink-muted); }
+.toggle {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--quiet);
+  cursor: pointer;
+  transition: background-color 160ms ease-out;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  box-shadow: var(--toggle-knob);
+  transition: transform 160ms ease-out;
+}
+.toggle[aria-checked='true'] { background: var(--accent); }
+.toggle[aria-checked='true']::after { transform: translateX(18px); }
+
+.ring { position: relative; width: var(--goal-ring); height: var(--goal-ring); flex: none; display: grid; place-items: center; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ringTrack { stroke: var(--line); }
+.ringFill { stroke: currentColor; stroke-linecap: round; }
+.ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }

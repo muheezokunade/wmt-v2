@@ -1,30 +1,61 @@
-/*
- * Provisional design tokens, copied from 07 App Spec Part A2.
- * F-03 replaces this file with tokens.css from the 07 App Design Package (B-08).
- * Use only these values. No black-and-gold.
- */
+/* WMT v2 design tokens (final, 30 Nov 2026). Source of truth for colours, type and spacing.
+   See "07 App Spec" in the WMT Rebuild folder, Part A. */
 :root {
-  --font-ui: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Type */
+  --font-sans: "Manrope", system-ui, sans-serif;   /* the only UI font */
+  --font-arabic: "Amiri", serif;                    /* Qur'an text and Arabic lines only */
+  --fs-hero: 64px;   --fw-hero: 300;  --ls-hero: -0.04em;   /* big numbers in heroes (64 to 80) */
+  --fs-title: 24px;  --fw-title: 700;                        /* tab titles */
+  --fs-subtitle: 20px;                                       /* sub-screen titles */
+  --fs-row: 16px;    --fw-row: 600;                          /* row titles, section headings */
+  --fs-body: 15px;
+  --fs-meta: 14px;                                           /* row subtitles, header subline */
+  --fs-small: 13px;
+  --fs-label: 12px;  --fw-label: 700; --ls-label: 0.08em;    /* CAPS labels in heroes */
+  --fs-tag: 11px;                                            /* MUST, HIT, DONE tags */
+  --fs-nav: 12px;
 
+  /* Ink and surfaces */
   --ink: #171a20;
   --ink-muted: #5c5e62;
+  --ink-soft: #3d4146;
+  --ink-faint: #9a9b9e;
   --line: #ececec;
+  --field-border: #d6d7d9;
   --chip: #f2f2f2;
-  --paper: #ffffff;
-  --accent: #0f6e62;
-  --danger: #b3362b;
-  --must: #9a3a12;
-  --border-secondary: #d6d7d9;
+  --surface: #ffffff;
 
-  --pillar-faith: #0f6e62;
-  --pillar-health: #3e7d3a;
-  --pillar-learning: #2c64a0;
-  --pillar-work: #7a4a9b;
+  /* Accent and states */
+  --accent: #0f6e62;        /* teal: on track, toggles, links in context */
+  --danger: #b3362b;        /* missed, due, unread count */
+  --must: #9a3a12;          /* MUST tag */
 
-  --hero-today-panel: #eef4f2;
-  --hero-today-label: #0b5a50;
+  /* Pillars */
+  --faith: #0f6e62;
+  --health: #3e7d3a;
+  --learning: #2c64a0;
+  --work: #7a4a9b;
 
-  --radius: 4px;
-  --page-pad: 16px;
-  --button-min-h: 46px;
+  /* Hero tints (one per area) and their label colours */
+  --tint-today: #eef4f2;     --label-today: #0b5a50;     /* Today, Goals, family, evening close */
+  --tint-quran: #e3f1ed;     --label-quran: #0b5a50;     /* Qur'an, Du'a, grace */
+  --tint-learn: #e9edf7;     --label-learn: #2c4f86;     /* Learn, Good deeds, Year */
+  --tint-money: #f4efe8;     --label-money: #8a5a2b;     /* Money, Rant */
+  --tint-rewards: #fbf1d3;   --label-rewards: #7a5a00;   /* Wins, coins, seasons */
+  --tint-neutral: #f2f2f2;   --label-neutral: #5c5e62;   /* Membership */
+
+  /* Belts */
+  --belt-white: #ffffff; --belt-yellow: #e3b929;
+  --belt-green: #3e7d3a; --belt-blue: #2c64a0; --belt-brown: #7a4a2b; --belt-black: #171a20;
+
+  /* Shape and space */
+  --radius-button: 4px;      /* buttons, cards, fields: nearly square */
+  --radius-pill: 999px;      /* chips, story circles, progress lines */
+  --tap: 44px;               /* minimum tap target */
+  --button-h: 46px;
+  --page-x: 16px;            /* side padding; heroes run full bleed with 24px inside */
+  --hero-pad: 28px 24px;
+  --row-pad-y: 14px;
+  --progress-h: 4px;
+  --story-size: 60px; --story-ring: 2.5px; --story-gap: 3px;
 }
