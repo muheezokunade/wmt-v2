@@ -1,0 +1,58 @@
+.hero {
+  padding: var(--hero-pad);
+  background: var(--tint-today);
+  --hero-label: var(--label-today);
+}
+.today { background: var(--tint-today); --hero-label: var(--label-today); }
+.quran { background: var(--tint-quran); --hero-label: var(--label-quran); }
+.learn { background: var(--tint-learn); --hero-label: var(--label-learn); }
+.money { background: var(--tint-money); --hero-label: var(--label-money); }
+.rewards { background: var(--tint-rewards); --hero-label: var(--label-rewards); }
+.neutral { background: var(--tint-neutral); --hero-label: var(--label-neutral); }
+.label {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: 16px;
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+  text-transform: uppercase;
+  color: var(--hero-label);
+}
+.number {
+  margin: 8px 0 0;
+  font-size: var(--fs-hero);
+  line-height: 1.03;
+  font-weight: var(--fw-hero);
+  letter-spacing: var(--ls-hero);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.large { font-size: 80px; }
+.unit {
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.line {
+  margin: 4px 0 0;
+  font-size: var(--fs-meta);
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+.track {
+  margin-top: 14px;
+  height: var(--progress-h);
+  border-radius: var(--radius-pill);
+  background: var(--accent-track);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.actions {
+  margin-top: 18px;
+  display: grid;
+  gap: 10px;
+}

@@ -1,0 +1,26 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+.static { cursor: default; }
+.body { flex: 1; min-width: 0; }
+.title { display: block; font-size: var(--fs-row); line-height: 22px; font-weight: var(--fw-row); }
+.sub { display: block; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); }
+.value { font-size: var(--fs-row); line-height: 22px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.tag { display: inline-block; font-size: var(--fs-tag); line-height: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+.must { color: var(--must); }
+.hit { color: var(--accent); }
+.missed { color: var(--danger); }
+.done { color: var(--ink-muted); }

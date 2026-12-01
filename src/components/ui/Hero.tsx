@@ -1,0 +1,47 @@
+import type { ReactNode } from 'react';
+import s from './Hero.module.css';
+
+export type HeroTint = 'today' | 'quran' | 'learn' | 'money' | 'rewards' | 'neutral';
+
+type HeroProps = {
+  label: string;
+  value: ReactNode;
+  unit?: string;
+  line?: ReactNode;
+  /** 0 to 100: shows a 4px progress line. */
+  progress?: number;
+  progressLabel?: string;
+  tint?: HeroTint;
+  /** Today's 80px number; every other hero uses 64px. */
+  large?: boolean;
+  /** At most one or two buttons. */
+  children?: ReactNode;
+};
+
+/** One tinted panel per screen carrying the number that matters (07 A3). Runs full width. */
+export function Hero({ label, value, unit, line, progress, progressLabel, tint = 'today', large, children }: HeroProps) {
+  const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
+  return (
+    <section className={`${s.hero} ${s[tint]}`} aria-label={label}>
+      <p className={s.label}>{label}</p>
+      <p className={`${s.number} ${large ? s.large : ''}`}>
+        {value}
+        {unit && <span className={s.unit}>{unit}</span>}
+      </p>
+      {line && <p className={s.line}>{line}</p>}
+      {pct !== undefined && (
+        <div
+          className={s.track}
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={progressLabel ?? label}
+        >
+          <span className={s.fill} style={{ width: `${pct}%` }} />
+        </div>
+      )}
+      {children && <div className={s.actions}>{children}</div>}
+    </section>
+  );
+}

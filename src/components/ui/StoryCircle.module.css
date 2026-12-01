@@ -1,0 +1,50 @@
+.story {
+  flex: none;
+  width: var(--story-size);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ring {
+  display: block;
+  width: var(--story-size);
+  height: var(--story-size);
+  padding: var(--story-gap);
+  border: var(--story-ring) solid var(--quiet);
+  border-radius: var(--radius-pill);
+}
+.face {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--chip);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.name {
+  max-width: var(--story-size);
+  font-size: var(--fs-nav);
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onTrack .ring { border-color: var(--accent); }
+.missed .ring { border-color: var(--danger); }
+.quiet .ring { border-color: var(--quiet); }
+.family .ring { border-color: var(--ink); }
+.family .face { background: var(--ink); color: #ffffff; font-size: 13px; }
+.sm { width: 52px; }
+.sm .ring { width: 52px; height: 52px; padding: 2px; border-width: 2px; }
+.sm .face { font-size: 13px; }
+.xs { width: 36px; }
+.xs .ring { width: 36px; height: 36px; padding: 2px; border-width: 2px; }
+.xs .face { font-size: 11px; }

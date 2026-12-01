@@ -1,0 +1,38 @@
+.post { padding: 14px 0 18px; border-bottom: 1px solid var(--chip); }
+.head { display: flex; align-items: center; gap: 10px; padding: 0 var(--page-x); }
+.avatar { width: 34px; height: 34px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--ink); color: #ffffff; font-size: 12px; font-weight: 700; }
+.anon { background: var(--chip); color: var(--ink-muted); }
+.who { flex: 1; min-width: 0; }
+.name { font-size: var(--fs-meta); line-height: 18px; font-weight: 700; }
+.meta { font-size: var(--fs-nav); line-height: 16px; color: var(--ink-muted); }
+.card {
+  margin-top: 12px;
+  min-height: 260px;
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  background: var(--tint-money);
+  --post-label: var(--label-money);
+}
+.rant .card { background: var(--tint-money); --post-label: var(--label-money); }
+.dua .card { background: var(--tint-quran); --post-label: var(--label-quran); }
+.wins .card { background: var(--tint-rewards); --post-label: var(--label-rewards); }
+.deeds .card { background: var(--tint-learn); --post-label: var(--label-learn); }
+.label { font-size: var(--fs-label); line-height: 16px; font-weight: 700; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--post-label); }
+.text { margin: 0; font-size: 21px; line-height: 30px; font-weight: 500; letter-spacing: -0.01em; }
+.actions { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }
+.react { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 8px; border: none; background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-meta); font-weight: 700; }
+.react svg { fill: none; }
+.react[aria-pressed='true'] svg { fill: currentColor; }
+.iconBtn { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: none; background: transparent; color: var(--ink); cursor: pointer; }
+.foot { padding: 2px var(--page-x) 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-meta); line-height: 20px; }
+.count { font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.more { color: var(--ink-muted); background: none; border: none; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+
+.voice { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border: none; border-radius: var(--radius-pill); background: var(--tint-quran); color: var(--label-quran); cursor: pointer; font: inherit; }
+.play { width: 28px; height: 28px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--accent); color: #ffffff; }
+.wave { display: flex; align-items: center; gap: 3px; }
+.wave > span { width: 3px; border-radius: 2px; background: currentColor; }
+.time { font-size: var(--fs-small); line-height: 18px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }

@@ -1,0 +1,38 @@
+import { useNavigate } from 'react-router-dom';
+import { BackIcon } from './icons';
+import s from './Header.module.css';
+
+type SubHeaderProps = {
+  title: string;
+  subline?: string;
+  /** Where Back goes; without it, Back goes one step back in history. */
+  backTo?: string;
+  /** One optional text action on the right: Mark all read, Delete. */
+  action?: { label: string; onClick: () => void };
+};
+
+/** Header of a screen one tap behind a tab (07 A3). */
+export function SubHeader({ title, subline, backTo, action }: SubHeaderProps) {
+  const navigate = useNavigate();
+  return (
+    <header className={s.subHeader}>
+      <button
+        type="button"
+        className={s.iconBtn}
+        aria-label="Back"
+        onClick={() => (backTo ? navigate(backTo) : navigate(-1))}
+      >
+        <BackIcon />
+      </button>
+      <div className={s.subBody}>
+        <h1 className={s.subTitle}>{title}</h1>
+        {subline && <p className={s.subSub}>{subline}</p>}
+      </div>
+      {action && (
+        <button type="button" className={s.textAction} onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
+    </header>
+  );
+}

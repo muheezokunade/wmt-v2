@@ -1,0 +1,13 @@
+.page { max-width: 1200px; margin: 0 auto; padding: 32px var(--page-x) 64px; }
+.title { margin: 0; font-size: var(--fs-title); font-weight: 700; }
+.intro { margin: 4px 0 0; font-size: var(--fs-meta); color: var(--ink-muted); max-width: 640px; }
+.grid { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 390px), 1fr)); gap: 16px; align-items: start; }
+.card { border: 1px solid var(--line); border-radius: var(--radius-button); overflow: hidden; background: var(--surface); }
+.cardHead { padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.cardTitle { margin: 0; font-size: var(--fs-row); font-weight: 600; }
+.cardSub { margin: 2px 0 0; font-size: var(--fs-small); color: var(--ink-muted); }
+.stage { padding: 20px 16px; display: grid; gap: 14px; }
+.flush { padding: 0; gap: 0; }
+.padX { padding: 0 var(--page-x); }
+.row { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

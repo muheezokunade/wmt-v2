@@ -1,0 +1,112 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { Bell, BottomNav, GoalRing, PostCard, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+
+const wrap = (ui: React.ReactNode, path = '/') => render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
+
+describe('tokens', () => {
+  it('tokens.css is byte-identical to the 07 App Design Package', () => {
+    const sha = createHash('sha256').update(readFileSync('src/styles/tokens.css')).digest('hex');
+    expect(sha).toBe('aa3b579d8dce4b225f4aa0781311d51bbdc7f48d67b555637770ad8b5d8e8fc0');
+  });
+});
+
+describe('Bell', () => {
+  it('puts the unread count in its label and hides the badge at zero', () => {
+    const { rerender } = wrap(<Bell unread={3} />);
+    expect(screen.getByRole('link', { name: 'Notifications, 3 new' })).toBeTruthy();
+    rerender(
+      <MemoryRouter>
+        <Bell unread={0} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Notifications' }).textContent).toBe('');
+  });
+});
+
+describe('Toggle', () => {
+  it('is a labelled switch that flips aria-checked', async () => {
+    function T() {
+      const [on, setOn] = useState(false);
+      return <Toggle title="Share my reflection" checked={on} onChange={setOn} />;
+    }
+    wrap(<T />);
+    const sw = screen.getByRole('switch', { name: 'Share my reflection' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(sw);
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('Tabs', () => {
+  it('selects on click and with the arrow keys', async () => {
+    function T() {
+      const [v, setV] = useState('month');
+      return <Tabs label="Goal views" value={v} onChange={setV} tabs={[{ id: 'month', label: 'This month' }, { id: 'year', label: 'Year' }, { id: 'archive', label: 'Archive' }]} />;
+    }
+    wrap(<T />);
+    await userEvent.click(screen.getByRole('tab', { name: 'Year' }));
+    expect(screen.getByRole('tab', { name: 'Year' }).getAttribute('aria-selected')).toBe('true');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Archive' }).getAttribute('aria-selected')).toBe('true');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'This month' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('GoalRing', () => {
+  it('names the goal and percentage, clamped to 0 to 100', () => {
+    wrap(<GoalRing pillar="health" percent={140} label="Walk 150,000 steps" />);
+    expect(screen.getByRole('img', { name: 'Walk 150,000 steps: 100%' })).toBeTruthy();
+  });
+});
+
+describe('Row and tags', () => {
+  it('writes the tag as a word', () => {
+    wrap(<Row title="Launch my portfolio site" subline="3 of 10 pages built" tag="missed" />);
+    expect(screen.getByText('Missed')).toBeTruthy();
+  });
+});
+
+describe('StoryCircle', () => {
+  it('says the status in words, not only with the ring colour', () => {
+    wrap(<StoryCircle name="Halimah" face="HA" status="missed" />);
+    expect(screen.getByRole('img', { name: 'Halimah, missed' })).toBeTruthy();
+  });
+});
+
+describe('PostCard', () => {
+  it("adds the member's reaction to the count and swaps the verb", async () => {
+    function T() {
+      const [r, setR] = useState(false);
+      return <PostCard kind="dua" author={null} meta="3h" text="Please make du'a." reacted={r} othersCount={23} onReact={() => setR(!r)} />;
+    }
+    wrap(<T />);
+    expect(screen.getByText('Anonymous')).toBeTruthy();
+    expect(screen.getByText('23 people prayed')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'I prayed' }));
+    expect(screen.getByRole('button', { name: 'You prayed' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('24 people prayed')).toBeTruthy();
+  });
+});
+
+describe('BottomNav', () => {
+  it('has the five tabs, tab 4 is Grow, and marks the current one', () => {
+    wrap(<BottomNav />, '/grow');
+    const links = screen.getAllByRole('link').map((a) => a.textContent);
+    expect(links).toEqual(['Today', 'Goals', 'Community', 'Grow', 'You']);
+    expect(screen.getByRole('link', { name: 'Grow' }).getAttribute('aria-current')).toBe('page');
+  });
+});
+
+describe('formatDuration', () => {
+  it('formats seconds as m:ss', () => {
+    expect(formatDuration(48)).toBe('0:48');
+    expect(formatDuration(312)).toBe('5:12');
+  });
+});
