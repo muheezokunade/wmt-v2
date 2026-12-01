@@ -80,6 +80,11 @@ jobs:
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
       - if: env.HAS_CF == 'true'
+        env:
+          # F-08: errors go to Sentry, tagged staging (previews) or production (main).
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
+          VITE_RELEASE: ${{ github.event.pull_request.head.sha || github.sha }}
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist
         if: env.HAS_CF == 'true'
@@ -96,6 +101,8 @@ jobs:
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
+          # The same wrangler as the Workers deploy (its default, 3.x, clashes with @sentry/cloudflare).
+          wranglerVersion: "4.170.0"
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}

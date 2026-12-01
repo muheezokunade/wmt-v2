@@ -7,6 +7,8 @@
 name = "wmt-files"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node's AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
 workers_dev = true
 preview_urls = false
 
@@ -14,7 +16,10 @@ preview_urls = false
 R2_BUCKET = "wmt-v2-files-staging"
 ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
 
 [env.production.vars]
 R2_BUCKET = "wmt-v2-files"
 ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
+SENTRY_ENVIRONMENT = "production"
