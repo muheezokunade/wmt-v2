@@ -1,0 +1,183 @@
+name: Backups
+
+# F-09 (01 Engineering Design 11): nightly pg_dump of each project, encrypted with age, to the
+# private R2 bucket wmt-v2-backups; a monthly restore test. Runbook: docs/runbooks/backups.md.
+#
+#   Pull request   -> dry run on staging: dump, restore into a scratch database, run the tests.
+#                     Nothing is encrypted, uploaded or kept.
+#   Nightly 02:30  -> staging backup. Production too, but only when the repository variable
+#   (UTC)             BACKUPS_PRODUCTION_ENABLED is "true" (off until Muheez turns it on).
+#   Sundays 04:00  -> in the first week of the month: restore the newest staging backup and test.
+#   Run workflow   -> backup or restore test, staging or production (production only from main).
+#
+# Needs:
+#   secrets.SUPABASE_ACCESS_TOKEN; per environment SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD
+#   secrets.R2_BACKUPS_ACCESS_KEY_ID, secrets.R2_BACKUPS_SECRET_ACCESS_KEY (wmt-v2-backups only)
+#   vars.CLOUDFLARE_ACCOUNT_ID
+#   vars.BACKUP_AGE_RECIPIENT  - the age public key backups are encrypted to
+#   secrets.BACKUP_AGE_IDENTITY - the matching private key (restore tests only); also in the
+#                                password manager. Without it no backup can ever be read.
+# Old backups are removed by the bucket's 30-day lifecycle rule, never by this workflow.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/backup/**"
+      - ".github/workflows/backups.yml"
+      - "supabase/migrations/**"
+  schedule:
+    - cron: "30 2 * * *"
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [backup, restore-test]
+        default: backup
+      target:
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+  AGE_VERSION: 1.2.1
+
+jobs:
+  dry-run:
+    name: Dry run (dump staging, restore, test)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: supabase link --project-ref "$PROJECT_REF"
+      - name: Dump staging
+        run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
+      - name: Restore into a scratch database and run the tests
+        run: bash scripts/backup/restore-test.sh "$RUNNER_TEMP/dump"
+
+  backup:
+    name: Backup ${{ matrix.target }}
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '30 2 * * *') ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'backup')
+    strategy:
+      fail-fast: false
+      matrix:
+        # Production is only in the matrix once BACKUPS_PRODUCTION_ENABLED is "true".
+        target: ${{ fromJSON(vars.BACKUPS_PRODUCTION_ENABLED == 'true' && '["staging","production"]' || '["staging"]') }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.target }}
+    concurrency:
+      group: backup-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+      R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+      AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      RUN: >-
+        ${{ matrix.target == 'staging' && (github.event_name == 'schedule' || inputs.target == 'staging') ||
+            matrix.target == 'production' && vars.BACKUPS_PRODUCTION_ENABLED == 'true' &&
+              (github.event_name == 'schedule' || (inputs.target == 'production' && github.ref == 'refs/heads/main')) }}
+    steps:
+      - name: Skipped
+        if: env.RUN != 'true'
+        run: echo "::notice::No ${{ matrix.target }} backup this run (production backups are off until BACKUPS_PRODUCTION_ENABLED is true)."
+      - name: Settings present
+        if: env.RUN == 'true'
+        run: |
+          missing=""
+          [ -n "$AGE_RECIPIENT" ] || missing="$missing vars.BACKUP_AGE_RECIPIENT"
+          [ -n "$R2_BACKUPS_ACCESS_KEY_ID" ] || missing="$missing secrets.R2_BACKUPS_ACCESS_KEY_ID"
+          [ -n "$R2_BACKUPS_SECRET_ACCESS_KEY" ] || missing="$missing secrets.R2_BACKUPS_SECRET_ACCESS_KEY"
+          if [ -n "$missing" ]; then echo "::error::Missing:$missing (see docs/runbooks/backups.md)"; exit 1; fi
+      - uses: actions/checkout@v4
+        if: env.RUN == 'true'
+      - uses: supabase/setup-cli@v1
+        if: env.RUN == 'true'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Install age
+        if: env.RUN == 'true'
+        run: |
+          curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" | tar xz
+          sudo install age/age age/age-keygen /usr/local/bin/
+      - if: env.RUN == 'true'
+        run: supabase link --project-ref "$PROJECT_REF"
+      - name: Dump
+        if: env.RUN == 'true'
+        run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
+      - name: Encrypt and upload
+        if: env.RUN == 'true'
+        run: |
+          stamp=$(date -u +%Y-%m-%dT%H%MZ)
+          file="$RUNNER_TEMP/${{ matrix.target }}-${stamp}.tar.gz.age"
+          tar -C "$RUNNER_TEMP/dump" -czf - . | age -r "$AGE_RECIPIENT" -o "$file"
+          rm -rf "$RUNNER_TEMP/dump"
+          bash scripts/backup/r2.sh put "$file" "${{ matrix.target }}/${stamp}.tar.gz.age"
+
+  restore-test:
+    name: Restore test ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 4 * * 0') ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'restore-test' &&
+        (inputs.target == 'staging' || github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+      R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+      AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+    steps:
+      - name: First Sunday of the month only (scheduled runs)
+        id: when
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -gt 7 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Not the first Sunday; nothing to do."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.run == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.when.outputs.run == 'true'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Install age
+        if: steps.when.outputs.run == 'true'
+        run: |
+          curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz" | tar xz
+          sudo install age/age /usr/local/bin/
+      - name: Download and decrypt the newest backup
+        if: steps.when.outputs.run == 'true'
+        run: |
+          if [ -z "$AGE_IDENTITY" ]; then echo "::error::secrets.BACKUP_AGE_IDENTITY is missing (see docs/runbooks/backups.md)"; exit 1; fi
+          key=$(bash scripts/backup/r2.sh latest "$TARGET/")
+          if [ -z "$key" ]; then echo "::error::No backups under $TARGET/ yet"; exit 1; fi
+          echo "Restoring $key"
+          bash scripts/backup/r2.sh get "$key" "$RUNNER_TEMP/backup.tar.gz.age"
+          printf '%s\n' "$AGE_IDENTITY" > "$RUNNER_TEMP/identity.txt"
+          mkdir -p "$RUNNER_TEMP/dump"
+          age -d -i "$RUNNER_TEMP/identity.txt" "$RUNNER_TEMP/backup.tar.gz.age" | tar -C "$RUNNER_TEMP/dump" -xzf -
+          rm -f "$RUNNER_TEMP/identity.txt"
+          cat "$RUNNER_TEMP/dump/manifest.txt"
+      - name: Restore into a scratch database and run the tests
+        if: steps.when.outputs.run == 'true'
+        run: bash scripts/backup/restore-test.sh "$RUNNER_TEMP/dump"
