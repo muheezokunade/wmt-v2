@@ -6,9 +6,13 @@ Tick each item once it's done and checked, and add new items as tasks find them.
 
 ## Supabase Auth (from F-06; staging was set on 1 Dec)
 
-- [ ] **Emails:** the "Magic link or OTP" and "Confirm sign up" templates both include `{{ .Token }}`, so the email carries the 6-digit code.
-- [ ] **Email OTP length:** 6. The default was 8; the code screen has six boxes.
-- [ ] **Email OTP expiry:** 600 s. The code screen says "It works for 10 minutes".
+- [ ] **Code email, OTP and send limit (F-12):** run GitHub → Actions → Auth email settings → Run workflow → `production`, from `main`. It writes what `supabase/auth.json` and `supabase/templates/` hold:
+  - the "Magic link or OTP" and "Confirm sign up" templates, both carrying `{{ .Token }}`
+  - OTP length 6 (the code screen has six boxes)
+  - OTP expiry 600 s ("It works for 10 minutes")
+  - 100 emails an hour
+
+  The run re-reads the settings and fails if anything still differs.
 - [ ] **Google provider** enabled, with the client ID and secret. Done 30 Nov, per B-13.
 - [ ] **Site URL** is `https://app.wemovetomorrow.com`. The redirect URLs include `https://app.wemovetomorrow.com/**`. Done 30 Nov for the site URL; recheck the redirect list once the custom domain is active.
 - [ ] **Custom SMTP** (Resend, `no-reply@send.wemovetomorrow.com`). Done 30 Nov, per B-12. F-12 raises the send limit.
