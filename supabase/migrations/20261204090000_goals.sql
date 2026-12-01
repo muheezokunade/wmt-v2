@@ -179,7 +179,7 @@ begin
     if v_had_old then
       v_same := v_old.title = btrim(v_action ->> 'title')
         and v_old.schedule = coalesce((v_action ->> 'schedule')::public.task_schedule, 'daily')
-        and v_old.days is not distinct from (select array_agg(d::smallint order by d::smallint) from jsonb_array_elements_text(v_action -> 'days') d)
+        and v_old.days is not distinct from (select array_agg(d::smallint order by d::smallint) from jsonb_array_elements_text(case when jsonb_typeof(v_action -> 'days') = 'array' then v_action -> 'days' else '[]'::jsonb end) d)
         and v_old.anchor = coalesce((v_action ->> 'anchor')::public.time_anchor, 'any_time')
         and v_old.at_time is not distinct from nullif(v_action ->> 'at_time', '')::time
         and v_old.must = coalesce((v_action ->> 'must')::boolean, false);
@@ -199,7 +199,7 @@ begin
       case when v_had_old then v_old.series_id else gen_random_uuid() end,
       btrim(v_action ->> 'title'),
       coalesce((v_action ->> 'schedule')::public.task_schedule, 'daily'),
-      (select array_agg(d::smallint order by d::smallint) from jsonb_array_elements_text(v_action -> 'days') d),
+      (select array_agg(d::smallint order by d::smallint) from jsonb_array_elements_text(case when jsonb_typeof(v_action -> 'days') = 'array' then v_action -> 'days' else '[]'::jsonb end) d),
       coalesce((v_action ->> 'anchor')::public.time_anchor, 'any_time'),
       nullif(v_action ->> 'at_time', '')::time,
       coalesce((v_action ->> 'must')::boolean, false),
