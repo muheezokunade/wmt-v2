@@ -1,11 +1,12 @@
--- D-01: goals and daily actions. The month-end edit window (DEC-29), first goals mid-month,
--- history, Plan the month, families with consent (DEC-15), and who may write.
+-- D-01: goals and daily actions. DEC-29: adding a goal any time (from the next day); changing
+-- or dropping only in the month-end window. History, Plan the month, families with consent
+-- (DEC-15), and who may write.
 -- The rules' clock is set with wmt.test_now; members are on UTC to keep dates simple.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(29);
+select plan(30);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000f1', 'g1@example.test'),
@@ -48,17 +49,17 @@ select lives_ok($$
     jsonb_build_object('title', 'Pray Fajr on time', 'schedule', 'daily', 'anchor', 'at_time', 'at_time', '05:24', 'must', true),
     jsonb_build_object('title', 'Read 2 pages of Qur''an', 'schedule', 'daily', 'anchor', 'after_fajr', 'days', null),
     jsonb_build_object('title', 'Quiet hour', 'schedule', 'daily', 'anchor', 'evening', 'must', true)))) where name = 'jan' $$,
-  'a member''s first goal can be set mid-month (days: null as the app sends it)');
-select ok((select bool_and(effective_from = '2027-01-16') from public.tasks), 'its actions start tomorrow');
+  'a goal can be added mid-month (days: null as the app sends it)');
+select ok((select bool_and(effective_from = '2027-01-16') from public.tasks), 'its actions start the next day');
 select is((select count(*) from public.tasks where must), 2::bigint, 'MUST actions are not capped (DEC-30)');
-select lives_ok($$
+select throws_ok($$
   select public.save_goal(pg_temp.goal((select id::text from ids where name = 'jan'), '2027-01-01', 'Pray all five on time, early',
     pg_temp.actions_of((select id from ids where name = 'jan')))) $$,
-  'the same day, before anything has started, it can still be changed');
+  'P0001', 'edit_window_closed', 'changing an existing goal waits for the month-end window, even the same day (DEC-29)');
 select lives_ok($$
   select public.save_goal(pg_temp.goal(null, '2027-01-01', 'Walk every day',
     jsonb_build_array(jsonb_build_object('title', 'Walk 20 minutes', 'schedule', 'daily', 'anchor', 'after_asr')))) $$,
-  'and more first goals can be added that day');
+  'more goals can be added');
 select throws_ok($$ select public.save_goal(pg_temp.goal(null, '2027-01-01', 'Be better', '[]'::jsonb)) $$,
   'P0001', 'needs_an_action', 'a goal needs at least one daily action');
 select throws_ok($$
@@ -79,12 +80,16 @@ select throws_ok($$
   select public.save_goal(pg_temp.goal((select id::text from ids where name = 'jan'), '2027-01-01', 'Changed mid-month',
     pg_temp.actions_of((select id from ids where name = 'jan')))) $$,
   'P0001', 'edit_window_closed', 'mid-month, a started goal can''t change (DEC-29)');
-select throws_ok($$
+select lives_ok($$
   select public.save_goal(pg_temp.goal(null, '2027-01-01', 'Another goal',
     jsonb_build_array(jsonb_build_object('title', 'Something', 'schedule', 'daily')))) $$,
-  'P0001', 'edit_window_closed', 'nor can goals be added once the month is under way');
+  'a goal can still be added mid-month, at any time (DEC-29)');
+reset role;
+select ok((select bool_and(t.effective_from = '2027-01-21') from public.tasks t join public.goals g on g.id = t.goal_id
+            where g.title = 'Another goal'), 'it starts the next day');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000f1');
 select throws_ok($$ select public.drop_goal((select id from ids where name = 'jan')) $$,
-  'P0001', 'edit_window_closed', 'nor dropped');
+  'P0001', 'edit_window_closed', 'but goals can''t be dropped outside the window');
 select throws_ok($$ select public.confirm_month_plan('00000000-0000-0000-0000-0000000000a9', '2027-02-01',
   jsonb_build_array(jsonb_build_object('goal_id', (select id from ids where name = 'jan'), 'decision', 'keep'))) $$,
   'P0001', 'edit_window_closed', 'February can''t be planned yet');

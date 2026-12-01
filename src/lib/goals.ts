@@ -63,13 +63,11 @@ export type Goal = {
   target_unit: string;
   position: number;
   dropped_from: string | null;
-  /** The actions that count from tomorrow (the current versions). */
+  /** Each action's latest version. */
   actions: Action[];
-  /** True once any of its actions has started counting. */
-  started: boolean;
 };
 
-export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from' | 'started'> & { id?: string };
+export type GoalDraft = Omit<Goal, 'id' | 'position' | 'dropped_from'> & { id?: string };
 
 // Dates -----------------------------------------------------------------------------------
 
@@ -101,11 +99,11 @@ export function shortDay(d: Date): string {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 }
 
-// The month-end window (DEC-29, 07 C7) ----------------------------------------------------
-// Goals change only from noon on the last day of a month to noon on the 1st, member's time.
-// The window belongs to the month that starts on that 1st; changes start on that 1st. Outside
-// it, a member can still set their first goals for the current month (from tomorrow), and can
-// change a goal none of whose actions has started yet. The database enforces the same rules.
+// When goals can change (DEC-29, 07 C7) ----------------------------------------------------
+// Adding a goal: any time; it starts the next day (or on the 1st when it is for next month).
+// Changing or dropping a goal, and Keep / Change / Drop in Plan the month: only from noon on the
+// last day of a month to noon on the 1st, member's time. That window belongs to the month that
+// starts on that 1st; changes made in it start on that 1st. The database enforces the same.
 
 const atNoon = (y: number, m: number, d: number) => new Date(y, m, d, 12, 0, 0, 0);
 
@@ -135,26 +133,20 @@ export function tomorrowOf(now: Date): Date {
 }
 
 /** Can this goal (or a new one, goal undefined) for `month` be saved now, and when would it start? */
-export function goalChange(
-  now: Date,
-  month: string,
-  goal: Pick<Goal, 'started'> | undefined,
-  monthGoals: Array<Pick<Goal, 'started'>>,
-): { allowed: boolean; starts: Date } {
-  const win = goalWindow(now);
+export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | undefined): { allowed: boolean; starts: Date } {
   const [y, m] = month.split('-').map(Number);
   const first = new Date(y ?? now.getFullYear(), (m ?? 1) - 1, 1);
-  if (win.open && win.month === month) return { allowed: true, starts: first };
-  const tomorrow = tomorrowOf(now);
-  const starts = first > tomorrow ? first : tomorrow;
-  if (goal && !goal.started) return { allowed: true, starts };
-  if (!goal && month === monthStart(now) && monthGoals.every((g) => !g.started)) return { allowed: true, starts };
-  return { allowed: false, starts };
+  if (!goal) {
+    const tomorrow = tomorrowOf(now);
+    return { allowed: true, starts: first > tomorrow ? first : tomorrow };
+  }
+  const win = goalWindow(now);
+  return { allowed: win.open && win.month === month, starts: first };
 }
 
-/** "Goals can change from noon on Thu 31 Dec to noon on Fri 1 Jan." */
+/** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
 export function windowSentence(win: GoalWindow): string {
-  return `Goals can change from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+  return `You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
 }
 
 // Templates (07 C7: Plan the month adds new goals from templates) ---------------------------
@@ -248,7 +240,7 @@ type TaskRow = Action & { id: string; goal_id: string; effective_from: string; e
 export const goalsKey = (spaceId: string, userId: string, month: string) => ['goals', spaceId, userId, month] as const;
 
 /** The member's goals for a month, with each action's latest version. */
-export async function fetchGoals(spaceId: string, userId: string, month: string, tomorrow: string): Promise<Goal[]> {
+export async function fetchGoals(spaceId: string, userId: string, month: string): Promise<Goal[]> {
   const db = supabase();
   const { data: goals, error } = await db
     .from('goals')
@@ -271,15 +263,14 @@ export async function fetchGoals(spaceId: string, userId: string, month: string,
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
       .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
-    started: ((tasks ?? []) as TaskRow[]).some((t) => t.goal_id === g.id && t.effective_from < tomorrow),
   }));
 }
 
-export function useGoals(spaceId: string | null, userId: string | null, month: string, tomorrow: string) {
+export function useGoals(spaceId: string | null, userId: string | null, month: string) {
   return useQuery({
     queryKey: goalsKey(spaceId ?? '', userId ?? '', month),
     enabled: Boolean(spaceId && userId),
-    queryFn: () => fetchGoals(spaceId as string, userId as string, month, tomorrow),
+    queryFn: () => fetchGoals(spaceId as string, userId as string, month),
   });
 }
 

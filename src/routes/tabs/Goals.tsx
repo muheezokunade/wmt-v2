@@ -7,7 +7,6 @@ import {
   actionWhen,
   daysLeftInMonth,
   goalWindow,
-  isoDate,
   monthName,
   monthStart,
   useGoals,
@@ -32,8 +31,7 @@ export function Component() {
   const auth = useAuth();
   const today = new Date();
   const month = monthStart(today);
-  const tomorrow = isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
-  const goals = useGoals(space.id, auth.user?.id ?? null, month, tomorrow);
+  const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const count = goals.data?.length ?? 0;
 
   return (
@@ -67,14 +65,15 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
     return (
       <>
         <p className={s.empty}>Your month starts with one goal.</p>
-        {win.open && win.month === month ? (
-          <ButtonLink to="/goals/plan" block>
-            Plan {monthName(month)}
-          </ButtonLink>
-        ) : (
-          <ButtonLink to="/goals/new" block>
-            Add a goal
-          </ButtonLink>
+        <ButtonLink to="/goals/new" block>
+          Add a goal
+        </ButtonLink>
+        {win.open && win.month === month && (
+          <div style={{ marginTop: 10 }}>
+            <ButtonLink to="/goals/plan" block variant="secondary">
+              Plan {monthName(month)}
+            </ButtonLink>
+          </div>
         )}
       </>
     );

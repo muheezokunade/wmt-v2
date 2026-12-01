@@ -255,6 +255,10 @@
   font-weight: 600;
   cursor: pointer;
 }
+.choice:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
 .choice[aria-checked='true'] {
   background: var(--ink);
   color: #ffffff;

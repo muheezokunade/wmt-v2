@@ -14,7 +14,6 @@ import {
   GOAL_TEMPLATES,
   draftProblems,
   dropGoal,
-  isoDate,
   monthName,
   monthStart,
   saveGoal,
@@ -38,7 +37,7 @@ const WHY: Record<string, string> = {
   not_a_member: "You're not a member of this Space.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
-  edit_window_closed: 'Goals can only change from noon on the last day of the month to noon on the 1st.',
+  edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
 };
 
 /** Add a goal (/goals/new) and Edit goal (/goals/:id/edit): canvas GoalEditor (07 C7). */
@@ -51,8 +50,7 @@ export function Component() {
   const auth = useAuth();
   const today = new Date();
   const month = params.get('month') ?? monthStart(today);
-  const tomorrow = isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
-  const goals = useGoals(space.id, auth.user?.id ?? null, month, tomorrow);
+  const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
@@ -85,7 +83,7 @@ export function Component() {
   }
   if (!draft) return null;
 
-  const change = goalChange(today, draft.month, existing, goals.data ?? []);
+  const change = goalChange(today, draft.month, draft.id ? { id: draft.id } : undefined);
   const starts = change.starts;
   const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
   const updateAction = (index: number, patch: Partial<Action>) =>

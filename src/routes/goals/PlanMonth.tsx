@@ -39,9 +39,8 @@ export function Component() {
   const [ny, nm] = next.split('-').map(Number);
   const nextFirst = new Date(ny ?? today.getFullYear(), (nm ?? 1) - 1, 1);
   const thisMonth = isoDate(new Date(nextFirst.getFullYear(), nextFirst.getMonth() - 1, 1));
-  const tomorrow = isoDate(tomorrowOf(today));
-  const goals = useGoals(space.id, auth.user?.id ?? null, thisMonth, tomorrow);
-  const nextGoals = useGoals(space.id, auth.user?.id ?? null, next, tomorrow);
+  const goals = useGoals(space.id, auth.user?.id ?? null, thisMonth);
+  const nextGoals = useGoals(space.id, auth.user?.id ?? null, next);
   const [showTemplates, setShowTemplates] = useState(false);
   const [choice, setChoice] = useState<Record<string, PlanDecision>>({});
   const [error, setError] = useState<string | null>(null);
@@ -107,6 +106,7 @@ export function Component() {
                   role="radio"
                   aria-checked={pick(g.id) === c.id}
                   className={s.choice}
+                  disabled={!win.open}
                   onClick={() => setChoice({ ...choice, [g.id]: c.id })}
                 >
                   {c.label}

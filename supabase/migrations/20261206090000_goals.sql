@@ -4,13 +4,13 @@
 -- (tasks) are versioned by date, so the day engine (D-03) always scores a day on the actions
 -- that were set for it. Earlier versions of a goal are kept in goal_revisions (C7).
 --
--- When goals can change (DEC-29, 07 C7): only from noon on the last day of a month to noon on
--- the 1st, member's own time (DEC-19). Edits on the last day start the next day (the 1st);
--- edits on the 1st start that day. That window belongs to the month that starts on that 1st.
--- Two things are allowed outside it, because nothing has started yet:
---   - a member's first goals for the current month (a new member joining mid-month); they
---     start tomorrow;
---   - changing or dropping a goal none of whose actions has started yet.
+-- When goals can change (DEC-29 as updated 1 Dec, 07 C7):
+--   - Adding a goal: any time. It starts the next day (or on the 1st when it is for next month).
+--     This also covers members who join mid-month.
+--   - Changing or dropping an existing goal, and Plan the month's Keep / Change / Drop: only from
+--     noon on the last day of a month to noon on the 1st, member's own time (DEC-19). Edits on
+--     the last day start the next day (the 1st); edits on the 1st start that day. That window
+--     belongs to the month that starts on that 1st.
 --
 -- A task counts on a day only inside its goal's month and between its effective dates (the day
 -- engine, D-03, reads it that way); a dropped goal counts until the day before dropped_from.
@@ -161,7 +161,7 @@ create policy goal_revisions_select on public.goal_revisions for select to authe
          or exists (select 1 from public.goals g where g.id = goal_id and g.owner_id = (select private.current_user_id())));
 
 -- When a change to month p_month's goals starts, or an exception: 'edit_window_closed'.
---   p_goal: the goal being changed (null for a new goal).
+--   p_goal: the goal being changed, or null when a goal is being added.
 create function private.goal_change_starts(p_month date, p_goal uuid default null)
 returns date
 language plpgsql
@@ -171,26 +171,15 @@ set search_path = ''
 as $$
 declare
   v_user uuid := private.current_user_id();
-  v_today date := private.member_today(v_user);
 begin
+  -- Adding: any time, from the next day (DEC-29).
+  if p_goal is null then
+    return greatest(private.member_today(v_user) + 1, p_month);
+  end if;
+  -- Changing or dropping: only in the month-end window; it starts on the 1st (last day: the
+  -- next day; the 1st: that day).
   if private.goal_window_open(p_month, v_user) then
-    return p_month;                                   -- last day: from tomorrow; the 1st: today
-  end if;
-  -- An existing goal none of whose actions has started yet can still be changed.
-  if p_goal is not null and not exists (
-       select 1 from public.tasks where goal_id = p_goal and effective_from <= v_today) then
-    return greatest(v_today + 1, p_month);
-  end if;
-  -- A member's first goals for the current month, at any time.
-  if p_goal is null and p_month = date_trunc('month', v_today)::date and not exists (
-       select 1 from public.goals where owner_id = v_user and month = p_month and dropped_from is null) then
-    return v_today + 1;
-  end if;
-  -- More first goals the same day, before any has started.
-  if p_goal is null and p_month = date_trunc('month', v_today)::date and not exists (
-       select 1 from public.tasks t join public.goals g on g.id = t.goal_id
-        where g.owner_id = v_user and g.month = p_month and t.effective_from <= v_today) then
-    return v_today + 1;
+    return p_month;
   end if;
   raise exception 'edit_window_closed';
 end;
