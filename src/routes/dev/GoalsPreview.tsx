@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Outlet } from 'react-router-dom';
+import { SpaceContext } from '../../app/space';
+import { AuthContext } from '../../lib/auth';
+import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
+
+/**
+ * /dev/goals: the D-01 screens with sample data and no sign-in, to check them against the canvas
+ * (Goals, GoalEditor, PlanMonth). Nothing here talks to Supabase. The real screens are child
+ * routes: /dev/goals, /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
+ */
+const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
+const USER = { id: 'dev-user', email: 'member@example.test' };
+
+function sampleGoals(month: string): Goal[] {
+  return [
+    {
+      id: 'g1', month, pillar: 'faith', title: 'Pray all five on time', why: 'I want my day built around salah, not squeezed in.',
+      target_value: 150, target_unit: 'prayers on time', position: 0, dropped_from: null,
+      actions: [
+        { id: 'a1', title: 'Pray Fajr on time', schedule: 'daily', days: null, anchor: 'at_time', at_time: '05:24', must: true },
+        { id: 'a2', title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false },
+        { id: 'a3', title: 'Evening muhasabah', schedule: 'daily', days: null, anchor: 'at_time', at_time: '21:30', must: false },
+      ],
+    },
+    {
+      id: 'g2', month, pillar: 'health', title: 'Walk 8,000 steps a day', why: null,
+      target_value: 30, target_unit: 'days', position: 1, dropped_from: null,
+      actions: [{ id: 'a4', title: 'Walk after Asr', schedule: 'daily', days: null, anchor: 'after_asr', at_time: null, must: false }],
+    },
+    {
+      id: 'g3', month, pillar: 'learning', title: 'Finish the Arabic course', why: null,
+      target_value: 12, target_unit: 'lessons', position: 2, dropped_from: null,
+      actions: [{ id: 'a5', title: 'One lesson', schedule: 'days', days: [1, 3, 5], anchor: 'evening', at_time: null, must: false }],
+    },
+    {
+      id: 'g4', month, pillar: 'work', title: 'Ship the new website', why: null,
+      target_value: 1, target_unit: 'launch', position: 3, dropped_from: null,
+      actions: [{ id: 'a6', title: 'Two hours of deep work', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null, must: true }],
+    },
+  ];
+}
+
+export function GoalsPreview() {
+  const [client] = useState(() => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    const today = new Date();
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleGoals(monthStart(today)));
+    qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
+    return qc;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
+        <SpaceContext.Provider value={SPACE}>
+          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+            <Outlet />
+          </div>
+        </SpaceContext.Provider>
+      </AuthContext.Provider>
+    </QueryClientProvider>
+  );
+}

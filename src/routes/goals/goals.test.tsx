@@ -1,0 +1,184 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as goals from '../../lib/goals';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/goals', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/goals')>();
+  return { ...real, saveGoal: vi.fn(), dropGoal: vi.fn(), confirmMonthPlan: vi.fn() };
+});
+
+const MID_MONTH = new Date(2027, 0, 15, 10, 0); // 15 Jan, 10:00: window closed
+const LAST_DAY = new Date(2027, 0, 31, 13, 0); // 31 Jan, 13:00: February's window open
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(MID_MONTH);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+const JAN = '2027-01-01';
+const GOAL: goals.Goal = {
+  id: 'goal-1',
+  month: JAN,
+  pillar: 'faith',
+  title: 'Pray all five on time',
+  why: 'Salah first',
+  target_value: 150,
+  target_unit: 'prayers on time',
+  position: 0,
+  dropped_from: null,
+  actions: [
+    { id: 't1', title: 'Pray Fajr on time', schedule: 'daily', days: null, anchor: 'at_time', at_time: '05:24', must: true },
+    { id: 't2', title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false },
+  ],
+};
+
+function withGoals(path: string, byMonth: Record<string, goals.Goal[]>) {
+  const view = renderApp(path);
+  for (const [month, list] of Object.entries(byMonth)) view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, month), list);
+  return view;
+}
+
+describe('the month-end window (DEC-29)', () => {
+  it('is open from noon on the last day to noon on the 1st, for the month that starts then', () => {
+    expect(goals.goalWindow(new Date(2027, 0, 31, 11, 59)).open).toBe(false);
+    expect(goals.goalWindow(new Date(2027, 0, 31, 12, 0))).toMatchObject({ open: true, month: '2027-02-01' });
+    expect(goals.goalWindow(new Date(2027, 1, 1, 11, 59))).toMatchObject({ open: true, month: '2027-02-01' });
+    expect(goals.goalWindow(new Date(2027, 1, 1, 12, 0))).toMatchObject({ open: false, month: '2027-03-01' });
+  });
+
+  it('changes on the last day start on the 1st; changes on the 1st start that day', () => {
+    const feb = '2027-02-01';
+    expect(goals.goalChange(LAST_DAY, feb, { id: 'g' })).toMatchObject({ allowed: true });
+    expect(goals.isoDate(goals.goalChange(LAST_DAY, feb, { id: 'g' }).starts)).toBe(feb);
+    expect(goals.isoDate(goals.goalChange(new Date(2027, 1, 1, 9), feb, { id: 'g' }).starts)).toBe(feb);
+  });
+
+  it('mid-month: changing an existing goal waits for the window; adding is always allowed, from the next day', () => {
+    expect(goals.goalChange(MID_MONTH, JAN, { id: 'g' }).allowed).toBe(false);
+    const add = goals.goalChange(MID_MONTH, JAN, undefined);
+    expect(add.allowed).toBe(true);
+    expect(goals.isoDate(add.starts)).toBe('2027-01-16');
+    // Adding a goal for next month starts on its 1st.
+    expect(goals.isoDate(goals.goalChange(MID_MONTH, '2027-02-01', undefined).starts)).toBe('2027-02-01');
+  });
+
+  it('says adding is always allowed, and when changing opens', () => {
+    expect(goals.windowSentence(goals.goalWindow(MID_MONTH))).toBe(
+      'You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb.',
+    );
+  });
+});
+
+describe('goal helpers (D-01)', () => {
+  it('words an action the way the canvas does', () => {
+    expect(goals.actionWhen(GOAL.actions[0]!)).toBe('Daily · 5:24am');
+    expect(goals.actionWhen(GOAL.actions[1]!)).toBe('Daily · after Fajr');
+    expect(goals.actionWhen({ schedule: 'days', days: [1, 4], anchor: 'evening', at_time: null })).toBe('Mon, Thu · evening');
+  });
+
+  it('refuses vague goals before saving', () => {
+    const vague = { month: JAN, pillar: 'work' as const, title: 'Be better', why: '', target_value: 0, target_unit: '', actions: [] };
+    expect(goals.draftProblems(vague)).toEqual(['Give it a target you can count, like 150 prayers on time.', 'Add at least one daily action.']);
+  });
+});
+
+describe('Goals tab (D-01)', () => {
+  it("lists this month's goals and, mid-month, says when they can change", async () => {
+    const user = userEvent.setup();
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect(await screen.findByText('1 goal this month')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
+    expect(screen.getByText(/You can add a goal any time; it starts the next day\. Changing or dropping goals opens from noon on Sun 31 Jan/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
+    expect(screen.getByText('MUST')).toBeTruthy();
+  });
+
+  it('offers Plan February from noon on the last day', async () => {
+    vi.setSystemTime(LAST_DAY);
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect((await screen.findByRole('link', { name: 'Plan February' })).getAttribute('href')).toBe('/goals/plan');
+  });
+});
+
+describe('Add or edit a goal (D-01)', () => {
+  it('a goal can be added mid-month, even when the month already has goals, and starts the next day', async () => {
+    const user = userEvent.setup();
+    vi.mocked(goals.saveGoal).mockResolvedValue('new-goal');
+    withGoals('/goals/new', { [JAN]: [GOAL] });
+    await user.click(await screen.findByRole('radio', { name: 'Health' }));
+    await user.type(screen.getByLabelText('Goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Target number'), '30');
+    await user.type(screen.getByLabelText('Target unit'), 'walks');
+    await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
+    expect(screen.getByText('Changes start tomorrow, Sat 16 Jan.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
+  });
+
+  it('an existing goal is locked mid-month: Save and Delete are off and the window is explained', async () => {
+    withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
+    expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('on the 1st before noon, edits save and start that day', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date(2027, 1, 1, 9, 0));
+    vi.mocked(goals.saveGoal).mockResolvedValue('goal-1');
+    const feb = { ...GOAL, month: '2027-02-01' };
+    withGoals('/goals/goal-1/edit', { '2027-02-01': [feb] });
+    expect(await screen.findByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].actions.map((a) => a.id)).toEqual(['t1', 't2']);
+  });
+});
+
+describe('Plan the month (D-01, 07 C7)', () => {
+  it('keeps by default, and confirms February during its window', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(LAST_DAY);
+    vi.mocked(goals.confirmMonthPlan).mockResolvedValue({ 'goal-1': 'goal-feb' });
+    withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
+    expect(await screen.findByRole('heading', { name: 'Plan February' })).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: 'Drop' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm February plan' }));
+    await waitFor(() =>
+      expect(goals.confirmMonthPlan).toHaveBeenCalledWith(TEST_SPACE.id, '2027-02-01', [{ goal_id: 'goal-1', decision: 'drop' }]),
+    );
+  });
+
+  it('adds new goals from templates', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(LAST_DAY);
+    withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
+    await user.click(await screen.findByRole('button', { name: /Add a new goal/ }));
+    const walk = screen.getByRole('link', { name: /Walk every day/ });
+    expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&template=walk');
+    expect(screen.getByRole('link', { name: 'Write my own' })).toBeTruthy();
+    await user.click(walk);
+    expect(((await screen.findByLabelText('Goal')) as HTMLInputElement).value).toBe('Walk every day');
+    expect(screen.getByText('Changes start tomorrow, Mon 1 Feb.')).toBeTruthy();
+  });
+
+  it('mid-month: Keep / Change / Drop wait for the window, but Add a new goal works', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
+    expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan/)).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Drop' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Confirm February plan' }).hasAttribute('disabled')).toBe(true);
+    await user.click(screen.getByRole('button', { name: /Add a new goal/ }));
+    await user.click(screen.getByRole('link', { name: /Sleep earlier/ }));
+    expect(((await screen.findByLabelText('Goal')) as HTMLInputElement).value).toBe('Sleep earlier');
+    expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByText('Changes start on Mon 1 Feb.')).toBeTruthy();
+  });
+});
