@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
 import { initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
+import { missCard, useMyMissItems } from '../../lib/missed';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
@@ -63,6 +64,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
+  const missItems = useMyMissItems(space.id, userId);
   const profile = useProfile(userId);
   const data = query.data;
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
@@ -81,9 +83,11 @@ export function Component() {
     const result = await flushTicks(userId);
     if (result.refused.length) {
       setNotice(
-        result.refused.some((r) => r.reason === 'day_locked')
-          ? "A tick wasn't saved: that day had already locked."
-          : "A tick wasn't saved: that action isn't on that day any more.",
+        result.refused.some((r) => r.reason === 'ticking_blocked')
+          ? "A tick wasn't saved: ticking is paused until your overdue item is done."
+          : result.refused.some((r) => r.reason === 'day_locked')
+            ? "A tick wasn't saved: that day had already locked."
+            : "A tick wasn't saved: that action isn't on that day any more.",
       );
     }
     if (result.sent || result.refused.length) {
@@ -147,7 +151,7 @@ export function Component() {
   const { belt } = beltFor(data.stats.xp);
 
   function tick(taskId: string, isDone: boolean) {
-    if (!userId || !data || locked) return;
+    if (!userId || !data || locked || blocked) return;
     setNotice(null);
     queueTick({ userId, taskId, day: data.day, done: !isDone });
     setVersion((v) => v + 1);
@@ -174,9 +178,13 @@ export function Component() {
     subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
   }
 
-  // The one card (C2): the highest-priority item wins. Blocked ticking, missed-day items, family
-  // and the first-10-days checklist join as D-05, D-13 and D-11 land.
+  // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
+  // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
+  // with D-13 and D-11.
   const cards: Card[] = [];
+  const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  const blocked = Boolean(miss?.blocked);
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
@@ -203,7 +211,8 @@ export function Component() {
   if (!data.has_goals) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
-  const card = cards.find((c) => !hidden.includes(c.id));
+  // A blocked card can't be put off: it's the way back to ticking.
+  const card = cards.find((c) => (blocked && c.id.startsWith('miss:')) || !hidden.includes(c.id));
 
   const status = locked ? 'Locked' : total === 0 ? null : sc.met ? 'On track' : `${sc.need} to go`;
   const family = data.family;
@@ -273,15 +282,17 @@ export function Component() {
               ) : (
                 <Button onClick={card.action.onClick}>{card.action.label}</Button>
               )}
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  hideForToday(data.day, card.id);
-                  setHidden((h) => [...h, card.id]);
-                }}
-              >
-                Later
-              </Button>
+              {!(blocked && card.id.startsWith('miss:')) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    hideForToday(data.day, card.id);
+                    setHidden((h) => [...h, card.id]);
+                  }}
+                >
+                  Later
+                </Button>
+              )}
             </div>
           </section>
         )}
@@ -326,7 +337,8 @@ export function Component() {
             <span style={{ flex: 1 }}>
               <span className={s.listTitle}>Today&apos;s actions</span>
               <span className={s.listSub}>
-                {done} of {total} done · {locked ? `locked at ${lockLabel}` : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
+                {done} of {total} done ·{' '}
+                {locked ? `locked at ${lockLabel}` : blocked ? 'paused until your overdue item is done' : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
               </span>
             </span>
             <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
@@ -345,7 +357,7 @@ export function Component() {
                   type="button"
                   className={s.task}
                   aria-pressed={t.done}
-                  disabled={locked}
+                  disabled={locked || blocked}
                   onClick={() => tick(t.id, t.done)}
                 >
                   <span className={s.taskWhen}>{taskWhen(t)}</span>

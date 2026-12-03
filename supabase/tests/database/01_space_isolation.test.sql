@@ -108,6 +108,11 @@ insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
 insert into public.journal_entries (space_id, user_id, day, client_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, gen_random_uuid()),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, gen_random_uuid());
+insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1',
+   current_date - 1, 'reflection_note', now() + interval '1 day', 300),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b1',
+   current_date - 1, 'reflection_note', now() + interval '1 day', 300);
 select set_config('wmt.test_now', '', true);
 
 insert into public.audit_log (space_id, action) values

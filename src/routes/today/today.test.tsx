@@ -2,6 +2,7 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ticks from '../../lib/ticks';
+import { missItemsKey, type MissItem } from '../../lib/missed';
 import { clockIn, hoursIn, myDayKey, score, taskWhen, type MyDay } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -124,6 +125,21 @@ describe('Today (D-02)', () => {
     open(day({ has_goals: false, tasks: [] }));
     expect(await screen.findByText('Set your first goal for March. Its actions start tomorrow.')).toBeTruthy();
     expect(screen.getByText('Add a goal and its daily actions show here.')).toBeTruthy();
+  });
+
+  it('puts an overdue missed-day item first and pauses ticking (D-05)', async () => {
+    const view = open(day());
+    const overdue: MissItem = {
+      id: 'i1', space_id: TEST_SPACE.id, owner_id: TEST_USER.id, member_id: TEST_USER.id, day: '2027-03-09', kind: 'reflection_note',
+      due_at: '2027-03-10T08:00:00Z', min_seconds: 300, amount_kobo: null, status: 'open', note: null, submitted_at: null,
+      member: { first_name: 'Amina', gender: 'sister' },
+    };
+    view.queryClient.setQueryData(missItemsKey(TEST_SPACE.id, TEST_USER.id), [overdue]);
+    expect(await screen.findByText('Your voice note is overdue. Record it to tick again.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
+    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+    expect((screen.getByRole('button', { name: /Walk 6,000 steps/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
   });
 
   it('keeps unsent ticks for the right member and day only', () => {
