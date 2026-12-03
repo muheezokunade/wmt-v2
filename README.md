@@ -67,6 +67,8 @@ VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<staging anon or publishable key>
 ```
 
+Paystack (PAY-02): each GitHub environment holds the secret `PAYSTACK_SECRET_KEY` and the variable `VITE_PAYSTACK_PUBLIC_KEY`. Both are **test keys** on staging and, until go-live (B-15), on production. The deploy workflow puts the public key in the build and refuses a live key in a preview; the Workers workflow checks the secret key and gives it to the payments Worker only. To try payments locally, add the staging test public key as `VITE_PAYSTACK_PUBLIC_KEY` in `.env.local`.
+
 Sign-in code lives only in `src/lib/auth` (F-11); `npm run check:auth` fails the build otherwise.
 
 `public/_redirects` sends every path to the app so client-side routes work on refresh.

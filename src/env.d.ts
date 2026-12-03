@@ -11,6 +11,11 @@ interface ImportMetaEnv {
   readonly VITE_SENTRY_DSN?: string;
   /** "staging" for pull request previews, "production" for main. */
   readonly VITE_SENTRY_ENVIRONMENT?: string;
+  /**
+   * Paystack public key (PAY-02): a variable in each GitHub environment. Test keys (pk_test_) on
+   * staging and, until go-live (B-15), on production too. Public by design: it only opens Popup.
+   */
+  readonly VITE_PAYSTACK_PUBLIC_KEY?: string;
   /** The git commit the build came from. */
   readonly VITE_RELEASE?: string;
 }
