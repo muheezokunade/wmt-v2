@@ -50,7 +50,12 @@ export async function checkScreen(
   });
   expect(overflow, `${name} scrolls sideways by ${overflow}px`).toBeLessThanOrEqual(1);
 
-  await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/${name}.png`, fullPage: true });
+  // Full page, with the fixed bottom nav put at the end so it doesn't cover the middle of long pages.
+  await page.screenshot({
+    path: `test-results/screens/${testInfo.project.name}/${name}.png`,
+    fullPage: true,
+    style: 'nav[aria-label="Main"]{position:static !important}',
+  });
   if (seen.consoleErrors.length) {
     await testInfo.attach('console-errors', { body: seen.consoleErrors.join('\n'), contentType: 'text/plain' });
   }
