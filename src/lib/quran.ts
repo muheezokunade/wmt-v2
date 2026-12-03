@@ -12,7 +12,7 @@ export type CircleRole = 'facilitator' | 'deputy' | 'checker' | 'member';
 export type JoinStatus = 'pending' | 'active' | 'declined' | 'left';
 export type QuranCircle = { id: string; name: string; goal: string; status?: JoinStatus; role?: CircleRole };
 export type CircleMember = { user_id: string; first_name: string | null; member_role: CircleRole; member_status: JoinStatus; pages: number; goal_done: boolean };
-type Recitation = { id: string; member_id: string; checker_id: string; portion: string; rating: number | null; feedback: string | null };
+type Recitation = { id: string; member_id: string; checker_id: string; portion: string; rating: number | null; feedback: string | null; revision_due_on: string | null };
 type Meeting = { id: string; title: string; starts_at: string; quran_attendance: { user_id: string }[] };
 type Note = { id: string; sender_id: string; recipient_id: string; kind: 'review' | 'encouragement'; body: string };
 export type CircleDetails = { members: CircleMember[]; checks: Recitation[]; meetings: Meeting[]; notes: Note[] };
@@ -27,16 +27,28 @@ export const quranDay = (date: string, offset: number) =>
 
 export function revisionBank(logs: HifdhLog[], today: string) {
   const recent = quranDay(today, -7);
-  const revisited = new Map<string, HifdhLog>();
+  const reviews = new Map<string, HifdhLog[]>();
   for (const log of logs) {
     if (!log.revises) continue;
-    const previous = revisited.get(log.revises);
-    if (!previous || log.day > previous.day) revisited.set(log.revises, log);
+    const history = reviews.get(log.revises) ?? [];
+    history.push(log);
+    reviews.set(log.revises, history);
   }
+  const intervals = [1, 3, 7, 14, 30];
   const portions = logs.filter((log) => !log.revises).map((log) => {
-    const revision = revisited.get(log.id);
-    return { ...log, lastDay: revision?.day ?? log.day, lastFirmness: revision?.firmness ?? log.firmness };
-  }).sort((a, b) => b.lastDay.localeCompare(a.lastDay));
+    const history = reviews.get(log.id) ?? [];
+    history.sort((a, b) => b.day.localeCompare(a.day));
+    const last = history[0] ?? log;
+    let solid = 0;
+    let lastCounted = '';
+    for (const revision of history) {
+      if (revision.day === lastCounted) continue;
+      if (revision.firmness < 4) break;
+      solid++;
+      lastCounted = revision.day;
+    }
+    return { ...log, lastDay: last.day, lastFirmness: last.firmness, due: quranDay(last.day, intervals[Math.min(solid, 4)]!) };
+  }).sort((a, b) => a.due.localeCompare(b.due));
   return {
     recent: portions.filter((log) => log.lastDay >= recent),
     older: portions.filter((log) => log.lastDay < recent),
@@ -85,7 +97,7 @@ export function useQuranCircle(id: string | undefined, user: string) {
       const db = supabase();
       const [members, checks, meetings, notes] = await Promise.all([
         db.rpc('quran_circle_week', { p_circle: id }),
-        db.from('quran_recitations').select('id,member_id,checker_id,portion,rating,feedback').eq('circle_id', id!).order('created_at', { ascending: false }),
+        db.from('quran_recitations').select('id,member_id,checker_id,portion,rating,feedback,revision_due_on').eq('circle_id', id!).order('created_at', { ascending: false }),
         db.from('quran_meetings').select('id,title,starts_at,quran_attendance(user_id)').eq('circle_id', id!).order('starts_at', { ascending: false }),
         db.from('quran_peer_notes').select('id,sender_id,recipient_id,kind,body').eq('circle_id', id!).order('created_at', { ascending: false }),
       ]);

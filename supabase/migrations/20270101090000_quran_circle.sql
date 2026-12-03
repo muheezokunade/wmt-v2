@@ -68,10 +68,11 @@ create table public.quran_recitations (
   member_id uuid not null,
   checker_id uuid not null,
   portion text not null check (char_length(btrim(portion)) between 1 and 120),
-  rating integer check (rating between 1 and 5),
+  rating integer check (rating between 1 and 3),
   feedback text check (char_length(feedback) <= 500),
   created_at timestamptz not null default now(),
   checked_at timestamptz,
+  revision_due_on date,
   foreign key (circle_id, space_id) references public.quran_circles (id, space_id) on delete cascade,
   foreign key (circle_id, member_id) references public.quran_circle_members (circle_id, user_id) on delete cascade,
   foreign key (circle_id, checker_id) references public.quran_circle_members (circle_id, user_id) on delete cascade,
@@ -339,17 +340,24 @@ begin
    where m.circle_id = p_circle and m.user_id = private.current_user_id() and m.status = 'active' and s.space_id = m.space_id;
 end $$;
 
-create function public.request_quran_check(p_circle uuid, p_checker uuid, p_portion text)
+create function public.assign_quran_check(p_circle uuid, p_member uuid, p_checker uuid, p_portion text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
-  if private.quran_role(p_circle) is null then raise exception 'circle_role_required' using errcode = '42501'; end if;
+  if coalesce(private.quran_role(p_circle),'') not in ('facilitator','deputy') then
+    raise exception 'circle_role_required' using errcode = '42501';
+  end if;
+  if p_member is not distinct from p_checker or not exists (
+    select 1 from public.quran_circle_members m
+    join public.memberships s on s.space_id = m.space_id and s.user_id = m.user_id and s.status = 'active'
+    where m.circle_id = p_circle and m.user_id = p_member and m.status = 'active'
+  ) then raise exception 'circle_member_not_available' using errcode = '42501'; end if;
   insert into public.quran_recitations (circle_id,space_id,member_id,checker_id,portion)
-  select m.circle_id,m.space_id,private.current_user_id(),m.user_id,btrim(p_portion)
+  select m.circle_id,m.space_id,p_member,m.user_id,btrim(p_portion)
   from public.quran_circle_members m
   join public.memberships s on s.space_id = m.space_id and s.user_id = m.user_id and s.status = 'active'
   where m.circle_id = p_circle and m.user_id = p_checker and m.status = 'active' and m.role in ('facilitator','deputy','checker')
   on conflict (circle_id,member_id,checker_id,portion) where checked_at is null do nothing;
-  if not exists (select 1 from public.quran_recitations where circle_id = p_circle and member_id = private.current_user_id()
+  if not exists (select 1 from public.quran_recitations where circle_id = p_circle and member_id = p_member
       and checker_id = p_checker and portion = btrim(p_portion) and checked_at is null) then
     raise exception 'checker_not_available' using errcode = '42501';
   end if;
@@ -359,7 +367,8 @@ create function public.complete_quran_check(p_check uuid, p_rating integer, p_fe
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if p_rating is null then raise exception 'rating_required' using errcode = '22023'; end if;
-  update public.quran_recitations set rating = p_rating, feedback = btrim(p_feedback), checked_at = private.rules_now()
+  update public.quran_recitations set rating = p_rating, feedback = btrim(p_feedback), checked_at = private.rules_now(),
+      revision_due_on = case when p_rating < 3 then private.quran_day(space_id,member_id) + 1 end
     where id = p_check and checker_id = private.current_user_id() and checked_at is null
       and private.quran_role(circle_id) in ('facilitator','deputy','checker')
       and exists (select 1 from public.quran_circle_members m where m.circle_id = quran_recitations.circle_id
@@ -406,11 +415,11 @@ revoke execute on function public.save_quran_profile(uuid,integer,integer,text,t
   public.log_quran_hifdh(uuid,uuid,date,text,integer,text,integer,uuid), public.my_quran_progress(uuid),
   public.create_quran_circle(uuid,text,text), public.request_quran_circle(uuid,boolean), public.review_quran_join(uuid,uuid,boolean),
   public.set_quran_circle_role(uuid,uuid,text), public.quran_circle_week(uuid), public.set_quran_circle_goal(uuid,boolean),
-  public.request_quran_check(uuid,uuid,text), public.complete_quran_check(uuid,integer,text), public.add_quran_meeting(uuid,text,timestamptz),
+  public.assign_quran_check(uuid,uuid,uuid,text), public.complete_quran_check(uuid,integer,text), public.add_quran_meeting(uuid,text,timestamptz),
   public.attend_quran_meeting(uuid), public.send_quran_peer_note(uuid,uuid,text,text) from public,anon;
 grant execute on function public.save_quran_profile(uuid,integer,integer,text,text,integer), public.log_quran_pages(uuid,integer),
   public.log_quran_hifdh(uuid,uuid,date,text,integer,text,integer,uuid), public.my_quran_progress(uuid),
   public.create_quran_circle(uuid,text,text), public.request_quran_circle(uuid,boolean), public.review_quran_join(uuid,uuid,boolean),
   public.set_quran_circle_role(uuid,uuid,text), public.quran_circle_week(uuid), public.set_quran_circle_goal(uuid,boolean),
-  public.request_quran_check(uuid,uuid,text), public.complete_quran_check(uuid,integer,text), public.add_quran_meeting(uuid,text,timestamptz),
+  public.assign_quran_check(uuid,uuid,uuid,text), public.complete_quran_check(uuid,integer,text), public.add_quran_meeting(uuid,text,timestamptz),
   public.attend_quran_meeting(uuid), public.send_quran_peer_note(uuid,uuid,text,text) to authenticated;

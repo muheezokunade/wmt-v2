@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Row } from '../../components/ui';
+import { Row, TextLink } from '../../components/ui';
 import { readForm, type CircleDetails, type CircleMember, type QuranCircle, type QuranWrite } from '../../lib/quran';
-import { Field, QuranForm, Rating } from './QuranForms';
+import { Field, QuranForm } from './QuranForms';
 import s from './Quran.module.css';
 
 export function CircleWeek({ members }: { members: CircleMember[] }) {
@@ -19,21 +19,20 @@ export function CircleWeek({ members }: { members: CircleMember[] }) {
   );
 }
 
-function MemberPicker({ members, label, help }: { members: CircleMember[]; label: string; help: string }) {
+function MemberPicker({ members, label, help, field = 'person' }: { members: CircleMember[]; label: string; help: string; field?: string }) {
   return <Field label={label} help={help}>
-    {(id) => <select id={id} name="person" required defaultValue="">
+    {(id) => <select id={id} name={field} required defaultValue="">
       <option value="" disabled>Select a member</option>
       {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.first_name || 'Circle member'}</option>)}
     </select>}
   </Field>;
 }
 
-export function CircleWorkspace({ circle, details, user, save }: {
-  circle: QuranCircle; details: CircleDetails; user: string; save?: QuranWrite;
+export function CircleWorkspace({ circle, details, user, save, checkTo }: {
+  circle: QuranCircle; details: CircleDetails; user: string; save?: QuranWrite; checkTo: string;
 }) {
   const members = details.members.filter((m) => m.member_status === 'active');
   const others = members.filter((m) => m.user_id !== user);
-  const checkers = others.filter((m) => m.member_role !== 'member');
   const admin = circle.role === 'facilitator' || circle.role === 'deputy';
   const me = members.find((m) => m.user_id === user);
   const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
@@ -48,32 +47,7 @@ export function CircleWorkspace({ circle, details, user, save }: {
         {save && <QuranForm button={me?.goal_done ? 'Undo goal completion' : 'Mark circle goal done'}
           save={() => send('set_quran_circle_goal', { p_done: !me?.goal_done })} />}
       </>}
-      <details className={s.details}>
-        <summary>Recitation checks</summary>
-        {details.checks.map((check) => <div key={check.id} className={s.block}>
-          <Row title={check.portion} subline={check.member_id === user ? 'Checker · ' + name(check.checker_id) : 'Reciting · ' + name(check.member_id)}
-            value={check.rating === null ? 'Waiting' : check.rating + '/5'} />
-          {check.feedback && <p>{check.feedback}</p>}
-          {save && check.checker_id === user && circle.role !== 'member' && check.rating === null &&
-            <QuranForm button="Save recitation check" save={(data) => save('complete_quran_check', {
-              p_check: check.id, p_rating: Number(readForm(data, 'rating')), p_feedback: readForm(data, 'feedback'),
-            })}>
-              <Rating label="Recitation rating" />
-              <Field label="Feedback (optional)" help="Give one practical thing the member can improve. Only you and the member can see this.">
-                {(id) => <textarea id={id} name="feedback" maxLength={500} />}
-              </Field>
-            </QuranForm>}
-        </div>)}
-        {!details.checks.length && <p className={s.muted}>No checks yet.</p>}
-        {save && checkers.length > 0 && <QuranForm button="Request a check" save={(data) => send('request_quran_check', {
-          p_checker: readForm(data, 'person'), p_portion: readForm(data, 'portion'),
-        })}>
-          <MemberPicker members={checkers} label="Recitation checker" help="Choose a facilitator, deputy or checker. They can rate your recitation after hearing it." />
-          <Field label="Portion to recite" help="Enter the surah and the ayat you want them to hear.">
-            {(id) => <input id={id} name="portion" required maxLength={120} />}
-          </Field>
-        </QuranForm>}
-      </details>
+      {circle.role !== 'member' && <TextLink to={checkTo}>Recitation checks</TextLink>}
       <details className={s.details}>
         <summary>Meetings and attendance</summary>
         {details.meetings.map((meeting) => {
@@ -168,5 +142,50 @@ export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]
         </Field>
       </QuranForm>
     </details>
+  </>;
+}
+
+const recitationRating = ['Waiting', 'Poor', 'Manageable', 'Strong · passed'];
+
+export function CircleChecks({ circle, details, user, save }: {
+  circle: QuranCircle; details: CircleDetails; user: string; save: QuranWrite;
+}) {
+  const members = details.members.filter((m) => m.member_status === 'active');
+  const checkers = members.filter((m) => m.member_role !== 'member');
+  const waiting = details.checks.filter((check) => check.checker_id === user && check.rating === null);
+  const admin = circle.role === 'facilitator' || circle.role === 'deputy';
+  const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
+  return <>
+    <h2>{waiting.length} {waiting.length === 1 ? 'recitation' : 'recitations'} waiting for you</h2>
+    <p className={s.muted}>Strong passes the check. Manageable and Poor bring the portion back for revision tomorrow.</p>
+    {details.checks.filter((check) => check.checker_id === user).map((check) => <div key={check.id} className={s.block}>
+      <Row title={check.portion} subline={'Reciting · ' + name(check.member_id)} value={recitationRating[check.rating ?? 0]} />
+      {check.feedback && <p>{check.feedback}</p>}
+      {check.rating === null && <QuranForm button="Save recitation rating" save={(data) => save('complete_quran_check', {
+        p_check: check.id, p_rating: Number(readForm(data, 'rating')), p_feedback: readForm(data, 'feedback'),
+      })}>
+        <Field label="Recitation rating" help="Choose Strong if it passes. If they need more revision, choose Manageable or Poor.">
+          {(id) => <select name="rating" id={id} required defaultValue="">
+            <option value="" disabled>Choose a rating</option>
+            <option value="3">Strong</option><option value="2">Manageable</option><option value="1">Poor</option>
+          </select>}
+        </Field>
+        <Field label="Feedback (optional)" help="Give one practical thing to work on. Only the member and you can see this.">
+          {(id) => <textarea id={id} name="feedback" maxLength={500} />}
+        </Field>
+      </QuranForm>}
+    </div>)}
+    {admin && members.length > 1 && <details className={s.details}>
+      <summary>Assign a recitation</summary>
+      <QuranForm button="Assign recitation" save={(data) => save('assign_quran_check', {
+        p_circle: circle.id, p_member: readForm(data, 'member'), p_checker: readForm(data, 'checker'), p_portion: readForm(data, 'portion'),
+      })}>
+        <MemberPicker members={members} field="member" label="Member reciting" help="Choose the member who's preparing the portion." />
+        <MemberPicker members={checkers} field="checker" label="Checker" help="Choose a different member who can rate the recitation." />
+        <Field label="Portion to recite" help="Enter the surah and the ayat for this recitation.">
+          {(id) => <input id={id} name="portion" required maxLength={120} />}
+        </Field>
+      </QuranForm>
+    </details>}
   </>;
 }

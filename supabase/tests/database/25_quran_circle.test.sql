@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(19);
+select plan(21);
 
 insert into auth.users (id,email) values
   ('00000000-0000-0000-0000-000000000011','reviewer@example.test'),
@@ -48,20 +48,27 @@ select is((public.my_quran_progress('00000000-0000-0000-0000-000000000021')->>'m
 select public.set_quran_circle_goal(current_setting('quran.circle')::uuid,true);
 select is((select goal_done from public.quran_circle_week(current_setting('quran.circle')::uuid)
   where user_id = '00000000-0000-0000-0000-000000000012'),true,'A member can mark the weekly goal complete');
-select public.request_quran_check(current_setting('quran.circle')::uuid,'00000000-0000-0000-0000-000000000011','Al-Mulk 1–4');
+select throws_ok($$ select public.assign_quran_check(current_setting('quran.circle')::uuid,
+  '00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000011','Al-Mulk 1–4') $$,
+  '42501','circle_role_required','Members cannot book their own recitation checks');
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
+select public.assign_quran_check(current_setting('quran.circle')::uuid,
+  '00000000-0000-0000-0000-000000000012','00000000-0000-0000-0000-000000000011','Al-Mulk 1–4');
 select set_config('quran.check',(select id::text from public.quran_recitations),true);
-select throws_ok($$ select public.complete_quran_check(current_setting('quran.check')::uuid,4,'Firm') $$,
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000012","role":"authenticated"}',true);
+select throws_ok($$ select public.complete_quran_check(current_setting('quran.check')::uuid,2,'Needs practice') $$,
   '42501','check_not_available','The member cannot grade their own recitation');
 
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
 select is_empty($$ select id from public.quran_hifdh_logs $$,'Even a facilitator cannot see private logs');
 select is((select pages from public.quran_circle_week(current_setting('quran.circle')::uuid)
   where user_id = '00000000-0000-0000-0000-000000000012'),8::bigint,'An active circle peer sees the opted-in weekly total');
-select public.complete_quran_check(current_setting('quran.check')::uuid,4,'Firm');
+select public.complete_quran_check(current_setting('quran.check')::uuid,2,'Needs practice');
 select public.send_quran_peer_note(current_setting('quran.circle')::uuid,'00000000-0000-0000-0000-000000000012','encouragement','Keep practising');
 
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000012","role":"authenticated"}',true);
-select is((select rating from public.quran_recitations),4,'The member sees the assigned checker’s rating');
+select is((select rating from public.quran_recitations),2,'The member sees the assigned checker’s rating');
+select is((select revision_due_on from public.quran_recitations),'2026-12-08'::date,'A manageable recitation comes back tomorrow');
 select is((select body from public.quran_peer_notes),'Keep practising','The opted-in recipient sees the encouragement');
 select throws_ok($$ select public.attend_quran_meeting(current_setting('quran.meeting')::uuid) $$,
   '42501','meeting_not_available','Future meetings cannot be marked attended');
