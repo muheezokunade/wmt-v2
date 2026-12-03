@@ -32,5 +32,12 @@ begin
       (v_space, v_user, v_goal, 'Read 2 pages of Qur''an', 'after_fajr', null, false, v_today),
       (v_space, v_user, v_goal, 'Walk 6,000 steps', 'evening', null, false, v_today);
   end if;
+
+  -- The engine closes the test member's untouched days as missed; settle anything they owe so
+  -- ticking isn't blocked during the run (D-05). Staging only.
+  if to_regclass('public.miss_items') is not null then
+    execute 'update public.miss_items set status = ''confirmed'', confirmed_at = now()
+              where owner_id = $1 and status in (''open'', ''submitted'')' using v_user;
+  end if;
 end $$;
 select 'Test member profile, membership and goal ready' as done;

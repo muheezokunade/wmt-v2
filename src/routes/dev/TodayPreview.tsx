@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Outlet } from 'react-router-dom';
+import { SpaceContext } from '../../app/space';
+import { AuthContext } from '../../lib/auth';
+import { missItemsKey, type MissItem } from '../../lib/missed';
+import { myDayKey, type MyDay } from '../../lib/today';
+import { profileKey } from '../../lib/you';
+
+/**
+ * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
+ * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
+ * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
+ * /dev/today/item/dev-reflection, dev-buddy and dev-donation. Ticks stay in this browser's queue
+ * (nothing talks to Supabase).
+ */
+const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
+const USER = { id: 'me', email: 'member@example.test' };
+
+function sample(): MyDay {
+  const params = new URLSearchParams(window.location.search);
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  // 23:00 in Lagos (22:00 UTC) today, unless ?lock=<minutes> or ?locked.
+  const lockAt = params.has('locked') ? now - 5 * 60_000 : params.has('lock') ? now + Number(params.get('lock')) * 60_000 : Date.parse(`${day}T22:00:00Z`);
+  const task = (id: string, title: string, anchor: MyDay['tasks'][number]['anchor'], at: string | null, done: boolean, must = false) => ({
+    id, title, anchor, at_time: at, must, goal_id: 'g1', pillar: 'faith' as const, done,
+  });
+  return {
+    day,
+    now: new Date(now).toISOString(),
+    lock_at: new Date(lockAt).toISOString(),
+    time_zone: 'Africa/Lagos',
+    standard_pct: 80,
+    tasks: [
+      task('t1', 'Pray Fajr on time', 'at_time', '05:20', true, true),
+      task('t2', "Read 2 pages of Qur'an", 'after_fajr', null, true),
+      task('t3', 'Morning adhkar', 'at_time', '06:00', true),
+      task('t4', '90-minute deep work', 'at_time', '09:00', true, true),
+      task('t5', 'Drink 2 litres of water', 'any_time', null, true),
+      task('t6', 'Walk 6,000 steps', 'at_time', '17:00', false),
+      task('t7', 'One Python lesson', 'at_time', '20:30', false),
+      task('t8', 'Evening muhasabah', 'evening', null, false),
+    ],
+    result: params.has('locked') ? { status: 'met', pct: 80 } : null,
+    yesterday: { status: 'met', pct: 88 },
+    stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
+    week: { on_track: 4, closed: 4 },
+    family: {
+      id: 'f1',
+      name: 'Ihsan',
+      members: [
+        { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
+        { user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 90 },
+        { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
+        { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
+        { user_id: 'u4', first_name: 'Zainab', me: false, buddy: false, pct: null },
+      ],
+    },
+    has_goals: true,
+    plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
+  };
+}
+
+function missItems(): MissItem[] {
+  const base = { space_id: SPACE.id, owner_id: USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: 'open' as const, note: null, submitted_at: null };
+  const nineAm = Date.parse(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`);
+  return [
+    { ...base, id: 'dev-reflection', member_id: USER.id, kind: 'reflection_note', due_at: new Date(nineAm).toISOString(), min_seconds: 300, amount_kobo: null, member: { first_name: 'Muheez', gender: 'brother' } },
+    { ...base, id: 'dev-buddy', member_id: 'u1', kind: 'buddy_note', due_at: new Date(nineAm + 86_400_000).toISOString(), min_seconds: 120, amount_kobo: null, member: { first_name: 'Abdullah', gender: 'brother' } },
+    { ...base, id: 'dev-donation', member_id: USER.id, kind: 'donation', due_at: new Date(Date.now() + 3 * 86_400_000).toISOString(), min_seconds: null, amount_kobo: 500000, member: { first_name: 'Muheez', gender: 'brother' } },
+  ];
+}
+
+export function TodayPreview() {
+  const [client] = useState(() => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
+    qc.setQueryData(myDayKey(SPACE.id, USER.id), sample());
+    const items = missItems();
+    for (const item of items) qc.setQueryData(['miss-item', item.id], item);
+    const params = new URLSearchParams(window.location.search);
+    qc.setQueryData(
+      missItemsKey(SPACE.id, USER.id),
+      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note') : [],
+    );
+    qc.setQueryData(profileKey(USER.id), {
+      id: 'me', first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
+    });
+    return qc;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
+        <SpaceContext.Provider value={SPACE}>
+          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+            <Outlet />
+          </div>
+        </SpaceContext.Provider>
+      </AuthContext.Provider>
+    </QueryClientProvider>
+  );
+}

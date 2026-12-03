@@ -1,0 +1,401 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { InstallCard } from '../../app/InstallCard';
+import { Button, ButtonLink, TabHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { beltFor } from '../../lib/belts';
+import { initials } from '../../lib/families';
+import { missCard, useMyMissItems } from '../../lib/missed';
+import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
+import { useProfile } from '../../lib/you';
+import { DayArc } from './DayArc';
+import s from './Today.module.css';
+
+/**
+ * Today (07 C1, C2; canvas "Today (chosen)"): the day as an arc with the percentage, streak, XP
+ * and belt; the one card; quick actions; today's actions to tick; the Buddy Family. Ticks go to a
+ * durable queue first (lib/ticks), so the ring moves at once and a tick survives a refresh or a
+ * lost connection. The database is the referee for the lock (D-03).
+ */
+
+const fmt = (n: number) => n.toLocaleString('en-GB');
+const dayTitle = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+
+const LATER_KEY = 'wmt.card-later';
+function laterIds(day: string): string[] {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LATER_KEY) ?? 'null') as { day: string; ids: string[] } | null;
+    return saved?.day === day ? saved.ids : [];
+  } catch {
+    return [];
+  }
+}
+function hideForToday(day: string, id: string) {
+  try {
+    window.localStorage.setItem(LATER_KEY, JSON.stringify({ day, ids: [...laterIds(day), id] }));
+  } catch {
+    // Storage blocked: the card hides until the page reloads.
+  }
+}
+
+/** The server's clock, kept moving between reads (the lock is on the server's time). */
+function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
+  const offset = data ? Date.parse(data.now) - fetchedAt : 0;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now + offset;
+}
+
+type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void } };
+
+export function Component() {
+  const auth = useAuth();
+  const space = useSpace();
+  const queryClient = useQueryClient();
+  const userId = auth.user?.id ?? null;
+  const query = useMyDay(space.id, userId);
+  const missItems = useMyMissItems(space.id, userId);
+  const profile = useProfile(userId);
+  const data = query.data;
+  const now = useServerNow(data, query.dataUpdatedAt || Date.now());
+  const [, setVersion] = useState(0);
+  const [open, setOpen] = useState(true);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const refresh = useCallback(() => {
+    if (userId) void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
+  }, [queryClient, space.id, userId]);
+
+  const flush = useCallback(async () => {
+    if (!userId) return;
+    const result = await flushTicks(userId);
+    if (result.refused.length) {
+      setNotice(
+        result.refused.some((r) => r.reason === 'ticking_blocked')
+          ? "A tick wasn't saved: ticking is paused until your overdue item is done."
+          : result.refused.some((r) => r.reason === 'day_locked')
+            ? "A tick wasn't saved: that day had already locked."
+            : "A tick wasn't saved: that action isn't on that day any more.",
+      );
+    }
+    if (result.sent || result.refused.length) {
+      refresh();
+      setVersion((v) => v + 1);
+    }
+  }, [refresh, userId]);
+
+  // Send waiting ticks now, when the connection comes back and when the app is opened again.
+  useEffect(() => {
+    void flush();
+    const onVisible = () => document.visibilityState === 'visible' && void flush();
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [flush]);
+
+  useEffect(() => {
+    if (data) setHidden(laterIds(data.day));
+  }, [data]);
+
+  const lockAt = data ? Date.parse(data.lock_at) : Infinity;
+  const locked = now >= lockAt;
+  // Once the lock passes, read again so the result (and later the next day) arrives.
+  useEffect(() => {
+    if (!data || locked) return;
+    const wait = lockAt - now + 2_000;
+    if (wait > 0 && wait < 2 ** 31 - 1) {
+      const id = window.setTimeout(refresh, wait);
+      return () => window.clearTimeout(id);
+    }
+  }, [data, locked, lockAt, now, refresh]);
+
+  const pending = data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>();
+  // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
+  const tasks = (data?.tasks ?? [])
+    .map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }))
+    .sort((a, b) => taskHour(a) - taskHour(b) || a.title.localeCompare(b.title));
+
+  if (!data) {
+    return (
+      <>
+        <TabHeader title="Today" unread={0} />
+        <div className={s.body}>
+          <p className={s.empty} role={query.isError ? 'alert' : undefined}>
+            {query.isError ? "We couldn't load your day. Check your connection and pull to refresh." : 'Loading your day…'}
+          </p>
+        </div>
+      </>
+    );
+  }
+
+  const total = tasks.length;
+  const done = tasks.filter((t) => t.done).length;
+  const sc = score(done, total, data.standard_pct);
+  const lockLabel = clockIn(data.time_zone, new Date(lockAt));
+  const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
+  const { belt } = beltFor(data.stats.xp);
+
+  function tick(taskId: string, isDone: boolean) {
+    if (!userId || !data || locked || blocked) return;
+    setNotice(null);
+    queueTick({ userId, taskId, day: data.day, done: !isDone });
+    setVersion((v) => v + 1);
+    void flush();
+  }
+
+  let subline: string;
+  if (locked) {
+    const r = data.result?.status;
+    subline =
+      r === 'perfect' ? 'Perfect day, alhamdulillah. +20 XP · +3 coins'
+      : r === 'met' ? 'The day counted. +10 XP · +1 coin'
+      : r === 'missed' ? `Under ${data.standard_pct}%: a missed day.`
+      : r === 'leave' ? 'A leave day. Your streak is safe.'
+      : r === 'free' ? 'A free day for everyone.'
+      : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
+  } else if (total === 0) {
+    subline = data.has_goals ? 'Your actions start tomorrow.' : 'No actions today yet.';
+  } else if (sc.perfect) {
+    subline = 'Perfect day, alhamdulillah. +20 XP · +3 coins';
+  } else if (sc.met) {
+    subline = 'The day counts. +10 XP · +1 coin';
+  } else {
+    subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
+  }
+
+  // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
+  // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
+  // with D-13 and D-11.
+  const cards: Card[] = [];
+  const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  const blocked = Boolean(miss?.blocked);
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
+    cards.push({
+      id: 'lock',
+      text: sc.met
+        ? `Your actions lock in ${minsLeft} minutes. ${total - done} more for a perfect day.`
+        : `Your actions lock in ${minsLeft} minutes. ${sc.need} more for ${data.standard_pct}%.`,
+      action: {
+        label: 'Show actions',
+        onClick: () => {
+          setOpen(true);
+          listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        },
+      },
+    });
+  }
+  if (data.plan_month) {
+    const m = monthName(data.plan_month);
+    cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
+  }
+  if (!data.has_goals) {
+    cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+  }
+  // A blocked card can't be put off: it's the way back to ticking.
+  const card = cards.find((c) => (blocked && c.id.startsWith('miss:')) || !hidden.includes(c.id));
+
+  const status = locked ? 'Locked' : total === 0 ? null : sc.met ? 'On track' : `${sc.need} to go`;
+  const family = data.family;
+  const visible = family?.members.filter((m) => m.pct !== null) ?? [];
+  const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct).length;
+
+  return (
+    <>
+      <TabHeader
+        title="Today"
+        unread={0}
+        initials={initials(profile.data?.first_name ?? null)}
+        subline={
+          <>
+            {dayTitle(data.day)}
+            {status && (
+              <>
+                {' · '}
+                <span className={sc.met && !locked ? s.statusOk : s.status}>{status}</span>
+              </>
+            )}
+          </>
+        }
+      />
+      <div className={s.body}>
+        <section className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
+          <DayArc
+            startHour={5}
+            endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
+            nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
+            tasks={tasks.map((t) => ({ hour: taskHour(t), done: t.done }))}
+            pct={sc.pct}
+            subline={subline}
+            lockLabel={lockLabel}
+          />
+          <div className={s.stats}>
+            <div>
+              <div className={s.statValue}>{data.stats.streak}</div>
+              <div className={s.statLabel}>day streak</div>
+            </div>
+            <div>
+              <div className={s.statValue}>{fmt(data.stats.xp)}</div>
+              <div className={s.statLabel}>XP</div>
+            </div>
+            <div>
+              <div className={s.statValue}>
+                <span className={s.beltDot} style={{ background: belt.color }} aria-hidden="true" />
+                {belt.name}
+              </div>
+              <div className={s.statLabel}>belt</div>
+            </div>
+          </div>
+        </section>
+
+        {notice && (
+          <p className={s.notice} role="alert">
+            {notice}
+          </p>
+        )}
+
+        {card && (
+          <section className={s.card} aria-label="Next step">
+            <p className={s.cardText}>{card.text}</p>
+            <div className={s.cardActions}>
+              {card.action.to ? (
+                <ButtonLink to={card.action.to}>{card.action.label}</ButtonLink>
+              ) : (
+                <Button onClick={card.action.onClick}>{card.action.label}</Button>
+              )}
+              {!(blocked && card.id.startsWith('miss:')) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    hideForToday(data.day, card.id);
+                    setHidden((h) => [...h, card.id]);
+                  }}
+                >
+                  Later
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
+
+        <nav className={s.quick} aria-label="Quick actions">
+          <Link to="/community/family" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4" />
+              </svg>
+            </span>
+            Family
+          </Link>
+          <Link to="/grow/quran" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
+              </svg>
+            </span>
+            Qur&apos;an
+          </Link>
+          <Link to="/goals" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="5" />
+                <circle cx="12" cy="12" r="1" />
+              </svg>
+            </span>
+            Goals
+          </Link>
+          <Link to="/you" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6 8-6s7.2 2 8 6" />
+              </svg>
+            </span>
+            You
+          </Link>
+        </nav>
+
+        <div className={s.list} ref={listRef}>
+          <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <span style={{ flex: 1 }}>
+              <span className={s.listTitle}>Today&apos;s actions</span>
+              <span className={s.listSub}>
+                {done} of {total} done ·{' '}
+                {locked ? `locked at ${lockLabel}` : blocked ? 'paused until your overdue item is done' : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
+              </span>
+            </span>
+            <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+          {open &&
+            (total === 0 ? (
+              <p className={s.empty}>
+                {data.has_goals ? 'Your actions start tomorrow. Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
+              </p>
+            ) : (
+              tasks.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={s.task}
+                  aria-pressed={t.done}
+                  disabled={locked || blocked}
+                  onClick={() => tick(t.id, t.done)}
+                >
+                  <span className={s.taskWhen}>{taskWhen(t)}</span>
+                  <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
+                    {t.title}
+                    {t.must && <span className={s.must}>MUST</span>}
+                  </span>
+                  <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
+                    {t.done && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    )}
+                  </span>
+                </button>
+              ))
+            ))}
+
+          {family && (
+            <Link to="/community/family" className={s.family} aria-label={`${family.name} family, ${onTrack} of ${family.members.length} on track`}>
+              <div className={s.familyHead}>
+                <span className={s.familyName}>{family.name} family</span>
+                <span className={s.familyCount}>
+                  {onTrack} of {family.members.length} on track
+                </span>
+              </div>
+              <div className={s.circles}>
+                {family.members.slice(0, 5).map((m) => (
+                  <span key={m.user_id} className={s.person}>
+                    <span className={`${s.ring} ${m.pct === null ? '' : m.pct >= data.standard_pct ? s.ringOk : s.ringLow}`}>
+                      <span className={s.face}>{initials(m.first_name)}</span>
+                    </span>
+                    {m.me ? 'You' : (m.first_name ?? '—')}
+                  </span>
+                ))}
+              </div>
+            </Link>
+          )}
+        </div>
+
+        <InstallCard />
+      </div>
+    </>
+  );
+}
