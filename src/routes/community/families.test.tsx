@@ -2,11 +2,16 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as families from '../../lib/families';
+import * as familySpace from '../../lib/familySpace';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/families', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/families')>();
   return { ...real, createFamily: vi.fn(), addFamilyMember: vi.fn(), setBuddyPair: vi.fn(), removeFamilyMember: vi.fn(), setMemberGender: vi.fn() };
+});
+vi.mock('../../lib/familySpace', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/familySpace')>();
+  return { ...real, nudgeFamilyMember: vi.fn(), postFamilyMessage: vi.fn() };
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -46,6 +51,37 @@ describe('Family space (D-07)', () => {
     expect(people[0]?.textContent).toContain('You');
     expect(screen.getByText('Your buddy')).toBeTruthy();
     expect(screen.getByText('Family target 80%')).toBeTruthy();
+  });
+
+  it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
+    vi.mocked(familySpace.postFamilyMessage).mockResolvedValue();
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 100, quiet_days: null },
+        { user_id: others[0]!.userId, first_name: others[0]!.firstName, me: false, buddy: false, pct: 0, quiet_days: 2 },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), [
+      { id: 'p1', author_id: null, kind: 'prompt', body: 'Thursday check-in: how is your week going?', created_at: '2027-03-11T07:00:00Z' },
+      { id: 'p2', author_id: others[0]!.userId, kind: 'text', body: 'Alhamdulillah, a good week', created_at: '2027-03-11T08:00:00Z' },
+    ]);
+    expect(await screen.findByText('74')).toBeTruthy();
+    expect(screen.getByText('100%')).toBeTruthy();
+    expect(screen.getByText(/hasn.t ticked anything for 2 days/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Nudge' }));
+    expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
+    expect(await screen.findByText('Nudge sent. They get a notification.')).toBeTruthy();
+    expect(screen.getByText(/^WMT check-in · /)).toBeTruthy();
+    expect(screen.getByText('Alhamdulillah, a good week')).toBeTruthy();
+    await user.type(screen.getByLabelText('Message to your family'), 'Salaam all');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
   });
 
   it('tells a member without a family that one is coming', async () => {
