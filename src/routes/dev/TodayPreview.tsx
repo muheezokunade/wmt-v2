@@ -3,13 +3,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { missItemsKey, type MissItem } from '../../lib/missed';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
- * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock. Ticks stay in
- * this browser's queue (nothing talks to Supabase).
+ * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
+ * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
+ * /dev/today/item/dev-reflection, dev-buddy and dev-donation. Ticks stay in this browser's queue
+ * (nothing talks to Supabase).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -59,10 +62,27 @@ function sample(): MyDay {
   };
 }
 
+function missItems(): MissItem[] {
+  const base = { space_id: SPACE.id, owner_id: USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: 'open' as const, note: null, submitted_at: null };
+  const nineAm = Date.parse(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`);
+  return [
+    { ...base, id: 'dev-reflection', member_id: USER.id, kind: 'reflection_note', due_at: new Date(nineAm).toISOString(), min_seconds: 300, amount_kobo: null, member: { first_name: 'Muheez', gender: 'brother' } },
+    { ...base, id: 'dev-buddy', member_id: 'u1', kind: 'buddy_note', due_at: new Date(nineAm + 86_400_000).toISOString(), min_seconds: 120, amount_kobo: null, member: { first_name: 'Abdullah', gender: 'brother' } },
+    { ...base, id: 'dev-donation', member_id: USER.id, kind: 'donation', due_at: new Date(Date.now() + 3 * 86_400_000).toISOString(), min_seconds: null, amount_kobo: 500000, member: { first_name: 'Muheez', gender: 'brother' } },
+  ];
+}
+
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     qc.setQueryData(myDayKey(SPACE.id, USER.id), sample());
+    const items = missItems();
+    for (const item of items) qc.setQueryData(['miss-item', item.id], item);
+    const params = new URLSearchParams(window.location.search);
+    qc.setQueryData(
+      missItemsKey(SPACE.id, USER.id),
+      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note') : [],
+    );
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
