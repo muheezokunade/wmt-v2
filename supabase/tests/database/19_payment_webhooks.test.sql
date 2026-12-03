@@ -29,9 +29,15 @@ create function pg_temp.verified(p_amount bigint default 500000) returns jsonb l
 $$;
 
 -- The webhook arrives five times -----------------------------------------------------------------------
-select is((select count(*) filter (where r.is_new)::int from generate_series(1, 5) n,
-            lateral public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r),
-  1, 'the event arrives 5 times: new once; the four replays are recognised');
+-- Five separate deliveries (one statement each, as five webhook calls would be).
+create temp table arrivals (is_new boolean);
+insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+select results_eq($$ select is_new, count(*)::int from pg_temp.arrivals group by is_new order by is_new $$,
+  $$ values (false, 4), (true, 1) $$, 'the event arrives 5 times: new once; the four replays are recognised');
 select is((select count(*)::int from public.webhook_events where event_key = 'charge.success:p3-test-0001'), 1, 'one stored event');
 
 select results_eq(
