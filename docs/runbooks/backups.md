@@ -21,6 +21,7 @@ Each backup is a `tar.gz` made with Supabase's own CLI. It holds:
 - `data.sql` (with `COPY`)
 - `app-data.sql`: the app's own tables, which the restore test loads
 - `auth-triggers.sql`: our triggers on Supabase Auth's tables, such as the profile made at sign-up. The schema dump leaves the auth schema out, so without this a restored project would stop making profiles.
+- `cron-jobs.sql`: the pg_cron schedules, such as the day engine closing due days every 15 minutes (D-03). The schema dump has the extension but not its jobs, so without this a restored project would stop closing days.
 - `manifest.txt`: the time, the project, the git commit and the migrations
 
 The `tar.gz` is encrypted to one age public key, then uploaded.
@@ -57,6 +58,7 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
      --command 'SET session_replication_role = replica' --file data.sql
    ```
    If `roles.sql` stops at `permission denied for parameter …`, delete that `ALTER ROLE … SET …` line and run it again. A hosted project's `postgres` user may not set some role parameters.
+   Then bring back the scheduled jobs: `psql "$NEW_DB_URL" --variable ON_ERROR_STOP=1 --file cron-jobs.sql` (skip it if the file is empty).
 6. **Point the app at it:** set the new project ref in the GitHub environment (`SUPABASE_PROJECT_REF`), then re-run the deploys.
 7. **Practise first:** try it on a scratch project with `scripts/backup/restore-test.sh <folder>`. It does steps 4–5 on a local scratch database and runs the tests.
 
