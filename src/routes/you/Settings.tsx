@@ -6,7 +6,8 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
-import { buildMyDataZip, profileKey, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { METHODS } from '../../lib/prayer';
+import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
 import s from './You.module.css';
 
 /**
@@ -47,9 +48,15 @@ export function Component() {
     }
   }
   const [zone, setZone] = useState<string>('');
+  const [city, setCity] = useState('');
+  const [country, setCountry] = useState('');
+  const [method, setMethod] = useState(3);
 
   useEffect(() => {
     if (profile.data) {
+      setCity(profile.data.prayer_city ?? '');
+      setCountry(profile.data.prayer_country ?? '');
+      setMethod(profile.data.prayer_method ?? 3);
       setFirstName(profile.data.first_name ?? '');
     }
   }, [profile.data]);
@@ -175,6 +182,39 @@ export function Component() {
             ))}
           </section>
         )}
+
+        <section className={s.section} aria-labelledby="prayer-h">
+          <h2 id="prayer-h">Prayer times</h2>
+          <p className={s.help}>Your city puts Fajr to Isha on Today&apos;s arc and times your actions around the prayers.</p>
+          <label className={s.label} htmlFor="prayer-city">
+            City
+          </label>
+          <input id="prayer-city" className={s.input} maxLength={80} placeholder="Lagos" value={city} onChange={(e) => setCity(e.target.value)} />
+          <label className={s.label} htmlFor="prayer-country">
+            Country
+          </label>
+          <input id="prayer-country" className={s.input} maxLength={80} placeholder="Nigeria" value={country} onChange={(e) => setCountry(e.target.value)} />
+          <label className={s.label} htmlFor="prayer-method">
+            Calculation method
+          </label>
+          <select id="prayer-method" className={s.input} value={method} onChange={(e) => setMethod(Number(e.target.value))}>
+            {METHODS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+          <p className={s.help}>Times come from Aladhan (aladhan.com); only your city and method are sent.</p>
+          <div className={s.actions}>
+            <Button
+              variant="secondary"
+              disabled={busy !== null || (city.trim().length > 0) !== (country.trim().length > 0)}
+              onClick={() => void run('prayer', () => savePrayerPlace(userId as string, city, country, method), 'Prayer times saved.')}
+            >
+              Save prayer times
+            </Button>
+          </div>
+        </section>
 
         <section className={s.section} aria-labelledby="push-h">
           <h2 id="push-h">Notifications</h2>

@@ -42,8 +42,8 @@ export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
 export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
 export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 
-const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'donation_proof']);
-const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note']);
+const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'donation_proof', 'journal_note']);
+const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'journal_note']);
 const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;

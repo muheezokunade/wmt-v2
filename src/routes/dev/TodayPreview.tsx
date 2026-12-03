@@ -85,6 +85,7 @@ export function TodayPreview() {
     );
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     return qc;

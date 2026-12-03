@@ -1,0 +1,30 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fetchPrayerTimes, toHours } from './prayer';
+
+beforeEach(() => window.localStorage.clear());
+
+const LAGOS = { city: 'Lagos', country: 'Nigeria', method: 3 };
+const ok = (timings: Record<string, string>) =>
+  vi.fn().mockResolvedValue(new Response(JSON.stringify({ code: 200, data: { timings } }), { status: 200 }));
+
+describe('prayer times (G-17)', () => {
+  it('asks Aladhan for the city, date and method, and reads the five prayers', async () => {
+    const fetcher = ok({ Fajr: '05:29', Sunrise: '06:43', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:29', Isha: '19:39 (WAT)' });
+    const times = await fetchPrayerTimes(LAGOS, '2026-12-03', fetcher as unknown as typeof fetch);
+    expect(fetcher).toHaveBeenCalledWith('https://api.aladhan.com/v1/timingsByCity/03-12-2026?city=Lagos&country=Nigeria&method=3');
+    expect(times).toEqual({ day: '2026-12-03', fajr: '05:29', dhuhr: '12:36', asr: '15:59', maghrib: '18:29', isha: '19:39', stale: false });
+  });
+
+  it('falls back to the last cached times when the API is down', async () => {
+    await fetchPrayerTimes(LAGOS, '2026-12-03', ok({ Fajr: '05:29', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:29', Isha: '19:39' }) as unknown as typeof fetch);
+    const down = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
+    const times = await fetchPrayerTimes(LAGOS, '2026-12-04', down as unknown as typeof fetch);
+    expect(times).toMatchObject({ fajr: '05:29', isha: '19:39', stale: true });
+    await expect(fetchPrayerTimes({ city: 'London', country: 'UK', method: 3 }, '2026-12-04', down as unknown as typeof fetch)).rejects.toThrow();
+  });
+
+  it('turns a time into hours', () => {
+    expect(toHours('05:30')).toBe(5.5);
+    expect(toHours('19:39')).toBeCloseTo(19.65);
+  });
+});

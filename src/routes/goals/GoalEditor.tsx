@@ -35,7 +35,7 @@ const HELP = {
   why: 'Your own reason, in your own words. It shows when you open the goal, to keep you going on the hard days.',
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
   actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
-  must: 'Turn on MUST for an action you can\'t skip. If you miss a MUST action, the day counts as missed, even if you ticked everything else.',
+  must: 'Non-negotiable (shown as MUST on Today): an action you can\'t skip. If you miss it, the day counts as missed, even if you ticked everything else.',
 };
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
@@ -375,8 +375,8 @@ function ActionEditor({
           subline="Missing it means the day counts as missed."
           checked={action.must}
           onChange={(must) => onChange({ must })}
+          help={HELP.must}
         />
-        <FieldHelp label={<span className={s.label}>MUST</span>} help={HELP.must} />
       </div>
 
       <div className={s.editorFoot}>

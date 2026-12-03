@@ -105,6 +105,9 @@ insert into public.coin_ledger (space_id, user_id, amount, reason, key) values
 insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 20, 'test', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 20, 'test', 'iso');
+insert into public.journal_entries (space_id, user_id, day, client_id) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, gen_random_uuid()),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, gen_random_uuid());
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'system', 'Test', 'A', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'system', 'Test', 'B', 'iso');
