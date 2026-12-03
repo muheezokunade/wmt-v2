@@ -33,6 +33,11 @@ function sample(): MyDay {
     time_zone: 'Africa/Lagos',
     standard_pct: 80,
     tasks: [
+      // D-14: the five built-in prayers (no goal). ?sister shows Dec-38.
+      ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
+        id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
+        at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
+      })),
       task('t1', 'Pray Fajr on time', 'at_time', '05:20', true, true),
       task('t2', "Read 2 pages of Qur'an", 'after_fajr', null, true),
       task('t3', 'Morning adhkar', 'at_time', '06:00', true),
@@ -99,7 +104,7 @@ export function TodayPreview() {
       params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note') : [],
     );
     qc.setQueryData(profileKey(USER.id), {
-      id: 'me', first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });

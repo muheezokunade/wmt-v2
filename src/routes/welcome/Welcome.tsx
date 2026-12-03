@@ -226,6 +226,8 @@ export function Component() {
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
         <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more after day 10.</p>
+        {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
+        <p className={s.note}>Fajr, Dhuhr, Asr, Maghrib and Isha are already on your Today. These are on top.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
