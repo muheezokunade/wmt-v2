@@ -15,6 +15,9 @@ export const routes: RouteObject[] = [
       { path: '/today', Component: Today.Component },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
+      // D-11: the first 10 days.
+      { path: '/welcome', element: <Navigate to="/welcome/1" replace /> },
+      { path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
       // D-05: one missed-day item (voice note or donation proof).
       { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },

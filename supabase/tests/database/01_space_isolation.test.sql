@@ -108,6 +108,12 @@ insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
 insert into public.journal_entries (space_id, user_id, day, client_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, gen_random_uuid()),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, gen_random_uuid());
+insert into public.onboarding (space_id, user_id, step) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2);
+insert into public.covenant_acceptances (space_id, user_id, version) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'test'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'test');
 insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a1',
    current_date - 1, 'reflection_note', now() + interval '1 day', 300),
