@@ -54,7 +54,7 @@ export async function checkScreen(
   await page.screenshot({
     path: `test-results/screens/${testInfo.project.name}/${name}.png`,
     fullPage: true,
-    style: 'nav[aria-label="Main"]{position:static !important}',
+    style: ':has(> nav[aria-label="Main"]){position:static !important}',
   });
   if (seen.consoleErrors.length) {
     await testInfo.attach('console-errors', { body: seen.consoleErrors.join('\n'), contentType: 'text/plain' });
