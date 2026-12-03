@@ -111,6 +111,7 @@ export function Component() {
           <Row title="Membership" subline="Plan, payments and receipts" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+          {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
         </div>
 
         <InstallCard alwaysOffer />

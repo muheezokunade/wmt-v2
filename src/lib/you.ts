@@ -10,6 +10,10 @@ export type Profile = {
   first_name: string | null;
   gender: 'brother' | 'sister' | null;
   time_zone: string;
+  /** A change waiting for the member's next day (D-12, DEC-19). */
+  time_zone_next?: string | null;
+  time_zone_from?: string | null;
+  time_zone_changed_at?: string | null;
   family_visibility_at: string | null;
   deletion_requested_at: string | null;
   created_at: string;
@@ -24,7 +28,7 @@ export function useProfile(userId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase()
         .from('profiles')
-        .select('id, first_name, gender, time_zone, family_visibility_at, deletion_requested_at, created_at')
+        .select('id, first_name, gender, time_zone, time_zone_next, time_zone_from, time_zone_changed_at, family_visibility_at, deletion_requested_at, created_at')
         .eq('id', userId as string)
         .single();
       if (error) throw error;
@@ -37,6 +41,19 @@ export function useProfile(userId: string | null) {
 export async function updateProfile(userId: string, patch: Pick<Profile, 'first_name'>): Promise<void> {
   const { error } = await supabase().from('profiles').update(patch).eq('id', userId);
   if (error) throw error;
+}
+
+/** DEC-19: a new time zone starts the next day, at most once in 30 days. Returns that day. */
+export async function setMyTimeZone(timeZone: string): Promise<string | null> {
+  const { data, error } = await supabase().rpc('set_my_time_zone', { p_time_zone: timeZone });
+  if (error) throw new Error(error.message);
+  return (data as string | null) ?? null;
+}
+
+/** All IANA zones the browser knows, with Lagos first. */
+export function timeZones(): string[] {
+  const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Africa/Lagos', 'Europe/London', 'UTC'];
+  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
 }
 
 export async function requestAccountDeletion(): Promise<void> {
