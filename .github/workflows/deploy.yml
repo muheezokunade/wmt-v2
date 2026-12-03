@@ -7,6 +7,7 @@ name: Deploy to Cloudflare Pages
 #   secrets.SUPABASE_ACCESS_TOKEN - reads the project's public (anon) key at build time
 #   vars.SUPABASE_PROJECT_REF     - per environment: pull requests build against staging,
 #                                   main against production (F-06)
+#   vars.VITE_PAYSTACK_PUBLIC_KEY - per environment (PAY-02); test keys only on staging
 # Until both are set, this workflow skips the deploy and says so.
 # The first run creates the Pages project if it does not exist yet.
 
@@ -79,6 +80,23 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
+      # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
+      # must never carry a live key; live keys reach production only at go-live (B-15).
+      - name: Paystack public key for this build
+        if: env.HAS_CF == 'true'
+        env:
+          KEY: ${{ vars.VITE_PAYSTACK_PUBLIC_KEY }}
+          TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
+        run: |
+          case "$KEY" in
+            "") echo "::warning::VITE_PAYSTACK_PUBLIC_KEY is not set in the ${TARGET} environment, so payments are off in this build" ;;
+            pk_test_*) echo "Paystack: test key (${TARGET})" ;;
+            pk_live_*)
+              if [ "$TARGET" != "production" ]; then echo "::error::A live Paystack key is in the ${TARGET} environment. Only test keys belong there."; exit 1; fi
+              echo "Paystack: live key (production)" ;;
+            *) echo "::error::VITE_PAYSTACK_PUBLIC_KEY in ${TARGET} is not a Paystack public key (pk_test_ or pk_live_)"; exit 1 ;;
+          esac
+          echo "VITE_PAYSTACK_PUBLIC_KEY=${KEY}" >> "$GITHUB_ENV"
       - if: env.HAS_CF == 'true'
         env:
           # F-08: errors go to Sentry, tagged staging (previews) or production (main).
