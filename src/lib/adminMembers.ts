@@ -1,0 +1,96 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
+/** The admin Members screen (A-02; 07 C21; canvas AdminMembers): admin_members() in one read. */
+export type MemberStatus = 'on_track' | 'at_risk' | 'blocked' | 'quiet' | 'inactive';
+export type AdminMember = {
+  user_id: string;
+  first_name: string | null;
+  gender: 'brother' | 'sister' | null;
+  email: string | null;
+  role: 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
+  membership_status: 'active' | 'left' | 'removed';
+  joined_at: string;
+  time_zone: string;
+  family_id: string | null;
+  family_name: string | null;
+  buddy_id: string | null;
+  buddy_name: string | null;
+  avg7: number | null;
+  missed7: number;
+  blocked: boolean;
+  quiet_days: number;
+  xp: number;
+  coins: number;
+  streak: number;
+  leave_left: number | null;
+  subscription_status: 'trialing' | 'active' | 'past_due' | 'blocked' | 'paused' | 'cancelled' | 'ended' | null;
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  grace_ends_at: string | null;
+  pardon_reviewer: boolean;
+  status: MemberStatus;
+};
+
+export const adminMembersKey = (spaceId: string) => ['admin-members', spaceId] as const;
+
+export function useAdminMembers(spaceId: string) {
+  return useQuery({
+    queryKey: adminMembersKey(spaceId),
+    queryFn: async (): Promise<AdminMember[]> => {
+      const { data, error } = await supabase().rpc('admin_members', { p_space: spaceId });
+      if (error) throw error;
+      return (data ?? []) as AdminMember[];
+    },
+  });
+}
+
+export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
+  const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
+  if (error) throw new Error(error.message);
+}
+
+export async function setPardonReviewer(spaceId: string, userId: string, active: boolean): Promise<void> {
+  const { error } = await supabase().rpc('set_pardon_reviewer', { p_space: spaceId, p_user: userId, p_active: active });
+  if (error) throw new Error(error.message);
+}
+
+const day = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso));
+
+/** The Membership column (short, capitals) and the detail line. */
+export function membershipLabel(m: AdminMember, now = Date.now()): { short: string; long: string } {
+  switch (m.subscription_status) {
+    case 'trialing': {
+      const left = m.trial_ends_at ? Math.max(0, Math.ceil((Date.parse(m.trial_ends_at) - now) / 86_400_000)) : null;
+      return { short: 'TRIAL', long: left === null ? 'Free trial' : `Free trial · ${left} ${left === 1 ? 'day' : 'days'} left` };
+    }
+    case 'active':
+      return { short: 'PAID', long: m.current_period_end ? `Paid · renews ${day(m.current_period_end)}` : 'Paid' };
+    case 'past_due':
+      return { short: 'GRACE', long: m.grace_ends_at ? `Payment failed · grace until ${day(m.grace_ends_at)}` : 'Payment failed' };
+    case 'blocked':
+      return { short: 'FEE DUE', long: 'Fee due · ticking blocked' };
+    case 'paused':
+      return { short: 'PAUSED', long: 'Membership paused' };
+    case 'cancelled':
+    case 'ended':
+      return { short: 'ENDED', long: 'Membership ended' };
+    default:
+      return { short: '—', long: 'No membership yet' };
+  }
+}
+
+export function statusLabel(m: AdminMember): string {
+  switch (m.status) {
+    case 'at_risk':
+      return 'AT RISK';
+    case 'blocked':
+      return 'BLOCKED';
+    case 'quiet':
+      return `QUIET ${m.quiet_days} ${m.quiet_days === 1 ? 'DAY' : 'DAYS'}`;
+    case 'inactive':
+      return 'INACTIVE';
+    default:
+      return 'ON TRACK';
+  }
+}

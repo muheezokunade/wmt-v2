@@ -8,7 +8,7 @@ import { profileKey, type Profile } from '../../lib/you';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
- * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days and /dev/you/missed-days. Nothing talks to Supabase.
+ * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -48,6 +48,33 @@ export function YouPreview() {
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
       ],
       blocked3: [{ user_id: 'k', first_name: 'Kareem' }],
+    });
+    const member = (user_id: string, first_name: string, gender: 'brother' | 'sister', extra: Record<string, unknown>) => ({
+      user_id, first_name, gender, email: `${first_name.toLowerCase()}@example.test`, role: 'member', membership_status: 'active',
+      joined_at: '2026-05-04T09:00:00Z', time_zone: 'Africa/Lagos', family_id: 'fam-1', family_name: 'Ihsan', buddy_id: null, buddy_name: null,
+      avg7: 88, missed7: 0, blocked: false, quiet_days: 0, xp: 2140, coins: 38, streak: 6, leave_left: 1,
+      subscription_status: 'active', trial_ends_at: null, current_period_end: ahead(11) + 'T09:00:00Z', grace_ends_at: null,
+      pardon_reviewer: false, status: 'on_track', ...extra,
+    });
+    qc.setQueryData(['admin-members', SPACE.id], [
+      member('h', 'Halimah', 'sister', { avg7: 48, missed7: 3, status: 'at_risk', buddy_id: 'z', buddy_name: 'Zainab' }),
+      member('t', 'Tunde', 'brother', { family_id: 'fam-2', family_name: 'Falah', avg7: 41, missed7: 4, status: 'at_risk', subscription_status: 'past_due', grace_ends_at: ahead(3) + 'T09:00:00Z' }),
+      member('k', 'Kareem', 'brother', { family_id: 'fam-3', family_name: 'Sabr', avg7: 55, missed7: 2, blocked: true, status: 'blocked', subscription_status: 'blocked' }),
+      member('z', 'Zainab', 'sister', { avg7: null, quiet_days: 3, status: 'quiet', buddy_id: 'h', buddy_name: 'Halimah' }),
+      member('a', 'Aisha', 'sister', { family_id: 'fam-4', family_name: 'Noor', avg7: 86, joined_at: ahead(-3) + 'T09:00:00Z', subscription_status: 'trialing', trial_ends_at: ahead(7) + 'T09:00:00Z' }),
+      member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
+      member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88 }),
+      member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
+    ]);
+    const fm = (userId: string, firstName: string, gender: 'brother' | 'sister') => ({ userId, firstName, gender });
+    qc.setQueryData(['families-admin', SPACE.id], {
+      families: [
+        { id: 'fam-1', name: 'Ihsan', members: [fm('h', 'Halimah', 'sister'), fm('z', 'Zainab', 'sister'), fm('ab', 'Abdullah', 'brother'), fm('s', 'Safiya', 'sister')], pairs: [] },
+        { id: 'fam-2', name: 'Falah', members: [fm('t', 'Tunde', 'brother'), fm('m', 'Maryam', 'sister')], pairs: [] },
+        { id: 'fam-3', name: 'Sabr', members: [fm('k', 'Kareem', 'brother')], pairs: [] },
+        { id: 'fam-4', name: 'Noor', members: Array.from({ length: 10 }, (_, i) => fm(`n${i}`, `Member ${i + 1}`, 'sister')), pairs: [] },
+      ],
+      unassigned: [],
     });
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
