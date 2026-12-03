@@ -60,7 +60,7 @@ as $$
      and coalesce(least(i.submitted_at, i.bailed_at, i.confirmed_at), 'infinity') > p_at
 $$;
 
--- Opens (or re-opens) the items for a missed day, or voids them when the day no longer counts
+-- Opens (or re-opens, starting clean) the items for a missed day, or voids them when the day no longer counts
 -- as missed (a late tick). Voiding a bailed-out item gives its coins back.
 create function private.sync_miss_items(p_space uuid, p_user uuid, p_day date, p_missed boolean, p_buddy uuid)
 returns void
@@ -93,7 +93,9 @@ begin
   if coalesce(s.miss_reflection_note, true) then
     insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds)
     values (p_space, p_user, p_user, p_day, 'reflection_note', v_notes_due, coalesce(s.reflection_note_min_seconds, 300))
-    on conflict (space_id, member_id, day, kind) do update set status = 'open', voided_at = null
+    on conflict (space_id, member_id, day, kind) do update
+      set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
+          confirmed_by = null, file_id = null, note = null
       where miss_items.status = 'void';
   end if;
 
@@ -102,7 +104,9 @@ begin
                       and day = p_day + 1 and status = 'booked') then
     insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds)
     values (p_space, p_buddy, p_user, p_day, 'buddy_note', v_notes_due, coalesce(s.buddy_note_min_seconds, 120))
-    on conflict (space_id, member_id, day, kind) do update set status = 'open', voided_at = null
+    on conflict (space_id, member_id, day, kind) do update
+      set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
+          confirmed_by = null, file_id = null, note = null
       where miss_items.status = 'void';
   end if;
 
@@ -111,7 +115,9 @@ begin
     values (p_space, p_user, p_user, p_day, 'donation',
             private.lock_at(p_space, p_user, p_day) + make_interval(hours => coalesce(s.miss_pledge_due_hours, 72)),
             s.miss_pledge_kobo)
-    on conflict (space_id, member_id, day, kind) do update set status = 'open', voided_at = null
+    on conflict (space_id, member_id, day, kind) do update
+      set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
+          confirmed_by = null, file_id = null, note = null
       where miss_items.status = 'void';
   end if;
 end;
@@ -304,10 +310,11 @@ begin
   if coalesce((select coins from public.member_stats where space_id = v_item.space_id and user_id = v_user), 0) < v_cost then
     raise exception 'not_enough_coins' using errcode = 'P0001';
   end if;
-  insert into public.coin_ledger (space_id, user_id, amount, reason, key, day)
-  values (v_item.space_id, v_user, -v_cost,
+  -- Through settle, so a bail-out after a refund (the item voided, then opened again) is a new
+  -- correction row rather than a clash on the ledger key.
+  perform private.settle('coin_ledger', v_item.space_id, v_user, 'bail:' || v_item.id, -v_cost,
           case v_item.kind when 'reflection_note' then 'Bail-out: voice note' else 'Bail-out: donation' end,
-          'bail:' || v_item.id, v_item.day);
+          v_item.day);
   update public.miss_items set status = 'bailed_out', bailed_at = now() where id = p_item;
   return v_cost;
 end;

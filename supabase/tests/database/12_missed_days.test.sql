@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(35);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('d5000000-0000-4000-8000-0000000000e1', 'd5-u1@example.test'),
@@ -183,6 +183,23 @@ select is((select count(*)::int from public.miss_items where member_id = 'd50000
 select is((select sum(amount)::int from public.coin_ledger where user_id = 'd5000000-0000-4000-8000-0000000000e1'
             and key like 'bail:' || (pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-12', 'donation')).id || '%'), 0,
   'and the bail-out coins come back');
+
+-- ...and an offline untick from before the cutoff makes it missed again: the items open again
+-- clean (no stale bail-out or submission hiding them), and a second bail-out is charged once.
+select pg_temp.act_as('d5000000-0000-4000-8000-0000000000e1');
+select public.set_task_done('d5000000-0000-4000-8000-0000000000c2'::uuid, '2027-03-12'::date, false, gen_random_uuid(),
+                            '2027-03-12 21:30+00'::timestamptz);
+reset role;
+select is((select (status::text, bailed_at is null, submitted_at is null)::text from public.miss_items
+            where member_id = 'd5000000-0000-4000-8000-0000000000e1' and day = '2027-03-12' and kind = 'donation'),
+  '(open,t,t)', 'missed again: the donation opens again with no stale bail-out');
+select pg_temp.act_as('d5000000-0000-4000-8000-0000000000e1');
+select is(public.bail_out_miss_item((pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-12', 'donation')).id), 50,
+  'she can bail out of it again');
+reset role;
+select is((select sum(amount)::int from public.coin_ledger where user_id = 'd5000000-0000-4000-8000-0000000000e1'
+            and key like 'bail:' || (pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-12', 'donation')).id || '%'), -50,
+  'charged once more, not twice');
 
 -- Who sees what ---------------------------------------------------------------------------------
 select pg_temp.act_as('d5000000-0000-4000-8000-0000000000e2');
