@@ -190,8 +190,8 @@ begin
     when 4 then 'Thursday check-in: how is your week going? Share a win, or say where you need a hand.'
   end;
   if v_body is null then return 0; end if;
-  insert into public.family_posts (space_id, family_id, author_id, kind, body)
-  select f.space_id, f.id, null, 'prompt', v_body
+  insert into public.family_posts (space_id, family_id, author_id, kind, body, created_at)
+  select f.space_id, f.id, null, 'prompt', v_body, private.rules_now()
     from public.buddy_families f
     join public.spaces sp on sp.id = f.space_id and sp.status = 'active'
    where f.archived_at is null
@@ -203,16 +203,18 @@ end;
 $$;
 select cron.schedule('wmt-family-prompts', '0 7 * * 1,4', 'select private.post_family_prompts()');
 
--- RLS: the family reads its own thread (until the day after someone leaves, C8); nobody writes
--- directly. Each member sees the nudges they sent or got.
+-- RLS: the family reads its own thread (until the day after someone leaves, C8), and the Space's
+-- owner and admins can read it for moderation, as with families (D-07); nobody writes directly.
+-- Each member sees the nudges they sent or got; owners and admins see the Space's.
 alter table public.family_posts enable row level security;
 alter table public.family_nudges enable row level security;
 revoke all on public.family_posts, public.family_nudges from public, anon, authenticated;
 grant select on public.family_posts, public.family_nudges to authenticated;
 create policy family_posts_select on public.family_posts for select to authenticated
-  using (private.is_family_member(family_id));
+  using (private.is_family_member(family_id) or private.has_role(space_id, '{owner,admin}'));
 create policy family_nudges_select on public.family_nudges for select to authenticated
-  using (from_id = (select private.current_user_id()) or to_id = (select private.current_user_id()));
+  using (from_id = (select private.current_user_id()) or to_id = (select private.current_user_id())
+         or private.has_role(space_id, '{owner,admin}'));
 
 revoke execute on function private.quiet_days(uuid, uuid), private.post_family_prompts() from public, anon, authenticated;
 revoke execute on function public.family_space(uuid), public.post_family_message(uuid, text), public.nudge_family_member(uuid, uuid)
