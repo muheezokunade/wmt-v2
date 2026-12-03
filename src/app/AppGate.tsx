@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { lastSpaceId, pickSpace, useMySpaces } from '../lib/spaces';
 import { useProfile } from '../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, SendToSignIn, Waiting } from '../routes/auth/Gate';
@@ -11,6 +12,8 @@ import { SpaceContext } from './space';
 /**
  * The five tabs are for signed-in members of a Space. Signed out: sign in, then come back here.
  * Signed in without a Space: ask for an invite link. Otherwise: the app, in the last-used Space.
+ * A member who hasn't finished the first 10 days (D-11) is taken to their step, unless they chose
+ * "Save and finish later" today; the welcome steps show without the tabs.
  */
 export function AppGate() {
   const auth = useAuth();
@@ -18,6 +21,7 @@ export function AppGate() {
   const spaces = useMySpaces(auth.user?.id ?? null);
   const profile = useProfile(auth.user?.id ?? null);
   const space = spaces.data ? pickSpace(spaces.data, lastSpaceId()) : null;
+  const onboarding = useOnboarding(space?.id ?? 'none', space ? (auth.user?.id ?? null) : null);
 
   useEffect(() => {
     if (space) clearNext();
@@ -32,6 +36,19 @@ export function AppGate() {
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) return <NoSpace />;
+
+  const inWelcome = location.pathname.startsWith('/welcome');
+  const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at;
+  if (unfinished && !inWelcome && !location.pathname.startsWith('/goals/new') && !finishingLater(space.id)) {
+    return <Navigate to={`/welcome/${onboarding.data?.step ?? 1}`} replace />;
+  }
+  if (inWelcome) {
+    return (
+      <SpaceContext.Provider value={space}>
+        <Outlet />
+      </SpaceContext.Provider>
+    );
+  }
 
   return (
     <SpaceContext.Provider value={space}>
