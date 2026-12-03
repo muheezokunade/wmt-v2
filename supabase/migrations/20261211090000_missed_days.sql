@@ -273,7 +273,7 @@ begin
   if v_item.status <> 'open' then raise exception 'not_open' using errcode = 'P0001'; end if;
   select * into v_file from public.files where id = p_file and owner_id = v_user and space_id = v_item.space_id;
   if v_file.id is null then raise exception 'wrong_file' using errcode = 'P0001'; end if;
-  if v_file.kind <> case v_item.kind when 'donation' then 'donation_proof' else v_item.kind::text end then
+  if v_file.kind <> (case v_item.kind when 'donation' then 'donation_proof' else v_item.kind::text end) then
     raise exception 'wrong_file' using errcode = 'P0001';
   end if;
   if v_item.min_seconds is not null and coalesce(v_file.duration_seconds, 0) < v_item.min_seconds then
