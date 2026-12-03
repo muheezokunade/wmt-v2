@@ -64,6 +64,11 @@ export const routes: RouteObject[] = [
     ],
   },
   {
+    path: '/dev/today',
+    lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
+    children: [{ index: true, lazy: () => import('../routes/today/Today') }],
+  },
+  {
     path: '/dev/you',
     lazy: () => import('../routes/dev/YouPreview').then((m) => ({ Component: m.YouPreview })),
     children: [
