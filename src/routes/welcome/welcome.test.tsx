@@ -1,0 +1,109 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as goals from '../../lib/goals';
+import * as onb from '../../lib/onboarding';
+import { myDayKey, type MyDay } from '../../lib/today';
+import * as you from '../../lib/you';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/onboarding', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/onboarding')>();
+  return {
+    ...real,
+    saveOnboarding: vi.fn().mockResolvedValue(undefined),
+    saveAboutMe: vi.fn().mockResolvedValue(undefined),
+    acceptCovenant: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
+    giveFamilyConsent: vi.fn().mockResolvedValue(undefined),
+    completeOnboarding: vi.fn().mockResolvedValue('2027-03-10T10:00:00Z'),
+  };
+});
+vi.mock('../../lib/goals', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/goals')>();
+  return { ...real, saveGoal: vi.fn().mockResolvedValue('g1') };
+});
+beforeEach(() => window.localStorage.clear());
+afterEach(() => vi.clearAllMocks());
+
+const PROFILE: you.Profile = {
+  id: TEST_USER.id, first_name: null, gender: null, time_zone: 'Africa/Lagos', adult_confirmed_at: null,
+  family_visibility_at: null, deletion_requested_at: null, created_at: '2027-03-10T09:00:00Z',
+};
+
+function open(path: string, progress: onb.Onboarding | null, profile: you.Profile = PROFILE) {
+  const view = renderApp(path);
+  view.queryClient.setQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id), progress);
+  view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
+  view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+  return view;
+}
+
+describe('First 10 days (D-11)', () => {
+  it('takes a member who hasn’t finished to their step, until they finish later', async () => {
+    const view = open('/today', { step: 3, focus: [], blockers: [], completed_at: null });
+    const now = new Date();
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), {
+      day: now.toISOString().slice(0, 10), now: now.toISOString(), lock_at: new Date(now.getTime() + 10 * 3_600_000).toISOString(),
+      time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
+      stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: true, plan_month: null,
+    } satisfies MyDay);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save and finish later' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(await screen.findByText('Finish setting up: 2 of 6 steps done. It takes a few minutes.')).toBeTruthy();
+  });
+
+  it('step 1: name, Brother or Sister, 18 or over', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/1', null);
+    await user.type(await screen.findByLabelText('What should I call you?'), 'Amina');
+    await user.click(screen.getByRole('radio', { name: 'Sister' }));
+    expect(screen.getByText(/Your buddy will always be a sister too\. WMT is for members aged 18 and over\./)).toBeTruthy();
+    const next = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+    await user.click(screen.getByLabelText("I'm 18 or over."));
+    await user.click(next);
+    await waitFor(() => expect(onb.saveAboutMe).toHaveBeenCalledWith(TEST_USER.id, 'Amina', 'sister', true));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('step 4: a starter plan from what you chose; actions start tomorrow', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    expect(await screen.findByText('3 chosen. Nice.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Walk for 20 minutes/ }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(screen.getByRole('button', { name: 'Looks good' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(3));
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
+    expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+  });
+
+  it('step 5: the covenant needs the box ticked', async () => {
+    const user = userEvent.setup();
+    open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+    const commit = (await screen.findByRole('button', { name: "I commit, bi'idhnillah" })) as HTMLButtonElement;
+    expect(commit.disabled).toBe(true);
+    await user.click(screen.getByLabelText("I've read the commitment and accept the WMT rules."));
+    await user.click(commit);
+    await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
+  });
+
+  it('step 6: a separate consent first, then the family, then done', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'I agree' }));
+    await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalled());
+    expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
+    expect(screen.getByText('Tasks begin tomorrow. Nothing will be counted against you today.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Go to Today' }));
+    await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('suggests 3 to 5 starter actions, always with salah', () => {
+    expect(onb.suggestPlan([])).toEqual(['salah', 'quran', 'walk']);
+    expect(onb.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['salah', 'quran', 'walk', 'sleep', 'focus']);
+  });
+});
