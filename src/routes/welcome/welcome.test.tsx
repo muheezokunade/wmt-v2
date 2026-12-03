@@ -102,8 +102,9 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
 
-  it('suggests 3 to 5 starter actions, always with salah', () => {
-    expect(onb.suggestPlan([])).toEqual(['salah', 'quran', 'walk']);
-    expect(onb.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['salah', 'quran', 'walk', 'sleep', 'focus']);
+  it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {
+    expect(onb.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
+    expect(onb.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
+    expect(onb.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
   });
 });
