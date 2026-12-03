@@ -38,7 +38,7 @@ insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, s
   ('d3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000f1',
    'd3000000-0000-4000-8000-0000000000e1', 'd3000000-0000-4000-8000-0000000000e2', 'buddy', '2027-03-01');
 
--- u1: one March goal with five daily actions; t1 is a MUST. u4: one action.
+-- u1: one March goal with five daily actions from the 10th; t1 is a MUST. u4: one action.
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
   ('d3000000-0000-4000-8000-0000000000b1', 'd3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000e1',
    '2027-03-01', 'faith', 'Pray all five on time', 150, 'prayers'),
@@ -46,11 +46,11 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
    '2027-03-01', 'health', 'Walk', 30, 'walks');
 insert into public.tasks (id, space_id, owner_id, goal_id, title, must, effective_from)
 select ('d3000000-0000-4000-8000-0000000000c' || n)::uuid, 'd3000000-0000-4000-8000-0000000000a1',
-       'd3000000-0000-4000-8000-0000000000e1', 'd3000000-0000-4000-8000-0000000000b1', 'Action ' || n, n = 1, '2027-03-01'
+       'd3000000-0000-4000-8000-0000000000e1', 'd3000000-0000-4000-8000-0000000000b1', 'Action ' || n, n = 1, '2027-03-10'
   from generate_series(1, 5) n;
 insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from) values
   ('d3000000-0000-4000-8000-0000000000d1', 'd3000000-0000-4000-8000-0000000000a2', 'd3000000-0000-4000-8000-0000000000e4',
-   'd3000000-0000-4000-8000-0000000000b4', 'Walk 20 minutes', '2027-03-01');
+   'd3000000-0000-4000-8000-0000000000b4', 'Walk 20 minutes', '2027-03-10');
 
 create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
 begin
@@ -94,7 +94,7 @@ reset role;
 
 select throws_ok($$ insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
                     values ('d3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000c5',
-                            'd3000000-0000-4000-8000-0000000000e1', '2027-03-10', true, now(), gen_random_uuid()) $$,
+                            'd3000000-0000-4000-8000-0000000000e1', '2027-03-10', true, '2027-03-10 22:00+00', gen_random_uuid()) $$,
   'P0001', 'day_locked', 'the lock holds for anyone, even the database owner');
 
 select pg_temp.at('2027-03-10 22:05+00');
