@@ -105,6 +105,9 @@ insert into public.coin_ledger (space_id, user_id, amount, reason, key) values
 insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 20, 'test', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 20, 'test', 'iso');
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'system', 'Test', 'A', 'iso'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'system', 'Test', 'B', 'iso');
 insert into public.onboarding (space_id, user_id, step) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2);

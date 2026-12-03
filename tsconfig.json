@@ -12,6 +12,9 @@
     },
     {
       "path": "./workers/files"
+    },
+    {
+      "path": "./workers/notify"
     }
   ]
 }
