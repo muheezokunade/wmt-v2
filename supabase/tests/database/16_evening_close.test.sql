@@ -55,8 +55,10 @@ select results_eq($$ select count(*)::int, max(mood)::int, max(reflection) from 
   $$ values (1, 5, 'Better than I thought.') $$, 'one entry a day, with the latest words');
 select lives_ok($$ select public.save_journal_entry(pg_temp.entry('2027-03-09')) $$, 'an entry written offline yesterday syncs today');
 select lives_ok($$ select public.save_journal_entry(pg_temp.entry('2027-03-08')) $$, 'and the day before');
-select is((select private.gratitude_streak('d4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1')), 3,
+reset role;
+select is(private.gratitude_streak('d4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1'), 3,
   'three days in a row with gratitude');
+select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e1');
 select throws_ok($$ select public.save_journal_entry(pg_temp.entry('2027-03-11')) $$, 'P0001', 'day_out_of_range', 'not for tomorrow');
 select throws_ok($$ select public.save_journal_entry(pg_temp.entry('2027-02-20')) $$, 'P0001', 'day_out_of_range', 'nor more than 14 days back');
 
