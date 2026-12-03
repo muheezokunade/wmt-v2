@@ -116,6 +116,10 @@ begin
   -- keys set user_id to null). Raw Paystack webhooks about them lose the email and card details.
   update public.subscriptions set status = 'ended', ended_at = coalesce(ended_at, now()), cancel_at_period_end = false
    where user_id = p_user and status not in ('cancelled', 'ended');
+  -- Saved cards and the billing email go now, unlinked first: left to the cascade, a membership
+  -- row would be re-checked while it still pointed at a card being deleted.
+  update public.subscriptions set payment_method_id = null where user_id = p_user and payment_method_id is not null;
+  update public.payments set payment_method_id = null where user_id = p_user and payment_method_id is not null;
   update public.webhook_events w
      set payload = jsonb_build_object('event', w.event, 'scrubbed', true,
                                       'reference', w.payload #>> '{data,reference}',
@@ -123,6 +127,7 @@ begin
    where w.payload #>> '{data,reference}' in (select reference from public.payments where user_id = p_user)
       or lower(w.payload #>> '{data,customer,email}') in (select lower(email) from public.billing_customers where user_id = p_user)
       or lower(w.payload #>> '{data,customer,email}') = (select lower(email) from auth.users where id = p_user);
+  delete from public.billing_customers where user_id = p_user;   -- with their saved cards
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (null, null, 'account.deleted', 'profiles', p_user, '{}'::jsonb);
   delete from auth.users where id = p_user;
