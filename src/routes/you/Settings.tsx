@@ -6,7 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
-import { buildMyDataZip, profileKey, updateProfile, useProfile } from '../../lib/you';
+import { buildMyDataZip, profileKey, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
 import s from './You.module.css';
 
 /**
@@ -46,6 +46,7 @@ export function Component() {
       setBusy(null);
     }
   }
+  const [zone, setZone] = useState<string>('');
 
   useEffect(() => {
     if (profile.data) {
@@ -93,6 +94,39 @@ export function Component() {
   }
 
   const sharing = Boolean(profile.data?.family_visibility_at);
+  const zoneNow = profile.data?.time_zone ?? 'Africa/Lagos';
+  const zonePending = profile.data?.time_zone_next ?? null;
+  const zoneShown = zone || zonePending || zoneNow;
+  const nextChange = profile.data?.time_zone_changed_at
+    ? new Date(Date.parse(profile.data.time_zone_changed_at) + 30 * 24 * 60 * 60 * 1000)
+    : null;
+  const shortDate = (d: Date | string) =>
+    new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: typeof d === 'string' ? 'UTC' : zoneNow }).format(
+      typeof d === 'string' ? new Date(`${d}T12:00:00Z`) : d,
+    );
+
+  async function changeZone() {
+    if (!userId) return;
+    setBusy('zone');
+    setError(null);
+    setSaved(null);
+    try {
+      const from = await setMyTimeZone(zoneShown);
+      await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
+      await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+      setZone('');
+      setSaved(from ? `Your time zone changes on ${shortDate(from)}.` : 'Saved.');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      setError(
+        message.includes('too_soon') && nextChange
+          ? `You changed your time zone less than 30 days ago. You can change it again from ${shortDate(nextChange)}.`
+          : 'Something went wrong on our side. Please try again.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
   const gender = profile.data?.gender;
 
   return (
@@ -165,6 +199,31 @@ export function Component() {
                       : 'Checking this device…'}
             </p>
           )}
+        </section>
+
+        <section className={s.section} aria-labelledby="zone-h">
+          <h2 id="zone-h">Time zone</h2>
+          <label className={s.label} htmlFor="time-zone">
+            Your time zone
+          </label>
+          <select id="time-zone" className={s.input} value={zoneShown} onChange={(e) => setZone(e.target.value)}>
+            {timeZones().map((z) => (
+              <option key={z} value={z}>
+                {z.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+          {zonePending && profile.data?.time_zone_from && (
+            <p className={s.readOnly}>
+              Changes from {zoneNow.replace(/_/g, ' ')} to {zonePending.replace(/_/g, ' ')} on {shortDate(profile.data.time_zone_from)}.
+            </p>
+          )}
+          <p className={s.help}>Your day, the 11pm lock and the 9am deadlines follow your own time. A change starts the next day, once every 30 days.</p>
+          <div className={s.actions}>
+            <Button variant="secondary" disabled={busy !== null || !profile.data || zoneShown === (zonePending ?? zoneNow)} onClick={() => void changeZone()}>
+              Change time zone
+            </Button>
+          </div>
         </section>
 
         <section className={s.section} aria-labelledby="privacy-h">

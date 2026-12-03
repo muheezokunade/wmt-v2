@@ -24,7 +24,9 @@ update public.profiles set time_zone = 'UTC' where id = 'd3000000-0000-4000-8000
 insert into public.spaces (id, slug, name) values
   ('d3000000-0000-4000-8000-0000000000a1', 'd3-engine', 'Engine'),
   ('d3000000-0000-4000-8000-0000000000a2', 'd3-midnight', 'Midnight');
-insert into public.space_settings (space_id) values ('d3000000-0000-4000-8000-0000000000a1');
+-- The engine's scoring alone: this Space asks for no missed-day items and doesn't block (D-05 has its own test).
+insert into public.space_settings (space_id, miss_reflection_note, miss_buddy_note, blocked_day_is_missed)
+values ('d3000000-0000-4000-8000-0000000000a1', false, false, false);
 insert into public.space_settings (space_id, lock_time) values ('d3000000-0000-4000-8000-0000000000a2', '00:00');
 insert into public.memberships (space_id, user_id, created_at) values
   ('d3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000e1', '2027-03-09 12:00+00'),

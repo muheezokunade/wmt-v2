@@ -13,6 +13,8 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      // D-05: one missed-day item (voice note or donation proof).
+      { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
@@ -24,6 +26,8 @@ export const routes: RouteObject[] = [
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
       { path: '/admin/families', lazy: () => import('../routes/admin/Families') },
+      // D-12: free days (DEC-17).
+      { path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
@@ -66,7 +70,10 @@ export const routes: RouteObject[] = [
   {
     path: '/dev/today',
     lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
-    children: [{ index: true, lazy: () => import('../routes/today/Today') }],
+    children: [
+      { index: true, lazy: () => import('../routes/today/Today') },
+      { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
+    ],
   },
   {
     path: '/dev/you',
@@ -75,6 +82,7 @@ export const routes: RouteObject[] = [
       { index: true, lazy: () => import('../routes/tabs/You') },
       { path: 'settings', lazy: () => import('../routes/you/Settings') },
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
+      { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
     ],
   },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },

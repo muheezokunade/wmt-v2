@@ -53,7 +53,7 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
 export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; reason: string }>; offline: boolean };
 
 // What the database refuses for good. Anything else (no connection, a lapsed sign-in) waits.
-const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allowed'];
+const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allowed', 'ticking_blocked'];
 
 /**
  * Sends the unsent ticks, oldest first. Stops at the first connection problem (they wait for the
