@@ -18,6 +18,8 @@ export default defineConfig({
         globIgnores: ['splash/**', '**/*.map', '**/encoderWorker*'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        // D-08: push and notification clicks (public/push-sw.js).
+        importScripts: ['push-sw.js'],
         clientsClaim: true,
       },
     }),
