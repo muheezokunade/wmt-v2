@@ -73,6 +73,12 @@ export async function fileLink(id: string): Promise<string> {
   return url;
 }
 
+/** The file's bytes, through the files Worker (G-10: Download my data). */
+export async function fileContent(id: string): Promise<Blob> {
+  const response = await call(`/v1/files/${encodeURIComponent(id)}/content`, { method: 'GET' });
+  return response.blob();
+}
+
 /** The signed-in member's own files in a Space, newest first. */
 export function useMyFiles(spaceId: string | null, userId: string | null) {
   return useQuery({

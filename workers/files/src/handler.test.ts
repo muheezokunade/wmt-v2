@@ -35,9 +35,10 @@ function fakeSupabase(fetchMock: ReturnType<typeof vi.fn>) {
   });
 }
 
-function storage(): Storage & { put: ReturnType<typeof vi.fn>; signedGetUrl: ReturnType<typeof vi.fn> } {
+function storage(): Storage & { put: ReturnType<typeof vi.fn>; signedGetUrl: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> } {
   return {
     put: vi.fn(async () => true),
+    get: vi.fn(async () => ({ body: new TextEncoder().encode('opus-bytes').buffer, contentType: 'audio/webm', size: 10 })),
     signedGetUrl: vi.fn(async (key: string, seconds: number) => `https://r2.example.test/${key}?X-Amz-Expires=${seconds}&sig=x`),
   };
 }
@@ -115,6 +116,35 @@ describe('download link', () => {
     expect((await handle(linkRequest('other-member'), env, r2)).status).toBe(404);
     expect((await handle(linkRequest(null), env, r2)).status).toBe(401);
     expect(r2.signedGetUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe('file content (G-10 data download)', () => {
+  const contentRequest = (token: string | null) =>
+    new Request(`https://files.example.test/v1/files/${FILE}/content`, {
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), Origin: 'http://localhost:5173' },
+    });
+
+  it('sends the file to someone RLS lets see it', async () => {
+    const r2 = storage();
+    fetchMock.mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get('Authorization');
+      return new Response(JSON.stringify(auth === 'Bearer member' ? [{ id: FILE, r2_key: KEY, mime: 'audio/webm' }] : []), { status: 200 });
+    });
+    const response = await handle(contentRequest('member'), env, r2);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('audio/webm');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
+    expect(await response.text()).toBe('opus-bytes');
+    expect(r2.get).toHaveBeenCalledWith(KEY);
+  });
+
+  it('answers "not found" to anyone else, and needs sign-in', async () => {
+    const r2 = storage();
+    fetchMock.mockImplementation(async () => new Response('[]', { status: 200 }));
+    expect((await handle(contentRequest('other'), env, r2)).status).toBe(404);
+    expect((await handle(contentRequest(null), env, r2)).status).toBe(401);
+    expect(r2.get).not.toHaveBeenCalled();
   });
 });
 

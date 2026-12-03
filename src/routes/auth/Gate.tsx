@@ -48,6 +48,32 @@ export function NoSpace() {
   );
 }
 
+/** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
+export function AccountDeleting() {
+  const navigate = useNavigate();
+  return (
+    <AuthScreen
+      documentTitle="Account being deleted"
+      title="Your account is being deleted"
+      lead="You asked to delete your WMT account. It and everything in it will be gone within a day."
+      footer={<a href="/contact">Contact WMT</a>}
+    >
+      <div className={s.actions}>
+        <button
+          type="button"
+          className={`${s.button} ${s.glassButton}`}
+          onClick={async () => {
+            await signOut();
+            navigate('/signin', { replace: true });
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    </AuthScreen>
+  );
+}
+
 /** A build without Supabase settings (local dev without .env). Previews and production always have them. */
 export function NotConfigured() {
   return (

@@ -6,7 +6,7 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/families', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/families')>();
-  return { ...real, createFamily: vi.fn(), addFamilyMember: vi.fn(), setBuddyPair: vi.fn(), removeFamilyMember: vi.fn() };
+  return { ...real, createFamily: vi.fn(), addFamilyMember: vi.fn(), setBuddyPair: vi.fn(), removeFamilyMember: vi.fn(), setMemberGender: vi.fn() };
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -80,5 +80,19 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
     await user.click(screen.getByRole('button', { name: 'Pair them' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
+  });
+
+  it('lets an admin change Brother/Sister after confirming (DEC-33)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.setMemberGender).mockResolvedValue(1);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const admin = { ...TEST_SPACE, role: 'admin' as const };
+    const view = renderApp('/admin/families', { spaces: [admin] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
+    const buttons = await screen.findAllByRole('button', { name: 'Make sister' });
+    await user.click(buttons[0]!);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('A buddy pair that would be mixed ends today.'));
+    await waitFor(() => expect(families.setMemberGender).toHaveBeenCalledWith(TEST_SPACE.id, 'u0', 'sister'));
+    confirm.mockRestore();
   });
 });

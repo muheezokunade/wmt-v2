@@ -95,7 +95,11 @@ export function Component() {
       <ul>
         <li>Reflection and buddy voice notes are deleted after 90 days, unless you star them.</li>
         <li>Donation proofs are deleted 90 days after an admin confirms them.</li>
-        <li>Payment receipts are kept for 6 years; certificates are kept for as long as WMT exists.</li>
+        <li>
+          Payment records (payments, receipts, memberships and refunds) are kept for 6 years from the payment date, then
+          deleted. If you delete your account before then, we keep them without your name, email or card details.
+        </li>
+        <li>Certificates are kept for as long as WMT exists.</li>
         <li>Encrypted backups are kept for 30 days.</li>
         <li>Other information is kept while your account is active, and for limited operational, safety, dispute, backup or legal periods afterwards.</li>
       </ul>

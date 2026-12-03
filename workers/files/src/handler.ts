@@ -3,6 +3,7 @@
  *
  *   POST /v1/files?space=<uuid>&kind=<kind>[&seconds=<n>]   body: the file    -> 201 { id, ... }
  *   GET  /v1/files/<uuid>/link                                                -> 200 { url, expiresAt }
+ *   GET  /v1/files/<uuid>/content                                             -> 200 the file (G-10 data download)
  *   GET  /v1/health                                                           -> 200 ok
  *
  * Both file routes act with the member's own Supabase sign-in (Authorization: Bearer <token>).
@@ -33,6 +34,8 @@ export interface Env {
 export interface Storage {
   put(key: string, body: ArrayBuffer, contentType: string): Promise<boolean>;
   signedGetUrl(key: string, seconds: number): Promise<string>;
+  /** The object itself, or null if it isn't there. */
+  get(key: string): Promise<{ body: ReadableStream | ArrayBuffer; contentType: string; size: number | null } | null>;
 }
 
 export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
@@ -157,6 +160,31 @@ async function link(request: Request, id: string, env: Env, storage: Storage, or
   return json(200, { url, expiresAt: new Date(Date.now() + LINK_SECONDS * 1000).toISOString() }, origin);
 }
 
+/**
+ * The file's bytes, for the member's own data download (G-10). The bucket doesn't let browsers
+ * read it directly, so the download goes through here, with the same RLS check as a link.
+ */
+async function content(request: Request, id: string, env: Env, storage: Storage, origin: string | null): Promise<Response> {
+  const token = bearer(request);
+  if (!token) return fail(401, 'not_signed_in', origin);
+  if (!UUID.test(id)) return fail(404, 'not_found', origin);
+  const found = await rest(env, token, `files?id=eq.${id}&select=id,r2_key,mime`);
+  if (!found.ok) return restFailure(found, origin);
+  const [row] = (await found.json()) as Array<{ id: string; r2_key: string; mime: string }>;
+  if (!row) return fail(404, 'not_found', origin);
+  const object = await storage.get(row.r2_key);
+  if (!object) return fail(404, 'not_found', origin);
+  return new Response(object.body, {
+    status: 200,
+    headers: {
+      'Content-Type': row.mime,
+      'Cache-Control': 'private, no-store',
+      ...(object.size !== null ? { 'Content-Length': String(object.size) } : {}),
+      ...cors(origin),
+    },
+  });
+}
+
 export async function handle(request: Request, env: Env, storage: Storage): Promise<Response> {
   const url = new URL(request.url);
   const origin = allowedOrigin(request.headers.get('Origin'), env);
@@ -168,6 +196,8 @@ export async function handle(request: Request, env: Env, storage: Storage): Prom
   if (url.pathname === '/v1/files' && request.method === 'POST') return upload(request, url, env, storage, origin);
   const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
   if (linkMatch && request.method === 'GET') return link(request, linkMatch[1] ?? '', env, storage, origin);
+  const contentMatch = /^\/v1\/files\/([^/]+)\/content$/.exec(url.pathname);
+  if (contentMatch && request.method === 'GET') return content(request, contentMatch[1] ?? '', env, storage, origin);
 
   return fail(404, 'not_found', origin);
 }

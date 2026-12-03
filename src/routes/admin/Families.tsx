@@ -8,6 +8,7 @@ import {
   familyMessage,
   removeFamilyMember,
   setBuddyPair,
+  setMemberGender,
   useFamiliesAdmin,
   type Family,
   type FamilyMember,
@@ -112,6 +113,7 @@ function FamilyCard({
   const [one, setOne] = useState('');
   const [two, setTwo] = useState('');
   const [kind, setKind] = useState<'buddy' | 'support'>('buddy');
+  const space = useSpace();
   const byId = new Map(family.members.map((m) => [m.userId, m]));
   const full = family.members.length >= 10;
 
@@ -127,9 +129,27 @@ function FamilyCard({
           title={m.firstName ?? 'No name yet'}
           subline={m.gender ?? 'brother or sister not set'}
           value={
-            <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => removeFamilyMember(family.id, m.userId))}>
-              Remove
-            </button>
+            <span className={s.inline}>
+              {m.gender && (
+                <button
+                  type="button"
+                  className={s.link}
+                  disabled={busy}
+                  onClick={() => {
+                    const to = m.gender === 'brother' ? 'sister' : 'brother';
+                    const name = m.firstName ?? 'this member';
+                    if (window.confirm(`Change ${name} to ${to}? A buddy pair that would be mixed ends today.`)) {
+                      void run(() => setMemberGender(space.id, m.userId, to));
+                    }
+                  }}
+                >
+                  Make {m.gender === 'brother' ? 'sister' : 'brother'}
+                </button>
+              )}
+              <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => removeFamilyMember(family.id, m.userId))}>
+                Remove
+              </button>
+            </span>
           }
         />
       ))}
