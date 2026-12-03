@@ -36,4 +36,29 @@ test.describe('signed in', () => {
       await expect(page.locator('h1').first()).toHaveText(tab);
     }
   });
+
+  // D-02 done when: ticking updates the ring at once and survives a refresh. Once, at 390, so the
+  // three widths don't tick the same action at the same time. Puts the action back afterwards.
+  test('Today: a tick moves the ring at once and survives a refresh', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== '390', 'runs once');
+    await signIn(page);
+    await page.goto('/today');
+    const action = page.getByRole('button', { name: /Walk 6,000 steps/ });
+    await expect(action).toBeVisible();
+    test.skip(await action.isDisabled(), 'the day has locked (after 11pm Lagos time)');
+
+    const ring = page.getByLabel(/Your day from 5am/).locator('div', { hasText: '%' }).first();
+    const before = await action.getAttribute('aria-pressed');
+    const pctBefore = await ring.innerText();
+    await action.click();
+    const after = before === 'true' ? 'false' : 'true';
+    await expect(action).toHaveAttribute('aria-pressed', after);
+    await expect(ring).not.toHaveText(pctBefore);
+
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', after);
+
+    await page.getByRole('button', { name: /Walk 6,000 steps/ }).click();
+    await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', before ?? 'false');
+  });
 });
