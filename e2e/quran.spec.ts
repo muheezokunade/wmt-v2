@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test';
+
+test('Qur’an preview logs pages and opens the revision bank without sideways scroll', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto('/dev/quran');
+  await expect(page.getByText('Page 134')).toBeVisible();
+  await page.getByRole('button', { name: 'Log today’s pages' }).click();
+  await page.getByLabel('Pages read today').fill('2');
+  await page.getByRole('button', { name: 'Save pages' }).click();
+  await expect(page.getByText('Page 136')).toBeVisible();
+  await page.getByText('Revision bank', { exact: true }).click();
+  await expect(page.getByText('Al-Mulk 10–12', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Qur’an Circle' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

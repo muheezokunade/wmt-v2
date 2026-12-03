@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
   { path: '/terms', lazy: () => import('../routes/public/Terms') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
+  { path: '/dev/quran', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },

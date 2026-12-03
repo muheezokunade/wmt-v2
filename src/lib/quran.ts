@@ -1,0 +1,102 @@
+import { useQuery } from '@tanstack/react-query';
+import { useSpace } from '../app/space';
+import { useAuth } from './auth';
+import { supabase } from './supabase';
+
+export type QuranProgress = {
+  today: string; start_page: number; page: number; today_pages: number; month_pages: number; monthly_goal: number;
+  focus: string; unit: string; target: number; memorised: number; streak: number;
+};
+export type HifdhLog = { id: string; day: string; portion: string; units: number; unit: string; firmness: number; revises: string | null };
+export type CircleRole = 'facilitator' | 'deputy' | 'checker' | 'member';
+export type JoinStatus = 'pending' | 'active' | 'declined' | 'left';
+export type QuranCircle = { id: string; name: string; goal: string; status?: JoinStatus; role?: CircleRole };
+export type CircleMember = { user_id: string; first_name: string | null; member_role: CircleRole; member_status: JoinStatus; pages: number; goal_done: boolean };
+type Recitation = { id: string; member_id: string; checker_id: string; portion: string; rating: number | null; feedback: string | null };
+type Meeting = { id: string; title: string; starts_at: string; quran_attendance: { user_id: string }[] };
+type Note = { id: string; sender_id: string; recipient_id: string; kind: 'review' | 'encouragement'; body: string };
+export type CircleDetails = { members: CircleMember[]; checks: Recitation[]; meetings: Meeting[]; notes: Note[] };
+
+export type QuranWrite = (name: string, args: Record<string, unknown>) => Promise<unknown>;
+
+// First page containing each juz, Medina Mushaf. https://tanzil.net/docs/quran_metadata
+const juzStarts = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
+export const juzAt = (page: number) => juzStarts.filter((start) => start <= page).length;
+export const quranDay = (date: string, offset: number) =>
+  new Date(Date.parse(date + 'T00:00:00Z') + offset * 86_400_000).toISOString().slice(0, 10);
+
+export function revisionBank(logs: HifdhLog[], today: string) {
+  const recent = quranDay(today, -7);
+  const revisited = new Map<string, HifdhLog>();
+  for (const log of logs) {
+    if (!log.revises) continue;
+    const previous = revisited.get(log.revises);
+    if (!previous || log.day > previous.day) revisited.set(log.revises, log);
+  }
+  const portions = logs.filter((log) => !log.revises).map((log) => {
+    const revision = revisited.get(log.id);
+    return { ...log, lastDay: revision?.day ?? log.day, lastFirmness: revision?.firmness ?? log.firmness };
+  }).sort((a, b) => b.lastDay.localeCompare(a.lastDay));
+  return {
+    recent: portions.filter((log) => log.lastDay >= recent),
+    older: portions.filter((log) => log.lastDay < recent),
+  };
+}
+
+export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
+
+export function useQuran() {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const query = useQuery({
+    queryKey: ['quran', space, user],
+    enabled: !!user,
+    queryFn: async () => {
+      const db = supabase();
+      const settings = await db.from('space_settings').select('module_quran').eq('space_id', space).single();
+      if (settings.error) throw settings.error;
+      if (!settings.data.module_quran) return null;
+      const [progress, logs, circles, memberships] = await Promise.all([
+        db.rpc('my_quran_progress', { p_space: space }),
+        db.from('quran_hifdh_logs').select('id,day,portion,units,unit,firmness,revises')
+          .eq('space_id', space).order('day', { ascending: false }).order('created_at', { ascending: false }),
+        db.from('quran_circles').select('id,name,goal').eq('space_id', space).order('name'),
+        db.from('quran_circle_members').select('circle_id,status,role').eq('space_id', space).eq('user_id', user!),
+      ]);
+      for (const result of [progress, logs, circles, memberships]) if (result.error) throw result.error;
+      const byCircle = new Map(memberships.data?.map((item) => [item.circle_id, item]));
+      return {
+        progress: progress.data as QuranProgress,
+        logs: logs.data as HifdhLog[],
+        circles: (circles.data ?? []).map((item): QuranCircle => ({
+          ...item, status: byCircle.get(item.id)?.status, role: byCircle.get(item.id)?.role,
+        })),
+      };
+    },
+  });
+  return { ...query, user: user ?? '', space };
+}
+
+export function useQuranCircle(id: string | undefined, user: string) {
+  return useQuery({
+    queryKey: ['quran-circle', id, user],
+    enabled: !!id && !!user,
+    queryFn: async (): Promise<CircleDetails> => {
+      const db = supabase();
+      const [members, checks, meetings, notes] = await Promise.all([
+        db.rpc('quran_circle_week', { p_circle: id }),
+        db.from('quran_recitations').select('id,member_id,checker_id,portion,rating,feedback').eq('circle_id', id!).order('created_at', { ascending: false }),
+        db.from('quran_meetings').select('id,title,starts_at,quran_attendance(user_id)').eq('circle_id', id!).order('starts_at', { ascending: false }),
+        db.from('quran_peer_notes').select('id,sender_id,recipient_id,kind,body').eq('circle_id', id!).order('created_at', { ascending: false }),
+      ]);
+      for (const result of [members, checks, meetings, notes]) if (result.error) throw result.error;
+      return { members: members.data ?? [], checks: checks.data ?? [], meetings: meetings.data ?? [], notes: notes.data ?? [] };
+    },
+  });
+}
+
+export const writeQuran: QuranWrite = async (name, args) => {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw error;
+  return data;
+};
