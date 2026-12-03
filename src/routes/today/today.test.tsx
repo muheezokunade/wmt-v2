@@ -165,3 +165,19 @@ describe('Today (D-02)', () => {
     expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').size).toBe(0);
   });
 });
+
+describe('A family member needs you (D-13)', () => {
+  it('puts a quiet family member on the one card, with the way to the family', async () => {
+    const view = open(day({ has_goals: true }));
+    view.queryClient.setQueryData(['family-space', TEST_SPACE.id, TEST_USER.id], {
+      id: 'f1', name: 'Ihsan', target: 80, week_pct: 70,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Amina', me: true, buddy: false, pct: 33, quiet_days: null },
+        { user_id: 'u3', first_name: 'Zainab', me: false, buddy: false, pct: 0, quiet_days: 3 },
+      ],
+    });
+    expect(await screen.findByText('Zainab has been quiet for 3 days. A nudge can help.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open family' }).getAttribute('href')).toBe('/community/family');
+  });
+});
+
