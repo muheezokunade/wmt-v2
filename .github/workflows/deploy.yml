@@ -105,6 +105,8 @@ jobs:
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
           VITE_SENTRY_ENVIRONMENT: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           VITE_RELEASE: ${{ github.event.pull_request.head.sha || github.sha }}
+          # D-08: web push. The public half of the VAPID key pair (a variable, not a secret).
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist
         if: env.HAS_CF == 'true'
