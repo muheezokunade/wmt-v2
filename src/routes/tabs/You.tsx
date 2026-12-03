@@ -4,25 +4,17 @@ import { Hero, Row, TabHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { initials, useMyFamily } from '../../lib/families';
+import { BELTS, beltFor } from '../../lib/belts';
+import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from '../you/You.module.css';
-
-/** Belts by total XP (07 C10, DEC-13). */
-const BELTS = [
-  { name: 'White', xp: 0, color: 'var(--belt-white)' },
-  { name: 'Yellow', xp: 1000, color: 'var(--belt-yellow)' },
-  { name: 'Green', xp: 4000, color: 'var(--belt-green)' },
-  { name: 'Blue', xp: 9000, color: 'var(--belt-blue)' },
-  { name: 'Brown', xp: 18000, color: 'var(--belt-brown)' },
-  { name: 'Black', xp: 36000, color: 'var(--belt-black)' },
-];
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
 /**
  * You (07 C18; canvas You): profile with streak, belt and XP; this week; belt journey; rows;
- * sign out. Streak, XP and the week come from the day engine (D-03) and rewards (G-03); until
- * then every member honestly starts at 0 days, White belt and 0 XP. Medals come with G-06.
+ * sign out. Streak, XP and this week come from the day engine (D-03) through my_day (D-02).
+ * Medals come with G-06.
  */
 export function Component() {
   const auth = useAuth();
@@ -32,11 +24,10 @@ export function Component() {
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const isAdmin = space.role === 'owner' || space.role === 'admin';
 
-  const xp = 0;
-  const streak = 0;
-  const beltIndex = BELTS.reduce((i, b, n) => (xp >= b.xp ? n : i), 0);
-  const belt = BELTS[beltIndex] ?? BELTS[0]!;
-  const next = BELTS[beltIndex + 1];
+  const day = useMyDay(space.id, auth.user?.id ?? null);
+  const xp = day.data?.stats.xp ?? 0;
+  const streak = day.data?.stats.streak ?? 0;
+  const { belt, index: beltIndex, next } = beltFor(xp);
   const name = profile.data?.first_name?.trim() || 'Your name';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
 
@@ -70,7 +61,7 @@ export function Component() {
         </div>
 
         <div className={s.heroBleed}>
-          <Hero label="THIS WEEK" value="0" unit=" of 7 days" line="on track" />
+          <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line="on track" />
         </div>
 
         <section className={s.belt} aria-label="Belt journey">

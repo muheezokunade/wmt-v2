@@ -1,0 +1,136 @@
+import { act, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as ticks from '../../lib/ticks';
+import { clockIn, hoursIn, myDayKey, score, taskWhen, type MyDay } from '../../lib/today';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/ticks', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/ticks')>();
+  // Offline: ticks stay in the queue, as on a phone with no signal.
+  return { ...real, flushTicks: vi.fn().mockResolvedValue({ sent: 0, refused: [], offline: true }) };
+});
+
+beforeEach(() => window.localStorage.clear());
+afterEach(() => vi.clearAllMocks());
+
+// The day locks at 23:00 in Lagos (22:00 UTC); `now` is the server's clock at the read.
+function day(overrides: Partial<MyDay> = {}, now = '2027-03-10T12:00:00Z'): MyDay {
+  return {
+    day: '2027-03-10',
+    now,
+    lock_at: '2027-03-10T22:00:00Z',
+    time_zone: 'Africa/Lagos',
+    standard_pct: 80,
+    tasks: [
+      { id: 't1', title: 'Pray Fajr on time', anchor: 'at_time', at_time: '05:20', must: true, goal_id: 'g1', pillar: 'faith', done: true },
+      { id: 't2', title: "Read 2 pages of Qur'an", anchor: 'after_fajr', at_time: null, must: false, goal_id: 'g1', pillar: 'faith', done: false },
+      { id: 't3', title: 'Walk 6,000 steps', anchor: 'evening', at_time: null, must: false, goal_id: 'g2', pillar: 'health', done: false },
+    ],
+    result: null,
+    yesterday: null,
+    stats: { coins: 46, xp: 2860, streak: 12, best_streak: 20 },
+    week: { on_track: 3, closed: 3 },
+    family: {
+      id: 'f1',
+      name: 'Ihsan',
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Amina', me: true, buddy: false, pct: 33 },
+        { user_id: 'u2', first_name: 'Halimah', me: false, buddy: true, pct: 100 },
+        { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: null },
+      ],
+    },
+    has_goals: true,
+    plan_month: null,
+    ...overrides,
+  };
+}
+
+function open(data: MyDay) {
+  const view = renderApp('/today');
+  view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), data);
+  return view;
+}
+
+describe('Today helpers', () => {
+  it('scores like the day engine', () => {
+    expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0 });
+    expect(score(1, 3, 80)).toEqual({ pct: 33, perfect: false, met: false, need: 2 });
+    expect(score(3, 3, 80).perfect).toBe(true);
+    expect(score(0, 0, 80)).toEqual({ pct: 0, perfect: false, met: false, need: 0 });
+  });
+
+  it('tells the time in the member’s own zone', () => {
+    expect(clockIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'))).toBe('11pm');
+    expect(clockIn('UTC', new Date('2027-03-11T00:00:00Z'))).toBe('midnight');
+    expect(hoursIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'), '2027-03-10')).toBe(23);
+    expect(hoursIn('UTC', new Date('2027-03-11T00:30:00Z'), '2027-03-10')).toBe(24.5);
+    expect(taskWhen({ anchor: 'at_time', at_time: '05:20' })).toBe('5:20');
+    expect(taskWhen({ anchor: 'after_fajr', at_time: null })).toBe('Fajr');
+  });
+});
+
+describe('Today (D-02)', () => {
+  it('shows the day: ring, stats, actions and family', async () => {
+    open(day());
+    expect(await screen.findByText('33')).toBeTruthy();
+    expect(screen.getByText('of today · 2 more for 80%')).toBeTruthy();
+    expect(screen.getByText('12')).toBeTruthy();
+    expect(screen.getByText('2,860')).toBeTruthy();
+    expect(screen.getByText('Yellow')).toBeTruthy();
+    expect(screen.getByText(/1 of 3 done · locks 11pm/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('MUST')).toBeTruthy();
+    expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+  });
+
+  it('a tick moves the ring at once and survives a refresh, even offline', async () => {
+    const user = userEvent.setup();
+    const first = open(day());
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
+    expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(ticks.flushTicks).toHaveBeenCalled();
+    first.unmount();
+
+    // A refresh: the server hasn't got the tick yet, but the queue still has it.
+    open(day());
+    expect(await screen.findByText('66')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('counts down the last hour on the one card', async () => {
+    const user = userEvent.setup();
+    open(day({}, '2027-03-10T21:30:00Z'));
+    expect(await screen.findByText('Your actions lock in 30 minutes. 2 more for 80%.')).toBeTruthy();
+    expect(screen.getByText(/locks in 30 min/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Later' }));
+    expect(screen.queryByText(/Your actions lock in/)).toBeNull();
+  });
+
+  it('after the lock, nothing can be ticked', async () => {
+    open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
+    expect(await screen.findByText('The day counted. +10 XP · +1 coin')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Walk 6,000 steps/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/locked at 11pm/)).toBeTruthy();
+  });
+
+  it('asks for a plan in the month-end window, and a first goal when there is none', async () => {
+    const view = open(day({ plan_month: '2027-04-01' }));
+    expect(await screen.findByText('Plan April: keep, change or drop your goals by noon on the 1st.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Plan April' }).getAttribute('href')).toBe('/goals/plan');
+    view.unmount();
+
+    open(day({ has_goals: false, tasks: [] }));
+    expect(await screen.findByText('Set your first goal for March. Its actions start tomorrow.')).toBeTruthy();
+    expect(screen.getByText('Add a goal and its daily actions show here.')).toBeTruthy();
+  });
+
+  it('keeps unsent ticks for the right member and day only', () => {
+    act(() => {
+      ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });
+      ticks.queueTick({ userId: TEST_USER.id, taskId: 't2', day: '2027-03-09', done: true });
+    });
+    expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').size).toBe(0);
+  });
+});
