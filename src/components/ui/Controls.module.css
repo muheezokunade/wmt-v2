@@ -67,3 +67,21 @@
 .ringTrack { stroke: var(--line); }
 .ringFill { stroke: currentColor; stroke-linecap: round; }
 .ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
+
+/* FieldHelp: a label, a "What's this?" on the right, and the explanation under both */
+.help { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.help > :first-child { flex: 1; }
+.helpButton {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.helpButton::before { content: ''; position: absolute; inset: -12px -8px; }
+.helpText { flex-basis: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 4px; background: var(--chip); font-size: 14px; line-height: 21px; color: var(--ink-soft); }
+.helpText[hidden] { display: none; }

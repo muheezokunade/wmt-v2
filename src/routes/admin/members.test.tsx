@@ -1,0 +1,91 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as adminMembers from '../../lib/adminMembers';
+import * as families from '../../lib/families';
+import { TEST_SPACE, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/adminMembers', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/adminMembers')>();
+  return { ...real, useAdminMembers: vi.fn(), moveFamilyMember: vi.fn(), setPardonReviewer: vi.fn() };
+});
+vi.mock('../../lib/families', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/families')>();
+  return { ...real, useFamiliesAdmin: vi.fn(), setBuddyPair: vi.fn() };
+});
+
+const base: adminMembers.AdminMember = {
+  user_id: 'u', first_name: 'Name', gender: 'sister', email: 'n@example.test', role: 'member', membership_status: 'active',
+  joined_at: '2026-05-04T09:00:00Z', time_zone: 'Africa/Lagos', family_id: 'f1', family_name: 'Ihsan', buddy_id: null, buddy_name: null,
+  avg7: 88, missed7: 0, blocked: false, quiet_days: 0, xp: 2140, coins: 38, streak: 6, leave_left: 1,
+  subscription_status: 'active', trial_ends_at: null, current_period_end: '2027-01-14T09:00:00Z', grace_ends_at: null,
+  pardon_reviewer: false, status: 'on_track',
+};
+const MEMBERS: adminMembers.AdminMember[] = [
+  { ...base, user_id: 'h', first_name: 'Halimah', avg7: 48, missed7: 3, status: 'at_risk' },
+  { ...base, user_id: 'z', first_name: 'Zainab', quiet_days: 4, status: 'quiet' },
+  { ...base, user_id: 'a', first_name: 'Aisha', family_id: 'f2', family_name: 'Falah', subscription_status: 'trialing', trial_ends_at: '2099-01-01T00:00:00Z' },
+  { ...base, user_id: 'x', first_name: 'Xavier', gender: 'brother', membership_status: 'left', status: 'inactive', family_id: null, family_name: null },
+];
+const FAMILIES = {
+  families: [
+    { id: 'f1', name: 'Ihsan', members: [{ userId: 'h', firstName: 'Halimah', gender: 'sister' as const }, { userId: 'z', firstName: 'Zainab', gender: 'sister' as const }], pairs: [] },
+    { id: 'f2', name: 'Falah', members: [{ userId: 'a', firstName: 'Aisha', gender: 'sister' as const }], pairs: [] },
+  ],
+  unassigned: [],
+};
+
+beforeEach(() => {
+  vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: MEMBERS, isPending: false, isError: false } as never);
+  vi.mocked(families.useFamiliesAdmin).mockReturnValue({ data: FAMILIES } as never);
+  vi.mocked(adminMembers.moveFamilyMember).mockResolvedValue();
+  vi.mocked(adminMembers.setPardonReviewer).mockResolvedValue();
+  vi.mocked(families.setBuddyPair).mockResolvedValue('pair');
+});
+afterEach(() => vi.clearAllMocks());
+
+const asAdmin = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
+
+describe('Admin members (A-02)', () => {
+  it('is for owners and admins', async () => {
+    renderApp('/admin/members');
+    expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
+  });
+
+  it('lists active members with counts, filters and search', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    expect(await screen.findByText('3 active · 1 on trial · 1 inactive')).toBeTruthy();
+    expect(screen.getByText('AT RISK')).toBeTruthy();
+    expect(screen.getByText('QUIET 4 DAYS')).toBeTruthy();
+    expect(screen.queryByText('Xavier')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'At risk 1' }));
+    expect(screen.queryByText('Zainab')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'All 3' }));
+    await user.type(screen.getByLabelText('Search members'), 'falah');
+    expect(screen.getByText('Aisha')).toBeTruthy();
+    expect(screen.queryByText('Halimah')).toBeNull();
+  });
+
+  it('moves a member with a reason, pairs a same-gender buddy and sets the pardon panel', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    const detail = screen.getByRole('region', { name: 'Halimah' });
+    expect(within(detail).getByText('3 missed days in 7')).toBeTruthy();
+
+    await user.selectOptions(within(detail).getByLabelText('Move family'), 'f2');
+    const move = within(detail).getByRole('button', { name: 'Move' });
+    expect(move.hasAttribute('disabled')).toBe(true); // no reason yet
+    await user.type(within(detail).getByLabelText('Reason for the move'), 'Closer time zone');
+    await user.click(move);
+    await waitFor(() => expect(adminMembers.moveFamilyMember).toHaveBeenCalledWith('h', 'f2', 'Closer time zone'));
+
+    await user.selectOptions(within(detail).getByLabelText('Change buddy'), 'z');
+    await user.click(within(detail).getByRole('button', { name: 'Pair' }));
+    await waitFor(() => expect(families.setBuddyPair).toHaveBeenCalledWith('f1', 'h', 'z'));
+
+    await user.click(within(detail).getByRole('switch', { name: /pardon panel/ }));
+    await waitFor(() => expect(adminMembers.setPardonReviewer).toHaveBeenCalledWith(TEST_SPACE.id, 'h', true));
+  });
+});
