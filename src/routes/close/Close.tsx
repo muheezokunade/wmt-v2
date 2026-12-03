@@ -1,0 +1,210 @@
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, ButtonLink, SubHeader, Toggle } from '../../components/ui';
+import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { uploadFile } from '../../lib/files';
+import { MOODS, flushEntries, loadDraft, promptFor, queueEntry, saveDraft, useTomorrowActions, type Mood } from '../../lib/journal';
+import { clockIn, score, taskWhen, useMyDay } from '../../lib/today';
+import s from './Close.module.css';
+
+/**
+ * Close your day (D-04; 07 C4; canvas "Today › Close your day"): about a minute at the end of the
+ * day. How was today, one thing you're grateful for, your reflection (typed or a 60-second voice
+ * note) with a rotating muhasabah prompt, tomorrow's first actions, and an optional share with
+ * your Buddy Family. Private by default, never seen by admins. Works offline: it saves here and
+ * syncs when the connection is back.
+ */
+export function Component() {
+  const space = useSpace();
+  const auth = useAuth();
+  const queryClient = useQueryClient();
+  const userId = auth.user?.id ?? null;
+  const day = useMyDay(space.id, userId);
+  const d = day.data;
+  const tomorrow = useTomorrowActions(space.id, Boolean(d));
+
+  const [mood, setMood] = useState<Mood | null>(null);
+  const [gratitude, setGratitude] = useState('');
+  const [reflection, setReflection] = useState('');
+  const [share, setShare] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [mode, setMode] = useState<'write' | 'record'>('write');
+  const [voiceId, setVoiceId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [closed, setClosed] = useState<{ streak: number | null; offline: boolean } | null>(null);
+
+  // Pick up a draft for this day (a refresh or a lost connection keeps what was typed).
+  useEffect(() => {
+    if (!d) return;
+    const draft = loadDraft(d.day);
+    if (draft) {
+      setMood((draft.mood as Mood | null) ?? null);
+      setGratitude(draft.gratitude ?? '');
+      setReflection(draft.reflection ?? '');
+      setShare(Boolean(draft.share_with_family));
+    }
+  }, [d]);
+  useEffect(() => {
+    if (d) saveDraft({ day: d.day, mood, gratitude, reflection, share_with_family: share });
+  }, [d, mood, gratitude, reflection, share]);
+
+  if (!d) {
+    return (
+      <>
+        <SubHeader title="Close your day" backTo="/today" />
+        <p className={s.body}>{day.isError ? "We couldn't load your day. Check your connection." : 'Loading…'}</p>
+      </>
+    );
+  }
+
+  const done = d.tasks.filter((t) => t.done).length;
+  const sc = score(done, d.tasks.length, d.standard_pct);
+  const prompt = promptFor(d.day, offset);
+  const now = new Date();
+  const lock = clockIn(d.time_zone, new Date(d.lock_at));
+  const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`));
+  const timeLine = clockIn(d.time_zone, now).toUpperCase();
+
+  async function onVoice(recording: Recording) {
+    setError(null);
+    try {
+      const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: recording.blob, seconds: recording.seconds });
+      setVoiceId(file.id);
+    } catch (err) {
+      setError("We couldn't upload your voice note. Write it instead, or try again with a connection.");
+      throw err;
+    }
+  }
+
+  async function close() {
+    if (!d) return;
+    setError(null);
+    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voiceId, prompt, share_with_family: share });
+    const result = await flushEntries();
+    await queryClient.invalidateQueries({ queryKey: ['journal-closed'] });
+    if (result.refused) {
+      setError("This day can't be closed any more.");
+      return;
+    }
+    setClosed({ streak: result.streak, offline: result.offline });
+  }
+
+  if (closed) {
+    return (
+      <>
+        <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
+        <div className={`${s.body} ${s.done}`}>
+          <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
+          <p className={s.doneLine} role="status">
+            {closed.offline
+              ? "Saved on this phone. It'll sync when you're back online."
+              : closed.streak
+                ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`
+                : 'Your day is closed.'}
+          </p>
+          <ButtonLink to="/today" block>
+            Back to Today
+          </ButtonLink>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
+      <div className={s.body}>
+        <section className={s.hero} aria-label="Today so far">
+          <div className={s.heroLabel}>TODAY · {timeLine}</div>
+          <div className={s.heroPct}>
+            {sc.pct}
+            <span className={s.heroUnit}>%</span>
+          </div>
+          <div className={s.heroLine}>
+            {done} of {d.tasks.length} done · locks at {lock}
+          </div>
+        </section>
+
+        <h2 className={s.h2} id="mood-h">
+          How was today?
+        </h2>
+        <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
+          {MOODS.map((m) => (
+            <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
+          One thing you are grateful for
+        </label>
+        <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
+
+        <h2 className={s.h2}>Your reflection</h2>
+        <div className={s.promptRow}>
+          <p className={s.prompt}>{prompt}</p>
+          <button type="button" className={s.textBtn} onClick={() => setOffset((o) => o + 1)}>
+            Another prompt
+          </button>
+        </div>
+        <div className={s.modes}>
+          <Button variant={mode === 'record' ? 'primary' : 'secondary'} onClick={() => setMode('record')}>
+            Record 60 seconds
+          </Button>
+          <Button variant={mode === 'write' ? 'primary' : 'secondary'} onClick={() => setMode('write')}>
+            Write it
+          </Button>
+        </div>
+        {mode === 'write' ? (
+          <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
+        ) : voiceId ? (
+          <p className={s.muted} role="status">
+            Voice reflection saved. It goes with your entry.
+          </p>
+        ) : (
+          <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} />
+        )}
+
+        <h2 className={s.h2}>Tomorrow starts with</h2>
+        <div className={s.tomorrow}>
+          {(tomorrow.data ?? []).slice(0, 3).map((t) => (
+            <div key={t.title} className={s.tRow}>
+              <span className={s.tWhen}>{taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null })}</span>
+              <span>
+                {t.title}
+                {t.must && <span className={s.must}>MUST</span>}
+              </span>
+            </div>
+          ))}
+          {tomorrow.data && tomorrow.data.length === 0 && <p className={s.muted}>Nothing set for tomorrow yet.</p>}
+        </div>
+
+        <div style={{ marginTop: 20 }}>
+          <Toggle
+            title={d.family ? `Share my reflection with ${d.family.name} family` : 'Share my reflection with my family'}
+            subline="Only your family sees it"
+            checked={share}
+            onChange={setShare}
+          />
+        </div>
+
+        {error && mode === 'write' && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={s.actions}>
+          <Button block onClick={() => void close().catch(() => setError('Something went wrong. Your entry is saved on this phone.'))}>
+            Close my day
+          </Button>
+        </div>
+        <p className={s.muted} style={{ marginTop: 12 }}>
+          Private by default. Admins never see it.
+        </p>
+      </div>
+    </>
+  );
+}

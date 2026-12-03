@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ticks from '../../lib/ticks';
 import { missItemsKey, type MissItem } from '../../lib/missed';
-import { clockIn, hoursIn, myDayKey, score, taskWhen, type MyDay } from '../../lib/today';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, type MyDay } from '../../lib/today';
+import { profileKey } from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/ticks', async (importOriginal) => {
@@ -83,6 +84,13 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
+    expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Voice note', '/today/close'],
+      ['Muhasabah', '/today/close'],
+      ['Family', '/community/family'],
+      ["Qur'an", '/grow/quran'],
+    ]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
@@ -142,6 +150,21 @@ describe('Today (D-02)', () => {
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
   });
 
+  it('puts the prayers on the arc once a city is set (G-17)', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', '2027-03-10'], {
+      day: '2027-03-10', fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: false,
+    });
+    expect(await screen.findByText('05:31')).toBeTruthy(); // Fajr
+    expect(screen.getByText('Maghrib')).toBeTruthy();
+    expect(screen.getByText('Isha')).toBeTruthy();
+    expect(screen.getByText('19:51')).toBeTruthy();
+  });
+
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {
       ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });
@@ -150,3 +173,43 @@ describe('Today (D-02)', () => {
     expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').size).toBe(0);
   });
 });
+
+describe('Built-in salah (D-14, Dec-38)', () => {
+  const prayer = (id: string, title: string, builtin: 'fajr' | 'asr', anchor: 'after_fajr' | 'after_asr') =>
+    ({ id, title, anchor, at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: false, builtin });
+  const salahDay = () => day({ tasks: [...day().tasks, prayer('p1', 'Fajr', 'fajr', 'after_fajr'), prayer('p4', 'Asr', 'asr', 'after_asr')] });
+  const prayers = { fajr: 5.5, dhuhr: 13.1, asr: 16.4, maghrib: 18.9, isha: 20.1 };
+
+  it('puts each prayer at its own time, just before what comes after it', () => {
+    expect(taskHour({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe(16.4);
+    expect(taskHour({ anchor: 'after_asr', at_time: null }, prayers)).toBeCloseTo(16.65);
+    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe('4:24');
+    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' })).toBe('Salah');
+  });
+
+  it('shows the five with a "What\'s this?", and nothing for sisters to a brother', async () => {
+    const user = userEvent.setup();
+    const view = open(salahDay());
+    view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos' });
+    expect(await screen.findByRole('button', { name: /Asr/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: "What's this?" }));
+    expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
+    expect(screen.queryByText(/Not praying these days/)).toBeNull();
+    expect(screen.queryByRole('switch', { name: /Excused days/ })).toBeNull();
+  });
+
+  it('for a sister: a gentle line once, and Excused days relabels the five on this phone only', async () => {
+    const user = userEvent.setup();
+    const view = open(salahDay());
+    view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
+    const lines = await screen.findAllByText(/Not praying these days\? Remember Allah at this time and tick it\./);
+    expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
+    await user.click(screen.getByRole('button', { name: 'Got it' }));
+    expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
+    await user.click(screen.getByRole('switch', { name: /Excused days/ }));
+    expect(screen.getByRole('button', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Walk 6,000 steps/ })).toBeTruthy(); // other actions unchanged
+    expect(window.localStorage.getItem('wmt.excused-days')).toBe('1');
+  });
+});
+

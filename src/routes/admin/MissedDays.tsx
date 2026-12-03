@@ -8,6 +8,8 @@ import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import s from './Admin.module.css';
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 /**
  * /admin/missed-days (A-01; 07 C5, C21; canvas "Admin console · Missed days"): every item a missed
  * day opened, with its deadline in the member's own time. Play the voice note or open the proof,
@@ -118,7 +120,7 @@ export function Component() {
             <div className={s.tileLabel}>TO CONFIRM</div>
             <div className={s.tileNum}>{toConfirm.length}</div>
             <div className={s.tileLine}>
-              {count('reflection_note')} voice notes · {count('buddy_note')} buddy notes · {count('donation')} donations
+              {plural(count('reflection_note'), 'voice note')} · {plural(count('buddy_note'), 'buddy note')} · {plural(count('donation'), 'donation')}
             </div>
           </div>
           <div className={s.tile}>

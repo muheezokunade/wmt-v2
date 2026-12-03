@@ -72,8 +72,6 @@ const one = (title: string, pillar: GoalDraft['pillar'], target_value: number, t
   pillar, title, why: '', target_value, target_unit, actions: [action],
 });
 export const STARTER_PLAN: StarterAction[] = [
-  { key: 'salah', label: 'Pray all five on time', pillar: 'faith', when: 'Through the day', focus: ['salah'],
-    goal: one('Pray all five on time', 'faith', 150, 'prayers on time', { title: 'Pray all five on time', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: true }) },
   { key: 'quran', label: "Read 2 pages of Qur'an", pillar: 'faith', when: 'After Fajr', focus: ['quran', 'salah'],
     goal: one("Read Qur'an every day", 'faith', 60, 'pages', { title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false }) },
   { key: 'walk', label: 'Walk for 20 minutes', pillar: 'health', when: 'After Asr', focus: ['fitness'],
@@ -84,9 +82,9 @@ export const STARTER_PLAN: StarterAction[] = [
     goal: one('Do focused work', 'work', 20, 'focused sessions', { title: 'One focused work session', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null, must: false }) },
 ];
 
-/** Starter actions picked from what the member wants (always at least salah), 3 to 5. */
+/** Starter actions picked from what the member wants, 3 to 5. The five prayers are built in (D-14). */
 export function suggestPlan(focus: string[]): string[] {
-  const picked = STARTER_PLAN.filter((a) => a.key === 'salah' || a.focus.some((f) => focus.includes(f))).map((a) => a.key);
+  const picked = STARTER_PLAN.filter((a) => a.focus.some((f) => focus.includes(f))).map((a) => a.key);
   for (const a of STARTER_PLAN) if (picked.length < 3 && !picked.includes(a.key)) picked.push(a.key);
   return picked.slice(0, 5);
 }

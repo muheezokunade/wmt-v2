@@ -1,9 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type { Anchor, Pillar } from './goals';
+import type { PrayerKey } from './prayer';
 
 /** One action on the open day, from my_day (D-02). */
-export type DayTask = { id: string; title: string; anchor: Anchor; at_time: string | null; must: boolean; goal_id: string; pillar: Pillar; done: boolean };
+export type DayTask = {
+  id: string;
+  title: string;
+  anchor: Anchor;
+  at_time: string | null;
+  must: boolean;
+  goal_id: string | null;
+  pillar: Pillar;
+  done: boolean;
+  /** D-14: one of the five built-in prayers (no goal). */
+  builtin?: PrayerKey | null;
+};
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
 
@@ -66,16 +78,42 @@ const ANCHOR_SHORT: Record<Anchor, string> = {
   at_time: '',
 };
 
-export function taskHour(task: Pick<DayTask, 'anchor' | 'at_time'>): number {
+/** Real prayer times in hours (G-17), when the member has set a city. */
+export type PrayerHours = { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number };
+
+type Timed = Pick<DayTask, 'anchor' | 'at_time'> & { builtin?: PrayerKey | null };
+
+export function taskHour(task: Timed, prayers?: PrayerHours | null): number {
+  // D-14: a built-in prayer sits at the prayer time itself, just before what comes after it.
+  if (task.builtin) return prayers ? prayers[task.builtin] : ANCHOR_HOUR[task.anchor] - 0.2;
   if (task.anchor === 'at_time' && task.at_time) {
     const [h, m] = task.at_time.split(':').map(Number);
     return (h ?? 0) + (m ?? 0) / 60;
   }
+  if (prayers) {
+    // A little after each prayer.
+    const after: Partial<Record<DayTask['anchor'], number>> = {
+      after_fajr: prayers.fajr + 0.33,
+      after_zuhr: prayers.dhuhr + 0.25,
+      after_asr: prayers.asr + 0.25,
+      after_maghrib: prayers.maghrib + 0.25,
+      after_isha: prayers.isha + 0.25,
+    };
+    const hour = after[task.anchor];
+    if (hour !== undefined) return hour;
+  }
   return ANCHOR_HOUR[task.anchor];
 }
 
-/** "5:20", "Fajr", "Day" for the time column. */
-export function taskWhen(task: Pick<DayTask, 'anchor' | 'at_time'>): string {
+/** "5:20", "Fajr", "Day" for the time column; a built-in prayer shows its time, or "Salah". */
+export function taskWhen(task: Timed, prayers?: PrayerHours | null): string {
+  if (task.builtin) {
+    if (!prayers) return 'Salah';
+    const hours = prayers[task.builtin];
+    const h = Math.floor(hours);
+    const m = Math.round((hours - h) * 60);
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+  }
   if (task.anchor === 'at_time' && task.at_time) {
     const [h, m] = task.at_time.split(':').map(Number);
     const hh = (h ?? 0) % 12 || 12;
