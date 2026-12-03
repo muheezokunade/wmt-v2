@@ -12,6 +12,7 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'grow', path: '/grow', heading: 'Grow' },
   { name: 'you', path: '/you', heading: 'You' },
   { name: 'you-settings', path: '/you/settings', heading: 'Settings' },
+  { name: 'today-close', path: '/today/close', heading: 'Close your day' },
 ];
 
 test.describe('signed in', () => {

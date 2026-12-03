@@ -13,6 +13,8 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      // D-04: Close your day.
+      { path: '/today/close', lazy: () => import('../routes/close/Close') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
