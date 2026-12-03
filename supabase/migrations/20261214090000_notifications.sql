@@ -24,7 +24,7 @@ create table public.notifications (
   dedupe_key    text not null,
   urgent        boolean not null default false,
   send_after    timestamptz not null default now(),
-  push_status   text not null default 'queued' check (push_status in ('queued', 'sending', 'sent', 'no_device', 'capped', 'failed', 'off')),
+  push_status   text not null default 'queued' check (push_status in ('queued', 'sending', 'sent', 'no_device', 'capped', 'expired', 'failed', 'off')),
   email_status  text not null default 'off' check (email_status in ('queued', 'sent', 'failed', 'off')),
   sent_at       timestamptz,
   error         text,
@@ -214,6 +214,12 @@ begin
       into v_devices from public.push_subscriptions p where p.user_id = n.user_id;
     if jsonb_array_length(v_devices) = 0 then
       update public.notifications set push_status = 'no_device' where public.notifications.id = n.id;
+      continue;
+    end if;
+    -- Too late to be useful (the sender was off or behind): a lock warning or morning plan from
+    -- hours ago is noise, so it expires instead of going out in a burst when sending starts.
+    if n.send_after < v_now - interval '3 hours' then
+      update public.notifications set push_status = 'expired' where public.notifications.id = n.id;
       continue;
     end if;
     update public.notifications set push_status = 'sending' where public.notifications.id = n.id;

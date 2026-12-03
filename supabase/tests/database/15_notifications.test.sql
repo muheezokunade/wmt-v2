@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('d8000000-0000-4000-8000-0000000000e1', 'd8-u1@example.test'),
@@ -93,6 +93,13 @@ select private.queue_notification('d8000000-0000-4000-8000-0000000000a1', 'd8000
 select is((select array_agg(c.title order by c.title) from public.claim_notifications(100) c where c.user_id = 'd8000000-0000-4000-8000-0000000000e1'),
   array['Due'], 'after 4 pushes today only urgent ones go');
 select is((select push_status from public.notifications where dedupe_key = 'test:fifth'), 'capped', 'the fifth is capped');
+
+-- Stale ones expire instead of going out late (the sender was off or behind) -------------------------
+select private.queue_notification('d8000000-0000-4000-8000-0000000000a1', 'd8000000-0000-4000-8000-0000000000e1', 'last_call', 'Late', 'Old warning', '/today', 'test:stale', true);
+update public.notifications set send_after = now() - interval '5 hours' where dedupe_key = 'test:stale';
+select is((select count(*)::int from public.claim_notifications(100) c where c.title = 'Late'), 0,
+  'a notification 5 hours past its time is not sent');
+select is((select push_status from public.notifications where dedupe_key = 'test:stale'), 'expired', 'it is marked expired');
 
 -- Who sees and runs what ----------------------------------------------------------------------------------
 select pg_temp.act_as('d8000000-0000-4000-8000-0000000000e2');
