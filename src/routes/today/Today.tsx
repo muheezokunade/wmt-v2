@@ -12,6 +12,7 @@ import { missCard, useMyMissItems } from '../../lib/missed';
 import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
+import { PRAYERS, toHours, usePrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
@@ -68,6 +69,13 @@ export function Component() {
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
   const profile = useProfile(userId);
+  // G-17: the member's prayer times for the day, when they've set a city.
+  const place = profile.data?.prayer_city && profile.data.prayer_country
+    ? { city: profile.data.prayer_city, country: profile.data.prayer_country, method: profile.data.prayer_method ?? 3 }
+    : null;
+  const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
+  const pt = prayerTimes.data;
+  const prayers = pt ? { fajr: toHours(pt.fajr), dhuhr: toHours(pt.dhuhr), asr: toHours(pt.asr), maghrib: toHours(pt.maghrib), isha: toHours(pt.isha) } : null;
   const data = query.data;
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
@@ -131,10 +139,10 @@ export function Component() {
   const tasks = (data?.tasks ?? [])
     .map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }))
     .sort((a, b) => {
-      // Comeback mode's focus actions first (D-06), then by time.
+      // Comeback mode's focus actions first (D-06), then by time (prayer times when set, G-17).
       const fa = data?.focus?.includes(a.id) ? 0 : 1;
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
-      return fa - fb || taskHour(a) - taskHour(b) || a.title.localeCompare(b.title);
+      return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
     });
 
   if (!data) {
@@ -271,10 +279,11 @@ export function Component() {
       <div className={s.body}>
         <section className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
           <DayArc
-            startHour={5}
+            startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
+            prayers={pt ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
             nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
-            tasks={tasks.map((t) => ({ hour: taskHour(t), done: t.done }))}
+            tasks={tasks.map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
             pct={sc.pct}
             subline={subline}
             lockLabel={lockLabel}

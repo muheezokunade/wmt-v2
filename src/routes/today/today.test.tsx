@@ -142,6 +142,21 @@ describe('Today (D-02)', () => {
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
   });
 
+  it('puts the prayers on the arc once a city is set (G-17)', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', '2027-03-10'], {
+      day: '2027-03-10', fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: false,
+    });
+    expect(await screen.findByText('05:31')).toBeTruthy(); // Fajr
+    expect(screen.getByText('Maghrib')).toBeTruthy();
+    expect(screen.getByText('Isha')).toBeTruthy();
+    expect(screen.getByText('19:51')).toBeTruthy();
+  });
+
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {
       ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });

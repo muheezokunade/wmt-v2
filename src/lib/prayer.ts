@@ -1,0 +1,86 @@
+import { useQuery } from '@tanstack/react-query';
+
+/**
+ * Prayer times for Today's arc (G-17; 07 C3), from the free Aladhan API, by the member's city and
+ * calculation method. Cached in the browser per day; if the API is down, the last times for the
+ * same city and method are used (they shift by only a minute or two a day).
+ */
+export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+export type PrayerTimes = { day: string; stale: boolean } & Record<PrayerKey, string>;
+export type PrayerPlace = { city: string; country: string; method: number };
+
+export const METHODS: Array<{ id: number; name: string }> = [
+  { id: 3, name: 'Muslim World League' },
+  { id: 5, name: 'Egyptian General Authority of Survey' },
+  { id: 4, name: 'Umm Al-Qura University, Makkah' },
+  { id: 2, name: 'Islamic Society of North America (ISNA)' },
+  { id: 1, name: 'University of Islamic Sciences, Karachi' },
+  { id: 15, name: 'Moonsighting Committee Worldwide' },
+  { id: 8, name: 'Gulf Region' },
+  { id: 13, name: 'Diyanet, Turkey' },
+];
+
+export const PRAYERS: Array<{ key: PrayerKey; label: string }> = [
+  { key: 'fajr', label: 'Fajr' },
+  { key: 'dhuhr', label: 'Dhuhr' },
+  { key: 'asr', label: 'Asr' },
+  { key: 'maghrib', label: 'Maghrib' },
+  { key: 'isha', label: 'Isha' },
+];
+
+const CACHE = 'wmt.prayer-times.v1';
+type Cache = Record<string, Omit<PrayerTimes, 'stale'>>;
+const placeKey = (p: PrayerPlace) => `${p.city.trim().toLowerCase()}|${p.country.trim().toLowerCase()}|${p.method}`;
+
+function readCache(): Cache {
+  try {
+    return JSON.parse(window.localStorage.getItem(CACHE) ?? '{}') as Cache;
+  } catch {
+    return {};
+  }
+}
+function writeCache(cache: Cache): void {
+  try {
+    window.localStorage.setItem(CACHE, JSON.stringify(cache));
+  } catch {
+    // Storage blocked: times are fetched each time.
+  }
+}
+
+const hhmm = (s: string) => s.slice(0, 5); // Aladhan sometimes adds " (WAT)"
+
+export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher: typeof fetch = fetch): Promise<PrayerTimes> {
+  const [y, m, d] = day.split('-');
+  const url = `https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(place.city.trim())}&country=${encodeURIComponent(place.country.trim())}&method=${place.method}`;
+  const key = placeKey(place);
+  try {
+    const response = await fetcher(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const json = (await response.json()) as { data?: { timings?: Record<string, string> } };
+    const t = json.data?.timings;
+    if (!t?.Fajr || !t.Isha) throw new Error('no timings');
+    const times = { day, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha) };
+    writeCache({ ...readCache(), [key]: times });
+    return { ...times, stale: false };
+  } catch (err) {
+    const last = readCache()[key];
+    if (last) return { ...last, stale: last.day !== day };
+    throw err;
+  }
+}
+
+/** The member's times for a day, or null when they haven't set a city. */
+export function usePrayerTimes(place: PrayerPlace | null, day: string | null) {
+  return useQuery({
+    queryKey: ['prayer-times', place ? placeKey(place) : 'none', day],
+    enabled: Boolean(place && day),
+    staleTime: 6 * 60 * 60 * 1000,
+    retry: 1,
+    queryFn: () => fetchPrayerTimes(place as PrayerPlace, day as string),
+  });
+}
+
+export const toHours = (hhmmValue: string) => {
+  const [h, m] = hhmmValue.split(':').map(Number);
+  return (h ?? 0) + (m ?? 0) / 60;
+};
