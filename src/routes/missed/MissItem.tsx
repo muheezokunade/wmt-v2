@@ -1,0 +1,195 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, SubHeader } from '../../components/ui';
+import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { useAuth } from '../../lib/auth';
+import { initials } from '../../lib/families';
+import { FileError, uploadFile } from '../../lib/files';
+import { BAIL_COST, bailOutMissItem, dueText, missMessage, naira, shrinkImage, submitMissItem, useMissItem } from '../../lib/missed';
+import { useProfile } from '../../lib/you';
+import s from './MissItem.module.css';
+
+/**
+ * One missed-day item (07 C5; canvas Voice note): record the voice note or upload the donation
+ * proof, and send it for an admin to confirm. One's own voice note (100 coins) and the donation
+ * (50 coins) can be bailed out with coins; a buddy note can't.
+ */
+
+const REFLECTION_PROMPTS = [
+  'The facts: what happened yesterday.',
+  'Why you fell short.',
+  'Pattern check: has this happened before?',
+  'The correction: what you will change.',
+  'Close with: "I am staying in. Tomorrow I will …"',
+];
+
+const UPLOAD_FAILED: Record<string, string> = {
+  too_large: 'That file is too big (10 MB at most).',
+  invalid_file: "That file type can't be used. Use a photo or a PDF.",
+  network: 'No connection. Your recording is still here; try again.',
+};
+
+export function Component() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const auth = useAuth();
+  const profile = useProfile(auth.user?.id ?? null);
+  const item = useMissItem(id);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState<File | null>(null);
+  const timeZone = profile.data?.time_zone ?? 'Africa/Lagos';
+
+  async function done() {
+    await queryClient.invalidateQueries({ queryKey: ['miss-items'] });
+    await queryClient.invalidateQueries({ queryKey: ['miss-item', id] });
+    await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+    navigate('/today', { replace: true });
+  }
+
+  if (!item.data) {
+    return (
+      <>
+        <SubHeader title="Missed day" backTo="/today" />
+        <p className={s.body}>{item.isLoading ? 'Loading…' : "This item wasn't found. It may have been dealt with already."}</p>
+      </>
+    );
+  }
+  const it = item.data;
+  const mine = it.member_id === it.owner_id;
+  const name = it.member?.first_name ?? 'your buddy';
+  const due = dueText(it.due_at, timeZone);
+  const overdue = Date.parse(it.due_at) <= Date.now();
+  const cost = BAIL_COST[it.kind];
+
+  async function onVoice(recording: Recording) {
+    setError(null);
+    try {
+      const file = await uploadFile({ spaceId: it.space_id, kind: it.kind === 'buddy_note' ? 'buddy_note' : 'reflection_note', blob: recording.blob, seconds: recording.seconds });
+      await submitMissItem(it.id, file.id);
+    } catch (err) {
+      setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
+      throw err;
+    }
+    await done();
+  }
+
+  async function onProof() {
+    if (!proof) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await shrinkImage(proof);
+      const file = await uploadFile({ spaceId: it.space_id, kind: 'donation_proof', blob });
+      await submitMissItem(it.id, file.id);
+      await done();
+    } catch (err) {
+      setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
+      setBusy(false);
+    }
+  }
+
+  async function onBail() {
+    if (!cost || !window.confirm(`Bail out for ${cost} coins? This clears it without ${it.kind === 'donation' ? 'the donation' : 'the voice note'}.`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await bailOutMissItem(it.id);
+      await done();
+    } catch (err) {
+      setError(missMessage(err));
+      setBusy(false);
+    }
+  }
+
+  const title = it.kind === 'donation' ? 'Donation' : 'Voice note';
+  const subline =
+    it.kind === 'donation' ? 'For a missed day' : it.kind === 'buddy_note' ? `To ${name} · buddy note` : 'Your reflection';
+  const contextTitle = mine ? 'You missed a day' : `${name} missed a day`;
+  const contextLine =
+    it.kind === 'donation'
+      ? `${naira(it.amount_kobo ?? 0)} to a charity · proof by ${due}`
+      : `${Math.round((it.min_seconds ?? 0) / 60)}-minute ${it.kind === 'buddy_note' ? 'buddy note' : 'voice note'} · due by ${due}`;
+
+  return (
+    <>
+      <SubHeader title={title} subline={subline} backTo="/today" />
+      <div className={s.body}>
+        <div className={`${s.context} ${overdue && it.status === 'open' ? s.overdue : ''}`}>
+          <span className={s.avatar} aria-hidden="true">
+            <span className={s.face}>{initials(mine ? (profile.data?.first_name ?? null) : (it.member?.first_name ?? null))}</span>
+          </span>
+          <div>
+            <div className={s.contextTitle}>{contextTitle}</div>
+            <div className={s.contextLine}>
+              {contextLine}
+              {overdue && it.status === 'open' ? ' · overdue' : ''}
+            </div>
+          </div>
+        </div>
+
+        {it.note && it.status === 'open' && (
+          <p className={s.note} role="status">
+            An admin asked you to send it again: {it.note}
+          </p>
+        )}
+
+        {it.status === 'submitted' ? (
+          <p className={s.sent} role="status">
+            Sent. An admin will confirm it. Until then it stays on your list.
+          </p>
+        ) : it.kind === 'donation' ? (
+          <section className={s.proof} aria-labelledby="proof-h">
+            <h2 id="proof-h">Upload the proof</h2>
+            <p className={s.help}>
+              Give {naira(it.amount_kobo ?? 0)} to a charity of your choice, then upload the receipt or a screenshot. WMT never collects
+              or holds this money.
+            </p>
+            <label className={s.file}>
+              <input type="file" accept="image/*,application/pdf" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
+              <span>{proof ? proof.name : 'Choose a photo or PDF'}</span>
+            </label>
+            <Button block disabled={!proof || busy} onClick={() => void onProof()}>
+              {busy ? 'Sending…' : 'Send proof'}
+            </Button>
+          </section>
+        ) : (
+          <>
+            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} sendError={error} />
+            <h2 className={s.h2}>{it.kind === 'buddy_note' ? 'What to say' : 'Five things to cover'}</h2>
+            {it.kind === 'buddy_note' ? (
+              <p className={s.help}>Where you fell short as {name}&apos;s buddy, and what you&apos;ll do differently.</p>
+            ) : (
+              <ol className={s.prompts}>
+                {REFLECTION_PROMPTS.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+
+        {error && it.kind === 'donation' && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+
+        {cost && it.status === 'open' && (
+          <div className={s.bail}>
+            <Button variant="secondary" block disabled={busy} onClick={() => void onBail()}>
+              Bail out for {cost} coins
+            </Button>
+            {error && it.kind !== 'donation' && (
+              <p className={s.error} role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

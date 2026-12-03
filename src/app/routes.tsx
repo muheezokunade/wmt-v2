@@ -13,6 +13,8 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      // D-05: one missed-day item (voice note or donation proof).
+      { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
