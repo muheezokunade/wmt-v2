@@ -1,0 +1,11 @@
+# The payments Worker (PAY-02, PAY-03). Deployed by .github/workflows/workers.yml from main, staging
+# only for now. SUPABASE_URL is passed with --var; SUPABASE_SERVICE_KEY and PAYSTACK_SECRET_KEY
+# (a test key on staging) are Worker secrets. Paystack's webhook URL for staging is
+# https://wmt-payments-staging.<account>.workers.dev/v1/paystack/webhook (set in the Paystack dashboard).
+name = "wmt-payments"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[env.staging]

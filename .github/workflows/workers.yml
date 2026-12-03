@@ -149,7 +149,7 @@ jobs:
   # request code and never needs it. Until workers/payments exists this job only checks the key:
   # present, a secret key, and a test key anywhere but production (live keys come at B-15).
   paystack:
-    name: Paystack secret (${{ matrix.target }})
+    name: Paystack key and payments Worker (${{ matrix.target }})
     strategy:
       max-parallel: 1
       matrix:
@@ -176,13 +176,35 @@ jobs:
               echo "Paystack: live secret key (production)" ;;
             *) echo "::error::PAYSTACK_SECRET_KEY in ${{ matrix.target }} is not a Paystack secret key (sk_test_ or sk_live_)."; exit 1 ;;
           esac
-      - name: Secret on the payments Worker
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        if: github.event_name != 'pull_request' && matrix.target == 'staging'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      # PAY-03: the payments Worker, deployed from main to staging only (live keys come at B-15).
+      - name: Deploy the payments Worker (staging, from main)
+        if: github.event_name != 'pull_request' && matrix.target == 'staging'
         env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
         run: |
-          if [ ! -f workers/payments/wrangler.toml ]; then
-            echo "::notice::No payments Worker yet (PAY-02), so the key was only checked."
-            exit 0
-          fi
-          node -e 'process.stdout.write(JSON.stringify({PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY}))' \
-            | npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/payments/wrangler.toml --env ${{ matrix.target }}
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env staging \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co"
+          node -e 'process.stdout.write(JSON.stringify({PAYSTACK_SECRET_KEY: process.env.PK, SUPABASE_SERVICE_KEY: process.env.SK}))' \
+            | PK="$PAYSTACK_SECRET_KEY" SK="$service" npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/payments/wrangler.toml --env staging
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
+          echo "::notice::Payments Worker on staging. Paystack test webhook URL: https://wmt-payments-staging.${sub}.workers.dev/v1/paystack/webhook"
+      - name: Payments Worker tests
+        run: |
+          npm ci --silent
+          npx vitest run workers/payments
