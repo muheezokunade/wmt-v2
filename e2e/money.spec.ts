@@ -28,7 +28,7 @@ test('Money opens on the populated month and calculates zakat with a displayed s
   expect(await fits()).toBe(true);
   for (const [label, heading] of [['Budget', 'Budget'], ['Plan', 'Plan'], ['Goals', 'Money goals']]) {
     await page.getByRole('button', { name: 'Back' }).click();
-    await page.getByRole('link', { name: label, exact: true }).click();
+    await page.getByLabel('Money tools').getByRole('link', { name: label, exact: true }).click();
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     expect(await fits()).toBe(true);
   }
