@@ -18,6 +18,7 @@
 .card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
 .cardText { margin: 0; font-size: 15px; line-height: 22px; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cardActions:has(> :only-child) { grid-template-columns: 1fr; }
 .notice { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--danger); text-align: center; }
 
 .quick { margin-top: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -1,0 +1,160 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
+/** Missed-day items (D-05, 07 C5): what a missed day asks of the member and of their buddy. */
+export type MissKind = 'reflection_note' | 'buddy_note' | 'donation';
+export type MissStatus = 'open' | 'submitted' | 'confirmed' | 'bailed_out' | 'void';
+export type MissItem = {
+  id: string;
+  space_id: string;
+  owner_id: string;
+  member_id: string;
+  day: string;
+  kind: MissKind;
+  due_at: string;
+  min_seconds: number | null;
+  amount_kobo: number | null;
+  status: MissStatus;
+  note: string | null;
+  submitted_at: string | null;
+  /** The member whose day was missed (for a buddy note): first name and Brother/Sister. */
+  member: { first_name: string | null; gender: 'brother' | 'sister' | null } | null;
+};
+
+export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100, donation: 50, buddy_note: null };
+
+const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at';
+
+async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
+  const ids = [...new Set(rows.map((r) => r.member_id))];
+  const { data } = ids.length
+    ? await supabase().from('profiles').select('id, first_name, gender').in('id', ids)
+    : { data: [] as Array<{ id: string; first_name: string | null; gender: 'brother' | 'sister' | null }> };
+  const byId = new Map((data ?? []).map((p) => [p.id as string, p]));
+  return rows.map((r) => {
+    const p = byId.get(r.member_id);
+    return { ...r, member: p ? { first_name: p.first_name ?? null, gender: p.gender ?? null } : null };
+  });
+}
+
+export const missItemsKey = (spaceId: string, userId: string) => ['miss-items', spaceId, userId] as const;
+
+/** What I owe that isn't done yet: open, or sent and waiting for an admin. Soonest first. */
+export function useMyMissItems(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: missItemsKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase()
+        .from('miss_items')
+        .select(COLUMNS)
+        .eq('space_id', spaceId)
+        .eq('owner_id', userId as string)
+        .in('status', ['open', 'submitted'])
+        .order('due_at');
+      if (error) throw error;
+      return withMembers((data ?? []) as Array<Omit<MissItem, 'member'>>);
+    },
+  });
+}
+
+export function useMissItem(id: string | undefined) {
+  return useQuery({
+    queryKey: ['miss-item', id ?? 'none'],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const { data, error } = await supabase().from('miss_items').select(COLUMNS).eq('id', id as string).maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      const [item] = await withMembers([data as Omit<MissItem, 'member'>]);
+      return item ?? null;
+    },
+  });
+}
+
+async function rpc(name: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as unknown;
+}
+export const submitMissItem = (itemId: string, fileId: string) => rpc('submit_miss_item', { p_item: itemId, p_file: fileId });
+export const bailOutMissItem = (itemId: string) => rpc('bail_out_miss_item', { p_item: itemId }) as Promise<number>;
+
+const FAILURES: Record<string, string> = {
+  too_short: 'That recording is too short. Record the full length and send it again.',
+  wrong_file: "That file can't be used for this. Try again.",
+  not_open: 'This has already been dealt with.',
+  not_enough_coins: "You don't have enough coins for that bail-out.",
+  no_bail_out: "A buddy note can't be bailed out.",
+  not_allowed: "This isn't yours to send.",
+};
+export function missMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const key = Object.keys(FAILURES).find((k) => message.includes(k));
+  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+}
+
+export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
+
+/** "9am", "11pm Sat 13 Mar": the deadline on the member's own clock. */
+export function dueText(dueAt: string, timeZone: string, now = Date.now()): string {
+  const at = new Date(dueAt);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  const clock = `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  if (at.getTime() - now < 20 * 60 * 60 * 1000) return clock;
+  const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
+  return `${clock} ${day}`;
+}
+
+const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother' ? 'him' : g === 'sister' ? 'her' : 'them');
+
+/**
+ * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
+ * item due). Overdue items come first because they stop ticking.
+ */
+export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean } | null {
+  const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
+  const item = open[0];
+  if (!item) return null;
+  const overdue = Date.parse(item.due_at) <= now;
+  const due = dueText(item.due_at, timeZone, now);
+  const to = `/today/item/${item.id}`;
+  const name = item.member?.first_name ?? 'Your buddy';
+  if (item.note) {
+    return { text: `An admin asked you to send it again: ${item.note}`, label: item.kind === 'donation' ? 'Upload proof' : 'Record again', to, blocked: overdue };
+  }
+  if (item.kind === 'donation') {
+    return overdue
+      ? { text: 'Your donation proof is overdue. Upload it to tick again.', label: 'Upload proof', to, blocked: true }
+      : { text: `Give ${naira(item.amount_kobo ?? 0)} to a charity and upload the proof by ${due}.`, label: 'Upload proof', to, blocked: false };
+  }
+  if (item.kind === 'buddy_note') {
+    return overdue
+      ? { text: `Your voice note to ${name} is overdue. Send it to tick again.`, label: 'Record voice note', to, blocked: true }
+      : { text: `${name} missed yesterday. Send ${pronoun(item.member?.gender)} a voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+  }
+  return overdue
+    ? { text: 'Your voice note is overdue. Record it to tick again.', label: 'Record voice note', to, blocked: true }
+    : { text: `You missed yesterday. Record your voice note by ${due}.`, label: 'Record voice note', to, blocked: false };
+}
+
+/** Photos are resized in the browser to 1,600 px before upload (01 Engineering Design 9). */
+export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
+  if (!file.type.startsWith('image/') || typeof createImageBitmap !== 'function') return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size < 2 * 1024 * 1024) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob ?? file;
+  } catch {
+    return file;
+  }
+}
