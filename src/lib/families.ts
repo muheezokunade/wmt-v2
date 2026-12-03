@@ -117,6 +117,8 @@ const FAILURES: Record<string, string> = {
   not_in_family: 'Both must be in this family.',
   same_person: 'Pick two different members.',
   family_not_found: 'That family is no longer there.',
+  reason_needed: 'Say why, in a few words. It goes in the audit log.',
+  already_in_that_family: "They're already in that family.",
 };
 
 export function familyMessage(error: unknown): string {
