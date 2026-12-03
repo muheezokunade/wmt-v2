@@ -124,14 +124,14 @@ export function Component() {
     const adultDone = Boolean(profile.data?.adult_confirmed_at);
     return (
       <Frame step={1}>
-        <p className={s.lead} style={{ marginTop: 0 }}>Before we start disturbing your life, let&apos;s get to know you a little.</p>
-        <h1 className={s.title} style={{ marginTop: 12 }}>I can&apos;t not know your name.</h1>
+        <h1 className={s.title}>Before we start disturbing your life, let&apos;s get to know you a little.</h1>
+        <p className={s.lead}>I can&apos;t not know your name.</p>
         <label className={s.label} htmlFor="onb-name">
           What should I call you?
         </label>
         <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
         <span className={s.label}>And how should we identify you?</span>
-        <div className={s.pair} role="radiogroup" aria-label="Brother or sister">
+        <div className={s.pills} role="radiogroup" aria-label="Brother or sister">
           {(['brother', 'sister'] as const).map((g) => (
             <button
               key={g}
@@ -139,7 +139,7 @@ export function Component() {
               role="radio"
               aria-checked={gender === g}
               disabled={genderLocked}
-              className={`${s.choice} ${gender === g ? s.on : ''}`}
+              className={`${s.pill} ${gender === g ? s.pillOn : ''}`}
               onClick={() => setGender(g)}
             >
               {g === 'brother' ? 'Brother' : 'Sister'}
@@ -147,6 +147,7 @@ export function Component() {
           ))}
         </div>
         <p className={s.note}>
+          This helps us make safer accountability matches.{' '}
           {gender ? `Your buddy will always be a ${gender} too. ` : ''}
           {genderLocked ? 'Ask an admin if this is wrong. ' : ''}WMT is for members aged 18 and over.
         </p>
@@ -181,7 +182,7 @@ export function Component() {
         <p className={s.lead}>Tap everything that&apos;s true. This is the big picture; we&apos;ll make it small and daily next.</p>
         <div className={s.chips}>
           {FOCUS.map((f) => (
-            <button key={f.id} type="button" aria-pressed={focus.includes(f.id)} className={`${s.chip} ${focus.includes(f.id) ? s.on : ''}`} onClick={() => setFocus(toggle(focus, f.id))}>
+            <button key={f.id} type="button" aria-pressed={focus.includes(f.id)} className={`${s.pill} ${focus.includes(f.id) ? s.pillOn : ''}`} onClick={() => setFocus(toggle(focus, f.id))}>
               {f.label}
             </button>
           ))}
@@ -233,7 +234,10 @@ export function Component() {
                 <span className={s.planText}>
                   <span className={s.planTitle}>{a.label}</span>
                   <span className={s.planMeta}>
-                    {a.pillar.toUpperCase()} · {a.when}
+                    <span className={s.pillar} style={{ color: `var(--${a.pillar})` }}>
+                      {a.pillar.toUpperCase()}
+                    </span>{' '}
+                    · {a.when}
                   </span>
                 </span>
                 <span className={`${s.box} ${on ? s.boxOn : ''}`} aria-hidden="true">
@@ -247,11 +251,13 @@ export function Component() {
             );
           })}
         </div>
-        <p className={s.note}>{chosen.length === 0 ? 'Choose at least one.' : `${chosen.length} chosen. ${chosen.length >= 3 && chosen.length <= 5 ? 'Nice.' : ''}`}</p>
+        <div className={s.planFoot}>
+          <span>{chosen.length === 0 ? 'Choose at least one.' : `${chosen.length} chosen.${chosen.length >= 3 && chosen.length <= 5 ? ' Nice.' : ''}`}</span>
+          <Link className={s.link} to="/goals/new">
+            Write my own
+          </Link>
+        </div>
         <div className={s.spacer} />
-        <Link className={s.link} to="/goals/new">
-          Write my own
-        </Link>
         {errorLine}
         <Button
           block

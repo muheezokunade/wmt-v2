@@ -83,6 +83,13 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    const quick = screen.getByRole('navigation', { name: 'Quick actions' });
+    expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Voice note', '/today/close'],
+      ['Muhasabah', '/today/close'],
+      ['Family', '/community/family'],
+      ["Qur'an", '/grow/quran'],
+    ]);
   });
 
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {

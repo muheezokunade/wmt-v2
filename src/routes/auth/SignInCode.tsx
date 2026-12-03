@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
 import { REMEMBER_DAYS, sendCode, useAuth, verifyCode } from '../../lib/auth';
@@ -19,6 +19,9 @@ import s from './AuthScreen.module.css';
 function secondsLeft(sentAt: number, now: number): number {
   return Math.max(0, Math.ceil((sentAt + RESEND_SECONDS * 1000 - now) / 1000));
 }
+
+/** The code's digits from whatever was typed or pasted. */
+const codeFrom = (text: string) => text.replace(/\D/g, '').slice(0, CODE_LENGTH);
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
@@ -83,9 +86,28 @@ export function Component() {
   if (!email) return <Navigate to="/signin" replace />;
 
   function onChange(value: string) {
-    const digits = value.replace(/\D/g, '').slice(0, CODE_LENGTH);
+    const digits = codeFrom(value);
     setCode(digits);
     if (digits.length === CODE_LENGTH) void submit(digits);
+  }
+
+  // iPhone: pasted text often has spaces or words ("Your code is 123 456"); keep just the digits.
+  function onPaste(event: ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData('text/plain') || event.clipboardData.getData('text');
+    if (!text) return;
+    event.preventDefault();
+    onChange(text);
+  }
+
+  async function pasteCode() {
+    setError(null);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (codeFrom(text).length === CODE_LENGTH) onChange(text);
+      else setError(`There's no ${CODE_LENGTH}-digit code on your clipboard. Copy it from the email and try again.`);
+    } catch {
+      setError('Your phone didn\'t let us read the clipboard. Tap the boxes and paste the code there.');
+    }
   }
 
   function onSubmit(event: FormEvent) {
@@ -129,10 +151,10 @@ export function Component() {
             autoComplete="one-time-code"
             inputMode="numeric"
             pattern="[0-9]*"
-            maxLength={CODE_LENGTH}
             autoFocus
             value={code}
             onChange={(event) => onChange(event.target.value)}
+            onPaste={onPaste}
           />
           <div className={s.boxes} aria-hidden="true">
             {Array.from({ length: CODE_LENGTH }, (_, i) => (
@@ -142,6 +164,11 @@ export function Component() {
             ))}
           </div>
         </div>
+        {typeof navigator.clipboard?.readText === 'function' && (
+          <button type="button" className={s.paste} onClick={() => void pasteCode()} disabled={busy}>
+            Paste code
+          </button>
+        )}
         <div className={s.remember}>
           <Toggle title={`Remember this phone for ${REMEMBER_DAYS} days`} checked={remember} onChange={setRemember} />
         </div>

@@ -57,6 +57,34 @@ describe('sign in (07 C20)', () => {
     await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '654321', false));
   });
 
+  it('takes a pasted code with spaces and words around it (iPhone)', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.click(await screen.findByLabelText('6-digit code'));
+    await user.paste('Your code is 123 456');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '123456', true));
+  });
+
+  it('has a visible Paste code button that reads the clipboard', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await navigator.clipboard.writeText('Your WMT code: 654 321');
+    await user.click(await screen.findByRole('button', { name: 'Paste code' }));
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '654321', true));
+  });
+
+  it('says so when the clipboard has no code', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await navigator.clipboard.writeText('hello');
+    await user.click(await screen.findByRole('button', { name: 'Paste code' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no 6-digit code/);
+    expect(auth.verifyCode).not.toHaveBeenCalled();
+  });
+
   it('says so when the code is wrong', async () => {
     const user = userEvent.setup();
     vi.mocked(auth.verifyCode).mockRejectedValue(new auth.SignInError('bad-code', 'Token has expired or is invalid'));

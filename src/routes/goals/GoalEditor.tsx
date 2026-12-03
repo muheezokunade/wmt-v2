@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, SubHeader, Toggle } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, SubHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -27,6 +27,16 @@ import {
   type GoalDraft,
 } from '../../lib/goals';
 import s from './Goals.module.css';
+
+/** "What's this?" on each field, in plain words (Dec-35). */
+const HELP = {
+  pillar: 'The part of your life this goal is about: Faith, Health, Learning or Work. It colours the goal so you can see your balance at a glance.',
+  goal: 'What you want to achieve this month, in a few words. For example, "Pray all five on time" or "Walk every day".',
+  why: 'Your own reason, in your own words. It shows when you open the goal, to keep you going on the hard days.',
+  target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
+  actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
+  must: 'Turn on MUST for an action you can\'t skip. If you miss a MUST action, the day counts as missed, even if you ticked everything else.',
+};
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
 
@@ -135,9 +145,14 @@ export function Component() {
           </div>
         )}
 
-        <span className={s.label} id="pillar-label">
-          Pillar
-        </span>
+        <FieldHelp
+          label={
+            <span className={s.label} id="pillar-label">
+              Pillar
+            </span>
+          }
+          help={HELP.pillar}
+        />
         <ChipGroup label="Pillar" single>
           {PILLARS.map((p) => (
             <Chip key={p.id} mode="radio" selected={draft.pillar === p.id} onClick={() => update({ pillar: p.id })}>
@@ -146,9 +161,14 @@ export function Component() {
           ))}
         </ChipGroup>
 
-        <label className={s.label} htmlFor="goal-title">
-          Goal
-        </label>
+        <FieldHelp
+          label={
+            <label className={s.label} htmlFor="goal-title">
+              Goal
+            </label>
+          }
+          help={HELP.goal}
+        />
         <input
           id="goal-title"
           className={s.input}
@@ -158,9 +178,14 @@ export function Component() {
           onChange={(e) => update({ title: e.target.value })}
         />
 
-        <label className={s.label} htmlFor="goal-why">
-          Why it matters to you
-        </label>
+        <FieldHelp
+          label={
+            <label className={s.label} htmlFor="goal-why">
+              Why it matters to you
+            </label>
+          }
+          help={HELP.why}
+        />
         <textarea
           id="goal-why"
           className={s.textarea}
@@ -170,7 +195,7 @@ export function Component() {
           onChange={(e) => update({ why: e.target.value })}
         />
 
-        <span className={s.label}>Target this month</span>
+        <FieldHelp label={<span className={s.label}>Target this month</span>} help={HELP.target} />
         <div className={s.target}>
           <input
             aria-label="Target number"
@@ -191,7 +216,7 @@ export function Component() {
         </div>
 
         <div className={s.sectionHead}>
-          <h2>Daily actions</h2>
+          <FieldHelp label={<h2>Daily actions</h2>} help={HELP.actions} />
           <button
             type="button"
             className={s.textLink}
@@ -351,6 +376,7 @@ function ActionEditor({
           checked={action.must}
           onChange={(must) => onChange({ must })}
         />
+        <FieldHelp label={<span className={s.label}>MUST</span>} help={HELP.must} />
       </div>
 
       <div className={s.editorFoot}>

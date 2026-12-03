@@ -195,14 +195,18 @@ export function Component() {
   // with D-13 and D-11.
   const cards: Card[] = [];
   const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  const nextVoice = (missItems.data ?? [])
+    .filter((i) => i.status === 'open' && i.kind !== 'donation')
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   const blocked = Boolean(miss?.blocked);
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
       text: sc.met
-        ? `Your actions lock in ${minsLeft} minutes. ${total - done} more for a perfect day.`
-        : `Your actions lock in ${minsLeft} minutes. ${sc.need} more for ${data.standard_pct}%.`,
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done} more for a perfect day.`
+        : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
       action: {
         label: 'Show actions',
         onClick: () => {
@@ -322,7 +326,24 @@ export function Component() {
           </section>
         )}
 
+        {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
         <nav className={s.quick} aria-label="Quick actions">
+          <Link to={voiceTo} className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </span>
+            Voice note
+          </Link>
+          <Link to="/today/close" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
+              </svg>
+            </span>
+            Muhasabah
+          </Link>
           <Link to="/community/family" className={s.quickItem}>
             <span className={s.quickIcon}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -338,24 +359,6 @@ export function Component() {
               </svg>
             </span>
             Qur&apos;an
-          </Link>
-          <Link to="/goals" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="12" cy="12" r="5" />
-                <circle cx="12" cy="12" r="1" />
-              </svg>
-            </span>
-            Goals
-          </Link>
-          <Link to="/you" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6 8-6s7.2 2 8 6" />
-              </svg>
-            </span>
-            You
           </Link>
         </nav>
 
