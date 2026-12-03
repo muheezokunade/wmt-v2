@@ -43,7 +43,7 @@ insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from
 
 -- Uploaded files (F-07): a long enough reflection, a short one, a proof, a buddy note.
 insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds) values
-  ('d5000000-0000-4000-8000-0000000000f1', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', 'reflection_note', 'audio/webm', 1000, 320),
+  ('d5000000-0000-4000-8000-0000000000f1', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', 'reflection_note', 'audio/webm', 1000, 300),
   ('d5000000-0000-4000-8000-0000000000f2', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', 'reflection_note', 'audio/webm', 1000, 100),
   ('d5000000-0000-4000-8000-0000000000f3', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', 'donation_proof', 'image/jpeg', 1000, null),
   ('d5000000-0000-4000-8000-0000000000f4', 'd5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', 'buddy_note', 'audio/webm', 1000, 130);
