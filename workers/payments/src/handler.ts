@@ -2,10 +2,13 @@
  * The payments Worker (PAY-02, PAY-03; 01 Engineering Design 8.3). It holds the Paystack secret
  * key and the Supabase service key; the browser never sees either.
  *
- *   POST /v1/paystack/webhook   Paystack's webhook: check the signature (HMAC-SHA512 of the raw
- *                               body with the secret key), store the event once, reply 200 at
- *                               once, then verify the transaction with Paystack and apply it.
+ *   POST /v1/paystack/webhook   Paystack's webhook: refuse a body over 64 KB, check the signature
+ *                               (HMAC-SHA512 of the raw body with the secret key; unsigned requests
+ *                               are never stored), store the event once, reply 200 at once, then
+ *                               verify the transaction with Paystack and apply it.
  *   GET  /v1/health
+ *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
+ *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
 export interface Env {
   SUPABASE_URL: string;
@@ -79,11 +82,20 @@ export async function process(env: Env, eventId: string, event: string, data: Re
   return result;
 }
 
+export const MAX_BODY = 64 * 1024;
+
 async function webhook(request: Request, env: Env, deps: Deps): Promise<Response> {
+  if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { error: 'too_large' });
   const raw = await request.text();
+  if (new TextEncoder().encode(raw).length > MAX_BODY) return json(413, { error: 'too_large' });
   const signature = request.headers.get('x-paystack-signature') ?? '';
   const expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
   const signed = sameText(expected, signature.toLowerCase());
+  // Unsigned: refused and never stored, so a stranger can't fill the table.
+  if (!signed) {
+    console.warn('paystack webhook: bad signature');
+    return json(401, { error: 'bad_signature' });
+  }
 
   let body: { event?: string; data?: Record<string, unknown> };
   try {
@@ -95,13 +107,20 @@ async function webhook(request: Request, env: Env, deps: Deps): Promise<Response
   const data = body.data ?? {};
   const key = `${event}:${String(data.reference ?? data.id ?? '')}`;
 
-  // Stored even when unsigned (for the audit), but only signed events are processed.
-  const [stored] = await rpc<Array<{ id: string; is_new: boolean }>>(env, 'record_webhook_event', {
-    p_event: event, p_key: signed ? key : `unsigned:${key}:${Date.now()}`, p_signature_ok: signed, p_payload: body,
+  const [stored] = await rpc<Array<{ id: string; is_new: boolean; process: boolean }>>(env, 'record_webhook_event', {
+    p_event: event, p_key: key, p_signature_ok: true, p_payload: body,
   });
-  if (!signed) return json(401, { error: 'bad_signature' });
-  if (stored && stored.is_new) deps.later(process(env, stored.id, event, data));
+  // New, or a replay of one whose earlier attempt didn't finish (a failed verify is retried).
+  if (stored?.process) deps.later(process(env, stored.id, event, data));
   return json(200, { received: true, replay: !stored?.is_new });
+}
+
+/** The sweep: re-verifies charge.success events whose last attempt didn't finish. */
+export async function retryDue(env: Env): Promise<string[]> {
+  const due = await rpc<Array<{ id: string; event: string; payload: { data?: Record<string, unknown> } }>>(env, 'due_webhook_retries', { p_limit: 20 });
+  const results: string[] = [];
+  for (const item of due ?? []) results.push(await process(env, item.id, item.event, item.payload?.data ?? {}));
+  return results;
 }
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {

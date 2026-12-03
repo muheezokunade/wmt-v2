@@ -9,3 +9,5 @@ workers_dev = true
 preview_urls = false
 
 [env.staging]
+# The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review).
+triggers = { crons = ["*/5 * * * *"] }

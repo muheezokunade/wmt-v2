@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(14);
+select plan(25);
 
 insert into auth.users (id, email) values ('f3000000-0000-4000-8000-0000000000e1'::uuid, 'p3-u1@example.test');
 insert into public.spaces (id, slug, name) values ('f3000000-0000-4000-8000-0000000000a1', 'p3-pay', 'Pay');
@@ -30,15 +30,16 @@ $$;
 
 -- The webhook arrives five times -----------------------------------------------------------------------
 -- Five separate deliveries (one statement each, as five webhook calls would be).
-create temp table arrivals (is_new boolean);
-insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
-insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
-insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
-insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
-insert into pg_temp.arrivals select r.is_new from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+create temp table arrivals (is_new boolean, process boolean);
+insert into pg_temp.arrivals select r.is_new, r.process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new, r.process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new, r.process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new, r.process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
+insert into pg_temp.arrivals select r.is_new, r.process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r;
 select results_eq($$ select is_new, count(*)::int from pg_temp.arrivals group by is_new order by is_new $$,
   $$ values (false, 4), (true, 1) $$, 'the event arrives 5 times: new once; the four replays are recognised');
 select is((select count(*)::int from public.webhook_events where event_key = 'charge.success:p3-test-0001'), 1, 'one stored event');
+select is((select count(*)::int from pg_temp.arrivals where process), 1, 'processed by one delivery only');
 
 select results_eq(
   $$ select r, count(*)::int from (select public.apply_payment_success('p3-test-0001', pg_temp.verified()) r from generate_series(1, 5)) x
@@ -66,6 +67,28 @@ select is((select coalesce(sum(1), 0)::int from public.subscriptions where user_
 select is(public.apply_payment_success('p3-test-0002', pg_temp.verified(400000)), 'mismatch', 'a different amount is not applied');
 select is((select status::text from public.payments where reference = 'p3-test-0002'), 'pending', 'and the payment stays pending');
 select is(public.apply_payment_success('someone-elses-ref', pg_temp.verified()), 'unknown', 'a reference that isn''t ours is ignored');
+
+-- A failed verify is retried (review on #41) -------------------------------------------------------------
+create temp table ev as select * from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}');
+select results_eq($$ select is_new, process from pg_temp.ev $$, $$ values (true, true) $$, 'a new event is processed');
+select public.mark_webhook_event((select id from pg_temp.ev), 'verify_failed');
+select results_eq($$ select attempts::int, processed_at is null, retry_after > now() from public.webhook_events where id = (select id from pg_temp.ev) $$,
+  $$ values (1, true, true) $$, 'Paystack was down: kept for a retry in 5 minutes');
+select is((select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), false, 'a replay within those 5 minutes waits');
+select is((select count(*)::int from public.due_webhook_retries()), 0, 'the sweep: not due yet');
+update public.webhook_events set retry_after = now() - interval '1 second' where id = (select id from pg_temp.ev);
+select is((select count(*)::int from public.due_webhook_retries()), 1, 'after 5 minutes the sweep picks it up');
+select is((select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), false, 'and a replay meanwhile doesn''t process it a second time');
+update public.webhook_events set retry_after = now() - interval '1 second' where id = (select id from pg_temp.ev);
+select is((select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), true, 'a replay after a failed attempt processes it again');
+select is(public.apply_payment_success('p3-test-0002', pg_temp.verified()), 'applied', 'this time it''s applied');
+select public.mark_webhook_event((select id from pg_temp.ev), 'applied');
+select results_eq(
+  $$ select (select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), (select count(*)::int from public.due_webhook_retries()) $$,
+  $$ values (false, 0) $$, 'once applied, replays and the sweep leave it alone');
+update public.webhook_events set processed_at = null, result = 'verify_failed', attempts = 5, retry_after = now() - interval '1 second'
+ where id = (select id from pg_temp.ev);
+select is((select count(*)::int from public.due_webhook_retries()), 0, 'the sweep gives up after 5 attempts');
 
 -- Only the Worker -------------------------------------------------------------------------------------------
 set local role authenticated;

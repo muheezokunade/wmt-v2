@@ -12,9 +12,30 @@
 --     payment time and the end of the current period (renewals proper are PAY-04).
 -- These functions are for the Worker only (service role).
 
--- Stores a webhook event; is_new is false for a replay (the same event and reference again).
+-- Retries (review on #41): a verify that fails for a passing reason (Paystack or the network down)
+-- must not leave a paid member inactive. A result is final when it's applied, already, mismatch,
+-- ignored or unknown; anything else is retried, on a replay from Paystack or by the Worker's sweep
+-- every 5 minutes, up to 5 attempts. retry_after doubles as a 2-minute claim, so two deliveries
+-- never process the same event at once.
+alter table public.webhook_events
+  add column attempts    smallint not null default 0,
+  add column result      text,
+  add column retry_after timestamptz;
+create index webhook_events_retry_idx on public.webhook_events (retry_after)
+  where processed_at is null and signature_ok;
+
+create function private.webhook_final(p_result text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$ select coalesce(p_result in ('applied', 'already', 'mismatch', 'ignored', 'unknown'), false) $$;
+
+-- Stores a signed webhook event once (unsigned ones never reach the database). is_new is false for
+-- a replay; process says whether this delivery should process it now: a new event, or a replay of
+-- one whose earlier attempt didn't finish, when nobody else is on it.
 create function public.record_webhook_event(p_event text, p_key text, p_signature_ok boolean, p_payload jsonb)
-returns table (id uuid, is_new boolean)
+returns table (id uuid, is_new boolean, process boolean)
 language plpgsql
 security definer
 set search_path = ''
@@ -23,28 +44,66 @@ as $$
 declare
   v_id uuid;
 begin
-  insert into public.webhook_events (event, event_key, signature_ok, payload)
-  values (p_event, p_key, p_signature_ok, p_payload)
+  insert into public.webhook_events (event, event_key, signature_ok, payload, retry_after)
+  values (p_event, p_key, p_signature_ok, p_payload, now() + interval '2 minutes')
   on conflict (provider, event_key) do nothing
   returning public.webhook_events.id into v_id;
   if v_id is not null then
-    id := v_id; is_new := true;
+    id := v_id; is_new := true; process := p_signature_ok;
+    return next;
+    return;
+  end if;
+  is_new := false;
+  update public.webhook_events w set retry_after = now() + interval '2 minutes'
+   where w.provider = 'paystack' and w.event_key = p_key and w.signature_ok
+     and not private.webhook_final(w.result) and w.attempts < 5
+     and (w.retry_after is null or w.retry_after <= now())
+  returning w.id into v_id;
+  if v_id is not null then
+    id := v_id; process := true;
   else
     select w.id into id from public.webhook_events w where w.provider = 'paystack' and w.event_key = p_key;
-    is_new := false;
+    process := false;
   end if;
   return next;
 end;
 $$;
 
+-- Records an attempt's result: final results close the event; others are retried in 5 minutes.
 create function public.mark_webhook_event(p_id uuid, p_result text)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
-  update public.webhook_events set processed_at = now(), error = case when p_result in ('applied', 'already', 'ignored') then null else p_result end
+  update public.webhook_events
+     set attempts = attempts + 1,
+         result = p_result,
+         processed_at = case when private.webhook_final(p_result) then now() end,
+         retry_after = case when private.webhook_final(p_result) then null else now() + interval '5 minutes' end,
+         error = case when p_result in ('applied', 'already', 'ignored') then null else p_result end
    where id = p_id
+$$;
+
+-- The Worker's sweep (every 5 minutes): signed charge.success events whose last attempt didn't
+-- finish, due again, fewer than 5 attempts. Claims them for 2 minutes.
+create function public.due_webhook_retries(p_limit integer default 20)
+returns table (id uuid, event text, payload jsonb)
+language sql
+security definer
+set search_path = ''
+as $$
+  with due as (
+    select w.id from public.webhook_events w
+     where w.processed_at is null and w.signature_ok and w.event = 'charge.success'
+       and not private.webhook_final(w.result) and w.attempts < 5 and w.retry_after <= now()
+     order by w.retry_after
+     limit least(greatest(p_limit, 1), 100)
+       for update skip locked
+  )
+  update public.webhook_events w set retry_after = now() + interval '2 minutes'
+    from due where w.id = due.id
+  returning w.id, w.event, w.payload
 $$;
 
 -- Applies a payment Paystack has verified (the data object of GET /transaction/verify/:reference).
@@ -155,6 +214,7 @@ end;
 $$;
 
 revoke execute on function public.record_webhook_event(text, text, boolean, jsonb), public.mark_webhook_event(uuid, text),
-  public.apply_payment_success(text, jsonb) from public, anon, authenticated;
+  public.apply_payment_success(text, jsonb), public.due_webhook_retries(integer) from public, anon, authenticated;
 grant execute on function public.record_webhook_event(text, text, boolean, jsonb), public.mark_webhook_event(uuid, text),
-  public.apply_payment_success(text, jsonb) to service_role;
+  public.apply_payment_success(text, jsonb), public.due_webhook_retries(integer) to service_role;
+revoke execute on function private.webhook_final(text) from public, anon, authenticated;
