@@ -6,7 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
-import { METHODS } from '../../lib/prayer';
+import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
 import s from './You.module.css';
 
@@ -24,6 +24,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const profile = useProfile(userId);
   const spaces = useMySpaces(userId);
+  const salahMust = useSalahMust(space.id, userId);
 
   const [firstName, setFirstName] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -215,6 +216,30 @@ export function Component() {
             </Button>
           </div>
         </section>
+
+        {salahMust.data && Object.keys(salahMust.data).length > 0 && (
+          <section className={s.section} aria-labelledby="salah-h">
+            <h2 id="salah-h">Salah</h2>
+            <p className={s.help}>
+              The five prayers are on Today for you to tick. Make a prayer MUST and missing it makes the day a missed day. Changes start
+              tomorrow.
+            </p>
+            {PRAYERS.filter((p) => p.key in (salahMust.data ?? {})).map((p) => (
+              <Toggle
+                key={p.key}
+                title={`${p.label} is MUST`}
+                checked={Boolean(salahMust.data?.[p.key])}
+                disabled={busy !== null}
+                onChange={(on) =>
+                  void run('salah', async () => {
+                    await setSalahMust(space.id, p.key, on);
+                    await queryClient.invalidateQueries({ queryKey: salahMustKey(space.id, userId) });
+                  }, on ? `${p.label} is MUST from tomorrow.` : `${p.label} is no longer MUST from tomorrow.`)
+                }
+              />
+            ))}
+          </section>
+        )}
 
         <section className={s.section} aria-labelledby="push-h">
           <h2 id="push-h">Notifications</h2>

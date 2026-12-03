@@ -41,7 +41,7 @@ describe('Admin missed-day queue (A-01)', () => {
 
   it('shows the tiles and each item where it stands', async () => {
     open();
-    expect(await screen.findByText('1 voice notes · 0 buddy notes · 0 donations')).toBeTruthy();
+    expect(await screen.findByText('1 voice note · 0 buddy notes · 0 donations')).toBeTruthy();
     expect(screen.getByText('Zainab · contact them today (DEC-21)')).toBeTruthy();
     expect(screen.getByText('LATE')).toBeTruthy();
     expect(screen.getAllByText('OVERDUE')).toHaveLength(2); // the tile and Zainab's buddy note

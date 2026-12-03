@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, TabHeader } from '../../components/ui';
+import { Button, ButtonLink, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
@@ -47,6 +47,26 @@ function hideForToday(day: string, id: string) {
   }
 }
 
+// Dec-38: the sisters' "Excused days" switch and the first-time line live on this phone only.
+const EXCUSED_KEY = 'wmt.excused-days';
+const SALAH_NOTE_KEY = 'wmt.salah-note-seen';
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key: string, on: boolean) {
+  try {
+    if (on) window.localStorage.setItem(key, '1');
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Storage blocked: it lasts until the page reloads.
+  }
+}
+const SISTER_LINE = 'Not praying these days? Remember Allah at this time and tick it.';
+
 /** The server's clock, kept moving between reads (the lock is on the server's time). */
 function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
   const offset = data ? Date.parse(data.now) - fetchedAt : 0;
@@ -71,6 +91,10 @@ export function Component() {
   const onboarding = useOnboarding(space.id, userId);
   const familyLive = useFamilySpace(space.id, userId);
   const profile = useProfile(userId);
+  const sister = profile.data?.gender === 'sister';
+  const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
+  const [noteSeen, setNoteSeen] = useState(() => readFlag(SALAH_NOTE_KEY));
+  const [salahHelp, setSalahHelp] = useState(false);
   // G-17: the member's prayer times for the day, when they've set a city.
   const place = profile.data?.prayer_city && profile.data.prayer_country
     ? { city: profile.data.prayer_city, country: profile.data.prayer_country, method: profile.data.prayer_method ?? 3 }
@@ -207,14 +231,18 @@ export function Component() {
   // with D-13 and D-11.
   const cards: Card[] = [];
   const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  const nextVoice = (missItems.data ?? [])
+    .filter((i) => i.status === 'open' && i.kind !== 'donation')
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   const blocked = Boolean(miss?.blocked);
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
       text: sc.met
-        ? `Your actions lock in ${minsLeft} minutes. ${total - done} more for a perfect day.`
-        : `Your actions lock in ${minsLeft} minutes. ${sc.need} more for ${data.standard_pct}%.`,
+        ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done} more for a perfect day.`
+        : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
       action: {
         label: 'Show actions',
         onClick: () => {
@@ -348,7 +376,24 @@ export function Component() {
           </section>
         )}
 
+        {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
         <nav className={s.quick} aria-label="Quick actions">
+          <Link to={voiceTo} className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </span>
+            Voice note
+          </Link>
+          <Link to="/today/close" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
+              </svg>
+            </span>
+            Muhasabah
+          </Link>
           <Link to="/community/family" className={s.quickItem}>
             <span className={s.quickIcon}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -364,22 +409,6 @@ export function Component() {
               </svg>
             </span>
             Qur&apos;an
-          </Link>
-          <Link to="/today/close" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
-              </svg>
-            </span>
-            Muhasabah
-          </Link>
-          <Link to="/you" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c.8-4 4-6 8-6s7.2 2 8 6" />
-              </svg>
-            </span>
-            You
           </Link>
         </nav>
 
@@ -411,9 +440,9 @@ export function Component() {
                   disabled={locked || blocked}
                   onClick={() => tick(t.id, t.done)}
                 >
-                  <span className={s.taskWhen}>{taskWhen(t)}</span>
+                  <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
                   <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
-                    {t.title}
+                    {t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
                     {t.must && <span className={s.must}>MUST</span>}
                     {data.focus?.includes(t.id) && <span className={s.must}>FOCUS</span>}
                   </span>
@@ -427,6 +456,49 @@ export function Component() {
                 </button>
               ))
             ))}
+
+          {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line and an "Excused days" switch, on this phone only. */}
+          {open && tasks.some((t) => t.builtin) && (
+            <div className={s.salah}>
+              {sister && !noteSeen && (
+                <p className={s.salahNote}>
+                  {SISTER_LINE}{' '}
+                  <button
+                    type="button"
+                    className={s.salahGotIt}
+                    onClick={() => {
+                      writeFlag(SALAH_NOTE_KEY, true);
+                      setNoteSeen(true);
+                    }}
+                  >
+                    Got it
+                  </button>
+                </p>
+              )}
+              <div className={s.salahHead}>
+                <span className={s.salahLabel}>Fajr, Dhuhr, Asr, Maghrib and Isha are built in.</span>
+                <button type="button" className={s.salahGotIt} aria-expanded={salahHelp} aria-controls="salah-help" onClick={() => setSalahHelp((o) => !o)}>
+                  What&apos;s this?
+                </button>
+              </div>
+              <p id="salah-help" className={s.salahNote} hidden={!salahHelp}>
+                They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
+                they count toward your day like any action. To make one MUST, use Settings.
+                {sister ? ` ${SISTER_LINE}` : ''}
+              </p>
+              {sister && (
+                <Toggle
+                  title="Excused days"
+                  subline="Shows the five as “Remember Allah” at each prayer time. Saved only on this phone."
+                  checked={excused}
+                  onChange={(on) => {
+                    writeFlag(EXCUSED_KEY, on);
+                    setExcused(on);
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {family && (
             <Link to="/community/family" className={s.family} aria-label={`${family.name} family, ${onTrack} of ${family.members.length} on track`}>
