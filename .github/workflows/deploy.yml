@@ -29,6 +29,8 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.deployment-url }}
     environment: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
     # Write access is asked for per job; the repo default stays read-only.
     permissions:
@@ -143,3 +145,83 @@ jobs:
             } else {
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
+
+  # QA-01: end-to-end checks on this pull request's preview at 390, 820 and 1440 px, as a staging
+  # test member, with a screenshot of every main screen saved as an artifact for the reviewer.
+  # The test member lives on staging only; the service key is read at run time and never stored.
+  e2e:
+    name: End-to-end (preview at 390, 820, 1440)
+    needs: deploy
+    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Browser for Playwright
+        run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      # Staging only: refuse the production project outright. Keys are masked before use.
+      - name: Staging keys for the test member
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+            echo "::error::The end-to-end test member runs on staging only."; exit 1
+          fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          {
+            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
+            echo "SUPABASE_SERVICE_KEY=${service}"
+            echo "SUPABASE_ANON_KEY=${anon}"
+          } >> "$GITHUB_ENV"
+      - name: Staging test member
+        run: node e2e/setup-member.mjs
+      - name: Playwright
+        run: npx playwright test
+      - name: Screens and report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screens-${{ github.event.pull_request.head.sha }}
+          path: |
+            test-results/screens
+            playwright-report
+          retention-days: 14
+      - name: Comment the result on the pull request
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let stats = null;
+            try { stats = JSON.parse(fs.readFileSync('test-results/results.json', 'utf8')).stats; } catch {}
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const marker = '<!-- wmt-e2e -->';
+            const line = stats
+              ? `${stats.unexpected ? '❌' : '✅'} ${stats.expected} passed, ${stats.unexpected} failed, ${stats.flaky} flaky, ${stats.skipped} skipped`
+              : '❌ The end-to-end run stopped before Playwright finished';
+            const body = `${marker}\n**End-to-end (390, 820, 1440):** ${line}\n\nScreenshots of every main screen at each width: the \`e2e-screens-…\` artifact on [this run](${run}).`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
