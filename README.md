@@ -67,6 +67,8 @@ VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<staging anon or publishable key>
 ```
 
+End-to-end checks (QA-01): on every pull request, after the preview deploys, the deploy workflow's `e2e` job runs Playwright (`e2e/`) against the preview at 390, 820 and 1440 px. It signs in as a **staging-only** test member (`qa-e2e@example.test`, made by `e2e/setup-member.mjs` with the staging service key, read at run time; no email is sent; it refuses the production project). Every main screen is saved as a screenshot in the `e2e-screens-<sha>` artifact, and the result is commented on the pull request. To run locally against a preview: `PREVIEW_URL=https://<branch>.wmt-v2.pages.dev npx playwright test` (signed-out screens only, unless `e2e/.auth/session.json` exists).
+
 Paystack (PAY-02): each GitHub environment holds the secret `PAYSTACK_SECRET_KEY` and the variable `VITE_PAYSTACK_PUBLIC_KEY`. Both are **test keys** on staging and, until go-live (B-15), on production. The deploy workflow puts the public key in the build and refuses a live key in a preview; the Workers workflow checks the secret key and gives it to the payments Worker only. To try payments locally, add the staging test public key as `VITE_PAYSTACK_PUBLIC_KEY` in `.env.local`.
 
 Sign-in code lives only in `src/lib/auth` (F-11); `npm run check:auth` fails the build otherwise.

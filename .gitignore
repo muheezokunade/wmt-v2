@@ -8,3 +8,8 @@ dist
 .DS_Store
 coverage
 .vite
+
+# Playwright (QA-01)
+e2e/.auth
+test-results
+playwright-report
