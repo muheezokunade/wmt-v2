@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { initials } from '../../lib/families';
-import { groupInbox, inboxKey, markRead, unreadKey, useInbox, type InboxRow } from '../../lib/inbox';
+import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
 import s from './Notifications.module.css';
 
 /**
@@ -12,6 +11,23 @@ import s from './Notifications.module.css';
  * Earlier. Each row: a circle, one line, the time and an unread dot; the same reminder on the
  * same day collapses into one row. Opening a row marks it read and goes where it points.
  */
+
+const PATHS: Record<Badge, string> = {
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0',
+};
+function Icon({ badge }: { badge: Badge }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[badge]} />
+    </svg>
+  );
+}
 
 const time = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)).replace(' ', '').toLowerCase();
@@ -52,7 +68,7 @@ export function Component() {
       <li key={row.key}>
         <button type="button" className={s.row} onClick={() => open(row)}>
           <span className={s.circle} aria-hidden="true">
-            {row.count > 1 ? row.count : initials(row.title)}
+            {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title)} />}
           </span>
           <span className={s.text}>
             {row.title}
@@ -111,7 +127,7 @@ export function Component() {
         )}
 
         <p className={s.note}>
-          Quiet hours 11:30pm to 5am. Reminders move around prayer times. <Link to="/you/settings">Change</Link>
+          Quiet hours 11:30pm to 5am. <Link to="/you/settings">Change</Link>
         </p>
       </div>
     </>
