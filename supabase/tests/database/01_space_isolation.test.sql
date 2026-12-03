@@ -152,6 +152,18 @@ insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
 
+-- G-09: personal money is independent per Space, including preserved legacy rows.
+insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,entry_on)
+select gen_random_uuid(),space_id,user_id,'income',100000,'Salary',current_date from public.memberships where role = 'owner';
+insert into public.money_months (space_id,user_id,month,budget_kobo)
+select space_id,user_id,date_trunc('month',current_date::timestamp)::date,60000 from public.memberships where role = 'owner';
+insert into public.money_budget_items (space_id,user_id,month,category,amount_kobo)
+select space_id,user_id,month,'Food',30000 from public.money_months;
+insert into public.money_goals (id,space_id,user_id,kind,title,target_kobo)
+select gen_random_uuid(),space_id,user_id,'saving','Emergency fund',100000 from public.memberships where role = 'owner';
+insert into public.money_legacy_rows (space_id,user_id,source_table,source_id,payload)
+select space_id,user_id,'fin_accounts',gen_random_uuid(),'{}'::jsonb from public.memberships where role = 'owner';
+
 -- Test helpers -------------------------------------------------------------------
 
 create schema tests;
