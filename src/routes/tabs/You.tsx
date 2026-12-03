@@ -8,6 +8,7 @@ import { BELTS, beltFor } from '../../lib/belts';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from '../you/You.module.css';
+import { useUnreadCount } from '../../lib/inbox';
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
@@ -17,6 +18,7 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
  * Medals come with G-06.
  */
 export function Component() {
+  const unread = useUnreadCount();
   const auth = useAuth();
   const navigate = useNavigate();
   const space = useSpace();
@@ -33,7 +35,7 @@ export function Component() {
 
   return (
     <>
-      <TabHeader title="You" unread={0} settingsTo="/you/settings" />
+      <TabHeader title="You" unread={unread} settingsTo="/you/settings" />
       <div className={s.body}>
         <section className={s.profile} aria-label="Profile">
           <span className={s.avatar} aria-hidden="true">
