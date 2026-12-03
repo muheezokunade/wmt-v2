@@ -39,5 +39,14 @@ begin
     execute 'update public.miss_items set status = ''confirmed'', confirmed_at = now()
               where owner_id = $1 and status in (''open'', ''submitted'')' using v_user;
   end if;
+
+  -- D-11: the test member has finished the first 10 days (covenant and consent included).
+  if to_regclass('public.onboarding') is not null then
+    execute 'insert into public.onboarding (space_id, user_id, step, completed_at) values ($1, $2, 6, now())
+              on conflict (space_id, user_id) do update set step = 6, completed_at = coalesce(onboarding.completed_at, now())'
+      using v_space, v_user;
+    execute 'insert into public.covenant_acceptances (space_id, user_id, version) values ($1, $2, private.covenant_version())
+              on conflict do nothing' using v_space, v_user;
+  end if;
 end $$;
 select 'Test member profile, membership and goal ready' as done;

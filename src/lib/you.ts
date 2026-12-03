@@ -11,6 +11,8 @@ export type Profile = {
   gender: 'brother' | 'sister' | null;
   time_zone: string;
   family_visibility_at: string | null;
+  /** 18 or over, confirmed (DEC-26). */
+  adult_confirmed_at?: string | null;
   deletion_requested_at: string | null;
   created_at: string;
 };
@@ -24,7 +26,7 @@ export function useProfile(userId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase()
         .from('profiles')
-        .select('id, first_name, gender, time_zone, family_visibility_at, deletion_requested_at, created_at')
+        .select('id, first_name, gender, time_zone, adult_confirmed_at, family_visibility_at, deletion_requested_at, created_at')
         .eq('id', userId as string)
         .single();
       if (error) throw error;

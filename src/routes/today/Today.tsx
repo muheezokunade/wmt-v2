@@ -7,6 +7,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
 import { initials } from '../../lib/families';
+import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
@@ -61,6 +62,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
+  const onboarding = useOnboarding(space.id, userId);
   const profile = useProfile(userId);
   const data = query.data;
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
@@ -196,6 +198,15 @@ export function Component() {
   }
   if (!data.has_goals) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+  }
+  // Last: the first-10-days checklist (D-11), until it's done.
+  if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
+    const step = onboarding.data?.step ?? 1;
+    cards.push({
+      id: 'welcome',
+      text: `Finish setting up: ${step - 1} of 6 steps done. It takes a few minutes.`,
+      action: { label: 'Continue', to: `/welcome/${step}` },
+    });
   }
   const card = cards.find((c) => !hidden.includes(c.id));
 

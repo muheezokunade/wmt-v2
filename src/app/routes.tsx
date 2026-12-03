@@ -13,6 +13,9 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      // D-11: the first 10 days.
+      { path: '/welcome', element: <Navigate to="/welcome/1" replace /> },
+      { path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
