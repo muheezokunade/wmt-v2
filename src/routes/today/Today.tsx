@@ -8,6 +8,7 @@ import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
 import { initials } from '../../lib/families';
 import { missCard, useMyMissItems } from '../../lib/missed';
+import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
 import { PRAYERS, toHours, usePrayerTimes } from '../../lib/prayer';
@@ -64,6 +65,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
   const missItems = useMyMissItems(space.id, userId);
+  const onboarding = useOnboarding(space.id, userId);
   const profile = useProfile(userId);
   // G-17: the member's prayer times for the day, when they've set a city.
   const place = profile.data?.prayer_city && profile.data.prayer_country
@@ -212,6 +214,15 @@ export function Component() {
   }
   if (!data.has_goals) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+  }
+  // Last: the first-10-days checklist (D-11), until it's done.
+  if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
+    const step = onboarding.data?.step ?? 1;
+    cards.push({
+      id: 'welcome',
+      text: `Finish setting up: ${step - 1} of 6 steps done. It takes a few minutes.`,
+      action: { label: 'Continue', to: `/welcome/${step}` },
+    });
   }
   // A blocked card can't be put off: it's the way back to ticking.
   const card = cards.find((c) => (blocked && c.id.startsWith('miss:')) || !hidden.includes(c.id));

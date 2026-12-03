@@ -19,6 +19,8 @@ export type Profile = {
   prayer_city?: string | null;
   prayer_country?: string | null;
   prayer_method?: number;
+  /** 18 or over, confirmed (DEC-26). */
+  adult_confirmed_at?: string | null;
   deletion_requested_at: string | null;
   created_at: string;
 };
@@ -32,7 +34,7 @@ export function useProfile(userId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase()
         .from('profiles')
-        .select('id, first_name, gender, time_zone, time_zone_next, time_zone_from, time_zone_changed_at, prayer_city, prayer_country, prayer_method, family_visibility_at, deletion_requested_at, created_at')
+        .select('id, first_name, gender, time_zone, time_zone_next, time_zone_from, time_zone_changed_at, prayer_city, prayer_country, prayer_method, adult_confirmed_at, family_visibility_at, deletion_requested_at, created_at')
         .eq('id', userId as string)
         .single();
       if (error) throw error;
