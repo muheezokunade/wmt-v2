@@ -13,6 +13,9 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      // D-11: the first 10 days.
+      { path: '/welcome', element: <Navigate to="/welcome/1" replace /> },
+      { path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
       // D-05: one missed-day item (voice note or donation proof).
       { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
@@ -36,6 +39,10 @@ export const routes: RouteObject[] = [
       // G-10: settings, data download and account deletion (07 C18).
       { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
       { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
+      // D-06: leave and grace (07 C6).
+      { path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
+      { path: '/you/grace/comeback', lazy: () => import('../routes/grace/Comeback') },
+      { path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).

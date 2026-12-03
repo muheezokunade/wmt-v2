@@ -16,6 +16,8 @@ interface ImportMetaEnv {
    * staging and, until go-live (B-15), on production too. Public by design: it only opens Popup.
    */
   readonly VITE_PAYSTACK_PUBLIC_KEY?: string;
+  /** The VAPID public key for web push (D-08); a variable in each GitHub environment. */
+  readonly VITE_VAPID_PUBLIC_KEY?: string;
   /** The git commit the build came from. */
   readonly VITE_RELEASE?: string;
 }

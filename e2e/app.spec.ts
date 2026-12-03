@@ -12,6 +12,16 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'grow', path: '/grow', heading: 'Grow' },
   { name: 'you', path: '/you', heading: 'You' },
   { name: 'you-settings', path: '/you/settings', heading: 'Settings' },
+  { name: 'you-grace', path: '/you/grace', heading: 'Leave and grace' },
+  { name: 'you-grace-comeback', path: '/you/grace/comeback', heading: 'Comeback mode' },
+  { name: 'you-grace-pause', path: '/you/grace/pause', heading: 'Pause' },
+  // D-11: the first 10 days, each step as it looks (viewing doesn't change anything).
+  { name: 'welcome-1', path: '/welcome/1' },
+  { name: 'welcome-2', path: '/welcome/2' },
+  { name: 'welcome-3', path: '/welcome/3' },
+  { name: 'welcome-4', path: '/welcome/4' },
+  { name: 'welcome-5', path: '/welcome/5' },
+  { name: 'welcome-6', path: '/welcome/6' },
 ];
 
 test.describe('signed in', () => {
