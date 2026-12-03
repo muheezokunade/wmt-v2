@@ -14,6 +14,9 @@
       "path": "./workers/files"
     },
     {
+      "path": "./workers/payments"
+    },
+    {
       "path": "./workers/notify"
     }
   ]
