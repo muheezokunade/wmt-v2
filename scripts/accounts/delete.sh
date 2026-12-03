@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # G-10: delete accounts whose members asked for it (You > Settings > Delete my account).
 # For each: delete their files from R2 (a missing object counts as gone), remove those rows, then
-# delete the account; everything else that was theirs goes with it (foreign keys cascade).
+# delete the account; everything else that was theirs goes with it (foreign keys cascade), except
+# payment records, which stay without the person (DEC-32). Then payment records older than 6 years
+# are deleted.
 #
 #   scripts/accounts/delete.sh                       list only (dry run)
 #   ACCOUNT_DELETION=true scripts/accounts/delete.sh  delete
@@ -11,6 +13,10 @@ set -euo pipefail
 : "${DB_URL:?}" "${R2_ACCOUNT_ID:?}" "${R2_BUCKET:?}" "${R2_ACCESS_KEY_ID:?}" "${R2_SECRET_ACCESS_KEY:?}"
 base="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}"
 sql() { psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "$1"; }
+
+# Payment records older than 6 years (DEC-32): counted on a dry run, deleted otherwise.
+if [ "${ACCOUNT_DELETION:-false}" = "true" ]; then expire=true; else expire=false; fi
+echo "Payment records older than 6 years: $(sql "select private.expire_payment_records(${expire})")"
 
 accounts=$(sql "select user_id from private.accounts_due_for_deletion(50)")
 count=$(printf '%s' "$accounts" | grep -c . || true)

@@ -47,6 +47,21 @@ jobs:
           insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds)
             values ('00000000-0000-4000-8000-00000000de03', '00000000-0000-4000-8000-00000000de02',
                     '00000000-0000-4000-8000-00000000de01', 'reflection_note', 'audio/webm', 4, 1);
+          -- DEC-32: a membership payment that must stay (without the person), and one 7 years old that must go.
+          insert into public.member_plans (id, space_id, name, amount_kobo, trial_days)
+            values ('00000000-0000-4000-8000-00000000de04', '00000000-0000-4000-8000-00000000de02', 'CI plan', 500000, 10);
+          insert into public.subscriptions (id, space_id, user_id, plan_id, status)
+            values ('00000000-0000-4000-8000-00000000de05', '00000000-0000-4000-8000-00000000de02',
+                    '00000000-0000-4000-8000-00000000de01', '00000000-0000-4000-8000-00000000de04', 'active');
+          insert into public.invoices (id, space_id, user_id, subscription_id, amount_kobo)
+            values ('00000000-0000-4000-8000-00000000de06', '00000000-0000-4000-8000-00000000de02',
+                    '00000000-0000-4000-8000-00000000de01', '00000000-0000-4000-8000-00000000de05', 500000);
+          insert into public.payments (id, space_id, user_id, invoice_id, reference, amount_kobo) values
+            ('00000000-0000-4000-8000-00000000de07', '00000000-0000-4000-8000-00000000de02', '00000000-0000-4000-8000-00000000de01',
+             '00000000-0000-4000-8000-00000000de06', 'ci-delete-keep', 500000);
+          insert into public.payments (id, space_id, user_id, reference, amount_kobo, created_at) values
+            ('00000000-0000-4000-8000-00000000de08', '00000000-0000-4000-8000-00000000de02', null,
+             'ci-delete-old', 500000, now() - interval '7 years');
           update public.profiles set deletion_requested_at = now() where id = '00000000-0000-4000-8000-00000000de01';
           select r2_key from public.files where id = '00000000-0000-4000-8000-00000000de03';
           SQL
@@ -61,15 +76,20 @@ jobs:
         env:
           ACCOUNT_DELETION: "true"
         run: bash scripts/accounts/delete.sh
-      - name: The file and the account are gone; one audit line
+      - name: The file and the account are gone; one audit line; payments kept without the person, old ones gone
         run: |
           status=$(curl -s -o /dev/null -w '%{http_code}' -I --aws-sigv4 "aws:amz:auto:s3" \
             --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${TEST_KEY}")
           users=$(psql "$DB_URL" -At -c "select count(*) from auth.users where id = '00000000-0000-4000-8000-00000000de01'")
           members=$(psql "$DB_URL" -At -c "select count(*) from public.memberships where user_id = '00000000-0000-4000-8000-00000000de01'")
           logged=$(psql "$DB_URL" -At -c "select count(*) from public.audit_log where action = 'account.deleted' and target_id = '00000000-0000-4000-8000-00000000de01'")
+          kept=$(psql "$DB_URL" -At -c "select count(*) from public.payments where id = '00000000-0000-4000-8000-00000000de07' and user_id is null")
+          ended=$(psql "$DB_URL" -At -c "select status from public.subscriptions where id = '00000000-0000-4000-8000-00000000de05' and user_id is null")
+          old=$(psql "$DB_URL" -At -c "select count(*) from public.payments where id = '00000000-0000-4000-8000-00000000de08'")
           echo "R2 object: HTTP ${status} · accounts left: ${users} · memberships left: ${members} · audit lines: ${logged}"
-          [ "$status" = "404" ] && [ "$users" = "0" ] && [ "$members" = "0" ] && [ "$logged" = "1" ]
+          echo "Payment kept without the person: ${kept} · membership: ${ended} · 7-year-old payment left: ${old}"
+          [ "$status" = "404" ] && [ "$users" = "0" ] && [ "$members" = "0" ] && [ "$logged" = "1" ] \
+            && [ "$kept" = "1" ] && [ "$ended" = "ended" ] && [ "$old" = "0" ]
 
   delete:
     name: Account deletion (staging)

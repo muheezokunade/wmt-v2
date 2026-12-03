@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, SubHeader, Toggle } from '../../components/ui';
+import { Button, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
-import { buildMyDataZip, profileKey, setFamilySharing, updateProfile, useProfile } from '../../lib/you';
+import { buildMyDataZip, profileKey, updateProfile, useProfile } from '../../lib/you';
 import s from './You.module.css';
 
 /**
- * Settings and covenant (/you/settings; 07 C18): profile, Space switcher, family sharing
- * (DEC-15), download my data, delete account. Reminders, prayer city, leaderboard opt-out and
- * the covenant come with their own tasks (D-08, G-17, G-02, D-11).
+ * Settings and covenant (/you/settings; 07 C18): profile, Space switcher, what the Buddy Family
+ * sees, download my data, delete account. Brother/Sister is read-only (DEC-33) and family
+ * visibility is what the member agreed when they joined (DEC-34); both change through an admin.
+ * Reminders, prayer city, leaderboard opt-out and the covenant come with their own tasks (D-08,
+ * G-17, G-02, D-11).
  */
 export function Component() {
   const auth = useAuth();
@@ -22,7 +24,6 @@ export function Component() {
   const spaces = useMySpaces(userId);
 
   const [firstName, setFirstName] = useState('');
-  const [gender, setGender] = useState<'brother' | 'sister' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,7 +32,6 @@ export function Component() {
   useEffect(() => {
     if (profile.data) {
       setFirstName(profile.data.first_name ?? '');
-      setGender(profile.data.gender);
     }
   }, [profile.data]);
 
@@ -75,6 +75,7 @@ export function Component() {
   }
 
   const sharing = Boolean(profile.data?.family_visibility_at);
+  const gender = profile.data?.gender;
 
   return (
     <>
@@ -86,24 +87,17 @@ export function Component() {
             First name
           </label>
           <input id="first-name" className={s.input} maxLength={40} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-          <span className={s.label}>Brother or sister</span>
-          <ChipGroup label="Brother or sister" single>
-            <Chip mode="radio" selected={gender === 'brother'} onClick={() => setGender('brother')}>
-              Brother
-            </Chip>
-            <Chip mode="radio" selected={gender === 'sister'} onClick={() => setGender('sister')}>
-              Sister
-            </Chip>
-          </ChipGroup>
-          <p className={s.help}>Used to pair you with a buddy of the same gender.</p>
           <div className={s.actions}>
             <Button
               disabled={busy !== null || firstName.trim().length < 1}
-              onClick={() => void run('profile', () => updateProfile(userId as string, { first_name: firstName.trim(), gender }), 'Saved.')}
+              onClick={() => void run('profile', () => updateProfile(userId as string, { first_name: firstName.trim() }), 'Saved.')}
             >
               Save
             </Button>
           </div>
+          <span className={s.label}>Brother or sister</span>
+          <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
+          <p className={s.help}>Set when you joined. Ask an admin to change it.</p>
         </section>
 
         {(spaces.data?.length ?? 0) > 1 && (
@@ -131,14 +125,13 @@ export function Component() {
         )}
 
         <section className={s.section} aria-labelledby="privacy-h">
-          <h2 id="privacy-h">Privacy</h2>
-          <Toggle
-            title="Family sharing"
-            subline="Your Buddy Family sees your goals, daily tasks and day results."
-            checked={sharing}
-            disabled={busy !== null || !profile.data}
-            onChange={(on) => void run('sharing', () => setFamilySharing(userId as string, on))}
-          />
+          <h2 id="privacy-h">Your Buddy Family</h2>
+          <p className={s.help}>
+            {sharing
+              ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
+              : "Your Buddy Family doesn't see your goals, daily actions or day results."}{' '}
+            To leave your family, ask an admin.
+          </p>
         </section>
 
         <section className={s.section} aria-labelledby="data-h">

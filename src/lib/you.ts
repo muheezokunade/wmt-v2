@@ -33,17 +33,9 @@ export function useProfile(userId: string | null) {
   });
 }
 
-export async function updateProfile(userId: string, patch: Partial<Pick<Profile, 'first_name' | 'gender'>>): Promise<void> {
+/** Members change only their first name here. Brother/Sister is set by an admin (DEC-33). */
+export async function updateProfile(userId: string, patch: Pick<Profile, 'first_name'>): Promise<void> {
   const { error } = await supabase().from('profiles').update(patch).eq('id', userId);
-  if (error) throw error;
-}
-
-/** Family sharing (DEC-15): on = the Buddy Family sees my goals and days. */
-export async function setFamilySharing(userId: string, on: boolean): Promise<void> {
-  const { error } = await supabase()
-    .from('profiles')
-    .update({ family_visibility_at: on ? new Date().toISOString() : null })
-    .eq('id', userId);
   if (error) throw error;
 }
 

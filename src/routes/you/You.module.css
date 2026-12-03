@@ -48,3 +48,4 @@
 .dangerLink { color: var(--danger); }
 .spaceRow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }
+.readOnly { margin: 4px 0 0; font-size: 15px; line-height: 22px; color: var(--ink); }

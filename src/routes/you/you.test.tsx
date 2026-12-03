@@ -11,7 +11,6 @@ vi.mock('../../lib/you', async (importOriginal) => {
   return {
     ...real,
     updateProfile: vi.fn().mockResolvedValue(undefined),
-    setFamilySharing: vi.fn().mockResolvedValue(undefined),
     requestAccountDeletion: vi.fn().mockResolvedValue(undefined),
     buildMyDataZip: vi.fn(),
   };
@@ -96,22 +95,28 @@ describe('You (G-10)', () => {
 });
 
 describe('Settings (G-10)', () => {
-  it('saves the profile and turns family sharing on', async () => {
+  it('saves the first name; Brother/Sister is read-only (DEC-33)', async () => {
     const user = userEvent.setup();
     open('/you/settings');
     const name = await screen.findByLabelText('First name');
     await waitFor(() => expect((name as HTMLInputElement).value).toBe('Amina'));
     await user.clear(name);
     await user.type(name, 'Aminah');
-    await user.click(screen.getByRole('radio', { name: 'Brother' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(you.updateProfile).toHaveBeenCalledWith(TEST_USER.id, { first_name: 'Aminah', gender: 'brother' }));
+    await waitFor(() => expect(you.updateProfile).toHaveBeenCalledWith(TEST_USER.id, { first_name: 'Aminah' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
 
-    const sharing = screen.getByRole('switch', { name: /Family sharing/ });
-    expect(sharing.getAttribute('aria-checked')).toBe('false');
-    await user.click(sharing);
-    await waitFor(() => expect(you.setFamilySharing).toHaveBeenCalledWith(TEST_USER.id, true));
+    expect(screen.getByText('Sister')).toBeTruthy();
+    expect(screen.getByText('Set when you joined. Ask an admin to change it.')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Brother' })).toBeNull();
+  });
+
+  it('says what the Buddy Family sees, with no switch (DEC-34)', async () => {
+    open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
+    expect(
+      await screen.findByText(/Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
+    ).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it('only shows the Space switcher to members of more than one Space', async () => {
