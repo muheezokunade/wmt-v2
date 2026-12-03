@@ -186,6 +186,9 @@ describe('A family member needs you (D-13)', () => {
     });
     expect(await screen.findByText('Zainab has been quiet for 3 days. A nudge can help.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open family' }).getAttribute('href')).toBe('/community/family');
+  });
+});
+
 describe('Built-in salah (D-14, Dec-38)', () => {
   const prayer = (id: string, title: string, builtin: 'fajr' | 'asr', anchor: 'after_fajr' | 'after_asr') =>
     ({ id, title, anchor, at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: false, builtin });
