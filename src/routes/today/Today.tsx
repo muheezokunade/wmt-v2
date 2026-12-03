@@ -130,7 +130,12 @@ export function Component() {
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
   const tasks = (data?.tasks ?? [])
     .map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }))
-    .sort((a, b) => taskHour(a) - taskHour(b) || a.title.localeCompare(b.title));
+    .sort((a, b) => {
+      // Comeback mode's focus actions first (D-06), then by time.
+      const fa = data?.focus?.includes(a.id) ? 0 : 1;
+      const fb = data?.focus?.includes(b.id) ? 0 : 1;
+      return fa - fb || taskHour(a) - taskHour(b) || a.title.localeCompare(b.title);
+    });
 
   if (!data) {
     return (
@@ -170,6 +175,13 @@ export function Component() {
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
+  } else if (data.day_off) {
+    subline =
+      data.day_off === 'leave'
+        ? 'A leave day. Nothing counts today; your streak is safe.'
+        : data.day_off === 'free'
+          ? 'A free day for everyone. Nothing counts today.'
+          : "You're paused. Nothing counts until your pause ends.";
   } else if (total === 0) {
     subline = data.has_goals ? 'Your actions start tomorrow.' : 'No actions today yet.';
   } else if (sc.perfect) {
@@ -225,7 +237,15 @@ export function Component() {
   // A blocked card can't be put off: it's the way back to ticking.
   const card = cards.find((c) => (blocked && c.id.startsWith('miss:')) || !hidden.includes(c.id));
 
-  const status = locked ? 'Locked' : total === 0 ? null : sc.met ? 'On track' : `${sc.need} to go`;
+  const status = locked
+    ? 'Locked'
+    : data.day_off
+      ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
+      : total === 0
+        ? null
+        : sc.met
+          ? 'On track'
+          : `${sc.need} to go`;
   const family = data.family;
   const visible = family?.members.filter((m) => m.pct !== null) ?? [];
   const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct).length;
@@ -375,6 +395,7 @@ export function Component() {
                   <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
                     {t.title}
                     {t.must && <span className={s.must}>MUST</span>}
+                    {data.focus?.includes(t.id) && <span className={s.must}>FOCUS</span>}
                   </span>
                   <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
                     {t.done && (
