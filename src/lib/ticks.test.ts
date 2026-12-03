@@ -1,0 +1,48 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushTicks, pendingFor, queueTick } from './ticks';
+
+const rpc = vi.fn();
+vi.mock('./supabase', () => ({ supabase: () => ({ rpc }) }));
+
+beforeEach(() => {
+  window.localStorage.clear();
+  rpc.mockReset();
+});
+
+describe('the tick queue (D-02)', () => {
+  it('sends ticks oldest first, drops what the database refuses, and keeps the rest when offline', async () => {
+    rpc
+      .mockResolvedValueOnce({ error: null })
+      .mockResolvedValueOnce({ error: { message: 'day_locked' } })
+      .mockResolvedValueOnce({ error: { message: 'TypeError: Failed to fetch' } });
+    queueTick({ userId: 'u', taskId: 'c', day: '2027-03-10', done: true }, new Date('2027-03-10T08:02:00Z'));
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true }, new Date('2027-03-10T08:00:00Z'));
+    queueTick({ userId: 'u', taskId: 'b', day: '2027-03-09', done: true }, new Date('2027-03-10T08:01:00Z'));
+
+    const result = await flushTicks('u', Date.parse('2027-03-10T09:00:00Z'));
+    expect(result).toMatchObject({ sent: 1, offline: true });
+    expect(result.refused.map((r) => r.reason)).toEqual(['day_locked']);
+    expect(rpc).toHaveBeenNthCalledWith(1, 'set_task_done', {
+      p_task: 'a', p_day: '2027-03-10', p_done: true, p_mutation: expect.any(String), p_ticked_at: '2027-03-10T08:00:00.000Z',
+    });
+    expect(pendingFor('u', '2027-03-10')).toEqual(new Map([['c', true]]));
+  });
+
+  it('a retry sends the same mutation id, so the database never counts it twice', async () => {
+    rpc.mockResolvedValueOnce({ error: { message: 'Failed to fetch' } }).mockResolvedValueOnce({ error: null });
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true });
+    await flushTicks('u');
+    await flushTicks('u');
+    expect(rpc.mock.calls[0]?.[1].p_mutation).toBe(rpc.mock.calls[1]?.[1].p_mutation);
+    expect(pendingFor('u', '2027-03-10').size).toBe(0);
+  });
+
+  it('the newest tap wins, and ticks older than 14 days are dropped', async () => {
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true }, new Date('2027-03-10T08:00:00Z'));
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: false }, new Date('2027-03-10T08:05:00Z'));
+    expect(pendingFor('u', '2027-03-10').get('a')).toBe(false);
+    const result = await flushTicks('u', Date.parse('2027-03-30T00:00:00Z'));
+    expect(rpc).not.toHaveBeenCalled();
+    expect(result.refused).toHaveLength(2);
+  });
+});

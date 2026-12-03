@@ -1,0 +1,112 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+import type { Anchor, Pillar } from './goals';
+
+/** One action on the open day, from my_day (D-02). */
+export type DayTask = { id: string; title: string; anchor: Anchor; at_time: string | null; must: boolean; goal_id: string; pillar: Pillar; done: boolean };
+export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
+export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
+
+export type MyDay = {
+  day: string;
+  now: string;
+  lock_at: string;
+  time_zone: string;
+  standard_pct: number;
+  tasks: DayTask[];
+  result: { status: DayStatus; pct: number } | null;
+  yesterday: { status: DayStatus; pct: number } | null;
+  stats: { coins: number; xp: number; streak: number; best_streak: number };
+  week: { on_track: number; closed: number };
+  family: { id: string; name: string; members: FamilyMember[] } | null;
+  has_goals: boolean;
+  plan_month: string | null;
+};
+
+export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;
+
+/** The Today screen's one read; refreshed every minute and when the app comes back. */
+export function useMyDay(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: myDayKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().rpc('my_day', { p_space: spaceId });
+      if (error) throw error;
+      return data as MyDay;
+    },
+  });
+}
+
+/** Rough hours for actions tied to a prayer or part of the day, until prayer times come (G-17). */
+const ANCHOR_HOUR: Record<Anchor, number> = {
+  after_fajr: 5.6,
+  morning: 7,
+  after_zuhr: 13.25,
+  after_asr: 16.5,
+  after_maghrib: 18.75,
+  after_isha: 20.25,
+  evening: 21,
+  any_time: 14,
+  at_time: 12,
+};
+const ANCHOR_SHORT: Record<Anchor, string> = {
+  after_fajr: 'Fajr',
+  morning: 'Morning',
+  after_zuhr: 'Dhuhr',
+  after_asr: 'Asr',
+  after_maghrib: 'Maghrib',
+  after_isha: 'Isha',
+  evening: 'Evening',
+  any_time: 'Day',
+  at_time: '',
+};
+
+export function taskHour(task: Pick<DayTask, 'anchor' | 'at_time'>): number {
+  if (task.anchor === 'at_time' && task.at_time) {
+    const [h, m] = task.at_time.split(':').map(Number);
+    return (h ?? 0) + (m ?? 0) / 60;
+  }
+  return ANCHOR_HOUR[task.anchor];
+}
+
+/** "5:20", "Fajr", "Day" for the time column. */
+export function taskWhen(task: Pick<DayTask, 'anchor' | 'at_time'>): string {
+  if (task.anchor === 'at_time' && task.at_time) {
+    const [h, m] = task.at_time.split(':').map(Number);
+    const hh = (h ?? 0) % 12 || 12;
+    return `${hh}:${String(m ?? 0).padStart(2, '0')}`;
+  }
+  return ANCHOR_SHORT[task.anchor];
+}
+
+/** The day's score as the engine counts it (D-03): perfect, on track at the Space standard, or not yet. */
+export function score(done: number, total: number, standard: number) {
+  const pct = total ? Math.floor((done * 100) / total) : 0;
+  const perfect = total > 0 && done === total;
+  const met = total > 0 && done * 100 >= standard * total;
+  const need = Math.max(0, Math.ceil((standard * total) / 100) - done);
+  return { pct, perfect, met, need };
+}
+
+/** Hours since local midnight in a time zone (24.5 = 00:30 the next day, relative to p_day). */
+export function hoursIn(timeZone: string, at: Date, day: string): number {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(at);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0';
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  const extra = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000) * 24;
+  return extra + Number(get('hour')) + Number(get('minute')) / 60;
+}
+
+/** "11pm", "11:30pm", "midnight" in the member's own time zone. */
+export function clockIn(timeZone: string, at: Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  if (h === 0 && m === 0) return 'midnight';
+  const hh = h % 12 || 12;
+  return `${hh}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+}

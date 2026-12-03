@@ -39,6 +39,12 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --command 'SET session_replication_role = replica' \
   --file "$dump/app-data.sql"
 
+# The pg_cron jobs (older backups have none).
+if [ -s "$dump/cron-jobs.sql" ]; then
+  psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
+  echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
+fi
+
 echo "Restored. Rows now in the scratch database:"
 psql "$DB_URL" -At -c "select 'spaces', count(*) from public.spaces union all
                        select 'memberships', count(*) from public.memberships union all

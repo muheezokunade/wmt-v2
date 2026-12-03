@@ -28,11 +28,22 @@ psql "${DB_URL:?DB_URL is needed to save our triggers on auth tables}" -At -v ON
    order by t.tgname" > "$out/auth-triggers.sql"
 echo "Saved $(grep -c . "$out/auth-triggers.sql" || true) trigger(s) on auth tables."
 
+# pg_cron schedules (D-03 closes due days every 15 minutes). The schema dump has the extension
+# but not its jobs, so without this a restored project would stop closing days.
+if [ "$(psql "$DB_URL" -At -c "select to_regclass('cron.job') is not null")" = "t" ]; then
+  psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "
+    select format('select cron.schedule(%L, %L, %L);', jobname, schedule, command)
+      from cron.job order by jobid" > "$out/cron-jobs.sql"
+else
+  : > "$out/cron-jobs.sql"
+fi
+echo "Saved $(grep -c . "$out/cron-jobs.sql" || true) pg_cron job(s)."
+
 {
   echo "created_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "project_ref=${PROJECT_REF:-unknown}"
   echo "git_sha=${GITHUB_SHA:-local}"
   echo "migrations=$(ls supabase/migrations | sed 's/_.*//' | tr '\n' ' ')"
-  for f in roles schema data app-data auth-triggers; do echo "${f}_bytes=$(wc -c < "$out/$f.sql" | tr -d ' ')"; done
+  for f in roles schema data app-data auth-triggers cron-jobs; do echo "${f}_bytes=$(wc -c < "$out/$f.sql" | tr -d ' ')"; done
 } > "$out/manifest.txt"
 cat "$out/manifest.txt"
