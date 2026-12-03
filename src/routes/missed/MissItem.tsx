@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SubHeader } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
@@ -33,6 +33,9 @@ const UPLOAD_FAILED: Record<string, string> = {
 export function Component() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [parameters] = useSearchParams();
+  const origin = parameters.get('from');
+  const back = origin === 'money' ? '/grow/money' : origin === 'donations' ? '/grow/money/donations' : '/today';
   const queryClient = useQueryClient();
   const auth = useAuth();
   const profile = useProfile(auth.user?.id ?? null);
@@ -46,13 +49,14 @@ export function Component() {
     await queryClient.invalidateQueries({ queryKey: ['miss-items'] });
     await queryClient.invalidateQueries({ queryKey: ['miss-item', id] });
     await queryClient.invalidateQueries({ queryKey: ['my-day'] });
-    navigate('/today', { replace: true });
+    await queryClient.invalidateQueries({ queryKey: ['missed-donations'] });
+    navigate(back, { replace: true });
   }
 
   if (!item.data) {
     return (
       <>
-        <SubHeader title="Missed day" backTo="/today" />
+        <SubHeader title="Missed day" backTo={back} />
         <p className={s.body}>{item.isLoading ? 'Loading…' : "This item wasn't found. It may have been dealt with already."}</p>
       </>
     );
@@ -115,7 +119,7 @@ export function Component() {
 
   return (
     <>
-      <SubHeader title={title} subline={subline} backTo="/today" />
+      <SubHeader title={title} subline={subline} backTo={back} />
       <div className={s.body}>
         <div className={`${s.context} ${overdue && it.status === 'open' ? s.overdue : ''}`}>
           <span className={s.avatar} aria-hidden="true">
