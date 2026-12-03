@@ -68,8 +68,8 @@ select is(private.close_member_day('d5000000-0000-4000-8000-0000000000a1', 'd500
 select results_eq(
   $$ select kind::text, owner_id::text from public.miss_items
       where member_id = 'd5000000-0000-4000-8000-0000000000e1' and day = '2027-03-10' order by kind $$,
-  $$ values ('reflection_note', 'd5000000-0000-4000-8000-0000000000e1'), ('buddy_note', 'd5000000-0000-4000-8000-0000000000e2'),
-            ('donation', 'd5000000-0000-4000-8000-0000000000e1') $$,
+  $$ values ('buddy_note', 'd5000000-0000-4000-8000-0000000000e2'), ('donation', 'd5000000-0000-4000-8000-0000000000e1'),
+            ('reflection_note', 'd5000000-0000-4000-8000-0000000000e1') $$,
   'WMT settings: her reflection, her buddy''s note (owed by the buddy) and her donation');
 select is((pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-10', 'reflection_note')).due_at, '2027-03-11 08:00+00'::timestamptz,
   'the voice notes are due at 9am the next morning, her time');
