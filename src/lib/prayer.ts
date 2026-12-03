@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { isSupabaseConfigured, supabase } from './supabase';
 
 /**
  * Prayer times for Today's arc (G-17; 07 C3), from the free Aladhan API, by the member's city and
@@ -84,3 +85,30 @@ export const toHours = (hhmmValue: string) => {
   const [h, m] = hhmmValue.split(':').map(Number);
   return (h ?? 0) + (m ?? 0) / 60;
 };
+
+/** D-14: the member's built-in prayers and which are MUST (latest version of each, own rows by RLS). */
+export const salahMustKey = (spaceId: string, userId: string | null) => ['salah-must', spaceId, userId] as const;
+
+export function useSalahMust(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: salahMustKey(spaceId, userId),
+    enabled: Boolean(userId) && isSupabaseConfigured,
+    queryFn: async (): Promise<Partial<Record<PrayerKey, boolean>>> => {
+      const { data, error } = await supabase()
+        .from('tasks')
+        .select('builtin, must')
+        .eq('space_id', spaceId)
+        .eq('owner_id', userId as string)
+        .not('builtin', 'is', null)
+        .is('effective_to', null);
+      if (error) throw error;
+      return Object.fromEntries(((data ?? []) as Array<{ builtin: PrayerKey; must: boolean }>).map((r) => [r.builtin, r.must]));
+    },
+  });
+}
+
+/** Marks a built-in prayer MUST or not, from tomorrow. */
+export async function setSalahMust(spaceId: string, prayer: PrayerKey, must: boolean): Promise<void> {
+  const { error } = await supabase().rpc('set_salah_must', { p_space: spaceId, p_prayer: prayer, p_must: must });
+  if (error) throw new Error(error.message);
+}
