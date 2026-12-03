@@ -177,6 +177,7 @@ jobs:
       - name: Staging keys for the test member
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
             echo "::error::The end-to-end test member runs on staging only."; exit 1
@@ -187,13 +188,16 @@ jobs:
           if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
           echo "::add-mask::$service"
           echo "::add-mask::$anon"
+          bash scripts/backup/db-url.sh   # DB_URL (session pooler), password masked
           {
             echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
             echo "SUPABASE_SERVICE_KEY=${service}"
             echo "SUPABASE_ANON_KEY=${anon}"
           } >> "$GITHUB_ENV"
       - name: Staging test member
-        run: node e2e/setup-member.mjs
+        run: |
+          node e2e/setup-member.mjs
+          psql "$DB_URL" -q -f e2e/setup-member.sql
       - name: Playwright
         run: npx playwright test
       - name: Screens and report
