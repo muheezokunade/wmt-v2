@@ -125,7 +125,7 @@ select is(pg_temp.coins('e2'), 20, 'a rejected request refunds nothing');
 
 -- Pause (DEC-24) -----------------------------------------------------------------------------------------
 -- (Her buddy note for the 12th is overdue, which would rightly block a pause: settle it first.)
-update public.miss_items set status = 'confirmed', confirmed_at = now() where owner_id = 'd6000000-0000-4000-8000-0000000000e2';
+update public.miss_items set status = 'confirmed', confirmed_at = '2026-09-13 07:00+00' where owner_id = 'd6000000-0000-4000-8000-0000000000e2';
 select pg_temp.act_as('e2');
 select throws_ok($$ select public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', 5) $$, 'P0001', 'seven_to_thirty', '7 to 30 days');
 select is(public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', 10), '2026-09-29'::date, 'a 10-day pause, booked ahead');
