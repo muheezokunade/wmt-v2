@@ -1,0 +1,36 @@
+-- QA-01: the staging test member's profile, WMT membership and one goal. STAGING ONLY (the
+-- workflow refuses the production project before this runs). Safe to run again.
+\set ON_ERROR_STOP on
+do $$
+declare
+  v_user uuid := (select id from auth.users where email = 'qa-e2e@example.test');
+  v_space uuid := (select id from public.spaces where slug = 'wmt');
+  v_today date := (now() at time zone 'Africa/Lagos')::date;
+  v_month date := date_trunc('month', (now() at time zone 'Africa/Lagos')::date)::date;
+  v_goal uuid;
+begin
+  if v_user is null then raise exception 'The test member has not been created yet (e2e/setup-member.mjs)'; end if;
+  if v_space is null then raise exception 'The WMT Space is missing'; end if;
+
+  -- Name, 18+, Lagos, family visibility; Brother/Sister only if not set yet (DEC-33).
+  update public.profiles
+     set first_name = 'Quinn', adult_confirmed_at = coalesce(adult_confirmed_at, now()), time_zone = 'Africa/Lagos',
+         family_visibility_at = coalesce(family_visibility_at, now()), gender = coalesce(gender, 'sister')
+   where id = v_user;
+
+  insert into public.memberships (space_id, user_id, role, status)
+  values (v_space, v_user, 'member', 'active')
+  on conflict (user_id, space_id) do update set status = 'active';
+
+  -- One goal this month with three daily actions from today (one MUST).
+  if not exists (select 1 from public.goals where owner_id = v_user and month = v_month and dropped_from is null) then
+    insert into public.goals (space_id, owner_id, month, pillar, title, why, target_value, target_unit)
+    values (v_space, v_user, v_month, 'faith', 'Pray all five on time', 'Salah first', 150, 'prayers on time')
+    returning id into v_goal;
+    insert into public.tasks (space_id, owner_id, goal_id, title, anchor, at_time, must, effective_from) values
+      (v_space, v_user, v_goal, 'Pray Fajr on time', 'at_time', '05:20', true, v_today),
+      (v_space, v_user, v_goal, 'Read 2 pages of Qur''an', 'after_fajr', null, false, v_today),
+      (v_space, v_user, v_goal, 'Walk 6,000 steps', 'evening', null, false, v_today);
+  end if;
+end $$;
+select 'Test member profile, membership and goal ready' as done;
