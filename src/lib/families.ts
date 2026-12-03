@@ -136,5 +136,8 @@ async function rpc(name: string, args: Record<string, unknown>) {
 export const createFamily = (spaceId: string, name: string) => rpc('create_family', { p_space: spaceId, p_name: name }) as Promise<string>;
 export const addFamilyMember = (familyId: string, userId: string) => rpc('add_family_member', { p_family: familyId, p_user: userId });
 export const removeFamilyMember = (familyId: string, userId: string) => rpc('remove_family_member', { p_family: familyId, p_user: userId });
+/** DEC-33: only owners and admins change Brother/Sister; a buddy pair it would make mixed ends. */
+export const setMemberGender = (spaceId: string, userId: string, gender: 'brother' | 'sister') =>
+  rpc('set_member_gender', { p_space: spaceId, p_user: userId, p_gender: gender });
 export const setBuddyPair = (familyId: string, one: string, two: string, kind: 'buddy' | 'support' = 'buddy') =>
   rpc('set_buddy_pair', { p_family: familyId, p_one: one, p_two: two, p_kind: kind });

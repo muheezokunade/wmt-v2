@@ -27,6 +27,9 @@ export const routes: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
+      // G-10: settings, data download and account deletion (07 C18).
+      { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).
@@ -58,6 +61,15 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/community/FamilySpace') },
       { path: 'admin', lazy: () => import('../routes/admin/Families') },
+    ],
+  },
+  {
+    path: '/dev/you',
+    lazy: () => import('../routes/dev/YouPreview').then((m) => ({ Component: m.YouPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/tabs/You') },
+      { path: 'settings', lazy: () => import('../routes/you/Settings') },
+      { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
     ],
   },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },

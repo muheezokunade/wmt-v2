@@ -1,0 +1,124 @@
+name: Account deletion
+
+# G-10: members delete their account from You > Settings. This job does the deleting: their
+# files in R2 first, then the account and everything that was theirs.
+#
+#   Nightly 03:30 UTC -> staging. A dry run (list only) until the repository variable
+#                        ACCOUNT_DELETION is "true". Production is not in this workflow yet.
+#   Pull requests      -> end-to-end on a local database with one test object it uploads itself.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/accounts/**"
+      - ".github/workflows/accounts.yml"
+      - "supabase/migrations/*you_account*"
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  end-to-end:
+    name: End-to-end (local database, one test object)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: wmt-v2-files-staging
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A test member who asked to be deleted, with one file in R2
+        run: |
+          key=$(psql "$DB_URL" -At -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000de01', 'delete-ci@example.test');
+          insert into public.spaces (id, slug, name) values ('00000000-0000-4000-8000-00000000de02', 'delete-ci', 'Delete CI');
+          insert into public.memberships (space_id, user_id) values ('00000000-0000-4000-8000-00000000de02', '00000000-0000-4000-8000-00000000de01');
+          insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds)
+            values ('00000000-0000-4000-8000-00000000de03', '00000000-0000-4000-8000-00000000de02',
+                    '00000000-0000-4000-8000-00000000de01', 'reflection_note', 'audio/webm', 4, 1);
+          -- DEC-32: a membership payment that must stay (without the person), and one 7 years old that must go.
+          insert into public.member_plans (id, space_id, name, amount_kobo, trial_days)
+            values ('00000000-0000-4000-8000-00000000de04', '00000000-0000-4000-8000-00000000de02', 'CI plan', 500000, 10);
+          insert into public.subscriptions (id, space_id, user_id, plan_id, status)
+            values ('00000000-0000-4000-8000-00000000de05', '00000000-0000-4000-8000-00000000de02',
+                    '00000000-0000-4000-8000-00000000de01', '00000000-0000-4000-8000-00000000de04', 'active');
+          insert into public.invoices (id, space_id, user_id, subscription_id, amount_kobo)
+            values ('00000000-0000-4000-8000-00000000de06', '00000000-0000-4000-8000-00000000de02',
+                    '00000000-0000-4000-8000-00000000de01', '00000000-0000-4000-8000-00000000de05', 500000);
+          insert into public.payments (id, space_id, user_id, invoice_id, reference, amount_kobo) values
+            ('00000000-0000-4000-8000-00000000de07', '00000000-0000-4000-8000-00000000de02', '00000000-0000-4000-8000-00000000de01',
+             '00000000-0000-4000-8000-00000000de06', 'ci-delete-keep', 500000);
+          insert into public.payments (id, space_id, user_id, reference, amount_kobo, created_at) values
+            ('00000000-0000-4000-8000-00000000de08', '00000000-0000-4000-8000-00000000de02', null,
+             'ci-delete-old', 500000, now() - interval '7 years');
+          update public.profiles set deletion_requested_at = now() where id = '00000000-0000-4000-8000-00000000de01';
+          select r2_key from public.files where id = '00000000-0000-4000-8000-00000000de03';
+          SQL
+          )
+          key="ci-account-test/${GITHUB_RUN_ID}/$(echo "$key" | tail -1)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -c "update public.files set r2_key = '${key}' where id = '00000000-0000-4000-8000-00000000de03'"
+          echo "TEST_KEY=${key}" >> "$GITHUB_ENV"
+          printf 'test' > "$RUNNER_TEMP/test.webm"
+          curl -fsS --aws-sigv4 "aws:amz:auto:s3" --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" \
+            -X PUT --upload-file "$RUNNER_TEMP/test.webm" "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${key}" -o /dev/null
+      - name: Run the deletion job (delete on)
+        env:
+          ACCOUNT_DELETION: "true"
+        run: bash scripts/accounts/delete.sh
+      - name: The file and the account are gone; one audit line; payments kept without the person, old ones gone
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' -I --aws-sigv4 "aws:amz:auto:s3" \
+            --user "${R2_ACCESS_KEY_ID}:${R2_SECRET_ACCESS_KEY}" "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com/${R2_BUCKET}/${TEST_KEY}")
+          users=$(psql "$DB_URL" -At -c "select count(*) from auth.users where id = '00000000-0000-4000-8000-00000000de01'")
+          members=$(psql "$DB_URL" -At -c "select count(*) from public.memberships where user_id = '00000000-0000-4000-8000-00000000de01'")
+          logged=$(psql "$DB_URL" -At -c "select count(*) from public.audit_log where action = 'account.deleted' and target_id = '00000000-0000-4000-8000-00000000de01'")
+          kept=$(psql "$DB_URL" -At -c "select count(*) from public.payments where id = '00000000-0000-4000-8000-00000000de07' and user_id is null")
+          ended=$(psql "$DB_URL" -At -c "select status from public.subscriptions where id = '00000000-0000-4000-8000-00000000de05' and user_id is null")
+          old=$(psql "$DB_URL" -At -c "select count(*) from public.payments where id = '00000000-0000-4000-8000-00000000de08'")
+          echo "R2 object: HTTP ${status} · accounts left: ${users} · memberships left: ${members} · audit lines: ${logged}"
+          echo "Payment kept without the person: ${kept} · membership: ${ended} · 7-year-old payment left: ${old}"
+          [ "$status" = "404" ] && [ "$users" = "0" ] && [ "$members" = "0" ] && [ "$logged" = "1" ] \
+            && [ "$kept" = "1" ] && [ "$ended" = "ended" ] && [ "$old" = "0" ]
+
+  delete:
+    name: Account deletion (staging)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: account-deletion-staging
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BUCKET: wmt-v2-files-staging
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      ACCOUNT_DELETION: ${{ vars.ACCOUNT_DELETION == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Database address (session pooler)
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          echo "DB_URL=postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require" >> "$GITHUB_ENV"
+      - name: Delete accounts that asked
+        run: bash scripts/accounts/delete.sh

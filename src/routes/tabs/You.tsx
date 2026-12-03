@@ -1,32 +1,130 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
-import { Row, TabHeader } from '../../components/ui';
-import { signOut, useAuth } from '../../lib/auth';
+import { Hero, Row, TabHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import s from './Tab.module.css';
+import { signOut, useAuth } from '../../lib/auth';
+import { initials, useMyFamily } from '../../lib/families';
+import { useProfile } from '../../lib/you';
+import s from '../you/You.module.css';
 
+/** Belts by total XP (07 C10, DEC-13). */
+const BELTS = [
+  { name: 'White', xp: 0, color: 'var(--belt-white)' },
+  { name: 'Yellow', xp: 1000, color: 'var(--belt-yellow)' },
+  { name: 'Green', xp: 4000, color: 'var(--belt-green)' },
+  { name: 'Blue', xp: 9000, color: 'var(--belt-blue)' },
+  { name: 'Brown', xp: 18000, color: 'var(--belt-brown)' },
+  { name: 'Black', xp: 36000, color: 'var(--belt-black)' },
+];
+
+const fmt = (n: number) => n.toLocaleString('en-GB');
+
+/**
+ * You (07 C18; canvas You): profile with streak, belt and XP; this week; belt journey; rows;
+ * sign out. Streak, XP and the week come from the day engine (D-03) and rewards (G-03); until
+ * then every member honestly starts at 0 days, White belt and 0 XP. Medals come with G-06.
+ */
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
   const space = useSpace();
+  const profile = useProfile(auth.user?.id ?? null);
+  const family = useMyFamily(space.id, auth.user?.id ?? null);
   const isAdmin = space.role === 'owner' || space.role === 'admin';
+
+  const xp = 0;
+  const streak = 0;
+  const beltIndex = BELTS.reduce((i, b, n) => (xp >= b.xp ? n : i), 0);
+  const belt = BELTS[beltIndex] ?? BELTS[0]!;
+  const next = BELTS[beltIndex + 1];
+  const name = profile.data?.first_name?.trim() || 'Your name';
+  const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
+
   return (
     <>
-      <TabHeader title="You" subline="Your profile, belt and settings" unread={0} settingsTo="/you/settings" />
+      <TabHeader title="You" unread={0} settingsTo="/you/settings" />
       <div className={s.body}>
+        <section className={s.profile} aria-label="Profile">
+          <span className={s.avatar} aria-hidden="true">
+            <span className={s.avatarFace}>{initials(profile.data?.first_name ?? null)}</span>
+          </span>
+          <div className={s.stats}>
+            <div>
+              <div className={s.statValue}>{streak}</div>
+              <div className={s.statLabel}>day streak</div>
+            </div>
+            <div>
+              <div className={s.statValue}>{belt.name}</div>
+              <div className={s.statLabel}>belt</div>
+            </div>
+            <div>
+              <div className={s.statValue}>{fmt(xp)}</div>
+              <div className={s.statLabel}>XP</div>
+            </div>
+          </div>
+        </section>
+        <div className={s.name}>{name}</div>
+        <div className={s.since}>
+          {family.data ? `${family.data.name} family · ` : ''}
+          {since ? `with ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
+        </div>
+
+        <div className={s.heroBleed}>
+          <Hero label="THIS WEEK" value="0" unit=" of 7 days" line="on track" />
+        </div>
+
+        <section className={s.belt} aria-label="Belt journey">
+          <div className={s.beltHead}>
+            <h2>{belt.name} belt</h2>
+            {next && (
+              <span>
+                {fmt(xp)} of {fmt(next.xp)} XP
+              </span>
+            )}
+          </div>
+          <div className={s.bars}>
+            {BELTS.map((b, i) => {
+              const fill = i < beltIndex + 1 ? 100 : i === beltIndex + 1 && next ? Math.round(((xp - belt.xp) / (next.xp - belt.xp)) * 100) : 0;
+              return (
+                <div key={b.name}>
+                  <div className={s.bar}>
+                    <div className={s.barFill} style={{ width: `${i <= beltIndex ? 100 : fill}%`, background: b.color }} />
+                  </div>
+                  <div className={`${s.barName} ${i === beltIndex ? s.current : ''}`}>{b.name}</div>
+                </div>
+              );
+            })}
+          </div>
+          {next && (
+            <p className={s.beltText}>
+              {fmt(next.xp - xp)} XP to {next.name}. You earn XP by showing up: 10 for a day on track, 20 for a perfect day, more for reviews,
+              check-ins and goals hit.
+            </p>
+          )}
+        </section>
+
+        <div className={s.rows}>
+          <Row title="Leave and grace" subline="Leave days, pardons and support" />
+          <Row title="Coins" subline="Balance, spend and send" />
+          <Row title="History and insights" subline="Every day since you joined" />
+          <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" />
+          <Row title="Membership" subline="Plan, payments and receipts" />
+          <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
+          {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+        </div>
+
         <InstallCard alwaysOffer />
-        <Row title="Leave and grace" subline="Leave days, pardons and support" />
-        <Row title="Membership" subline="Plan, payments and receipts" />
-        <Row title="Settings and covenant" subline="Reminders, privacy, the rulebook" />
-        {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
-        <Row
-          title="Sign out"
-          subline={auth.user?.email ?? undefined}
+
+        <button
+          type="button"
+          className={s.signOut}
           onClick={async () => {
             await signOut();
             navigate('/signin', { replace: true });
           }}
-        />
+        >
+          Sign out
+        </button>
       </div>
     </>
   );
