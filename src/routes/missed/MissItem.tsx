@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, SubHeader } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/families';
@@ -151,6 +151,7 @@ export function Component() {
               Give {naira(it.amount_kobo ?? 0)} to a charity of your choice, then upload the receipt or a screenshot. WMT never collects
               or holds this money.
             </p>
+            <FieldHelp label="Donation proof" help="Use a photo or PDF showing the donation you made. WMT sends it to an admin to confirm." />
             <label className={s.file}>
               <input type="file" accept="image/*,application/pdf" onChange={(e) => setProof(e.target.files?.[0] ?? null)} />
               <span>{proof ? proof.name : 'Choose a photo or PDF'}</span>

@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { BottomNav, Button, SubHeader, TabHeader } from '../../components/ui';
+import { BottomNav, TabHeader } from '../../components/ui';
 import type { DonationData } from '../../lib/missedDonations';
 import { DonationSectionView } from '../donations/DonationSection';
 import { DonationHistoryView } from '../donations/History';
@@ -20,18 +20,12 @@ const data: DonationData = {
 export function Component() {
   const { screen } = useParams();
   return <div style={{ maxWidth: 850, margin: '0 auto' }}>
-    {screen === 'history' ? <DonationHistoryView data={data} page={1} onPage={() => {}} back={base} upload={() => base + '/proof'} />
-      : screen === 'proof' ? <>
-        <SubHeader title="Donation" subline="For a missed day" backTo={base} />
-        <div className={s.body}>
-          <h2>Upload the proof</h2>
-          <label>Choose a photo or PDF <input type="file" accept="image/*,application/pdf" /></label>
-          <Button disabled>Send proof</Button>
-        </div>
-      </> : <>
+    {screen === 'history' ? <DonationHistoryView data={data} page={1} onPage={() => {}} back={base}
+        upload={() => '/dev/today/item/dev-donation'} />
+       : <>
         <TabHeader title="Grow" subline="Money" unread={0} />
         <div className={s.body}>
-          <DonationSectionView data={data} history={base + '/history'} upload={() => base + '/proof'} />
+          <DonationSectionView data={data} history={base + '/history'} upload={() => '/dev/today/item/dev-donation'} />
         </div>
       </>}
     <BottomNav />
