@@ -95,7 +95,7 @@ export function Component() {
         </section>
 
         <div className={s.rows}>
-          <Row title="Leave and grace" subline="Leave days, pardons and support" />
+          <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
           <Row title="Coins" subline="Balance, spend and send" />
           <Row title="History and insights" subline="Every day since you joined" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" />

@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, SubHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { graceMessage, startComeback } from '../../lib/grace';
+import { useMyDay } from '../../lib/today';
+import s from './Grace.module.css';
+
+/**
+ * Comeback mode (D-06, 07 C6): a 3-day plan with up to 3 focus actions after a bad run. A focus
+ * plan, not a pardon: the 80% scoring and every missed-day consequence still apply.
+ */
+export function Component() {
+  const space = useSpace();
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const day = useMyDay(space.id, auth.user?.id ?? null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const tasks = day.data?.tasks ?? [];
+
+  async function start() {
+    setBusy(true);
+    setError(null);
+    try {
+      await startComeback(space.id, chosen);
+      await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+      navigate('/today', { replace: true });
+    } catch (err) {
+      setError(graceMessage(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <SubHeader title="Comeback mode" subline="Three days, three things" backTo="/you/grace" />
+      <div className={s.body}>
+        <p className={s.help}>
+          Pick up to 3 of today&apos;s actions to focus on for the next 3 days. They go to the top of Today. The rest still count: the 80% standard and
+          everything after a miss stay the same.
+        </p>
+        <h2 className={s.h2}>Focus on</h2>
+        {tasks.length === 0 && <p className={s.help}>You have no actions today. Add a goal first.</p>}
+        {tasks.map((t) => {
+          const on = chosen.includes(t.id);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={on}
+              className={s.choice}
+              disabled={!on && chosen.length >= 3}
+              onClick={() => setChosen(on ? chosen.filter((x) => x !== t.id) : [...chosen, t.id])}
+            >
+              <span className={`${s.box} ${on ? s.boxOn : ''}`} aria-hidden="true" />
+              <span>{t.title}</span>
+            </button>
+          );
+        })}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <div style={{ marginTop: 24 }}>
+          <Button block disabled={busy || chosen.length === 0} onClick={() => void start()}>
+            Start comeback mode
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}

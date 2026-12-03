@@ -675,3 +675,51 @@ as $$
 $$;
 revoke execute on function public.my_leave(uuid) from public, anon;
 grant execute on function public.my_leave(uuid) to authenticated;
+
+-- For the Leave and grace screen ---------------------------------------------------------------------
+
+-- My buddy's missed days in the last 7 that nobody has asked a pardon for yet (I could stand in).
+create function public.pardonable_days(p_space uuid)
+returns table (member_id uuid, first_name text, day date)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with me as (select private.current_user_id() as id),
+       buddy as (select b.id from me, lateral (select private.current_buddy(p_space, me.id) as id) b where b.id is not null)
+  select r.user_id, p.first_name, r.day
+    from public.day_results r
+    join buddy on buddy.id = r.user_id
+    join public.profiles p on p.id = r.user_id
+   where r.space_id = p_space and r.status = 'missed'
+     and private.current_buddy(p_space, r.user_id) = (select id from me)
+     and r.day >= private.member_date(p_space, r.user_id) - 7
+     and not exists (select 1 from public.pardon_requests q where q.space_id = p_space and q.member_id = r.user_id and q.day = r.day)
+   order by r.day desc
+$$;
+
+-- Open requests a panel member can vote on (not their own buddy's), with the votes so far.
+create function public.pardons_to_review(p_space uuid)
+returns table (id uuid, member_name text, buddy_name text, day date, yes integer, no integer, panel integer, my_vote boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select q.id, m.first_name, b.first_name, q.day,
+         (select count(*)::int from public.pardon_votes v where v.request_id = q.id and v.yes),
+         (select count(*)::int from public.pardon_votes v where v.request_id = q.id and not v.yes),
+         (select count(*)::int from public.pardon_reviewers r where r.space_id = p_space and r.active),
+         (select v.yes from public.pardon_votes v where v.request_id = q.id and v.reviewer_id = private.current_user_id())
+    from public.pardon_requests q
+    join public.profiles m on m.id = q.member_id
+    left join public.profiles b on b.id = q.requested_by
+   where q.space_id = p_space and q.status = 'open'
+     and exists (select 1 from public.pardon_reviewers r where r.space_id = p_space and r.user_id = private.current_user_id() and r.active)
+     and private.current_user_id() not in (q.member_id, coalesce(q.requested_by, '00000000-0000-0000-0000-000000000000'::uuid))
+   order by q.created_at
+$$;
+
+revoke execute on function public.pardonable_days(uuid), public.pardons_to_review(uuid) from public, anon;
+grant execute on function public.pardonable_days(uuid), public.pardons_to_review(uuid) to authenticated;
