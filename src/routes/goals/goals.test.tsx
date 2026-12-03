@@ -122,6 +122,23 @@ describe('Add or edit a goal (D-01)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
   });
 
+  it('explains each field in plain words under "What\'s this?" (Dec-35)', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [GOAL] });
+    const buttons = await screen.findAllByRole('button', { name: "What's this?" });
+    expect(buttons).toHaveLength(6); // Pillar, Goal, Why, Target, Daily actions, Non-negotiable (the new action is open)
+    const help = screen.getByText(/your days are judged on your daily actions/);
+    expect(help.hidden).toBe(true);
+    await user.click(buttons[3]!);
+    expect(buttons[3]!.getAttribute('aria-expanded')).toBe('true');
+    expect(help.hidden).toBe(false);
+    // MUST is explained on the Non-negotiable switch itself, not as a second row.
+    expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
+    await user.click(buttons[5]!);
+    expect(screen.getByText(/Non-negotiable \(shown as MUST on Today\)/).hidden).toBe(false);
+    expect(screen.getByRole('switch', { name: /^Non-negotiable/ })).toBeTruthy();
+  });
+
   it('an existing goal is locked mid-month: Save and Delete are off and the window is explained', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
     expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy();

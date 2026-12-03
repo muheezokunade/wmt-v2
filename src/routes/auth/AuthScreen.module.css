@@ -223,3 +223,22 @@
   font-weight: 500;
   font-size: 15px;
 }
+
+/* "Paste code": visible, because iOS often shows no Paste callout on the hidden code field */
+.paste {
+  position: relative;
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.paste::before { content: ''; position: absolute; inset: -12px -8px; }
+.paste:disabled { opacity: 0.6; cursor: default; }
+.paste:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }

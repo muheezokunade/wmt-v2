@@ -54,3 +54,21 @@
 .proofImg { margin-top: 14px; max-width: 100%; border: 1px solid var(--line); border-radius: 4px; }
 .textarea { width: 100%; box-sizing: border-box; min-height: 72px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 14px; }
 .row2 { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Members (A-02): a list in the app's 600px column, a table when the console is wide enough */
+.members { container-type: inline-size; }
+.memberRow { align-items: center; }
+.memberHead { display: none; }
+.memberWho { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.memberRow > .memberWho { flex: 1; }
+.memberRow > .itemLine, .memberRow > .memberPct { display: none; }
+.memberPct { font-size: 15px; font-variant-numeric: tabular-nums; }
+.memberRow > .badge + .badge { display: none; }
+@container (min-width: 760px) {
+  .memberRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 64px minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
+  .memberHead { display: grid; padding: 0 12px 8px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
+  .memberRow > .itemLine, .memberRow > .memberPct, .memberRow > .badge + .badge { display: block; }
+}
+.facts { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+.facts dt { color: var(--ink-muted); }
+.facts dd { margin: 0; font-weight: 600; }
