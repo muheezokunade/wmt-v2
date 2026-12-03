@@ -37,6 +37,10 @@ export const routes: RouteObject[] = [
       // G-10: settings, data download and account deletion (07 C18).
       { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
       { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
+      // D-06: leave and grace (07 C6).
+      { path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
+      { path: '/you/grace/comeback', lazy: () => import('../routes/grace/Comeback') },
+      { path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).
