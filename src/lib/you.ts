@@ -15,6 +15,10 @@ export type Profile = {
   time_zone_from?: string | null;
   time_zone_changed_at?: string | null;
   family_visibility_at: string | null;
+  /** Prayer times (G-17): city, country and Aladhan calculation method. */
+  prayer_city?: string | null;
+  prayer_country?: string | null;
+  prayer_method?: number;
   /** 18 or over, confirmed (DEC-26). */
   adult_confirmed_at?: string | null;
   deletion_requested_at: string | null;
@@ -30,7 +34,7 @@ export function useProfile(userId: string | null) {
     queryFn: async () => {
       const { data, error } = await supabase()
         .from('profiles')
-        .select('id, first_name, gender, time_zone, time_zone_next, time_zone_from, time_zone_changed_at, adult_confirmed_at, family_visibility_at, deletion_requested_at, created_at')
+        .select('id, first_name, gender, time_zone, time_zone_next, time_zone_from, time_zone_changed_at, prayer_city, prayer_country, prayer_method, adult_confirmed_at, family_visibility_at, deletion_requested_at, created_at')
         .eq('id', userId as string)
         .single();
       if (error) throw error;
@@ -56,6 +60,15 @@ export async function setMyTimeZone(timeZone: string): Promise<string | null> {
 export function timeZones(): string[] {
   const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Africa/Lagos', 'Europe/London', 'UTC'];
   return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
+}
+
+/** G-17: where the member prays, for the times on Today's arc. */
+export async function savePrayerPlace(userId: string, city: string, country: string, method: number): Promise<void> {
+  const { error } = await supabase()
+    .from('profiles')
+    .update({ prayer_city: city.trim() || null, prayer_country: country.trim() || null, prayer_method: method })
+    .eq('id', userId);
+  if (error) throw new Error(error.message);
 }
 
 export async function requestAccountDeletion(): Promise<void> {
