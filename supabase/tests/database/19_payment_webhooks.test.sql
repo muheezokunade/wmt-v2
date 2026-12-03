@@ -20,9 +20,9 @@ insert into public.payments (id, space_id, user_id, invoice_id, reference, amoun
   ('f3000000-0000-4000-8000-0000000000d2', 'f3000000-0000-4000-8000-0000000000a1', 'f3000000-0000-4000-8000-0000000000e1',
    null, 'p3-test-0002', 500000);
 
-create function pg_temp.verified(p_amount bigint default 500000) returns jsonb language sql as $$
+create function pg_temp.verified(p_amount bigint default 500000, p_id bigint default 4100000001) returns jsonb language sql as $$
   select jsonb_build_object('status', 'success', 'amount', p_amount, 'currency', 'NGN', 'channel', 'card', 'fees', 17500,
-    'paid_at', '2027-03-10T10:00:00Z', 'id', 4100000001, 'gateway_response', 'Approved',
+    'paid_at', '2027-03-10T10:00:00Z', 'id', p_id, 'gateway_response', 'Approved',
     'customer', jsonb_build_object('customer_code', 'CUS_p3test', 'email', 'p3-u1@example.test'),
     'authorization', jsonb_build_object('authorization_code', 'AUTH_p3test', 'reusable', true, 'brand', 'visa', 'last4', '4081',
                                         'exp_month', '12', 'exp_year', '2030', 'signature', 'SIG_p3test', 'bank', 'TEST BANK'))
@@ -81,7 +81,7 @@ select is((select count(*)::int from public.due_webhook_retries()), 1, 'after 5 
 select is((select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), false, 'and a replay meanwhile doesn''t process it a second time');
 update public.webhook_events set retry_after = now() - interval '1 second' where id = (select id from pg_temp.ev);
 select is((select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), true, 'a replay after a failed attempt processes it again');
-select is(public.apply_payment_success('p3-test-0002', pg_temp.verified()), 'applied', 'this time it''s applied');
+select is(public.apply_payment_success('p3-test-0002', pg_temp.verified(500000, 4100000002)), 'applied', 'this time it''s applied');
 select public.mark_webhook_event((select id from pg_temp.ev), 'applied');
 select results_eq(
   $$ select (select process from public.record_webhook_event('charge.success', 'charge.success:p3-test-0002', true, '{"data": {"reference": "p3-test-0002"}}')), (select count(*)::int from public.due_webhook_retries()) $$,
