@@ -70,3 +70,15 @@ describe('Notifications screen (G-20)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/today'));
   });
 });
+
+describe('badges (G-20 review)', () => {
+  it('show what kind of item it is, not letters from the text', () => {
+    expect(inbox.badgeFor('last_call', 'Your actions lock in 1 hour.')).toBe('clock');
+    expect(inbox.badgeFor('morning', 'Your day is ready')).toBe('sun');
+    expect(inbox.badgeFor('deadline', 'Voice note due soon')).toBe('mic');
+    expect(inbox.badgeFor('deadline', 'Donation proof due soon')).toBe('receipt');
+    expect(inbox.badgeFor('system', 'Amina is checking on you')).toBe('people');
+    expect(inbox.badgeFor('nudge', "You're at 40% today")).toBe('target');
+  });
+});
+

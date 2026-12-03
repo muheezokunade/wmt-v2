@@ -95,3 +95,13 @@ export function groupInbox(items: InboxItem[], now = Date.now(), timeZone?: stri
   }
   return groups;
 }
+
+/** The badge says what kind of item it is (review on #45): clock, sun, mic, receipt, people, target, bell. */
+export type Badge = 'clock' | 'sun' | 'mic' | 'receipt' | 'people' | 'target' | 'bell';
+export function badgeFor(kind: InboxItem['kind'], title: string): Badge {
+  if (kind === 'last_call') return 'clock';
+  if (kind === 'morning') return 'sun';
+  if (kind === 'nudge') return 'target';
+  if (kind === 'deadline') return /donation|proof/i.test(title) ? 'receipt' : 'mic';
+  return /checking on you/i.test(title) ? 'people' : 'bell';
+}
