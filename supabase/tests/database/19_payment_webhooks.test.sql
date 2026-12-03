@@ -29,15 +29,15 @@ create function pg_temp.verified(p_amount bigint default 500000) returns jsonb l
 $$;
 
 -- The webhook arrives five times -----------------------------------------------------------------------
-select results_eq(
-  $$ select r.is_new from generate_series(1, 5) n,
-            lateral public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r $$,
-  $$ values (true), (false), (false), (false), (false) $$, 'the event is stored once; the four replays are recognised');
+select is((select count(*) filter (where r.is_new)::int from generate_series(1, 5) n,
+            lateral public.record_webhook_event('charge.success', 'charge.success:p3-test-0001', true, '{"data": {"reference": "p3-test-0001"}}') r),
+  1, 'the event arrives 5 times: new once; the four replays are recognised');
 select is((select count(*)::int from public.webhook_events where event_key = 'charge.success:p3-test-0001'), 1, 'one stored event');
 
 select results_eq(
-  $$ select public.apply_payment_success('p3-test-0001', pg_temp.verified()) from generate_series(1, 5) $$,
-  $$ values ('applied'), ('already'), ('already'), ('already'), ('already') $$, 'applied once; four times nothing to do');
+  $$ select r, count(*)::int from (select public.apply_payment_success('p3-test-0001', pg_temp.verified()) r from generate_series(1, 5)) x
+      group by r order by r $$,
+  $$ values ('already', 4), ('applied', 1) $$, 'applied once; four times nothing to do');
 select results_eq(
   $$ select status::text, paystack_id, channel::text, fees_kobo, verified_at is not null from public.payments where reference = 'p3-test-0001' $$,
   $$ values ('success', 4100000001::bigint, 'card', 17500::bigint, true) $$, 'the payment is paid and verified');

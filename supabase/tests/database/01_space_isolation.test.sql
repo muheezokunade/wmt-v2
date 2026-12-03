@@ -105,6 +105,9 @@ insert into public.coin_ledger (space_id, user_id, amount, reason, key) values
 insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 20, 'test', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 20, 'test', 'iso');
+insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'system', 'Test', 'A', 'iso'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'system', 'Test', 'B', 'iso');
 insert into public.onboarding (space_id, user_id, step) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2);
@@ -116,6 +119,24 @@ insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at,
    current_date - 1, 'reflection_note', now() + interval '1 day', 300),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b1',
    current_date - 1, 'reflection_note', now() + interval '1 day', 300);
+insert into public.pardon_reviewers (space_id, user_id) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
+insert into public.pardon_requests (id, space_id, member_id, day, requested_by) values
+  ('0000000a-0000-0000-0000-0000000000d1', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, '00000000-0000-0000-0000-0000000000a2'),
+  ('0000000b-0000-0000-0000-0000000000d1', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, '00000000-0000-0000-0000-0000000000b2');
+insert into public.pardon_votes (request_id, space_id, reviewer_id, yes) values
+  ('0000000a-0000-0000-0000-0000000000d1', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', true),
+  ('0000000b-0000-0000-0000-0000000000d1', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', true);
+insert into public.comeback_plans (space_id, user_id, start_day, end_day, task_ids) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date, current_date + 2, array['0000000a-0000-0000-0000-0000000000a8']::uuid[]),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date, current_date + 2, array['0000000b-0000-0000-0000-0000000000b8']::uuid[]);
+insert into public.pauses (space_id, user_id, start_day, end_day) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 40, current_date + 46),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 40, current_date + 46);
+insert into public.support_plans (space_id, user_id) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
 select set_config('wmt.test_now', '', true);
 
 insert into public.audit_log (space_id, action) values

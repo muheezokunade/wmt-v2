@@ -15,6 +15,9 @@
     },
     {
       "path": "./workers/payments"
+    },
+    {
+      "path": "./workers/notify"
     }
   ]
 }

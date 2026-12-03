@@ -208,3 +208,53 @@ jobs:
         run: |
           npm ci --silent
           npx vitest run workers/payments
+
+  # D-08: the notification sender (workers/notify). Tests on every run; deployed from main only,
+  # to staging only, so pull request code never holds the service key or sends anything. It sends
+  # only when the repository variable NOTIFY_SEND is "true" and the VAPID keys are set.
+  notify:
+    name: Notification sender (staging)
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: worker-notify-staging
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Sender tests
+        run: npx vitest run workers/notify
+      - uses: supabase/setup-cli@v1
+        if: github.event_name != 'pull_request'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Deploy (staging, from main)
+        if: github.event_name != 'pull_request'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SEND: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          if [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then
+            echo "::warning::VAPID keys are not set (variable VAPID_PUBLIC_KEY, secret VAPID_PRIVATE_KEY in the staging environment): the sender runs dry. See scripts/vapid-keys.mjs."
+            SEND=false
+          fi
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SEND_ENABLED:${SEND}"
+          node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' \
+            | S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/notify/wrangler.toml --env staging
+          echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
