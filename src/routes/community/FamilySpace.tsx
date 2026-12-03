@@ -1,7 +1,19 @@
-import { Hero, StoryCircle, SubHeader } from '../../components/ui';
+import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, Hero, StoryCircle, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, initials, useMyFamily } from '../../lib/families';
+import {
+  QUIET_DAYS,
+  familySpaceKey,
+  nudgeFamilyMember,
+  postFamilyMessage,
+  threadKey,
+  useFamilySpace,
+  useFamilyThread,
+  type NudgeResult,
+} from '../../lib/familySpace';
 import s from './FamilySpace.module.css';
 
 /** The family target: 80% of the week, as a family (07 C8). */
@@ -9,14 +21,26 @@ const FAMILY_TARGET = 80;
 
 /**
  * Family space (/community/family; 07 C8, canvas FamilySpace): the week against the 80% family
- * target and all ten members as circles in two rows of five. Day percentages come from the day
- * engine (D-03); until then every member shows "—". The check-in thread, nudges and the
- * quiet-member alert come later (see the D-07 pull request).
+ * target; all ten members as circles in two rows of five with today's percentage (only for those
+ * who consented, DEC-15); the quiet-member alert with Nudge (D-13); the check-in thread (D-13).
  */
+const NUDGE_WORDS: Record<NudgeResult, string> = {
+  sent: 'Nudge sent. They get a notification.',
+  too_soon: 'You nudged them less than 2 hours ago.',
+  limit: "That's 3 nudges to them today.",
+};
+const when = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
 export function Component() {
   const space = useSpace();
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
+  const live = useFamilySpace(space.id, auth.user?.id ?? null);
+  const thread = useFamilyThread(family.data?.id ?? null);
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (family.isLoading) {
     return (
@@ -41,6 +65,39 @@ export function Component() {
   const others = family.data.members.filter((m) => m.userId !== me);
   const ordered = [...family.data.members.filter((m) => m.userId === me), ...others];
   const count = family.data.members.length;
+  const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
+  const quiet = (live.data?.members ?? []).filter((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
+  const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
+  const week = live.data?.week_pct ?? 0;
+
+  async function nudge(memberId: string) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      setNotice(NUDGE_WORDS[await nudgeFamilyMember(space.id, memberId)]);
+      await queryClient.invalidateQueries({ queryKey: familySpaceKey(space.id, me) });
+    } catch {
+      setNotice('Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await postFamilyMessage(space.id, draft);
+      setDraft('');
+      await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
+    } catch {
+      setNotice("Couldn't send that. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -51,23 +108,76 @@ export function Component() {
       />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label="THIS WEEK" value="0" unit="%" line={`Family target ${FAMILY_TARGET}%`} progress={0} progressLabel="Family this week" />
+          <Hero label="THIS WEEK" value={String(week)} unit="%" line={`Family target ${FAMILY_TARGET}%`} progress={week} progressLabel="Family this week" />
         </div>
         <ul className={s.circles} aria-label="Family members">
           {ordered.map((m) => {
             const isMe = m.userId === me;
             const name = isMe ? 'You' : (m.firstName ?? 'Member');
+            const st = stats.get(m.userId);
+            const pct = st?.pct ?? null;
+            const status = (st?.quiet_days ?? 0) >= QUIET_DAYS ? 'quiet' : pct !== null && pct >= FAMILY_TARGET ? 'onTrack' : 'family';
             return (
               <li key={m.userId} className={s.person}>
-                <StoryCircle name={name} face={initials(m.firstName)} status="quiet" size="sm" />
-                <span className={s.pct} aria-label={`${name}: no day counted yet`}>
-                  —
+                <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" />
+                <span className={s.pct} aria-label={pct === null ? `${name}: no percentage to show` : `${name}: ${pct}% today`}>
+                  {pct === null ? '—' : `${pct}%`}
                 </span>
                 {buddy?.userId === m.userId && <span className={s.tag}>Your buddy</span>}
               </li>
             );
           })}
         </ul>
+
+        {quiet.length > 0 && (
+          <section className={s.quiet} aria-label="Quiet members">
+            {quiet.map((m) => (
+              <div key={m.user_id} className={s.quietRow}>
+                <span>
+                  <strong>{m.first_name ?? 'A member'}</strong> hasn&apos;t ticked anything for {m.quiet_days} days.
+                </span>
+                <Button variant="secondary" disabled={busy} onClick={() => void nudge(m.user_id)}>
+                  Nudge
+                </Button>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <section className={s.thread} aria-labelledby="thread-h">
+          <h2 id="thread-h" className={s.threadTitle}>
+            Check-ins
+          </h2>
+          {(thread.data ?? []).length === 0 && !thread.isPending && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
+          <ol className={s.posts}>
+            {(thread.data ?? []).map((p) => (
+              <li key={p.id} className={p.kind === 'prompt' ? s.prompt : s.post}>
+                <span className={s.postHead}>
+                  {p.kind === 'prompt' ? 'WMT check-in' : (names.get(p.author_id ?? '') ?? 'Former member')} · {when(p.created_at)}
+                </span>
+                <span className={s.postBody}>{p.body}</span>
+              </li>
+            ))}
+          </ol>
+          <form className={s.composer} onSubmit={(e) => void send(e)}>
+            <textarea
+              className={s.input}
+              aria-label="Message to your family"
+              placeholder="Write to your family"
+              maxLength={1000}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+            <Button type="submit" disabled={busy || !draft.trim()}>
+              Send
+            </Button>
+          </form>
+        </section>
+        {notice && (
+          <p className={s.muted} role="status">
+            {notice}
+          </p>
+        )}
       </div>
     </>
   );

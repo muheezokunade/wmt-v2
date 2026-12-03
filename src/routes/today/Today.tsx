@@ -9,6 +9,7 @@ import { beltFor } from '../../lib/belts';
 import { initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
+import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
@@ -90,6 +91,7 @@ export function Component() {
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
+  const familyLive = useFamilySpace(space.id, userId);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
   const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
@@ -262,6 +264,15 @@ export function Component() {
   }
   if (!data.has_goals) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
+  }
+  // D-13: a family member needs you (quiet for 2 days, no leave).
+  const quietOne = (familyLive.data?.members ?? []).find((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
+  if (quietOne) {
+    cards.push({
+      id: `quiet:${quietOne.user_id}`,
+      text: `${quietOne.first_name ?? 'Someone in your family'} has been quiet for ${quietOne.quiet_days} days. A nudge can help.`,
+      action: { label: 'Open family', to: '/community/family' },
+    });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
   if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
