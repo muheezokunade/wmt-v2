@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(15);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('d4000000-0000-4000-8000-0000000000e1', 'd4-u1@example.test'),
@@ -31,7 +31,8 @@ insert into public.tasks (space_id, owner_id, goal_id, title, anchor, at_time, m
   ('d4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1', 'd4000000-0000-4000-8000-0000000000b1', 'Fajr', 'at_time', '05:24', true, '2027-03-01');
 insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, duration_seconds) values
   ('d4000000-0000-4000-8000-0000000000c1', 'd4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1', 'journal_note', 'audio/webm', 1000, 58),
-  ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1', 'reflection_note', 'audio/webm', 1000, 300);
+  ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1', 'reflection_note', 'audio/webm', 1000, 300),
+  ('d4000000-0000-4000-8000-0000000000c3', 'd4000000-0000-4000-8000-0000000000a1', 'd4000000-0000-4000-8000-0000000000e1', 'donation_proof', 'image/jpeg', 1000, null);
 
 create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
 begin
@@ -76,14 +77,25 @@ select results_eq($$ select title, must from public.tomorrow_actions('d4000000-0
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e2');
 select is_empty($$ select 1 from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' $$,
   'her family doesn''t see entries she didn''t share');
+select is_empty($$ select 1 from public.files where id = 'd4000000-0000-4000-8000-0000000000c1' $$,
+  'nor that entry''s voice note (the files Worker would answer 404)');
+select pg_temp.act_as('d4000000-0000-4000-8000-0000000000ea');
+select is_empty($$ select 1 from public.files where id = 'd4000000-0000-4000-8000-0000000000c1' $$,
+  'an admin can''t get a journal voice note either');
+select results_eq($$ select kind from public.files where id in ('d4000000-0000-4000-8000-0000000000c2', 'd4000000-0000-4000-8000-0000000000c3') order by kind $$,
+  $$ values ('donation_proof'), ('reflection_note') $$, 'but still gets missed-day voice notes and donation proofs (A-01)');
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e1');
 select public.save_journal_entry(pg_temp.entry('2027-03-10', '{"share_with_family": true}'));
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000e2');
 select results_eq($$ select day from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' $$,
   $$ values ('2027-03-10'::date) $$, 'her family sees the one she shared');
+select results_eq($$ select id from public.files where id = 'd4000000-0000-4000-8000-0000000000c1' $$,
+  $$ values ('d4000000-0000-4000-8000-0000000000c1'::uuid) $$, 'and can play its voice note');
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000ea');
 select is_empty($$ select 1 from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' $$,
   'an admin never sees journal entries (C4)');
+select is_empty($$ select 1 from public.files where id = 'd4000000-0000-4000-8000-0000000000c1' $$,
+  'nor a shared one''s voice note');
 select pg_temp.act_as('d4000000-0000-4000-8000-0000000000ef');
 select is_empty($$ select 1 from public.journal_entries where user_id = 'd4000000-0000-4000-8000-0000000000e1' $$,
   'nor does anyone outside her family');

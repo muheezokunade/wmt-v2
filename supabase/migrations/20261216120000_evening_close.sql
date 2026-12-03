@@ -119,3 +119,16 @@ create policy journal_entries_select on public.journal_entries for select to aut
 revoke execute on function public.save_journal_entry(jsonb), public.tomorrow_actions(uuid) from public, anon;
 grant execute on function public.save_journal_entry(jsonb), public.tomorrow_actions(uuid) to authenticated;
 revoke execute on function private.gratitude_streak(uuid, uuid) from public, anon, authenticated;
+
+-- Who can see a file, now with journal voice notes (review of #35; 07 C4). Journal notes are never
+-- visible to owners or admins; the Buddy Family can play one only when the member shared that
+-- entry. Every other kind is as before: the person who made it, and the Space's owner and admins
+-- (who confirm missed-day notes and proofs, A-01).
+drop policy files_select on public.files;
+create policy files_select on public.files for select to authenticated using (
+  owner_id = (select private.current_user_id())
+  or (kind <> 'journal_note' and private.has_role(space_id, '{owner,admin}'))
+  or (kind = 'journal_note' and exists (
+        select 1 from public.journal_entries j
+         where j.voice_file_id = files.id and j.share_with_family and private.shares_family(j.user_id)))
+);
