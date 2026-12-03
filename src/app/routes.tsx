@@ -19,6 +19,7 @@ export const routes: RouteObject[] = [
       { path: '/welcome', element: <Navigate to="/welcome/1" replace /> },
       { path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
       // D-05: one missed-day item (voice note or donation proof).
+      { path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
       { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
@@ -85,6 +86,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
+      { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
     ],
   },
   {

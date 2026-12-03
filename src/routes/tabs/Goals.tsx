@@ -15,6 +15,7 @@ import {
   type Goal,
 } from '../../lib/goals';
 import s from '../goals/Goals.module.css';
+import { useUnreadCount } from '../../lib/inbox';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -24,6 +25,7 @@ const VIEWS = [
 
 /** Goals tab (07 Part B; canvas Goals): This month, Year, Archive. */
 export function Component() {
+  const unread = useUnreadCount();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const view = VIEWS.some((v) => v.id === pathname) ? pathname : '/goals';
@@ -39,7 +41,7 @@ export function Component() {
       <TabHeader
         title="Goals"
         subline={count === 1 ? '1 goal this month' : `${count} goals this month`}
-        unread={0}
+        unread={unread}
         add={{ label: 'Add a goal', onClick: () => navigate('/goals/new') }}
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />

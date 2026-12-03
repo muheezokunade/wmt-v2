@@ -16,6 +16,7 @@ import { PRAYERS, toHours, usePrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
+import { useUnreadCount } from '../../lib/inbox';
 
 /**
  * Today (07 C1, C2; canvas "Today (chosen)"): the day as an arc with the percentage, streak, XP
@@ -80,6 +81,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void } };
 
 export function Component() {
+  const unread = useUnreadCount();
   const auth = useAuth();
   const space = useSpace();
   const queryClient = useQueryClient();
@@ -172,7 +174,7 @@ export function Component() {
   if (!data) {
     return (
       <>
-        <TabHeader title="Today" unread={0} />
+        <TabHeader title="Today" unread={unread} />
         <div className={s.body}>
           <p className={s.empty} role={query.isError ? 'alert' : undefined}>
             {query.isError ? "We couldn't load your day. Check your connection and pull to refresh." : 'Loading your day…'}
@@ -290,7 +292,7 @@ export function Component() {
     <>
       <TabHeader
         title="Today"
-        unread={0}
+        unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
         subline={
           <>
