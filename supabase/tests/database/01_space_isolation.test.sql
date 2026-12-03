@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(41);
+select plan(42);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -47,9 +47,9 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
    date_trunc('month', now())::date, 'faith', 'Goal A', 10, 'days'),
   ('0000000b-0000-0000-0000-0000000000b6', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1',
    date_trunc('month', now())::date, 'work', 'Goal B', 10, 'days');
-insert into public.tasks (space_id, owner_id, goal_id, title, effective_from) values
-  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000a6', 'Task A', current_date),
-  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000b6', 'Task B', current_date);
+insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from) values
+  ('0000000a-0000-0000-0000-0000000000a8', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000a6', 'Task A', current_date),
+  ('0000000b-0000-0000-0000-0000000000b8', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000b6', 'Task B', current_date);
 update public.goals set title = title || ' (edited)';  -- one goal_revisions row per Space
 
 insert into public.buddy_families (id, space_id, name) values
@@ -84,6 +84,28 @@ insert into public.payments (id, space_id, user_id, invoice_id, reference, amoun
 insert into public.refunds (space_id, payment_id, amount_kobo) values
   ('0000000a-0000-0000-0000-000000000000', '0000000a-0000-0000-0000-0000000000c5', 1000),
   ('0000000b-0000-0000-0000-000000000000', '0000000b-0000-0000-0000-0000000000c5', 1000);
+
+-- D-03: one row per Space in each day-engine table. Ticks need a clock before the cutoff.
+select set_config('wmt.test_now', (current_date + time '08:00')::text || '+00', true);
+insert into public.free_days (space_id, day, reason) values
+  ('0000000a-0000-0000-0000-000000000000', current_date + 30, 'Eid'),
+  ('0000000b-0000-0000-0000-000000000000', current_date + 30, 'Eid');
+insert into public.leave_days (space_id, user_id, day) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 2),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 2);
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+  select space_id, id, owner_id, current_date, true, now(), gen_random_uuid() from public.tasks
+   where title in ('Task A', 'Task B');
+insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, 'perfect', 1, 1, 100),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, 'perfect', 1, 1, 100);
+insert into public.coin_ledger (space_id, user_id, amount, reason, key) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 3, 'test', 'iso'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 3, 'test', 'iso');
+insert into public.xp_ledger (space_id, user_id, amount, reason, key) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 20, 'test', 'iso'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 20, 'test', 'iso');
+select set_config('wmt.test_now', '', true);
 
 insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
@@ -196,6 +218,9 @@ select throws_ok(
   $$ insert into public.audit_log (space_id, action)
      values ('0000000b-0000-0000-0000-000000000000', 'forged') $$,
   '42501', null, 'A owner cannot write to the audit log');
+select throws_ok(
+  $$ select public.set_task_done('0000000b-0000-0000-0000-0000000000b8', current_date, true, gen_random_uuid()) $$,
+  '42501', null, 'A owner cannot tick a Space B member''s action');
 
 -- What A owner may do in their own Space (the policies are not just "deny all").
 select results_eq(
