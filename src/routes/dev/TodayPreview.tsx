@@ -81,6 +81,21 @@ export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     qc.setQueryData(myDayKey(SPACE.id, USER.id), sample());
+    // G-20: the bell and /dev/today/notifications.
+    const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const note = (id: string, kind: string, title: string, h: number, read = false) => ({
+      id, kind, title, body: title, url: '/today', read_at: read ? ago(0) : null, send_after: ago(h),
+    });
+    qc.setQueryData(['inbox', USER.id], [
+      note('n1', 'last_call', 'Your actions lock in 1 hour. 2 more for 80%.', 0.2),
+      note('n2', 'nudge', "You're at 40% today. One more action?", 1),
+      note('n3', 'morning', 'Your plan for today: 4 actions.', 3, true),
+      note('n4', 'morning', 'Your plan for today: 4 actions.', 26, true),
+      note('n5', 'nudge', "You're at 40% today. One more action?", 28),
+      note('n6', 'deadline', 'Your voice note is due by 9am.', 30, true),
+      note('n7', 'system', 'Welcome to WMT. Your first 10 days start now.', 80, true),
+    ]);
+    qc.setQueryData(['inbox-unread', USER.id], 3);
     const items = missItems();
     for (const item of items) qc.setQueryData(['miss-item', item.id], item);
     const params = new URLSearchParams(window.location.search);

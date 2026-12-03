@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import { ButtonLink, TabHeader, Tabs } from '../../components/ui';
 import s from './Tab.module.css';
+import { useUnreadCount } from '../../lib/inbox';
 
 const SECTIONS = [
   { id: 'rant', label: 'Rant' },
@@ -12,11 +13,12 @@ const SECTIONS = [
 ];
 
 export function Component() {
+  const unread = useUnreadCount();
   const [params, setParams] = useSearchParams();
   const tab = SECTIONS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as string) : 'rant';
   return (
     <>
-      <TabHeader title="Community" subline="Your family and all of WMT" unread={0} />
+      <TabHeader title="Community" subline="Your family and all of WMT" unread={unread} />
       <Tabs label="Community sections" tabs={SECTIONS} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
       <div className={s.body}>
         {tab === 'family' && (

@@ -29,6 +29,20 @@ export function FamilyPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(['my-family', SPACE.id, USER.id], FAMILY);
+    // D-13: today's percentages, one quiet member, and the thread.
+    qc.setQueryData(['family-space', SPACE.id, USER.id], {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: FAMILY.members.map((m, i) => ({
+        user_id: m.userId, first_name: m.firstName, me: m.userId === USER.id, buddy: false,
+        pct: i === 3 ? null : [100, 80, 67, 0, 50, 100, 33, 90, 75, 60][i] ?? null, quiet_days: i === 4 ? 2 : 0,
+      })),
+    });
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    qc.setQueryData(['family-thread', FAMILY.id], [
+      { id: 'p1', author_id: null, kind: 'prompt', body: "Monday check-in: what's the one thing you're focusing on this week?", created_at: hoursAgo(30) },
+      { id: 'p2', author_id: FAMILY.members[1]?.userId ?? null, kind: 'text', body: 'Fajr on time every day this week, in shaa Allah.', created_at: hoursAgo(28) },
+      { id: 'p3', author_id: USER.id, kind: 'text', body: 'Same here. Who is up for a walk after Asr?', created_at: hoursAgo(3) },
+    ]);
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null }],
