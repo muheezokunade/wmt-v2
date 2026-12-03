@@ -7,6 +7,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
 import { initials } from '../../lib/families';
+import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
@@ -63,6 +64,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
+  const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
   const profile = useProfile(userId);
@@ -212,6 +214,10 @@ export function Component() {
       },
     });
   }
+  // Evening close (C4): from 8pm, until the day is closed or locked.
+  if (!locked && total > 0 && hoursIn(data.time_zone, new Date(now), data.day) >= 20 && closedToday.data === false) {
+    cards.push({ id: 'close', text: 'Close your day in 60 seconds.', action: { label: 'Close my day', to: '/today/close' } });
+  }
   if (data.plan_month) {
     const m = monthName(data.plan_month);
     cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
@@ -339,15 +345,13 @@ export function Component() {
             </span>
             Qur&apos;an
           </Link>
-          <Link to="/goals" className={s.quickItem}>
+          <Link to="/today/close" className={s.quickItem}>
             <span className={s.quickIcon}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" />
-                <circle cx="12" cy="12" r="5" />
-                <circle cx="12" cy="12" r="1" />
+                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
               </svg>
             </span>
-            Goals
+            Muhasabah
           </Link>
           <Link to="/you" className={s.quickItem}>
             <span className={s.quickIcon}>
