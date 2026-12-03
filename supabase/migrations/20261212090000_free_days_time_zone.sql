@@ -18,7 +18,10 @@ alter table public.profiles
 -- Members change their zone only through set_my_time_zone() now (onboarding too, D-11).
 revoke update (time_zone) on public.profiles from authenticated;
 
--- The zone in force for a member now: the waiting one once its day has come.
+-- The zone in force for a member now: the waiting one once its day has come in BOTH zones. Moving
+-- west, the old zone's midnight comes first; switching then would make the day that just locked
+-- "today" again in the new zone. Waiting for both makes the first day longer (west) or shorter
+-- (east), and no day is ever opened twice.
 create function private.profile_time_zone(p_user uuid)
 returns text
 language sql
@@ -29,6 +32,7 @@ as $$
   select coalesce(
     (select case when p.time_zone_next is not null
                       and (private.rules_now() at time zone p.time_zone)::date >= p.time_zone_from
+                      and (private.rules_now() at time zone p.time_zone_next)::date >= p.time_zone_from
                  then p.time_zone_next else p.time_zone end
        from public.profiles p where p.id = p_user),
     'Africa/Lagos')

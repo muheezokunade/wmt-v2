@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, email) values
   ('d1200000-0000-4000-8000-0000000000e0', 'd12-owner@example.test'),
@@ -79,6 +79,9 @@ select is((select details ->> 'to' from public.audit_log where action = 'profile
 
 select pg_temp.at('2027-03-11 22:59+00');   -- 23:59 on the 11th in Lagos
 select is(private.member_today('d1200000-0000-4000-8000-0000000000e1'), '2027-03-11'::date, 'until her midnight, Lagos is in force');
+select pg_temp.at('2027-03-11 23:30+00');   -- 00:30 on the 12th in Lagos, still 23:30 on the 11th in London
+select is(private.member_today('d1200000-0000-4000-8000-0000000000e1'), '2027-03-12'::date,
+  'moving west, the 11th never comes back: Lagos stays in force until London reaches the 12th too');
 select pg_temp.at('2027-03-12 00:30+00');   -- 01:30 on the 12th in Lagos, 00:30 in London
 select is(private.member_time_zone('d1200000-0000-4000-8000-0000000000a1', 'd1200000-0000-4000-8000-0000000000e1'), 'Europe/London',
   'from the 12th, London is');
