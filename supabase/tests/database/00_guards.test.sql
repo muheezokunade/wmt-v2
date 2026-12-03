@@ -30,8 +30,8 @@ select is_empty(
       where table_schema = 'public'
         and column_name = 'space_id'
         and is_nullable = 'YES'
-        and table_name not in ('audit_log') $$,
-  'space_id is not null on every Space table (audit_log may hold platform events)'
+        and table_name not in ('audit_log', 'webhook_events') $$,
+  'space_id is not null on every Space table (audit_log and webhook_events may hold platform events)'
 );
 
 select is_empty(

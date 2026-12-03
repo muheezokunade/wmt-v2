@@ -17,6 +17,8 @@ name: Workers
 #   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY                     - per Environment, object read/write on
 #                                                               that environment's bucket only
 #   secrets.SUPABASE_ACCESS_TOKEN, vars.SUPABASE_PROJECT_REF   - to read the public anon key
+#   PAYSTACK_SECRET_KEY                                        - per Environment (PAY-02); only the
+#                                                               payments Worker gets it, never this one
 
 on:
   pull_request:
@@ -122,7 +124,8 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
             --var "SUPABASE_URL:${SUPABASE_URL}" \
             --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
-            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}"
+            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
+            --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}"
       - name: R2 keys as Worker secrets
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -141,3 +144,45 @@ jobs:
             sleep 5
           done
           echo "::error::${url}/v1/health did not answer"; exit 1
+
+  # PAY-02/03: the Paystack secret key goes to the payments Worker only. The files Worker runs pull
+  # request code and never needs it. Until workers/payments exists this job only checks the key:
+  # present, a secret key, and a test key anywhere but production (live keys come at B-15).
+  paystack:
+    name: Paystack secret (${{ matrix.target }})
+    strategy:
+      max-parallel: 1
+      matrix:
+        target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.target }}
+    concurrency:
+      group: worker-payments-${{ matrix.target }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The key is a Paystack secret key, and a test key outside production
+        env:
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+        run: |
+          case "$PAYSTACK_SECRET_KEY" in
+            "") echo "::error::PAYSTACK_SECRET_KEY is missing from the ${{ matrix.target }} GitHub Environment."; exit 1 ;;
+            sk_test_*) echo "Paystack: test secret key (${{ matrix.target }})" ;;
+            sk_live_*)
+              if [ "${{ matrix.target }}" != "production" ]; then echo "::error::A live Paystack secret key is in the ${{ matrix.target }} environment. Only test keys belong there."; exit 1; fi
+              echo "Paystack: live secret key (production)" ;;
+            *) echo "::error::PAYSTACK_SECRET_KEY in ${{ matrix.target }} is not a Paystack secret key (sk_test_ or sk_live_)."; exit 1 ;;
+          esac
+      - name: Secret on the payments Worker
+        env:
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+        run: |
+          if [ ! -f workers/payments/wrangler.toml ]; then
+            echo "::notice::No payments Worker yet (PAY-02), so the key was only checked."
+            exit 0
+          fi
+          node -e 'process.stdout.write(JSON.stringify({PAYSTACK_SECRET_KEY: process.env.PAYSTACK_SECRET_KEY}))' \
+            | npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/payments/wrangler.toml --env ${{ matrix.target }}

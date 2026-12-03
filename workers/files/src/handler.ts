@@ -23,6 +23,11 @@ export interface Env {
   ALLOW_PREVIEW_ORIGINS?: string;
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
+  /** F-08: Sentry for this Worker; set at deploy time from the SENTRY_DSN repository variable. */
+  SENTRY_DSN?: string;
+  SENTRY_ENVIRONMENT?: string;
+  /** "true" on staging only: GET /v1/debug/sentry throws a labelled test error. */
+  SENTRY_TEST_ROUTE?: string;
 }
 
 /** What the Worker needs from R2, so tests can stand in for it. */
