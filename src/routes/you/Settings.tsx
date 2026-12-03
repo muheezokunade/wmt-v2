@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, SubHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
@@ -29,6 +30,23 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
+  const [push, setPush] = useState<PushState | null>(null);
+
+  useEffect(() => {
+    void pushState().then(setPush).catch(() => setPush('unsupported'));
+  }, []);
+
+  async function togglePush(on: boolean) {
+    setBusy('push');
+    setError(null);
+    try {
+      setPush(on ? await turnOnPush() : await turnOffPush());
+    } catch {
+      setError("We couldn't change notifications on this device. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
   const [zone, setZone] = useState<string>('');
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
@@ -196,6 +214,31 @@ export function Component() {
               Save prayer times
             </Button>
           </div>
+        </section>
+
+        <section className={s.section} aria-labelledby="push-h">
+          <h2 id="push-h">Notifications</h2>
+          {push === 'on' || push === 'off' ? (
+            <Toggle
+              title="Notifications on this device"
+              subline="Your morning plan, an 8pm nudge, the last call before the lock and deadline reminders. Nothing between 11:30pm and 5am except the last call."
+              checked={push === 'on'}
+              disabled={busy !== null}
+              onChange={(on) => void togglePush(on)}
+            />
+          ) : (
+            <p className={s.help}>
+              {push === 'needs-install'
+                ? 'On iPhone, add WMT to your Home Screen first: tap Share, then Add to Home Screen. Then turn notifications on here.'
+                : push === 'blocked'
+                  ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
+                  : push === 'not-configured'
+                    ? "Notifications aren't switched on for this version of WMT yet."
+                    : push === 'unsupported'
+                      ? "This browser can't show notifications."
+                      : 'Checking this device…'}
+            </p>
+          )}
         </section>
 
         <section className={s.section} aria-labelledby="zone-h">

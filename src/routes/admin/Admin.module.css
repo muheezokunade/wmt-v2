@@ -24,3 +24,33 @@
 }
 .summary { margin-top: 16px; font-size: var(--fs-meta); color: var(--ink-muted); }
 .empty { margin: 24px 0; font-size: var(--fs-body); line-height: 22px; color: var(--ink-muted); }
+/* A-01: missed-day queue (canvas "Admin console · Missed days") */
+.wide { max-width: 1200px; }
+.tiles { margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 820px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; }
+.tileLabel { font-size: 11px; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
+.tileNum { margin-top: 4px; font-size: 32px; line-height: 38px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.tileLine { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.filter { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+.filterOn { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.split { margin-top: 16px; display: grid; gap: 20px; }
+@media (min-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.item { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: none; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.itemOn { background: var(--chip); }
+.ini { width: 36px; height: 36px; flex: none; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.itemBody { flex: 1; min-width: 0; }
+.itemName { font-size: 15px; font-weight: 600; }
+.itemLine { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.badge { font-size: 11px; letter-spacing: 0.06em; font-weight: 700; color: var(--ink-muted); white-space: nowrap; }
+.badgeBad { color: var(--danger); }
+.badgeOk { color: var(--accent); }
+.detail { padding: 18px; border: 1px solid var(--line); border-radius: 4px; }
+.detailLabel { font-size: 11px; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
+.detailTitle { margin: 6px 0 0; font-size: 18px; font-weight: 700; }
+.detailLine { margin: 6px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.audio { margin-top: 14px; width: 100%; }
+.proofImg { margin-top: 14px; max-width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+.textarea { width: 100%; box-sizing: border-box; min-height: 72px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 14px; }
+.row2 { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

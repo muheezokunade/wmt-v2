@@ -1,0 +1,226 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, ButtonLink, SubHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
+import { useMyMissItems } from '../../lib/missed';
+import s from './Grace.module.css';
+
+const shortDay = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const STATUS: Record<string, { word: string; tone: 'ok' | 'bad' | '' }> = {
+  missed: { word: 'MISSED', tone: 'bad' },
+  pardoned: { word: 'PARDONED', tone: 'ok' },
+  leave: { word: 'LEAVE', tone: '' },
+  paused: { word: 'PAUSED', tone: '' },
+};
+
+/**
+ * Leave and grace (D-06; 07 C6; canvas "You › Leave and grace"): leave days left with "Take a
+ * leave day" and "Bail out with coins"; how grace works; standing in for your buddy (a pardon);
+ * pardons to review if you're on the panel; comeback mode, pause and support plan; recent days.
+ */
+export function Component() {
+  const space = useSpace();
+  const auth = useAuth();
+  const queryClient = useQueryClient();
+  const userId = auth.user?.id ?? null;
+  const grace = useGrace(space.id, userId);
+  const items = useMyMissItems(space.id, userId);
+  const [picking, setPicking] = useState(false);
+  const [day, setDay] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>, done?: string) {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+      await queryClient.invalidateQueries({ queryKey: graceKey(space.id) });
+      await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+      if (done) setNotice(done);
+    } catch (err) {
+      setError(graceMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const g = grace.data;
+  const month = new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date()).toUpperCase();
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const lastOfNext = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 2, 0)).toISOString().slice(0, 10);
+  const bailable = (items.data ?? []).find((i) => i.status === 'open' && i.kind !== 'buddy_note');
+  const left = g?.leave.this_month ?? 0;
+
+  return (
+    <>
+      <SubHeader title="Leave and grace" subline="For the days that go wrong" backTo="/you" />
+      <div className={s.body}>
+        <section className={s.hero} aria-label="Leave days">
+          <div className={s.heroLabel}>{month}</div>
+          <div className={s.heroNum}>
+            {left}
+            <span className={s.heroUnit}> leave day{left === 1 ? '' : 's'} left</span>
+          </div>
+          <div className={s.heroLine}>You get 1 leave day a month; an unused day carries over, up to 2.</div>
+          <div className={s.pair}>
+            <Button disabled={busy} onClick={() => setPicking((p) => !p)}>
+              Take a leave day
+            </Button>
+            {bailable ? (
+              <ButtonLink variant="secondary" to={`/today/item/${bailable.id}`}>
+                Bail out with coins
+              </ButtonLink>
+            ) : (
+              <Button variant="secondary" disabled>
+                Bail out with coins
+              </Button>
+            )}
+          </div>
+          {picking && (
+            <div className={s.picker}>
+              <input aria-label="Leave day" type="date" className={s.input} min={tomorrow} max={lastOfNext} value={day} onChange={(e) => setDay(e.target.value)} />
+              <Button
+                disabled={busy || !day}
+                onClick={() => void run(() => bookLeave(space.id, day), `Leave booked for ${shortDay(day)}. Tasks pause that day and your streak is safe.`).then(() => setPicking(false))}
+              >
+                Book
+              </Button>
+            </div>
+          )}
+          {(g?.bookedLeave ?? []).map((l) => (
+            <p key={l.day} className={s.notice}>
+              Leave on {shortDay(l.day)}.{' '}
+              <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.')}>
+                Cancel
+              </button>
+            </p>
+          ))}
+        </section>
+
+        {notice && (
+          <p className={s.notice} role="status">
+            {notice}
+          </p>
+        )}
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+
+        {(g?.pardonable ?? []).map((p) => (
+          <div key={`${p.member_id}-${p.day}`} className={s.card}>
+            <p className={s.cardText}>
+              {p.first_name ?? 'Your buddy'} missed {shortDay(p.day)}. You can stand in and ask the panel for a pardon. It costs you 10 coins; if
+              it&apos;s granted you get them back plus 5.
+            </p>
+            <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.')}>
+              Stand in for 10 coins
+            </Button>
+          </div>
+        ))}
+
+        {(g?.toReview ?? []).length > 0 && (
+          <>
+            <h2 className={s.h2}>Pardons to review</h2>
+            {(g?.toReview ?? []).map((r) => (
+              <div key={r.id} className={s.card}>
+                <p className={s.cardText}>
+                  {r.buddy_name ?? 'A buddy'} stood in for {r.member_name ?? 'a member'}&apos;s {shortDay(r.day)}.
+                </p>
+                <p className={s.votes}>
+                  {r.yes} yes · {r.no} no · a majority of {r.panel} decides{r.my_vote === null ? '' : ` · you said ${r.my_vote ? 'yes' : 'no'}`}
+                </p>
+                <div className={s.pair}>
+                  <Button disabled={busy} onClick={() => void run(() => votePardon(r.id, true), 'Vote counted.')}>
+                    Grant
+                  </Button>
+                  <Button variant="secondary" disabled={busy} onClick={() => void run(() => votePardon(r.id, false), 'Vote counted.')}>
+                    Don&apos;t grant
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </>
+        )}
+
+        <h2 className={s.h2}>How grace works</h2>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Leave day</span>
+            <span className={s.rowSub}>Book before the day. Tasks pause, streak protected. 1 a month, max 2.</span>
+          </span>
+        </div>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Pardon</span>
+            <span className={s.rowSub}>For a day already missed. Your buddy stands in for 10 coins; the review panel votes and a majority grants it.</span>
+          </span>
+        </div>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>After a miss</span>
+            <span className={s.rowSub}>
+              5-minute voice note by 9am, your buddy&apos;s 2-minute note by 9am, ₦5,000 donation proof within 72 hours. Overdue items pause ticking until
+              cleared.
+            </span>
+          </span>
+        </div>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Bail out with coins</span>
+            <span className={s.rowSub}>Your own voice note: 100 coins. A donation: 50 coins. Buddy notes can&apos;t be bailed out.</span>
+          </span>
+        </div>
+        <Link to="/you/grace/comeback" className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Comeback mode</span>
+            <span className={s.rowSub}>Had a hard run? Comeback mode gives you a 3-day plan with up to 3 focus tasks.</span>
+          </span>
+        </Link>
+        <Link to="/you/grace/pause" className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Pause</span>
+            <span className={s.rowSub}>
+              {g?.pause ? `Paused ${shortDay(g.pause.start_day)} to ${shortDay(g.pause.end_day)}.` : 'Once in 6 months, 7 to 30 days, booked a day ahead.'}
+            </span>
+          </span>
+        </Link>
+        <div className={s.row}>
+          <span className={s.rowText}>
+            <span className={s.rowTitle}>Support plan</span>
+            <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : 'None needed right now'}</span>
+          </span>
+        </div>
+
+        <h2 className={s.h2}>Recent</h2>
+        {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
+        {(g?.recent ?? []).map((r) => {
+          const st = STATUS[r.status] ?? { word: r.status.toUpperCase(), tone: '' };
+          return (
+            <div key={r.day} className={s.row}>
+              <span className={s.rowText}>
+                <span className={s.rowTitle}>
+                  {shortDay(r.day)} · {r.status}
+                </span>
+              </span>
+              <span className={`${s.tag} ${st.tone === 'ok' ? s.tagOk : st.tone === 'bad' ? s.tagBad : ''}`}>{st.word}</span>
+            </div>
+          );
+        })}
+        <div style={{ marginTop: 18 }}>
+          <Link to="/terms" className={s.link}>
+            Read the covenant: the rules for a bad day
+          </Link>
+        </div>
+      </div>
+    </>
+  );
+}

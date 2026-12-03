@@ -21,6 +21,9 @@ export type MyDay = {
   family: { id: string; name: string; members: FamilyMember[] } | null;
   has_goals: boolean;
   plan_month: string | null;
+  /** D-06: a day that doesn't count, and comeback mode's focus actions. */
+  day_off?: 'free' | 'leave' | 'paused' | null;
+  focus?: string[] | null;
 };
 
 export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;
