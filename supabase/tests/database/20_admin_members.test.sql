@@ -24,12 +24,12 @@ update public.profiles set gender = 'sister' where id::text like 'a2000000-0000-
 insert into public.spaces (id, slug, name) values ('a2000000-0000-4000-8000-0000000000a1', 'a2-members', 'Members');
 insert into public.space_settings (space_id) values ('a2000000-0000-4000-8000-0000000000a1');
 insert into public.memberships (space_id, user_id, role, status)
-select 'a2000000-0000-4000-8000-0000000000a1', ('a2000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid,
+select 'a2000000-0000-4000-8000-0000000000a1'::uuid, ('a2000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid,
        (case i when 1 then 'owner' when 2 then 'admin' else 'member' end)::public.space_role,
        case i when 6 then 'left' else 'active' end
   from generate_series(1, 7) i
 union all
-select 'a2000000-0000-4000-8000-0000000000a1', ('a2000000-0000-4000-8000-0000000001' || lpad(i::text, 2, '0'))::uuid, 'member', 'active'
+select 'a2000000-0000-4000-8000-0000000000a1'::uuid, ('a2000000-0000-4000-8000-0000000001' || lpad(i::text, 2, '0'))::uuid, 'member'::public.space_role, 'active'
   from generate_series(1, 10) i;
 -- Safiya joined a week ago and has never ticked: quiet. She also missed 3 of the last 7 days: at risk wins.
 -- Bilal joined a week ago too: quiet.
