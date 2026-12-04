@@ -1,6 +1,8 @@
 -- MG-01 part 2, slice 2: the migrated members' history (docs/migration-map.md; Dec-42).
 -- After migration.run (slice 1) has moved members, families, pairs, actions and check-ins,
 -- migration.run_history(p_email, p_cutover):
+--   5b. first, the days that didn't count in the old app: the Space's free days and each member's
+--      booked leave, so closing history treats them as it did (not as missed days)
 --   6. closes every migrated day in order with v2's own day engine (results, streaks, XP from
 --      history; decision 1), once per member and day. History raises no new obligations: the
 --      missed-day items closing creates are voided at once, and the old app's own still-open ones
@@ -16,6 +18,9 @@ create table migration.old_coin_transactions (id uuid primary key, user_id uuid 
                                               reason text, ref_date date, created_at timestamptz);
 create table migration.old_belt_history (id uuid primary key, user_id uuid not null, to_belt text not null,
                                          evaluation_date date, created_at timestamptz);
+create table migration.old_leave_bookings (id uuid primary key, user_id uuid not null, leave_date date not null,
+                                           status text not null default 'booked', booked_at timestamptz, cancelled_at timestamptz);
+create table migration.old_free_days (day date primary key, reason text);
 create table migration.old_penalties (id uuid primary key, user_id uuid not null, date date not null, kind text not null,
                                       settled_at timestamptz);
 
@@ -44,11 +49,25 @@ begin
   if v_space is null then raise exception 'no WMT space'; end if;
   select * into s from public.space_settings where space_id = v_space;
 
+  -- 5b. Free days for the whole Space (before any day is closed).
+  insert into public.free_days (space_id, day, reason)
+  select v_space, f.day, left(coalesce(nullif(btrim(f.reason), ''), 'Free day (moved from old app)'), 120)
+    from migration.old_free_days f where f.day < v_cutover
+  on conflict (space_id, day) do nothing;
+
   for m in select u.id as old_id, im.new_id as uid
              from migration.old_users u
              join migration.id_map im on im.old_table = 'users' and im.old_id = u.id::text
             where p_email is null or lower(u.email) = lower(p_email)
             order by u.id loop
+
+    -- 5b. Booked leave (past and future), before any of their days is closed.
+    insert into public.leave_days (space_id, user_id, day, status, created_at)
+    select v_space, m.uid, l.leave_date, 'booked', coalesce(l.booked_at, now())
+      from migration.old_leave_bookings l
+     where l.user_id = m.old_id and l.status = 'booked' and l.cancelled_at is null
+       and not exists (select 1 from public.leave_days x where x.space_id = v_space and x.user_id = m.uid
+                        and x.day = l.leave_date and x.status = 'booked');
 
     -- 6. Close every migrated day, oldest first, once.
     select min(t.effective_from) into v_first

@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(10);
+select plan(12);
 
 select set_config('wmt.test_now', '2026-11-10 09:00+00', true);
 insert into auth.users (id, email) values ('a9100000-0000-4000-8000-0000000000e1', 'mgh-zainab@example.test');
@@ -28,6 +28,11 @@ insert into migration.old_penalties (id, user_id, date, kind, settled_at) values
   ('b9100000-0000-4000-8000-0000000000e2', 'b9100000-0000-4000-8000-000000000001', '2026-11-03', 'donation', null),
   ('b9100000-0000-4000-8000-0000000000e3', 'b9100000-0000-4000-8000-000000000001', '2026-10-30', 'own_vn', '2026-10-31');
 
+-- A day of leave she booked, and a free day for everyone: neither counts as missed.
+insert into migration.old_leave_bookings (id, user_id, leave_date, status) values
+  ('b9100000-0000-4000-8000-0000000000a5', 'b9100000-0000-4000-8000-000000000001', '2026-11-04', 'booked');
+insert into migration.old_free_days (day, reason) values ('2026-11-06', 'Old app free day');
+
 select migration.run('mgh-zainab@example.test');
 select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j ->> 'belt_floors')::int, (j ->> 'obligations')::int
                       from (select migration.run_history('mgh-zainab@example.test') j) x $$,
@@ -36,6 +41,12 @@ select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j
 select results_eq($$ select day, status::text from public.day_results where user_id = 'a9100000-0000-4000-8000-0000000000e1' and day <= '2026-11-03' order by day $$,
   $$ values ('2026-11-01'::date, 'perfect'), ('2026-11-02'::date, 'perfect'), ('2026-11-03'::date, 'missed') $$,
   'v2''s engine makes the history: perfect, perfect, missed');
+select results_eq($$ select day, status::text from public.day_results where user_id = 'a9100000-0000-4000-8000-0000000000e1'
+                      and day in ('2026-11-04', '2026-11-06') order by day $$,
+  $$ values ('2026-11-04'::date, 'leave'), ('2026-11-06'::date, 'free') $$,
+  'her leave day and the free day are closed as leave and free, as in the old app');
+select is((select count(*)::int from public.leave_days where user_id = 'a9100000-0000-4000-8000-0000000000e1' and status = 'booked'), 1,
+  'her booked leave moves once');
 select is((select coins from public.member_stats where user_id = 'a9100000-0000-4000-8000-0000000000e1'), 6,
   'coins are the old app''s 6, not paid again for the perfect days');
 select is((select coalesce(sum(amount), 0)::int from public.coin_ledger where user_id = 'a9100000-0000-4000-8000-0000000000e1' and key like 'day:%'), 0,
