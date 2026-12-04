@@ -23,6 +23,13 @@ insert into public.spaces (id, slug, name) values
   ('0000000a-0000-0000-0000-000000000000', 'space-a', 'Space A'),
   ('0000000b-0000-0000-0000-000000000000', 'space-b', 'Space B');
 
+-- The backup test runs on a restored copy of staging. Seed only these two Spaces.
+create temporary view fixture_spaces as
+select id from public.spaces where id in (
+  '0000000a-0000-0000-0000-000000000000',
+  '0000000b-0000-0000-0000-000000000000'
+);
+
 insert into public.space_settings (space_id) values
   ('0000000a-0000-0000-0000-000000000000'),
   ('0000000b-0000-0000-0000-000000000000');
@@ -50,7 +57,8 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
 insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from) values
   ('0000000a-0000-0000-0000-0000000000a8', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000a6', 'Task A', current_date),
   ('0000000b-0000-0000-0000-0000000000b8', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000b6', 'Task B', current_date);
-update public.goals set title = title || ' (edited)';  -- one goal_revisions row per Space
+update public.goals set title = title || ' (edited)'
+  where space_id in (select id from pg_temp.fixture_spaces);  -- one goal_revisions row per Space
 
 insert into public.buddy_families (id, space_id, name) values
   ('0000000a-0000-0000-0000-0000000000f7', '0000000a-0000-0000-0000-000000000000', 'Family A'),
@@ -95,7 +103,7 @@ insert into public.leave_days (space_id, user_id, day) values
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 2);
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
   select space_id, id, owner_id, current_date, true, now(), gen_random_uuid() from public.tasks
-   where title in ('Task A', 'Task B');
+   where title in ('Task A', 'Task B') and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, 'perfect', 1, 1, 100),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, 'perfect', 1, 1, 100);
@@ -158,58 +166,74 @@ insert into public.audit_log (space_id, action) values
 
 -- G-07: each Space has its own course, schedule, lesson, log, break and milestone.
 insert into public.learn_courses (space_id, user_id, title, starts_on)
-select space_id, user_id, 'Course isolation', current_date from public.memberships where role = 'owner';
+select space_id, user_id, 'Course isolation', current_date from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.learn_schedules (space_id, user_id, course_id, effective_on, frequency, weekdays, target_minutes, due_time)
-select space_id, user_id, id, current_date, 1, array[1], 30, time '21:00' from public.learn_courses;
+select space_id, user_id, id, current_date, 1, array[1], 30, time '21:00' from public.learn_courses
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.learn_lessons (space_id, user_id, course_id, position, title, study_on)
-select space_id, user_id, id, 1, 'Lesson', current_date from public.learn_courses;
+select space_id, user_id, id, 1, 'Lesson', current_date from public.learn_courses
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.learn_study_days (space_id, user_id, course_id, study_on, minutes)
-select space_id, user_id, id, current_date, 15 from public.learn_courses;
+select space_id, user_id, id, current_date, 15 from public.learn_courses
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.learn_breaks (space_id, user_id, course_id, starts_on, ends_on)
-select space_id, user_id, id, current_date + 2, current_date + 4 from public.learn_courses;
+select space_id, user_id, id, current_date + 2, current_date + 4 from public.learn_courses
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.learn_milestones (space_id, user_id, course_id, title, due_on)
-select space_id, user_id, id, 'Project', current_date + 8 from public.learn_courses;
+select space_id, user_id, id, 'Project', current_date + 8 from public.learn_courses
+where space_id in (select id from pg_temp.fixture_spaces);
 
 -- G-08: two independent circles with private logs and circle activity.
 insert into public.quran_circles (space_id,name)
-select space_id,'Hifdh circle' from public.memberships where role = 'owner';
+select space_id,'Hifdh circle' from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_profiles (space_id,user_id)
-select space_id,user_id from public.memberships where role = 'owner'
-on conflict do nothing;  -- the staging dry run restores real staging rows
+select space_id,user_id from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_reading_days (space_id,user_id,day,pages)
-select space_id,user_id,current_date,10 from public.memberships where role = 'owner'
-on conflict do nothing;  -- the staging dry run restores real staging rows
+select space_id,user_id,current_date,10 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_hifdh_logs (id,space_id,user_id,day,portion,units,unit,firmness)
-select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships where role = 'owner';
+select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)
 select c.id,m.space_id,m.user_id,'active',
   case m.role when 'owner' then 'facilitator' else 'checker' end,current_date
-from public.memberships m join public.quran_circles c on c.space_id = m.space_id where m.role in ('owner','member');
+from public.memberships m join public.quran_circles c on c.space_id = m.space_id
+where m.role in ('owner','member') and m.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_recitations (circle_id,space_id,member_id,checker_id,portion)
 select f.circle_id,f.space_id,f.user_id,k.user_id,'A portion'
 from public.quran_circle_members f join public.quran_circle_members k using (circle_id)
-where f.role = 'facilitator' and k.role = 'checker';
+where f.role = 'facilitator' and k.role = 'checker' and f.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_meetings (circle_id,space_id,title,starts_at)
-select id,space_id,'Practice meeting',now() from public.quran_circles;
+select id,space_id,'Practice meeting',now() from public.quran_circles
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_attendance (meeting_id,circle_id,space_id,user_id)
 select mt.id,mt.circle_id,mt.space_id,m.user_id from public.quran_meetings mt
-join public.quran_circle_members m using (circle_id) where m.role = 'facilitator';
+join public.quran_circle_members m using (circle_id)
+where m.role = 'facilitator' and mt.space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_peer_notes (circle_id,space_id,sender_id,recipient_id,kind,body)
 select member.circle_id,member.space_id,member.user_id,checker.user_id,'encouragement','Keep practising'
 from public.quran_circle_members member join public.quran_circle_members checker using (circle_id)
-where member.role = 'facilitator' and checker.role = 'checker';
+where member.role = 'facilitator' and checker.role = 'checker' and member.space_id in (select id from pg_temp.fixture_spaces);
 
 -- G-09: personal money is independent per Space, including preserved legacy rows.
 insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,entry_on)
-select gen_random_uuid(),space_id,user_id,'income',100000,'Salary',current_date from public.memberships where role = 'owner';
+select gen_random_uuid(),space_id,user_id,'income',100000,'Salary',current_date from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.money_months (space_id,user_id,month,budget_kobo)
-select space_id,user_id,date_trunc('month',current_date::timestamp)::date,60000 from public.memberships where role = 'owner';
+select space_id,user_id,date_trunc('month',current_date::timestamp)::date,60000 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.money_budget_items (space_id,user_id,month,category,amount_kobo)
-select space_id,user_id,month,'Food',30000 from public.money_months;
+select space_id,user_id,month,'Food',30000 from public.money_months
+where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.money_goals (id,space_id,user_id,kind,title,target_kobo)
-select gen_random_uuid(),space_id,user_id,'saving','Emergency fund',100000 from public.memberships where role = 'owner';
+select gen_random_uuid(),space_id,user_id,'saving','Emergency fund',100000 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.money_legacy_rows (space_id,user_id,source_table,source_id,payload)
-select space_id,user_id,'fin_accounts',gen_random_uuid(),'{}'::jsonb from public.memberships where role = 'owner';
+select space_id,user_id,'fin_accounts',gen_random_uuid(),'{}'::jsonb from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 
 -- Test helpers -------------------------------------------------------------------
 
