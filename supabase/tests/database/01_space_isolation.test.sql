@@ -126,6 +126,10 @@ insert into public.journal_entries (space_id, user_id, day, client_id) values
 insert into public.seasons (space_id, title, starts_on, ends_on) values
   ('0000000a-0000-0000-0000-000000000000', 'Season A', current_date, current_date + 30),
   ('0000000b-0000-0000-0000-000000000000', 'Season B', current_date, current_date + 30);
+-- G-06: a certificate each (codes made up for the test).
+insert into public.certificates (space_id, user_id, kind, subject, title, code) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'belt', 'yellow', 'Yellow belt', 'WMT-BBBB-BB');
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'system', 'Test', 'A', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'system', 'Test', 'B', 'iso');
