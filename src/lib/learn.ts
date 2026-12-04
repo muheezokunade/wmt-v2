@@ -1,0 +1,71 @@
+import { useQuery } from '@tanstack/react-query';
+import { useSpace } from '../app/space';
+import { useAuth } from './auth';
+import { supabase } from './supabase';
+
+export type Lesson = { id: string; title: string; study_on: string; position: number; completed_at: string | null };
+export type Schedule = { frequency: number; weekdays: number[]; target_minutes: number; due_time: string; effective_on: string };
+export type Course = {
+  id: string;
+  title: string;
+  provider: string;
+  starts_on: string;
+  learn_lessons: Lesson[];
+  learn_schedules: Schedule[];
+  learn_milestones: { id: string; title: string; due_on: string }[];
+  learn_breaks: { starts_on: string; ends_on: string }[];
+};
+export type StudyDay = { day: string; minutes: number; target_minutes: number; status: 'voluntary' | 'planned' | 'met' | 'below_standard' | 'excused' };
+
+export function courseProgress(course: Course) {
+  const lessons = [...course.learn_lessons].sort((a, b) => a.position - b.position);
+  const finished = lessons.filter((lesson) => lesson.completed_at).length;
+  const percent = lessons.length ? Math.floor(100 * finished / lessons.length) : 0;
+  return { lessons, finished, percent, next: lessons.find((lesson) => !lesson.completed_at) };
+}
+
+export function courseSchedule(course: Course) {
+  return [...course.learn_schedules].sort((a, b) => b.effective_on.localeCompare(a.effective_on))[0];
+}
+
+export const courseWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const atUtc = (date: string) => Date.parse(date + 'T00:00:00Z');
+export const courseWeek = (start: string, day: string) => Math.max(1, Math.floor((atUtc(day) - atUtc(start)) / 604_800_000) + 1);
+export const courseDate = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(atUtc(date));
+
+export function useLearn() {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const queryKey = ['learn', space, user] as const;
+  const query = useQuery({
+    queryKey,
+    enabled: !!user,
+    queryFn: async () => {
+      const [settings, courses, day] = await Promise.all([
+        supabase().from('space_settings').select('module_courses').eq('space_id', space).single(),
+        supabase().from('learn_courses')
+          .select('id,title,provider,starts_on,learn_lessons(id,title,study_on,position,completed_at),learn_schedules(frequency,weekdays,target_minutes,due_time,effective_on),learn_milestones(id,title,due_on),learn_breaks(starts_on,ends_on)')
+          .eq('space_id', space).order('created_at'),
+        supabase().rpc('learn_today', { p_space: space }),
+      ]);
+      if (settings.error) throw settings.error;
+      if (!settings.data.module_courses) return { enabled: false, courses: [], today: '' };
+      if (courses.error) throw courses.error;
+      if (day.error) throw day.error;
+      return { enabled: true, courses: courses.data as Course[], today: day.data as string };
+    },
+  });
+  return { ...query, queryKey, space };
+}
+
+export async function learnWrite(action: string, args: Record<string, unknown>) {
+  const { error, data } = await supabase().rpc(action, args);
+  if (error) throw error;
+  return data;
+}
+
+export async function readStudyPlan(id: string): Promise<StudyDay[]> {
+  const { error, data } = await supabase().rpc('learn_plan', { p_course: id });
+  if (error) throw error;
+  return data as StudyDay[];
+}

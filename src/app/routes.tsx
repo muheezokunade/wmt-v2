@@ -40,6 +40,7 @@ export const routes: RouteObject[] = [
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
+      { path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
@@ -61,6 +62,7 @@ export const routes: RouteObject[] = [
   { path: '/terms', lazy: () => import('../routes/public/Terms') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
+  { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
