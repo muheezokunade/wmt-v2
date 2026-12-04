@@ -170,9 +170,11 @@ select space_id, user_id, id, 'Project', current_date + 8 from public.learn_cour
 insert into public.quran_circles (space_id,name)
 select space_id,'Hifdh circle' from public.memberships where role = 'owner';
 insert into public.quran_profiles (space_id,user_id)
-select space_id,user_id from public.memberships where role = 'owner';
+select space_id,user_id from public.memberships where role = 'owner'
+on conflict do nothing;  -- the staging dry run restores real staging rows
 insert into public.quran_reading_days (space_id,user_id,day,pages)
-select space_id,user_id,current_date,10 from public.memberships where role = 'owner';
+select space_id,user_id,current_date,10 from public.memberships where role = 'owner'
+on conflict do nothing;  -- the staging dry run restores real staging rows
 insert into public.quran_hifdh_logs (id,space_id,user_id,day,portion,units,unit,firmness)
 select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships where role = 'owner';
 insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)

@@ -7,16 +7,24 @@
  *                               Signature with the secret key only while the new header is absent;
  *                               unsigned requests are never stored), store the event once, reply
  *                               200 at once, then verify the transaction with Paystack and apply it.
+ *   POST /v1/checkout?space=…   PAY-02: start a membership payment for the signed-in member and
+ *                               return the access code for Paystack Popup (checkout.ts).
  *   GET  /v1/health
  *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
+import { checkout } from './checkout';
+
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_KEY: string;
   PAYSTACK_SECRET_KEY: string;
   /** The webhook signing secret (whsec_…), for the Paystack-Signature header. */
   PAYSTACK_WEBHOOK_SECRET?: string;
+  /** PAY-02: comma-separated exact origins allowed to start a payment (the app). */
+  ALLOWED_ORIGINS?: string;
+  /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
+  ALLOW_PREVIEW_ORIGINS?: string;
 }
 
 export type Deps = {
@@ -79,19 +87,23 @@ export function sameText(a: string, b: string): boolean {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-function serviceHeaders(key: string): Record<string, string> {
+export function serviceHeaders(key: string): Record<string, string> {
   return key.startsWith('sb_')
     ? { apikey: key, 'Content-Type': 'application/json' }
     : { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 }
 
-async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Promise<T> {
+export async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Promise<T> {
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
     headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),
     body: JSON.stringify(args),
   });
-  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+  if (!response.ok) {
+    // PostgREST's message carries our exception name (not_allowed, already_paid, …).
+    const detail = await response.text().catch(() => '');
+    throw new Error(`${name}: HTTP ${response.status} ${detail.slice(0, 200)}`);
+  }
   const text = await response.text();
   return (text ? JSON.parse(text) : null) as T;
 }
@@ -173,5 +185,6 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   const url = new URL(request.url);
   if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true });
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
+  if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
   return json(404, { error: 'not_found' });
 }
