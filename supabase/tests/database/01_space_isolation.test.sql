@@ -166,6 +166,33 @@ select space_id, user_id, id, current_date + 2, current_date + 4 from public.lea
 insert into public.learn_milestones (space_id, user_id, course_id, title, due_on)
 select space_id, user_id, id, 'Project', current_date + 8 from public.learn_courses;
 
+-- G-08: two independent circles with private logs and circle activity.
+insert into public.quran_circles (space_id,name)
+select space_id,'Hifdh circle' from public.memberships where role = 'owner';
+insert into public.quran_profiles (space_id,user_id)
+select space_id,user_id from public.memberships where role = 'owner';
+insert into public.quran_reading_days (space_id,user_id,day,pages)
+select space_id,user_id,current_date,10 from public.memberships where role = 'owner';
+insert into public.quran_hifdh_logs (id,space_id,user_id,day,portion,units,unit,firmness)
+select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships where role = 'owner';
+insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)
+select c.id,m.space_id,m.user_id,'active',
+  case m.role when 'owner' then 'facilitator' else 'checker' end,current_date
+from public.memberships m join public.quran_circles c on c.space_id = m.space_id where m.role in ('owner','member');
+insert into public.quran_recitations (circle_id,space_id,member_id,checker_id,portion)
+select f.circle_id,f.space_id,f.user_id,k.user_id,'A portion'
+from public.quran_circle_members f join public.quran_circle_members k using (circle_id)
+where f.role = 'facilitator' and k.role = 'checker';
+insert into public.quran_meetings (circle_id,space_id,title,starts_at)
+select id,space_id,'Practice meeting',now() from public.quran_circles;
+insert into public.quran_attendance (meeting_id,circle_id,space_id,user_id)
+select mt.id,mt.circle_id,mt.space_id,m.user_id from public.quran_meetings mt
+join public.quran_circle_members m using (circle_id) where m.role = 'facilitator';
+insert into public.quran_peer_notes (circle_id,space_id,sender_id,recipient_id,kind,body)
+select member.circle_id,member.space_id,member.user_id,checker.user_id,'encouragement','Keep practising'
+from public.quran_circle_members member join public.quran_circle_members checker using (circle_id)
+where member.role = 'facilitator' and checker.role = 'checker';
+
 -- Test helpers -------------------------------------------------------------------
 
 create schema tests;
