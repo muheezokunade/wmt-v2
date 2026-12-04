@@ -266,6 +266,26 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   }));
 }
 
+/** D-15 follow-up: ticks toward each goal this month (each ticked action counts 1, at once). */
+export const goalProgressKey = (spaceId: string, userId: string, month: string) => ['goal-progress', spaceId, userId, month] as const;
+
+export function useGoalProgress(spaceId: string | null, userId: string | null, month: string) {
+  return useQuery({
+    queryKey: goalProgressKey(spaceId ?? 'none', userId ?? 'none', month),
+    enabled: Boolean(spaceId && userId),
+    queryFn: async () => {
+      const { data, error } = await supabase().rpc('my_goal_progress', { p_space: spaceId, p_month: month });
+      if (error) throw error;
+      return new Map(((data ?? []) as Array<{ goal_id: string; ticks: number }>).map((r) => [r.goal_id, r.ticks]));
+    },
+  });
+}
+
+/** A goal's percentage of its target, 0 to 100 (HIT at 80, DEC-11). */
+export function goalPercent(ticks: number, target: number): number {
+  return target > 0 ? Math.min(100, Math.floor((ticks * 100) / target)) : 0;
+}
+
 export function useGoals(spaceId: string | null, userId: string | null, month: string) {
   return useQuery({
     queryKey: goalsKey(spaceId ?? '', userId ?? '', month),
