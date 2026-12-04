@@ -9,6 +9,11 @@ export type Pair = { id: string; a: string; b: string; kind: 'buddy' | 'support'
 export type Family = { id: string; name: string; members: FamilyMember[]; pairs: Pair[] };
 
 /** "Amina" -> "AM"; no name yet -> "?" */
+/** "Ihsan family", but "Test family" stays as it is (no "Test family family"). */
+export function familyTitle(name: string): string {
+  return /\bfamily$/i.test(name.trim()) ? name.trim() : `${name.trim()} family`;
+}
+
 export function initials(name: string | null): string {
   const clean = (name ?? '').trim();
   if (!clean) return '?';

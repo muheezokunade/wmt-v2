@@ -11,7 +11,8 @@ export default defineConfig({
     VitePWA({
       manifest: false,
       registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // D-16: registered by src/app/appUpdate.ts, which checks for a new version every minute.
+      injectRegister: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         // The Opus encoder (~180 KB compressed) loads only when someone records, never at install.

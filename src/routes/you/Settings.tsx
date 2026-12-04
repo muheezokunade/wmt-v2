@@ -30,6 +30,7 @@ export function Component() {
   const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [dataDone, setDataDone] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [push, setPush] = useState<PushState | null>(null);
 
@@ -80,10 +81,15 @@ export function Component() {
 
   async function download() {
     setBusy('download');
+    setDataDone(null);
     setError(null);
     setSaved(null);
+    // D-15 follow-up: say what's happening next to the button, then that it's done.
+    setProgress('Preparing your data…');
     try {
-      const { blob, missing } = await buildMyDataZip((done, total) => setProgress(total ? `Adding your files: ${done} of ${total}` : null));
+      const { blob, missing } = await buildMyDataZip((done, total) =>
+        setProgress(total ? `Preparing your data… adding your files: ${done} of ${total}` : 'Preparing your data…'),
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -92,7 +98,7 @@ export function Component() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      setSaved(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded.');
+      setDataDone(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded. Check your downloads folder.');
     } catch {
       setError("We couldn't build your download. Check your connection and try again.");
     } finally {
@@ -100,6 +106,7 @@ export function Component() {
       setProgress(null);
     }
   }
+
 
   const sharing = Boolean(profile.data?.family_visibility_at);
   const zoneNow = profile.data?.time_zone ?? 'Africa/Lagos';
@@ -309,7 +316,11 @@ export function Component() {
               {busy === 'download' ? 'Preparing…' : 'Download my data'}
             </Button>
           </div>
-          {progress && <p className={s.notice}>{progress}</p>}
+          {(progress || dataDone) && (
+            <p className={s.notice} role="status">
+              {progress ?? dataDone}
+            </p>
+          )}
         </section>
 
         <section className={s.section} aria-labelledby="account-h">
