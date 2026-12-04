@@ -1,20 +1,25 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, FieldHelp, SubHeader } from '../../components/ui';
+import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
   useCommunityWrite,
   type CommunityKind,
+  type CommunityAttachment,
   type CommunityReply,
   type CommunityWrite,
   type PostDetail,
   type ReviewPost,
 } from '../../lib/community';
+import { PostMedia, encodePostPhoto } from './PostMedia';
 import { FeedCard } from './Feed';
 import s from './Feed.module.css';
+
+const VoiceRecorder = lazy(() => import('../../components/VoiceRecorder').then(({ VoiceRecorder }) => ({ default: VoiceRecorder })));
 
 const types: { value: CommunityKind; label: string }[] = [
   { value: 'rant', label: 'Rant' },
@@ -45,6 +50,10 @@ export function NewPostView({
   );
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
+  const [record, setRecord] = useState(false);
+  const [attachment, setAttachment] = useState<{ kind: CommunityAttachment; blob: Blob; seconds?: number } | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
   const [error, setError] = useState('');
   const canBeAnonymous = kind === 'rant' || kind === 'dua';
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -52,12 +61,24 @@ export function NewPostView({
     setBusy(true);
     setError('');
     const data = new FormData(event.currentTarget);
+    const media = kind === 'rant' ? attachment : null;
+    const caption = String(data.get('body') ?? '').trim();
+    if ((!media && caption.length < 2) || caption.length === 1) {
+      setError('Write at least two characters for your post.');
+      setBusy(false);
+      return;
+    }
     try {
+      if (media && uploaded.current?.blob !== media.blob) {
+        const file = await uploadFile({ spaceId: space, ...media });
+        uploaded.current = { blob: media.blob, id: file.id };
+      }
       await save('create_community_post', {
         p_space: space,
         p_id: id,
         p_kind: kind,
-        p_body: data.get('body'),
+        p_body: caption || (media?.kind === 'post_voice_note' ? 'Voice rant' : 'Photo'),
+        p_file: media ? uploaded.current?.id : null,
         p_anonymous: canBeAnonymous && data.has('anonymous'),
         p_family: data.get('audience') === 'family',
       });
@@ -84,7 +105,13 @@ export function NewPostView({
           <select
             id="post-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as CommunityKind)}
+            disabled={preparingPhoto || busy}
+            onChange={(e) => {
+              setKind(e.target.value as CommunityKind);
+              setAttachment(null);
+              setRecord(false);
+              uploaded.current = null;
+            }}
           >
             {types
               .filter((x) => canModerate || x.value !== 'announcement')
@@ -103,8 +130,53 @@ export function NewPostView({
             name="body"
             minLength={2}
             maxLength={2000}
-            required
+            required={!attachment}
           />
+          {kind === 'rant' && (
+            <>
+              {!attachment && !record && (
+                <>
+                  <FieldHelp label={<label htmlFor="post-photo">Add a photo</label>}
+                    help="Choose a photo to include. People may recognise what’s in it." />
+                  <input id="post-photo" type="file" accept="image/jpeg,image/png,image/webp"
+                    disabled={preparingPhoto || busy}
+                    onChange={async (event) => {
+                      const file = event.currentTarget.files?.[0];
+                      if (!file) return;
+                      setPreparingPhoto(true);
+                      setError('');
+                      try {
+                        const blob = await encodePostPhoto(file);
+                        setAttachment({ kind: 'post_image', blob });
+                      } catch {
+                        setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
+                      } finally {
+                        setPreparingPhoto(false);
+                      }
+                    }} />
+                  <Button variant="secondary" disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>Record a voice rant</Button>
+                </>
+              )}
+              {record && (
+                <>
+                  <p>People who know you may recognise your voice.</p>
+                  <Suspense fallback={<p role="status">Loading recorder…</p>}>
+                    <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
+                      setAttachment({ kind: 'post_voice_note', blob, seconds });
+                      setRecord(false);
+                    }} />
+                  </Suspense>
+                  <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
+                </>
+              )}
+              {attachment && (
+                <div className={s.actions}>
+                  <p>{attachment.kind === 'post_image' ? 'Photo attached.' : 'Voice rant attached.'}</p>
+                  <Button variant="soft" disabled={busy} onClick={() => { setAttachment(null); uploaded.current = null; }}>Remove attachment</Button>
+                </div>
+              )}
+            </>
+          )}
           {canBeAnonymous && (
             <FieldHelp
               label={
@@ -125,7 +197,7 @@ export function NewPostView({
             <option value="family">My family only</option>
           </select>
           {error && <p role="alert">{error}</p>}
-          <Button disabled={busy} type="submit">
+          <Button disabled={busy || preparingPhoto || record} type="submit">
             {busy ? 'Posting…' : 'Post'}
           </Button>
         </form>
@@ -289,6 +361,7 @@ export function ModerationView({
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
               <p>{post.body}</p>
+              {post.attachment && <PostMedia post={post.id} kind={post.attachment} />}
               <ul>
                 {post.reasons.map((reason, i) => (
                   <li key={i}>{reason}</li>

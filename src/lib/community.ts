@@ -3,6 +3,7 @@ import { useAuth } from './auth';
 import { supabase } from './supabase';
 import type { PostKind } from '../components/ui';
 
+export type CommunityAttachment = 'post_voice_note' | 'post_image';
 export type CommunityKind = PostKind | 'announcement';
 export type CommunityPost = {
   id: string;
@@ -11,6 +12,7 @@ export type CommunityPost = {
   body: string;
   anonymous: boolean;
   repost?: boolean;
+  attachment?: CommunityAttachment | null;
   family: boolean;
   created_at: string;
   me: boolean;
@@ -38,6 +40,7 @@ export type ReviewPost = {
   author: string;
   anonymous: boolean;
   reasons: string[];
+  attachment?: CommunityAttachment | null;
 };
 export type CommunityWrite = (
   action: string,

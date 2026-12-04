@@ -1,4 +1,9 @@
 -- G-01: feed rows are served through scoped projections so anonymous authors never leak.
+alter table public.files drop constraint files_kind_check, drop constraint files_voice_has_duration;
+alter table public.files add constraint files_kind_check
+  check (kind in ('reflection_note','buddy_note','post_voice_note','post_image','donation_proof','journal_note')),
+  add constraint files_voice_has_duration check ((kind in ('donation_proof','post_image')) = (duration_seconds is null)),
+  add constraint files_post_image_type check (kind <> 'post_image' or mime in ('image/jpeg','image/png','image/webp'));
 create table public.community_posts (
   id uuid primary key,
   space_id uuid not null references public.spaces(id) on delete cascade,
@@ -9,9 +14,11 @@ create table public.community_posts (
   anonymous boolean not null,
   created_at timestamptz not null default now(),
   hidden_at timestamptz,
+  file_id uuid unique references public.files(id) on delete set null,
   repost_of uuid references public.community_posts(id) on delete cascade,
   unique (author_id,repost_of),
-  check (not anonymous or kind in ('rant','dua'))
+  check (not anonymous or kind in ('rant','dua')),
+  check (file_id is null or (kind = 'rant' and repost_of is null))
 );
 create index community_posts_feed on public.community_posts(space_id,kind,created_at desc,id) where hidden_at is null;
 
@@ -74,7 +81,10 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select coalesce(private.community_allowed(p.space_id) and p.hidden_at is null
     and (p.family_id is null or p.family_id=private.current_family(private.current_user_id(),p.space_id))
     and (p.repost_of is null or exists (select 1 from public.community_posts original
-      where original.id=p.repost_of and original.hidden_at is null and original.space_id=p.space_id))
+      where original.id=p.repost_of and original.hidden_at is null and original.space_id=p.space_id
+        and (original.family_id is null or original.family_id=private.current_family(private.current_user_id(),p.space_id))
+        and not exists (select 1 from public.community_preferences f where f.space_id=p.space_id
+          and f.user_id=private.current_user_id() and f.author_id=original.author_id and f.muted and not original.anonymous)))
     and not exists (select 1 from public.community_preferences f where f.space_id=p.space_id
       and f.user_id=private.current_user_id() and f.author_id=p.author_id and f.muted and not p.anonymous),false)
 $$;
@@ -88,7 +98,7 @@ begin
   return p;
 end $$;
 
-create function public.create_community_post(p_space uuid,p_id uuid,p_kind text,p_body text,p_anonymous boolean,p_family boolean)
+create function public.create_community_post(p_space uuid,p_id uuid,p_kind text,p_body text,p_anonymous boolean,p_family boolean,p_file uuid default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare u uuid := private.current_user_id(); f uuid;
 begin
@@ -99,14 +109,20 @@ begin
     f := private.current_family(u,p_space);
     if f is null then raise exception 'family_unavailable' using errcode='22023'; end if;
   end if;
-  insert into public.community_posts(id,space_id,author_id,kind,body,family_id,anonymous)
-  values (p_id,p_space,u,p_kind,btrim(p_body),f,p_anonymous) on conflict(id) do nothing;
+  if p_file is not null and not exists (
+    select 1 from public.files where id=p_file and space_id=p_space and owner_id=u
+      and kind in ('post_voice_note','post_image')
+  ) then raise exception 'attachment_unavailable' using errcode='42501'; end if;
+  insert into public.community_posts(id,space_id,author_id,kind,body,family_id,anonymous,file_id)
+  values (p_id,p_space,u,p_kind,btrim(p_body),f,p_anonymous,p_file) on conflict(id) do nothing;
 end $$;
 
 create function private.community_post_card(p public.community_posts)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id',p.id,'kind',p.kind,'body',p.body,'anonymous',p.anonymous,'family',p.family_id is not null,
     'author',case when not p.anonymous then coalesce((select first_name from public.profiles where id=p.author_id),'Member') end,
+    'attachment', (select f.kind from public.community_posts original join public.files f on f.id=original.file_id
+      where original.id=coalesce(p.repost_of,p.id)),
     'created_at',p.created_at,'repost',p.repost_of is not null,
     'me',p.author_id=private.current_user_id(),
     'followed',not p.anonymous and exists (select 1 from public.community_preferences f where f.space_id=p.space_id and f.user_id=private.current_user_id() and f.author_id=p.author_id and f.followed),
@@ -235,6 +251,8 @@ begin
   if not private.has_role(p_space,'{owner,admin,moderator}') then raise exception 'moderator_required' using errcode='42501'; end if;
   return coalesce((select jsonb_agg(to_jsonb(q) order by newest desc) from (
     select p.id,p.body,coalesce(a.first_name,'Member') as author,p.author_id,p.anonymous,
+      (select f.kind from public.community_posts original join public.files f on f.id=original.file_id
+        where original.id=coalesce(p.repost_of,p.id)) as attachment,
       array_agg(r.reason order by r.reported_at desc) as reasons,max(r.reported_at) as newest
     from public.community_posts p join public.community_reports r on r.post_id=p.id
     join public.profiles a on a.id=p.author_id
@@ -255,13 +273,32 @@ begin
   values(s,private.current_user_id(),case when p_hide then 'community.post_hidden' else 'community.report_reviewed' end,'community_posts',p_post);
 end $$;
 
+-- The files Worker calls this with the viewer's JWT. Do not grant read access to the files
+-- row: it contains owner_id, which would identify the author of an anonymous post.
+create function public.community_media(p_post uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('r2_key',f.r2_key,'mime',f.mime)
+    from public.community_posts p
+    join public.community_posts original on original.id=coalesce(p.repost_of,p.id)
+    join public.files f on f.id=original.file_id and f.space_id=p.space_id
+   where p.id=p_post and original.hidden_at is null and p.hidden_at is null
+     and (
+       private.visible_community_post(p)
+       or (private.has_role(p.space_id,'{owner,admin,moderator}')
+           and exists (select 1 from public.community_reports r where r.post_id=p.id and r.reviewed_at is null))
+     )
+$$;
+
+revoke execute on function public.community_media(uuid) from public,anon;
+grant execute on function public.community_media(uuid) to authenticated;
+
 revoke execute on function private.community_allowed(uuid),private.visible_community_post(public.community_posts),
   private.require_community_post(uuid),private.community_post_card(public.community_posts) from public,anon,authenticated;
-revoke execute on function public.create_community_post(uuid,uuid,text,text,boolean,boolean),public.community_feed(uuid,text,integer,uuid),
+revoke execute on function public.create_community_post(uuid,uuid,text,text,boolean,boolean,uuid),public.community_feed(uuid,text,integer,uuid),
   public.community_post(uuid),public.repost_community_post(uuid),public.reply_community_post(uuid,uuid,uuid,text),public.react_community_post(uuid,boolean),
   public.set_community_preference(uuid,text,boolean),public.report_community_post(uuid,text),public.community_review_queue(uuid),
   public.moderate_community_post(uuid,boolean) from public,anon;
-grant execute on function public.create_community_post(uuid,uuid,text,text,boolean,boolean),public.community_feed(uuid,text,integer,uuid),
+grant execute on function public.create_community_post(uuid,uuid,text,text,boolean,boolean,uuid),public.community_feed(uuid,text,integer,uuid),
   public.community_post(uuid),public.repost_community_post(uuid),public.reply_community_post(uuid,uuid,uuid,text),public.react_community_post(uuid,boolean),
   public.set_community_preference(uuid,text,boolean),public.report_community_post(uuid,text),public.community_review_queue(uuid),
   public.moderate_community_post(uuid,boolean) to authenticated;

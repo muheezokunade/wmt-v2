@@ -7,6 +7,7 @@ import {
   type CommunityPost,
   type CommunityWrite,
 } from '../../lib/community';
+import { PostMedia } from './PostMedia';
 import s from './Feed.module.css';
 
 export function FeedCard({
@@ -95,6 +96,7 @@ export function FeedCard({
               : null
           }
           text={post.body}
+          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} />}
           meta={meta}
           reacted={post.reacted}
           othersCount={Math.max(0, post.reaction_count - Number(post.reacted))}
