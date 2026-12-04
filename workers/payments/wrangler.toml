@@ -13,3 +13,8 @@ preview_urls = false
 # The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review), and
 # the nightly reconciliation with Paystack at 00:30 UTC (PAY-05; src/reconcile.ts RECONCILE_CRON).
 triggers = { crons = ["*/5 * * * *", "30 0 * * *"] }
+
+[env.staging.vars]
+# PAY-02: who may start a payment (POST /v1/checkout): local development and pull request previews.
+ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
