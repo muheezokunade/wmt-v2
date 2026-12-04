@@ -1,6 +1,7 @@
 // D-16: the app updates itself. The service worker skips waiting and claims open pages (vite.config),
 // but a browser only looks for a new one when a page is loaded, so an app left open (or an iPhone
-// home-screen app brought back) kept the old build for days. Here we register the worker ourselves,
+// home-screen app brought back) kept the old build for days. A worker built before skipWaiting was
+// set waits for a SKIP_WAITING message instead, so we also send that to any waiting worker. Here we register the worker ourselves,
 // ask it to check every minute and whenever the app comes back to the front, and when a new worker
 // takes over we reload, unless the member is typing or recording; then a "New version ready" bar
 // waits for them to tap Refresh.
@@ -56,6 +57,26 @@ export function onNewVersion(reload: () => void = () => window.location.reload()
   }
 }
 
+type Registration = Pick<ServiceWorkerRegistration, 'waiting' | 'installing' | 'addEventListener'>;
+
+/** A new worker is installed and waiting: tell it to take over (controllerchange then reloads). */
+export function activateWaiting(registration: Registration, hasController: () => boolean = () => Boolean(navigator.serviceWorker?.controller)): void {
+  // On a first install there is nothing to replace; the worker activates by itself.
+  if (registration.waiting && hasController()) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+}
+
+/** Watches for a new worker finishing its install, then activates it. */
+export function watchForWaiting(registration: Registration, hasController?: () => boolean): void {
+  activateWaiting(registration, hasController);
+  registration.addEventListener('updatefound', () => {
+    const worker = registration.installing;
+    if (!worker) return;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') activateWaiting(registration, hasController);
+    });
+  });
+}
+
 /** Registers the service worker and keeps it fresh. Production builds only (no worker in dev). */
 export function startAppUpdates(): void {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
@@ -73,8 +94,14 @@ export function startAppUpdates(): void {
   const register = () => {
     sw.register('/sw.js', { scope: '/' }).then(
       (registration) => {
+        watchForWaiting(registration);
         const check = () => {
-          if (navigator.onLine !== false) void registration.update().catch(() => undefined);
+          if (navigator.onLine !== false) {
+            void registration.update().then(
+              () => activateWaiting(registration),
+              () => undefined,
+            );
+          }
         };
         window.setInterval(check, CHECK_EVERY_MS);
         document.addEventListener('visibilitychange', () => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../../components/ui';
 import { BELTS, beltByKey, type BeltKey } from '../../lib/belts';
+import { beltCard, shareCard } from '../../lib/shareCard';
 import s from './BeltSheet.module.css';
 
 /**
@@ -23,10 +24,17 @@ export function BeltSheet({ belt, onDone }: { belt: BeltKey; onDone: () => void 
         aria-modal="true"
         aria-labelledby="belt-title"
         onKeyDown={(e) => {
-          if (e.key === 'Escape' || e.key === 'Tab') {
+          if (e.key === 'Escape') {
             e.preventDefault();
-            if (e.key === 'Escape') onDone();
+            onDone();
+            return;
           }
+          // Focus stays in the sheet: Tab cycles its buttons.
+          if (e.key !== 'Tab') return;
+          const buttons = [...(sheet.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+          const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          e.preventDefault();
+          buttons[(i + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
         }}
       >
         <span className={s.handle} aria-hidden="true" />
@@ -43,6 +51,10 @@ export function BeltSheet({ belt, onDone }: { belt: BeltKey; onDone: () => void 
         <div className={s.actions}>
           <Button block onClick={onDone}>
             Alhamdulillah
+          </Button>
+          {/* G-11: a card for WhatsApp status. */}
+          <Button variant="secondary" block onClick={() => void shareCard(beltCard(info.name, next?.name, next?.xp)).catch(() => undefined)}>
+            Share
           </Button>
         </div>
       </div>
