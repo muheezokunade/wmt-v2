@@ -1,0 +1,44 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useMoney, writeMoney, type MoneyWrite } from '../../lib/money';
+import { MoneyOverview } from './MoneyOverview';
+import { MoneyBudget, MoneyGoals, MoneyPlan, ZakatCheck } from './MoneyTools';
+import { Transaction } from './Transaction';
+import s from './Money.module.css';
+
+export function MoneyWorkspace({ overview = false }: { overview?: boolean }) {
+  const [parameters, setParameters] = useSearchParams();
+  const maybeMonth = parameters.get('month');
+  const month = maybeMonth && /^\d{4}-(0[1-9]|1[0-2])-01$/.test(maybeMonth) ? maybeMonth : null;
+  const query = useMoney(month);
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const { screen, entry } = useParams();
+  const base = '/grow/money';
+  const money = query.data;
+  const back = base + (money ? '?month=' + money.month : '');
+  const save: MoneyWrite = async (action, args) => {
+    await writeMoney(action, { p_space: query.space, ...args });
+    await client.invalidateQueries({ queryKey: query.queryKey });
+  };
+
+  if (query.isPending) return <p className={s.body} role="status">Loading Money…</p>;
+  if (query.isError) return <p className={s.body} role="alert">Could not load Money.</p>;
+  if (!money) return <p className={s.body}>Money is unavailable in this Space.</p>;
+  if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} />;
+  if (screen === 'budget') return <MoneyBudget key={money.month} money={money} back={back} save={save} />;
+  if (screen === 'plan') return <MoneyPlan key={money.month} money={money} back={back} save={save} />;
+  if (screen === 'goals') return <MoneyGoals money={money} back={back} save={save} />;
+  if (screen === 'zakat') return <ZakatCheck today={money.today} back={back} />;
+  if (screen === 'new' || screen === 'entry') {
+    const transaction = money.recent.find((item) => item.id === entry);
+    if (screen === 'entry' && !transaction) return <p className={s.body} role="alert">This transaction couldn’t be found.</p>;
+    return <Transaction key={entry} entry={transaction} today={money.today} back={back} save={save}
+      onDone={(date) => navigate(base + '?month=' + date.slice(0, 7) + '-01', { replace: true })} />;
+  }
+  return <p className={s.body}>This Money screen couldn’t be found.</p>;
+}
+
+export function Component() {
+  return <MoneyWorkspace />;
+}
