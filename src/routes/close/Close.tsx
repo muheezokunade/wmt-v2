@@ -6,16 +6,30 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
-import { MOODS, flushEntries, loadDraft, promptFor, queueEntry, saveDraft, useTomorrowActions, type Mood } from '../../lib/journal';
+import {
+  MOODS,
+  draftShare,
+  flushEntries,
+  loadDraft,
+  promptFor,
+  queueEntry,
+  saveDraft,
+  useHasMentor,
+  useTomorrowActions,
+  type Mood,
+  type ShareTarget,
+} from '../../lib/journal';
 import { clockIn, score, taskWhen, useMyDay } from '../../lib/today';
+import { PastEntries } from './PastEntries';
 import s from './Close.module.css';
 
 /**
  * Close your day (D-04; 07 C4; canvas "Today › Close your day"): about a minute at the end of the
  * day. How was today, one thing you're grateful for, your reflection (typed or a 60-second voice
  * note) with a rotating muhasabah prompt, tomorrow's first actions, and an optional share with
- * your Buddy Family. Private by default, never seen by admins. Works offline: it saves here and
- * syncs when the connection is back.
+ * any of your family, buddy and mentor (D-18, Dec-40). Private by default, never seen by admins.
+ * Works offline: it saves here and syncs when the connection is back. Your past entries are below
+ * (D-18), and on the thanks screen.
  */
 export function Component() {
   const space = useSpace();
@@ -29,7 +43,8 @@ export function Component() {
   const [mood, setMood] = useState<Mood | null>(null);
   const [gratitude, setGratitude] = useState('');
   const [reflection, setReflection] = useState('');
-  const [share, setShare] = useState(false);
+  const [share, setShare] = useState<ShareTarget[]>([]);
+  const hasMentor = useHasMentor(space.id, userId);
   const [offset, setOffset] = useState(0);
   const [mode, setMode] = useState<'write' | 'record'>('write');
   const [voiceId, setVoiceId] = useState<string | null>(null);
@@ -44,11 +59,11 @@ export function Component() {
       setMood((draft.mood as Mood | null) ?? null);
       setGratitude(draft.gratitude ?? '');
       setReflection(draft.reflection ?? '');
-      setShare(Boolean(draft.share_with_family));
+      setShare(draftShare(draft));
     }
   }, [d]);
   useEffect(() => {
-    if (d) saveDraft({ day: d.day, mood, gratitude, reflection, share_with_family: share });
+    if (d) saveDraft({ day: d.day, mood, gratitude, reflection, share_with: share });
   }, [d, mood, gratitude, reflection, share]);
 
   if (!d) {
@@ -60,6 +75,13 @@ export function Component() {
     );
   }
 
+  // Who this entry can be shared with: only the people the member has now.
+  const buddy = d.family?.members.find((m) => m.buddy && !m.me);
+  const targets: Array<{ id: ShareTarget; title: string; subline: string }> = [
+    ...(d.family ? [{ id: 'family' as const, title: 'My family', subline: `Everyone in ${familyTitle(d.family.name)} sees it` }] : []),
+    ...(buddy ? [{ id: 'buddy' as const, title: `My buddy${buddy.first_name ? ` (${buddy.first_name})` : ''}`, subline: 'Only your buddy sees it' }] : []),
+    ...(hasMentor.data ? [{ id: 'mentor' as const, title: 'My mentor', subline: 'Only your support-plan mentor sees it' }] : []),
+  ];
   const done = d.tasks.filter((t) => t.done).length;
   const sc = score(done, d.tasks.length, d.standard_pct);
   const prompt = promptFor(d.day, offset);
@@ -82,7 +104,7 @@ export function Component() {
   async function close() {
     if (!d) return;
     setError(null);
-    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voiceId, prompt, share_with_family: share });
+    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voiceId, prompt, share_with: share });
     const result = await flushEntries();
     await queryClient.invalidateQueries({ queryKey: ['journal-closed'] });
     if (result.refused) {
@@ -108,6 +130,7 @@ export function Component() {
           <ButtonLink to="/today" block>
             Back to Today
           </ButtonLink>
+          <PastEntries spaceId={space.id} userId={userId} today={d.day} />
         </div>
       </>
     );
@@ -183,14 +206,23 @@ export function Component() {
           {tomorrow.data && tomorrow.data.length === 0 && <p className={s.muted}>Nothing set for tomorrow yet.</p>}
         </div>
 
-        <div style={{ marginTop: 20 }}>
-          <Toggle
-            title={d.family ? `Share my reflection with ${familyTitle(d.family.name)}` : 'Share my reflection with my family'}
-            subline="Only your family sees it"
-            checked={share}
-            onChange={setShare}
-          />
-        </div>
+        {/* D-18 (Dec-40): share this entry with any of family, buddy, mentor. Private by default. */}
+        {targets.length > 0 && (
+          <div className={s.shareGroup} role="group" aria-labelledby="share-h">
+            <h2 className={s.h2} id="share-h">
+              Share this entry with
+            </h2>
+            {targets.map((t) => (
+              <Toggle
+                key={t.id}
+                title={t.title}
+                subline={t.subline}
+                checked={share.includes(t.id)}
+                onChange={(on) => setShare((cur) => (on ? [...cur.filter((x) => x !== t.id), t.id] : cur.filter((x) => x !== t.id)))}
+              />
+            ))}
+          </div>
+        )}
 
         {error && mode === 'write' && (
           <p className={s.error} role="alert">
@@ -205,6 +237,8 @@ export function Component() {
         <p className={s.muted} style={{ marginTop: 12 }}>
           Private by default. Admins never see it.
         </p>
+
+        <PastEntries spaceId={space.id} userId={userId} today={d.day} />
       </div>
     </>
   );
