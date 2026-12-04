@@ -66,6 +66,8 @@ test.describe('signed in', () => {
     const before = await action.getAttribute('aria-pressed');
     const pctBefore = await ring.innerText();
     await action.click();
+    // D-17: confirm first (tick or untick), then the ring moves.
+    await page.getByRole('dialog').getByRole('button', { name: before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     const after = before === 'true' ? 'false' : 'true';
     await expect(action).toHaveAttribute('aria-pressed', after);
     await expect(ring).not.toHaveText(pctBefore);
@@ -74,6 +76,7 @@ test.describe('signed in', () => {
     await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', after);
 
     await page.getByRole('button', { name: /Walk 6,000 steps/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', before ?? 'false');
   });
 });
