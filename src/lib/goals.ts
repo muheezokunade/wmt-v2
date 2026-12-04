@@ -51,6 +51,8 @@ export type Action = {
   anchor: Anchor;
   at_time: string | null; // "HH:MM"
   must: boolean;
+  /** Dec-41: how much one tick adds toward the goal's target (1 when not set). */
+  amount?: number;
 };
 
 export type Goal = {
@@ -254,7 +256,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, title, schedule, days, anchor, at_time, must, effective_from, effective_to')
+    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
@@ -262,7 +264,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 
@@ -362,6 +364,7 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
       anchor: a.anchor,
       at_time: a.anchor === 'at_time' ? a.at_time : '',
       must: a.must,
+      amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
     })),
   };
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });

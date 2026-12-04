@@ -9,11 +9,13 @@
  *                               200 at once, then verify the transaction with Paystack and apply it.
  *   POST /v1/checkout?space=…   PAY-02: start a membership payment for the signed-in member and
  *                               return the access code for Paystack Popup (checkout.ts).
+ *   POST /v1/payments/verify?reference=…   PAY-08: when Popup says paid, verify with Paystack and
+ *                               apply it now, so the member doesn't wait for the webhook.
  *   GET  /v1/health
  *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
-import { checkout } from './checkout';
+import { checkout, verifyReturn } from './checkout';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -109,7 +111,7 @@ export async function rpc<T>(env: Env, name: string, args: Record<string, unknow
 }
 
 /** Asks Paystack for the transaction itself (never trust the webhook body alone). */
-async function verify(env: Env, reference: string): Promise<Record<string, unknown> | null> {
+export async function verify(env: Env, reference: string): Promise<Record<string, unknown> | null> {
   const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
     headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` },
   });
@@ -118,13 +120,47 @@ async function verify(env: Env, reference: string): Promise<Record<string, unkno
   return body.status ? (body.data ?? null) : null;
 }
 
-/** Processes a stored event: charge.success is verified and applied; others are noted. */
+/** The transaction a refund or dispute event is about (their payloads differ from a charge's). */
+export function transactionReference(data: Record<string, unknown>): string | null {
+  const tx = data.transaction as { reference?: unknown } | undefined;
+  const ref = data.transaction_reference ?? tx?.reference ?? data.reference;
+  return typeof ref === 'string' && ref ? ref : null;
+}
+
+/**
+ * Processes a stored event. charge.success is verified and applied. PAY-08: a processed refund,
+ * or a dispute the merchant lost, is applied once Paystack shows the transaction reversed (never on
+ * the webhook body alone); an opened dispute is recorded for admins. Others are noted.
+ */
 export async function process(env: Env, eventId: string, event: string, data: Record<string, unknown>): Promise<string> {
   let result = 'ignored';
   try {
     if (event === 'charge.success' && typeof data.reference === 'string') {
       const verified = await verify(env, data.reference);
       result = verified ? await rpc<string>(env, 'apply_payment_success', { p_reference: data.reference, p_verified: verified }) : 'verify_failed';
+    } else if (event === 'refund.processed' || event === 'charge.dispute.resolve') {
+      const ref = transactionReference(data);
+      const lost = event === 'refund.processed' || /accepted|lost|refund/i.test(String(data.resolution ?? ''));
+      if (!ref) {
+        result = 'unknown';
+      } else if (!lost) {
+        result = await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: `resolved: ${String(data.resolution ?? data.status ?? '')}` });
+      } else {
+        const verified = await verify(env, ref);
+        result = !verified
+          ? 'verify_failed'
+          : verified.status !== 'reversed'
+            ? 'not_reversed'
+            : await rpc<string>(env, 'apply_payment_reversal', {
+                p_reference: ref,
+                p_kind: event === 'refund.processed' ? 'refund' : 'chargeback',
+                p_amount_kobo: Number(data.amount ?? data.refund_amount ?? 0) || 0,
+                p_refund_id: typeof data.id === 'number' ? data.id : null,
+              });
+      }
+    } else if (event === 'charge.dispute.create' || event === 'charge.dispute.remind') {
+      const ref = transactionReference(data);
+      result = ref ? await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: String(data.status ?? event) }) : 'unknown';
     }
   } catch (err) {
     result = err instanceof Error ? err.message.slice(0, 200) : 'failed';
@@ -163,7 +199,10 @@ async function webhook(request: Request, env: Env, deps: Deps): Promise<Response
   }
   const event = body.event ?? 'unknown';
   const data = body.data ?? {};
-  const key = `${event}:${String(data.reference ?? data.id ?? '')}`;
+  // Charges keep their key as before; a refund or dispute is keyed by its transaction and its own id.
+  const key = /^(refund|charge\.dispute)\./.test(event)
+    ? `${event}:${transactionReference(data) ?? ''}:${String(data.id ?? data.refund_reference ?? '')}`
+    : `${event}:${String(data.reference ?? data.id ?? '')}`;
 
   const [stored] = await rpc<Array<{ id: string; is_new: boolean; process: boolean }>>(env, 'record_webhook_event', {
     p_event: event, p_key: key, p_signature_ok: true, p_payload: body,
@@ -186,5 +225,6 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true });
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
   if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
+  if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);
   return json(404, { error: 'not_found' });
 }
