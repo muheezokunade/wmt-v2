@@ -14,6 +14,7 @@ async function post(body: unknown, sign = true, later = vi.fn()) {
     ENV,
     { later },
   );
+  await Promise.all(later.mock.calls.map((c) => c[0] as Promise<unknown>));
   return { response, later };
 }
 
@@ -139,6 +140,8 @@ describe('Paystack-Signature with the webhook signing secret (PAY-03 follow-up)'
       env,
       { later },
     );
+    // Finish the work the Worker leaves for after the reply, so it can't spill into the next test.
+    await Promise.all(later.mock.calls.map((c) => c[0] as Promise<unknown>));
     return { response, later };
   }
 
