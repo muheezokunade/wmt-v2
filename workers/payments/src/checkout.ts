@@ -1,0 +1,140 @@
+/**
+ * PAY-02: join and pay (07 C19, 01 Engineering Design 8.3).
+ *
+ *   OPTIONS/POST /v1/checkout?space=<id>   with the member's sign-in token (Authorization: Bearer).
+ *
+ * Checks the token with Supabase Auth, opens an invoice and a pending payment with our reference
+ * (begin_membership_payment, service role only), asks Paystack to initialize the transaction, and
+ * returns its access code for Paystack Popup in the app. Nothing is granted here: the membership
+ * starts only when the verified webhook applies the payment. The secret key never leaves the Worker.
+ */
+import type { Env } from './handler';
+import { rpc, serviceHeaders, verify } from './handler';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
+/** Ways to pay in Popup: card first (it renews, PAY-04); transfer and USSD payers get a renew link. */
+const CHANNELS = ['card', 'bank_transfer', 'ussd', 'bank'];
+
+export function allowedOrigin(origin: string | null, env: Env): string | null {
+  if (!origin) return null;
+  const listed = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  if (listed.includes(origin)) return origin;
+  return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
+}
+
+function cors(origin: string | null): Record<string, string> {
+  return origin
+    ? {
+        'Access-Control-Allow-Origin': origin,
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin',
+      }
+    : { Vary: 'Origin' };
+}
+
+function reply(status: number, body: unknown, origin: string | null): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(origin) },
+  });
+}
+
+/** Who the token belongs to, from Supabase Auth itself (never trust a token we haven't checked). */
+async function signedInUser(env: Env, token: string): Promise<{ id: string; email: string } | null> {
+  const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) return null;
+  const user = (await response.json()) as { id?: string; email?: string };
+  return user.id ? { id: user.id, email: user.email ?? '' } : null;
+}
+
+type Started = { payment_id: string; reference: string; amount_kobo: number; currency: string };
+
+export async function checkout(request: Request, url: URL, env: Env): Promise<Response> {
+  const origin = allowedOrigin(request.headers.get('Origin'), env);
+  if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
+  if (!origin) return reply(403, { error: 'origin_not_allowed' }, null);
+
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return reply(401, { error: 'not_signed_in' }, origin);
+  const space = url.searchParams.get('space') ?? '';
+  if (!UUID.test(space)) return reply(400, { error: 'bad_space' }, origin);
+
+  const user = await signedInUser(env, token).catch(() => null);
+  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+  if (!user.email) return reply(400, { error: 'no_email' }, origin);
+
+  let started: Started;
+  try {
+    started = await rpc<Started>(env, 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    const known = ['not_allowed', 'already_paid', 'no_plan'].find((k) => message.includes(k));
+    return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
+  }
+
+  const init = await fetch('https://api.paystack.co/transaction/initialize', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: user.email,
+      amount: String(started.amount_kobo),
+      currency: started.currency,
+      reference: started.reference,
+      channels: CHANNELS,
+      metadata: { payment_id: started.payment_id, space_id: space, user_id: user.id, kind: 'membership' },
+    }),
+  }).catch(() => null);
+  const body = init ? ((await init.json().catch(() => ({}))) as { status?: boolean; data?: { access_code?: string } }) : {};
+  const accessCode = init?.ok && body.status ? body.data?.access_code : undefined;
+  if (!accessCode) {
+    await rpc(env, 'abandon_payment', { p_reference: started.reference, p_reason: `initialize: HTTP ${init?.status ?? 'network'}` }).catch(() => undefined);
+    return reply(502, { error: 'paystack_unavailable' }, origin);
+  }
+  return reply(200, { access_code: accessCode, reference: started.reference, amount_kobo: started.amount_kobo, currency: started.currency }, origin);
+}
+
+/**
+ * PAY-08: verify on return. When Paystack Popup says the payment went through, the app asks here:
+ * the Worker checks the member's sign-in, that the payment is theirs, asks Paystack for the
+ * transaction itself (never trusting the browser) and applies it with apply_payment_success,
+ * the same function the webhook uses, so a webhook arriving later finds it 'already' applied.
+ *   200 { status: 'applied' | 'already' | 'pending' | 'mismatch' | ... }
+ */
+export async function verifyReturn(request: Request, url: URL, env: Env): Promise<Response> {
+  const origin = allowedOrigin(request.headers.get('Origin'), env);
+  if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
+  if (!origin) return reply(403, { error: 'origin_not_allowed' }, null);
+
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return reply(401, { error: 'not_signed_in' }, origin);
+  const reference = url.searchParams.get('reference') ?? '';
+  if (!/^wmt_[a-z0-9]{8,40}$/.test(reference)) return reply(400, { error: 'bad_reference' }, origin);
+
+  const user = await signedInUser(env, token).catch(() => null);
+  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+
+  // Only the member's own payment.
+  const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {
+    headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),
+  }).catch(() => null);
+  const rows = found?.ok ? ((await found.json()) as Array<{ user_id: string; status: string }>) : null;
+  if (!rows) return reply(502, { error: 'database_error' }, origin);
+  const payment = rows[0];
+  if (!payment || payment.user_id !== user.id) return reply(404, { error: 'not_found' }, origin);
+  if (payment.status === 'success') return reply(200, { status: 'already' }, origin);
+
+  const verified = await verify(env, reference).catch(() => null);
+  // Not paid (yet) at Paystack: the webhook or the sweep settles it.
+  if (!verified || verified.status !== 'success') return reply(200, { status: 'pending' }, origin);
+  try {
+    const result = await rpc<string>(env, 'apply_payment_success', { p_reference: reference, p_verified: verified });
+    return reply(200, { status: result }, origin);
+  } catch {
+    return reply(502, { error: 'database_error' }, origin);
+  }
+}

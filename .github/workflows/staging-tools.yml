@@ -7,7 +7,10 @@ name: Staging tools
 #                          (scripts/staging/owner-and-tasks-today.sql; #27, Dec-37).
 #   drop-goal:             drops the member's newest goal this month with that exact title, when
 #                          drop_goal_title is filled in (scripts/staging/drop-goal.sql; #27, 3 Dec).
-#                          To only drop a goal, untick owner and tasks_today.
+#                          To only drop a goal, untick owner and tasks_today. Duplicates only: it
+#                          refuses unless two live goals have that title.
+#   undo-last-drop:        puts back the last goal staging tools dropped for the member
+#                          (scripts/staging/undo-last-drop.sql).
 
 on:
   workflow_dispatch:
@@ -28,6 +31,10 @@ on:
         description: "Drop their newest goal this month with this exact title (empty: drop nothing)"
         required: false
         default: ""
+      undo_last_drop:
+        description: Undo the last goal drop made by staging tools for them
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -102,3 +109,33 @@ jobs:
           GOAL_TITLE: ${{ inputs.drop_goal_title }}
         run: |
           psql "$DB_URL" -v first_name="$FIRST_NAME" -v goal_title="$GOAL_TITLE" -f scripts/staging/drop-goal.sql
+
+  undo-last-drop:
+    name: Undo the last goal drop (staging)
+    if: ${{ inputs.undo_last_drop }}
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          echo "DB_URL=postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require" >> "$GITHUB_ENV"
+      - name: Run
+        env:
+          FIRST_NAME: ${{ inputs.first_name }}
+        run: |
+          psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/staging/undo-last-drop.sql
