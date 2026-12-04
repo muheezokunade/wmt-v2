@@ -43,7 +43,7 @@ export function Component() {
         ...p,
         id: String(args.p_id),
         body: String(args.p_body),
-        attachment: args.p_file === 'post_image' || args.p_file === 'post_voice_note' ? args.p_file : null,
+        attachment: args.p_file === 'post_image' || args.p_file === 'community_voice_note' ? args.p_file : null,
         me: true,
       }));
   };

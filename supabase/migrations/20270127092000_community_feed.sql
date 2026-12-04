@@ -1,9 +1,11 @@
 -- G-01: feed rows are served through scoped projections so anonymous authors never leak.
 alter table public.files drop constraint files_kind_check, drop constraint files_voice_has_duration;
 alter table public.files add constraint files_kind_check
-  check (kind in ('reflection_note','buddy_note','post_voice_note','post_image','donation_proof','journal_note')),
+  check (kind in ('reflection_note','buddy_note','post_voice_note','community_voice_note','post_image','donation_proof','journal_note')),
   add constraint files_voice_has_duration check ((kind in ('donation_proof','post_image')) = (duration_seconds is null)),
-  add constraint files_post_image_type check (kind <> 'post_image' or mime in ('image/jpeg','image/png','image/webp'));
+  add constraint files_post_image_type check (kind <> 'post_image' or mime in ('image/jpeg','image/png','image/webp')),
+  add constraint files_community_voice_type
+    check (kind <> 'community_voice_note' or mime in ('audio/webm','audio/ogg','audio/mp4'));
 create table public.community_posts (
   id uuid primary key,
   space_id uuid not null references public.spaces(id) on delete cascade,
@@ -111,7 +113,7 @@ begin
   end if;
   if p_file is not null and not exists (
     select 1 from public.files where id=p_file and space_id=p_space and owner_id=u
-      and kind in ('post_voice_note','post_image')
+      and kind in ('community_voice_note','post_image')
   ) then raise exception 'attachment_unavailable' using errcode='42501'; end if;
   insert into public.community_posts(id,space_id,author_id,kind,body,family_id,anonymous,file_id)
   values (p_id,p_space,u,p_kind,btrim(p_body),f,p_anonymous,p_file) on conflict(id) do nothing;

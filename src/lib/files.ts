@@ -8,7 +8,7 @@ import { supabase } from './supabase';
  * upload and who may play.
  */
 
-export type FileKind = 'reflection_note' | 'buddy_note' | 'post_voice_note' | 'post_image' | 'donation_proof' | 'journal_note';
+export type FileKind = 'reflection_note' | 'buddy_note' | 'post_voice_note' | 'community_voice_note' | 'post_image' | 'donation_proof' | 'journal_note';
 
 export type StoredFile = {
   id: string;

@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id,email) values
   ('00000000-0000-0000-0000-000000000041','author@example.test'),
@@ -15,7 +15,8 @@ insert into public.memberships(space_id,user_id,role) values
   ('00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000042','moderator');
 insert into public.files(id,space_id,owner_id,kind,mime,size_bytes,duration_seconds) values
  ('00000000-0000-0000-0000-000000000071','00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000041','post_image','image/jpeg',200,null),
- ('00000000-0000-0000-0000-000000000072','00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000042','post_voice_note','audio/webm',200,2);
+ ('00000000-0000-0000-0000-000000000072','00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000042','community_voice_note','audio/webm',200,2),
+ ('00000000-0000-0000-0000-000000000073','00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000041','post_voice_note','audio/webm',200,2);
 select set_config('wmt.test_now','2026-12-04T08:00:00Z',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000041","role":"authenticated"}',true);
 set local role authenticated;
@@ -25,6 +26,8 @@ select public.create_community_post('00000000-0000-0000-0000-000000000051','0000
 select public.reply_community_post('00000000-0000-0000-0000-000000000061','00000000-0000-0000-0000-000000000064',null,'Thank you');
 select throws_ok($$ select public.create_community_post('00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000065','rant','Wrong owner',true,false,'00000000-0000-0000-0000-000000000072') $$,
  '42501','attachment_unavailable','A poster cannot attach someone else’s voice note');
+select throws_ok($$ select public.create_community_post('00000000-0000-0000-0000-000000000051','00000000-0000-0000-0000-000000000066','rant','Family audio',true,false,'00000000-0000-0000-0000-000000000073') $$,
+ '42501','attachment_unavailable','A family recording cannot be attached to an anonymous Rant');
 select is(public.community_post('00000000-0000-0000-0000-000000000061')->'post'->>'attachment','post_image','A viewer sees an attachment type');
 select ok(not (public.community_post('00000000-0000-0000-0000-000000000061')->'post' ? 'file_id'),'The feed projection does not expose a files row ID');
 select throws_ok($$ select public.community_review_queue('00000000-0000-0000-0000-000000000051') $$,

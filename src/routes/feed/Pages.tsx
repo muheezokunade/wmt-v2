@@ -80,7 +80,7 @@ export function NewPostView({
         p_space: space,
         p_id: id,
         p_kind: kind,
-        p_body: caption || (media?.kind === 'post_voice_note' ? 'Voice rant' : 'Photo'),
+        p_body: caption || (media?.kind === 'community_voice_note' ? 'Voice rant' : 'Photo'),
         p_file: media ? uploaded.current?.id : null,
         p_anonymous: canBeAnonymous && data.has('anonymous'),
         p_family: data.get('audience') === 'family',
@@ -165,7 +165,7 @@ export function NewPostView({
                   <p>People who know you may recognise your voice.</p>
                   <Suspense fallback={<p role="status">Loading recorder…</p>}>
                     <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
-                      setAttachment({ kind: 'post_voice_note', blob, seconds });
+                      setAttachment({ kind: 'community_voice_note', blob, seconds });
                       setRecord(false);
                     }} />
                   </Suspense>

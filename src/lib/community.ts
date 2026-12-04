@@ -3,7 +3,7 @@ import { useAuth } from './auth';
 import { supabase } from './supabase';
 import type { PostKind } from '../components/ui';
 
-export type CommunityAttachment = 'post_voice_note' | 'post_image';
+export type CommunityAttachment = 'community_voice_note' | 'post_image';
 export type CommunityKind = PostKind | 'announcement';
 export type CommunityPost = {
   id: string;
