@@ -34,7 +34,7 @@ select is(public.my_tomorrow('d1600000-0000-4000-8000-0000000000a1') ->> 'day', 
 select results_eq(
   $$ select coalesce(t ->> 'builtin', t ->> 'title'), t ->> 'at_time', t ->> 'pillar'
        from jsonb_array_elements(public.my_tomorrow('d1600000-0000-4000-8000-0000000000a1') -> 'tasks') t
-      order by 1 collate "C" $$,
+      order by coalesce(t ->> 'builtin', t ->> 'title') collate "C" $$,
   $$ values ('Walk 20 minutes', '06:30', 'health'), ('asr', null, 'faith'), ('dhuhr', null, 'faith'), ('fajr', null, 'faith'),
             ('isha', null, 'faith'), ('maghrib', null, 'faith') $$,
   'with the five prayers and her goal''s action, at its time');
