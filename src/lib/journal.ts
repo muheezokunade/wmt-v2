@@ -24,8 +24,28 @@ export type JournalEntry = {
   reflection: string;
   voice_file_id?: string | null;
   prompt: string;
-  share_with_family: boolean;
+  /** D-18 (Dec-40): any of family, buddy, mentor; empty is private. */
+  share_with: ShareTarget[];
+  /** Older drafts and queued entries (before D-18) said only this; the database still reads it. */
+  share_with_family?: boolean;
 };
+
+export type ShareTarget = 'family' | 'buddy' | 'mentor';
+export const SHARE_TARGETS: ShareTarget[] = ['family', 'buddy', 'mentor'];
+
+/** "your family and buddy", "your mentor"; empty for private. */
+export function sharedLine(share: ShareTarget[]): string {
+  const names = SHARE_TARGETS.filter((t) => share.includes(t));
+  if (!names.length) return '';
+  const words = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `your ${words}`;
+}
+
+/** The share targets of a draft, old or new. */
+export function draftShare(draft: Partial<JournalEntry>): ShareTarget[] {
+  if (Array.isArray(draft.share_with)) return draft.share_with.filter((t) => SHARE_TARGETS.includes(t));
+  return draft.share_with_family ? ['family'] : [];
+}
 
 /** The 30 muhasabah prompts, from the 03 Copy Deck ("rotate; 30 to start"). */
 export const PROMPTS = [
@@ -165,6 +185,76 @@ export function useClosedToday(spaceId: string, userId: string | null, day: stri
         .eq('space_id', spaceId)
         .eq('user_id', userId as string)
         .eq('day', day as string);
+      if (error) throw error;
+      return (count ?? 0) > 0;
+    },
+  });
+}
+
+// History (D-18): the member's past entries, by month, where they were written. -----------------
+
+export type PastEntry = {
+  id: string;
+  day: string;
+  mood: Mood | null;
+  gratitude: string | null;
+  reflection: string | null;
+  voice_file_id: string | null;
+  prompt: string | null;
+  share_with: ShareTarget[];
+  voice: { duration_seconds: number | null } | null;
+};
+
+export const pastEntriesKey = (spaceId: string, userId: string, month: string) => ['journal-history', spaceId, userId, month] as const;
+
+/** The month's entries, newest first. Only the member's own (others' shared entries are filtered out). */
+export function usePastEntries(spaceId: string, userId: string | null, month: string) {
+  return useQuery({
+    queryKey: pastEntriesKey(spaceId, userId ?? 'none', month),
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const start = `${month.slice(0, 7)}-01`;
+      const next = new Date(`${start}T00:00:00Z`);
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const { data, error } = await supabase()
+        .from('journal_entries')
+        .select('id, day, mood, gratitude, reflection, voice_file_id, prompt, share_with, voice:voice_file_id(duration_seconds)')
+        .eq('space_id', spaceId)
+        .eq('user_id', userId as string)
+        .gte('day', start)
+        .lt('day', next.toISOString().slice(0, 10))
+        .order('day', { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as unknown as PastEntry[];
+    },
+  });
+}
+
+export function useGratitudeStreak(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['gratitude-streak', spaceId, userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { data, error } = await supabase().rpc('my_gratitude_streak', { p_space: spaceId });
+      if (error) throw error;
+      return (data as number | null) ?? 0;
+    },
+  });
+}
+
+/** The member's active support-plan mentor, if any (D-06): the third share target. */
+export function useHasMentor(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['has-mentor', spaceId, userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { count, error } = await supabase()
+        .from('support_plans')
+        .select('id', { count: 'exact', head: true })
+        .eq('space_id', spaceId)
+        .eq('user_id', userId as string)
+        .not('mentor_id', 'is', null)
+        .is('ended_on', null);
       if (error) throw error;
       return (count ?? 0) > 0;
     },
