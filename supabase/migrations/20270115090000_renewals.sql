@@ -135,8 +135,9 @@ begin
     insert into public.invoices (space_id, user_id, subscription_id, kind, amount_kobo, currency, status, due_at)
     values (r.space_id, r.user_id, r.id, 'membership', r.amount_kobo, r.currency, 'open', private.rules_now())
     returning id into v_invoice;
-    insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, currency, kind, status, payment_method_id)
-    values (r.space_id, r.user_id, v_invoice, v_ref, r.amount_kobo, r.currency, 'membership', 'pending', r.payment_method_id);
+    -- created_at on the rules clock, so "pending within a day" means the same thing in tests.
+    insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, currency, kind, status, payment_method_id, created_at)
+    values (r.space_id, r.user_id, v_invoice, v_ref, r.amount_kobo, r.currency, 'membership', 'pending', r.payment_method_id, private.rules_now());
     subscription_id := r.id; reference := v_ref; amount_kobo := r.amount_kobo; currency := r.currency;
     email := r.email; authorization_code := r.authorization_code;
     return next;
