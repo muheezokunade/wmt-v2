@@ -24,9 +24,9 @@ it('progresses through five cards and reopens answers for the same member and we
   const open = (key: string) => render(<MemoryRouter><Story story={story} back="/today" storageKey={key} /></MemoryRouter>);
   const first = open('story-this-week');
   expect(screen.getByText('5')).toBeTruthy();
-  for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }));
   fireEvent.change(screen.getByLabelText('What worked?'), { target: { value: 'Found time to walk.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next', exact: true }));
   expect(screen.getByRole('link', { name: 'Done' }).getAttribute('href')).toBe('/today');
   first.unmount();
   open('story-this-week');
