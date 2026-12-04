@@ -97,6 +97,7 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     const first = open(day());
     await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
     expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
     expect(ticks.flushTicks).toHaveBeenCalled();
@@ -228,3 +229,101 @@ describe('Built-in salah (D-14, Dec-38)', () => {
   });
 });
 
+
+describe('An empty day previews tomorrow (D-16)', () => {
+  const ANCHOR = { fajr: 'after_fajr', dhuhr: 'after_zuhr', asr: 'after_asr', maghrib: 'after_maghrib', isha: 'after_isha' } as const;
+  const salah = (key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', title: string) => ({
+    id: `s-${key}`, title, anchor: ANCHOR[key], at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: false, builtin: key,
+  });
+  const tomorrow = (first_day: boolean) => ({
+    day: '2027-03-11',
+    first_day,
+    tasks: [
+      { id: 'w', title: 'Walk 20 minutes', anchor: 'at_time' as const, at_time: '06:30', must: false, goal_id: 'g2', pillar: 'health' as const, done: false },
+      salah('fajr', 'Fajr'), salah('dhuhr', 'Dhuhr'), salah('asr', 'Asr'), salah('maghrib', 'Maghrib'), salah('isha', 'Isha'),
+    ],
+  });
+  function openEmpty(first_day: boolean, family: MyDay['family'] = null) {
+    const view = open(day({ tasks: [], family, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 } }));
+    view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], tomorrow(first_day));
+    view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos' });
+    return view;
+  }
+
+  it('welcomes a new member and lists tomorrow’s plan in time order, saying "starts tomorrow" once', async () => {
+    openEmpty(true);
+    expect(await screen.findByText('Welcome, Muheez. Your first day starts tomorrow at Fajr.')).toBeTruthy();
+    expect(screen.getByText('actions tomorrow')).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+    expect(screen.getByText("Tomorrow's plan")).toBeTruthy();
+    const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
+    expect([...rows].map((r) => r.textContent)).toEqual([
+      'SalahFajr', '6:30Walk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
+    ]);
+    expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
+    expect(screen.queryByText('0%')).toBeNull();
+    expect(screen.getByRole('link', { name: /Add your city to see prayer times on your day/ }).getAttribute('href')).toBe('/you/settings');
+    expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+  });
+
+  it('after the first day: the plan, no welcome, no family promise', async () => {
+    openEmpty(false);
+    expect(await screen.findByText('actions tomorrow')).toBeTruthy();
+    expect(screen.queryByText(/Welcome, Muheez/)).toBeNull();
+    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+  });
+
+  it('shows the family once there is one', async () => {
+    openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
+    expect(await screen.findByText('Ihsan family')).toBeTruthy();
+    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+  });
+});
+
+describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
+  it('asks before a tick; "Not yet" and Escape change nothing; "Yes, Alhamdulillah" ticks', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Are you sure?' });
+    expect(sheet.textContent).toContain("We don't see what you do in private, but Allaah sees you.");
+    expect(sheet.textContent).toContain("Did you complete Read 2 pages of Qur'an to the required standard?");
+    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('33')).toBeTruthy();
+    expect(ticks.flushTicks).not.toHaveBeenCalledWith(expect.anything(), expect.anything());
+
+    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('33')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByText('66')).toBeTruthy();
+  });
+
+  it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Pray Fajr on time/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
+    expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
+    await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
+    expect(screen.getByText('33')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Pray Fajr on time/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, uncheck it' }));
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+
+  it('keeps focus inside the sheet', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('Not yet');
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+  });
+});

@@ -125,15 +125,18 @@ describe('Settings (G-10)', () => {
     expect(screen.queryByRole('heading', { name: 'Your Spaces' })).toBeNull();
   });
 
-  it('downloads my data as a zip', async () => {
+  it('downloads my data as a zip, saying "Preparing your data…" then "Downloaded." by the button', async () => {
     const user = userEvent.setup();
-    vi.mocked(you.buildMyDataZip).mockResolvedValue({ blob: new Blob(['zip']), missing: 0 });
+    let finish: (v: { blob: Blob; missing: number }) => void = () => undefined;
+    vi.mocked(you.buildMyDataZip).mockImplementation(() => new Promise((r) => (finish = r)));
     const createObjectURL = vi.fn(() => 'blob:wmt');
     Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     open('/you/settings');
     await user.click(await screen.findByRole('button', { name: 'Download my data' }));
-    expect(await screen.findByText('Downloaded.')).toBeTruthy();
+    expect((await screen.findByText('Preparing your data…')).getAttribute('role')).toBe('status');
+    finish({ blob: new Blob(['zip']), missing: 0 });
+    expect(await screen.findByText('Downloaded. Check your downloads folder.')).toBeTruthy();
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     click.mockRestore();

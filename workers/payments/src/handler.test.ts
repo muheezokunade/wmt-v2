@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAX_BODY, handle, hmacSha512Hex, retryDue, sameText, type Env } from './handler';
+import { MAX_BODY, SIGNATURE_TOLERANCE_S, handle, hmacSha512Hex, retryDue, sameText, type Env } from './handler';
 
 const ENV: Env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_KEY: 'service', PAYSTACK_SECRET_KEY: 'not-a-real-key' };
 afterEach(() => vi.unstubAllGlobals());
@@ -14,6 +14,7 @@ async function post(body: unknown, sign = true, later = vi.fn()) {
     ENV,
     { later },
   );
+  await Promise.all(later.mock.calls.map((c) => c[0] as Promise<unknown>));
   return { response, later };
 }
 
@@ -124,5 +125,80 @@ describe('the Paystack webhook (PAY-03)', () => {
     fail = false;
     expect(await retryDue(ENV)).toEqual(['applied']);
     expect(await retryDue(ENV)).toEqual([]);
+  });
+});
+
+describe('Paystack-Signature with the webhook signing secret (PAY-03 follow-up)', () => {
+  const SIGNED: Env = { ...ENV, PAYSTACK_WEBHOOK_SECRET: 'whsec_not-a-real-secret' };
+  const now = () => Math.floor(Date.now() / 1000);
+  const sig = async (raw: string, t: number, secret = SIGNED.PAYSTACK_WEBHOOK_SECRET!) =>
+    `t=${t},v1=whk_test:${await hmacSha512Hex(secret, `${t}.${raw}`)}`;
+  async function send(headers: Record<string, string>, raw = JSON.stringify(EVENT), env = SIGNED) {
+    const later = vi.fn();
+    const response = await handle(
+      new Request('https://payments.example.test/v1/paystack/webhook', { method: 'POST', headers, body: raw }),
+      env,
+      { later },
+    );
+    // Finish the work the Worker leaves for after the reply, so it can't spill into the next test.
+    await Promise.all(later.mock.calls.map((c) => c[0] as Promise<unknown>));
+    return { response, later };
+  }
+
+  it('accepts a fresh Paystack-Signature (HMAC-SHA512 of t.body with the whole whsec_ secret)', async () => {
+    fakes();
+    const raw = JSON.stringify(EVENT);
+    const { response, later } = await send({ 'paystack-signature': await sig(raw, now()) }, raw);
+    expect(response.status).toBe(200);
+    expect(await later.mock.calls[0]?.[0]).toBe('applied');
+  });
+
+  it('accepts either v1 while a secret rotates, and ignores fields it doesn\'t know', async () => {
+    fakes();
+    const raw = JSON.stringify(EVENT);
+    const t = now();
+    const good = await sig(raw, t);
+    const old = await sig(raw, t, 'whsec_old');
+    const header = `${old},v1=${good.split('v1=')[1]},v2=whk_x:zz`;
+    expect((await send({ 'paystack-signature': header }, raw)).response.status).toBe(200);
+  });
+
+  it('refuses a stale t (more than 5 minutes either way), and stores nothing', async () => {
+    const { calls } = fakes();
+    const raw = JSON.stringify(EVENT);
+    for (const t of [now() - SIGNATURE_TOLERANCE_S - 5, now() + SIGNATURE_TOLERANCE_S + 5]) {
+      const { response, later } = await send({ 'paystack-signature': await sig(raw, t) }, raw);
+      expect(response.status).toBe(401);
+      expect(later).not.toHaveBeenCalled();
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('refuses a wrong key, a changed body and a malformed header', async () => {
+    const { calls } = fakes();
+    const raw = JSON.stringify(EVENT);
+    const t = now();
+    expect((await send({ 'paystack-signature': await sig(raw, t, 'whsec_wrong') }, raw)).response.status).toBe(401);
+    expect((await send({ 'paystack-signature': await sig(raw, t) }, raw.replace('500000', '5000000'))).response.status).toBe(401);
+    expect((await send({ 'paystack-signature': `t=${t},t=${t},v1=whk_x:${'a'.repeat(128)}` }, raw)).response.status).toBe(401);
+    expect((await send({ 'paystack-signature': 'garbage' }, raw)).response.status).toBe(401);
+    expect(calls).toEqual([]);
+  });
+
+  it('when Paystack-Signature is there it decides: a valid deprecated header doesn\'t rescue a stale one', async () => {
+    fakes();
+    const raw = JSON.stringify(EVENT);
+    const { response } = await send(
+      { 'paystack-signature': await sig(raw, now() - 3600), 'x-paystack-signature': await hmacSha512Hex(ENV.PAYSTACK_SECRET_KEY, raw) },
+      raw,
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it('falls back to X-Paystack-Signature while the new header is absent', async () => {
+    fakes();
+    const raw = JSON.stringify(EVENT);
+    expect((await send({ 'x-paystack-signature': await hmacSha512Hex(ENV.PAYSTACK_SECRET_KEY, raw) }, raw)).response.status).toBe(200);
+    expect((await send({ 'x-paystack-signature': 'nope' }, raw)).response.status).toBe(401);
   });
 });

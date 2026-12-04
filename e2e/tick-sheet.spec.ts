@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// D-17 (Dec-39): ticking asks first, in a bottom sheet (sample data, no sign-in).
+test('Today: a tick goes through the confirm sheet', async ({ page }, testInfo) => {
+  const seen = watch(page);
+  await page.goto('/dev/today');
+  const action = page.getByRole('button', { name: /Walk 6,000 steps/ });
+  await action.click();
+  const sheet = page.getByRole('dialog', { name: 'Are you sure?' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText('Allaah sees you');
+  await checkScreen(page, testInfo, seen, 'today-tick-sheet', 'Today');
+  await sheet.getByRole('button', { name: 'Not yet' }).click();
+  await expect(action).toHaveAttribute('aria-pressed', 'false');
+  await action.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
+  await expect(action).toHaveAttribute('aria-pressed', 'true');
+});
