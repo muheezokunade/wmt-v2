@@ -6,9 +6,11 @@ import { useAuth } from '../../lib/auth';
 import {
   actionWhen,
   daysLeftInMonth,
+  goalPercent,
   goalWindow,
   monthName,
   monthStart,
+  useGoalProgress,
   useGoals,
   usePastMonths,
   windowSentence,
@@ -34,6 +36,7 @@ export function Component() {
   const today = new Date();
   const month = monthStart(today);
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
+  const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
   const count = goals.data?.length ?? 0;
 
   return (
@@ -46,7 +49,7 @@ export function Component() {
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
-        {view === '/goals' && <ThisMonth goals={goals.data} loading={goals.isLoading} today={today} month={month} />}
+        {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} />}
         {view === '/goals/year' && (
           <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
         )}
@@ -56,7 +59,19 @@ export function Component() {
   );
 }
 
-function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined; loading: boolean; today: Date; month: string }) {
+function ThisMonth({
+  goals,
+  ticks,
+  loading,
+  today,
+  month,
+}: {
+  goals: Goal[] | undefined;
+  ticks: Map<string, number> | undefined;
+  loading: boolean;
+  today: Date;
+  month: string;
+}) {
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
   const name = monthName(month).toUpperCase();
@@ -81,12 +96,16 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
     );
   }
 
+  // The month: the average of its goals' percentages, each capped at 100.
+  const pcts = goals.map((g) => goalPercent(ticks?.get(g.id) ?? 0, g.target_value));
+  const monthPct = Math.floor(pcts.reduce((n, p) => n + p, 0) / pcts.length);
+
   return (
     <>
       <div className={s.heroBleed}>
         <Hero
           label={`${name} · ${left === 0 ? 'LAST DAY' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`}`}
-          value="0"
+          value={String(monthPct)}
           unit="%"
           line="of this month's targets reached"
           large
@@ -100,24 +119,25 @@ function ThisMonth({ goals, loading, today, month }: { goals: Goal[] | undefined
       </div>
       <div>
         {goals.map((goal) => (
-          <GoalItem key={goal.id} goal={goal} />
+          <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0} />
         ))}
       </div>
+      <p className={s.empty}>Each action you tick counts as 1 toward its goal&apos;s target, as soon as you tick it.</p>
       {!win.open && <p className={s.empty}>{windowSentence(win)}</p>}
     </>
   );
 }
 
-function GoalItem({ goal }: { goal: Goal }) {
+function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={s.goal}>
       <button type="button" className={s.goalHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <GoalRing percent={0} pillar={goal.pillar} label={goal.title} />
+        <GoalRing percent={goalPercent(ticks, goal.target_value)} pillar={goal.pillar} label={goal.title} />
         <span className={s.goalText}>
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
-            {goal.target_value} {goal.target_unit}
+            {ticks} of {goal.target_value} {goal.target_unit}
           </span>
         </span>
       </button>

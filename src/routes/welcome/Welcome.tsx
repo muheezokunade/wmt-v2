@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { buddyOf, initials, useMyFamily } from '../../lib/families';
+import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { saveGoal } from '../../lib/goals';
 import {
   BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
@@ -361,7 +361,7 @@ export function Component() {
       <h1 className={s.title}>One final connection.</h1>
       <p className={s.lead}>Meet the ten people who&apos;ll notice when you go quiet.</p>
       {family.data ? (
-        <section className={s.family} aria-label={`${family.data.name} family`}>
+        <section className={s.family} aria-label={familyTitle(family.data.name)}>
           <div className={s.familyLabel}>YOUR FAMILY</div>
           <div className={s.familyName}>{family.data.name}</div>
           <div className={s.grid}>
