@@ -16,11 +16,14 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         // The Opus encoder (~180 KB compressed) loads only when someone records, never at install.
-        globIgnores: ['splash/**', '**/*.map', '**/encoderWorker*'],
+        globIgnores: ['splash/**', 'img/website/**', '**/*.map', '**/encoderWorker*'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         // D-08: push and notification clicks (public/push-sw.js).
         importScripts: ['push-sw.js'],
+        // D-16: with injectRegister false the plugin no longer turns these on for autoUpdate, so a new
+        // worker sat in "waiting" until every tab was closed. Take over at once; appUpdate.ts reloads.
+        skipWaiting: true,
         clientsClaim: true,
       },
     }),

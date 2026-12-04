@@ -1,0 +1,28 @@
+.body { padding: 0 var(--page-x) 28px; }
+.donations {
+  display: grid;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.head, .periods, .paging {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.head { justify-content: space-between; }
+.head h2 { margin: 0; font-size: 17px; }
+
+.total {
+  margin: 0;
+  font-size: clamp(32px, 8vw, 42px);
+  font-weight: var(--fw-hero);
+}
+
+.muted, .due { margin: 0; font-size: var(--fs-meta); }
+.muted { color: var(--ink-muted); }
+.due { color: var(--danger); font-weight: 650; }
+.due a { color: inherit; }
