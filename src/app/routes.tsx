@@ -6,7 +6,14 @@ import * as Today from '../routes/tabs/Today';
 // Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
 // Today is the start screen, so it ships with the main bundle: no extra round trip before the first paint.
 export const routes: RouteObject[] = [
-  { path: '/', element: <Navigate to="/today" replace />, errorElement: <NotFound /> },
+  { path: '/', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })), errorElement: <NotFound /> },
+  ...['/about', '/how-it-works', '/rules'].map((path) => ({
+    path, lazy: () => import('../routes/website/Website').then(({ Info }) => ({ Component: Info })),
+  })),
+  { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
+  { path: '/2027', element: <Navigate to="/join/2027" replace /> },
+  { path: '/dev/website', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })) },
+  { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     element: <AppGate />,
@@ -42,6 +49,7 @@ export const routes: RouteObject[] = [
       { path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
       { path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
+      { path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
       { path: '/grow/money/:screen/:entry?', lazy: () => import('../routes/money/Money') },
       { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
       { path: '/you', lazy: () => import('../routes/tabs/You') },
@@ -72,6 +80,7 @@ export const routes: RouteObject[] = [
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
+  { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
   { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },

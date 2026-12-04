@@ -16,7 +16,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
         // The Opus encoder (~180 KB compressed) loads only when someone records, never at install.
-        globIgnores: ['splash/**', '**/*.map', '**/encoderWorker*'],
+        globIgnores: ['splash/**', 'img/website/**', '**/*.map', '**/encoderWorker*'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
         // D-08: push and notification clicks (public/push-sw.js).
