@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
 // G-06: anyone can check a certificate code, signed out (the preview talks to staging).
