@@ -14,10 +14,12 @@ export function FeedCard({
   post,
   write,
   base = '/community',
+  loadMedia,
 }: {
   post: CommunityPost;
   write: CommunityWrite;
   base?: string;
+  loadMedia?: (post: string) => Promise<Blob>;
 }) {
   const navigate = useNavigate();
   const [options, setOptions] = useState(false);
@@ -96,7 +98,7 @@ export function FeedCard({
               : null
           }
           text={post.body}
-          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} />}
+          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} load={loadMedia} />}
           meta={meta}
           reacted={post.reacted}
           othersCount={Math.max(0, post.reaction_count - Number(post.reacted))}
@@ -185,12 +187,14 @@ export function FeedView({
   page,
   onPage,
   base = '/community',
+  loadMedia,
 }: {
   feed: CommunityFeed;
   write: CommunityWrite;
   page: number;
   onPage: (page: number) => void;
   base?: string;
+  loadMedia?: (post: string) => Promise<Blob>;
 }) {
   return (
     <div className={s.body}>
@@ -202,7 +206,7 @@ export function FeedView({
       )}
       {feed.posts.length ? (
         feed.posts.map((post) => (
-          <FeedCard key={post.id} post={post} write={write} base={base} />
+          <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />
         ))
       ) : (
         <p>Nothing has been posted here yet.</p>

@@ -7,6 +7,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   communityRpc,
+  encodePostPhoto,
   useCommunityWrite,
   type CommunityKind,
   type CommunityAttachment,
@@ -15,7 +16,7 @@ import {
   type PostDetail,
   type ReviewPost,
 } from '../../lib/community';
-import { PostMedia, encodePostPhoto } from './PostMedia';
+import { PostMedia } from './PostMedia';
 import { FeedCard } from './Feed';
 import s from './Feed.module.css';
 
@@ -33,11 +34,13 @@ export function NewPostView({
   space,
   canModerate,
   save,
+  storeFile = uploadFile,
   base = '/community',
 }: {
   space: string;
   canModerate: boolean;
   save: CommunityWrite;
+  storeFile?: (args: Parameters<typeof uploadFile>[0]) => Promise<{ id: string }>;
   base?: string;
 }) {
   const [search] = useSearchParams();
@@ -70,7 +73,7 @@ export function NewPostView({
     }
     try {
       if (media && uploaded.current?.blob !== media.blob) {
-        const file = await uploadFile({ spaceId: space, ...media });
+        const file = await storeFile({ spaceId: space, ...media });
         uploaded.current = { blob: media.blob, id: file.id };
       }
       await save('create_community_post', {
@@ -222,10 +225,12 @@ export function DetailView({
   detail,
   write,
   base = '/community',
+  loadMedia,
 }: {
   detail: PostDetail;
   write: CommunityWrite;
   base?: string;
+  loadMedia?: (post: string) => Promise<Blob>;
 }) {
   const [parent, setParent] = useState<CommunityReply | null>(null);
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -256,7 +261,7 @@ export function DetailView({
     <>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        <FeedCard post={detail.post} write={write} base={base} />
+        <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} />
         <section>
           <h2>Replies</h2>
           {detail.replies.map((reply) => (

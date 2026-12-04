@@ -24,6 +24,11 @@ export function Component() {
   const { screen } = useParams();
   const navigate = useNavigate();
   const [post, setPost] = useState(sample);
+  const [media, setMedia] = useState<Blob | null>(null);
+  const loadMedia = async () => {
+    if (!media) throw new Error('No sample attachment');
+    return media;
+  };
   const [hidden, setHidden] = useState(false);
   const write: CommunityWrite = async (action, args) => {
     if (action === 'react_community_post')
@@ -38,13 +43,15 @@ export function Component() {
         ...p,
         id: String(args.p_id),
         body: String(args.p_body),
+        attachment: args.p_file === 'post_image' || args.p_file === 'post_voice_note' ? args.p_file : null,
         me: true,
       }));
   };
   return (
     <div style={{ maxWidth: 850, margin: '0 auto' }}>
       {screen === 'new' ? (
-        <NewPostView space="sample" canModerate save={write} base={base} />
+        <NewPostView space="sample" canModerate save={write} base={base}
+          storeFile={async ({ blob, kind }) => { setMedia(blob); return { id: kind }; }} />
       ) : screen === 'moderation' ? (
         <ModerationView
           posts={
@@ -78,6 +85,7 @@ export function Component() {
           }}
           write={write}
           base={base}
+          loadMedia={loadMedia}
         />
       ) : (
         <>
@@ -97,6 +105,7 @@ export function Component() {
             page={1}
             onPage={() => {}}
             base={base}
+            loadMedia={loadMedia}
           />
         </>
       )}

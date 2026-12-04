@@ -84,3 +84,25 @@ export function useCommunityWrite(): CommunityWrite {
       void client.invalidateQueries({ queryKey: ['my-day'] });
   };
 }
+
+/** Re-encode even small photos so the posted image does not include camera/location metadata. */
+export async function encodePostPhoto(file: File): Promise<Blob> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('unsupported_photo');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('photo_unavailable');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    if (!photo) throw new Error('photo_unavailable');
+    return photo;
+  } finally {
+    bitmap.close();
+  }
+}
