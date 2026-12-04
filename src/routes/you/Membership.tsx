@@ -13,6 +13,7 @@ import {
   paidUp,
   startCheckout,
   useMembership,
+  verifyPayment,
   waitForActive,
   type Membership,
 } from '../../lib/membership';
@@ -80,8 +81,9 @@ export function Component() {
     setError(null);
     setPhase('starting');
     let access: string;
+    let reference: string;
     try {
-      access = (await startCheckout(space.id)).access_code;
+      ({ access_code: access, reference } = await startCheckout(space.id));
     } catch (e) {
       setError(FAILURE[e instanceof CheckoutError ? e.reason : 'server'] ?? FAILURE.server!);
       setPhase('idle');
@@ -101,6 +103,8 @@ export function Component() {
       return;
     }
     setPhase('confirming');
+    // PAY-08: ask the Worker to verify with Paystack now, rather than wait for the webhook.
+    await verifyPayment(reference);
     const before = m.subscription?.status === 'active' ? m.subscription.current_period_end : null;
     const now = await waitForActive(() => fetchMembership(space.id, userId), before);
     if (now) {

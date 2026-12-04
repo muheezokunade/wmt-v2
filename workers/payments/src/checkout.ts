@@ -9,7 +9,7 @@
  * starts only when the verified webhook applies the payment. The secret key never leaves the Worker.
  */
 import type { Env } from './handler';
-import { rpc, serviceHeaders } from './handler';
+import { rpc, serviceHeaders, verify } from './handler';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
@@ -96,4 +96,45 @@ export async function checkout(request: Request, url: URL, env: Env): Promise<Re
     return reply(502, { error: 'paystack_unavailable' }, origin);
   }
   return reply(200, { access_code: accessCode, reference: started.reference, amount_kobo: started.amount_kobo, currency: started.currency }, origin);
+}
+
+/**
+ * PAY-08: verify on return. When Paystack Popup says the payment went through, the app asks here:
+ * the Worker checks the member's sign-in, that the payment is theirs, asks Paystack for the
+ * transaction itself (never trusting the browser) and applies it with apply_payment_success,
+ * the same function the webhook uses, so a webhook arriving later finds it 'already' applied.
+ *   200 { status: 'applied' | 'already' | 'pending' | 'mismatch' | ... }
+ */
+export async function verifyReturn(request: Request, url: URL, env: Env): Promise<Response> {
+  const origin = allowedOrigin(request.headers.get('Origin'), env);
+  if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
+  if (!origin) return reply(403, { error: 'origin_not_allowed' }, null);
+
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) return reply(401, { error: 'not_signed_in' }, origin);
+  const reference = url.searchParams.get('reference') ?? '';
+  if (!/^wmt_[a-z0-9]{8,40}$/.test(reference)) return reply(400, { error: 'bad_reference' }, origin);
+
+  const user = await signedInUser(env, token).catch(() => null);
+  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+
+  // Only the member's own payment.
+  const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {
+    headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),
+  }).catch(() => null);
+  const rows = found?.ok ? ((await found.json()) as Array<{ user_id: string; status: string }>) : null;
+  if (!rows) return reply(502, { error: 'database_error' }, origin);
+  const payment = rows[0];
+  if (!payment || payment.user_id !== user.id) return reply(404, { error: 'not_found' }, origin);
+  if (payment.status === 'success') return reply(200, { status: 'already' }, origin);
+
+  const verified = await verify(env, reference).catch(() => null);
+  // Not paid (yet) at Paystack: the webhook or the sweep settles it.
+  if (!verified || verified.status !== 'success') return reply(200, { status: 'pending' }, origin);
+  try {
+    const result = await rpc<string>(env, 'apply_payment_success', { p_reference: reference, p_verified: verified });
+    return reply(200, { status: result }, origin);
+  } catch {
+    return reply(502, { error: 'database_error' }, origin);
+  }
 }
