@@ -38,6 +38,7 @@ export function Component() {
   const [sentAt, setSentAt] = useState(pending.current?.sentAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
   const submitted = useRef('');
+  const input = useRef<HTMLInputElement>(null);
 
   const wait = secondsLeft(sentAt, now);
   useEffect(() => {
@@ -106,7 +107,9 @@ export function Component() {
       if (codeFrom(text).length === CODE_LENGTH) onChange(text);
       else setError(`There's no ${CODE_LENGTH}-digit code on your clipboard. Copy it from the email and try again.`);
     } catch {
-      setError('Your phone didn\'t let us read the clipboard. Tap the boxes and paste the code there.');
+      // iPhone: Safari asks with its own small Paste bubble; if that's missed, paste into the field instead.
+      input.current?.focus();
+      setError('Press and hold the box above, then tap Paste. Or type the code.');
     }
   }
 
@@ -115,8 +118,6 @@ export function Component() {
     submitted.current = '';
     void submit(code);
   }
-
-  const activeBox = Math.min(code.length, CODE_LENGTH - 1);
 
   return (
     <AuthScreen
@@ -144,26 +145,24 @@ export function Component() {
       }
     >
       <form onSubmit={onSubmit}>
+        {/* One plain, visible field (not boxes over a hidden input): iPhone only offers Paste on a
+            field it can see, so press and hold → Paste works like anywhere else. */}
         <div className={s.code}>
           <input
+            ref={input}
             className={s.codeInput}
             aria-label={`${CODE_LENGTH}-digit code`}
             autoComplete="one-time-code"
             inputMode="numeric"
             pattern="[0-9]*"
+            placeholder={'·'.repeat(CODE_LENGTH)}
             autoFocus
             value={code}
             onChange={(event) => onChange(event.target.value)}
             onPaste={onPaste}
           />
-          <div className={s.boxes} aria-hidden="true">
-            {Array.from({ length: CODE_LENGTH }, (_, i) => (
-              <span key={i} className={[s.box, i === activeBox ? s.boxActive : ''].filter(Boolean).join(' ')}>
-                {code[i] ?? ''}
-              </span>
-            ))}
-          </div>
         </div>
+        <p className={s.codeTip}>Tip: press and hold the box, then tap Paste.</p>
         {typeof navigator.clipboard?.readText === 'function' && (
           <button type="button" className={s.paste} onClick={() => void pasteCode()} disabled={busy}>
             Paste code
