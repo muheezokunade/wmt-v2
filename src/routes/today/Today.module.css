@@ -70,3 +70,13 @@
 .salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .salahHead .salahGotIt { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .salahNote[hidden] { display: none; }
+
+/* D-16: tomorrow's plan on an empty day. */
+.plan { margin: 0; padding: 0; list-style: none; }
+.plan .task { cursor: default; }
+.cityPrompt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); padding: 12px;
+  margin-top: 12px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--label-today);
+  font-size: var(--fs-meta); line-height: 20px; font-weight: 600; text-decoration: none;
+}
+.familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); }
