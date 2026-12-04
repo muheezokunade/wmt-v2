@@ -102,6 +102,7 @@ export function Component() {
           <Row title="History and insights" subline="Every day since you joined" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" />
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
+          <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
