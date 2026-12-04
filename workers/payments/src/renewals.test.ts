@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Env } from './handler';
+import { chargeRenewals } from './renewals';
+
+const ENV: Env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_KEY: 'service', PAYSTACK_SECRET_KEY: 'not-a-real-key' };
+afterEach(() => vi.unstubAllGlobals());
+
+const due = (ref: string) => ({ subscription_id: 's-' + ref, reference: ref, amount_kobo: 500000, currency: 'NGN', email: 'm@example.test', authorization_code: 'AUTH_x' });
+
+function fakes(claim: unknown[], charge: (ref: string) => Response | Promise<Response>) {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
+    const body = JSON.parse(init?.body ?? '{}') as Record<string, unknown>;
+    calls.push({ url, body });
+    if (url.endsWith('/rpc/claim_renewals')) return new Response(JSON.stringify(claim));
+    if (url.endsWith('/transaction/charge_authorization')) return charge(body.reference as string);
+    return new Response(null, { status: 204 });
+  }));
+  return calls;
+}
+
+describe('renewals (PAY-04)', () => {
+  it('charges each due renewal on its saved card, with our reference and amount', async () => {
+    const calls = fakes([due('wmt_r1')], () => new Response(JSON.stringify({ status: true, data: { status: 'success' } })));
+    expect(await chargeRenewals(ENV)).toEqual(['charged']);
+    const charge = calls.find((c) => c.url.endsWith('/charge_authorization'));
+    expect(charge?.body).toMatchObject({ authorization_code: 'AUTH_x', email: 'm@example.test', amount: '500000', currency: 'NGN', reference: 'wmt_r1' });
+    // Success is applied by the verified webhook, not here.
+    expect(calls.some((c) => c.url.endsWith('/rpc/renewal_failed'))).toBe(false);
+  });
+
+  it('records a refused charge at once (the membership goes past_due and is retried)', async () => {
+    const calls = fakes([due('wmt_r2')], () => new Response(JSON.stringify({ status: true, data: { status: 'failed', gateway_response: 'Insufficient Funds' } })));
+    expect(await chargeRenewals(ENV)).toEqual(['failed']);
+    expect(calls.find((c) => c.url.endsWith('/rpc/renewal_failed'))?.body).toEqual({ p_reference: 'wmt_r2', p_reason: 'Insufficient Funds' });
+  });
+
+  it('treats a Paystack error as refused, and leaves a charge still processing to the webhook', async () => {
+    const calls = fakes([due('wmt_r3'), due('wmt_r4')], (ref) =>
+      ref === 'wmt_r3'
+        ? new Response(JSON.stringify({ status: false, message: 'Invalid authorization code' }), { status: 400 })
+        : new Response(JSON.stringify({ status: true, data: { status: 'send_otp' } })),
+    );
+    expect(await chargeRenewals(ENV)).toEqual(['failed', 'pending']);
+    expect(calls.filter((c) => c.url.endsWith('/rpc/renewal_failed')).map((c) => c.body.p_reference)).toEqual(['wmt_r3']);
+  });
+
+  it('a network failure leaves the payment pending (nothing is marked failed)', async () => {
+    const calls = fakes([due('wmt_r5')], () => Promise.reject(new Error('network')));
+    expect(await chargeRenewals(ENV)).toEqual(['pending']);
+    expect(calls.some((c) => c.url.endsWith('/rpc/renewal_failed'))).toBe(false);
+  });
+
+  it('does nothing when nothing is due', async () => {
+    const calls = fakes([], () => new Response('{}'));
+    expect(await chargeRenewals(ENV)).toEqual([]);
+    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['claim_renewals']);
+  });
+});
