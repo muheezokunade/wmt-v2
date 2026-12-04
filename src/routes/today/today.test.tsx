@@ -328,6 +328,34 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   });
 });
 
+describe('A missed renewal (PAY-04)', () => {
+  const membershipKey = ['membership', TEST_SPACE.id, TEST_USER.id];
+  const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
+
+  it('during the grace: a Renew card, and ticking still works', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, {
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      plan, card: null, payments: [],
+    });
+    expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
+    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, {
+      subscription: { id: 's1', status: 'blocked', trial_ends_at: null, current_period_end: '2027-03-01T10:00:00Z', next_charge_at: null, grace_ends_at: '2027-03-06T10:00:00Z' },
+      plan, card: null, payments: [],
+    });
+    expect(await screen.findByText('Ticking is paused until your membership is renewed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
+  });
+});
+
 describe('Belts (G-04)', () => {
   it('celebrates a new belt once, and shows the reached belt even if XP dips', async () => {
     const user = userEvent.setup();
@@ -338,5 +366,14 @@ describe('Belts (G-04)', () => {
     expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Share cards on Today (G-11)', () => {
+  it('offers to share a perfect day and a streak milestone', async () => {
+    const all = day({ stats: { coins: 0, xp: 0, streak: 30, best_streak: 30 } });
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByText('Perfect day, alhamdulillah. Share it?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 });

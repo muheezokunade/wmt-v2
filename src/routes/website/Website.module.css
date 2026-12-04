@@ -1,0 +1,263 @@
+.site {
+  background: #101a2a;
+  color: white;
+}
+.nav {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem clamp(1rem, 4vw, 3rem);
+  position: relative;
+  z-index: 1;
+}
+.nav a,
+.footer a {
+  color: inherit;
+}
+.links {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.7rem, 2vw, 2rem);
+  flex-wrap: wrap;
+}
+.menu {
+  display: none;
+}
+.scene {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  background: #19283c;
+  color: white;
+}
+.art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.scene::after,
+.join::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    #080f24b5 12%,
+    transparent 54%,
+    transparent 60%,
+    #080d1cd9
+  );
+}
+.intro {
+  padding: clamp(2rem, 7vh, 5rem) 1rem 0;
+}
+.intro h1,
+.intro h2 {
+  font-size: clamp(2.1rem, 5vw, 4.7rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  margin: 0 auto;
+  max-width: 18ch;
+}
+.intro p {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  max-width: 33ch;
+  margin: 1rem auto 0;
+}
+.actions {
+  grid-row: 3;
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 1.15rem clamp(2rem, 7vh, 5rem);
+  margin: 0 auto;
+  width: min(100%, 42rem);
+}
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.button,
+.ghost {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: var(--radius-button);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.button {
+  background: white;
+  color: var(--ink);
+}
+.ghost {
+  background: #111a2dd9;
+  color: white;
+  border: 1px solid #ffffff70;
+}
+.footer {
+  padding: 2rem clamp(1rem, 4vw, 3rem);
+  text-align: center;
+}
+.footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 1.2rem;
+}
+.footer p {
+  margin: 0 0 1rem;
+}
+.info {
+  max-width: 47rem;
+  padding: clamp(2rem, 8vw, 5rem) 1.2rem;
+  margin: auto;
+  min-height: 55vh;
+  line-height: 1.65;
+}
+.info h1,
+.join h1 {
+  font-size: clamp(2rem, 6vw, 3.6rem);
+  margin: 0;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+.info h2 {
+  font-size: 1.2rem;
+  margin: 1.8rem 0 0.5rem;
+}
+.join {
+  min-height: 100svh;
+  position: relative;
+  isolation: isolate;
+  background: #152740;
+  color: white;
+}
+.join::after {
+  background: #10192bc4;
+}
+.joinBody {
+  padding: 1rem 1.2rem 3rem;
+  width: min(100%, 31rem);
+  margin: auto;
+  display: grid;
+  gap: 1rem;
+}
+.form {
+  display: grid;
+  gap: 0.85rem;
+}
+.form input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.65rem;
+  border: 1px solid #ffffff90;
+  border-radius: var(--radius-button);
+  font: inherit;
+  color: white;
+  background: #16213bbd;
+}
+.field,
+.choices {
+  display: grid;
+  gap: 0.42rem;
+  min-width: 0;
+}
+.choices {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.optionList {
+  display: flex;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+.optionList label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid #ffffff90;
+  border-radius: 100px;
+}
+.center {
+  text-align: center;
+}
+.notice {
+  padding: 0.7rem;
+  background: #0a132a;
+  border-radius: var(--radius-button);
+}
+.site :focus-visible,
+.join :focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 719px) {
+  .nav > .links {
+    display: none;
+  }
+  .menu {
+    display: block;
+  }
+  .menu summary {
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+  }
+  .menu .links {
+    position: absolute;
+    right: 1rem;
+    top: calc(100% - 0.5rem);
+    display: grid;
+    background: #14243c;
+    padding: 1rem;
+    border-radius: 4px;
+  }
+  .buttons {
+    grid-template-columns: 1fr;
+  }
+  .intro {
+    padding-top: 2.5rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opening .art img {
+    animation: settle 9s ease-out both;
+  }
+  @keyframes settle {
+    from {
+      transform: scale(1.085);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+}
+
+.join a:not(.button):not(.ghost) {
+  color: white;
+}
+.join fieldset legend {
+  margin-bottom: 0.4rem;
+}
