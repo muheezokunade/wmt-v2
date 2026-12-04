@@ -6,7 +6,7 @@ import { Button, ButtonLink, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { beltFor } from '../../lib/belts';
-import { initials } from '../../lib/families';
+import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
@@ -503,9 +503,9 @@ export function Component() {
           )}
 
           {family && (
-            <Link to="/community/family" className={s.family} aria-label={`${family.name} family, ${onTrack} of ${family.members.length} on track`}>
+            <Link to="/community/family" className={s.family} aria-label={`${familyTitle(family.name)}, ${onTrack} of ${family.members.length} on track`}>
               <div className={s.familyHead}>
-                <span className={s.familyName}>{family.name} family</span>
+                <span className={s.familyName}>{familyTitle(family.name)}</span>
                 <span className={s.familyCount}>
                   {onTrack} of {family.members.length} on track
                 </span>
