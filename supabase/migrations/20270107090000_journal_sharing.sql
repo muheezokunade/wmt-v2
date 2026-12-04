@@ -12,8 +12,8 @@ alter table public.journal_entries
     check (share_with <@ array['family', 'buddy', 'mentor']::text[]);
 update public.journal_entries set share_with = '{family}' where share_with_family;
 
--- The reader's current buddy is p_user (a 'buddy' pair, started, not ended, in their time).
-create function private.is_current_buddy(p_user uuid)
+-- The reader's current buddy in Space p_space is p_user (a 'buddy' pair, started, not ended).
+create function private.is_current_buddy(p_space uuid, p_user uuid)
 returns boolean
 language sql
 stable
@@ -22,7 +22,7 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.buddy_pairs bp
-     where bp.kind = 'buddy'
+     where bp.space_id = p_space and bp.kind = 'buddy'
        and private.current_user_id() in (bp.member_a, bp.member_b) and p_user in (bp.member_a, bp.member_b)
        and p_user <> private.current_user_id()
        and bp.started_on <= private.member_today(private.current_user_id())
@@ -30,8 +30,8 @@ as $$
   )
 $$;
 
--- The reader is p_user's mentor on an active support plan.
-create function private.is_current_mentor(p_user uuid)
+-- The reader is p_user's mentor on an active support plan in Space p_space.
+create function private.is_current_mentor(p_space uuid, p_user uuid)
 returns boolean
 language sql
 stable
@@ -40,14 +40,15 @@ set search_path = ''
 as $$
   select exists (
     select 1 from public.support_plans sp
-     where sp.user_id = p_user and sp.mentor_id = private.current_user_id()
+     where sp.space_id = p_space and sp.user_id = p_user and sp.mentor_id = private.current_user_id()
        and sp.started_on <= private.member_today(p_user)
        and (sp.ended_on is null or sp.ended_on > private.member_today(p_user))
   )
 $$;
 
--- May the signed-in reader see an entry of p_user shared with p_share?
-create function private.journal_shared_with_me(p_user uuid, p_share text[])
+-- May the signed-in reader see an entry of p_user, in Space p_space, shared with p_share? The buddy
+-- pair and the support plan must be in the entry's own Space (review of #60).
+create function private.journal_shared_with_me(p_space uuid, p_user uuid, p_share text[])
 returns boolean
 language sql
 stable
@@ -55,20 +56,20 @@ security definer
 set search_path = ''
 as $$
   select ('family' = any (p_share) and private.shares_family(p_user))
-      or ('buddy' = any (p_share) and private.is_current_buddy(p_user))
-      or ('mentor' = any (p_share) and private.is_current_mentor(p_user))
+      or ('buddy' = any (p_share) and private.is_current_buddy(p_space, p_user))
+      or ('mentor' = any (p_share) and private.is_current_mentor(p_space, p_user))
 $$;
 
-revoke execute on function private.is_current_buddy(uuid), private.is_current_mentor(uuid),
-  private.journal_shared_with_me(uuid, text[]) from public, anon;
+revoke execute on function private.is_current_buddy(uuid, uuid), private.is_current_mentor(uuid, uuid),
+  private.journal_shared_with_me(uuid, uuid, text[]) from public, anon;
 -- Row security runs these as the reader, so signed-in members may call them (they only answer
 -- about the signed-in reader).
-grant execute on function private.is_current_buddy(uuid), private.is_current_mentor(uuid),
-  private.journal_shared_with_me(uuid, text[]) to authenticated;
+grant execute on function private.is_current_buddy(uuid, uuid), private.is_current_mentor(uuid, uuid),
+  private.journal_shared_with_me(uuid, uuid, text[]) to authenticated;
 
 drop policy journal_entries_select on public.journal_entries;
 create policy journal_entries_select on public.journal_entries for select to authenticated
-  using (user_id = (select private.current_user_id()) or private.journal_shared_with_me(user_id, share_with));
+  using (user_id = (select private.current_user_id()) or private.journal_shared_with_me(space_id, user_id, share_with));
 
 drop policy files_select on public.files;
 create policy files_select on public.files for select to authenticated using (
@@ -76,7 +77,7 @@ create policy files_select on public.files for select to authenticated using (
   or (kind <> 'journal_note' and private.has_role(space_id, '{owner,admin}'))
   or (kind = 'journal_note' and exists (
         select 1 from public.journal_entries j
-         where j.voice_file_id = files.id and private.journal_shared_with_me(j.user_id, j.share_with)))
+         where j.voice_file_id = files.id and private.journal_shared_with_me(j.space_id, j.user_id, j.share_with)))
 );
 
 -- save_journal_entry now takes share_with (an array of family, buddy, mentor); the old

@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(14);
+select plan(15);
 
 select set_config('wmt.test_now', '2027-03-10 19:00+00', true);
 insert into auth.users (id, email) values
@@ -93,6 +93,21 @@ update public.buddy_pairs set ended_on = '2027-03-10' where id = 'd1800000-0000-
 update public.support_plans set ended_on = '2027-03-10' where id = 'd1800000-0000-4000-8000-0000000000d1';
 select is(pg_temp.sees('d1800000-0000-4000-8000-0000000000e3'), '09', 'a former buddy no longer sees buddy entries');
 select is(pg_temp.sees('d1800000-0000-4000-8000-0000000000e4'), '', 'a former mentor no longer sees mentor entries');
+
+-- Buddies in another Space don't count (review of #60): a pair in Space 2 shows nothing from Space 1.
+reset role;
+insert into public.spaces (id, slug, name) values ('d1800000-0000-4000-8000-0000000000a2', 'd18-other', 'Other');
+insert into public.memberships (space_id, user_id) values
+  ('d1800000-0000-4000-8000-0000000000a2', 'd1800000-0000-4000-8000-0000000000e1'),
+  ('d1800000-0000-4000-8000-0000000000a2', 'd1800000-0000-4000-8000-0000000000e3');
+insert into public.buddy_families (id, space_id, name) values ('d1800000-0000-4000-8000-0000000000f2', 'd1800000-0000-4000-8000-0000000000a2', 'Elsewhere');
+insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+select 'd1800000-0000-4000-8000-0000000000a2', 'd1800000-0000-4000-8000-0000000000f2', u, '2027-03-01'
+  from unnest(array['d1800000-0000-4000-8000-0000000000e1', 'd1800000-0000-4000-8000-0000000000e3']::uuid[]) u;
+insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on) values
+  ('d1800000-0000-4000-8000-0000000000a2', 'd1800000-0000-4000-8000-0000000000f2',
+   'd1800000-0000-4000-8000-0000000000e1', 'd1800000-0000-4000-8000-0000000000e3', 'buddy', '2027-03-01');
+select is(pg_temp.sees('d1800000-0000-4000-8000-0000000000e3'), '09', 'a buddy pair in another Space doesn''t open buddy entries here');
 
 -- Sharing can be changed: the family entry (the 9th) made private again.
 select pg_temp.act_as('d1800000-0000-4000-8000-0000000000e1');
