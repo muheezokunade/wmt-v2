@@ -47,6 +47,8 @@ export const routes: RouteObject[] = [
       { path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
       { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      // PAY-02: plan, Pay with Paystack Popup, payments.
+      { path: '/you/membership', lazy: () => import('../routes/you/Membership') },
       { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
       { path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
@@ -104,6 +106,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/tabs/You') },
       { path: 'settings', lazy: () => import('../routes/you/Settings') },
+      { path: 'membership', lazy: () => import('../routes/you/Membership') },
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
