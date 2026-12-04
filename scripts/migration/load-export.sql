@@ -20,11 +20,13 @@ truncate migration.old_users, migration.old_user_profiles, migration.old_onboard
 select to_regclass('migration.old_coin_transactions') is not null as has_history,
        to_regclass('migration.old_membership_payments') is not null as has_records \gset
 \if :has_history
-  truncate migration.old_coin_transactions, migration.old_belt_history, migration.old_penalties, migration.old_leave_bookings;
+  truncate migration.old_coin_transactions, migration.old_belt_history, migration.old_penalties, migration.old_leave_bookings,
+           migration.old_free_days;
   \copy migration.old_coin_transactions from 'old_coin_transactions.csv' csv header
   \copy migration.old_belt_history from 'old_belt_history.csv' csv header
   \copy migration.old_penalties from 'old_penalties.csv' csv header
   \copy migration.old_leave_bookings from 'old_leave_bookings.csv' csv header
+  \copy migration.old_free_days from 'old_free_days.csv' csv header
 \endif
 \if :has_records
   truncate migration.old_membership_payments, migration.old_journal_entries, migration.old_journal_shares;
