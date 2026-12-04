@@ -41,7 +41,7 @@ select results_eq($$ select public.my_belt('a4000000-0000-4000-8000-0000000000a1
                             public.my_belt('a4000000-0000-4000-8000-0000000000a1') -> 'unseen' ->> 'belt' $$,
   $$ values ('green', 'green') $$, 'her belt is Green, with the celebration waiting');
 select public.mark_belt_seen('a4000000-0000-4000-8000-0000000000a1', 'green');
-select is(public.my_belt('a4000000-0000-4000-8000-0000000000a1') -> 'unseen', null, 'seen once, it doesn''t show again (Yellow too)');
+select is(public.my_belt('a4000000-0000-4000-8000-0000000000a1') ->> 'unseen', null, 'seen once, it doesn''t show again (Yellow too)');
 select pg_temp.act_as('a4000000-0000-4000-8000-0000000000e2');
 select is((select count(*)::int from public.member_belts where user_id = 'a4000000-0000-4000-8000-0000000000e1'), 0,
   'another member can''t read her belts');
