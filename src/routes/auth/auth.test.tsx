@@ -85,6 +85,30 @@ describe('sign in (07 C20)', () => {
     expect(auth.verifyCode).not.toHaveBeenCalled();
   });
 
+  it('is one plain, visible field (iPhone only offers Paste on a field it can see)', async () => {
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    const field = (await screen.findByLabelText('6-digit code')) as HTMLInputElement;
+    expect(field.tagName).toBe('INPUT');
+    expect(field.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(field.getAttribute('inputmode')).toBe('numeric');
+    expect(field.placeholder).toBe('······');
+    expect(screen.getByText('Tip: press and hold the box, then tap Paste.')).toBeTruthy();
+  });
+
+  it('when the phone refuses the clipboard, focuses the field and says how to paste there', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    const field = await screen.findByLabelText('6-digit code');
+    const read = vi.spyOn(navigator.clipboard, 'readText').mockRejectedValue(new Error('NotAllowedError'));
+    (document.activeElement as HTMLElement | null)?.blur();
+    await user.click(screen.getByRole('button', { name: 'Paste code' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Press and hold the box above, then tap Paste. Or type the code.');
+    expect(document.activeElement).toBe(field);
+    read.mockRestore();
+  });
+
   it('says so when the code is wrong', async () => {
     const user = userEvent.setup();
     vi.mocked(auth.verifyCode).mockRejectedValue(new auth.SignInError('bad-code', 'Token has expired or is invalid'));

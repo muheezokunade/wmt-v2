@@ -3,12 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { membershipKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
 import { profileKey, type Profile } from '../../lib/you';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
+ * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -27,6 +29,19 @@ export function YouPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
     qc.setQueryData(['my-family', SPACE.id, USER.id], { id: 'fam-1', name: 'Ihsan', members: [], pairs: [] });
+    const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
+    const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
+    qc.setQueryData(
+      membershipKey(SPACE.id, USER.id),
+      new URLSearchParams(window.location.search).has('paid')
+        ? {
+            subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
+            plan,
+            card: { card_brand: 'visa', last4: '4081', channel: 'card' },
+            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card' }],
+          }
+        : { subscription: null, plan, card: null, payments: [] },
+    );
     const ahead = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
     qc.setQueryData(['free-days', SPACE.id], [
       { day: ahead(-20), reason: 'Independence Day', created_at: '' },
