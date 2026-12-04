@@ -9,11 +9,13 @@
  *                               200 at once, then verify the transaction with Paystack and apply it.
  *   POST /v1/checkout?space=…   PAY-02: start a membership payment for the signed-in member and
  *                               return the access code for Paystack Popup (checkout.ts).
+ *   POST /v1/payments/verify?reference=…   PAY-08: when Popup says paid, verify with Paystack and
+ *                               apply it now, so the member doesn't wait for the webhook.
  *   GET  /v1/health
  *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
-import { checkout } from './checkout';
+import { checkout, verifyReturn } from './checkout';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -109,7 +111,7 @@ export async function rpc<T>(env: Env, name: string, args: Record<string, unknow
 }
 
 /** Asks Paystack for the transaction itself (never trust the webhook body alone). */
-async function verify(env: Env, reference: string): Promise<Record<string, unknown> | null> {
+export async function verify(env: Env, reference: string): Promise<Record<string, unknown> | null> {
   const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
     headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` },
   });
@@ -223,5 +225,6 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true });
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
   if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
+  if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);
   return json(404, { error: 'not_found' });
 }

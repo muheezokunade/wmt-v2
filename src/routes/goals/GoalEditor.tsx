@@ -36,6 +36,7 @@ const HELP = {
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
   actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
   must: 'Non-negotiable (shown as MUST on Today): an action you can\'t skip. If you miss it, the day counts as missed, even if you ticked everything else.',
+  amount: 'How much one tick adds toward your target. "Read 2 pages" toward "Read 60 pages" adds 2 each time you tick it. Leave it at 1 when each tick is one of what you count.',
 };
 
 const NEW_ACTION: Action = { title: '', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false };
@@ -368,6 +369,28 @@ function ActionEditor({
           onChange={(e) => onChange({ at_time: e.target.value })}
         />
       )}
+
+      {/* Dec-41: how much one tick adds toward the target. */}
+      <div style={{ marginTop: 12 }}>
+        <FieldHelp
+          label={
+            <label className={s.label} htmlFor="action-amount">
+              Each tick adds
+            </label>
+          }
+          help={HELP.amount}
+        />
+        <input
+          id="action-amount"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={1000}
+          className={s.input}
+          value={action.amount ?? 1}
+          onChange={(e) => onChange({ amount: Math.min(1000, Math.max(1, Number(e.target.value) || 1)) })}
+        />
+      </div>
 
       <div style={{ marginTop: 8 }}>
         <Toggle

@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, SubHeader } from '../../components/ui';
+import { Button, Hero, StoryCircle, SubHeader, VoiceNote } from '../../components/ui';
+import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
@@ -9,6 +11,7 @@ import {
   familySpaceKey,
   nudgeFamilyMember,
   postFamilyMessage,
+  postFamilyVoice,
   threadKey,
   useFamilySpace,
   useFamilyThread,
@@ -39,6 +42,8 @@ export function Component() {
   const thread = useFamilyThread(family.data?.id ?? null);
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
+  const [recording, setRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -80,6 +85,28 @@ export function Component() {
       setNotice('Something went wrong. Please try again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  // D-13 follow-up: a voice note to the family (up to 2 minutes), sent as its own post.
+  async function sendVoice(note: Recording) {
+    setVoiceError(null);
+    try {
+      const file = await uploadFile({ spaceId: space.id, kind: 'post_voice_note', blob: note.blob, seconds: note.seconds });
+      await postFamilyVoice(space.id, file.id);
+      setRecording(false);
+      await queryClient.invalidateQueries({ queryKey: threadKey(family.data?.id ?? null) });
+    } catch (err) {
+      setVoiceError("Couldn't send your voice note. Check your connection and try again.");
+      throw err;
+    }
+  }
+  async function play(fileId: string) {
+    setNotice(null);
+    try {
+      await new Audio(await fileLink(fileId)).play();
+    } catch {
+      setNotice("That voice note won't play right now. Check your connection.");
     }
   }
 
@@ -155,7 +182,16 @@ export function Component() {
                 <span className={s.postHead}>
                   {p.kind === 'prompt' ? 'WMT check-in' : (names.get(p.author_id ?? '') ?? 'Former member')} · {when(p.created_at)}
                 </span>
-                <span className={s.postBody}>{p.body}</span>
+                {p.body && <span className={s.postBody}>{p.body}</span>}
+                {p.voice_file_id && (
+                  <span className={s.postVoice}>
+                    <VoiceNote
+                      from={p.author_id === me ? 'you' : (names.get(p.author_id ?? '') ?? 'your family')}
+                      seconds={p.voice?.duration_seconds ?? 30}
+                      onPlay={() => void play(p.voice_file_id as string)}
+                    />
+                  </span>
+                )}
               </li>
             ))}
           </ol>
@@ -172,6 +208,18 @@ export function Component() {
               Send
             </Button>
           </form>
+          {recording ? (
+            <div className={s.recorder}>
+              <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={120} onSend={sendVoice} sendError={voiceError} />
+              <Button variant="secondary" block onClick={() => setRecording(false)}>
+                Cancel voice note
+              </Button>
+            </div>
+          ) : (
+            <Button variant="secondary" block onClick={() => setRecording(true)}>
+              Record a voice note
+            </Button>
+          )}
         </section>
         {notice && (
           <p className={s.muted} role="status">
