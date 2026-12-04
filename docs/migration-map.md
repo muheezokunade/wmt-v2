@@ -1,8 +1,8 @@
 # Migration map: old WMT app → WMT v2 (MG-01)
 
 **Status: draft, part 1 (4 Dec 2026, Builder (Claude)).** This covers the tables the daily loop
-and beta need. The idempotent script (`scripts/migration/`) comes in part 2, once the decisions
-below are answered on #27. The source is the old app's engineering docs (`muheezokunade/wmt`,
+and beta need. The idempotent script (`scripts/migration/`) comes in part 2; four of the five
+decisions below are settled (see Decisions). The source is the old app's engineering docs (`muheezokunade/wmt`,
 branch `docs/engineering-explainer`: `data-model.md`, `business-rules.md`, `rebuild-notes.md`);
 the target is this repo's `supabase/migrations`. 01 Engineering Design wins on engineering.
 
@@ -41,7 +41,7 @@ the target is this repo's `supabase/migrations`. 01 Engineering Design wins on e
 | `checkins` (goal_id, date, completed) | `task_days` | `task_id` via `id_map`; `done` ← `completed`; `ticked_at` ← `updated_at`; a fresh `mutation_id`. Imported with the lock trigger bypassed for history (a migration role), then the days are closed by the engine. |
 | `checkin_mutation_receipts`, `checkin_events` | — | Not moved (the old app's own retry and audit trail). Kept in the old export. |
 | *(day status, computed)* | `day_results` | Rebuilt by running `private.close_member_day` for each past day after `task_days` are in, so v2's rules make the history. MG-02 compares the old and new on-track counts per member. |
-| `coin_transactions` | `coin_ledger` | One row each: `amount`; `reason` mapped (`daily_80`, `daily_100`, `buddy_daily_100_bonus`, bail-outs, transfers); `key` = `legacy:<old id>` (never collides with v2 keys); `day` ← `ref_date`. **Day coins**: the rebuilt day results must not pay a second time; see decisions. |
+| `coin_transactions` | `coin_ledger` | One row each: `amount`; `reason` mapped (`daily_80`, `daily_100`, `buddy_daily_100_bonus`, bail-outs, transfers); `key` = `legacy:<old id>` (never collides with v2 keys); `day` ← `ref_date`. Rebuilt migrated days pay no day coins again (decision 2). |
 | `member_belt_history` | `xp_ledger` | DEC-13: XP is worked out from history, and nobody drops below the belt they hold. One `xp_ledger` row `legacy:belt-floor` tops a member up to their current belt's threshold if their worked-out XP is lower (G-04 backfill). |
 | `penalties` (VN / donation obligations) | `miss_items` | Open ones move as open items with their due time; settled ones as `submitted` / `confirmed` / `bailed_out` (for G-19's donated totals). |
 | `pardon_requests`, `pardon_request_reviewers`, `pardon_votes` | `pardon_requests`, `pardon_reviewers`, `pardon_votes` | Same shape (D-06). Only open requests matter for beta; decided ones move for history. |
@@ -50,7 +50,7 @@ the target is this repo's `supabase/migrations`. 01 Engineering Design wins on e
 | `membership_payments` (month_start, amount, confirmed) | `payments`, `invoices`, `subscriptions` | Confirmed months → a `success` payment with reference `legacy-<old id>`, `paid_at` = `verified_at` = `confirmed_at`, and a paid invoice; the latest confirmed month → an `active` subscription to the end of that month. Unconfirmed months → nothing (members pay in v2). |
 | `comeback_plans` | `comeback_plans` | Active plans only. |
 | `pip_plans`, `member_support_mentors` | `support_plans` | Active plans with their mentor. |
-| `journal_entries`, `journal_entry_shares` | `journal_entries` (`share_with`, D-18) | `day` ← `entry_date`; `gratitude` ← `gratitude`; `reflection` ← `went_well`, `challenge`, `body` and `tomorrow_commitment` joined with headings; `mood` mapped to 1–5; shares → `family` / `buddy` / `mentor` by who it was shared with. Images: not moved in part 1 (see decisions). |
+| `journal_entries`, `journal_entry_shares` | `journal_entries` (`share_with`, D-18), `files` | `day` ← `entry_date`; `gratitude` ← `gratitude`; `reflection` ← `went_well`, `challenge`, `body` and `tomorrow_commitment` joined with headings; `mood` mapped to 1–5; shares → `family` / `buddy` / `mentor` by who it was shared with. Images (`image_paths`) move into v2 files, linked to their entry (decision 5). |
 | `push_subscriptions`, `notification_preferences` | — | Not moved: phones subscribe again in v2 (D-08). |
 | `admin_audit_log`, `email_deliveries`, campaigns, side quests, steps challenges, `wmt_2027_registrations` | — | Not moved; kept in the old export. 2027 sign-ups come in through G-14. |
 
@@ -63,19 +63,18 @@ the target is this repo's `supabase/migrations`. 01 Engineering Design wins on e
 
 Those tasks own their mapping; the script calls their part when it lands.
 
-## Questions for Muheez (part 2 waits on these)
+## Decisions (Muheez, via the reviewer on #27, 4 Dec)
 
-1. **History depth.** Move check-ins from the start (needed for exact streaks and XP from history),
-   or only the last 90 days plus each member's current streak and belt as starting values?
-2. **Day coins.** Old `daily_80` / `daily_100` coins are already in `coin_transactions`. Should
-   rebuilding day results in v2 skip paying day coins for migrated days (proposed), so nobody is
-   paid twice?
-3. **Pairs that break v2's rules** (a buddy across families or genders): report them for an admin
-   to fix in v2 (proposed), or move them anyway?
-4. **Old goals → v2 monthly goals.** Is "one v2 goal per pillar per month, holding that pillar's
-   actions" right, or should members set their own goals in v2 (Plan the month) and only their
-   actions move?
-5. **Journal images** (`image_paths`): move into the v2 files store, or keep them in the old export?
+1. **History: move everything.** Every check-in, so streaks, XP and belts come out exact.
+2. **Day coins aren't paid twice.** When migrated days are rebuilt, the day engine doesn't pay day
+   coins for them, since they're already in the old coin history (`coin_transactions`). The
+   reviewer took the proposal; Muheez can overrule.
+3. **Pairs that break v2's rules** (across families or genders) are **listed for an admin to fix**;
+   the members move without that pair.
+4. **Old goals → v2 monthly goals:** still open (the reviewer is clarifying with Muheez).
+5. **Journal images move into v2 files**, linked to their entry.
+
+Part 2 can start on 1, 2, 3 and 5.
 
 ## Part 2 (next)
 
