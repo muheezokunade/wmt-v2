@@ -14,6 +14,8 @@ export type Subscription = {
   trial_ends_at: string | null;
   current_period_end: string | null;
   next_charge_at: string | null;
+  /** PAY-04: a missed renewal's grace ends here (day 5); then ticking is blocked. */
+  grace_ends_at?: string | null;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = { card_brand: string | null; last4: string | null; channel: string };
@@ -25,7 +27,7 @@ export const membershipKey = (spaceId: string, userId: string) => ['membership',
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
   const [sub, plan, card, payments] = await Promise.all([
-    db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at')
+    db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at, grace_ends_at')
       .eq('space_id', spaceId).eq('user_id', userId).not('status', 'in', '(cancelled,ended)')
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
