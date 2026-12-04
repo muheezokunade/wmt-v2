@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(42);
+select plan(43);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -420,6 +420,10 @@ reset role;
 select throws_ok(
   $$ update public.audit_log set action = 'edited' $$,
   '42501', null, 'audit_log rows cannot be changed');
+
+-- G-14: site registration data is not visible to any authenticated member or Space owner.
+select ok(not has_table_privilege('authenticated','public.website_registrations','select'),
+  'Website registrations cannot be selected from any Space by members');
 
 select * from finish();
 rollback;

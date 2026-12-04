@@ -6,7 +6,14 @@ import * as Today from '../routes/tabs/Today';
 // Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
 // Today is the start screen, so it ships with the main bundle: no extra round trip before the first paint.
 export const routes: RouteObject[] = [
-  { path: '/', element: <Navigate to="/today" replace />, errorElement: <NotFound /> },
+  { path: '/', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })), errorElement: <NotFound /> },
+  ...['/about', '/how-it-works', '/rules'].map((path) => ({
+    path, lazy: () => import('../routes/website/Website').then(({ Info }) => ({ Component: Info })),
+  })),
+  { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
+  { path: '/2027', element: <Navigate to="/join/2027" replace /> },
+  { path: '/dev/website', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })) },
+  { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     element: <AppGate />,
