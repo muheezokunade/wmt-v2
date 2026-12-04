@@ -4,6 +4,7 @@ import { Button, ButtonLink, SubHeader, Toggle } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
 import { MOODS, flushEntries, loadDraft, promptFor, queueEntry, saveDraft, useTomorrowActions, type Mood } from '../../lib/journal';
 import { clockIn, score, taskWhen, useMyDay } from '../../lib/today';
@@ -184,7 +185,7 @@ export function Component() {
 
         <div style={{ marginTop: 20 }}>
           <Toggle
-            title={d.family ? `Share my reflection with ${d.family.name} family` : 'Share my reflection with my family'}
+            title={d.family ? `Share my reflection with ${familyTitle(d.family.name)}` : 'Share my reflection with my family'}
             subline="Only your family sees it"
             checked={share}
             onChange={setShare}

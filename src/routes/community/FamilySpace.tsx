@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button, Hero, StoryCircle, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { buddyOf, initials, useMyFamily } from '../../lib/families';
+import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import {
   QUIET_DAYS,
   familySpaceKey,
@@ -102,7 +102,7 @@ export function Component() {
   return (
     <>
       <SubHeader
-        title={`${family.data.name} family`}
+        title={familyTitle(family.data.name)}
         subline={`${count} ${count === 1 ? 'member' : 'members'}${buddy ? ` · your buddy is ${buddy.firstName ?? 'set'}` : ''}`}
         backTo="/community?tab=family"
       />

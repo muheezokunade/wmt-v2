@@ -1,0 +1,79 @@
+.body {
+  padding: 0 var(--page-x) 28px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.body h2 { margin: 0; font-size: 19px; }
+.body h3 { margin: 0; font-size: 16px; }
+.body p { margin-block: 4px; }
+.muted { color: var(--ink-muted); font-size: var(--fs-meta); }
+
+.hero { margin-inline: calc(-1 * var(--page-x)); }
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  text-align: center;
+}
+.summary strong { display: block; font-size: 17px; }
+.income { color: var(--accent); }
+
+.field, .form, .block {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.field input, .field select, .field textarea {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
+  min-height: var(--tap);
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  font: inherit;
+}
+
+.form fieldset {
+  display: grid;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  gap: 14px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice {
+  border: none;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  background: var(--chip);
+  color: var(--ink);
+  padding: 8px 12px;
+  gap: 5px;
+  min-height: var(--tap);
+}
+
+.choice:has(:checked) { background: var(--ink); color: var(--surface); }
+.choice input { accent-color: var(--accent); }
+.field .amount {
+  font-size: clamp(30px, 9vw, var(--fs-hero));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--fw-hero);
+}
+
+.section { border-top: 1px solid var(--line); padding-top: 12px; }
+.section summary { cursor: pointer; font-weight: 700; }
