@@ -4,6 +4,7 @@ import { Button, ButtonLink, SubHeader, Toggle } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
 import {
   MOODS,
@@ -77,7 +78,7 @@ export function Component() {
   // Who this entry can be shared with: only the people the member has now.
   const buddy = d.family?.members.find((m) => m.buddy && !m.me);
   const targets: Array<{ id: ShareTarget; title: string; subline: string }> = [
-    ...(d.family ? [{ id: 'family' as const, title: 'My family', subline: `Everyone in ${d.family.name} sees it` }] : []),
+    ...(d.family ? [{ id: 'family' as const, title: 'My family', subline: `Everyone in ${familyTitle(d.family.name)} sees it` }] : []),
     ...(buddy ? [{ id: 'buddy' as const, title: `My buddy${buddy.first_name ? ` (${buddy.first_name})` : ''}`, subline: 'Only your buddy sees it' }] : []),
     ...(hasMentor.data ? [{ id: 'mentor' as const, title: 'My mentor', subline: 'Only your support-plan mentor sees it' }] : []),
   ];

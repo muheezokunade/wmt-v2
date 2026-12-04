@@ -13,8 +13,9 @@ import { profileKey } from '../../lib/you';
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
  * /dev/today/item/dev-reflection, dev-buddy and dev-donation. Ticks stay in this browser's queue
- * (nothing talks to Supabase). D-18: /dev/today/close is Close your day with sample past
- * entries (voice notes don't play here).
+ * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
+ * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
+ * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -69,6 +70,28 @@ function sample(): MyDay {
   };
 }
 
+const isNew = () => new URLSearchParams(window.location.search).has('new');
+
+/** D-16: what a new member's tomorrow holds: the five prayers and a starter plan. */
+function tomorrowSample() {
+  const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  const keys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+  const anchors = ['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const;
+  return {
+    day,
+    first_day: true,
+    tasks: [
+      ...keys.map((k, i) => ({
+        id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: anchors[i]!, at_time: null, must: false,
+        goal_id: null, pillar: 'faith' as const, done: false, builtin: k,
+      })),
+      { id: 'n1', title: "Read 2 pages of Qur'an", anchor: 'after_fajr' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: false },
+      { id: 'n2', title: 'Walk 20 minutes', anchor: 'at_time' as const, at_time: '17:30', must: false, goal_id: 'g2', pillar: 'health' as const, done: false },
+      { id: 'n3', title: 'Evening muhasabah', anchor: 'evening' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: false },
+    ],
+  };
+}
+
 function missItems(): MissItem[] {
   const base = { space_id: SPACE.id, owner_id: USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), status: 'open' as const, note: null, submitted_at: null };
   const nineAm = Date.parse(`${new Date().toISOString().slice(0, 10)}T08:00:00Z`);
@@ -82,7 +105,12 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    qc.setQueryData(myDayKey(SPACE.id, USER.id), sample());
+    const first = sample();
+    qc.setQueryData(
+      myDayKey(SPACE.id, USER.id),
+      isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first,
+    );
+    if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const note = (id: string, kind: string, title: string, h: number, read = false) => ({
@@ -125,7 +153,9 @@ export function TodayPreview() {
     );
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
-      prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
+      ...(new URLSearchParams(window.location.search).has('nocity')
+        ? { prayer_city: null, prayer_country: null, prayer_method: null }
+        : { prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3 }),
       deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     return qc;
