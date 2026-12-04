@@ -53,7 +53,8 @@ describe('Close your day (D-04)', () => {
   it('closes the day with mood, gratitude and reflection, and says thank you', async () => {
     const user = userEvent.setup();
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 4, offline: false, refused: 0 });
-    open();
+    const view = open();
+    const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(await screen.findByText('1 of 2 done · locks at 11pm')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'Good' }));
     await user.type(screen.getByLabelText('One thing you are grateful for'), 'Praying Fajr with my father');
@@ -67,6 +68,9 @@ describe('Close your day (D-04)', () => {
     expect(journal.pendingEntries()[0]?.share_with).toEqual(['buddy']);
     // D-18: the past entries are on the thanks screen too.
     expect(screen.getByRole('heading', { name: 'Your past entries' })).toBeTruthy();
+    // Live bug (4 Dec): the list kept yesterday's state; today's entry must be fetched in.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['journal-history'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['gratitude-streak'] });
   });
 
   it('closes offline: saved on the phone, synced later', async () => {
