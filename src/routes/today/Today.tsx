@@ -17,7 +17,7 @@ import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
-import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
@@ -200,6 +200,8 @@ export function Component() {
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
       return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
     });
+  // D-19: Taraweeh on a Ramadan night: ticked like an action, never in done, total or the %.
+  const bonus = (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }));
 
   if (!data) {
     return (
@@ -410,9 +412,9 @@ export function Component() {
               startHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
               prayers={
                 tmrTimes
-                  ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
+                  ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
                   : previewSalah
-                    ? PRAYERS.map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
+                    ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
                     : []
               }
               endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -426,10 +428,10 @@ export function Component() {
           ) : (
             <DayArc
               startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
-              prayers={pt ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
+              prayers={pt ? prayersFor(data.day).map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
               endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
               nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
-              tasks={tasks.map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
+              tasks={[...tasks, ...bonus].map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
               pct={sc.pct}
               subline={subline}
               lockLabel={lockLabel}
@@ -608,6 +610,36 @@ export function Component() {
                 </button>
               ))
             ))}
+          {open &&
+            bonus.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={s.task}
+                aria-pressed={t.done}
+                aria-describedby="bonus-note"
+                disabled={locked || blocked}
+                onClick={() => setConfirm({ id: t.id, done: t.done })}
+              >
+                <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
+                <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
+                  {sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  <span className={s.must}>BONUS</span>
+                </span>
+                <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
+                  {t.done && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  )}
+                </span>
+              </button>
+            ))}
+          {open && bonus.length > 0 && (
+            <p id="bonus-note" className={s.bonusNote}>
+              Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.
+            </p>
+          )}
 
           {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line and an "Excused days" switch, on this phone only. */}
           {open && tasks.some((t) => t.builtin) && (
@@ -683,7 +715,7 @@ export function Component() {
 
         {confirm &&
           (() => {
-            const t = tasks.find((x) => x.id === confirm.id);
+            const t = tasks.find((x) => x.id === confirm.id) ?? bonus.find((x) => x.id === confirm.id);
             if (!t) return null;
             return (
               <TickSheet

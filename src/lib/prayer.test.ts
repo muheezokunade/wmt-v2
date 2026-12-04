@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchPrayerTimes, toHours } from './prayer';
+import { fetchPrayerTimes, isFriday, prayersFor, toHours } from './prayer';
 
 beforeEach(() => window.localStorage.clear());
 
@@ -26,5 +26,15 @@ describe('prayer times (G-17)', () => {
   it('turns a time into hours', () => {
     expect(toHours('05:30')).toBe(5.5);
     expect(toHours('19:39')).toBeCloseTo(19.65);
+  });
+});
+
+describe("Jumu'ah on Fridays (D-19)", () => {
+  it("calls Dhuhr Jumu'ah on a Friday only", () => {
+    expect(isFriday('2027-03-12')).toBe(true);
+    expect(isFriday('2027-03-10')).toBe(false);
+    expect(prayersFor('2027-03-12').find((p) => p.key === 'dhuhr')?.label).toBe("Jumu'ah");
+    expect(prayersFor('2027-03-10').find((p) => p.key === 'dhuhr')?.label).toBe('Dhuhr');
+    expect(prayersFor(null).map((p) => p.label)).toEqual(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
   });
 });
