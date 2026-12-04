@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, FieldHelp, Hero, Row } from '../../components/ui';
 import { labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
 import s from './Money.module.css';
 
-export function MoneyOverview({ money, base, onMonth }: { money: Money; base: string; onMonth: (month: string) => void }) {
+export function MoneyOverview({ money, base, onMonth, donations }: { money: Money; base: string; onMonth: (month: string) => void; donations?: ReactNode }) {
   const spent = BigInt(money.spent);
   const budget = money.plan?.budget_kobo ?? (money.budget_items.length
     ? money.budget_items.reduce((sum, item) => sum + BigInt(item.amount_kobo), 0n) : null);
@@ -33,6 +34,7 @@ export function MoneyOverview({ money, base, onMonth }: { money: Money; base: st
         </select>
       </div>
 
+      {donations}
       <Row title="Zakat check" subline="Estimate zakat on your savings" to={link('zakat')} />
       <div className={s.choices} aria-label="Money tools">
         <ButtonLink to={link('budget')} variant="soft">Budget</ButtonLink>
