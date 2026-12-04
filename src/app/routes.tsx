@@ -20,6 +20,7 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
       // D-11: the first 10 days.
@@ -133,6 +134,7 @@ export const routes: RouteObject[] = [
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },
+  { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
 ];

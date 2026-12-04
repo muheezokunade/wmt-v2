@@ -12,6 +12,7 @@ import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
+import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
@@ -125,6 +126,7 @@ export function Component() {
   const tmrTimes = usePrayerTimes(place, tmr?.day ?? null).data;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
+  const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
   const [open, setOpen] = useState(true);
@@ -469,6 +471,12 @@ export function Component() {
         )}
 
         {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
+        {week.data && (
+          <section className={s.card} aria-label="Your week">
+            <p className={s.cardText}>Your week is ready.{week.data.average === null ? '' : ` ${week.data.average}% average.`}</p>
+            <ButtonLink to="/today/week">See my week</ButtonLink>
+          </section>
+        )}
         <nav className={s.quick} aria-label="Quick actions">
           <Link to={voiceTo} className={s.quickItem}>
             <span className={s.quickIcon}>
