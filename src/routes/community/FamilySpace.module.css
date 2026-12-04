@@ -53,3 +53,7 @@
 .composer { margin-top: 12px; display: grid; gap: 8px; justify-items: end; }
 .input { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 15px; }
 .muted { margin: 12px 0 0; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+
+/* D-13 follow-up: voice notes in the thread. */
+.postVoice { display: block; margin-top: 6px; }
+.recorder { margin-top: 12px; display: grid; gap: 10px; }
