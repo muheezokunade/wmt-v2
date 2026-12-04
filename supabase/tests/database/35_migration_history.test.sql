@@ -44,7 +44,7 @@ select is((select xp from public.member_stats where user_id = 'a9100000-0000-400
   'XP from her history (40) topped up to her old Yellow belt''s 1,000');
 select results_eq($$ select kind::text, status::text, due_at from public.miss_items
                       where member_id = 'a9100000-0000-4000-8000-0000000000e1' and status <> 'void' order by kind $$,
-  $$ values ('reflection_note', 'open', '2026-11-04 08:00+00'::timestamptz), ('donation', 'open', '2026-11-06 22:00+00'::timestamptz) $$,
+  $$ values ('donation', 'open', '2026-11-06 22:00+00'::timestamptz), ('reflection_note', 'open', '2026-11-04 08:00+00'::timestamptz) $$,
   'what she still owed is open again, due as in the old app; the settled one isn''t');
 select is((select count(*)::int from public.miss_items where member_id = 'a9100000-0000-4000-8000-0000000000e1' and day <> '2026-11-03' and status <> 'void'), 0,
   'closing history raised no new obligations');
