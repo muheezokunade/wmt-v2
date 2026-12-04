@@ -82,6 +82,9 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
           if [ -z "$sub" ]; then echo "::warning::Could not read the workers.dev subdomain, so uploads are off in this build"; exit 0; fi
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
+          # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
+          # talk to staging (pull request previews) can start a payment.
+          if [ "$TARGET" = "staging" ]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build
@@ -171,7 +174,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1

@@ -167,47 +167,43 @@
   font-weight: 600;
 }
 
-/* Six code boxes over one real input, so paste and SMS/email autofill work */
+/* The code: one plain, visible field styled like the boxes (iPhone offers Paste only on a visible
+   field). Big, centred, spaced digits; 16px+ so iOS doesn't zoom. */
 .code {
-  position: relative;
   margin-top: 24px;
 }
 .codeInput {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
-  opacity: 0;
-  border: none;
-  font-size: 16px;
-  color: transparent;
-  caret-color: transparent;
-}
-.boxes {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  pointer-events: none;
-}
-.box {
-  width: 46px;
-  height: 56px;
-  display: grid;
-  place-items: center;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 0 0 0 0.5em;          /* balances the trailing letter-spacing so the digits sit centred */
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-button);
   background: var(--glass);
   backdrop-filter: blur(10px);
-  font-size: 24px;
+  color: #ffffff;
+  caret-color: #ffffff;
+  font: inherit;
+  font-size: 28px;
   font-weight: 600;
+  letter-spacing: 0.5em;
+  text-align: center;
   font-variant-numeric: lining-nums tabular-nums;
 }
-.boxActive {
-  border-color: #ffffff;
+.codeInput::placeholder {
+  color: rgba(255, 255, 255, 0.55);
 }
-.codeInput:focus-visible + .boxes .boxActive {
+.codeInput:focus {
+  border-color: #ffffff;
   outline: 2px solid #ffffff;
   outline-offset: 2px;
+}
+.codeTip {
+  margin: 8px 0 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--fs-small);
+  line-height: 18px;
 }
 
 /* The Toggle component on a photo: white text, no hairline */
@@ -224,7 +220,7 @@
   font-size: 15px;
 }
 
-/* "Paste code": visible, because iOS often shows no Paste callout on the hidden code field */
+/* "Paste code": reads the clipboard in one tap where the phone allows it */
 .paste {
   position: relative;
   margin-top: 14px;
