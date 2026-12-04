@@ -97,6 +97,7 @@ describe('Today (D-02)', () => {
     const user = userEvent.setup();
     const first = open(day());
     await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
     expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
     expect(ticks.flushTicks).toHaveBeenCalled();
@@ -276,5 +277,53 @@ describe('An empty day previews tomorrow (D-16)', () => {
     openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
     expect(await screen.findByText('Ihsan family')).toBeTruthy();
     expect(screen.queryByText(/Your family is coming/)).toBeNull();
+  });
+});
+
+describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
+  it('asks before a tick; "Not yet" and Escape change nothing; "Yes, Alhamdulillah" ticks', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Are you sure?' });
+    expect(sheet.textContent).toContain("We don't see what you do in private, but Allaah sees you.");
+    expect(sheet.textContent).toContain("Did you complete Read 2 pages of Qur'an to the required standard?");
+    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+    await user.click(screen.getByRole('button', { name: 'Not yet' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('33')).toBeTruthy();
+    expect(ticks.flushTicks).not.toHaveBeenCalledWith(expect.anything(), expect.anything());
+
+    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('33')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByText('66')).toBeTruthy();
+  });
+
+  it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Pray Fajr on time/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
+    expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
+    await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
+    expect(screen.getByText('33')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /Pray Fajr on time/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, uncheck it' }));
+    expect(screen.getByText('0')).toBeTruthy();
+  });
+
+  it('keeps focus inside the sheet', async () => {
+    const user = userEvent.setup();
+    open(day());
+    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('Not yet');
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
   });
 });
