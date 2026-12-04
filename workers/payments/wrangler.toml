@@ -9,5 +9,6 @@ workers_dev = true
 preview_urls = false
 
 [env.staging]
-# The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review).
-triggers = { crons = ["*/5 * * * *"] }
+# The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review), and
+# the nightly reconciliation with Paystack at 00:30 UTC (PAY-05; src/reconcile.ts RECONCILE_CRON).
+triggers = { crons = ["*/5 * * * *", "30 0 * * *"] }
