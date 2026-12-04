@@ -101,7 +101,7 @@ export function Component() {
           <Row title="Coins" subline="Balance, spend and send" />
           <Row title="History and insights" subline="Every day since you joined" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" />
-          <Row title="Membership" subline="Plan, payments and receipts" />
+          <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
