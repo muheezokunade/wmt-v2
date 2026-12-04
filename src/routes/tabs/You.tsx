@@ -3,7 +3,7 @@ import { InstallCard } from '../../app/InstallCard';
 import { Hero, Row, TabHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
-import { initials, useMyFamily } from '../../lib/families';
+import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, beltFor } from '../../lib/belts';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
@@ -58,7 +58,7 @@ export function Component() {
         </section>
         <div className={s.name}>{name}</div>
         <div className={s.since}>
-          {family.data ? `${family.data.name} family · ` : ''}
+          {family.data ? `${familyTitle(family.data.name)} · ` : ''}
           {since ? `with ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
         </div>
 
