@@ -10,6 +10,7 @@ import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
+import { useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
@@ -98,6 +99,8 @@ export function Component() {
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
+  // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
+  const membership = useMembership(space.id, userId);
   const familyLive = useFamilySpace(space.id, userId);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
@@ -137,7 +140,7 @@ export function Component() {
     if (result.refused.length) {
       setNotice(
         result.refused.some((r) => r.reason === 'ticking_blocked')
-          ? "A tick wasn't saved: ticking is paused until your overdue item is done."
+          ? "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed)."
           : result.refused.some((r) => r.reason === 'day_locked')
             ? "A tick wasn't saved: that day had already locked."
             : "A tick wasn't saved: that action isn't on that day any more.",
@@ -265,8 +268,25 @@ export function Component() {
     .filter((i) => i.status === 'open' && i.kind !== 'donation')
     .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
   const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
-  const blocked = Boolean(miss?.blocked);
+  // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
+  const sub = membership.data?.subscription;
+  const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
+  const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
+  const blocked = Boolean(miss?.blocked) || feeOverdue;
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  if (sub && feeDue) {
+    const graceOver = feeOverdue;
+    const by = sub.grace_ends_at
+      ? new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(sub.grace_ends_at))
+      : null;
+    cards.push({
+      id: 'fee',
+      text: graceOver
+        ? 'Ticking is paused until your membership is renewed.'
+        : `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`,
+      action: { label: 'Renew', to: '/you/membership' },
+    });
+  }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
   if (preview && tmr?.first_day && !locked) {
     const first = profile.data?.first_name;
@@ -315,7 +335,8 @@ export function Component() {
     });
   }
   // A blocked card can't be put off: it's the way back to ticking.
-  const card = cards.find((c) => (blocked && c.id.startsWith('miss:')) || !hidden.includes(c.id));
+  // A blocked card can't be put off: it's the way back to ticking (an overdue item, or the fee).
+  const card = cards.find((c) => (blocked && (c.id.startsWith('miss:') || c.id === 'fee')) || !hidden.includes(c.id));
 
   const status = locked
     ? 'Locked'
@@ -415,7 +436,7 @@ export function Component() {
               ) : (
                 <Button onClick={card.action.onClick}>{card.action.label}</Button>
               )}
-              {!(blocked && card.id.startsWith('miss:')) && (
+              {!(blocked && (card.id.startsWith('miss:') || card.id === 'fee')) && (
                 <Button
                   variant="secondary"
                   onClick={() => {
@@ -510,7 +531,7 @@ export function Component() {
               <span className={s.listTitle}>Today&apos;s actions</span>
               <span className={s.listSub}>
                 {done} of {total} done ·{' '}
-                {locked ? `locked at ${lockLabel}` : blocked ? 'paused until your overdue item is done' : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
+                {locked ? `locked at ${lockLabel}` : blocked ? (feeOverdue && !miss?.blocked ? 'paused until your membership is renewed' : 'paused until your overdue item is done') : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
               </span>
             </span>
             <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
