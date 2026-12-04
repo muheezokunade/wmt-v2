@@ -1,15 +1,17 @@
 import { handle, retryDue, type Env } from './handler';
+import { RECONCILE_CRON, reconcile } from './reconcile';
 
 // The one Workers runtime type this file uses (no @cloudflare/workers-types in this repo).
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
-/** wmt-payments: Paystack webhooks and their retry sweep now; starting payments with PAY-02. */
+/** wmt-payments: Paystack webhooks and their retry sweep, nightly reconciliation (PAY-05); starting payments with PAY-02. */
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     return handle(request, env, { later: (work) => ctx.waitUntil(work) });
   },
   // Every 5 minutes (wrangler.toml): retry events whose verify failed for a passing reason.
-  scheduled(_event: unknown, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(retryDue(env));
+  // Nightly at 00:30 UTC: reconcile with Paystack (PAY-05).
+  scheduled(event: { cron?: string }, env: Env, ctx: ExecutionContext): void {
+    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : retryDue(env));
   },
 };
