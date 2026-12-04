@@ -10,6 +10,9 @@ const screens: { path: string; open?: string }[] = [
   { path: '/dev/learn' },
 ];
 
+// Only on the iPhone: the 16px floor is for touch screens, so a desktop width keeps its 15px fields.
+test.skip(({ isMobile }) => !isMobile, 'iPhone only');
+
 for (const { path, open } of screens) {
   test(`fields on ${path} are big enough not to zoom, and nothing is wider than the screen`, async ({ page }) => {
     await page.goto(path);
