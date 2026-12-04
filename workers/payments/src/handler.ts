@@ -118,13 +118,47 @@ async function verify(env: Env, reference: string): Promise<Record<string, unkno
   return body.status ? (body.data ?? null) : null;
 }
 
-/** Processes a stored event: charge.success is verified and applied; others are noted. */
+/** The transaction a refund or dispute event is about (their payloads differ from a charge's). */
+export function transactionReference(data: Record<string, unknown>): string | null {
+  const tx = data.transaction as { reference?: unknown } | undefined;
+  const ref = data.transaction_reference ?? tx?.reference ?? data.reference;
+  return typeof ref === 'string' && ref ? ref : null;
+}
+
+/**
+ * Processes a stored event. charge.success is verified and applied. PAY-08: a processed refund,
+ * or a dispute the merchant lost, is applied once Paystack shows the transaction reversed (never on
+ * the webhook body alone); an opened dispute is recorded for admins. Others are noted.
+ */
 export async function process(env: Env, eventId: string, event: string, data: Record<string, unknown>): Promise<string> {
   let result = 'ignored';
   try {
     if (event === 'charge.success' && typeof data.reference === 'string') {
       const verified = await verify(env, data.reference);
       result = verified ? await rpc<string>(env, 'apply_payment_success', { p_reference: data.reference, p_verified: verified }) : 'verify_failed';
+    } else if (event === 'refund.processed' || event === 'charge.dispute.resolve') {
+      const ref = transactionReference(data);
+      const lost = event === 'refund.processed' || /accepted|lost|refund/i.test(String(data.resolution ?? ''));
+      if (!ref) {
+        result = 'unknown';
+      } else if (!lost) {
+        result = await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: `resolved: ${String(data.resolution ?? data.status ?? '')}` });
+      } else {
+        const verified = await verify(env, ref);
+        result = !verified
+          ? 'verify_failed'
+          : verified.status !== 'reversed'
+            ? 'not_reversed'
+            : await rpc<string>(env, 'apply_payment_reversal', {
+                p_reference: ref,
+                p_kind: event === 'refund.processed' ? 'refund' : 'chargeback',
+                p_amount_kobo: Number(data.amount ?? data.refund_amount ?? 0) || 0,
+                p_refund_id: typeof data.id === 'number' ? data.id : null,
+              });
+      }
+    } else if (event === 'charge.dispute.create' || event === 'charge.dispute.remind') {
+      const ref = transactionReference(data);
+      result = ref ? await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: String(data.status ?? event) }) : 'unknown';
     }
   } catch (err) {
     result = err instanceof Error ? err.message.slice(0, 200) : 'failed';
@@ -163,7 +197,10 @@ async function webhook(request: Request, env: Env, deps: Deps): Promise<Response
   }
   const event = body.event ?? 'unknown';
   const data = body.data ?? {};
-  const key = `${event}:${String(data.reference ?? data.id ?? '')}`;
+  // Charges keep their key as before; a refund or dispute is keyed by its transaction and its own id.
+  const key = /^(refund|charge\.dispute)\./.test(event)
+    ? `${event}:${transactionReference(data) ?? ''}:${String(data.id ?? data.refund_reference ?? '')}`
+    : `${event}:${String(data.reference ?? data.id ?? '')}`;
 
   const [stored] = await rpc<Array<{ id: string; is_new: boolean; process: boolean }>>(env, 'record_webhook_event', {
     p_event: event, p_key: key, p_signature_ok: true, p_payload: body,
