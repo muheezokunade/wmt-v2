@@ -19,6 +19,9 @@ set default_transaction_read_only = on;
 \copy (select id, user_id, to_belt, evaluation_date, created_at from public.member_belt_history) to 'old_belt_history.csv' csv header
 \copy (select id, user_id, date, kind, settled_at from public.penalties) to 'old_penalties.csv' csv header
 \copy (select id, user_id, leave_date, status, booked_at, cancelled_at from public.member_leave_bookings) to 'old_leave_bookings.csv' csv header
+-- Free days: the old app had no table for them; they are a date list written into its check-in rules
+-- (migrations 20260515, 20260527, 20261101 in the old repo), so read that list from the function itself.
+\copy (select distinct d[1]::date as day, 'Free day (moved from old app)' as reason from (select pg_get_functiondef(to_regprocedure('public.get_member_status_range_base(uuid,date,date)')) as def) f cross join lateral regexp_matches(f.def, 'date ''\d{4}-\d{2}-\d{2}''(?:\s*,\s*date ''\d{4}-\d{2}-\d{2}'')+', 'g') as r(run) cross join lateral regexp_matches(r.run[1], '\d{4}-\d{2}-\d{2}', 'g') as d where r.run[1] like '%2026-05-16%' order by 1) to 'old_free_days.csv' csv header
 \copy (select id, user_id, month_start, amount, confirmed, confirmed_at from public.membership_payments) to 'old_membership_payments.csv' csv header
 \copy (select id, user_id, entry_date, mood, went_well, challenge, gratitude, tomorrow_commitment, body from public.journal_entries) to 'old_journal_entries.csv' csv header
 \copy (select id, entry_id, shared_with_user_id, share_type from public.journal_entry_shares) to 'old_journal_shares.csv' csv header
