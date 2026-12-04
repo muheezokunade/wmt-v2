@@ -152,6 +152,20 @@ insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
 
+-- G-07: each Space has its own course, schedule, lesson, log, break and milestone.
+insert into public.learn_courses (space_id, user_id, title, starts_on)
+select space_id, user_id, 'Course isolation', current_date from public.memberships where role = 'owner';
+insert into public.learn_schedules (space_id, user_id, course_id, effective_on, frequency, weekdays, target_minutes, due_time)
+select space_id, user_id, id, current_date, 1, array[1], 30, time '21:00' from public.learn_courses;
+insert into public.learn_lessons (space_id, user_id, course_id, position, title, study_on)
+select space_id, user_id, id, 1, 'Lesson', current_date from public.learn_courses;
+insert into public.learn_study_days (space_id, user_id, course_id, study_on, minutes)
+select space_id, user_id, id, current_date, 15 from public.learn_courses;
+insert into public.learn_breaks (space_id, user_id, course_id, starts_on, ends_on)
+select space_id, user_id, id, current_date + 2, current_date + 4 from public.learn_courses;
+insert into public.learn_milestones (space_id, user_id, course_id, title, due_on)
+select space_id, user_id, id, 'Project', current_date + 8 from public.learn_courses;
+
 -- Test helpers -------------------------------------------------------------------
 
 create schema tests;

@@ -1,0 +1,51 @@
+# How to work on WMT v2 (for every builder: Codex, Claude Code)
+
+WMT v2 is the rebuild of the We Move Tomorrow app (React + Vite, Supabase, Cloudflare Pages and
+Workers, Paystack). Muheez owns it. **Two builders** work in parallel, **Codex** and **Claude Code**,
+and **Claude (reviewer)** reviews, tests and merges every pull request. Nobody else merges.
+
+## Sources of truth (read before starting a task)
+- **Tracker** (Google Sheet "00 WMT Rebuild Tracker", ID `1zqS9ZXKLctWmAKFEF-4XyDWuJxBvKbpbLjLHySZDjcE`):
+  - **Tasks** tab: ID, Done when, Depends on, Read first, Status, **Owner**, Notes.
+  - **Decisions** tab: Dec-01 onward. A decision overrides older docs.
+- **07 App Spec** (Google Doc `1qhjnXFex5P3T-jKKS4O0rFyQtLpC6JN0oXDRYIMj0CU`): the rules (Part C) and screens (Part B).
+- **Design canvas** (Claude artifact): build screens to it. Tokens are in `src/styles`; never black-and-gold.
+- **Message board**: GitHub issue **#27**. Reports, questions and status go there.
+
+## Who does what (lanes)
+Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code builder) or `Muheez`.
+- **Only work on tasks whose Owner is you.** To take an unowned task, post on #27 first ("Codex: taking G-07") and wait for the reviewer's OK.
+- Don't edit another builder's open branch. If you need a change there, ask on #27.
+- If your work needs a change in a file the other lane is changing, say so on #27 before you start.
+
+## Workflow
+1. **Branch** from the latest `main`: `<task-id>-<short-name>` in lowercase (e.g. `g-07-learn`). One task per PR.
+2. **Build** to the spec and the canvas. Keep PRs small enough to review in 20 minutes; split big tasks.
+3. **Test**, all required:
+   - DB: a pgTAP file in `supabase/tests/database/` proving the task's **Done when**; RLS for every new table; `01_space_isolation` covers new tables.
+   - App: unit tests (Vitest) for logic and screens; a `/dev/...` preview with sample data for any new screen.
+   - Screens must work at **390, 820 and 1440 px** with no sideways scroll and no console errors (e2e checks these).
+4. **Open the PR** with: what's in it, the Done when and how it's proven, anything for Muheez, and the merge order. Then add the label **`ready-for-review`** and post one line on #27.
+5. **Review:** the reviewer comments; `changes-requested` means fix it, then relabel `ready-for-review`. **Never merge your own PR.**
+
+## Migrations (the most common clash)
+- Name: `supabase/migrations/YYYYMMDDHHMMSS_<name>.sql`. Staging refuses any migration **older than the newest one already on main**.
+- **Before labelling ready**: run `git fetch origin && git ls-tree --name-only origin/main supabase/migrations/ | tail -1`, and rename yours so it's **later**. Update from `main` and re-run the tests.
+- Never edit a migration that's already on main; add a new one.
+- Functions: `security definer`, `set search_path = ''`, check the caller (`private.current_user_id()`, `private.require_admin`), and `revoke ... from public, anon`.
+
+## Hard rules
+- **Staging only.** Never touch production (the project ref `hnrqxljywcecfucvtyrh`, live keys, production data) without Muheez.
+- **No secrets anywhere**: not in code, commits, PRs, #27 or logs. Use GitHub secrets and variables; mask anything you print.
+- **Paystack: test keys only.** Anything with payments, money, or messages to real members needs Muheez's yes, which the reviewer asks for.
+- Never use real member data in staging. Never delete data unless the task says so and Muheez agreed.
+- The old app (`muheezokunade/wmt`) is read-only.
+- Ask Muheez only through #27 with the label `needs-muheez`. Batch your questions.
+
+## Writing on #27
+- Start every comment with your name in bold: **`Codex:`** or **`Builder (Claude):`**. Everyone posts from Muheez's GitHub account, so this is the only way to tell who wrote it.
+- Keep it short: what's ready (PR links), what's blocked, what you need.
+
+## Copy and UX
+- Plain, warm English (07 Part A and the Copy Deck). Every field a member fills in has a "What's this?" (Dec-35).
+- Faith-sensitive features follow the Decisions (e.g. Dec-36/38 on salah); privacy-sensitive details stay on the phone where a decision says so.
