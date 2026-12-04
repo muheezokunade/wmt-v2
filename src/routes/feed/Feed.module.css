@@ -1,0 +1,53 @@
+.body {
+  padding: 0 var(--page-x) 24px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.block,
+.form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.form fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.form textarea,
+.form select,
+.form input:not([type='checkbox']):not([type='radio']) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 9px;
+  color: var(--ink);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
+  font: inherit;
+  background: var(--surface);
+}
+.form textarea {
+  min-height: 90px;
+}
+.actions,
+.families {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.prompt {
+  padding: 14px;
+  background: var(--tint-today);
+  margin: 0;
+}
+.reply {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.nested {
+  padding-inline-start: 14px;
+}

@@ -1,0 +1,23 @@
+import { expect,test } from '@playwright/test';
+
+test('Community feed, composer and moderation fit the viewport',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+  await page.goto('/dev/community');
+  await expect(page.getByText('Anonymous',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Felt this',exact:true}).click();
+  await expect(page.getByRole('button',{name:'You felt this'})).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.getByRole('button',{name:'New post'}).click();
+  await expect(page.getByRole('heading',{name:'New post'})).toBeVisible();
+  await expect(page.getByLabel('Post anonymously')).toBeChecked();
+  expect(await fits()).toBe(true);
+  await page.getByRole('button',{name:'Back'}).click();
+  await page.getByRole('link',{name:'Moderation queue'}).click();
+  await page.getByRole('button',{name:'Hide post'}).click();
+  await expect(page.getByText('No reports waiting.')).toBeVisible();
+  expect(await fits()).toBe(true);
+  expect(errors).toEqual([]);
+});

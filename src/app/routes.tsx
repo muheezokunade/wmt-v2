@@ -28,6 +28,9 @@ export const routes: RouteObject[] = [
       { path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
+      { path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
+      { path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { path: '/community', lazy: () => import('../routes/tabs/Community') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
@@ -63,6 +66,7 @@ export const routes: RouteObject[] = [
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
+  { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },

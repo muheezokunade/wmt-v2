@@ -1,35 +1,101 @@
-import { useSearchParams } from 'react-router-dom';
-import { ButtonLink, TabHeader, Tabs } from '../../components/ui';
-import s from './Tab.module.css';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ButtonLink, StoryCircle, TabHeader, Tabs } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
+import { initials, useMyFamily } from '../../lib/families';
+import { FeedView } from '../feed/Feed';
+import s from '../feed/Feed.module.css';
 
-const SECTIONS = [
+const sections = [
   { id: 'rant', label: 'Rant' },
   { id: 'dua', label: "Du'a" },
   { id: 'seasons', label: 'Seasons' },
   { id: 'wins', label: 'Wins' },
   { id: 'deeds', label: 'Good deeds' },
   { id: 'family', label: 'Family' },
+  { id: 'announcement', label: 'Announcements' },
 ];
 
 export function Component() {
   const unread = useUnreadCount();
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id ?? null;
+  const family = useMyFamily(space, user);
   const [params, setParams] = useSearchParams();
-  const tab = SECTIONS.some((t) => t.id === params.get('tab')) ? (params.get('tab') as string) : 'rant';
+  const navigate = useNavigate();
+  const [session] = useState(() => crypto.randomUUID());
+  const [page, setPage] = useState(1);
+  const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'rant';
+  const active = tab !== 'family' && tab !== 'seasons';
+  const feed = useFeed(space, tab, page, session, active);
+  const write = useCommunityWrite();
   return (
     <>
-      <TabHeader title="Community" subline="Your family and all of WMT" unread={unread} />
-      <Tabs label="Community sections" tabs={SECTIONS} value={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} />
-      <div className={s.body}>
-        {tab === 'family' && (
-          <div style={{ marginTop: 16 }}>
+      <TabHeader
+        title="Community"
+        subline={family.data?.name ?? 'Your family and all of WMT'}
+        unread={unread}
+        add={{
+          label: 'New post',
+          onClick: () => navigate('/community/new?kind=' + tab),
+        }}
+      />
+      {family.data && (
+        <div className={s.body}>
+          <div className={s.families}>
+            {family.data.members.slice(0, 5).map((member) => (
+              <StoryCircle
+                key={member.userId}
+                size="sm"
+                name={
+                  member.userId === user
+                    ? 'You'
+                    : (member.firstName ?? 'Member')
+                }
+                face={initials(member.firstName)}
+                status="family"
+                to="/community/family"
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      <Tabs
+        label="Community sections"
+        tabs={sections}
+        value={tab}
+        onChange={(id) => {
+          setPage(1);
+          setParams({ tab: id }, { replace: true });
+        }}
+      />
+      {active ? (
+        feed.data ? (
+          <FeedView
+            feed={feed.data}
+            write={write}
+            page={page}
+            onPage={setPage}
+          />
+        ) : (
+          <p className={s.body} role={feed.isError ? 'alert' : 'status'}>
+            {feed.isError ? 'Couldn’t load posts.' : 'Loading posts…'}
+          </p>
+        )
+      ) : (
+        <div className={s.body}>
+          {tab === 'family' ? (
             <ButtonLink to="/community/family" block>
               Open your family
             </ButtonLink>
-          </div>
-        )}
-        <p className={s.empty}>Posts from your family and all of WMT appear here.</p>
-      </div>
+          ) : (
+            <p>Seasons will appear here.</p>
+          )}
+        </div>
+      )}
     </>
   );
 }
