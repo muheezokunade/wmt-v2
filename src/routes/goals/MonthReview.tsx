@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, GoalRing, Hero, SubHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import s from './Goals.module.css';
+
+/**
+ * G-13: Month review (07 C7 step 3; DEC-11): the month's days on track, each goal HIT (80% of its
+ * target or more) or MISSED, three questions, Save review and Share. Open from the last 3 days of
+ * the month; saved by the 3rd of the next it earns the month-review XP. (Its Share card comes with
+ * G-11's share cards, #85.)
+ */
+export function Component() {
+  const { month = '' } = useParams();
+  const space = useSpace();
+  const auth = useAuth();
+  const userId = auth.user?.id ?? null;
+  const queryClient = useQueryClient();
+  const recap = useMonthRecap(space.id, userId, month);
+  const r = recap.data;
+  const [worked, setWorked] = useState('');
+  const [fellShort, setFellShort] = useState('');
+  const [change, setChange] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (r?.review) {
+      setWorked(r.review.worked ?? '');
+      setFellShort(r.review.fell_short ?? '');
+      setChange(r.review.change ?? '');
+    }
+  }, [r?.review]);
+
+  async function save() {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const onTime = await saveMonthReview(space.id, month, { worked, fellShort, change });
+      setNotice(onTime ? 'Saved. +50 XP for your month review.' : 'Saved.');
+      if (userId) void queryClient.invalidateQueries({ queryKey: monthRecapKey(space.id, userId, month) });
+    } catch (err) {
+      setNotice(String((err as { message?: string }).message ?? '').includes('too_early')
+        ? 'Your review opens 3 days before the month ends.'
+        : "We couldn't save it. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hit = r?.goals.filter((g) => g.hit).length ?? 0;
+  return (
+    <>
+      <SubHeader title="Month review" subline={month ? monthLabel(month) : ''} backTo="/goals" />
+      <div className={s.body}>
+        {!r ? (
+          <p className={s.empty}>{recap.isError ? "We couldn't load your month. Check your connection." : 'Loading…'}</p>
+        ) : (
+          <>
+            <div className={s.heroBleed}>
+              <Hero
+                label={`${monthLabel(month).toUpperCase()}${r.ready ? '' : ' · SO FAR'}`}
+                value={String(r.days_on_track)}
+                unit={` of ${r.days_counted} days`}
+                line={`on track${r.perfect_days ? ` · ${r.perfect_days} perfect` : ''}${r.goals.length ? ` · ${hit} of ${r.goals.length} goals hit` : ''}`}
+                large
+              />
+            </div>
+            <div>
+              {r.goals.map((g) => (
+                <div key={g.id} className={s.goalHead} style={{ cursor: 'default' }}>
+                  <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} />
+                  <span className={s.goalText}>
+                    <span className={s.goalTitle}>
+                      {g.title} <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'HIT' : 'MISSED'}</span>
+                    </span>
+                    <span className={s.goalSub}>
+                      {g.progress} of {g.target} {g.unit}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className={s.empty}>A goal is HIT at 80% of its target or more.</p>
+
+            <label className={s.label} htmlFor="mr-worked">What worked this month?</label>
+            <textarea id="mr-worked" className={s.input} rows={3} maxLength={1000} value={worked} onChange={(e) => setWorked(e.target.value)} />
+            <label className={s.label} htmlFor="mr-short">Where did you fall short, and why?</label>
+            <textarea id="mr-short" className={s.input} rows={3} maxLength={1000} value={fellShort} onChange={(e) => setFellShort(e.target.value)} />
+            <label className={s.label} htmlFor="mr-change">One thing you'll change next month</label>
+            <textarea id="mr-change" className={s.input} rows={2} maxLength={1000} value={change} onChange={(e) => setChange(e.target.value)} />
+            <div className={s.reviewActions}>
+              <Button block disabled={busy} onClick={() => void save()}>
+                {busy ? 'Saving…' : 'Save review'}
+              </Button>
+            </div>
+            {notice && (
+              <p className={s.empty} role="status">
+                {notice}
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}

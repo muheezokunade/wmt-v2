@@ -340,3 +340,14 @@ describe('Belts (G-04)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('Month review card (G-13)', () => {
+  it('on the 1st, the recap of the month just ended', async () => {
+    const view = open(day({ day: '2027-04-01', now: '2027-04-01T08:00:00Z', lock_at: '2027-04-01T22:00:00Z' }, '2027-04-01T08:00:00Z'));
+    view.queryClient.setQueryData(['month-recap', TEST_SPACE.id, TEST_USER.id, '2027-03-01'], {
+      month: '2027-03-01', ready: true, days_on_track: 22, days_counted: 28, perfect_days: 4, goals: [], review: null,
+    });
+    expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
+  });
+});

@@ -122,6 +122,10 @@ insert into public.family_nudges (space_id, family_id, from_id, to_id) values
 insert into public.journal_entries (space_id, user_id, day, client_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, gen_random_uuid()),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, gen_random_uuid());
+-- G-13: a month review each.
+insert into public.month_reviews (space_id, user_id, month, worked) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', date_trunc('month', current_date)::date, 'A'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', date_trunc('month', current_date)::date, 'B');
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'system', 'Test', 'A', 'iso'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'system', 'Test', 'B', 'iso');
