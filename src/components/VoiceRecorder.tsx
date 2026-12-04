@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from './ui';
+import { holdUpdates } from '../app/appUpdate';
 import { OpusEncoder, canEncodeOpus } from '../lib/opus/encoder';
 import { MAX_VOICE_SECONDS, MIC_CONSTRAINTS, pickRecordingType, recorderOptions } from '../lib/recorder';
 import s from './VoiceRecorder.module.css';
@@ -52,6 +53,10 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
   const player = useRef<HTMLAudioElement | null>(null);
   const previewUrl = useRef<string | null>(null);
   const sendAfterStop = useRef(false);
+
+  // D-16: no reload for a new version while recording or with a note not yet sent.
+  const busy = phase === 'starting' || phase === 'recording' || phase === 'finishing' || phase === 'recorded' || phase === 'sending';
+  useEffect(() => (busy ? holdUpdates() : undefined), [busy]);
 
   const stopCapture = useCallback(() => {
     if (tick.current !== null) window.clearInterval(tick.current);

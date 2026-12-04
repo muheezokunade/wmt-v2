@@ -1,0 +1,15 @@
+import { expect, test } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// D-16: a brand-new member's first day previews tomorrow instead of a bare 0% (sample data, no sign-in).
+test('Today on a first day: welcome, tomorrow’s plan, city prompt and family promise', async ({ page }, testInfo) => {
+  const seen = watch(page);
+  await page.goto('/dev/today?new&nocity');
+  await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
+  await expect(page.getByText('actions tomorrow')).toBeVisible();
+  await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).toHaveCount(8);
+  await expect(page.getByRole('link', { name: /Add your city to see prayer times/ })).toBeVisible();
+  await expect(page.getByText(/Your family is coming within 24 hours/)).toBeVisible();
+  await expect(page.getByText(/start(s)? tomorrow/)).toHaveCount(1);
+  await checkScreen(page, testInfo, seen, 'today-first-day', 'Today');
+});
