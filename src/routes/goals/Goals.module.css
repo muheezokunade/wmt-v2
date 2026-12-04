@@ -320,3 +320,8 @@
   flex: 1;
   margin-right: 16px;
 }
+
+/* G-13: year Wrapped. */
+.wrapped { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.wrapped li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); color: var(--ink-soft); }
+.wrappedValue { font-size: 22px; font-weight: 700; color: var(--ink); margin-right: 4px; }
