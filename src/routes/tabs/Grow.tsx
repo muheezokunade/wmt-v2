@@ -1,7 +1,8 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { TabHeader, Tabs } from '../../components/ui';
-import s from './Tab.module.css';
+import { Quran } from '../quran/Quran';
 import { Learn } from '../learn/Learn';
+import { MoneyWorkspace } from '../money/Money';
 import { useUnreadCount } from '../../lib/inbox';
 
 const SECTIONS = [
@@ -20,9 +21,9 @@ export function Component() {
     <>
       <TabHeader title="Grow" subline="Qur'an, learning and money" unread={unread} />
       <Tabs label="Grow sections" tabs={SECTIONS} value={section as string} onChange={(id) => navigate(`/grow/${id}`)} />
-      {section === 'learn' ? <Learn /> : (
-        <div className={s.body}><p className={s.empty}>Your Qur'an, courses and money appear here.</p></div>
-      )}
+      {section === 'quran' && <Quran />}
+      {section === 'learn' && <Learn />}
+      {section === 'money' && <MoneyWorkspace overview />}
     </>
   );
 }

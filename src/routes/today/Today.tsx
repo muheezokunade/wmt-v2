@@ -12,8 +12,8 @@ import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { useOnboarding } from '../../lib/onboarding';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, type MyDay } from '../../lib/today';
-import { PRAYERS, toHours, usePrayerTimes } from '../../lib/prayer';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
+import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
@@ -68,6 +68,12 @@ function writeFlag(key: string, on: boolean) {
 }
 const SISTER_LINE = 'Not praying these days? Remember Allah at this time and tick it.';
 
+// D-16: where the prayers sit on the arc before the member has set a city (labels only, no times).
+const ROUGH_PRAYER_HOURS: Record<PrayerKey, number> = { fajr: 5.4, dhuhr: 13, asr: 16.25, maghrib: 18.5, isha: 20 };
+const hoursOf = (t: PrayerTimes): PrayerHours => ({
+  fajr: toHours(t.fajr), dhuhr: toHours(t.dhuhr), asr: toHours(t.asr), maghrib: toHours(t.maghrib), isha: toHours(t.isha),
+});
+
 /** The server's clock, kept moving between reads (the lock is on the server's time). */
 function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
   const offset = data ? Date.parse(data.now) - fetchedAt : 0;
@@ -103,7 +109,13 @@ export function Component() {
     : null;
   const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
   const pt = prayerTimes.data;
-  const prayers = pt ? { fajr: toHours(pt.fajr), dhuhr: toHours(pt.dhuhr), asr: toHours(pt.asr), maghrib: toHours(pt.maghrib), isha: toHours(pt.isha) } : null;
+  const prayers = pt ? hoursOf(pt) : null;
+  // D-16: a day with no actions previews tomorrow (its actions with times, a welcome on the first day).
+  const emptyDay = Boolean(query.data && query.data.tasks.length === 0 && !query.data.day_off);
+  const tomorrow = useMyTomorrow(space.id, userId, emptyDay);
+  const tmr = emptyDay ? tomorrow.data : undefined;
+  const tmrTimes = usePrayerTimes(place, tmr?.day ?? null).data;
+  const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
@@ -192,6 +204,15 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const { belt } = beltFor(data.stats.xp);
+  const preview =
+    total === 0 && tmr && tmr.tasks.length > 0
+      ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
+      : null;
+  const previewSalah = Boolean(preview?.some((t) => t.builtin));
+  const showPlan = () => {
+    setOpen(true);
+    listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   function tick(taskId: string, isDone: boolean) {
     if (!userId || !data || locked || blocked) return;
@@ -219,7 +240,11 @@ export function Component() {
           ? 'A free day for everyone. Nothing counts today.'
           : "You're paused. Nothing counts until your pause ends.";
   } else if (total === 0) {
-    subline = data.has_goals ? 'Your actions start tomorrow.' : 'No actions today yet.';
+    subline = preview
+      ? `action${preview.length === 1 ? '' : 's'} tomorrow`
+      : data.has_goals
+        ? 'Your actions start tomorrow.'
+        : 'No actions today yet.';
   } else if (sc.perfect) {
     subline = 'Perfect day, alhamdulillah. +20 XP · +3 coins';
   } else if (sc.met) {
@@ -239,19 +264,22 @@ export function Component() {
   const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   const blocked = Boolean(miss?.blocked);
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
+  if (preview && tmr?.first_day && !locked) {
+    const first = profile.data?.first_name;
+    cards.push({
+      id: 'first-day',
+      text: `Welcome${first ? `, ${first}` : ''}. Your first day starts tomorrow${preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.`,
+      action: { label: "See tomorrow's plan", onClick: showPlan },
+    });
+  }
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
       text: sc.met
         ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done} more for a perfect day.`
         : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
-      action: {
-        label: 'Show actions',
-        onClick: () => {
-          setOpen(true);
-          listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        },
-      },
+      action: { label: 'Show actions', onClick: showPlan },
     });
   }
   // Evening close (C4): from 8pm, until the day is closed or locked.
@@ -319,16 +347,37 @@ export function Component() {
       />
       <div className={s.body}>
         <section className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
-          <DayArc
-            startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
-            prayers={pt ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
-            endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
-            nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
-            tasks={tasks.map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
-            pct={sc.pct}
-            subline={subline}
-            lockLabel={lockLabel}
-          />
+          {preview ? (
+            // D-16: tomorrow on the arc: its actions as open dots and the five prayers, timed once a city is set.
+            <DayArc
+              startHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
+              prayers={
+                tmrTimes
+                  ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
+                  : previewSalah
+                    ? PRAYERS.map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
+                    : []
+              }
+              endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
+              nowHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
+              tasks={preview.map((t) => ({ hour: taskHour(t, tmrPrayers), done: false }))}
+              pct={preview.length}
+              unit=""
+              subline={subline}
+              lockLabel={lockLabel}
+            />
+          ) : (
+            <DayArc
+              startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
+              prayers={pt ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
+              endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
+              nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
+              tasks={tasks.map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
+              pct={sc.pct}
+              subline={subline}
+              lockLabel={lockLabel}
+            />
+          )}
           <div className={s.stats}>
             <div>
               <div className={s.statValue}>{data.stats.streak}</div>
@@ -415,6 +464,44 @@ export function Component() {
         </nav>
 
         <div className={s.list} ref={listRef}>
+          {preview && tmr ? (
+            // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
+            <>
+              <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+                <span style={{ flex: 1 }}>
+                  <span className={s.listTitle}>Tomorrow&apos;s plan</span>
+                  <span className={s.listSub}>
+                    {preview.length} action{preview.length === 1 ? '' : 's'} · {dayTitle(tmr.day)}
+                  </span>
+                </span>
+                <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+              </button>
+              {open && (
+                <ul className={s.plan} aria-label="Tomorrow's actions">
+                  {preview.map((t) => (
+                    <li key={t.id} className={s.task}>
+                      <span className={s.taskWhen}>{taskWhen(t, tmrPrayers)}</span>
+                      <span className={s.taskTitle}>
+                        {t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                        {t.must && <span className={s.must}>MUST</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {open && previewSalah && !place && (
+                <Link to="/you/settings" className={s.cityPrompt}>
+                  <span>Add your city to see prayer times on your day</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </Link>
+              )}
+            </>
+          ) : (
+          <>
           <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <span style={{ flex: 1 }}>
               <span className={s.listTitle}>Today&apos;s actions</span>
@@ -430,7 +517,7 @@ export function Component() {
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
-                {data.has_goals ? 'Your actions start tomorrow. Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
+                {data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
               </p>
             ) : (
               tasks.map((t) => (
@@ -501,7 +588,12 @@ export function Component() {
               )}
             </div>
           )}
+          </>
+          )}
 
+          {!family && tmr?.first_day && (
+            <p className={s.familySoon}>Your family is coming within 24 hours. You&apos;ll see them here.</p>
+          )}
           {family && (
             <Link to="/community/family" className={s.family} aria-label={`${familyTitle(family.name)}, ${onTrack} of ${family.members.length} on track`}>
               <div className={s.familyHead}>
