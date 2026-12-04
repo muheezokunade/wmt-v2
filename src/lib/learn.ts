@@ -31,6 +31,21 @@ export function courseSchedule(course: Course) {
 export const courseWeekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const atUtc = (date: string) => Date.parse(date + 'T00:00:00Z');
 export const courseWeek = (start: string, day: string) => Math.max(1, Math.floor((atUtc(day) - atUtc(start)) / 604_800_000) + 1);
+/**
+ * Suggested dates for a new course's lessons: the study days from the start onward, one lesson each.
+ * Weekdays are ISO (1 = Mon … 7 = Sun). With no study days chosen yet, every lesson sits on the start.
+ */
+export function lessonDates(start: string, weekdays: number[], count: number): string[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(atUtc(start))) return Array(count).fill(start);
+  const days = new Set(weekdays.filter((d) => d >= 1 && d <= 7));
+  if (days.size === 0) return Array(count).fill(start);
+  const out: string[] = [];
+  for (let t = atUtc(start); out.length < count; t += 86_400_000) {
+    const iso = ((new Date(t).getUTCDay() + 6) % 7) + 1;
+    if (days.has(iso)) out.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return out;
+}
 export const courseDate = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(atUtc(date));
 
 export function useLearn() {

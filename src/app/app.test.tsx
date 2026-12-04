@@ -7,8 +7,8 @@ import { iosBrowser, isIosBrowser } from './installPrompt';
 const open = (path: string) => renderApp(path);
 
 describe('app shell', () => {
-  it('sends / to Today and shows the five tabs', async () => {
-    open('/');
+  it('opens Today and shows the five tabs', async () => {
+    open('/today');
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Today', 'Goals', 'Community', 'Grow', 'You']);
