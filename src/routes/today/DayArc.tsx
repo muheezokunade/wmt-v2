@@ -13,6 +13,8 @@ type Props = {
   nowHour: number;
   tasks: Array<{ hour: number; done: boolean }>;
   pct: number;
+  /** D-16: an empty day shows tomorrow's count instead of a percentage. */
+  unit?: string;
   subline: string;
   lockLabel: string;
 };
@@ -20,7 +22,7 @@ type Props = {
 const W = 358;
 const H = 200;
 
-export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, subline, lockLabel }: Props) {
+export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, unit = '%', subline, lockLabel }: Props) {
   const span = Math.max(1, endHour - startHour);
   const pos = (h: number) => {
     const u = Math.max(0, Math.min(1, (h - startHour) / span));
@@ -80,9 +82,11 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
               <text x={x} y={y} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--ink-muted)">
                 {p.label}
               </text>
-              <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">
-                {p.time}
-              </text>
+              {p.time && (
+                <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">
+                  {p.time}
+                </text>
+              )}
             </g>
           );
         })}
@@ -98,7 +102,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
       <div className={s.arcCenter}>
         <div className={s.pct}>
           {pct}
-          <span className={s.pctUnit}>%</span>
+          {unit && <span className={s.pctUnit}>{unit}</span>}
         </div>
         <div className={s.arcSub}>{subline}</div>
       </div>
