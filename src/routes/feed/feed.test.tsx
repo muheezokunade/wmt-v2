@@ -2,7 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ModerationView } from './Pages';
+import { communitySession } from '../../lib/community';
+import { ModerationView, NewPostView } from './Pages';
 
 afterEach(cleanup);
 it('lets a moderator hide a reported post',async()=>{
@@ -13,4 +14,21 @@ it('lets a moderator hide a reported post',async()=>{
   expect(screen.getByText('Personal information')).toBeTruthy();
   await userEvent.click(screen.getByRole('button',{name:'Hide post'}));
   expect(write).toHaveBeenCalledWith('moderate_community_post',{p_post:'test',p_hide:true});
+});
+
+it.each([[true, 'announcement'], [false, 'rant']])(
+  'opens the announcements composer for authorised members (%s)',
+  (canModerate, kind) => {
+    render(
+      <MemoryRouter initialEntries={['/community/new?kind=announcement']}>
+        <NewPostView space="test" canModerate={canModerate} save={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Post type' })).toHaveProperty('value', kind);
+  },
+);
+
+it('keeps the same prompt seed when Community reopens in the same tab', () => {
+  const first = communitySession();
+  expect(communitySession()).toBe(first);
 });

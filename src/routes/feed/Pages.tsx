@@ -48,7 +48,7 @@ export function NewPostView({
   const [kind, setKind] = useState<CommunityKind>(
     () =>
       types.find(
-        (x) => x.value === search.get('kind') && x.value !== 'announcement',
+        (x) => x.value === search.get('kind') && (canModerate || x.value !== 'announcement'),
       )?.value ?? 'rant',
   );
   const [id] = useState(() => crypto.randomUUID());

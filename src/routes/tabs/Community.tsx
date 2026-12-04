@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ButtonLink, StoryCircle, TabHeader, Tabs } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { useCommunityWrite, useFeed } from '../../lib/community';
+import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
 import { initials, useMyFamily } from '../../lib/families';
 import { FeedView } from '../feed/Feed';
@@ -26,7 +26,7 @@ export function Component() {
   const family = useMyFamily(space, user);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
-  const [session] = useState(() => crypto.randomUUID());
+  const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
   const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'rant';
   const active = tab !== 'family' && tab !== 'seasons';

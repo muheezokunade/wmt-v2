@@ -47,6 +47,20 @@ export type CommunityWrite = (
   args: Record<string, unknown>,
 ) => Promise<void>;
 
+/** Keep the server-selected prompt through route changes in the same browser tab. */
+export function communitySession() {
+  const newSession = crypto.randomUUID();
+  const key = 'wmt.community-session';
+  try {
+    const current = window.sessionStorage.getItem(key);
+    if (current) return current;
+    window.sessionStorage.setItem(key, newSession);
+  } catch {
+    // A tab with storage disabled still gets a prompt.
+  }
+  return newSession;
+}
+
 export async function communityRpc<T>(
   name: string,
   args: Record<string, unknown>,
