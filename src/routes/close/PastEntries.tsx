@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { VoiceNote } from '../../components/ui';
+import { fileLink } from '../../lib/files';
+import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
+import s from './Close.module.css';
+
+/**
+ * D-18 (Dec-40; 07 C4): the member's past entries, read where they're written (Close your day,
+ * and the Muhasabah quick action on Today). By date: mood, gratitude, the reflection (text, or play
+ * the voice note), the prompt used and who it was shared with. The gratitude streak and a month
+ * filter on top. Only the member's own entries.
+ */
+const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
+const shiftMonth = (month: string, by: number) => {
+  const d = new Date(`${month}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + by);
+  return d.toISOString().slice(0, 10);
+};
+const monthLabel = (month: string) =>
+  new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}T12:00:00Z`));
+const dayLabel = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+
+export function PastEntries({ spaceId, userId, today }: { spaceId: string; userId: string | null; today: string }) {
+  const thisMonth = monthStart(today);
+  const [month, setMonth] = useState(thisMonth);
+  const entries = usePastEntries(spaceId, userId, month);
+  const streak = useGratitudeStreak(spaceId, userId);
+
+  return (
+    <section className={s.past} aria-labelledby="past-h" id="past">
+      <h2 className={s.h2} id="past-h">
+        Your past entries
+      </h2>
+      {streak.data ? (
+        <p className={s.muted}>
+          {streak.data} day{streak.data === 1 ? '' : 's'} of gratitude in a row
+        </p>
+      ) : null}
+      <div className={s.monthBar}>
+        <button type="button" className={s.monthBtn} aria-label="Previous month" onClick={() => setMonth((m) => shiftMonth(m, -1))}>
+          ‹
+        </button>
+        <span className={s.monthName} aria-live="polite">
+          {monthLabel(month)}
+        </span>
+        <button
+          type="button"
+          className={s.monthBtn}
+          aria-label="Next month"
+          disabled={month >= thisMonth}
+          onClick={() => setMonth((m) => shiftMonth(m, 1))}
+        >
+          ›
+        </button>
+      </div>
+      {entries.isError ? (
+        <p className={s.error} role="alert">
+          We couldn&apos;t load your entries. Check your connection.
+        </p>
+      ) : entries.isLoading ? (
+        <p className={s.muted}>Loading…</p>
+      ) : entries.data?.length ? (
+        <ul className={s.entries}>
+          {entries.data.map((e) => (
+            <Entry key={e.id} entry={e} />
+          ))}
+        </ul>
+      ) : (
+        <p className={s.muted}>No entries in {monthLabel(month)}.</p>
+      )}
+    </section>
+  );
+}
+
+function Entry({ entry: e }: { entry: PastEntry }) {
+  const [playError, setPlayError] = useState(false);
+  const mood = MOODS.find((m) => m.value === e.mood)?.label;
+  const shared = sharedLine(e.share_with ?? []);
+
+  async function play() {
+    if (!e.voice_file_id) return;
+    setPlayError(false);
+    try {
+      await new Audio(await fileLink(e.voice_file_id)).play();
+    } catch {
+      setPlayError(true);
+    }
+  }
+
+  return (
+    <li className={s.entry}>
+      <div className={s.entryHead}>
+        <span className={s.entryDay}>{dayLabel(e.day)}</span>
+        {mood && <span className={s.entryMood}>{mood}</span>}
+      </div>
+      {e.gratitude && (
+        <p className={s.entryLine}>
+          <span className={s.entryLabel}>Grateful for</span> {e.gratitude}
+        </p>
+      )}
+      {e.prompt && <p className={s.prompt}>{e.prompt}</p>}
+      {e.reflection && <p className={s.entryText}>{e.reflection}</p>}
+      {e.voice_file_id && (
+        <div className={s.entryVoice}>
+          <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
+          {playError && (
+            <p className={s.error} role="alert">
+              This voice note won&apos;t play right now. Check your connection.
+            </p>
+          )}
+        </div>
+      )}
+      <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>
+    </li>
+  );
+}
