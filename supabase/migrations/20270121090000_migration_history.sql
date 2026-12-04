@@ -20,6 +20,9 @@ create table migration.old_belt_history (id uuid primary key, user_id uuid not n
                                          evaluation_date date, created_at timestamptz);
 create table migration.old_leave_bookings (id uuid primary key, user_id uuid not null, leave_date date not null,
                                            status text not null default 'booked', booked_at timestamptz, cancelled_at timestamptz);
+-- The old app kept free days as a date list inside its check-in rules, not a table; export-old.sql
+-- reads that list from the function definition (the reviewer checked: no free-days table exists).
+-- Downtime days handled as "free-pass" check-ins are ordinary completed check-ins and move as such.
 create table migration.old_free_days (day date primary key, reason text);
 create table migration.old_penalties (id uuid primary key, user_id uuid not null, date date not null, kind text not null,
                                       settled_at timestamptz);
