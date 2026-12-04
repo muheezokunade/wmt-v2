@@ -228,3 +228,53 @@ describe('Built-in salah (D-14, Dec-38)', () => {
   });
 });
 
+
+describe('An empty day previews tomorrow (D-16)', () => {
+  const ANCHOR = { fajr: 'after_fajr', dhuhr: 'after_zuhr', asr: 'after_asr', maghrib: 'after_maghrib', isha: 'after_isha' } as const;
+  const salah = (key: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', title: string) => ({
+    id: `s-${key}`, title, anchor: ANCHOR[key], at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: false, builtin: key,
+  });
+  const tomorrow = (first_day: boolean) => ({
+    day: '2027-03-11',
+    first_day,
+    tasks: [
+      { id: 'w', title: 'Walk 20 minutes', anchor: 'at_time' as const, at_time: '06:30', must: false, goal_id: 'g2', pillar: 'health' as const, done: false },
+      salah('fajr', 'Fajr'), salah('dhuhr', 'Dhuhr'), salah('asr', 'Asr'), salah('maghrib', 'Maghrib'), salah('isha', 'Isha'),
+    ],
+  });
+  function openEmpty(first_day: boolean, family: MyDay['family'] = null) {
+    const view = open(day({ tasks: [], family, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 } }));
+    view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], tomorrow(first_day));
+    view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Muheez', gender: 'brother', time_zone: 'Africa/Lagos' });
+    return view;
+  }
+
+  it('welcomes a new member and lists tomorrow’s plan in time order, saying "starts tomorrow" once', async () => {
+    openEmpty(true);
+    expect(await screen.findByText('Welcome, Muheez. Your first day starts tomorrow at Fajr.')).toBeTruthy();
+    expect(screen.getByText('actions tomorrow')).toBeTruthy();
+    expect(screen.getByText('6')).toBeTruthy();
+    expect(screen.getByText("Tomorrow's plan")).toBeTruthy();
+    const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
+    expect([...rows].map((r) => r.textContent)).toEqual([
+      'SalahFajr', '6:30Walk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
+    ]);
+    expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
+    expect(screen.queryByText('0%')).toBeNull();
+    expect(screen.getByRole('link', { name: /Add your city to see prayer times on your day/ }).getAttribute('href')).toBe('/you/settings');
+    expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+  });
+
+  it('after the first day: the plan, no welcome, no family promise', async () => {
+    openEmpty(false);
+    expect(await screen.findByText('actions tomorrow')).toBeTruthy();
+    expect(screen.queryByText(/Welcome, Muheez/)).toBeNull();
+    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+  });
+
+  it('shows the family once there is one', async () => {
+    openEmpty(true, { id: 'f1', name: 'Ihsan', members: [{ user_id: TEST_USER.id, first_name: 'Muheez', me: true, buddy: false, pct: null }] });
+    expect(await screen.findByText('Ihsan family')).toBeTruthy();
+    expect(screen.queryByText(/Your family is coming/)).toBeNull();
+  });
+});

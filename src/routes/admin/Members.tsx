@@ -15,6 +15,7 @@ import {
 } from "../../lib/adminMembers";
 import {
   familyMessage,
+  familyTitle,
   initials,
   setBuddyPair,
   useFamiliesAdmin,
@@ -293,7 +294,7 @@ function MemberDetail({
               : m.gender === "brother"
                 ? "Brother"
                 : "Not set"}{" "}
-            · {m.family_name ? `${m.family_name} family` : "No family"} ·{" "}
+            · {m.family_name ? familyTitle(m.family_name) : "No family"} ·{" "}
             {m.time_zone}
             {m.email ? ` · ${m.email}` : ""}
           </span>
