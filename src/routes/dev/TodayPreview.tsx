@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
@@ -12,7 +13,8 @@ import { profileKey } from '../../lib/you';
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
  * /dev/today/item/dev-reflection, dev-buddy and dev-donation. Ticks stay in this browser's queue
- * (nothing talks to Supabase).
+ * (nothing talks to Supabase). D-18: /dev/today/close is Close your day with sample past
+ * entries (voice notes don't play here).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -96,6 +98,24 @@ export function TodayPreview() {
       note('n7', 'system', 'Welcome to WMT. Your first 10 days start now.', 80, true),
     ]);
     qc.setQueryData(['inbox-unread', USER.id], 3);
+    // D-18: Close your day's past entries, buddy share and gratitude streak.
+    const today = new Date().toISOString().slice(0, 10);
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const past: PastEntry[] = [
+      { id: 'j1', day: daysAgo(1), mood: 4, gratitude: 'Praying Fajr with my father.', reflection: null, voice_file_id: 'dev-voice',
+        prompt: 'Where did I feel closest to Allah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
+      { id: 'j2', day: daysAgo(2), mood: 2, gratitude: 'A quiet evening.', reflection: 'I delayed Asr again. Tomorrow: wudu at the adhan.',
+        voice_file_id: null, prompt: 'What did I delay today, and why?', share_with: ['family', 'mentor'], voice: null },
+      { id: 'j3', day: daysAgo(3), mood: 5, gratitude: 'Rain.', reflection: 'Good, focused day.', voice_file_id: null, prompt: null,
+        share_with: [], voice: null },
+    ];
+    qc.setQueryData(pastEntriesKey(SPACE.id, USER.id, `${today.slice(0, 7)}-01`), past.filter((e) => e.day.slice(0, 7) === today.slice(0, 7)));
+    qc.setQueryData(['gratitude-streak', SPACE.id, USER.id], 3);
+    qc.setQueryData(['has-mentor', SPACE.id, USER.id], true);
+    qc.setQueryData(['tomorrow-actions', SPACE.id], [
+      { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: false },
+      { title: '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
+    ]);
     const items = missItems();
     for (const item of items) qc.setQueryData(['miss-item', item.id], item);
     const params = new URLSearchParams(window.location.search);
