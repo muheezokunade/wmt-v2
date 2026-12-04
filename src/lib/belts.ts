@@ -1,3 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
 /** Belts by total XP (07 C10, DEC-13). */
 export const BELTS = [
   { name: 'White', xp: 0, color: 'var(--belt-white)' },
@@ -15,3 +18,38 @@ export function beltFor(xp: number): { belt: Belt; index: number; next: Belt | u
   const index = BELTS.reduce((i, b, n) => (xp >= b.xp ? n : i), 0);
   return { belt: BELTS[index] ?? BELTS[0], index, next: BELTS[index + 1] };
 }
+
+// G-04: the member's reached belt (never lower) and a promotion not yet celebrated. ---------------
+
+
+export type BeltKey = 'white' | 'yellow' | 'green' | 'blue' | 'brown' | 'black';
+export type MyBelt = { belt: BeltKey; unseen: { belt: BeltKey; reached_at: string } | null };
+
+export const myBeltKey = (spaceId: string, userId: string) => ['my-belt', spaceId, userId] as const;
+
+export function useMyBelt(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: myBeltKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().rpc('my_belt', { p_space: spaceId });
+      if (error) throw error;
+      return data as MyBelt;
+    },
+  });
+}
+
+export async function markBeltSeen(spaceId: string, belt: BeltKey): Promise<void> {
+  const { error } = await supabase().rpc('mark_belt_seen', { p_space: spaceId, p_belt: belt });
+  if (error) throw error;
+}
+
+/** The belt to show: the higher of the one reached (no demotion) and the one XP says. */
+export function shownBelt(xp: number, reached: BeltKey | undefined): Belt {
+  const byXp = beltFor(xp).index;
+  const byReached = reached ? BELTS.findIndex((b) => b.name.toLowerCase() === reached) : -1;
+  return BELTS[Math.max(byXp, byReached)] ?? BELTS[0];
+}
+
+export const beltByKey = (key: BeltKey): Belt => BELTS.find((b) => b.name.toLowerCase() === key) ?? BELTS[0];

@@ -103,6 +103,27 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   throw new CheckoutError('server');
 }
 
+/**
+ * PAY-08: verify on return. After Popup says paid, the Worker checks with Paystack and applies the
+ * payment at once (the webhook would get there too, a little later). Never throws: the wait that
+ * follows covers every case.
+ */
+export async function verifyPayment(reference: string, fetcher: typeof fetch = fetch): Promise<string> {
+  if (!paymentsUrl) return 'unavailable';
+  try {
+    const token = await accessToken();
+    if (!token) return 'not_signed_in';
+    const response = await fetcher(`${paymentsUrl}/v1/payments/verify?reference=${encodeURIComponent(reference)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = (await response.json().catch(() => ({}))) as { status?: string; error?: string };
+    return body.status ?? body.error ?? 'error';
+  } catch {
+    return 'network';
+  }
+}
+
 type PaystackPopup = {
   resumeTransaction: (
     accessCode: string,
