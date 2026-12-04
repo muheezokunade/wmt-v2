@@ -84,6 +84,26 @@ describe('Family space (D-07)', () => {
     expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
   });
 
+  it('plays voice notes in the thread and offers to record one (D-13 follow-up)', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: [{ user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 100, quiet_days: null }],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), [
+      { id: 'v1', author_id: others[0]!.userId, kind: 'text', body: '', created_at: '2027-03-11T08:00:00Z',
+        voice_file_id: 'file-1', voice: { duration_seconds: 42 } },
+    ]);
+    expect(await screen.findByRole('button', { name: new RegExp(`Play voice note from ${others[0]!.firstName}, 0:42`) })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Record a voice note' }));
+    expect(screen.getByRole('button', { name: 'Cancel voice note' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel voice note' }));
+    expect(screen.getByRole('button', { name: 'Record a voice note' })).toBeTruthy();
+  });
+
   it('tells a member without a family that one is coming', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
