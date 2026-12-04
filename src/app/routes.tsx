@@ -89,6 +89,8 @@ export const routes: RouteObject[] = [
       { path: 'admin', lazy: () => import('../routes/admin/Families') },
     ],
   },
+  // G-11: the share cards as images.
+  { path: '/dev/share', lazy: () => import('../routes/dev/SharePreview') },
   {
     path: '/dev/today',
     lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
