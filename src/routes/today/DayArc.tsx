@@ -69,14 +69,15 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
           );
         })}
         {prayers.map((p, i) => {
-          // Fajr sits under the start of the arc like the lock at its end; the rest outside it.
+          // Fajr sits under the start of the arc like the lock at its end, low enough to clear the sun
+          // and an action marker there (D-16 review); the rest outside the arc.
           const q = pos(p.hour);
           const first = i === 0;
           const dx = q.x - 179;
           const dy = q.y - 172;
           const len = Math.sqrt(dx * dx + dy * dy) || 1;
           const x = first ? q.x : q.x + (dx / len) * 30;
-          const y = first ? q.y + 22 : q.y + (dy / len) * 30 - 6;
+          const y = first ? q.y + 32 : q.y + (dy / len) * 30 - 6;
           return (
             <g key={p.label}>
               <text x={x} y={y} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--ink-muted)">
