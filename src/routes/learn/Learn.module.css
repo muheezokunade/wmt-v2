@@ -1,0 +1,141 @@
+.body {
+  padding: 0 var(--page-x) 24px;
+  display: grid;
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+
+.courseHero {
+  margin-inline: calc(-1 * var(--page-x));
+}
+
+.card {
+  background: var(--tint-learn);
+  border-radius: var(--radius-button);
+  margin-inline: calc(-1 * var(--page-x));
+  padding: var(--hero-pad);
+  color: var(--ink);
+}
+
+.card h2, .body h2 {
+  margin: 0;
+  font-size: var(--fs-heading, 19px);
+}
+
+.label {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.card .label {
+  color: var(--label-learn);
+}
+
+.track {
+  height: var(--progress-h);
+  background: var(--accent-track);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  background: var(--label-learn);
+}
+
+.muted, .card p {
+  color: var(--ink-muted);
+  font-size: var(--fs-body);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.form, .field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.field input, .field select {
+  background: var(--paper, white);
+  color: var(--ink);
+  border: 1px solid var(--line, #82948d);
+  border-radius: 8px;
+  padding: 10px;
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  font: inherit;
+}
+
+.form fieldset {
+  border: 1px solid var(--line, #82948d);
+  border-radius: 8px;
+  min-width: 0;
+  padding: 12px;
+  margin: 0;
+}
+
+.form legend, .body summary {
+  font-weight: 700;
+}
+
+.lesson {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #d6e5df);
+}
+
+.lesson input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--teal);
+}
+
+.lesson:target {
+  scroll-margin-top: 20px;
+}
+
+.plan {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.plan li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #d6e5df);
+}
+
+.detail {
+  border-bottom: 1px solid var(--line, #d6e5df);
+  padding: 12px 0;
+}
+
+.detail[open] > summary {
+  margin-bottom: 12px;
+}
+
+@media (min-width: 820px) {
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 24px;
+  }
+}

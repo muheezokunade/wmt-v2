@@ -34,6 +34,11 @@ insert into public.miss_items (space_id,owner_id,member_id,day,kind,due_at,min_s
 values ('00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000011','00000000-0000-0000-0000-000000000011',
  '2026-12-01','reflection_note','2026-12-03T08:00:00Z',300,'confirmed','2026-12-03T07:00:00Z','2026-12-03T08:00:00Z');
 
+-- A personal gift entered in the tracker is still outside this report.
+insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,note,entry_on)
+values ('00000000-0000-0000-0000-000000000075','00000000-0000-0000-0000-000000000021',
+ '00000000-0000-0000-0000-000000000011','spent',500000,'Charity','Personal giving','2026-12-03');
+
 select set_config('wmt.test_now','2026-12-03T12:00:00Z',true);
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
 set local role authenticated;

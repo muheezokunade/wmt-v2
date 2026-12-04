@@ -1,0 +1,120 @@
+.body {
+  padding: 0 var(--page-x) 28px;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.block, .form, .field {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hero {
+  margin-inline: calc(-1 * var(--page-x));
+}
+
+.line {
+  display: grid;
+  gap: 10px;
+}
+
+.details {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+
+.details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.details[open] > summary {
+  margin-bottom: 12px;
+}
+
+:where(.body) h2, :where(.body) h3, :where(.body) p {
+  margin: 0;
+}
+
+.body h2 { font-size: 19px; }
+.body h3 { font-size: 16px; }
+
+.muted { color: var(--ink-muted); font-size: var(--fs-meta); }
+
+.form fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.field input, .field select, .field textarea {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  padding: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink);
+  background: var(--paper, white);
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.circles {
+  display: flex;
+  align-items: start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 60px;
+  text-align: center;
+}
+
+.memberFace {
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--tint-neutral);
+  font-weight: 750;
+}
+
+.tookPart { border-color: var(--accent); }
+
+@media (min-width: 390px) {
+  .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.mushaf {
+  display: grid;
+  place-items: center;
+  min-height: var(--button-h);
+  padding: 0 12px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-button);
+  color: var(--ink);
+  background: var(--surface);
+  text-decoration: none;
+  text-align: center;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-row);
+}
