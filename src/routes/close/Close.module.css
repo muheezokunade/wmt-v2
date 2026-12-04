@@ -26,3 +26,21 @@
 .doneLine { margin: 10px 0 24px; font-size: 15px; color: var(--ink-muted); }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); color: var(--danger); }
 .actions { margin-top: 24px; }
+
+/* D-18: who to share with, and the history. */
+.shareGroup { margin-top: 20px; }
+.past { margin-top: 36px; padding-top: 4px; border-top: 1px solid var(--line); text-align: left; }
+.monthBar { margin: 8px 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.monthName { font-size: 15px; font-weight: 600; }
+.monthBtn { width: var(--tap); height: var(--tap); border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; font-size: 20px; cursor: pointer; }
+.monthBtn:disabled { color: var(--ink-faint); cursor: default; }
+.entries { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.entry { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.entryHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.entryDay { font-size: 15px; font-weight: 700; }
+.entryMood { font-size: 13px; color: var(--ink-muted); }
+.entryLine, .entryText { margin: 8px 0 0; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.entryLabel { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); font-weight: 700; }
+.entry .prompt { margin: 8px 0 0; font-size: 14px; }
+.entryVoice { margin-top: 10px; }
+.entryShare { margin: 10px 0 0; font-size: 13px; color: var(--ink-muted); }

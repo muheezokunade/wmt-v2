@@ -19,7 +19,14 @@ const DAY: MyDay = {
     { id: 't2', title: 'Walk', anchor: 'evening', at_time: null, must: false, goal_id: 'g', pillar: 'health', done: false },
   ],
   result: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 },
-  family: { id: 'f', name: 'Ihsan', members: [] }, has_goals: true, plan_month: null,
+  family: {
+    id: 'f', name: 'Ihsan',
+    members: [
+      { user_id: TEST_USER.id, first_name: 'Amina', me: true, buddy: false, pct: 50 },
+      { user_id: 'u2', first_name: 'Halimah', me: false, buddy: true, pct: 100 },
+    ],
+  },
+  has_goals: true, plan_month: null,
 };
 
 function open() {
@@ -29,8 +36,18 @@ function open() {
     { title: 'Fajr', anchor: 'at_time', at_time: '05:24:00', must: true },
     { title: 'Walk 6,000 steps', anchor: 'any_time', at_time: null, must: false },
   ]);
+  view.queryClient.setQueryData(['has-mentor', TEST_SPACE.id, TEST_USER.id], false);
+  view.queryClient.setQueryData(['gratitude-streak', TEST_SPACE.id, TEST_USER.id], 4);
+  view.queryClient.setQueryData(journal.pastEntriesKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), PAST);
   return view;
 }
+
+const PAST: journal.PastEntry[] = [
+  { id: 'e2', day: '2027-03-09', mood: 4, gratitude: 'Rain', reflection: null, voice_file_id: 'v1', prompt: 'Where did my time go today?',
+    share_with: ['buddy'], voice: { duration_seconds: 42 } },
+  { id: 'e1', day: '2027-03-08', mood: 2, gratitude: 'Sleep', reflection: 'A hard day, but I prayed.', voice_file_id: null, prompt: null,
+    share_with: [], voice: null },
+];
 
 describe('Close your day (D-04)', () => {
   it('closes the day with mood, gratitude and reflection, and says thank you', async () => {
@@ -43,10 +60,13 @@ describe('Close your day (D-04)', () => {
     await user.type(screen.getByLabelText('Your reflection'), 'A steady day.');
     expect(screen.getByText('Fajr')).toBeTruthy();
     expect(screen.getByText('Walk 6,000 steps')).toBeTruthy();
-    await user.click(screen.getByRole('switch', { name: /Share my reflection with Ihsan family/ }));
+    await user.click(screen.getByRole('switch', { name: /My buddy \(Halimah\)/ }));
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
     expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
     expect(screen.getByText('4 days of gratitude')).toBeTruthy();
+    expect(journal.pendingEntries()[0]?.share_with).toEqual(['buddy']);
+    // D-18: the past entries are on the thanks screen too.
+    expect(screen.getByRole('heading', { name: 'Your past entries' })).toBeTruthy();
   });
 
   it('closes offline: saved on the phone, synced later', async () => {
@@ -57,7 +77,7 @@ describe('Close your day (D-04)', () => {
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
     expect(await screen.findByText("Saved on this phone. It'll sync when you're back online.")).toBeTruthy();
     await waitFor(() => expect(journal.pendingEntries()).toHaveLength(1));
-    expect(journal.pendingEntries()[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with_family: false });
+    expect(journal.pendingEntries()[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
   });
 
   it('keeps what was typed across a refresh', async () => {
@@ -67,5 +87,27 @@ describe('Close your day (D-04)', () => {
     first.unmount();
     open();
     await waitFor(() => expect((screen.getByLabelText('One thing you are grateful for') as HTMLInputElement).value).toBe('Half a thought'));
+  });
+
+  it('shares with any of family, buddy and mentor that the member has; private by default (D-18)', async () => {
+    open();
+    expect(await screen.findByRole('switch', { name: /My family/ })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: /My buddy \(Halimah\)/ }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByRole('switch', { name: /My mentor/ })).toBeNull();
+  });
+
+  it('lists past entries: date, mood, gratitude, prompt, reflection or voice note, and who it was shared with (D-18)', async () => {
+    open();
+    const list = await screen.findByRole('heading', { name: 'Your past entries' });
+    expect(list).toBeTruthy();
+    expect(screen.getByText('4 days of gratitude in a row')).toBeTruthy();
+    expect(screen.getByText('March 2027')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next month' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('Tue 9 Mar')).toBeTruthy();
+    expect(screen.getByText('Where did my time go today?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Play voice note from you, 0:42/ })).toBeTruthy();
+    expect(screen.getByText('Shared with your buddy')).toBeTruthy();
+    expect(screen.getByText('A hard day, but I prayed.')).toBeTruthy();
+    expect(screen.getByText('Private')).toBeTruthy();
   });
 });
