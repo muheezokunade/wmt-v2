@@ -55,6 +55,9 @@ export const routes: RouteObject[] = [
       { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
       // PAY-02: plan, Pay with Paystack Popup, payments.
       { path: '/you/membership', lazy: () => import('../routes/you/Membership') },
+      // G-06: certificates, each printable with its public code.
+      { path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
+      { path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
       { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
       { path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
@@ -70,6 +73,8 @@ export const routes: RouteObject[] = [
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
   { path: '/terms', lazy: () => import('../routes/public/Terms') },
+  // G-06: anyone can check a certificate's code.
+  { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
