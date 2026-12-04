@@ -126,7 +126,7 @@ describe('Add or edit a goal (D-01)', () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
     const buttons = await screen.findAllByRole('button', { name: "What's this?" });
-    expect(buttons).toHaveLength(6); // Pillar, Goal, Why, Target, Daily actions, Non-negotiable (the new action is open)
+    expect(buttons).toHaveLength(7); // Pillar, Goal, Why, Target, Daily actions, Each tick adds, Non-negotiable (the new action is open)
     const help = screen.getByText(/your days are judged on your daily actions/);
     expect(help.hidden).toBe(true);
     await user.click(buttons[3]!);
@@ -134,7 +134,7 @@ describe('Add or edit a goal (D-01)', () => {
     expect(help.hidden).toBe(false);
     // MUST is explained on the Non-negotiable switch itself, not as a second row.
     expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
-    await user.click(buttons[5]!);
+    await user.click(buttons[6]!);
     expect(screen.getByText(/Non-negotiable \(shown as MUST on Today\)/).hidden).toBe(false);
     expect(screen.getByRole('switch', { name: /^Non-negotiable/ })).toBeTruthy();
   });
@@ -215,6 +215,34 @@ describe('goal progress (D-15 follow-up)', () => {
     expect(screen.getByRole('img', { name: 'Walk every day: 40%' })).toBeTruthy();
     expect(screen.getByText('30 of 150 prayers on time')).toBeTruthy();
     expect(screen.getByText('30')).toBeTruthy(); // (20 + 40) / 2
-    expect(screen.getByText(/Each action you tick counts as 1 toward its goal's target/)).toBeTruthy();
+    expect(screen.getByText(/Each tick adds its action's amount toward the goal's target/)).toBeTruthy();
+  });
+});
+
+describe('action amounts (Dec-41)', () => {
+  it('sends each action\'s amount (1 when not set, kept between 1 and 1,000)', async () => {
+    vi.mocked(goals.saveGoal).mockClear();
+    const real = await vi.importActual<typeof import('../../lib/goals')>('../../lib/goals');
+    const rpc = vi.fn().mockResolvedValue({ data: 'g1', error: null, status: 200 });
+    const supa = await import('../../lib/supabase');
+    const spy = vi.spyOn(supa, 'supabase').mockReturnValue({ rpc } as never);
+    await real.saveGoal('space', {
+      month: JAN, pillar: 'learning', title: 'Read the Seerah', why: '', target_value: 60, target_unit: 'pages',
+      actions: [
+        { title: 'Read 2 pages', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 2 },
+        { title: 'Walk', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false },
+        { title: 'Huge', schedule: 'daily', days: null, anchor: 'any_time', at_time: null, must: false, amount: 5000 },
+      ],
+    } as never);
+    const sent = rpc.mock.calls[0]?.[1] as { p: { actions: Array<{ amount: number }> } };
+    expect(sent.p.actions.map((a) => a.amount)).toEqual([2, 1, 1000]);
+    spy.mockRestore();
+  });
+
+  it('the goal form has "Each tick adds" with a plain-words "What\'s this?"', async () => {
+    const user = userEvent.setup();
+    withGoals('/goals/new', { [JAN]: [] });
+    await user.click(await screen.findByRole('button', { name: /Add an action|Add another action/ }));
+    expect(screen.getByLabelText('Each tick adds')).toBeTruthy();
   });
 });

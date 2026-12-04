@@ -6,7 +6,7 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/membership', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/membership')>();
-  return { ...real, isPaymentsConfigured: true, startCheckout: vi.fn(), openPopup: vi.fn(), fetchMembership: vi.fn() };
+  return { ...real, isPaymentsConfigured: true, startCheckout: vi.fn(), openPopup: vi.fn(), fetchMembership: vi.fn(), verifyPayment: vi.fn().mockResolvedValue('applied') };
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -38,6 +38,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(membership.openPopup).toHaveBeenCalledWith('ACCESS_test');
     expect(await screen.findByText(/Payment not finished, so nothing has changed/)).toBeTruthy();
     expect(membership.fetchMembership).not.toHaveBeenCalled();
+    expect(membership.verifyPayment).not.toHaveBeenCalled(); // closed early: nothing to verify
     expect(screen.getByText('Your payments and receipts show here.')).toBeTruthy();
   });
 
@@ -49,6 +50,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     open({ subscription: null, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Pay ₦5,000' }));
     expect(await screen.findByText(/^Payment received\. You're a member until/)).toBeTruthy();
+    expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_abc'); // PAY-08: verified on return
     expect(screen.getByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
     expect(screen.getByText(/Visa ending 4081/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull();
