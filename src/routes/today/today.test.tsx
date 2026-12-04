@@ -368,3 +368,12 @@ describe('Belts (G-04)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('Share cards on Today (G-11)', () => {
+  it('offers to share a perfect day and a streak milestone', async () => {
+    const all = day({ stats: { coins: 0, xp: 0, streak: 30, best_streak: 30 } });
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByText('Perfect day, alhamdulillah. Share it?')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+  });
+});

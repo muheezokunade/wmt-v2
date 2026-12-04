@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMoney, writeMoney, type MoneyWrite } from '../../lib/money';
 import { MoneyOverview } from './MoneyOverview';
 import { MoneyBudget, MoneyGoals, MoneyPlan, ZakatCheck } from './MoneyTools';
+import { DonationSection } from '../donations/DonationSection';
 import { Transaction } from './Transaction';
 import s from './Money.module.css';
 
@@ -25,7 +26,7 @@ export function MoneyWorkspace({ overview = false }: { overview?: boolean }) {
   if (query.isPending) return <p className={s.body} role="status">Loading Money…</p>;
   if (query.isError) return <p className={s.body} role="alert">Could not load Money.</p>;
   if (!money) return <p className={s.body}>Money is unavailable in this Space.</p>;
-  if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} />;
+  if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} donations={<DonationSection />} />;
   if (screen === 'budget') return <MoneyBudget key={money.month} money={money} back={back} save={save} />;
   if (screen === 'plan') return <MoneyPlan key={money.month} money={money} back={back} save={save} />;
   if (screen === 'goals') return <MoneyGoals money={money} back={back} save={save} />;
