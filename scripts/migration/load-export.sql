@@ -1,6 +1,6 @@
 -- MG-02: loads the export (CSV files in the current directory) into the SCRATCH database's private
 -- migration schema, replacing the last load. Tables a slice hasn't added yet are skipped.
---   psql "$SCRATCH_DB_URL" -f scripts/migration/load-staging.sql
+--   psql "$SCRATCH_DB_URL" -f scripts/migration/load-export.sql
 \set ON_ERROR_STOP on
 begin;
 truncate migration.old_users, migration.old_user_profiles, migration.old_onboarding_profiles, migration.old_families,
