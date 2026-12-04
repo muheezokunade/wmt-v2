@@ -3,9 +3,10 @@
  * key and the Supabase service key; the browser never sees either.
  *
  *   POST /v1/paystack/webhook   Paystack's webhook: refuse a body over 64 KB, check the signature
- *                               (HMAC-SHA512 of the raw body with the secret key; unsigned requests
- *                               are never stored), store the event once, reply 200 at once, then
- *                               verify the transaction with Paystack and apply it.
+ *                               (Paystack-Signature with the whsec_ signing secret; X-Paystack-
+ *                               Signature with the secret key only while the new header is absent;
+ *                               unsigned requests are never stored), store the event once, reply
+ *                               200 at once, then verify the transaction with Paystack and apply it.
  *   GET  /v1/health
  *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
@@ -14,6 +15,8 @@ export interface Env {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_KEY: string;
   PAYSTACK_SECRET_KEY: string;
+  /** The webhook signing secret (whsec_…), for the Paystack-Signature header. */
+  PAYSTACK_WEBHOOK_SECRET?: string;
 }
 
 export type Deps = {
@@ -23,10 +26,46 @@ export type Deps = {
 
 const enc = new TextEncoder();
 
-export async function hmacSha512Hex(secret: string, body: string): Promise<string> {
+export async function hmacSha512Hex(secret: string, body: string | Uint8Array): Promise<string> {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
-  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(body)));
+  const data = typeof body === 'string' ? enc.encode(body) : body;
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
   return [...mac].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Paystack-Signature may be at most this far from our clock, either way (Paystack's docs). */
+export const SIGNATURE_TOLERANCE_S = 300;
+
+/**
+ * Checks `Paystack-Signature: t=<unix>,v1=<key id>:<hex>[,v1=…]`: HMAC-SHA512 over `t`, `.` and
+ * the raw body, keyed with the whole whsec_ secret; any v1 may match (two while a secret rotates);
+ * a t more than 5 minutes from now is refused so an old webhook can't be replayed.
+ */
+export async function verifyPaystackSignature(raw: Uint8Array, header: string, secret: string, nowS: number): Promise<boolean> {
+  let t: number | null = null;
+  const sigs: string[] = [];
+  for (const part of header.split(',')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    const key = part.slice(0, i).trim();
+    const value = part.slice(i + 1).trim();
+    if (key === 't') {
+      if (t !== null || !/^[0-9]+$/.test(value)) return false;
+      t = Number(value);
+    } else if (key === 'v1') {
+      const j = value.indexOf(':');
+      if (j !== -1) sigs.push(value.slice(j + 1));
+    }
+  }
+  if (t === null || sigs.length === 0 || Math.abs(nowS - t) > SIGNATURE_TOLERANCE_S) return false;
+  const prefix = enc.encode(`${t}.`);
+  const signed = new Uint8Array(prefix.length + raw.length);
+  signed.set(prefix);
+  signed.set(raw, prefix.length);
+  const expected = await hmacSha512Hex(secret, signed);
+  let ok = false;
+  for (const sig of sigs) if (/^[0-9a-f]{128}$/.test(sig) && sameText(expected, sig)) ok = true;
+  return ok;
 }
 
 /** Same length and same characters, without stopping early. */
@@ -86,11 +125,18 @@ export const MAX_BODY = 64 * 1024;
 
 async function webhook(request: Request, env: Env, deps: Deps): Promise<Response> {
   if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { error: 'too_large' });
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).length > MAX_BODY) return json(413, { error: 'too_large' });
-  const signature = request.headers.get('x-paystack-signature') ?? '';
-  const expected = await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, raw);
-  const signed = sameText(expected, signature.toLowerCase());
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > MAX_BODY) return json(413, { error: 'too_large' });
+  const raw = new TextDecoder().decode(bytes);
+  // The signing secret's header decides when both are there; the deprecated one only until it comes.
+  const header = request.headers.get('paystack-signature');
+  let signed: boolean;
+  if (header && env.PAYSTACK_WEBHOOK_SECRET) {
+    signed = await verifyPaystackSignature(bytes, header, env.PAYSTACK_WEBHOOK_SECRET, Math.floor(Date.now() / 1000));
+  } else {
+    const signature = request.headers.get('x-paystack-signature') ?? '';
+    signed = sameText(await hmacSha512Hex(env.PAYSTACK_SECRET_KEY, bytes), signature.toLowerCase());
+  }
   // Unsigned: refused and never stored, so a stranger can't fill the table.
   if (!signed) {
     console.warn('paystack webhook: bad signature');
