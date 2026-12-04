@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
  * QA-01: end-to-end checks against a pull request's preview (PREVIEW_URL, set by the deploy
@@ -20,5 +20,8 @@ export default defineConfig({
     { name: '390', use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, hasTouch: true } },
     { name: '820', use: { browserName: 'chromium', viewport: { width: 820, height: 1180 }, hasTouch: true } },
     { name: '1440', use: { browserName: 'chromium', viewport: { width: 1440, height: 900 } } },
+    // Safari on an iPhone (WebKit, 390 wide), for the screens where iOS behaves differently (D-15:
+    // pasting the sign-in code). Only the specs that ask for it.
+    { name: 'iphone', testMatch: /\.iphone\.spec\.ts$/, use: { ...devices['iPhone 13'] } },
   ],
 });
