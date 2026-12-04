@@ -13,7 +13,9 @@
 .stats { margin: 22px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
 .statValue { font-size: 30px; line-height: 36px; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .statLabel { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
-.beltDot { width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
+/* The belt as a small belt (a pill with a 1px edge and a knot), so White doesn't read as an empty checkbox. */
+.beltDot { position: relative; width: 22px; height: 8px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
+.beltDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 10px; transform: translate(-50%, -50%); border-radius: 1px; background: inherit; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 
 .card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
 .cardText { margin: 0; font-size: 15px; line-height: 22px; text-align: center; text-wrap: balance; }
