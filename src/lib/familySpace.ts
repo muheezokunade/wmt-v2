@@ -4,7 +4,16 @@ import { isSupabaseConfigured, supabase } from './supabase';
 /** D-13: the Family space's read, the check-in thread and nudges (07 C8). */
 export type SpaceMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null; quiet_days: number | null };
 export type FamilySpaceData = { id: string; name: string; target: number; week_pct: number | null; members: SpaceMember[] };
-export type FamilyPost = { id: string; author_id: string | null; kind: 'text' | 'prompt'; body: string; created_at: string };
+export type FamilyPost = {
+  id: string;
+  author_id: string | null;
+  kind: 'text' | 'prompt';
+  body: string;
+  created_at: string;
+  /** A voice note posted to the thread (D-13 follow-up). */
+  voice_file_id?: string | null;
+  voice?: { duration_seconds: number | null } | null;
+};
 
 /** A member counts as quiet after 2 days with no tick and no leave (C8). */
 export const QUIET_DAYS = 2;
@@ -33,14 +42,20 @@ export function useFamilyThread(familyId: string | null) {
     queryFn: async (): Promise<FamilyPost[]> => {
       const { data, error } = await supabase()
         .from('family_posts')
-        .select('id, author_id, kind, body, created_at')
+        .select('id, author_id, kind, body, created_at, voice_file_id, voice:voice_file_id(duration_seconds)')
         .eq('family_id', familyId as string)
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;
-      return ((data ?? []) as FamilyPost[]).reverse();
+      return ((data ?? []) as unknown as FamilyPost[]).reverse();
     },
   });
+}
+
+/** D-13 follow-up: a voice note (already uploaded as a post_voice_note) to the family thread. */
+export async function postFamilyVoice(spaceId: string, fileId: string, body = ''): Promise<void> {
+  const { error } = await supabase().rpc('post_family_voice', { p_space: spaceId, p_file: fileId, p_body: body });
+  if (error) throw new Error(error.message);
 }
 
 export async function postFamilyMessage(spaceId: string, body: string): Promise<void> {
