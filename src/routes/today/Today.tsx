@@ -5,7 +5,7 @@ import { InstallCard } from '../../app/InstallCard';
 import { Button, ButtonLink, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { beltFor } from '../../lib/belts';
+import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
@@ -15,6 +15,7 @@ import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
 import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
+import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -94,6 +95,8 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
+  // G-04: the reached belt (never lower) and a promotion to celebrate.
+  const myBelt = useMyBelt(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
@@ -203,7 +206,7 @@ export function Component() {
   const sc = score(done, total, data.standard_pct);
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
-  const { belt } = beltFor(data.stats.xp);
+  const belt = shownBelt(data.stats.xp, myBelt.data?.belt);
   const preview =
     total === 0 && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
@@ -617,6 +620,17 @@ export function Component() {
         </div>
 
         <InstallCard />
+
+        {myBelt.data?.unseen && (
+          <BeltSheet
+            belt={myBelt.data.unseen.belt}
+            onDone={() => {
+              const seen = myBelt.data?.unseen?.belt;
+              if (userId) queryClient.setQueryData(myBeltKey(space.id, userId), { ...myBelt.data, unseen: null });
+              if (seen) void markBeltSeen(space.id, seen).catch(() => undefined);
+            }}
+          />
+        )}
       </div>
     </>
   );

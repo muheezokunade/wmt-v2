@@ -278,3 +278,16 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.queryByText(/Your family is coming/)).toBeNull();
   });
 });
+
+describe('Belts (G-04)', () => {
+  it('celebrates a new belt once, and shows the reached belt even if XP dips', async () => {
+    const user = userEvent.setup();
+    const view = open(day({ stats: { coins: 0, xp: 3900, streak: 0, best_streak: 0 } }));
+    view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'green', unseen: { belt: 'green', reached_at: '2027-03-10T12:00:00Z' } });
+    const sheet = await screen.findByRole('dialog', { name: 'Green belt' });
+    expect(sheet.textContent).toContain("Alhamdulillah, you've reached the Green belt. Next: Blue at 9,000 XP.");
+    expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
+    await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
