@@ -174,7 +174,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Browser for Playwright
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
