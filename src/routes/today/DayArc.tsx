@@ -52,6 +52,9 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
       <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
         <polyline points={arc(startHour, endHour)} fill="none" stroke="var(--line)" strokeWidth="1.5" />
         <polyline points={arc(startHour, Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+        {/* The sun goes under the action dots (D-16 review): a count badge near "now" stays readable. */}
+        <circle cx={sun.x} cy={sun.y} r="14" fill="var(--accent)" opacity="0.14" />
+        <circle cx={sun.x} cy={sun.y} r="8" fill="var(--accent)" />
         {clusters.map((c, i) => {
           const avg = c.list.reduce((n, t) => n + t.hour, 0) / c.list.length;
           const p = pos(avg);
@@ -59,6 +62,8 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
           const big = c.list.length > 1;
           return (
             <g key={i}>
+              {/* A ring in the panel's colour lifts the dot off the sun when they meet. */}
+              <circle cx={p.x} cy={p.y} r={(big ? 10 : 5) + 2.5} fill="var(--tint-today)" />
               <circle cx={p.x} cy={p.y} r={big ? 10 : 5} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
               {big && (
                 <text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="600" fill={allDone ? 'var(--surface)' : 'var(--ink)'}>
@@ -91,8 +96,6 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
             </g>
           );
         })}
-        <circle cx={sun.x} cy={sun.y} r="14" fill="var(--accent)" opacity="0.14" />
-        <circle cx={sun.x} cy={sun.y} r="8" fill="var(--accent)" />
         <text x={end.x} y={end.y + 22} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--ink-muted)">
           Lock
         </text>
