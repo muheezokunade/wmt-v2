@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import type { ShareCard } from './shareCard';
 
 export type WeeklyStory = {
   week_start: string;
@@ -36,7 +37,13 @@ export const storyWeek = (first: string, last: string) =>
   `${(first.slice(0, 7) === last.slice(0, 7) ? dayNumber : dayAndMonth).format(date(first))} to ${dayAndMonth.format(date(last))}`;
 export const weekday = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date(day));
 
-export function storyShare(story: WeeklyStory) {
-  const average = story.average === null ? '' : `${story.average}% average · `;
-  return `My week, honestly.\n${storyWeek(story.week_start, story.week_end)} · ${average}${story.days_on_track} of 7 days on track.\nWe Move Tomorrow`;
+export function weeklyStoryCard(story: WeeklyStory): ShareCard {
+  const range = storyWeek(story.week_start, story.week_end);
+  return {
+    label: 'MY WEEK',
+    value: String(story.days_on_track),
+    unit: 'of 7 days',
+    line: 'My week, honestly.',
+    sub: story.average === null ? range : `${range} · ${story.average}% average`,
+  };
 }

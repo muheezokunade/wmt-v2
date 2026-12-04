@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it } from 'vitest';
-import { storyShare, storyWeek, type WeeklyStory } from '../../lib/weeklyStory';
+import { storyWeek, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
 import { Story } from './Story';
 
 const story: WeeklyStory = {
@@ -16,8 +16,9 @@ afterEach(() => {
 
 it('formats weeks crossing a month and shares only the member’s weekly score', () => {
   expect(storyWeek(story.week_start, story.week_end)).toBe('30 Nov to 6 Dec');
-  expect(storyShare(story)).toContain('84% average · 5 of 7 days on track');
-  expect(storyShare(story)).not.toContain('Private gratitude');
+  expect(weeklyStoryCard(story)).toEqual({
+    label: 'MY WEEK', value: '5', unit: 'of 7 days', line: 'My week, honestly.', sub: '30 Nov to 6 Dec · 84% average',
+  });
 });
 
 it('progresses through five cards and reopens answers for the same member and week', () => {

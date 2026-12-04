@@ -2,7 +2,8 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { storyShare, storyWeek, useWeeklyStory, weekday, type WeeklyStory } from '../../lib/weeklyStory';
+import { shareCard } from '../../lib/shareCard';
+import { storyWeek, useWeeklyStory, weekday, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
 import s from './Story.module.css';
 
 const labels = ['The week', 'Your family', 'Your best moment', 'What happened', 'Your next week'];
@@ -29,6 +30,7 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
   const [card, setCard] = useState(0);
   const [answers, setAnswers] = useState(() => savedAnswers(storageKey));
   const [shareStatus, setShareStatus] = useState('');
+  const [sharing, setSharing] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -54,15 +56,15 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
   }
 
   async function share() {
-    const text = storyShare(story);
+    setSharing(true);
+    setShareStatus('');
     try {
-      if (typeof navigator.share === 'function') await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setShareStatus('Week summary copied.');
-      }
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setShareStatus('Couldn’t share your week. Try again.');
+      const result = await shareCard(weeklyStoryCard(story));
+      if (result === 'saved') setShareStatus('Week summary saved as an image.');
+    } catch {
+      setShareStatus('Couldn’t share your week. Try again.');
+    } finally {
+      setSharing(false);
     }
   }
 
@@ -123,7 +125,7 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
         <footer>
           <p className={s.detail} role="status">{shareStatus || ['Next: your family, your best moment, then a few questions', 'Next: your best moment', 'Next: reflect on the week', 'Next: make a plan for the week ahead', 'Take one small change into your week.'][card]}</p>
           <div className={s.actions}>
-            <Button variant="secondary" onClick={() => void share()}>Share</Button>
+            <Button variant="secondary" disabled={sharing} onClick={() => void share()}>Share</Button>
             {card === labels.length - 1 ? <ButtonLink to={back}>Done</ButtonLink> : <Button onClick={() => move(card + 1)}>Next</Button>}
           </div>
         </footer>

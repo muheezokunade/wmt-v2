@@ -5,8 +5,11 @@ test('the five weekly cards fit, share a public summary and retain answers while
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => true });
     Object.defineProperty(navigator, 'share', {
-      value: ({ text }: { text: string }) => {
+      value: ({ files, text }: { files: File[]; text: string }) => {
+        const file = files[0];
+        document.documentElement.dataset.sharedImage = file?.size ? file.type : '';
         document.documentElement.dataset.sharedText = text;
         return Promise.resolve();
       },
@@ -24,8 +27,8 @@ test('the five weekly cards fit, share a public summary and retain answers while
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('I walked with my family after Asr.')).toBeVisible();
   await page.getByRole('button', { name: 'Share' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-shared-text', /5 of 7 days on track/);
-  await expect(page.locator('html')).not.toHaveAttribute('data-shared-text', /walked with my family/);
+  await expect(page.locator('html')).toHaveAttribute('data-shared-image', 'image/png');
+  await expect(page.locator('html')).toHaveAttribute('data-shared-text', 'We Move Tomorrow');
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByLabel('What worked?').fill('Made time to walk.');
