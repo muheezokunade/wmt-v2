@@ -106,7 +106,10 @@ export function Component() {
     setError(null);
     queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voiceId, prompt, share_with: share });
     const result = await flushEntries();
-    await queryClient.invalidateQueries({ queryKey: ['journal-closed'] });
+    // Today's entry joins the past entries and the gratitude count on the thanks screen.
+    await Promise.all(
+      [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    );
     if (result.refused) {
       setError("This day can't be closed any more.");
       return;
