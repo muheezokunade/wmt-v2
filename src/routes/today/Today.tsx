@@ -13,6 +13,7 @@ import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
+import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
 import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
@@ -340,6 +341,19 @@ export function Component() {
       id: `month-review:${reviewMonth}`,
       text: monthRecap.data.ready ? `Your ${name} recap is ready. Review the month in 2 minutes.` : `${name} ends soon. Review your month.`,
       action: { label: `Review ${name}`, to: `/goals/review/${reviewMonth}` },
+      });
+    }
+  // G-11: something worth sharing, as a card for WhatsApp status.
+  const share = (card: Parameters<typeof shareCard>[0]) =>
+    void shareCard(card).catch(() => setNotice("We couldn't make the card on this phone. Try again later."));
+  if (sc.perfect || data.result?.status === 'perfect') {
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total)) } });
+  }
+  if (STREAK_MILESTONES.includes(data.stats.streak)) {
+    cards.push({
+      id: `share-streak-${data.stats.streak}`,
+      text: `${data.stats.streak} days in a row. Share it?`,
+      action: { label: 'Share', onClick: () => share(streakCard(data.stats.streak)) },
     });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
