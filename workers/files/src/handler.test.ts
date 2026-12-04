@@ -174,3 +174,38 @@ describe('origins', () => {
     expect((await from('https://wmt-v2.pages.dev.evil.example')).status).toBe(403);
   });
 });
+
+describe('Community media', () => {
+  const request = (token: string) => new Request(`https://files.example.test/v1/community/${FILE}/media`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  it('serves bytes only after a post-scoped check with the viewer’s JWT', async () => {
+    const r2 = storage();
+    fetchMock.mockResolvedValueOnce(Response.json(null));
+    expect((await handle(request('outsider'), env, r2)).status).toBe(404);
+    expect(r2.get).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(Response.json({ r2_key: KEY, mime: 'audio/webm' }));
+    const response = await handle(request('member'), env, r2);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(await response.text()).toBe('opus-bytes');
+    expect(r2.signedGetUrl).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      'https://db.example.test/rest/v1/rpc/community_media',
+      expect.objectContaining({ body: JSON.stringify({ p_post: FILE }), headers: expect.objectContaining({ Authorization: 'Bearer member' }) }),
+    );
+  });
+
+  it('rejects PDFs for post photos', async () => {
+    const r2 = storage();
+    const input = new Request(`https://files.example.test/v1/files?space=${SPACE}&kind=post_image`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer member', 'Content-Type': 'application/pdf' },
+      body: new Uint8Array([1]),
+    });
+    expect((await handle(input, env, r2)).status).toBe(415);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+});

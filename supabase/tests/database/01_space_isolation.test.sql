@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(43);
+select plan(44);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -122,6 +122,10 @@ insert into public.family_nudges (space_id, family_id, from_id, to_id) values
 insert into public.journal_entries (space_id, user_id, day, client_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 1, gen_random_uuid()),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 1, gen_random_uuid());
+-- G-13: a month review each.
+insert into public.month_reviews (space_id, user_id, month, worked) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', date_trunc('month', current_date)::date, 'A'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', date_trunc('month', current_date)::date, 'B');
 -- G-06: a certificate each (codes made up for the test).
 insert into public.certificates (space_id, user_id, kind, subject, title, code) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),
@@ -463,6 +467,10 @@ select throws_ok(
   $$ update public.audit_log set action = 'edited' $$,
   '42501', null, 'audit_log rows cannot be changed');
 
+select ok(not exists (
+  select 1 from unnest(array['community_posts','community_replies','community_reactions','community_reports','community_preferences']) t
+    where has_table_privilege('authenticated','public.'||t,'select')
+),'Community raw rows are private; member-facing RPCs project active Space and family data');
 -- G-14: site registration data is not visible to any authenticated member or Space owner.
 select ok(not has_table_privilege('authenticated','public.website_registrations','select'),
   'Website registrations cannot be selected from any Space by members');

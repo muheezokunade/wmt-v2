@@ -38,3 +38,12 @@ a {
     scroll-behavior: auto !important;
   }
 }
+
+/* iPhone Safari zooms into any field set under 16px as soon as it gets focus, and the zoomed page
+   then scrolls sideways and loses its left margin (Qur'an "Pages read today", live test 4 Dec).
+   On touch screens, fields are at least 16px. A field drawn larger sets --field-fs to keep its size. */
+@media (pointer: coarse) {
+  html :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+    font-size: max(16px, var(--field-fs, 16px));
+  }
+}

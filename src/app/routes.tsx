@@ -20,6 +20,7 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
       // D-11: the first 10 days.
@@ -32,9 +33,14 @@ export const routes: RouteObject[] = [
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
       // D-01: add, edit and plan (07 Part B: /goals/:id/edit, /goals/plan).
+      // G-13: the month review.
+      { path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
       { path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
+      { path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
+      { path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { path: '/community', lazy: () => import('../routes/tabs/Community') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
@@ -81,6 +87,7 @@ export const routes: RouteObject[] = [
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
   { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
+  { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
@@ -129,6 +136,7 @@ export const routes: RouteObject[] = [
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },
+  { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
 ];

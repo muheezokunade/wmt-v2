@@ -37,10 +37,11 @@ select is((select count(*)::int from public.tasks where owner_id = 'd1400000-000
 update public.space_settings set salah_built_in = true where space_id = 'd1400000-0000-4000-8000-0000000000a1';
 select results_eq(
   $$ select builtin, effective_from from public.tasks where owner_id = 'd1400000-0000-4000-8000-0000000000e1' order by effective_from, builtin $$,
-  $$ values ('asr', '2027-03-11'::date), ('dhuhr', '2027-03-11'::date), ('fajr', '2027-03-11'::date), ('isha', '2027-03-11'::date), ('maghrib', '2027-03-11'::date) $$,
-  'switching it on gives every member the five, from tomorrow');
+  $$ values ('asr', '2027-03-11'::date), ('dhuhr', '2027-03-11'::date), ('fajr', '2027-03-11'::date), ('isha', '2027-03-11'::date), ('maghrib', '2027-03-11'::date),
+            ('taraweeh', '2027-03-11'::date) $$,
+  'switching it on gives every member the five (and Taraweeh for Ramadan, D-19), from tomorrow');
 insert into public.memberships (space_id, user_id) values ('d1400000-0000-4000-8000-0000000000a1', 'd1400000-0000-4000-8000-0000000000e3');
-select is((select count(*)::int from public.tasks where owner_id = 'd1400000-0000-4000-8000-0000000000e3' and builtin is not null), 5,
+select is((select count(*)::int from public.tasks where owner_id = 'd1400000-0000-4000-8000-0000000000e3' and builtin is not null), 6,
   'a member who joins later gets them too, with nothing to set up');
 select is((select count(*)::int from public.tasks where owner_id = 'd1400000-0000-4000-8000-0000000000e4'), 0, 'not in a Space without them');
 select is(pg_temp.prayers('d1400000-0000-4000-8000-0000000000e1', '2027-03-10'), 0, 'they start tomorrow (Dec-37)');
