@@ -98,6 +98,8 @@ export const routes: RouteObject[] = [
       { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
+      // D-18: Close your day with past entries.
+      { path: 'close', lazy: () => import('../routes/close/Close') },
     ],
   },
   {

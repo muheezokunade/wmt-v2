@@ -8,7 +8,7 @@ beforeEach(() => {
   rpc.mockReset();
 });
 
-const entry = { space_id: 's', day: '2027-03-10', mood: 4 as const, gratitude: 'Fajr', reflection: 'Good', prompt: 'p', share_with_family: false };
+const entry = { space_id: 's', day: '2027-03-10', mood: 4 as const, gratitude: 'Fajr', reflection: 'Good', prompt: 'p', share_with: [] };
 
 describe('the journal (D-04)', () => {
   it('has 30 prompts, one a day in turn', () => {
@@ -36,5 +36,18 @@ describe('the journal (D-04)', () => {
     expect(loadDraft('2027-03-11')).toBeNull();
     queueEntry(entry);
     expect(loadDraft('2027-03-10')).toBeNull();
+  });
+});
+
+describe('sharing (D-18)', () => {
+  it('names who an entry was shared with, and reads old drafts', async () => {
+    const j = await import('./journal');
+    expect(j.sharedLine([])).toBe('');
+    expect(j.sharedLine(['buddy'])).toBe('your buddy');
+    expect(j.sharedLine(['mentor', 'family'])).toBe('your family and mentor');
+    expect(j.sharedLine(['family', 'buddy', 'mentor'])).toBe('your family, buddy and mentor');
+    expect(j.draftShare({ share_with_family: true })).toEqual(['family']);
+    expect(j.draftShare({ share_with: ['buddy'] })).toEqual(['buddy']);
+    expect(j.draftShare({})).toEqual([]);
   });
 });
