@@ -1,0 +1,62 @@
+name: Migration dry run
+
+# MG-02: the weekly dry run of the move from the old app into v2 (docs/migration-map.md).
+# Muheez's rule: never real member data in staging. So the move runs into a THROWAWAY database
+# inside this runner: every migration applied fresh (supabase db start), the old app's read-only
+# export loaded into it, the move run, totals compared, and everything discarded with the runner.
+# Nothing is written to staging or production, nothing is uploaded, and the log shows counts only.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 1'   # Mondays 03:00 Lagos
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migration-dry-run
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    name: Move the old app into a scratch database and compare
+    runs-on: ubuntu-latest
+    # Only for OLD_APP_DB_URL (a read-only role on the old app's database). Nothing here touches
+    # the staging project.
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - name: The old app's read-only address is set
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+        run: |
+          if [ -z "$OLD_APP_DB_URL" ]; then
+            echo "::warning::OLD_APP_DB_URL (a read-only role on the old app's database) is not set in the staging environment, so there is nothing to move yet."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: supabase/setup-cli@v1
+        if: env.SKIP != '1'
+        with:
+          version: 2.122.1
+      - name: A scratch database with every migration (in this runner)
+        if: env.SKIP != '1'
+        run: |
+          supabase db start
+          echo "SCRATCH_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres" >> "$GITHUB_ENV"
+      - name: Export the old app (read-only), load it, make scratch accounts, move and compare
+        if: env.SKIP != '1'
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+        run: |
+          work=$(mktemp -d)
+          cp scripts/migration/*.sql "$work"/
+          cd "$work"
+          psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          psql "$SCRATCH_DB_URL" -q -f load-export.sql
+          psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql
+          rm -f ./*.csv
+          psql "$SCRATCH_DB_URL" -f run-and-compare.sql
+      - name: Discard the scratch database
+        if: always() && env.SKIP != '1'
+        run: supabase stop --no-backup
