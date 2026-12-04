@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(43);
+select plan(44);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -463,6 +463,10 @@ select throws_ok(
   $$ update public.audit_log set action = 'edited' $$,
   '42501', null, 'audit_log rows cannot be changed');
 
+select ok(not exists (
+  select 1 from unnest(array['community_posts','community_replies','community_reactions','community_reports','community_preferences']) t
+    where has_table_privilege('authenticated','public.'||t,'select')
+),'Community raw rows are private; member-facing RPCs project active Space and family data');
 -- G-14: site registration data is not visible to any authenticated member or Space owner.
 select ok(not has_table_privilege('authenticated','public.website_registrations','select'),
   'Website registrations cannot be selected from any Space by members');

@@ -8,7 +8,7 @@ import { supabase } from './supabase';
  * upload and who may play.
  */
 
-export type FileKind = 'reflection_note' | 'buddy_note' | 'post_voice_note' | 'donation_proof' | 'journal_note';
+export type FileKind = 'reflection_note' | 'buddy_note' | 'post_voice_note' | 'community_voice_note' | 'post_image' | 'donation_proof' | 'journal_note';
 
 export type StoredFile = {
   id: string;
@@ -76,6 +76,12 @@ export async function fileLink(id: string): Promise<string> {
 /** The file's bytes, through the files Worker (G-10: Download my data). */
 export async function fileContent(id: string): Promise<Blob> {
   const response = await call(`/v1/files/${encodeURIComponent(id)}/content`, { method: 'GET' });
+  return response.blob();
+}
+
+/** Fetch media as the viewer of this Community post. No persistent signed URL is returned. */
+export async function communityMedia(postId: string): Promise<Blob> {
+  const response = await call(`/v1/community/${encodeURIComponent(postId)}/media`, { method: 'GET' });
   return response.blob();
 }
 
