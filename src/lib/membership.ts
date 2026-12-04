@@ -1,0 +1,162 @@
+import { useQuery } from '@tanstack/react-query';
+import { accessToken } from './auth';
+import { supabase } from './supabase';
+
+/**
+ * PAY-02: join and pay. The payments Worker starts the payment (it holds the Paystack secret key);
+ * Paystack Popup takes the card, transfer or USSD; the membership starts only when the verified
+ * webhook arrives (PAY-03), so after Popup says "done" the app waits for the database to agree.
+ */
+
+export type Subscription = {
+  id: string;
+  status: 'trialing' | 'active' | 'past_due' | 'blocked' | 'paused' | 'cancelled' | 'ended';
+  trial_ends_at: string | null;
+  current_period_end: string | null;
+  next_charge_at: string | null;
+};
+export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
+export type Card = { card_brand: string | null; last4: string | null; channel: string };
+export type PaymentRow = { id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null };
+export type Membership = { subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[] };
+
+export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
+
+export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
+  const db = supabase();
+  const [sub, plan, card, payments] = await Promise.all([
+    db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at')
+      .eq('space_id', spaceId).eq('user_id', userId).not('status', 'in', '(cancelled,ended)')
+      .order('created_at', { ascending: false }).limit(1).maybeSingle(),
+    db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
+      .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
+    db.from('payment_methods').select('card_brand, last4, channel')
+      .eq('space_id', spaceId).eq('is_default', true).is('disabled_at', null).limit(1).maybeSingle(),
+    db.from('payments').select('id, amount_kobo, currency, paid_at, channel')
+      .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
+      .order('paid_at', { ascending: false }).limit(12),
+  ]);
+  for (const r of [sub, plan, card, payments]) if (r.error) throw r.error;
+  return {
+    subscription: (sub.data as Subscription | null) ?? null,
+    plan: (plan.data as Plan | null) ?? null,
+    card: (card.data as Card | null) ?? null,
+    payments: (payments.data as PaymentRow[] | null) ?? [],
+  };
+}
+
+export function useMembership(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: membershipKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    queryFn: () => fetchMembership(spaceId, userId as string),
+  });
+}
+
+/** "₦5,000" */
+export function naira(kobo: number): string {
+  const cents = kobo % 100 ? 2 : 0;
+  return `₦${(kobo / 100).toLocaleString('en-NG', { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
+}
+
+/** Paid up for more than a week ahead: nothing to pay now (the Worker refuses too). */
+export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
+  return Boolean(sub && sub.status === 'active' && sub.current_period_end && Date.parse(sub.current_period_end) > now + 7 * 86_400_000);
+}
+
+// Starting a payment ---------------------------------------------------------------------------
+
+const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
+export const isPaymentsConfigured = Boolean(paymentsUrl);
+
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'network' | 'server';
+export class CheckoutError extends Error {
+  readonly reason: CheckoutFailure;
+  constructor(reason: CheckoutFailure) {
+    super(reason);
+    this.reason = reason;
+    this.name = 'CheckoutError';
+  }
+}
+
+/** Asks the payments Worker to start a membership payment; returns Paystack's access code. */
+export async function startCheckout(spaceId: string, fetcher: typeof fetch = fetch): Promise<{ access_code: string; reference: string }> {
+  if (!paymentsUrl) throw new CheckoutError('unavailable');
+  const token = await accessToken();
+  if (!token) throw new CheckoutError('not_signed_in');
+  let response: Response;
+  try {
+    response = await fetcher(`${paymentsUrl}/v1/checkout?space=${encodeURIComponent(spaceId)}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    throw new CheckoutError('network');
+  }
+  if (response.ok) return (await response.json()) as { access_code: string; reference: string };
+  const body = (await response.json().catch(() => ({}))) as { error?: string };
+  if (response.status === 401) throw new CheckoutError('not_signed_in');
+  if (response.status === 403) throw new CheckoutError('not_allowed');
+  if (body.error === 'already_paid') throw new CheckoutError('already_paid');
+  throw new CheckoutError('server');
+}
+
+type PaystackPopup = {
+  resumeTransaction: (
+    accessCode: string,
+    callbacks: { onSuccess?: (t: { reference: string }) => void; onCancel?: () => void; onError?: (e: unknown) => void },
+  ) => void;
+};
+type PaystackGlobal = { new (): PaystackPopup };
+
+const POPUP_SCRIPT = 'https://js.paystack.co/v2/inline.js';
+let loading: Promise<PaystackGlobal> | null = null;
+
+/** Loads Paystack's Popup script once, only when someone pays. */
+function loadPopup(): Promise<PaystackGlobal> {
+  const ready = (window as unknown as { PaystackPop?: PaystackGlobal }).PaystackPop;
+  if (ready) return Promise.resolve(ready);
+  loading ??= new Promise<PaystackGlobal>((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = POPUP_SCRIPT;
+    script.async = true;
+    script.onload = () => {
+      const pop = (window as unknown as { PaystackPop?: PaystackGlobal }).PaystackPop;
+      if (pop) resolve(pop);
+      else reject(new Error('popup_missing'));
+    };
+    script.onerror = () => {
+      loading = null;
+      reject(new Error('popup_failed'));
+    };
+    document.head.appendChild(script);
+  });
+  return loading;
+}
+
+/** Opens Popup on the started transaction. 'paid' only means Paystack says so; the webhook decides. */
+export async function openPopup(accessCode: string): Promise<'paid' | 'closed'> {
+  const Pop = await loadPopup();
+  return new Promise((resolve, reject) => {
+    new Pop().resumeTransaction(accessCode, {
+      onSuccess: () => resolve('paid'),
+      onCancel: () => resolve('closed'),
+      onError: (e) => reject(e instanceof Error ? e : new Error('popup_error')),
+    });
+  });
+}
+
+/** After Popup: waits (up to about a minute) until the verified webhook has made the membership active. */
+export async function waitForActive(
+  read: () => Promise<Membership>,
+  periodEndBefore: string | null,
+  { tries = 30, everyMs = 2000 }: { tries?: number; everyMs?: number } = {},
+): Promise<Membership | null> {
+  for (let i = 0; i < tries; i += 1) {
+    const m = await read().catch(() => null);
+    const sub = m?.subscription;
+    if (sub?.status === 'active' && sub.current_period_end && sub.current_period_end !== periodEndBefore) return m;
+    await new Promise((r) => setTimeout(r, everyMs));
+  }
+  return null;
+}
