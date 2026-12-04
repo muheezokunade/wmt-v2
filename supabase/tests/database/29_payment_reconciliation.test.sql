@@ -14,11 +14,11 @@ insert into public.spaces (id, slug, name) values ('f5000000-0000-4000-8000-0000
 insert into public.memberships (space_id, user_id, role) values
   ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'member'),
   ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000ea', 'admin');
-insert into public.payments (space_id, user_id, reference, amount_kobo, status, paid_at) values
-  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-a-matched', 500000, 'success', '2027-03-10 10:00+00'),
-  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-b-ours-only', 500000, 'success', '2027-03-10 11:00+00'),
-  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-c-still-pending', 500000, 'pending', null),
-  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-d-amount', 500000, 'success', '2027-03-10 12:00+00');
+insert into public.payments (space_id, user_id, reference, amount_kobo, status, paid_at, verified_at) values
+  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-a-matched', 500000, 'success', '2027-03-10 10:00+00', '2027-03-10 10:00+00'),
+  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-b-ours-only', 500000, 'success', '2027-03-10 11:00+00', '2027-03-10 11:00+00'),
+  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-c-still-pending', 500000, 'pending', null, null),
+  ('f5000000-0000-4000-8000-0000000000a1', 'f5000000-0000-4000-8000-0000000000e1', 'p5-d-amount', 500000, 'success', '2027-03-10 12:00+00', '2027-03-10 12:00+00');
 
 create function pg_temp.tx(p_ref text, p_amount bigint, p_status text default 'success') returns jsonb language sql as $$
   select jsonb_build_object('reference', p_ref, 'amount', p_amount, 'currency', 'NGN', 'status', p_status, 'paid_at', '2027-03-10T10:00:00Z')
