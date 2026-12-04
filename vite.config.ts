@@ -21,6 +21,9 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         // D-08: push and notification clicks (public/push-sw.js).
         importScripts: ['push-sw.js'],
+        // D-16: with injectRegister false the plugin no longer turns these on for autoUpdate, so a new
+        // worker sat in "waiting" until every tab was closed. Take over at once; appUpdate.ts reloads.
+        skipWaiting: true,
         clientsClaim: true,
       },
     }),
