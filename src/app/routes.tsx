@@ -13,6 +13,7 @@ export const routes: RouteObject[] = [
     errorElement: <NotFound />,
     children: [
       { path: '/today', Component: Today.Component },
+      { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
       // D-11: the first 10 days.
@@ -65,6 +66,7 @@ export const routes: RouteObject[] = [
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
+  { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },

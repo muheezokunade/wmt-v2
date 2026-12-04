@@ -17,6 +17,7 @@ import { PRAYERS, toHours, usePrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
+import { useWeeklyStory } from '../../lib/weeklyStory';
 import { useUnreadCount } from '../../lib/inbox';
 
 /**
@@ -88,6 +89,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
+  const week = useWeeklyStory(space.id, userId ?? undefined, !!query.data);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
@@ -379,6 +381,12 @@ export function Component() {
         )}
 
         {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
+        {week.data && (
+          <section className={s.card} aria-label="Your week">
+            <p className={s.cardText}>Your week is ready.{week.data.average === null ? '' : ` ${week.data.average}% average.`}</p>
+            <ButtonLink to="/today/week">See my week</ButtonLink>
+          </section>
+        )}
         <nav className={s.quick} aria-label="Quick actions">
           <Link to={voiceTo} className={s.quickItem}>
             <span className={s.quickIcon}>
