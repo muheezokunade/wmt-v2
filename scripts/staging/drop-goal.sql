@@ -28,6 +28,8 @@ select g.title, g.target_value, g.target_unit, g.created_at, g.dropped_from
  where g.month = date_trunc('month', t.today)::date
  order by g.created_at;
 
+select set_config('drop.title', :'goal_title', true);
+
 create temp table victim on commit drop as
 select g.id, g.space_id, g.month
   from public.goals g join target t on g.space_id = t.space_id and g.owner_id = t.user_id
@@ -35,9 +37,13 @@ select g.id, g.space_id, g.month
  order by g.created_at desc
  limit 1;
 
+-- Only for duplicates: at least two live goals with that title, so the member's own one stays.
+-- (4 Dec: run twice, it dropped Muheez's own goal once the duplicate was already gone.)
 do $$
+declare n integer := (select count(*) from public.goals g join target t on g.space_id = t.space_id and g.owner_id = t.user_id
+                        where g.month = date_trunc('month', t.today)::date and g.dropped_from is null and g.title = current_setting('drop.title'));
 begin
-  if not exists (select 1 from victim) then raise exception 'No live goal this month with that exact title'; end if;
+  if n < 2 then raise exception 'Only % live goal(s) with that title: nothing is a duplicate, so nothing is dropped', n; end if;
 end $$;
 
 update public.goals g set dropped_from = v.month from victim v where g.id = v.id;
