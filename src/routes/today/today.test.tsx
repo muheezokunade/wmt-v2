@@ -356,6 +356,37 @@ describe('A missed renewal (PAY-04)', () => {
   });
 });
 
+describe('The free trial (PAY-07, DEC-20)', () => {
+  const membershipKey = ['membership', TEST_SPACE.id, TEST_USER.id];
+  const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
+  const trial = (ends: string) => ({ id: 's1', status: 'trialing', trial_ends_at: ends, current_period_end: null, next_charge_at: null, grace_ends_at: null });
+
+  it('from day 8, asked to pay, with the end date and the fee', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
+    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going; your membership then renews on the day you pay.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
+    expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
+  });
+
+  it('earlier in the trial, nothing to pay yet', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-16T22:00:00Z'), plan, card: null, payments: [] });
+    expect(await screen.findByRole('button', { name: /Read 2 pages/ })).toBeTruthy();
+    expect(screen.queryByText(/Your free trial ends/)).toBeNull();
+  });
+
+  it('a trial that ended unpaid: pay within the grace', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, {
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: '2027-03-09T22:00:00Z', current_period_end: null, next_charge_at: null, grace_ends_at: '2027-03-14T22:00:00Z' },
+      plan, card: null, payments: [],
+    });
+    expect(await screen.findByText('Your free trial has ended. Pay ₦5,000 by Sun 14 Mar to keep ticking.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(false);
+  });
+});
+
 describe('Belts (G-04)', () => {
   it('celebrates a new belt once, and shows the reached belt even if XP dips', async () => {
     const user = userEvent.setup();

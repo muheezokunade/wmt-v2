@@ -10,7 +10,7 @@ import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
-import { useMembership } from '../../lib/membership';
+import { naira, useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
@@ -278,17 +278,32 @@ export function Component() {
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
   const blocked = Boolean(miss?.blocked) || feeOverdue;
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  const shortDate = (iso: string) =>
+    new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
+  const fee = membership.data?.plan ? naira(membership.data.plan.amount_kobo) : null;
   if (sub && feeDue) {
     const graceOver = feeOverdue;
-    const by = sub.grace_ends_at
-      ? new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(sub.grace_ends_at))
-      : null;
+    const by = sub.grace_ends_at ? shortDate(sub.grace_ends_at) : null;
+    // PAY-07: a trial that ended unpaid has never had a paid month.
+    const afterTrial = !sub.current_period_end;
     cards.push({
       id: 'fee',
       text: graceOver
-        ? 'Ticking is paused until your membership is renewed.'
-        : `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`,
-      action: { label: 'Renew', to: '/you/membership' },
+        ? afterTrial
+          ? 'Ticking is paused until your membership is paid.'
+          : 'Ticking is paused until your membership is renewed.'
+        : afterTrial
+          ? `Your free trial has ended. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          : `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`,
+      action: { label: afterTrial ? 'Pay' : 'Renew', to: '/you/membership' },
+    });
+  }
+  // PAY-07 (DEC-20): from day 8 of the trial (its last 3 days), asked to pay.
+  if (sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) - 3 * 86_400_000 <= now && Date.parse(sub.trial_ends_at) > now) {
+    cards.push({
+      id: `trial-pay:${sub.trial_ends_at.slice(0, 10)}`,
+      text: `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
+      action: { label: 'Pay', to: '/you/membership' },
     });
   }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
