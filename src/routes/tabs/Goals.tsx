@@ -122,7 +122,7 @@ function ThisMonth({
           <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0} />
         ))}
       </div>
-      <p className={s.empty}>Each action you tick counts as 1 toward its goal&apos;s target, as soon as you tick it.</p>
+      <p className={s.empty}>Each tick adds its action&apos;s amount toward the goal&apos;s target (1 unless you set it), as soon as you tick it.</p>
       {!win.open && <p className={s.empty}>{windowSentence(win)}</p>}
     </>
   );
