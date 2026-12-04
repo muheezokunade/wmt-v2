@@ -199,3 +199,22 @@ describe('Plan the month (D-01, 07 C7)', () => {
     expect(screen.getByText('Changes start on Mon 1 Feb.')).toBeTruthy();
   });
 });
+
+describe('goal progress (D-15 follow-up)', () => {
+  it('counts each ticked action as 1 toward the target, capped at 100%', () => {
+    expect(goals.goalPercent(30, 150)).toBe(20);
+    expect(goals.goalPercent(0, 25)).toBe(0);
+    expect(goals.goalPercent(160, 150)).toBe(100);
+  });
+
+  it('shows each goal’s ring and count, the month’s average, and how it’s counted', async () => {
+    const walk: goals.Goal = { ...GOAL, id: 'goal-2', pillar: 'health', title: 'Walk every day', target_value: 25, target_unit: 'days walked', actions: [] };
+    const view = withGoals('/goals', { [JAN]: [GOAL, walk] });
+    view.queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, JAN), new Map([['goal-1', 30], ['goal-2', 10]]));
+    expect(await screen.findByRole('img', { name: 'Pray all five on time: 20%' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Walk every day: 40%' })).toBeTruthy();
+    expect(screen.getByText('30 of 150 prayers on time')).toBeTruthy();
+    expect(screen.getByText('30')).toBeTruthy(); // (20 + 40) / 2
+    expect(screen.getByText(/Each action you tick counts as 1 toward its goal's target/)).toBeTruthy();
+  });
+});
