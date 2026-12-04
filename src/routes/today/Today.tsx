@@ -17,6 +17,7 @@ import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyT
 import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
+import { TickSheet } from './TickSheet';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 
@@ -124,6 +125,8 @@ export function Component() {
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
+  const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
@@ -535,7 +538,7 @@ export function Component() {
                   className={s.task}
                   aria-pressed={t.done}
                   disabled={locked || blocked}
-                  onClick={() => tick(t.id, t.done)}
+                  onClick={() => setConfirm({ id: t.id, done: t.done })}
                 >
                   <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
                   <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
@@ -625,6 +628,25 @@ export function Component() {
         </div>
 
         <InstallCard />
+
+        {confirm &&
+          (() => {
+            const t = tasks.find((x) => x.id === confirm.id);
+            if (!t) return null;
+            return (
+              <TickSheet
+                mode={confirm.done ? 'untick' : 'tick'}
+                title={t.title}
+                excusedPrayer={t.builtin && sister && excused ? t.title : null}
+                onYes={() => {
+                  // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
+                  setConfirm(null);
+                  tick(t.id, confirm.done);
+                }}
+                onNo={() => setConfirm(null)}
+              />
+            );
+          })()}
       </div>
     </>
   );
