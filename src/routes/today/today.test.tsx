@@ -369,6 +369,17 @@ describe('Belts (G-04)', () => {
   });
 });
 
+describe('Month review card (G-13)', () => {
+  it('on the 1st, the recap of the month just ended', async () => {
+    const view = open(day({ day: '2027-04-01', now: '2027-04-01T08:00:00Z', lock_at: '2027-04-01T22:00:00Z' }, '2027-04-01T08:00:00Z'));
+    view.queryClient.setQueryData(['month-recap', TEST_SPACE.id, TEST_USER.id, '2027-03-01'], {
+      month: '2027-03-01', ready: true, days_on_track: 22, days_counted: 28, perfect_days: 4, goals: [], review: null,
+    });
+    expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
+  });
+});
+
 describe('Share cards on Today (G-11)', () => {
   it('offers to share a perfect day and a streak milestone', async () => {
     const all = day({ stats: { coins: 0, xp: 0, streak: 30, best_streak: 30 } });

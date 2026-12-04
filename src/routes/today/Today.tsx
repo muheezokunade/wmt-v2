@@ -10,6 +10,7 @@ import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
+import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
@@ -104,6 +105,9 @@ export function Component() {
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
+  // G-13: around the month's end, its review (read only in that window).
+  const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
+  const monthRecap = useMonthRecap(space.id, userId, reviewMonth);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
   const membership = useMembership(space.id, userId);
   const familyLive = useFamilySpace(space.id, userId);
@@ -331,6 +335,16 @@ export function Component() {
       action: { label: 'Open family', to: '/community/family' },
     });
   }
+  // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
+  // hour of the last day closing).
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review) {
+    const name = monthLabel(reviewMonth).split(' ')[0];
+    cards.push({
+      id: `month-review:${reviewMonth}`,
+      text: monthRecap.data.ready ? `Your ${name} recap is ready. Review the month in 2 minutes.` : `${name} ends soon. Review your month.`,
+      action: { label: `Review ${name}`, to: `/goals/review/${reviewMonth}` },
+      });
+    }
   // G-11: something worth sharing, as a card for WhatsApp status.
   const share = (card: Parameters<typeof shareCard>[0]) =>
     void shareCard(card).catch(() => setNotice("We couldn't make the card on this phone. Try again later."));

@@ -33,6 +33,8 @@ export const routes: RouteObject[] = [
       { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
       // D-01: add, edit and plan (07 Part B: /goals/:id/edit, /goals/plan).
+      // G-13: the month review.
+      { path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
       { path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
