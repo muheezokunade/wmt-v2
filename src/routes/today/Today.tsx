@@ -11,13 +11,13 @@ import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { useOnboarding } from '../../lib/onboarding';
+import { useWeeklyStory } from '../../lib/weeklyStory';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
 import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import s from './Today.module.css';
-import { useWeeklyStory } from '../../lib/weeklyStory';
 import { useUnreadCount } from '../../lib/inbox';
 
 /**
@@ -95,7 +95,6 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
-  const week = useWeeklyStory(space.id, userId ?? undefined, !!query.data);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
@@ -119,6 +118,7 @@ export function Component() {
   const tmrTimes = usePrayerTimes(place, tmr?.day ?? null).data;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
+  const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
   const [open, setOpen] = useState(true);
