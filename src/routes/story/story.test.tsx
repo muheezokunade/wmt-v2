@@ -1,0 +1,36 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it } from 'vitest';
+import { storyWeek, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
+import { Story } from './Story';
+
+const story: WeeklyStory = {
+  week_start: '2026-11-30', week_end: '2026-12-06', days_on_track: 5, average: 84,
+  best_day: '2026-12-01', prayers_done: 0, prayers_total: 0, has_family: false,
+  family_average: null, best_moment: 'Private gratitude.',
+};
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+it('formats weeks crossing a month and shares only the member’s weekly score', () => {
+  expect(storyWeek(story.week_start, story.week_end)).toBe('30 Nov to 6 Dec');
+  expect(weeklyStoryCard(story)).toEqual({
+    label: 'MY WEEK', value: '5', unit: 'of 7 days', line: 'My week, honestly.', sub: '30 Nov to 6 Dec · 84% average',
+  });
+});
+
+it('progresses through five cards and reopens answers for the same member and week', () => {
+  const open = (key: string) => render(<MemoryRouter><Story story={story} back="/today" storageKey={key} /></MemoryRouter>);
+  const first = open('story-this-week');
+  expect(screen.getByText('5')).toBeTruthy();
+  for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: /^Next$/ }));
+  fireEvent.change(screen.getByLabelText('What worked?'), { target: { value: 'Found time to walk.' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Next$/ }));
+  expect(screen.getByRole('link', { name: 'Done' }).getAttribute('href')).toBe('/today');
+  first.unmount();
+  open('story-this-week');
+  fireEvent.click(screen.getByRole('button', { name: /card 4/i }));
+  expect(screen.getByLabelText('What worked?')).toHaveProperty('value', 'Found time to walk.');
+});

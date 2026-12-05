@@ -1,0 +1,122 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from './auth';
+import { supabase } from './supabase';
+import type { PostKind } from '../components/ui';
+
+export type CommunityAttachment = 'community_voice_note' | 'post_image';
+export type CommunityKind = PostKind | 'announcement';
+export type CommunityPost = {
+  id: string;
+  kind: CommunityKind;
+  author: string | null;
+  body: string;
+  anonymous: boolean;
+  repost?: boolean;
+  attachment?: CommunityAttachment | null;
+  family: boolean;
+  created_at: string;
+  me: boolean;
+  followed: boolean;
+  reaction_count: number;
+  reacted: boolean;
+  reply_count: number;
+};
+export type CommunityReply = {
+  id: string;
+  parent_id: string | null;
+  author: string;
+  body: string;
+};
+export type CommunityFeed = {
+  posts: CommunityPost[];
+  more: boolean;
+  can_moderate: boolean;
+  prompt: string;
+};
+export type PostDetail = { post: CommunityPost; replies: CommunityReply[] };
+export type ReviewPost = {
+  id: string;
+  body: string;
+  author: string;
+  anonymous: boolean;
+  reasons: string[];
+  attachment?: CommunityAttachment | null;
+};
+export type CommunityWrite = (
+  action: string,
+  args: Record<string, unknown>,
+) => Promise<void>;
+
+/** Keep the server-selected prompt through route changes in the same browser tab. */
+export function communitySession() {
+  const newSession = crypto.randomUUID();
+  const key = 'wmt.community-session';
+  try {
+    const current = window.sessionStorage.getItem(key);
+    if (current) return current;
+    window.sessionStorage.setItem(key, newSession);
+  } catch {
+    // A tab with storage disabled still gets a prompt.
+  }
+  return newSession;
+}
+
+export async function communityRpc<T>(
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+export function useFeed(
+  space: string,
+  kind: string,
+  page: number,
+  session: string,
+  enabled: boolean,
+) {
+  const user = useAuth().user?.id;
+  return useQuery({
+    queryKey: ['community', space, user, kind, page, session],
+    enabled: !!user && enabled,
+    queryFn: () =>
+      communityRpc<CommunityFeed>('community_feed', {
+        p_space: space,
+        p_kind: kind,
+        p_page: page,
+        p_session: session,
+      }),
+  });
+}
+export function useCommunityWrite(): CommunityWrite {
+  const client = useQueryClient();
+  return async (action, args) => {
+    await communityRpc(action, args);
+    await client.invalidateQueries({ queryKey: ['community'] });
+    if (action === 'react_community_post')
+      void client.invalidateQueries({ queryKey: ['my-day'] });
+  };
+}
+
+/** Re-encode even small photos so the posted image does not include camera/location metadata. */
+export async function encodePostPhoto(file: File): Promise<Blob> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('unsupported_photo');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('photo_unavailable');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    if (!photo) throw new Error('photo_unavailable');
+    return photo;
+  } finally {
+    bitmap.close();
+  }
+}
