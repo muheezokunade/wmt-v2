@@ -2,7 +2,11 @@ import { accessToken } from './auth';
 import type { QuranProgress } from './quran';
 
 export type MushafVerse = { key: string; text: string; indoPak?: string | null; translation?: string | null; audio: string | null };
-export type MushafPage = { page: number; juz: number; verses: MushafVerse[]; lines?: { key: string; glyph: string; text?: string }[][] };
+export type MushafPage = {
+  page: number; juz: number; verses: MushafVerse[];
+  lines?: { key: string; glyph: string; text?: string }[][];
+  headings?: { before: number; text: string; kind: 'surah' | 'bismillah' }[];
+};
 export type Reciter = { id: number; name: string; style: string | null };
 export type ReaderSettings = {
   mode: 'mushaf' | 'verse';

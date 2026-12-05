@@ -1,3 +1,5 @@
+import { manuscriptHeadings } from './layout';
+
 type Env = {
   QF_CLIENT_ID: string;
   QF_CLIENT_SECRET: string;
@@ -98,8 +100,11 @@ async function pageContent(env: Env, page: number, reciter: number | null) {
           lines.set(word.line_number, line);
         }
       }
+      const headings = await manuscriptHeadings(<T>(path: string) => quranContent<T>(env, path), page, lines)
+        .catch(() => []);
       return {
         page, juz: verses[0]!.juz_number,
+        ...(headings.length ? { headings } : {}),
         lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
         verses: verses.map((verse) => ({
           key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,

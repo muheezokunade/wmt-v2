@@ -135,11 +135,11 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
     <div className={s.reader}>
       <div className={s.readerModes} role="group" aria-label="Reading mode">
-        <Button variant={settings.mode === 'mushaf' ? 'primary' : 'secondary'} aria-pressed={settings.mode === 'mushaf'}
+        <Button variant="secondary" aria-pressed={settings.mode === 'mushaf'}
           disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'mushaf') void updateSettings({ mode: 'mushaf' }); }}>
           Page by page
         </Button>
-        <Button variant={settings.mode === 'verse' ? 'primary' : 'secondary'} aria-pressed={settings.mode === 'verse'}
+        <Button variant="secondary" aria-pressed={settings.mode === 'verse'}
           disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'verse') void updateSettings({ mode: 'verse' }); }}>
           Verse by verse
         </Button>

@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
+import { MushafLines } from './MushafLines';
 import s from './Reader.module.css';
 
 const fontLoads = new Map<number, Promise<FontFace>>();
@@ -66,12 +67,10 @@ export function ReaderText({ data, settings, playing, preview = false }: {
   return <div className={s.arabic} style={css} data-preview={preview || undefined} lang="ar" dir="rtl" translate="no">
     {formattedPage ? <>
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
-      <div className={s.printed} aria-hidden="true">
-        {data.lines?.map((line, index) => <div key={index} className={s.line}>
-          {line.map((word, position) => <span key={position}
-            data-playing={playing === word.key || undefined}>{decodeGlyph(word.glyph)}</span>)}
-        </div>)}
-      </div>
+      <MushafLines data={data} renderLine={(line) => <div className={s.line} aria-hidden="true">
+        {line.map((word, position) => <span key={position}
+          data-playing={playing === word.key || undefined}>{decodeGlyph(word.glyph)}</span>)}
+      </div>} />
     </> : verses.map((verse) =>
       <span key={verse.key} data-script={verse.script}
         data-playing={playing === verse.key || undefined}>{verse.arabic}{' '}</span>)}

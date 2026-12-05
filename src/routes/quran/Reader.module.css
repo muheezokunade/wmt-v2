@@ -215,3 +215,20 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.printHeading {
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+  text-align: center;
+  line-height: 1.9;
+}
+
+.printHeading[data-kind='surah'] {
+  background: var(--tint-quran);
+  color: var(--label-quran);
+  border-radius: .5rem;
+}
+
+.readerModes [aria-pressed='true'] {
+  background: var(--tint-quran);
+  color: var(--label-quran);
+}
