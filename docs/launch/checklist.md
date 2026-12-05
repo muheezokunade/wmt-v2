@@ -33,7 +33,7 @@ Lighthouse 13.7.0 ran against the local production-mode build with a cold browse
 
 - [x] First-route JavaScript stayed under the 200 KB gzip budget. The baseline build was 112.2 KB gzip. [Main build and bundle budget](https://github.com/muheezokunade/wmt-v2/actions/runs/47424869245).
 - [ ] Bring the public home’s first paint below 1.5 s and time to interactive below 2.5 s. Both runs cleared its Lighthouse performance threshold of 90. [Homepage timing #103](https://github.com/muheezokunade/wmt-v2/issues/103).
-- [ ] Verify sign-in consistently meets the 85 performance threshold and paint targets. Both public routes cleared the accessibility score of 95. [Sign-in performance #104](https://github.com/muheezokunade/wmt-v2/issues/104).
+- [x] Mobile sign-in met the paint and performance targets in two cold builds on the same GitHub runner. The baseline at `0aaeff9` scored 100 for performance and accessibility on both runs, painted at 0.75–0.76 s, became interactive at 2.15–2.16 s, and recorded 34–36 ms of total blocking time. The runner used Lighthouse 13.7.0 with mobile simulated throttling. [Timing run](https://github.com/muheezokunade/wmt-v2/actions/runs/47550380927), [Sign-in performance #104](https://github.com/muheezokunade/wmt-v2/issues/104).
 - [ ] Verify signed-in Today against the interactive target using the beta fixture. [Today performance #106](https://github.com/muheezokunade/wmt-v2/issues/106).
 - [ ] Spot-check cache reuse, route-level loading, media sizes and pagination on the longer journeys with the beta fixture. Review network and rendering performance on a physical mid-range phone.
 
