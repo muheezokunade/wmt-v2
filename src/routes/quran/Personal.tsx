@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button, Hero, Row, TextLink } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { Field, QuranForm, Rating } from './QuranForms';
 import s from './Quran.module.css';
 
-export function QuranPersonal({ progress, save, revisionTo }: { progress: QuranProgress; save: QuranWrite; revisionTo: string }) {
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read' }: { progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string }) {
   const [reading, setReading] = useState(false);
   const [hifdhId, setHifdhId] = useState(() => crypto.randomUUID());
   const start = quranDay(progress.today, -30);
@@ -19,8 +20,7 @@ export function QuranPersonal({ progress, save, revisionTo }: { progress: QuranP
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
           <div className={s.line}>
             <Button aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}>Log today’s pages</Button>
-            <a className={s.mushaf} href={'https://quran.com/page/' + progress.page} target="_blank" rel="noreferrer"
-              aria-label="Open Mushaf on Quran.com in a new tab" onClick={() => setReading(true)}>Open Mushaf</a>
+            <Link className={s.mushaf} to={readerTo}>Open Mushaf</Link>
           </div>
         </Hero>
       </div>

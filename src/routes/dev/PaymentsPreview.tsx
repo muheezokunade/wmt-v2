@@ -1,0 +1,22 @@
+import { useState } from 'react';
+import { SubHeader } from '../../components/ui';
+import { PaymentsScreen } from '../admin/Payments';
+import { samplePayments } from './paymentsFixture';
+
+export function Component() {
+  const [data, setData] = useState(samplePayments);
+  return <>
+    <SubHeader title="Payments" subline="Membership fees and refunds" />
+    <PaymentsScreen owner data={data} onExport={() => undefined} actions={{
+      mark: async (member) => setData((prior) => ({ ...prior, members: prior.members.map((item) =>
+        item.id === member ? { ...item, subscription: 'active' } : item) })),
+      refund: async (id) => {
+        setData((prior) => ({ ...prior, payments: prior.payments.map((item) =>
+          item.id === id ? { ...item, refund: 'processing' } : item) }));
+        return 'processing';
+      },
+      settle: async (id, settlement) => setData((prior) => ({ ...prior, exits: prior.exits.map((item) =>
+        item.id === id ? { ...item, settlement, settled_at: '2026-12-18' } : item) })),
+    }} />
+  </>;
+}

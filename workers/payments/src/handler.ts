@@ -16,6 +16,7 @@
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
 import { checkout, verifyReturn } from './checkout';
+import { adminRefund, refundProgress } from './adminRefund';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -158,6 +159,8 @@ export async function process(env: Env, eventId: string, event: string, data: Re
                 p_refund_id: typeof data.id === 'number' ? data.id : null,
               });
       }
+    } else if (['refund.pending', 'refund.processing', 'refund.needs-attention', 'refund.failed'].includes(event)) {
+      result = await refundProgress(env, event.slice('refund.'.length), data);
     } else if (event === 'charge.dispute.create' || event === 'charge.dispute.remind') {
       const ref = transactionReference(data);
       result = ref ? await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: String(data.status ?? event) }) : 'unknown';
@@ -226,5 +229,6 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
   if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
   if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);
+  if (url.pathname === '/v1/admin/refunds' && (request.method === 'POST' || request.method === 'OPTIONS')) return adminRefund(request, env);
   return json(404, { error: 'not_found' });
 }
