@@ -7,7 +7,11 @@ describe('belts (G-04)', () => {
     expect(beltFor(1000).belt.name).toBe('Yellow');
     expect(beltFor(4000).belt.name).toBe('Green');
     expect(shownBelt(3600, 'green').name).toBe('Green');
-    expect(shownBelt(9100, 'green').name).toBe('Blue');
     expect(shownBelt(0, undefined).name).toBe('White');
+    expect(shownBelt(1200, undefined).name).toBe('Yellow'); // until the reached belt loads
+  });
+
+  it('shows the reached belt, even when XP says more (Dec-45: held at the old belt until the first v2 XP)', () => {
+    expect(shownBelt(6000, 'yellow').name).toBe('Yellow');
   });
 });

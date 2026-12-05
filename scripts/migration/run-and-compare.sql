@@ -69,6 +69,21 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
    group by 1, 2
    order by min(case coalesce(o.belt, 'white') when 'white' then 0 when 'yellow' then 1 when 'green' then 2 when 'blue' then 3
                 when 'brown' then 4 else 5 end), 2;
+  -- Dec-45 (revised 5 Dec): everyone keeps their old belt and starts v2 with 0 XP. Both must be 0.
+  \echo 'Dec-45 checks (both must be 0):'
+  select 'belt changed at switch' as what, count(*) as members
+    from moved m
+    left join lateral (select lower(split_part(h.to_belt, ' ', 1)) as belt from migration.old_belt_history h
+                        where h.user_id = m.old_id
+                        order by h.evaluation_date desc nulls last, h.created_at desc nulls last limit 1) o on true
+    left join lateral (select b.belt from public.member_belts b
+                        where b.user_id = m.new_id and b.space_id = (select id from public.spaces where slug = 'wmt')
+                        order by b.rank desc limit 1) n on true
+   where coalesce(o.belt, 'white') <> coalesce(n.belt, 'white')
+  union all
+  select 'XP after move above 0', count(*)
+    from public.member_stats st
+   where st.space_id = (select id from public.spaces where slug = 'wmt') and st.user_id in (select new_id from moved) and st.xp > 0;
 \else
   \echo 'belts: not compared (old belt history is loaded once MG-01 slice 2 is on main)'
 \endif
@@ -77,15 +92,23 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
 -- to the open missed-day items v2 holds for moved members (buddy notes are reported, not moved).
 select to_regclass('migration.old_penalties') is not null as has_penalties \gset
 \if :has_penalties
-  \echo 'Obligations still open, old app (penalties by kind) and v2 (open missed-day items by kind):'
-  select 'old app' as side, kind, count(*) as open
-    from migration.old_penalties where settled_at is null and user_id in (select old_id from moved) group by kind
+  \echo 'Obligations, old app penalties by kind (all, unsettled, newest) and v2 open missed-day items:'
+  -- Every kind is listed, with 0 where there are none (reviewer, 5 Dec: the first run showed only
+  -- the total, because every old penalty was settled).
+  select k.kind,
+         (select count(*) from migration.old_penalties p where p.kind = k.kind and p.user_id in (select old_id from moved)) as old_all,
+         (select count(*) from migration.old_penalties p where p.kind = k.kind and p.settled_at is null
+                                                          and p.user_id in (select old_id from moved)) as old_unsettled,
+         (select max(p.date) from migration.old_penalties p where p.kind = k.kind and p.user_id in (select old_id from moved)) as old_newest,
+         (select count(*) from public.miss_items i where i.status = 'open' and i.member_id in (select new_id from moved)
+             and i.kind::text = case k.kind when 'vn' then 'reflection_note' when 'donation' then 'donation' else 'buddy_note' end) as v2_open
+    from (values ('vn'), ('donation'), ('buddy_vn')) k (kind)
   union all
-  select 'old app (all, settled or not)', 'any', count(*) from migration.old_penalties where user_id in (select old_id from moved)
-  union all
-  select 'v2', i.kind::text, count(*) from public.miss_items i
-   where i.status = 'open' and i.member_id in (select new_id from moved) group by i.kind
-  order by 1, 2;
+  select 'other kinds', (select count(*) from migration.old_penalties p where p.kind not in ('vn', 'donation', 'buddy_vn')
+                                                                   and p.user_id in (select old_id from moved)),
+         (select count(*) from migration.old_penalties p where p.kind not in ('vn', 'donation', 'buddy_vn') and p.settled_at is null
+                                                          and p.user_id in (select old_id from moved)),
+         null, null;
 \endif
 
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
