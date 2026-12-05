@@ -1,0 +1,56 @@
+# Moving members from the old app (MG-01, at the switch)
+
+The move itself is built and rehearsed every week (MG-02's dry run). This page is the order to run it in on **production**, once, at the switch. Muheez runs it, or a builder runs it with him watching. Nothing here is run on staging with real data, and nothing writes to the old app.
+
+## Before the day
+
+- [ ] **Dry run green on `main`** (GitHub → Actions → Migration dry run, the last Monday run or a manual one). Its compare must show:
+  - members 176 = 176 (or the day's count), coins equal
+  - check-ins: **unexplained 0** (the rest have a reason in `migration.issues`)
+  - belts: **belt changed at switch 0**, **XP after move above 0: 0** (Dec-45)
+  - obligations, pardons and plans as expected
+- [ ] **Read access** for `wmt_migration_ro` on the 16 tables plus `pardon_requests`, `pardon_request_reviewers`, `pardon_votes`, `comeback_plans` and `pip_plans` (each export file is empty, not failing, without it), and read-only access to the old journal images (Dec-49).
+- [ ] **Production is ready:** every item in `docs/production-checklist.md` ticked, migrations applied, the WMT owner set.
+- [ ] **A backup** of production from that night (F-09), and its restore test green.
+- [ ] **Free day:** the switch day is a free day in both apps, so nobody's day is cut in half.
+
+## On the day, in this order
+
+1. **Freeze the old app.** Turn on its read-only notice; no new check-ins from here on. Note the time: that date is the **cutover**.
+2. **Export it**, read-only: `psql "$OLD_APP_DB_URL" -f scripts/migration/export-old.sql` in a fresh empty folder on a trusted machine or a CI runner (never committed, never uploaded). Check the counts it prints.
+3. **Load the export into production's migration schema**: `psql "$PRODUCTION_DB_URL" -f scripts/migration/load-export.sql` from the same folder. This only fills `migration.old_*`; members see nothing yet.
+4. **Create the accounts** (this page's main step, below).
+5. **Run the move**, in one session, with the cutover date (`YYYY-MM-DD`):
+   ```sql
+   select migration.run();
+   select migration.run_history(null, 'YYYY-MM-DD');
+   select migration.run_records(null, 'YYYY-MM-DD');
+   select migration.report_checkin_gaps('YYYY-MM-DD');
+   ```
+   Each step is safe to run again: a second run moves nothing new (`migration.id_map`).
+6. **Compare**: run the compare part of `scripts/migration/run-and-compare.sql` (from "Totals, old app vs v2") against production. It must match the last dry run.
+7. **Journal images** (Dec-49): copy them into production files, read-only from the old app (its own runbook section, with MG-01's journal images task).
+8. **Look at `migration.issues`** with an admin (`select kind, count(*) … group by kind`): no v2 account, pairs that break v2's rules, pardon days already taken, check-ins not moved, and so on. Each kind has its own fix; none blocks the switch.
+9. **Announce.** Only now does anyone hear about v2: Muheez's message, with the link. Members sign in with their old email (a code, or Google with the same address).
+
+## Step 4: creating the accounts
+
+`migration.run` finds each member by email in Supabase Auth, so the accounts come first. They are made through the Auth admin API, never by writing `auth.users`:
+
+```bash
+SUPABASE_URL=https://hnrqxljywcecfucvtyrh.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=… \
+node scripts/migration/create-accounts.mjs old_users.csv --confirm
+```
+
+- **No email is sent.** Each account is created with its email confirmed and no invite, so members first hear of v2 at step 9. Sign-in is the usual email code or Google.
+- **Safe to run twice:** an email that already has an account (someone who joined v2 early) is counted as `existing` and left alone; `migration.run` then links that account.
+- **Counts only:** it prints `{"emails", "not_an_email", "created", "existing", "failed"}` and never an address. `failed` above 0 exits with an error; run it again (it skips what was made).
+- **The key:** production's service-role key is pasted by Muheez into the terminal for this one run (or into a one-off GitHub Environment secret), and never committed, logged or kept. Staging's key is never used for production.
+- Owners and admins in the old app come in as admins of the WMT Space and pay no fee (Dec-46).
+
+## If something goes wrong
+
+- **Before step 9**, nobody has seen v2: fix and run the step again (every step is idempotent). For anything worse, restore the night's backup (F-09) and start again from step 3.
+- **Accounts made by mistake** (wrong project): delete them in Supabase → Authentication, or with the admin API, before anyone signs in.
+- **After step 9**, don't restore over members' new data; fix forward, and say so on #27.
