@@ -1,0 +1,14 @@
+name = "wmt-registration"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[env.staging.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
+
+[[env.staging.ratelimits]]
+name = "REGISTRATION_LIMIT"
+namespace_id = "20270127"
+simple = { limit = 8, period = 60 }

@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(43);
+select plan(44);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -83,6 +83,10 @@ insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) va
 insert into public.subscriptions (id, space_id, user_id, plan_id) values
   ('0000000a-0000-0000-0000-0000000000c3', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000c2'),
   ('0000000b-0000-0000-0000-0000000000c3', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000c2');
+-- PAY-06: a cancellation each.
+insert into public.membership_exits (space_id, user_id, subscription_id, cancelled_at, access_until, in_trial, days_remaining, amount_kobo, voice_notes) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000c3', now(), now(), true, 0, 0, 0),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000c3', now(), now(), true, 0, 0, 0);
 insert into public.invoices (id, space_id, user_id, subscription_id, amount_kobo) values
   ('0000000a-0000-0000-0000-0000000000c4', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-0000000000c3', 500000),
   ('0000000b-0000-0000-0000-0000000000c4', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-0000000000c3', 500000);
@@ -126,6 +130,10 @@ insert into public.journal_entries (space_id, user_id, day, client_id) values
 insert into public.seasons (space_id, title, starts_on, ends_on) values
   ('0000000a-0000-0000-0000-000000000000', 'Season A', current_date, current_date + 30),
   ('0000000b-0000-0000-0000-000000000000', 'Season B', current_date, current_date + 30);
+-- G-13: a month review each.
+insert into public.month_reviews (space_id, user_id, month, worked) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', date_trunc('month', current_date)::date, 'A'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', date_trunc('month', current_date)::date, 'B');
 -- G-06: a certificate each (codes made up for the test).
 insert into public.certificates (space_id, user_id, kind, subject, title, code) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),
@@ -467,6 +475,10 @@ select throws_ok(
   $$ update public.audit_log set action = 'edited' $$,
   '42501', null, 'audit_log rows cannot be changed');
 
+select ok(not exists (
+  select 1 from unnest(array['community_posts','community_replies','community_reactions','community_reports','community_preferences']) t
+    where has_table_privilege('authenticated','public.'||t,'select')
+),'Community raw rows are private; member-facing RPCs project active Space and family data');
 -- G-14: site registration data is not visible to any authenticated member or Space owner.
 select ok(not has_table_privilege('authenticated','public.website_registrations','select'),
   'Website registrations cannot be selected from any Space by members');

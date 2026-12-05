@@ -12,7 +12,7 @@
 .title { margin: 0; font-size: 30px; line-height: 37px; font-weight: 700; letter-spacing: -0.015em; }
 .lead { margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-muted); }
 .label { display: block; margin: 24px 0 8px; font-size: 15px; font-weight: 600; }
-.input { width: 100%; box-sizing: border-box; height: 52px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 17px; }
+.input { width: 100%; box-sizing: border-box; height: 52px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 17px; --field-fs: 17px; }
 .choices { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .chips { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
 .choice {

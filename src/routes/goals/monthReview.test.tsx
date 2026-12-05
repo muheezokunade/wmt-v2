@@ -1,0 +1,48 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as review from '../../lib/monthReview';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/monthReview', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/monthReview')>();
+  return { ...real, saveMonthReview: vi.fn() };
+});
+afterEach(() => vi.clearAllMocks());
+
+const RECAP: review.MonthRecap = {
+  month: '2027-03-01', ready: true, days_on_track: 22, days_counted: 28, perfect_days: 4,
+  goals: [
+    { id: 'g1', title: 'Read', pillar: 'learning', target: 10, unit: 'sessions', progress: 8, pct: 80, hit: true },
+    { id: 'g2', title: 'Walk', pillar: 'health', target: 20, unit: 'walks', progress: 5, pct: 25, hit: false },
+  ],
+  review: null,
+};
+
+describe('Month review (G-13)', () => {
+  it('opens in the last 3 days of a month and the first 3 of the next', () => {
+    expect(review.reviewMonthFor('2027-03-28')).toBeNull();
+    expect(review.reviewMonthFor('2027-03-29')).toBe('2027-03-01');
+    expect(review.reviewMonthFor('2027-02-26')).toBe('2027-02-01');
+    expect(review.reviewMonthFor('2027-04-03')).toBe('2027-03-01');
+    expect(review.reviewMonthFor('2027-04-04')).toBeNull();
+  });
+
+  it('shows days on track, each goal HIT or MISSED at 80%, and saves the three answers', async () => {
+    const user = userEvent.setup();
+    vi.mocked(review.saveMonthReview).mockResolvedValue(true);
+    const view = renderApp('/goals/review/2027-03-01');
+    view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
+    expect(await screen.findByText('22')).toBeTruthy();
+    expect(screen.getByText('on track · 4 perfect · 1 of 2 goals hit')).toBeTruthy();
+    expect(screen.getByText('HIT')).toBeTruthy();
+    expect(screen.getByText('MISSED')).toBeTruthy();
+    expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
+    await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
+    await user.type(screen.getByLabelText('Where did you fall short, and why?'), 'Evenings');
+    await user.type(screen.getByLabelText("One thing you'll change next month"), 'Phone away at 10');
+    await user.click(screen.getByRole('button', { name: 'Save review' }));
+    await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));
+    expect(await screen.findByText('Saved. +50 XP for your month review.')).toBeTruthy();
+  });
+});

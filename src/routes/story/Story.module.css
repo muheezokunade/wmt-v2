@@ -1,0 +1,74 @@
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  background: #eaf2f0;
+  color: var(--ink, #16191f);
+}
+
+.frame {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  max-width: 42rem;
+  padding: max(12px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  margin-inline: auto;
+}
+
+.progress, .actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.progress button {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  min-height: 24px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.progress button::after {
+  content: "";
+  width: 100%;
+  height: 3px;
+  background: #bdc5c4;
+  border-radius: 3px;
+}
+
+.progress button[data-filled="true"]::after { background: #16191f; }
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: #105c52;
+}
+
+.top a {
+  background: transparent;
+  color: #16191f;
+  font-size: 24px;
+  min-width: 46px;
+  padding: 0;
+}
+
+.content { flex: 1; padding-block: clamp(56px, 14dvh, 126px) 34px; }
+.kicker { color: #105c52; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 18px; }
+.kicker:focus { outline: none; }
+.stat { margin: 0 0 26px; font-size: clamp(29px, 7vw, 42px); line-height: 1.15; }
+.stat strong { font-size: clamp(74px, 17vw, 110px); font-weight: 500; }
+.headline { font-size: clamp(23px, 5.7vw, 35px); font-weight: 700; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
+.detail { font-size: 15px; color: #31534c; line-height: 1.55; margin: 0 0 8px; }
+.actions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.questions { display: grid; gap: 8px; }
+.questions label { font-weight: 750; }
+.questions details { font-size: 13px; color: #31534c; }
+.questions textarea { box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid #91a6a0; padding: 10px; border-radius: 4px; font: inherit; margin-bottom: 12px; }
+.status { padding: 24px; }

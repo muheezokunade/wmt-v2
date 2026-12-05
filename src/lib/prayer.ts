@@ -29,6 +29,14 @@ export const PRAYERS: Array<{ key: PrayerKey; label: string }> = [
   { key: 'isha', label: 'Isha' },
 ];
 
+/** D-19: on a Friday, Dhuhr is shown as Jumu'ah (the arc's label; the action says "Jumu'ah or Dhuhr"). */
+export function isFriday(day: string): boolean {
+  return new Date(`${day}T12:00:00Z`).getUTCDay() === 5;
+}
+export function prayersFor(day: string | null | undefined): Array<{ key: PrayerKey; label: string }> {
+  return day && isFriday(day) ? PRAYERS.map((p) => (p.key === 'dhuhr' ? { ...p, label: "Jumu'ah" } : p)) : PRAYERS;
+}
+
 const CACHE = 'wmt.prayer-times.v1';
 type Cache = Record<string, Omit<PrayerTimes, 'stale'>>;
 const placeKey = (p: PrayerPlace) => `${p.city.trim().toLowerCase()}|${p.country.trim().toLowerCase()}|${p.method}`;
