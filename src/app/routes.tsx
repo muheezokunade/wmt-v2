@@ -82,6 +82,9 @@ export const routes: RouteObject[] = [
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).
+  ...['/signup', '/login', '/forgot-password'].map((path) => ({
+    path, element: <Navigate to="/signin" replace />,
+  })),
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
