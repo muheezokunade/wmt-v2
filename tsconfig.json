@@ -20,6 +20,9 @@
       "path": "./workers/notify"
     },
     {
+      "path": "./workers/registration"
+    },
+    {
       "path": "./workers/quran"
     }
   ]
