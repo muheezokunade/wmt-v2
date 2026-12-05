@@ -5,6 +5,7 @@ import { Button, GoalRing, Hero, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { monthCard, shareCard } from '../../lib/shareCard';
 import s from './Goals.module.css';
 
 /**
@@ -95,6 +96,18 @@ export function Component() {
             <div className={s.reviewActions}>
               <Button block disabled={busy} onClick={() => void save()}>
                 {busy ? 'Saving…' : 'Save review'}
+              </Button>
+              {/* G-11: the month as a card for WhatsApp status. */}
+              <Button
+                block
+                variant="secondary"
+                onClick={() =>
+                  void shareCard(monthCard(monthLabel(month).split(' ')[0]!, r.days_on_track, r.days_counted, r.perfect_days, hit, r.goals.length)).catch(() =>
+                    setNotice("We couldn't make the card on this phone. Try again later."),
+                  )
+                }
+              >
+                Share my month
               </Button>
             </div>
             {notice && (

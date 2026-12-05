@@ -2,8 +2,13 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as review from '../../lib/monthReview';
+import * as cards from '../../lib/shareCard';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
+vi.mock('../../lib/shareCard', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/shareCard')>();
+  return { ...real, shareCard: vi.fn().mockResolvedValue('shared') };
+});
 vi.mock('../../lib/monthReview', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/monthReview')>();
   return { ...real, saveMonthReview: vi.fn() };
@@ -44,5 +49,15 @@ describe('Month review (G-13)', () => {
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));
     expect(await screen.findByText('Saved. +50 XP for your month review.')).toBeTruthy();
+  });
+
+  it('shares the month as a card (G-11)', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/goals/review/2027-03-01');
+    view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
+    await user.click(await screen.findByRole('button', { name: 'Share my month' }));
+    expect(cards.shareCard).toHaveBeenCalledWith({
+      label: 'MARCH', value: '22', unit: 'of 28 days', line: 'On track this month.', sub: '4 perfect · 1 of 2 goals hit',
+    });
   });
 });
