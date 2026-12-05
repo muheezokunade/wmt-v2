@@ -1,0 +1,234 @@
+@font-face {
+  font-family: 'Quran Foundation Hafs';
+  src: url('https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2') format('woff2');
+  font-display: swap;
+}
+
+.reader {
+  width: min(100%, 48rem);
+  margin: 0 auto;
+  padding: 1rem clamp(1rem, 4vw, 2rem) 1.5rem;
+}
+
+.navigation,
+.audio,
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.arabic {
+  margin: 1rem 0;
+  padding: clamp(.75rem, 4vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 1rem);
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+  font-size: clamp(1.7rem, 4.5vw, 2.5rem);
+  line-height: 2.15;
+  text-align: center;
+  touch-action: pan-y pinch-zoom;
+  overflow-wrap: anywhere;
+}
+
+.arabic [data-playing] {
+  color: var(--label-quran);
+  background: var(--tint-quran);
+  border-radius: .25rem;
+}
+
+.audio {
+  background: var(--tint-quran);
+  padding: .75rem;
+  border-radius: .75rem;
+  justify-content: flex-start;
+}
+
+.audio label {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.reader select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .5rem;
+  border: 1px solid var(--field-border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.credit {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.credit a {
+  color: var(--accent);
+}
+
+.link {
+  margin-block: 1rem;
+}
+
+.link summary {
+  cursor: pointer;
+  padding-block: .65rem;
+}
+
+.footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.arabic[data-preview] {
+  font-family: var(--font-arabic);
+}
+
+@font-face {
+  font-family: 'Quran Foundation IndoPak';
+  src: url('https://verses.quran.foundation/fonts/quran/hafs/nastaleeq/indopak/indopak-nastaleeq-waqf-lazim-v4.2.1.woff2') format('woff2');
+  font-display: swap;
+}
+
+.readerModes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.settings {
+  margin: .65rem 0 1rem;
+}
+
+.settings summary {
+  min-height: 44px;
+  padding-block: .6rem;
+  cursor: pointer;
+}
+
+.settings fieldset {
+  min-width: 0;
+  padding: .75rem;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+
+.settings p {
+  margin: .25rem 0 .75rem;
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+}
+
+.reader select,
+.reader input {
+  font-size: 16px;
+}
+
+.settings input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.swipe {
+  touch-action: pan-y pinch-zoom;
+}
+
+.arabic,
+.ayah {
+  font-size: var(--reader-arabic-size);
+}
+
+.ayah {
+  margin: 0;
+  line-height: 2.2;
+  overflow-wrap: anywhere;
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+}
+
+.arabic [data-script='indopak'],
+.ayah[data-script='indopak'] {
+  font-family: 'Quran Foundation IndoPak', var(--font-arabic);
+}
+
+.arabic[data-preview] [data-script],
+.ayah[data-preview] {
+  font-family: var(--font-arabic);
+}
+
+.printed {
+  font-family: var(--reader-qpc-font);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: .35em;
+}
+
+.verseList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.verse {
+  border-bottom: 1px solid var(--line);
+  padding: .75rem .25rem;
+  overflow-wrap: anywhere;
+}
+
+.ayahNumber,
+.pageMarker {
+  color: var(--label-quran);
+  font-size: var(--fs-meta);
+}
+
+.translation {
+  font-size: var(--reader-translation-size);
+  margin: .5rem 0 0;
+}
+
+.ayah[data-playing] {
+  color: var(--label-quran);
+  background: var(--tint-quran);
+  border-radius: .25rem;
+}
+
+.continue {
+  padding-block: .75rem;
+}
+
+.assistive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.printHeading {
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+  text-align: center;
+  line-height: 1.9;
+}
+
+.printHeading[data-kind='surah'] {
+  background: var(--tint-quran);
+  color: var(--label-quran);
+  border-radius: .5rem;
+}
+
+.readerModes [aria-pressed='true'] {
+  background: var(--tint-quran);
+  color: var(--label-quran);
+}

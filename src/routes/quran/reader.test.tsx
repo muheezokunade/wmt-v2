@@ -1,0 +1,57 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import { MushafReader } from './Reader';
+import type { readerContent, ReaderProgress } from '../../lib/quranReader';
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const data: ReaderProgress = {
+  progress: { today: '2026-12-07', page: 604, start_page: 604, today_pages: 0, month_pages: 0, monthly_goal: 60,
+    focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0 },
+  action: null, actions: [{ id: 'faith-action', title: 'Read Qur’an' }],
+};
+const load: typeof readerContent = async <T,>(path: string) => {
+  if (path === '/v1/reciters') return [{ id: 7, name: 'Reciter', style: null }] as T;
+  const page = path.includes('/604') ? 604 : 1;
+  return { page, juz: page === 604 ? 30 : 1, verses: [
+    { key: '1:1', text: 'First ayah fixture', audio: 'https://example.test/1.mp3' },
+    { key: '1:2', text: 'Second ayah fixture', audio: 'https://example.test/2.mp3' },
+  ] } as T;
+};
+
+function renderReader() {
+  const onSave = vi.fn(async () => undefined);
+  const onLink = vi.fn(async () => undefined);
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><MushafReader data={data} backTo="/today" load={load} onSave={onSave} onSettings={vi.fn()} onLink={onLink} onReload={vi.fn()} /></MemoryRouter>
+  </QueryClientProvider>);
+  return { ...view, onSave, onLink };
+}
+
+it('highlights the ayah being played and advances through the page', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const { container } = renderReader();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Play recitation' }));
+  expect(screen.getByText('First ayah fixture').getAttribute('data-playing')).toBe('true');
+  fireEvent.ended(container.querySelector('audio')!);
+  expect(screen.getByText('Second ayah fixture').getAttribute('data-playing')).toBe('true');
+  fireEvent.ended(container.querySelector('audio')!);
+  expect(container.querySelector('[data-playing]')).toBeNull();
+});
+
+it('opens on the saved page, wraps to page one and saves two pages with one action', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const { onSave } = renderReader();
+  const user = userEvent.setup();
+  expect(await screen.findByText('Page 604 of 604 · Juz 30')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(await screen.findByText('Page 1 of 604 · Juz 1')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Done reading · log 2 pages' }));
+  expect(await screen.findByText('Reading saved.')).toBeTruthy();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(data.progress, expect.any(String), 2);
+});
