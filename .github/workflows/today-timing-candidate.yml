@@ -30,10 +30,9 @@ jobs:
           export CHROME_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
           baseline="$RUNNER_TEMP/wmt-launch-baseline"
           git worktree add --detach "$baseline" "$BASE_SHA"
-          ln -s "$PWD/node_modules" "$baseline/node_modules"
 
           npm run build
-          (cd "$baseline" && npm run build)
+          (cd "$baseline" && npm ci && npm run build)
           node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/candidate.log" 2>&1 &
           (cd "$baseline" && exec node_modules/.bin/vite preview --host 127.0.0.1 --port 4174 --strictPort) > "$RUNNER_TEMP/baseline.log" 2>&1 &
           for port in 4173 4174; do
