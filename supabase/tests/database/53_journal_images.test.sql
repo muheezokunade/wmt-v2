@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(8);
+select plan(9);
 
 select set_config('wmt.test_now', '2026-12-04 09:00+00', true);
 insert into auth.users (id, email) values
@@ -23,18 +23,22 @@ select migration.run_records();
 select is(migration.journal_image_plan(),
   '{"images": 2, "images_attached": 0, "entries_with_images": 1, "entries_moved_with_images": 1}'::jsonb, 'the plan: one entry, two images');
 
--- The copy at the switch puts the bytes in R2, then attaches each (here the second one first).
-select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/second.webp', 'journal/test/second.webp', 'image/webp', 2048);
-select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/first.jpg', 'journal/test/first.jpg', 'image/jpeg', 4096);
+-- The copy at the switch attaches each (here the second one first), then uploads to the key it gets.
+create temp table second as select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/second.webp', 'image/webp', 2048) j;
+select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/first.jpg', 'image/jpeg', 4096);
 select results_eq(
-  $$ select f.r2_key from public.journal_entries j cross join lateral unnest(j.image_file_ids) with ordinality u(id, n)
-      join public.files f on f.id = u.id where j.user_id = 'a5300000-0000-4000-8000-0000000000e1' order by u.n $$,
-  $$ values ('journal/test/first.jpg'), ('journal/test/second.webp') $$, 'attached to the moved entry, in the old order');
-select is((select owner_id from public.files where r2_key = 'journal/test/first.jpg'), 'a5300000-0000-4000-8000-0000000000e1'::uuid,
+  $$ select im.old_id from public.journal_entries j cross join lateral unnest(j.image_file_ids) with ordinality u(id, n)
+      join migration.id_map im on im.old_table = 'journal_images' and im.new_id = u.id
+     where j.user_id = 'a5300000-0000-4000-8000-0000000000e1' order by u.n $$,
+  $$ values ('b5300000/entry/first.jpg'), ('b5300000/entry/second.webp') $$, 'attached to the moved entry, in the old order');
+select is((select f.owner_id from public.files f join migration.id_map im on im.new_id = f.id
+            where im.old_table = 'journal_images' and im.old_id = 'b5300000/entry/first.jpg'), 'a5300000-0000-4000-8000-0000000000e1'::uuid,
   'as the author''s files');
-select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/first.jpg', 'journal/test/first-again.jpg', 'image/jpeg', 4096);
-select is((select count(*)::int from public.files where kind = 'journal_image'), 2, 'safe to run again: one file per old image');
-select throws_ok($$ select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'someone/else.jpg', 'x/y.jpg', 'image/jpeg', 10) $$,
+select ok((select j ->> 'r2_key' from second) like '%/journal_image/' || (select j ->> 'file_id' from second),
+  'the key to upload to is the one the files table set');
+select is(migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'b5300000/entry/second.webp', 'image/webp', 2048),
+  (select j from second), 'safe to run again: the same file and key, so a failed upload is retried');
+select throws_ok($$ select migration.attach_journal_image('b5300000-0000-4000-8000-0000000000e1', 'someone/else.jpg', 'image/jpeg', 10) $$,
   '22023', 'unknown_image', 'only the entry''s own images');
 
 -- Who sees them: the author, not another member, and not an admin (the entry is private).

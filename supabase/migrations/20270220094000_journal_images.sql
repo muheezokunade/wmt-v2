@@ -30,11 +30,13 @@ create policy files_select on public.files for select to authenticated using (
 -- The export's image paths (old 'journal-media' object names), per entry.
 alter table migration.old_journal_entries add column image_paths text[] not null default '{}';
 
--- For the copy at the switch: after an image's bytes are in R2 under p_r2_key, record it as a
--- file of the entry's author and attach it to the moved entry, in its old position. Safe to run
--- again: the same old path is attached once (migration.id_map).
-create function migration.attach_journal_image(p_old_entry uuid, p_path text, p_r2_key text, p_mime text, p_bytes integer)
-returns uuid
+-- For the copy at the switch: record an old image as a file of the entry's author, attached to the
+-- moved entry in its old place, and return where its bytes go. The r2_key is set by the files
+-- table itself (a row never points at another object), so the copy uploads to the key this
+-- returns. Safe to run again: the same old path gives the same file and key, so a failed upload
+-- is simply retried.
+create function migration.attach_journal_image(p_old_entry uuid, p_path text, p_mime text, p_bytes integer)
+returns jsonb
 language plpgsql
 set search_path = ''
 as $$
@@ -43,23 +45,24 @@ declare
   o migration.old_journal_entries;
   v_file uuid := migration.new_id('journal_images', p_path);
 begin
-  if v_file is not null then return v_file; end if;
-  select * into o from migration.old_journal_entries where id = p_old_entry;
-  if o.id is null or not (p_path = any (o.image_paths)) then raise exception 'unknown_image' using errcode = '22023'; end if;
-  select * into e from public.journal_entries where client_id = migration.stable_uuid('journal:' || p_old_entry);
-  if e.id is null then raise exception 'entry_not_moved' using errcode = '22023'; end if;
-  insert into public.files (space_id, owner_id, kind, r2_key, mime, size_bytes, created_at)
-  values (e.space_id, e.user_id, 'journal_image', p_r2_key, p_mime, p_bytes, e.closed_at)
-  returning id into v_file;
-  perform migration.remember('journal_images', p_path, v_file);
-  -- The entry's images so far, in their old order.
-  update public.journal_entries j
-     set image_file_ids = (
-       select array_agg(im.new_id order by array_position(o.image_paths, im.old_id))
-         from migration.id_map im
-        where im.old_table = 'journal_images' and im.old_id = any (o.image_paths))
-   where j.id = e.id;
-  return v_file;
+  if v_file is null then
+    select * into o from migration.old_journal_entries where id = p_old_entry;
+    if o.id is null or not (p_path = any (o.image_paths)) then raise exception 'unknown_image' using errcode = '22023'; end if;
+    select * into e from public.journal_entries where client_id = migration.stable_uuid('journal:' || p_old_entry);
+    if e.id is null then raise exception 'entry_not_moved' using errcode = '22023'; end if;
+    insert into public.files (space_id, owner_id, kind, r2_key, mime, size_bytes, created_at)
+    values (e.space_id, e.user_id, 'journal_image', 'pending', p_mime, p_bytes, e.closed_at)
+    returning id into v_file;
+    perform migration.remember('journal_images', p_path, v_file);
+    -- The entry's images so far, in their old order.
+    update public.journal_entries j
+       set image_file_ids = (
+         select array_agg(im.new_id order by array_position(o.image_paths, im.old_id))
+           from migration.id_map im
+          where im.old_table = 'journal_images' and im.old_id = any (o.image_paths))
+     where j.id = e.id;
+  end if;
+  return (select jsonb_build_object('file_id', f.id, 'r2_key', f.r2_key) from public.files f where f.id = v_file);
 end;
 $$;
 
@@ -80,5 +83,5 @@ as $$
   join migration.id_map u on u.old_table = 'users' and u.old_id = e.user_id::text
 $$;
 
-revoke execute on function migration.attach_journal_image(uuid, text, text, text, integer), migration.journal_image_plan()
+revoke execute on function migration.attach_journal_image(uuid, text, text, integer), migration.journal_image_plan()
   from public, anon, authenticated;
