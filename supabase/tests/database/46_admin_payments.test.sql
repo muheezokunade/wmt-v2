@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000004601', 'payments-owner@example.test'),
@@ -59,6 +59,13 @@ select set_config('test.admin_refund', (public.reserve_admin_refund('00000000-00
 select is(public.reserve_admin_refund('00000000-0000-0000-0000-000000004604', '00000000-0000-0000-0000-000000004607',
   '00000000-0000-0000-0000-000000004602', 'Duplicate payment')->>'request',
   current_setting('test.admin_refund'), 'A retry reuses the same provider reference');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000004603","role":"authenticated"}', true);
+set local role authenticated;
+select is((select reason from public.refunds where payment_id = '00000000-0000-0000-0000-000000004607'),
+  'refund', 'The member can see the refund without reading the internal reason');
+select is_empty($$select details from public.audit_log where action = 'payment.refund_requested'$$,
+  'The policy keeps the refund request audit note private');
+set local role service_role;
 select public.record_admin_refund_update(current_setting('test.admin_refund'), 4608, 'processing');
 select is(public.apply_payment_reversal('wmt_refund_fixture', 'refund', 500000, 4608), 'applied', 'Verified refund applies through PAY-08');
 select is(public.apply_payment_reversal('wmt_refund_fixture', 'refund', 500000, 4608), 'already', 'Verified refund replay is harmless');

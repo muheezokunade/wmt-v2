@@ -146,11 +146,11 @@ begin
   select * into r from public.refunds where payment_id = p.id and status = 'pending' order by created_at desc limit 1;
   if r.id is null then
     insert into public.refunds (id, space_id, payment_id, amount_kobo, reason, requested_by, request_reference)
-    values (v_id, p_space, p_payment, p.amount_kobo, btrim(p_reason), p_actor, 'wmt_refund_' || replace(v_id::text, '-', ''))
+    values (v_id, p_space, p_payment, p.amount_kobo, 'refund', p_actor, 'wmt_refund_' || replace(v_id::text, '-', ''))
     returning * into r;
     insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
     values (p_space, p_actor, 'payment.refund_requested', 'payments', p.id,
-      jsonb_build_object('reference', r.request_reference, 'amount_kobo', r.amount_kobo, 'reason', r.reason));
+      jsonb_build_object('reference', r.request_reference, 'amount_kobo', r.amount_kobo, 'reason', btrim(p_reason)));
   end if;
   return jsonb_build_object('request', r.request_reference, 'payment_reference', p.reference,
     'payment_id', p.paystack_id, 'currency', p.currency, 'amount', r.amount_kobo,
