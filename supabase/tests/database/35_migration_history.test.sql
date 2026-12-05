@@ -1,5 +1,5 @@
 -- MG-01 part 2, slice 2: migration.run_history closes migrated days with v2's engine, without new
--- obligations or day coins paid twice, brings old coins and the belt floor, and the old app's
+-- obligations or day coins paid twice, brings old coins and her old belt (Dec-45: no XP), and the old app's
 -- still-open obligations. Runs twice with the same result. Synthetic old rows; all rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -34,9 +34,9 @@ insert into migration.old_leave_bookings (id, user_id, leave_date, status) value
 insert into migration.old_free_days (day, reason) values ('2026-11-06', 'Old app free day');
 
 select migration.run('mgh-zainab@example.test');
-select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j ->> 'belt_floors')::int, (j ->> 'obligations')::int
+select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j ->> 'belts_written')::int, (j ->> 'obligations')::int
                       from (select migration.run_history('mgh-zainab@example.test') j) x $$,
-  $$ values (9, 2, 1, 2) $$, 'nine days closed (1 to 9 November), two old coin rows, one belt floor, two open obligations');
+  $$ values (9, 2, 1, 2) $$, 'nine days closed (1 to 9 November), two old coin rows, her old Yellow belt (White she has already), two open obligations');
 
 select results_eq($$ select day, status::text from public.day_results where user_id = 'a9100000-0000-4000-8000-0000000000e1' and day <= '2026-11-03' order by day $$,
   $$ values ('2026-11-01'::date, 'perfect'), ('2026-11-02'::date, 'perfect'), ('2026-11-03'::date, 'missed') $$,
@@ -51,8 +51,8 @@ select is((select coins from public.member_stats where user_id = 'a9100000-0000-
   'coins are the old app''s 6, not paid again for the perfect days');
 select is((select coalesce(sum(amount), 0)::int from public.coin_ledger where user_id = 'a9100000-0000-4000-8000-0000000000e1' and key like 'day:%'), 0,
   'the day coins net to nothing');
-select is((select xp from public.member_stats where user_id = 'a9100000-0000-4000-8000-0000000000e1'), 1000,
-  'XP from her history (40) topped up to her old Yellow belt''s 1,000');
+select is((select coalesce(xp, 0) from public.member_stats where user_id = 'a9100000-0000-4000-8000-0000000000e1'), 0,
+  'Dec-45 (revised): no XP from her history, she starts v2 at 0');
 select results_eq($$ select kind::text, status::text, due_at from public.miss_items
                       where member_id = 'a9100000-0000-4000-8000-0000000000e1' and status <> 'void' order by kind $$,
   $$ values ('donation', 'open', '2026-11-06 22:00+00'::timestamptz), ('reflection_note', 'open', '2026-11-04 08:00+00'::timestamptz) $$,
@@ -66,7 +66,7 @@ select (select count(*) from public.day_results where user_id = 'a9100000-0000-4
        (select count(*) from public.coin_ledger where user_id = 'a9100000-0000-4000-8000-0000000000e1')::int c,
        (select count(*) from public.xp_ledger where user_id = 'a9100000-0000-4000-8000-0000000000e1')::int x,
        (select count(*) from public.miss_items where member_id = 'a9100000-0000-4000-8000-0000000000e1')::int i;
-select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j ->> 'belt_floors')::int, (j ->> 'obligations')::int
+select results_eq($$ select (j ->> 'days_closed')::int, (j ->> 'coins')::int, (j ->> 'belts_written')::int, (j ->> 'obligations')::int
                       from (select migration.run_history('mgh-zainab@example.test') j) x $$,
   $$ values (0, 0, 0, 0) $$, 'a second run does nothing new');
 select results_eq(
