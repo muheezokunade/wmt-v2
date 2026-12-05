@@ -91,6 +91,7 @@ begin
     where p.space_id = p_space and p.user_id = u
       and not exists (select from public.task_days d where d.task_id = t.id and d.day = v_today and d.done);
   if v_action is not null
+     and private.rules_now() < private.lock_at(p_space, u, v_today)
      and not exists (select from private.overdue_items(p_space, u, private.rules_now())) then
     perform public.set_task_done(v_action, v_today, true, p_session);
   end if;

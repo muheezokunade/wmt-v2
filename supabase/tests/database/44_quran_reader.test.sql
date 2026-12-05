@@ -1,13 +1,13 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(15);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000007601', 'reader-user@example.test'),
   ('00000000-0000-0000-0000-000000007602', 'reader-other@example.test');
 insert into public.spaces (id, slug, name) values ('00000000-0000-0000-0000-000000007603', 'reader-test', 'Reader test');
-insert into public.space_settings (space_id, default_time_zone) values ('00000000-0000-0000-0000-000000007603', 'UTC');
+insert into public.space_settings (space_id, default_time_zone, use_member_time_zone) values ('00000000-0000-0000-0000-000000007603', 'UTC', false);
 insert into public.memberships (space_id, user_id) values
   ('00000000-0000-0000-0000-000000007603', '00000000-0000-0000-0000-000000007601');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
@@ -51,6 +51,14 @@ select throws_ok($$select public.complete_quran_reading('00000000-0000-0000-0000
   '22023', 'quran_progress_changed', 'An overlapping session cannot count the same pages twice');
 select throws_ok($$select public.link_quran_reader_action('00000000-0000-0000-0000-000000007603',
   '00000000-0000-0000-0000-000000007608')$$, '22023', 'quran_action_unavailable', 'An arbitrary action cannot be linked');
+
+select set_config('wmt.test_now', '2026-12-08T23:30:00Z', true);
+select public.complete_quran_reading('00000000-0000-0000-0000-000000007603',
+  '00000000-0000-0000-0000-000000007610', '2026-12-08', 1, 0, 1);
+select is((select pages from public.quran_reading_days where day = '2026-12-08'), 1,
+  'Reading after the day lock still saves personal progress');
+select is_empty($$select task_id from public.task_days where day = '2026-12-08'$$,
+  'Reading after the day lock cannot tick the linked action');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000007602","role":"authenticated"}', true);
 select is_empty('select reader_preferences from public.quran_profiles', 'Reading settings are own-only');
