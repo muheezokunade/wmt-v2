@@ -1,24 +1,29 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
-import { AppGate } from './AppGate';
-import * as Today from '../routes/tabs/Today';
 
-// Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
-// Today is the start screen, so it ships with the main bundle: no extra round trip before the first paint.
+import * as Today from '../routes/tabs/Today';
+import { Home, Info as WebsiteInfo } from '../routes/website/Website';
+
+// Today still starts with the app bundle. The other routes load their own chunks.
 export const routes: RouteObject[] = [
-  { path: '/', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })), errorElement: <NotFound /> },
+  { path: '/', Component: Home, errorElement: <NotFound /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
-    path, lazy: () => import('../routes/website/Website').then(({ Info }) => ({ Component: Info })),
+    path, Component: WebsiteInfo,
   })),
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
-  { path: '/dev/website', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })) },
+  { path: '/dev/website', Component: Home },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
-    element: <AppGate />,
+    lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
     errorElement: <NotFound />,
     children: [
+      // Keep legacy member bookmarks behind the same gate as their destinations.
+      { path: '/dashboard', element: <Navigate to="/today" replace /> },
+      { path: '/checklist', element: <Navigate to="/today" replace /> },
+      { path: '/finance/*', element: <Navigate to="/grow/money" replace /> },
+      { path: '/more', element: <Navigate to="/you" replace /> },
       { path: '/today', Component: Today.Component },
       { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
@@ -77,6 +82,9 @@ export const routes: RouteObject[] = [
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).
+  ...['/signup', '/login', '/forgot-password'].map((path) => ({
+    path, element: <Navigate to="/signin" replace />,
+  })),
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },

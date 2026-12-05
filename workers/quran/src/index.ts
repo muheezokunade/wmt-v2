@@ -1,3 +1,4 @@
+import { encChapterTranslations, getTafsir, getTranslation } from './ayah';
 import { manuscriptHeadings } from './layout';
 
 type Env = {
@@ -8,7 +9,7 @@ type Env = {
   SUPABASE_ANON_KEY: string;
 };
 
-type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number };
+type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number; position?: number };
 type Verse = {
   verse_key: string;
   juz_number: number;
@@ -16,7 +17,7 @@ type Verse = {
   text_indopak_nastaleeq?: string;
   translations?: { text: string }[];
   words?: PageWord[];
-  audio?: { url: string };
+  audio?: { url: string; segments?: unknown };
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 
@@ -70,16 +71,32 @@ async function quranContent<T>(env: Env, path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// Word timings for a verse's recitation: [word position, start ms, end ms], numbers only.
+function audioSegments(value: unknown): [number, number, number][] | null {
+  if (!Array.isArray(value)) return null;
+  const out: [number, number, number][] = [];
+  for (const item of value) {
+    if (!Array.isArray(item) || item.length < 3) continue;
+    const [n, start, end] = item.slice(-3) as unknown[];
+    if ([n, start, end].every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0) && (end as number) > (start as number)) {
+      out.push([n as number, start as number, end as number]);
+    }
+  }
+  return out.length ? out : null;
+}
+
 function audioUrl(value: string | undefined) {
   if (!value) return null;
   const url = new URL(value, 'https://verses.quran.foundation/');
   return url.protocol === 'https:' && audioHosts.has(url.hostname) ? url.href : null;
 }
 
-async function pageContent(env: Env, page: number, reciter: number | null) {
+type PageLanguage = 'en' | 'yo' | 'ha' | 'ar';
+
+async function pageContent(env: Env, page: number, reciter: number | null, language: PageLanguage = 'en') {
   const params = new URLSearchParams({
     mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
-    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number', translations: '131', per_page: '50',
+    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: '131', per_page: '50',
   });
   if (reciter !== null) params.set('audio', String(reciter));
   const verses: Verse[] = [];
@@ -91,24 +108,32 @@ async function pageContent(env: Env, page: number, reciter: number | null) {
     verses.push(...data.verses);
     if (data.pagination.next_page === null) {
       if (!verses.length || verses.some((verse) => !verse.text_qpc_hafs)) throw new Error('incomplete_page');
-      const lines = new Map<number, { glyph: string; key: string; text?: string }[]>();
+      const lines = new Map<number, { glyph: string; key: string; text?: string; n?: number }[]>();
       for (const verse of verses) {
         for (const word of verse.words ?? []) {
           if (word.page_number !== page || !word.line_number || !word.code_v2) continue;
           const line = lines.get(word.line_number) ?? [];
-          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs });
+          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs, ...(word.position ? { n: word.position } : {}) });
           lines.set(word.line_number, line);
         }
       }
       const headings = await manuscriptHeadings(<T>(path: string) => quranContent<T>(env, path), page, lines)
         .catch(() => []);
+      // G-16: verse mode shows the member's language; Yoruba and Hausa come from QuranEnc.
+      const enc = language === 'yo' || language === 'ha'
+        ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
+        : null;
+      const translationOf = (verse: Verse) => language === 'ar' ? null
+        : language === 'en' ? verse.translations?.[0]?.text ?? null
+        : enc?.get(verse.verse_key)?.text ?? null;
       return {
         page, juz: verses[0]!.juz_number,
         ...(headings.length ? { headings } : {}),
         lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
         verses: verses.map((verse) => ({
           key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
-          translation: verse.translations?.[0]?.text ?? null, audio: audioUrl(verse.audio?.url),
+          translation: translationOf(verse), audio: audioUrl(verse.audio?.url),
+          segments: audioUrl(verse.audio?.url) ? audioSegments(verse.audio?.segments) : null,
         })),
       };
     }
@@ -133,10 +158,17 @@ async function canRead(request: Request, env: Env) {
   return response.ok;
 }
 
+// The app's previews and staging (Pages), and the production domains, so the switch to
+// app.wemovetomorrow.com doesn't break the reader (reviewer, #99 follow-up 3).
+export function allowedOrigin(origin: string) {
+  return /^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)
+    || /^https:\/\/(?:app\.|www\.)?wemovetomorrow\.com$/.test(origin);
+}
+
 export async function handle(request: Request, env: Env, context: Context, cache: Cache) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin');
-  if (!origin || !/^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)) {
+  if (!origin || !allowedOrigin(origin)) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers({
@@ -149,19 +181,30 @@ export async function handle(request: Request, env: Env, context: Context, cache
   const pageMatch = /^\/v1\/mushaf\/([1-9]\d{0,2})$/.exec(url.pathname);
   const page = Number(pageMatch?.[1]);
   const isReciters = url.pathname === '/v1/reciters';
-  if (!isReciters && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
+  // G-16: one ayah's translation (the member's language) or tafsir (Ibn Kathir or as-Sa'di).
+  const ayahMatch = /^\/v1\/ayah\/([1-9]\d{0,2}:[1-9]\d{0,2})\/(translation\/(en|yo|ha)|tafsir\/(ibn-kathir|sadi))$/.exec(url.pathname);
+  const ayah = ayahMatch?.[1];
+  if (ayah && (Number(ayah.split(':')[0]) > 114 || Number(ayah.split(':')[1]) > 286)) return new Response(null, { status: 404, headers });
+  if (!isReciters && !ayahMatch && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
+  const language = url.searchParams.get('lang') ?? 'en';
+  if (!['en', 'yo', 'ha', 'ar'].includes(language)) return new Response(null, { status: 400, headers });
   const reciter = url.searchParams.get('reciter');
   if (reciter !== null && !/^[1-9]\d{0,2}$/.test(reciter)) return new Response(null, { status: 400, headers });
 
   try {
     if (!await canRead(request, env)) return new Response(null, { status: 401, headers });
     // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.
-    const key = new Request(url.origin + '/cache/v1' + url.pathname + (reciter && !isReciters ? '?reciter=' + reciter : ''));
+    const query = isReciters || ayahMatch ? '' : '?lang=' + language + (reciter ? '&reciter=' + reciter : '');
+    const key = new Request(url.origin + '/cache/v1' + url.pathname + query);
     const cached = await cache.match(key);
     headers.set('Content-Type', 'application/json; charset=utf-8');
     if (cached) return new Response(cached.body, { headers });
 
-    const result = isReciters ? await reciters(env) : await pageContent(env, page, reciter === null ? null : Number(reciter));
+    const content = <T,>(path: string) => quranContent<T>(env, path);
+    const result = isReciters ? await reciters(env)
+      : ayahMatch?.[3] ? await getTranslation(content, ayah!, ayahMatch[3] as 'en' | 'yo' | 'ha')
+      : ayahMatch?.[4] ? await getTafsir(content, ayah!, ayahMatch[4] as 'ibn-kathir' | 'sadi')
+      : await pageContent(env, page, reciter === null ? null : Number(reciter), language as PageLanguage);
     const body = JSON.stringify(result);
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers });

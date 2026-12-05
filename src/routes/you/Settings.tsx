@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader, Toggle } from '../../components/ui';
+import { Button, FieldHelp, SubHeader, Toggle } from '../../components/ui';
+import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
+import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
@@ -25,6 +27,7 @@ export function Component() {
   const profile = useProfile(userId);
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
+  const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
 
   const [firstName, setFirstName] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -247,6 +250,22 @@ export function Component() {
             ))}
           </section>
         )}
+
+        {quranLanguage.data && <section className={s.section} aria-labelledby="quran-language-h">
+          <h2 id="quran-language-h">Qur’an reader</h2>
+          <FieldHelp label={<label htmlFor="quran-language">Translation language</label>}
+            help="Choose the translation you want to read in the Mushaf. Arabic only hides the translation." />
+          <select id="quran-language" className={s.input} value={quranLanguage.data} disabled={busy !== null}
+            onChange={(event) => {
+              const language = event.target.value as QuranLanguage;
+              void run('quran-language', async () => {
+                await writeQuran('set_quran_translation_language', { p_space: space.id, p_language: language });
+                queryClient.setQueryData(quranLanguageKey(space.id, userId ?? undefined), language);
+              }, 'Translation language saved.');
+            }}>
+            {quranLanguages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+          </select>
+        </section>}
 
         <section className={s.section} aria-labelledby="push-h">
           <h2 id="push-h">Notifications</h2>

@@ -10,7 +10,7 @@ import { profileKey, type Profile } from '../../lib/you';
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
- * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment).
+ * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -25,6 +25,9 @@ const PROFILE: Profile = {
 };
 
 export function YouPreview() {
+  // Dec-46: owners and admins pay no fee, so Membership is previewed as a member (?owner for the exempt view).
+  const params = new URLSearchParams(window.location.search);
+  const space = window.location.pathname.includes('/membership') && !params.has('owner') ? { ...SPACE, role: 'member' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
@@ -97,7 +100,7 @@ export function YouPreview() {
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
-        <SpaceContext.Provider value={SPACE}>
+        <SpaceContext.Provider value={space}>
           <div style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>

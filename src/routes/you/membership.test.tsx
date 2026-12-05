@@ -161,3 +161,15 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
     expect(screen.getByRole('alert').textContent).toContain('has changed');
   });
 });
+
+describe('Owners and admins (Dec-46)', () => {
+  it('never pay: exempt, with no Pay, next payment or Cancel', async () => {
+    const view = renderApp('/you/membership', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(membership.membershipKey(TEST_SPACE.id, TEST_USER.id), ACTIVE);
+    expect(await screen.findByText('MEMBERSHIP · EXEMPT')).toBeTruthy();
+    expect(screen.getByText("Owners and admins of a Space don't pay a membership fee.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Next payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel membership' })).toBeNull();
+  });
+});

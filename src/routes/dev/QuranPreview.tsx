@@ -7,6 +7,7 @@ import { MushafReader } from '../quran/Reader';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
+import { PREVIEW_PAGES } from './quranPreviewPages';
 
 const details: CircleDetails = {
   members: ['Mariam', 'Abdullah', 'Yusuf', 'Halimah', 'Zainab'].map((first_name, i) => ({
@@ -23,13 +24,20 @@ const logs: HifdhLog[] = [
 ];
 const circle: QuranCircle = { id: 'sample', name: 'Ihsan circle', goal: 'Read Surah Al-Kahf together before Jumu’ah.', role: 'checker' };
 
-// A short, local preview fixture. No provider credentials or responses are used here.
+// A local preview fixture: the whole of pages 604 and 1. No provider credentials are used here.
 const readerPreview: typeof readerContent = async <T,>(path: string) => {
   if (path === '/v1/reciters') return [] as T;
-  const page = Number(path.split('/').at(-1));
-  return { page, juz: page === 604 ? 30 : 1, verses: page === 604
-    ? [{ key: '112:1', text: 'قُلْ هُوَ اللَّهُ أَحَدٌ', translation: 'Say: He is Allah, the One.', audio: null }]
-    : [{ key: '1:1', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', translation: 'In the name of Allah, the Most Compassionate, the Most Merciful.', audio: null }],
+  // G-16: the ayah sheet, with sample text clearly marked as a preview.
+  const ayah = /^\/v1\/ayah\/(\d+:\d+)\/(translation|tafsir)\/([a-z-]+)$/.exec(path);
+  if (ayah?.[2] === 'translation') {
+    const verse = Object.values(PREVIEW_PAGES).flat().find((item) => item.key === ayah[1]);
+    return { text: verse?.translation ?? 'Preview: the translation shows here.', language: 'en', name: 'Preview translation', source: 'Quran Foundation' } as T;
+  }
+  if (ayah?.[2] === 'tafsir') {
+    return { text: '<p>Preview: the tafsir of ' + ayah[1] + ' shows here, from Quran Foundation.</p>', name: ayah[3] === 'sadi' ? 'As-Sa’di (preview)' : 'Ibn Kathir (preview)', language: 'en' } as T;
+  }
+  const page = Number(/\/v1\/mushaf\/(\d+)/.exec(path)?.[1]);
+  return { page, juz: page === 604 ? 30 : 1, verses: PREVIEW_PAGES[page] ?? PREVIEW_PAGES[1]!,
   } as T;
 };
 

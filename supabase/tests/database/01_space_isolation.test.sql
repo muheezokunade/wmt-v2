@@ -206,6 +206,9 @@ where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_reading_days (space_id,user_id,day,pages)
 select space_id,user_id,current_date,10 from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+insert into public.quran_revision_ayahs (space_id,user_id,ayah_key,page)
+select space_id,user_id,'1:1',1 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_hifdh_logs (id,space_id,user_id,day,portion,units,unit,firmness)
 select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);

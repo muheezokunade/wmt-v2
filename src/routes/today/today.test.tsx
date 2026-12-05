@@ -84,6 +84,9 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
+    expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah/ }).getAttribute('href'))
+      .toBe('/community/family');
     const quick = screen.getByRole('navigation', { name: 'Quick actions' });
     expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Voice note', '/today/close'],
@@ -111,7 +114,7 @@ describe('Today (D-02)', () => {
 
   it('counts down the last hour on the one card', async () => {
     const user = userEvent.setup();
-    open(day({}, '2027-03-10T21:30:00Z'));
+    open(day({}, '2027-03-10T21:29:30Z'));
     expect(await screen.findByText('Your actions lock in 30 minutes. 2 more for 80%.')).toBeTruthy();
     expect(screen.getByText(/locks in 30 min/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
@@ -452,6 +455,13 @@ describe('Belts (G-04)', () => {
     expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a member moved from the old app shows the belt held at the switch, not the one their XP says (Dec-45)', async () => {
+    const view = open(day({ stats: { coins: 0, xp: 6000, streak: 0, best_streak: 0 } }));
+    view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'yellow', unseen: null });
+    expect(await screen.findByText('Yellow')).toBeTruthy();
+    expect(screen.queryByText('Green')).toBeNull();
   });
 });
 

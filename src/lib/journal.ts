@@ -203,6 +203,8 @@ export type PastEntry = {
   prompt: string | null;
   share_with: ShareTarget[];
   voice: { duration_seconds: number | null } | null;
+  /** MG-01: images moved from the old app's journal (v2 itself adds none). */
+  image_file_ids?: string[];
 };
 
 export const pastEntriesKey = (spaceId: string, userId: string, month: string) => ['journal-history', spaceId, userId, month] as const;
@@ -218,7 +220,7 @@ export function usePastEntries(spaceId: string, userId: string | null, month: st
       next.setUTCMonth(next.getUTCMonth() + 1);
       const { data, error } = await supabase()
         .from('journal_entries')
-        .select('id, day, mood, gratitude, reflection, voice_file_id, prompt, share_with, voice:voice_file_id(duration_seconds)')
+        .select('id, day, mood, gratitude, reflection, voice_file_id, prompt, share_with, image_file_ids, voice:voice_file_id(duration_seconds)')
         .eq('space_id', spaceId)
         .eq('user_id', userId as string)
         .gte('day', start)

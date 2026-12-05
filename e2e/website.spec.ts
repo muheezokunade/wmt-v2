@@ -26,10 +26,20 @@ test('public website pages and season sign-up fit without console errors', async
   await expect(
     page.getByRole('heading', { name: 'Save your place' }),
   ).toBeVisible();
+  const help = page.getByRole('button', { name: "What's this?", exact: true });
+  await expect(help).toHaveCount(3);
+  for (const item of await help.all()) await expect(item).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await help.first().click();
+  await expect(page.getByText('The name you want us to use.')).toBeVisible();
+  await help.first().click();
   await page.getByLabel('First name').fill('Aisha');
   await page.getByLabel('WhatsApp number').fill('0801 234 5678');
   await page.getByLabel('Email').fill('aisha@example.test');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(help).toHaveCount(1);
+  await expect(help).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await help.click();
+  await expect(page.getByText('These choices tell us what you want to focus on when you join.')).toBeVisible();
   await page.getByLabel('Study', { exact: true }).check();
   await page.getByRole('button', { name: 'Save my place' }).click();
   await expect(
@@ -37,4 +47,20 @@ test('public website pages and season sign-up fit without console errors', async
   ).toBeVisible();
   expect(await fits()).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('a first-time visitor starts the offline cache when leaving the homepage', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
+  const registered = () => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration('/')));
+  expect(await registered()).toBe(false);
+  const secondScene = page.getByRole('region', { name: 'Every day counts' });
+  await expect(secondScene.locator('img')).toHaveCount(0);
+  await secondScene.scrollIntoViewIfNeeded();
+  await expect.poll(() => secondScene.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
+  await expect.poll(registered).toBe(true);
 });
