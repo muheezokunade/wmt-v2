@@ -1,10 +1,8 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
-import { AppGate } from './AppGate';
-import * as Today from '../routes/tabs/Today';
 
-// Each tab is its own chunk, loaded when first opened (route-level code splitting, 01 Engineering Design 12).
-// Today is the start screen, so it ships with the main bundle: no extra round trip before the first paint.
+// Route-level chunks keep the member screens off the public page’s startup path.
+const loadToday = () => import('../routes/tabs/Today');
 export const routes: RouteObject[] = [
   { path: '/', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })), errorElement: <NotFound /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
@@ -16,10 +14,10 @@ export const routes: RouteObject[] = [
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
-    element: <AppGate />,
+    lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
     errorElement: <NotFound />,
     children: [
-      { path: '/today', Component: Today.Component },
+      { path: '/today', lazy: loadToday },
       { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
@@ -121,7 +119,7 @@ export const routes: RouteObject[] = [
     path: '/dev/today',
     lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
     children: [
-      { index: true, lazy: () => import('../routes/today/Today') },
+      { index: true, lazy: loadToday },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
       // D-18: Close your day with past entries.

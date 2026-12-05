@@ -1,2 +1,2 @@
-// Today is the start screen; it ships with the main bundle (see app/routes.tsx).
+// Today is loaded by the member route and its preview.
 export { Component } from '../today/Today';
