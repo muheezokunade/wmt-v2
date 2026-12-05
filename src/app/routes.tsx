@@ -1,8 +1,9 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 
-// Route-level chunks keep the member screens off the public page’s startup path.
-const loadToday = () => import('../routes/tabs/Today');
+import * as Today from '../routes/tabs/Today';
+
+// Today still starts with the app bundle. The other routes load their own chunks.
 export const routes: RouteObject[] = [
   { path: '/', lazy: () => import('../routes/website/Website').then(({ Home }) => ({ Component: Home })), errorElement: <NotFound /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
@@ -17,7 +18,7 @@ export const routes: RouteObject[] = [
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
     errorElement: <NotFound />,
     children: [
-      { path: '/today', lazy: loadToday },
+      { path: '/today', Component: Today.Component },
       { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { path: '/today/close', lazy: () => import('../routes/close/Close') },
@@ -119,7 +120,7 @@ export const routes: RouteObject[] = [
     path: '/dev/today',
     lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
     children: [
-      { index: true, lazy: loadToday },
+      { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
       // D-18: Close your day with past entries.
