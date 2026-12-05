@@ -28,7 +28,8 @@ export async function fetchMembership(spaceId: string, userId: string): Promise<
   const db = supabase();
   const [sub, plan, card, payments] = await Promise.all([
     db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at, grace_ends_at')
-      .eq('space_id', spaceId).eq('user_id', userId).not('status', 'in', '(cancelled,ended)')
+      // PAY-06: a cancelled membership still runs to its period end, so it is shown; an ended one isn't.
+      .eq('space_id', spaceId).eq('user_id', userId).neq('status', 'ended')
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('member_plans').select('amount_kobo, currency, interval_months, trial_days')
       .eq('space_id', spaceId).eq('active', true).order('created_at').limit(1).maybeSingle(),
@@ -53,6 +54,37 @@ export function useMembership(spaceId: string, userId: string | null) {
     enabled: Boolean(userId),
     queryFn: () => fetchMembership(spaceId, userId as string),
   });
+}
+
+// Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------
+
+/** What leaving now costs: the fee for each day left in the period, and a buddy voice note for each. */
+export type ExitQuote = {
+  in_trial: boolean;
+  access_until: string;
+  days_remaining: number;
+  fee_kobo: number;
+  amount_kobo: number;
+  voice_notes: number;
+};
+
+export async function fetchExitQuote(spaceId: string): Promise<ExitQuote | null> {
+  const { data, error } = await supabase().rpc('membership_exit_quote', { p_space: spaceId });
+  if (error) throw error;
+  return (data as ExitQuote | null) ?? null;
+}
+
+export type CancelFailure = 'quote_changed' | 'not_cancellable' | 'nothing_to_cancel' | 'other';
+
+/** Cancels with the charge the member was shown; refused if it has changed since. */
+export async function cancelMembership(spaceId: string, expectedKobo: number): Promise<ExitQuote> {
+  const { data, error } = await supabase().rpc('cancel_membership', { p_space: spaceId, p_expected_kobo: expectedKobo });
+  if (error) {
+    const known: CancelFailure[] = ['quote_changed', 'not_cancellable', 'nothing_to_cancel'];
+    const reason = known.find((k) => error.message?.includes(k)) ?? 'other';
+    throw Object.assign(new Error(reason), { reason });
+  }
+  return data as ExitQuote;
 }
 
 /** "₦5,000" */
