@@ -1,7 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { startAppUpdates } from './app/appUpdate';
 import { startInstallListener } from './app/installPrompt';
 import { startMonitoring } from './lib/monitoring';
 import './styles/base.css';
@@ -11,9 +10,6 @@ startMonitoring();
 
 // Listen before React renders: Chrome fires its install prompt only once.
 startInstallListener();
-
-// D-16: pick up a new deploy within a minute, even in an app left open.
-startAppUpdates();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

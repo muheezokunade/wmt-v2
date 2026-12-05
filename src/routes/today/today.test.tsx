@@ -114,7 +114,7 @@ describe('Today (D-02)', () => {
 
   it('counts down the last hour on the one card', async () => {
     const user = userEvent.setup();
-    open(day({}, '2027-03-10T21:30:00Z'));
+    open(day({}, '2027-03-10T21:29:30Z'));
     expect(await screen.findByText('Your actions lock in 30 minutes. 2 more for 80%.')).toBeTruthy();
     expect(screen.getByText(/locks in 30 min/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Later' }));
