@@ -116,5 +116,12 @@ select to_regclass('migration.old_penalties') is not null as has_penalties \gset
          null, null;
 \endif
 
+-- Journal images (Dec-49): what the copy at the switch will move. The dry run only counts.
+select to_regprocedure('migration.journal_image_plan()') is not null as has_images \gset
+\if :has_images
+  \echo 'Journal images (copied at the switch only):'
+  select migration.journal_image_plan() as journal_images;
+\endif
+
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
 select kind, count(*) from migration.issues group by kind order by kind;

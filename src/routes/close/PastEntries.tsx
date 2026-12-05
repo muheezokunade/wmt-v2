@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { VoiceNote } from '../../components/ui';
+import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
 import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
 import s from './Close.module.css';
@@ -101,6 +102,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
       )}
       {e.prompt && <p className={s.prompt}>{e.prompt}</p>}
       {e.reflection && <p className={s.entryText}>{e.reflection}</p>}
+      {(e.image_file_ids?.length ?? 0) > 0 && <EntryImages ids={e.image_file_ids!} />}
       {e.voice_file_id && (
         <div className={s.entryVoice}>
           <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
@@ -113,5 +115,26 @@ function Entry({ entry: e }: { entry: PastEntry }) {
       )}
       <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>
     </li>
+  );
+}
+
+/** MG-01: the entry's images from the old app, through short-lived links (the reader's own access). */
+function EntryImages({ ids }: { ids: string[] }) {
+  const links = useQuery({
+    queryKey: ['journal-images', ids],
+    staleTime: 8 * 60_000, // links work for 10 minutes
+    queryFn: () => Promise.all(ids.map((id) => fileLink(id))),
+  });
+  if (links.isError) return <p className={s.muted}>This entry&apos;s photos won&apos;t load right now.</p>;
+  return (
+    <div className={s.entryImages}>
+      {ids.map((id, i) =>
+        links.data?.[i] ? (
+          <img key={id} src={links.data[i]} alt={`Photo ${i + 1} of ${ids.length} from this entry`} loading="lazy" className={s.entryImage} />
+        ) : (
+          <span key={id} className={s.entryImage} aria-hidden="true" />
+        ),
+      )}
+    </div>
   );
 }
