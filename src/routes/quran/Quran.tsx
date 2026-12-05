@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
+import { useRevisionAyahs } from '../../lib/quranAyah';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
 import { QuranPersonal, QuranRevision } from './Personal';
 import s from './Quran.module.css';
@@ -18,6 +19,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   const circle = quran.data?.circles.find((item) => item.id === selected && item.status === 'active')
     ?? quran.data?.circles.find((item) => item.status === 'active');
   const details = useQuranCircle(circle?.id, quran.user);
+  const savedAyahs = useRevisionAyahs(quran.space, quran.user, screen === 'revision');
 
   const save: QuranWrite = async (action, args) => {
     const data = await writeQuran(action, SPACE_ACTIONS.has(action) ? { ...args, p_space: quran.space } : args);
@@ -37,7 +39,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     <SubHeader title="Revision" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
       <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
-        checks={details.data?.checks} user={quran.user} save={save} />
+        checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />
     </div>
   </>;
 

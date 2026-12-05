@@ -47,3 +47,20 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
 test('Mushaf and verse layouts fit at the largest reading settings', async ({ page }) => {
   await checkLargeReaderSettings(page);
 });
+
+test('an ayah opens its sheet with translation and tafsir, and it fits the screen (G-16)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/dev/quran/read');
+  await page.locator('[data-key="113:1"]').click();
+  const sheet = page.getByRole('dialog', { name: 'Ayah 113:1' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByText('Preview: the translation shows here.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Ibn Kathir' }).click();
+  await expect(sheet.getByText(/Preview: the tafsir of 113:1/)).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Add to revision bank' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toBeHidden();
+  expect(errors).toEqual([]);
+});

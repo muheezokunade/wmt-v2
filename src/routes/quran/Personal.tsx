@@ -86,8 +86,10 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   );
 }
 
-export function QuranRevision({ progress, logs, checks = [], user, save }: {
+export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [] }: {
   progress: QuranProgress; logs: HifdhLog[]; checks?: CircleDetails['checks']; user: string; save: QuranWrite;
+  /** G-16: ayat the member added from the reader's ayah sheet. */
+  savedAyahs?: { ayah_key: string; page: number }[];
 }) {
   const [revisionId, setRevisionId] = useState(() => crypto.randomUUID());
   const bank = revisionBank(logs, progress.today);
@@ -110,6 +112,11 @@ export function QuranRevision({ progress, logs, checks = [], user, save }: {
       {[...latestChecks.values()].map((check) => <Row key={check.id} title={check.portion}
         subline={check.rating === null ? 'Recitation due' : check.rating === 3 ? 'Passed recitation'
           : 'Revise from ' + check.revision_due_on} />)}
+    </section>}
+    {savedAyahs.length > 0 && <section className={s.block}>
+      <h2>Saved ayat</h2>
+      <p className={s.muted}>Added from the Mushaf. Revise them with your portions.</p>
+      {savedAyahs.map((item) => <Row key={item.ayah_key} title={'Ayah ' + item.ayah_key} subline={'Page ' + item.page} />)}
     </section>}
     <section className={s.block}>
       <h2>Revision bank</h2>
