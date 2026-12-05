@@ -25,6 +25,24 @@ select 'members' as what, (select count(*) from migration.old_users)::bigint as 
 union all
 select 'check-ins', (select count(*) from migration.old_checkins c where c.user_id in (select old_id from moved)),
        (select count(*) from public.task_days d where d.owner_id in (select new_id from moved));
+
+-- Check-ins reconciled (reviewer, 4 Dec: 252 short): every old check-in is moved, or not moved with
+-- a reason in migration.issues (checkin_not_moved). "unexplained" must be 0.
+select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has_gaps \gset
+\if :has_gaps
+  \echo 'Check-ins not moved, by reason (migration.report_checkin_gaps):'
+  select migration.report_checkin_gaps() as not_moved_by_reason;
+  select (select count(*) from migration.old_checkins c where c.user_id in (select old_id from moved)) as old_app,
+         (select count(*) from migration.old_checkins c
+           where c.user_id in (select old_id from moved)
+             and exists (select 1 from public.task_days d where d.mutation_id = migration.stable_uuid('checkin:' || c.id))) as moved,
+         (select count(*) from migration.issues where kind = 'checkin_not_moved') as not_moved_with_reason,
+         (select count(*) from migration.old_checkins c where c.user_id in (select old_id from moved))
+         - (select count(*) from migration.old_checkins c
+             where c.user_id in (select old_id from moved)
+               and exists (select 1 from public.task_days d where d.mutation_id = migration.stable_uuid('checkin:' || c.id)))
+         - (select count(*) from migration.issues where kind = 'checkin_not_moved') as unexplained;
+\endif
 \if :has_coins
   select 'coins (sum)' as what,
          coalesce((select sum(amount) from migration.old_coin_transactions c where c.user_id in (select old_id from moved)), 0) as old_app,
@@ -37,8 +55,37 @@ select 'check-ins', (select count(*) from migration.old_checkins c where c.user_
   select 'members with a belt above White' as what,
          (select count(distinct user_id) from migration.old_belt_history where lower(to_belt) !~ 'white' and user_id in (select old_id from moved)) as old_app,
          (select count(distinct user_id) from public.member_belts b where b.rank > 0 and b.user_id in (select new_id from moved)) as v2;
+  -- Belts old -> v2 (reviewer, 4 Dec: 36 above White in the old app, 69 in v2). The old app's belt is
+  -- its latest evaluation; v2's is the highest reached. No one goes down (G-04's floor).
+  \echo 'Belts, old app -> v2 (members):'
+  select coalesce(o.belt, 'white') as old_belt, coalesce(n.belt, 'white') as v2_belt, count(*) as members
+    from moved m
+    left join lateral (select lower(split_part(h.to_belt, ' ', 1)) as belt from migration.old_belt_history h
+                        where h.user_id = m.old_id
+                        order by h.evaluation_date desc nulls last, h.created_at desc nulls last limit 1) o on true
+    left join lateral (select b.belt from public.member_belts b
+                        where b.user_id = m.new_id and b.space_id = (select id from public.spaces where slug = 'wmt')
+                        order by b.rank desc limit 1) n on true
+   group by 1, 2
+   order by min(case coalesce(o.belt, 'white') when 'white' then 0 when 'yellow' then 1 when 'green' then 2 when 'blue' then 3
+                when 'brown' then 4 else 5 end), 2;
 \else
   \echo 'belts: not compared (old belt history is loaded once MG-01 slice 2 is on main)'
+\endif
+
+-- Obligations (reviewer, 4 Dec: 0 came back open). The old app's unsettled penalties by kind, next
+-- to the open missed-day items v2 holds for moved members (buddy notes are reported, not moved).
+select to_regclass('migration.old_penalties') is not null as has_penalties \gset
+\if :has_penalties
+  \echo 'Obligations still open, old app (penalties by kind) and v2 (open missed-day items by kind):'
+  select 'old app' as side, kind, count(*) as open
+    from migration.old_penalties where settled_at is null and user_id in (select old_id from moved) group by kind
+  union all
+  select 'old app (all, settled or not)', 'any', count(*) from migration.old_penalties where user_id in (select old_id from moved)
+  union all
+  select 'v2', i.kind::text, count(*) from public.miss_items i
+   where i.status = 'open' and i.member_id in (select new_id from moved) group by i.kind
+  order by 1, 2;
 \endif
 
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
