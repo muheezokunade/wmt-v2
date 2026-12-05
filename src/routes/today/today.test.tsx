@@ -279,6 +279,61 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.queryByText(/Your family is coming/)).toBeNull();
   });
 });
+describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
+  const withCity = (view: ReturnType<typeof open>, date: string) => {
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', date], {
+      day: date, fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: false,
+    });
+  };
+  const taraweeh = { id: 'tw', title: 'Taraweeh', anchor: 'after_isha' as const, at_time: null, must: false, goal_id: null,
+    pillar: 'faith' as const, done: false, builtin: 'taraweeh' as const, bonus: true };
+
+  it("on a Friday the arc says Jumu'ah at Dhuhr time; on another day, Dhuhr", async () => {
+    const friday = open(day({ day: '2027-03-12', lock_at: '2027-03-12T22:00:00Z' }, '2027-03-12T12:00:00Z'));
+    withCity(friday, '2027-03-12');
+    expect(await screen.findByText("Jumu'ah")).toBeTruthy();
+    expect(screen.queryByText('Dhuhr')).toBeNull();
+    friday.unmount();
+
+    const wednesday = open(day());
+    withCity(wednesday, '2027-03-10');
+    expect(await screen.findByText('Dhuhr')).toBeTruthy();
+    expect(screen.queryByText("Jumu'ah")).toBeNull();
+  });
+
+  it('on a Ramadan night, Taraweeh is a bonus: ticked after a confirm, never in the count', async () => {
+    const user = userEvent.setup();
+    open(day({ bonus: [taraweeh] }));
+    const row = await screen.findByRole('button', { name: /Taraweeh/ });
+    expect(row.textContent).toContain('BONUS');
+    expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
+    expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
+    await user.click(row);
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    expect(screen.getByRole('button', { name: /Taraweeh/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
+    expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
+    expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').get('tw')).toBe(true);
+  });
+
+  it('on an ordinary night there is no Taraweeh row', async () => {
+    open(day());
+    expect(await screen.findByRole('button', { name: /Walk 6,000 steps/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Taraweeh/ })).toBeNull();
+    expect(screen.queryByText(/Ramadan bonus/)).toBeNull();
+  });
+
+  it('places Taraweeh after Isha', () => {
+    const prayers = { fajr: 5.5, dhuhr: 13.1, asr: 16.4, maghrib: 18.9, isha: 20.1 };
+    expect(taskHour(taraweeh, prayers)).toBeCloseTo(20.6);
+    expect(taskHour(taraweeh, prayers)).toBeGreaterThan(taskHour({ anchor: 'after_isha', at_time: null }, prayers));
+    expect(taskWhen(taraweeh, prayers)).toBe('Night');
+  });
+});
 
 describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before a tick; "Not yet" and Escape change nothing; "Yes, Alhamdulillah" ticks', async () => {
@@ -397,6 +452,17 @@ describe('Belts (G-04)', () => {
     expect(screen.getByText('Green')).toBeTruthy(); // 3,900 XP after a correction, but Green is kept
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('Month review card (G-13)', () => {
+  it('on the 1st, the recap of the month just ended', async () => {
+    const view = open(day({ day: '2027-04-01', now: '2027-04-01T08:00:00Z', lock_at: '2027-04-01T22:00:00Z' }, '2027-04-01T08:00:00Z'));
+    view.queryClient.setQueryData(['month-recap', TEST_SPACE.id, TEST_USER.id, '2027-03-01'], {
+      month: '2027-03-01', ready: true, days_on_track: 22, days_counted: 28, perfect_days: 4, goals: [], review: null,
+    });
+    expect(await screen.findByText('Your March recap is ready. Review the month in 2 minutes.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Review March' }).getAttribute('href')).toBe('/goals/review/2027-03-01');
   });
 });
 

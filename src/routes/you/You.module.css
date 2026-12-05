@@ -53,3 +53,8 @@
 /* PAY-02: Membership payments. */
 .payments { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .payment { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); font-variant-numeric: tabular-nums; }
+
+/* PAY-06: the early-exit charge, shown before the member confirms. */
+.exit { margin-top: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-button); }
+.exitTitle { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.exitActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }

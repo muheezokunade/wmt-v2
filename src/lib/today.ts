@@ -13,9 +13,12 @@ export type DayTask = {
   goal_id: string | null;
   pillar: Pillar;
   done: boolean;
-  /** D-14: one of the five built-in prayers (no goal). */
-  builtin?: PrayerKey | null;
+  /** D-14: one of the five built-in prayers (no goal); D-19: or Taraweeh, a Ramadan bonus. */
+  builtin?: BuiltIn | null;
+  /** D-19: a bonus (Taraweeh): on Today and the arc, never in the day's count. */
+  bonus?: boolean;
 };
+export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
 
@@ -36,6 +39,8 @@ export type MyDay = {
   /** D-06: a day that doesn't count, and comeback mode's focus actions. */
   day_off?: 'free' | 'leave' | 'paused' | null;
   focus?: string[] | null;
+  /** D-19: Taraweeh on a Ramadan night. Never counted in tasks, done or the %. */
+  bonus?: DayTask[];
 };
 
 export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;
@@ -97,9 +102,11 @@ const ANCHOR_SHORT: Record<Anchor, string> = {
 /** Real prayer times in hours (G-17), when the member has set a city. */
 export type PrayerHours = { fajr: number; dhuhr: number; asr: number; maghrib: number; isha: number };
 
-type Timed = Pick<DayTask, 'anchor' | 'at_time'> & { builtin?: PrayerKey | null };
+type Timed = Pick<DayTask, 'anchor' | 'at_time'> & { builtin?: BuiltIn | null };
 
 export function taskHour(task: Timed, prayers?: PrayerHours | null): number {
+  // D-19: Taraweeh comes after Isha (and after what's tied to Isha).
+  if (task.builtin === 'taraweeh') return prayers ? prayers.isha + 0.5 : ANCHOR_HOUR.after_isha + 0.25;
   // D-14: a built-in prayer sits at the prayer time itself, just before what comes after it.
   if (task.builtin) return prayers ? prayers[task.builtin] : ANCHOR_HOUR[task.anchor] - 0.2;
   if (task.anchor === 'at_time' && task.at_time) {
@@ -123,6 +130,7 @@ export function taskHour(task: Timed, prayers?: PrayerHours | null): number {
 
 /** "5:20", "Fajr", "Day" for the time column; a built-in prayer shows its time, or "Salah". */
 export function taskWhen(task: Timed, prayers?: PrayerHours | null): string {
+  if (task.builtin === 'taraweeh') return 'Night';
   if (task.builtin) {
     if (!prayers) return 'Salah';
     const hours = prayers[task.builtin];

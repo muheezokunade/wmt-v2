@@ -10,12 +10,14 @@ import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
+import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { naira, useMembership } from '../../lib/membership';
 import { useOnboarding } from '../../lib/onboarding';
+import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
-import { PRAYERS, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
@@ -103,6 +105,9 @@ export function Component() {
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
+  // G-13: around the month's end, its review (read only in that window).
+  const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
+  const monthRecap = useMonthRecap(space.id, userId, reviewMonth);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
   const membership = useMembership(space.id, userId);
   const familyLive = useFamilySpace(space.id, userId);
@@ -125,6 +130,7 @@ export function Component() {
   const tmrTimes = usePrayerTimes(place, tmr?.day ?? null).data;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
+  const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
   const [open, setOpen] = useState(true);
@@ -194,6 +200,8 @@ export function Component() {
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
       return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
     });
+  // D-19: Taraweeh on a Ramadan night: ticked like an action, never in done, total or the %.
+  const bonus = (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }));
 
   if (!data) {
     return (
@@ -344,6 +352,16 @@ export function Component() {
       action: { label: 'Open family', to: '/community/family' },
     });
   }
+  // G-13: the month review, from the last 3 days until it's saved (the recap is ready within an
+  // hour of the last day closing).
+  if (reviewMonth && monthRecap.data && !monthRecap.data.review) {
+    const name = monthLabel(reviewMonth).split(' ')[0];
+    cards.push({
+      id: `month-review:${reviewMonth}`,
+      text: monthRecap.data.ready ? `Your ${name} recap is ready. Review the month in 2 minutes.` : `${name} ends soon. Review your month.`,
+      action: { label: `Review ${name}`, to: `/goals/review/${reviewMonth}` },
+      });
+    }
   // G-11: something worth sharing, as a card for WhatsApp status.
   const share = (card: Parameters<typeof shareCard>[0]) =>
     void shareCard(card).catch(() => setNotice("We couldn't make the card on this phone. Try again later."));
@@ -409,9 +427,9 @@ export function Component() {
               startHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
               prayers={
                 tmrTimes
-                  ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
+                  ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
                   : previewSalah
-                    ? PRAYERS.map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
+                    ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
                     : []
               }
               endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -425,10 +443,10 @@ export function Component() {
           ) : (
             <DayArc
               startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
-              prayers={pt ? PRAYERS.map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
+              prayers={pt ? prayersFor(data.day).map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
               endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
               nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
-              tasks={tasks.map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
+              tasks={[...tasks, ...bonus].map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
               pct={sc.pct}
               subline={subline}
               lockLabel={lockLabel}
@@ -484,6 +502,12 @@ export function Component() {
         )}
 
         {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
+        {week.data && (
+          <section className={s.card} aria-label="Your week">
+            <p className={s.cardText}>Your week is ready.{week.data.average === null ? '' : ` ${week.data.average}% average.`}</p>
+            <ButtonLink to="/today/week">See my week</ButtonLink>
+          </section>
+        )}
         <nav className={s.quick} aria-label="Quick actions">
           <Link to={voiceTo} className={s.quickItem}>
             <span className={s.quickIcon}>
@@ -601,6 +625,36 @@ export function Component() {
                 </button>
               ))
             ))}
+          {open &&
+            bonus.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={s.task}
+                aria-pressed={t.done}
+                aria-describedby="bonus-note"
+                disabled={locked || blocked}
+                onClick={() => setConfirm({ id: t.id, done: t.done })}
+              >
+                <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
+                <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
+                  {sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  <span className={s.must}>BONUS</span>
+                </span>
+                <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
+                  {t.done && (
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  )}
+                </span>
+              </button>
+            ))}
+          {open && bonus.length > 0 && (
+            <p id="bonus-note" className={s.bonusNote}>
+              Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.
+            </p>
+          )}
 
           {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line and an "Excused days" switch, on this phone only. */}
           {open && tasks.some((t) => t.builtin) && (
@@ -676,7 +730,7 @@ export function Component() {
 
         {confirm &&
           (() => {
-            const t = tasks.find((x) => x.id === confirm.id);
+            const t = tasks.find((x) => x.id === confirm.id) ?? bonus.find((x) => x.id === confirm.id);
             if (!t) return null;
             return (
               <TickSheet

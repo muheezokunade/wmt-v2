@@ -47,9 +47,11 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           focus,
         });
       setStep(3);
-    } catch {
+    } catch (cause) {
       setError(
-        'We couldn’t save your place. Check your connection and try again.',
+        cause instanceof Error && cause.message === 'registration_rate_limited'
+          ? 'Too many attempts. Wait a minute and try again.'
+          : 'We couldn’t save your place. Try again in a moment.',
       );
     } finally {
       setBusy(false);

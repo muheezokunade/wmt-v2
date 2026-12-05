@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { POST_KINDS, REACTION_PATHS, type PostKind } from './constants';
 import { PersonIcon, ReplyIcon, ShareIcon } from './icons';
 import s from './Social.module.css';
@@ -8,6 +9,7 @@ type PostCardProps = {
   author: { name: string; initials: string } | null;
   meta: string;
   text: string;
+  attachment?: ReactNode;
   reacted: boolean;
   /** Reactions from other people; the member's own is added when reacted. */
   othersCount: number;
@@ -49,6 +51,7 @@ export function PostCard(p: PostCardProps) {
       <div className={s.card}>
         <span className={s.label}>{k.label}</span>
         <p className={s.text}>{p.text}</p>
+        {p.attachment}
       </div>
       <div className={s.actions}>
         <button type="button" className={s.react} aria-pressed={p.reacted} onClick={p.onReact}>
