@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MushafReader } from './Reader';
-import type { readerContent, ReaderProgress } from '../../lib/quranReader';
+import { wordAt, type readerContent, type ReaderProgress } from '../../lib/quranReader';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -54,4 +54,26 @@ it('opens on the saved page, wraps to page one and saves two pages with one acti
   await user.click(screen.getByRole('button', { name: 'Done reading · log 2 pages' }));
   expect(await screen.findByText('Reading saved.')).toBeTruthy();
   expect(onSave).toHaveBeenCalledExactlyOnceWith(data.progress, expect.any(String), 2);
+});
+
+it('finds the word being recited from the segment timings (#99 follow-up 2)', () => {
+  const segments: [number, number, number][] = [[1, 0, 800], [2, 800, 1500], [3, 1500, 2600]];
+  expect(wordAt(segments, 0)).toBe(1);
+  expect(wordAt(segments, 1200)).toBe(2);
+  expect(wordAt(segments, 2600)).toBeNull();
+  expect(wordAt(null, 100)).toBeNull();
+});
+
+it('puts the page first, then turning pages, then the settings, where a daily action is counted (#99 follow-ups 1 and 4)', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const { container, onLink } = renderReader();
+  const user = userEvent.setup();
+  await screen.findByText('First ayah fixture');
+  const order = [...container.querySelectorAll('[dir="rtl"], nav[aria-label="Mushaf pages"], [role="group"][aria-label="Reading mode"]')]
+    .map((node) => node.getAttribute('aria-label') ?? 'page');
+  expect(order).toEqual(['page', 'Mushaf pages', 'Reading mode']);
+  expect(screen.queryByText('Link a daily action')).toBeNull();
+  await user.click(screen.getByText('Reading settings'));
+  await user.selectOptions(screen.getByLabelText('Count this toward a daily action'), 'faith-action');
+  expect(onLink).toHaveBeenCalledWith('faith-action');
 });

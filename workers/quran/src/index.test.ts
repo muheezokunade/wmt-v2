@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi, afterEach } from 'vitest';
-import { handle } from './index';
+import { allowedOrigin, handle } from './index';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -12,7 +12,8 @@ it('checks member auth before serving the edge cache and reuses the provider tok
     if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
     if (url.includes('/v1/')) throw new Error('unexpected request');
     return Response.json({
-      verses: [{ verse_key: '112:1', juz_number: 30, text_qpc_hafs: 'fixture', audio: { url: 'https://verses.quran.foundation/example.mp3' } }],
+      verses: [{ verse_key: '112:1', juz_number: 30, text_qpc_hafs: 'fixture',
+        audio: { url: 'https://verses.quran.foundation/example.mp3', segments: [[1, 0, 820], [0, 2, 820, 1500], ['x', 1, 2], [3, 900, 400]] } }],
       pagination: { next_page: null },
     });
   }));
@@ -31,7 +32,9 @@ it('checks member auth before serving the edge cache and reuses the provider tok
   expect((await call('/v1/mushaf/604?reciter=7', false)).status).toBe(401);
   const result = await call('/v1/mushaf/604?reciter=7');
   expect(await result.json()).toEqual({
-    page: 604, juz: 30, lines: [], verses: [{ key: '112:1', text: 'fixture', indoPak: null, translation: null, audio: 'https://verses.quran.foundation/example.mp3' }],
+    page: 604, juz: 30, lines: [], verses: [{ key: '112:1', text: 'fixture', indoPak: null, translation: null, audio: 'https://verses.quran.foundation/example.mp3',
+      // Word timings, numbers only; a 4-number row keeps its last three; bad rows are dropped.
+      segments: [[1, 0, 820], [2, 820, 1500]] }],
   });
   expect(result.headers.get('Cache-Control')).toBe('private, no-store');
   expect((await call('/v1/mushaf/604?reciter=7', false)).status).toBe(401);
@@ -43,4 +46,11 @@ it('checks member auth before serving the edge cache and reuses the provider tok
   expect(contentCalls[0]?.headers.get('x-auth-token')).toBe('mock-provider-token');
   expect(contentCalls[0]?.headers.get('Authorization')).toBeNull();
   expect(requests.find(({ url }) => url.endsWith('/oauth2/token'))?.body).toContain('grant_type=client_credentials');
+});
+
+it('serves the app on Pages and on the production domains, and nothing else (#99 follow-up)', () => {
+  for (const origin of ['https://wmt-v2.pages.dev', 'https://branch.wmt-v2.pages.dev', 'https://app.wemovetomorrow.com',
+    'https://wemovetomorrow.com', 'https://www.wemovetomorrow.com']) expect(allowedOrigin(origin)).toBe(true);
+  for (const origin of ['http://app.wemovetomorrow.com', 'https://evil.wemovetomorrow.com.example', 'https://wemovetomorrow.com.evil.test',
+    'https://example.pages.dev', 'https://api.wemovetomorrow.com']) expect(allowedOrigin(origin)).toBe(false);
 });

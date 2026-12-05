@@ -28,10 +28,12 @@ function translationText(html: string) {
   return doc.body.textContent ?? '';
 }
 
-export function ReaderText({ data, settings, playing, preview = false }: {
+export function ReaderText({ data, settings, playing, playingWord = null, preview = false }: {
   data: MushafPage;
   settings: ReaderSettings;
   playing: string | null;
+  /** The word being recited in the playing ayah (from the audio's segment timings). */
+  playingWord?: number | null;
   preview?: boolean;
 }) {
   const qpc = settings.mode === 'mushaf' && settings.script === 'qpc' && Boolean(data.lines?.length) &&
@@ -69,7 +71,8 @@ export function ReaderText({ data, settings, playing, preview = false }: {
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
       <MushafLines data={data} renderLine={(line) => <div className={s.line} aria-hidden="true">
         {line.map((word, position) => <span key={position}
-          data-playing={playing === word.key || undefined}>{decodeGlyph(word.glyph)}</span>)}
+          data-playing={playing === word.key || undefined}
+          data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>{decodeGlyph(word.glyph)}</span>)}
       </div>} />
     </> : verses.map((verse) =>
       <span key={verse.key} data-script={verse.script}
