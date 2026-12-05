@@ -39,6 +39,7 @@ jobs:
       pull-requests: write
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_QURAN_READER_URL: ${{ vars.VITE_QURAN_READER_URL }}
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && (vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '') }}
     steps:
       - name: Cloudflare settings missing
@@ -85,6 +86,7 @@ jobs:
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
           # talk to staging (pull request previews) can start a payment.
           if [ "$TARGET" = "staging" ]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+          if [ "$TARGET" = "staging" ]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-staging.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build

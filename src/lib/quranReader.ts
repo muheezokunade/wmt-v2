@@ -1,0 +1,34 @@
+import { accessToken } from './auth';
+import type { QuranProgress } from './quran';
+
+export type MushafVerse = { key: string; text: string; indoPak?: string | null; translation?: string | null; audio: string | null };
+export type MushafPage = { page: number; juz: number; verses: MushafVerse[]; lines?: { key: string; glyph: string; text?: string }[][] };
+export type Reciter = { id: number; name: string; style: string | null };
+export type ReaderSettings = {
+  mode: 'mushaf' | 'verse';
+  script: 'qpc' | 'uthmani' | 'indopak';
+  arabic_size: number;
+  translation_size: number;
+  show_translation: boolean;
+  reciter: number | null;
+};
+export type ReaderProgress = {
+  progress: QuranProgress;
+  preferences?: ReaderSettings | null;
+  action: string | null;
+  actions: { id: string; title: string }[];
+};
+
+export const defaultReaderSettings: ReaderSettings = {
+  mode: 'mushaf', script: 'qpc', arabic_size: 2, translation_size: 2, show_translation: false, reciter: null,
+};
+export const mushafPageAt = (start: number, offset: number) => 1 + (start - 1 + offset) % 604;
+
+export async function readerContent<T>(path: string, signal: AbortSignal): Promise<T> {
+  const endpoint = import.meta.env.VITE_QURAN_READER_URL as string | undefined;
+  const token = endpoint && await accessToken();
+  if (!endpoint || !token) throw new Error('reader_unavailable');
+  const response = await fetch(endpoint + path, { headers: { Authorization: 'Bearer ' + token }, signal });
+  if (!response.ok) throw new Error('reader_unavailable');
+  return response.json() as Promise<T>;
+}

@@ -1,0 +1,288 @@
+import { useRef, useState, type PointerEvent } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { Button, SubHeader, TextLink } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import { writeQuran, type QuranProgress } from '../../lib/quran';
+import { defaultReaderSettings, mushafPageAt, readerContent, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { myDayKey } from '../../lib/today';
+import { ReaderSettings } from './ReaderSettings';
+import { ReaderText } from './ReaderText';
+import { Field } from './QuranForms';
+import s from './Reader.module.css';
+
+type ContentLoader = typeof readerContent;
+type ReaderProps = {
+  data: ReaderProgress;
+  backTo: string;
+  load?: ContentLoader;
+  onSettings: (settings: Preferences) => Promise<unknown>;
+  onLink: (action: string | null) => Promise<unknown>;
+  onSave: (start: QuranProgress, session: string, count: number) => Promise<unknown>;
+  onReload: () => void;
+};
+
+export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload }: ReaderProps) {
+  const [start] = useState(data.progress);
+  const [session] = useState(() => crypto.randomUUID());
+  const [offset, setOffset] = useState(0);
+  const [settings, setSettings] = useState(data.preferences ?? defaultReaderSettings);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState(false);
+  const [verseStart, setVerseStart] = useState(0);
+  const [activeAyah, setActiveAyah] = useState<string | null>(null);
+  const [audioError, setAudioError] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  const [linking, setLinking] = useState(false);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
+  const player = useRef<HTMLAudioElement>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  const page = mushafPageAt(start.page, offset);
+  const maxPages = 604 - start.today_pages;
+  const reciters = useQuery({
+    queryKey: ['quran-recitation-list'],
+    queryFn: ({ signal }) => load<Reciter[]>('/v1/reciters', signal),
+    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
+  });
+  const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
+  const visible = settings.mode === 'verse'
+    ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
+    : [page];
+  const pages = useQueries({ queries: visible.map((number) => ({
+    queryKey: ['mushaf-page', number, reciter?.id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      load<MushafPage>('/v1/mushaf/' + number + (reciter ? '?reciter=' + reciter.id : ''), signal),
+    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
+  })) });
+  const reading = pages.at(-1)!;
+  const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
+
+  function stop() {
+    player.current?.pause();
+    setActiveAyah(null);
+    setAudioError(false);
+  }
+
+  function turn(direction: number) {
+    if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < 0) return;
+    stop();
+    const next = offset + direction;
+    if (next < verseStart) setVerseStart(next);
+    setOffset(next);
+  }
+
+  async function updateSettings(patch: Partial<Preferences>) {
+    if (savingSettings) return;
+    const next = { ...settings, ...patch };
+    const previousStart = verseStart;
+    setSettingsError(false);
+    setSavingSettings(true);
+    if (patch.mode) setVerseStart(offset);
+    if ('reciter' in patch || patch.mode) stop();
+    setSettings(next);
+    try { await onSettings(next); }
+    catch {
+      setSettings(settings);
+      setVerseStart(previousStart);
+      setSettingsError(true);
+    } finally { setSavingSettings(false); }
+  }
+
+  function finishSwipe(event: PointerEvent<HTMLElement>) {
+    const first = swipe.current;
+    swipe.current = null;
+    if (!first) return;
+    const x = event.clientX - first.x;
+    const y = event.clientY - first.y;
+    if (Math.abs(x) >= 55 && Math.abs(x) > 1.6 * Math.abs(y)) turn(x > 0 ? 1 : -1);
+  }
+
+  function play(index: number) {
+    const item = reading.data?.verses[index];
+    const audio = player.current;
+    if (!item || !audio || !item.audio) {
+      stop();
+      if (item) setAudioError(true);
+      return;
+    }
+    audio.src = item.audio;
+    setActiveAyah(item.key);
+    void audio.play().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (audio.src === item.audio) {
+        setActiveAyah(null);
+        setAudioError(true);
+      }
+    });
+  }
+
+  async function finish() {
+    if (!reading.data || locked || offset >= maxPages) return;
+    setSaveState('saving');
+    try {
+      await onSave(start, session, offset + 1);
+      stop();
+      setSaveState('saved');
+    } catch (error) {
+      const changed = (error as { message?: string })?.message === 'quran_progress_changed';
+      setSaveState(changed ? 'changed' : 'error');
+    }
+  }
+
+  return <>
+    <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
+    <div className={s.reader}>
+      <div className={s.readerModes} role="group" aria-label="Reading mode">
+        <Button variant={settings.mode === 'mushaf' ? 'primary' : 'secondary'} aria-pressed={settings.mode === 'mushaf'}
+          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'mushaf') void updateSettings({ mode: 'mushaf' }); }}>
+          Page by page
+        </Button>
+        <Button variant={settings.mode === 'verse' ? 'primary' : 'secondary'} aria-pressed={settings.mode === 'verse'}
+          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'verse') void updateSettings({ mode: 'verse' }); }}>
+          Verse by verse
+        </Button>
+      </div>
+      <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)} />
+      {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
+      <nav className={s.navigation} aria-label="Mushaf pages">
+        <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
+        <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
+      </nav>
+
+      {reading.isPending && <p role="status">Loading page…</p>}
+      {reading.isError && <div role="status">
+        <p>Couldn’t open this page.</p>
+        <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>
+        {' '}<TextLink to="/grow/quran">Log pages read elsewhere</TextLink>
+      </div>}
+      {settings.mode === 'mushaf' && reading.data && (
+        <section className={s.swipe}
+          onPointerDown={(event) => {
+            if (event.pointerType === 'touch' && event.isPrimary) {
+              swipe.current = { x: event.clientX, y: event.clientY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }
+          }} onPointerUp={finishSwipe} onPointerCancel={() => { swipe.current = null; }}>
+          <ReaderText data={reading.data} settings={settings} playing={activeAyah} preview={load !== readerContent} />
+        </section>
+      )}
+      {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
+        <h2 className={s.pageMarker}>Page {result.data.page}</h2>
+        <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent} />
+      </section>)}
+      {settings.mode === 'verse' && <div className={s.continue}>
+        <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked}
+          onClick={() => turn(1)}>Continue to next page</Button>
+      </div>}
+
+      <section className={s.audio} aria-label="Recitation">
+        <Field label="Reciter" help="Choose whose recitation you want to hear.">
+          {(id) => <select id={id} value={reciter?.id ?? ''} disabled={!reciters.data?.length || savingSettings || locked}
+            onChange={(event) => void updateSettings({ reciter: Number(event.target.value) })}>
+            {!reciter && <option value="">Choose a reciter</option>}
+            {reciters.data?.map((item) => <option key={item.id} value={item.id}>
+              {item.name}{item.style ? ' · ' + item.style : ''}
+            </option>)}
+          </select>}
+        </Field>
+        <Button variant="secondary" disabled={!reading.data?.verses[0]?.audio} onClick={() => {
+          if (activeAyah) stop();
+          else { setAudioError(false); play(0); }
+        }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
+        <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setAudioError(true); }}
+          onEnded={() => play((reading.data?.verses.findIndex((verse) => verse.key === activeAyah) ?? -1) + 1)} />
+      </section>
+      {audioError && <p role="status">This recitation couldn’t play. Try again or choose another reciter.</p>}
+      {reciters.isError && <p role="status">Recitation is unavailable right now.</p>}
+      <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
+
+      <details className={s.link}>
+        <summary>Link a daily action</summary>
+        <Field label="Qur’an reading action" help="Choose your reading action from today’s Faith goals. Saving your reading will tick it when it’s due.">
+          {(id) => <select id={id} value={data.action ?? ''} disabled={linking || locked}
+          onChange={async (event) => {
+            const action = event.target.value || null;
+            setActionError(false);
+            setLinking(true);
+            try { await onLink(action); }
+            catch { setActionError(true); }
+            finally { setLinking(false); }
+          }}>
+          <option value="">No linked action</option>
+          {data.action && !data.actions.some((action) => action.id === data.action) &&
+            <option value={data.action}>Linked action isn’t due today</option>}
+          {data.actions.map((action) => <option key={action.id} value={action.id}>{action.title}</option>)}
+          </select>}
+        </Field>
+        {actionError && <p role="alert">Couldn’t update your linked action. Please try again.</p>}
+      </details>
+
+      <div className={s.footer}>
+        {saveState === 'saved' ? <>
+          <p role="status">Reading saved.</p>
+          <TextLink to={backTo}>Back</TextLink>
+        </> : <>
+          <Button disabled={locked || linking || !reading.data || offset >= maxPages} onClick={() => void finish()}>
+            {saveState === 'saving' ? 'Saving…' : 'Done reading · log ' + (offset + 1) + ' ' + (offset === 0 ? 'page' : 'pages')}
+          </Button>
+          {maxPages === 0 && <p role="status">You’ve already logged 604 pages today.</p>}
+          {saveState === 'error' && <p role="alert">Couldn’t save your reading. Please try again.</p>}
+          {saveState === 'changed' && <>
+            <p role="alert">Your reading progress changed. Reopen the reader at your saved page.</p>
+            <Button variant="secondary" onClick={onReload}>Reopen reader</Button>
+          </>}
+        </>}
+      </div>
+    </div>
+  </>;
+}
+
+export function Component() {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const cache = useQueryClient();
+  const [parameters] = useSearchParams();
+  const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
+  const [version, setVersion] = useState(0);
+  const key = ['quran-reader', space, user] as const;
+  const reader = useQuery({
+    queryKey: key, enabled: Boolean(user),
+    queryFn: async () => await writeQuran('my_quran_reader', { p_space: space }) as ReaderProgress,
+    retry: false,
+  });
+
+  if (!reader.data) return <>
+    <SubHeader title="Mushaf" backTo={backTo} />
+    <div className={s.reader}>{reader.isError
+      ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
+      : <p role="status">Loading your reader…</p>}</div>
+  </>;
+
+  return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+    onSettings={async (settings) => {
+      await writeQuran('save_quran_reader_preferences', {
+        p_space: space, p_mode: settings.mode, p_script: settings.script, p_arabic_size: settings.arabic_size,
+        p_translation_size: settings.translation_size, p_show_translation: settings.show_translation, p_reciter: settings.reciter,
+      });
+      cache.setQueryData<ReaderProgress>(key, (current) => current && { ...current, preferences: settings });
+    }}
+    onLink={async (action) => {
+      await writeQuran('link_quran_reader_action', { p_space: space, p_series: action });
+      cache.setQueryData<ReaderProgress>(key, (current) => current && { ...current, action });
+    }}
+    onReload={() => {
+      void reader.refetch().then((result) => { if (result.isSuccess) setVersion(version + 1); });
+    }}
+    onSave={async (start, session, count) => {
+      await writeQuran('complete_quran_reading', {
+        p_space: space, p_session: session, p_day: start.today, p_start: start.page, p_before: start.today_pages, p_pages: count,
+      });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: key }),
+        cache.invalidateQueries({ queryKey: ['quran', space, user] }),
+        ...(user ? [cache.invalidateQueries({ queryKey: myDayKey(space, user) })] : []),
+      ]);
+    }} />;
+}

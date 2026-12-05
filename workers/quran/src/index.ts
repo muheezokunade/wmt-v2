@@ -1,0 +1,172 @@
+type Env = {
+  QF_CLIENT_ID: string;
+  QF_CLIENT_SECRET: string;
+  QF_CONTENT_SCOPE?: string;
+  SUPABASE_URL: string;
+  SUPABASE_ANON_KEY: string;
+};
+
+type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number };
+type Verse = {
+  verse_key: string;
+  juz_number: number;
+  text_qpc_hafs: string;
+  text_indopak_nastaleeq?: string;
+  translations?: { text: string }[];
+  words?: PageWord[];
+  audio?: { url: string };
+};
+type Context = { waitUntil(promise: Promise<unknown>): void };
+
+const content = 'https://apis-prelive.quran.foundation/content/api/v4';
+const oauth = 'https://prelive-oauth2.quran.foundation/oauth2/token';
+const audioHosts = new Set(['verses.quran.foundation', 'verses.quran.com', 'audio.qurancdn.com', 'download.quranicaudio.com', 'quranicaudio.com']);
+let token: { value: string; expires: number } | undefined;
+let pendingToken: Promise<string> | undefined;
+
+async function fetchToken(env: Env) {
+  const scope = env.QF_CONTENT_SCOPE || 'content.quran.read content.audio.read content.metadata.read content.translations.read';
+  const request = (requestedScope: string) => fetch(oauth, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Basic ' + btoa(env.QF_CLIENT_ID + ':' + env.QF_CLIENT_SECRET),
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({ grant_type: 'client_credentials', scope: requestedScope }),
+    signal: AbortSignal.timeout(8000),
+  });
+  let response = await request(scope);
+  if (!env.QF_CONTENT_SCOPE && response.status === 400) {
+    const body = await response.json() as { error?: string };
+    if (body.error === 'invalid_scope') response = await request('content');
+  }
+  if (!response.ok) throw new Error('oauth_unavailable');
+  const data = await response.json() as { access_token?: string; expires_in?: number };
+  if (!data.access_token || !Number.isFinite(data.expires_in)) throw new Error('oauth_unavailable');
+  token = { value: data.access_token, expires: Date.now() + Math.max(0, data.expires_in! - 30) * 1000 };
+  return token.value;
+}
+
+function accessToken(env: Env) {
+  if (token && token.expires > Date.now()) return Promise.resolve(token.value);
+  pendingToken ??= fetchToken(env).finally(() => { pendingToken = undefined; });
+  return pendingToken;
+}
+
+async function quranContent<T>(env: Env, path: string): Promise<T> {
+  const get = (value: string) => fetch(content + path, {
+    headers: { 'x-auth-token': value, 'x-client-id': env.QF_CLIENT_ID },
+    signal: AbortSignal.timeout(8000),
+  });
+  const value = await accessToken(env);
+  let response = await get(value);
+  if (response.status === 401) {
+    if (token?.value === value) token = undefined;
+    response = await get(await accessToken(env));
+  }
+  if (!response.ok) throw new Error('content_unavailable');
+  return response.json() as Promise<T>;
+}
+
+function audioUrl(value: string | undefined) {
+  if (!value) return null;
+  const url = new URL(value, 'https://verses.quran.foundation/');
+  return url.protocol === 'https:' && audioHosts.has(url.hostname) ? url.href : null;
+}
+
+async function pageContent(env: Env, page: number, reciter: number | null) {
+  const params = new URLSearchParams({
+    mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
+    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number', translations: '131', per_page: '50',
+  });
+  if (reciter !== null) params.set('audio', String(reciter));
+  const verses: Verse[] = [];
+  for (let batch = 1; batch <= 5; batch++) {
+    params.set('page', String(batch));
+    const data = await quranContent<{ verses: Verse[]; pagination: { next_page: number | null } }>(
+      env, '/verses/by_page/' + page + '?' + params,
+    );
+    verses.push(...data.verses);
+    if (data.pagination.next_page === null) {
+      if (!verses.length || verses.some((verse) => !verse.text_qpc_hafs)) throw new Error('incomplete_page');
+      const lines = new Map<number, { glyph: string; key: string; text?: string }[]>();
+      for (const verse of verses) {
+        for (const word of verse.words ?? []) {
+          if (word.page_number !== page || !word.line_number || !word.code_v2) continue;
+          const line = lines.get(word.line_number) ?? [];
+          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs });
+          lines.set(word.line_number, line);
+        }
+      }
+      return {
+        page, juz: verses[0]!.juz_number,
+        lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
+        verses: verses.map((verse) => ({
+          key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
+          translation: verse.translations?.[0]?.text ?? null, audio: audioUrl(verse.audio?.url),
+        })),
+      };
+    }
+  }
+  throw new Error('incomplete_page');
+}
+
+async function reciters(env: Env) {
+  const data = await quranContent<{ recitations: Array<{ id: number; reciter_name: string; style: string | null }> }>(
+    env, '/resources/recitations?language=en',
+  );
+  return data.recitations.map(({ id, reciter_name, style }) => ({ id, name: reciter_name, style }));
+}
+
+async function canRead(request: Request, env: Env) {
+  const authorization = request.headers.get('Authorization');
+  if (!authorization?.startsWith('Bearer ')) return false;
+  const response = await fetch(env.SUPABASE_URL + '/auth/v1/user', {
+    headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY },
+    signal: AbortSignal.timeout(5000),
+  });
+  return response.ok;
+}
+
+export async function handle(request: Request, env: Env, context: Context, cache: Cache) {
+  const url = new URL(request.url);
+  const origin = request.headers.get('Origin');
+  if (!origin || !/^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)) {
+    return new Response(null, { status: 403 });
+  }
+  const headers = new Headers({
+    'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin', 'Cache-Control': 'private, no-store',
+  });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'GET') return new Response(null, { status: 405, headers });
+
+  const pageMatch = /^\/v1\/mushaf\/([1-9]\d{0,2})$/.exec(url.pathname);
+  const page = Number(pageMatch?.[1]);
+  const isReciters = url.pathname === '/v1/reciters';
+  if (!isReciters && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
+  const reciter = url.searchParams.get('reciter');
+  if (reciter !== null && !/^[1-9]\d{0,2}$/.test(reciter)) return new Response(null, { status: 400, headers });
+
+  try {
+    if (!await canRead(request, env)) return new Response(null, { status: 401, headers });
+    // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.
+    const key = new Request(url.origin + '/cache/v1' + url.pathname + (reciter && !isReciters ? '?reciter=' + reciter : ''));
+    const cached = await cache.match(key);
+    headers.set('Content-Type', 'application/json; charset=utf-8');
+    if (cached) return new Response(cached.body, { headers });
+
+    const result = isReciters ? await reciters(env) : await pageContent(env, page, reciter === null ? null : Number(reciter));
+    const body = JSON.stringify(result);
+    context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
+    return new Response(body, { headers });
+  } catch {
+    return new Response(null, { status: 503, headers });
+  }
+}
+
+export default {
+  fetch(request: Request, env: Env, context: Context) {
+    return handle(request, env, context, (caches as CacheStorage & { default: Cache }).default);
+  },
+};
