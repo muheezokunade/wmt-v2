@@ -72,6 +72,8 @@
 .salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .salahHead .salahGotIt { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .salahNote[hidden] { display: none; }
+/* D-19: Taraweeh, a Ramadan bonus. */
+.bonusNote { margin: 0; padding: 8px 0 12px 74px; font-size: 13px; line-height: 18px; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
 
 /* D-16: tomorrow's plan on an empty day. */
 .plan { margin: 0; padding: 0; list-style: none; }

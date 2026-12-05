@@ -4,6 +4,7 @@ import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { pastEntriesKey, type PastEntry } from '../../lib/journal';
+import { isFriday } from '../../lib/prayer';
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
@@ -36,9 +37,11 @@ function sample(): MyDay {
     time_zone: 'Africa/Lagos',
     standard_pct: 80,
     tasks: [
-      // D-14: the five built-in prayers (no goal). ?sister shows Dec-38.
+      // D-14: the five built-in prayers (no goal). ?sister shows Dec-38. D-19: on a Friday (or with
+      // ?friday) Dhuhr is "Jumu'ah or Dhuhr", as tasks_on names it.
       ...(['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const).map((k, i) => ({
-        id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
+        id: `salah-${k}`,
+        title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
         at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
       })),
       task('t1', 'Pray Fajr on time', 'at_time', '05:20', true, true),
@@ -67,6 +70,10 @@ function sample(): MyDay {
     },
     has_goals: true,
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
+    // D-19: ?ramadan shows a Ramadan night's Taraweeh bonus.
+    bonus: params.has('ramadan')
+      ? [{ id: 'taraweeh', title: 'Taraweeh', anchor: 'after_isha', at_time: null, must: false, goal_id: null, pillar: 'faith', done: false, builtin: 'taraweeh', bonus: true }]
+      : [],
   };
 }
 
