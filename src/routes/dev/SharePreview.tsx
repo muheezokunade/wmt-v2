@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { beltCard, drawShareCard, perfectDayCard, streakCard } from '../../lib/shareCard';
+import { beltCard, drawShareCard, monthCard, perfectDayCard, streakCard, wrappedCard } from '../../lib/shareCard';
 
 /** /dev/share: the G-11 share cards as the images members share (1080 by 1920). */
 export function Component() {
   const [urls, setUrls] = useState<string[]>([]);
   useEffect(() => {
     let made: string[] = [];
-    void Promise.all([perfectDayCard('2027-03-10', 8), streakCard(30), beltCard('Green', 'Blue', 9000)].map(drawShareCard)).then((blobs) => {
+    void Promise.all([perfectDayCard('2027-03-10', 8), streakCard(30), beltCard('Green', 'Blue', 9000), monthCard('March', 22, 28, 4, 3, 4), wrappedCard(2027, 280, 330, 41, 64)].map(drawShareCard)).then((blobs) => {
       made = blobs.map((b) => URL.createObjectURL(b));
       setUrls(made);
     });
