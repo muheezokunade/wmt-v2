@@ -84,6 +84,11 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
   select 'XP after move above 0', count(*)
     from public.member_stats st
    where st.space_id = (select id from public.spaces where slug = 'wmt') and st.user_id in (select new_id from moved) and st.xp > 0;
+  \echo 'XP written for moved members, by reason (must be empty):'
+  select x.reason, count(distinct x.user_id) as members, sum(x.amount) as xp
+    from public.xp_ledger x
+   where x.space_id = (select id from public.spaces where slug = 'wmt') and x.user_id in (select new_id from moved)
+   group by x.reason order by 1;
 \else
   \echo 'belts: not compared (old belt history is loaded once MG-01 slice 2 is on main)'
 \endif
