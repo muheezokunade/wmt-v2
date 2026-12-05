@@ -45,11 +45,14 @@ export async function markBeltSeen(spaceId: string, belt: BeltKey): Promise<void
   if (error) throw error;
 }
 
-/** The belt to show: the higher of the one reached (no demotion) and the one XP says. */
+/**
+ * The belt to show: the one reached (never lower), once it has loaded; until then, the one XP says.
+ * Dec-45: a member moved from the old app may have more XP than their belt until their first XP in
+ * v2, so the reached belt is the truth, not the XP.
+ */
 export function shownBelt(xp: number, reached: BeltKey | undefined): Belt {
-  const byXp = beltFor(xp).index;
-  const byReached = reached ? BELTS.findIndex((b) => b.name.toLowerCase() === reached) : -1;
-  return BELTS[Math.max(byXp, byReached)] ?? BELTS[0];
+  if (!reached) return beltFor(xp).belt;
+  return BELTS.find((b) => b.name.toLowerCase() === reached) ?? BELTS[0];
 }
 
 export const beltByKey = (key: BeltKey): Belt => BELTS.find((b) => b.name.toLowerCase() === key) ?? BELTS[0];

@@ -4,7 +4,7 @@ import { Hero, Row, TabHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
-import { BELTS, beltFor } from '../../lib/belts';
+import { BELTS, beltFor, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from '../you/You.module.css';
@@ -29,7 +29,11 @@ export function Component() {
   const day = useMyDay(space.id, auth.user?.id ?? null);
   const xp = day.data?.stats.xp ?? 0;
   const streak = day.data?.stats.streak ?? 0;
-  const { belt, index: beltIndex, next } = beltFor(xp);
+  // Dec-45: the belt reached, which can be below what XP says for a member held at their old belt.
+  const reached = useMyBelt(space.id, auth.user?.id ?? null).data?.belt;
+  const belt = shownBelt(xp, reached);
+  const beltIndex = BELTS.findIndex((b) => b.name === belt.name);
+  const next = BELTS[beltIndex + 1];
   const name = profile.data?.first_name?.trim() || 'Your name';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
 
@@ -77,7 +81,7 @@ export function Component() {
           </div>
           <div className={s.bars}>
             {BELTS.map((b, i) => {
-              const fill = i < beltIndex + 1 ? 100 : i === beltIndex + 1 && next ? Math.round(((xp - belt.xp) / (next.xp - belt.xp)) * 100) : 0;
+              const fill = i < beltIndex + 1 ? 100 : i === beltIndex + 1 && next ? Math.min(100, Math.round(((xp - belt.xp) / (next.xp - belt.xp)) * 100)) : 0;
               return (
                 <div key={b.name}>
                   <div className={s.bar}>
@@ -90,8 +94,8 @@ export function Component() {
           </div>
           {next && (
             <p className={s.beltText}>
-              {fmt(next.xp - xp)} XP to {next.name}. You earn XP by showing up: 10 for a day on track, 20 for a perfect day, more for reviews,
-              check-ins and goals hit.
+              {xp >= next.xp ? `Your next XP takes you to the ${beltFor(xp).belt.name} belt.` : `${fmt(next.xp - xp)} XP to ${next.name}.`} You earn XP by
+              showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit.
             </p>
           )}
         </section>

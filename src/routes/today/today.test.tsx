@@ -453,6 +453,13 @@ describe('Belts (G-04)', () => {
     await user.click(screen.getByRole('button', { name: 'Alhamdulillah' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('a member moved from the old app shows the belt held at the switch, not the one their XP says (Dec-45)', async () => {
+    const view = open(day({ stats: { coins: 0, xp: 6000, streak: 0, best_streak: 0 } }));
+    view.queryClient.setQueryData(['my-belt', TEST_SPACE.id, TEST_USER.id], { belt: 'yellow', unseen: null });
+    expect(await screen.findByText('Yellow')).toBeTruthy();
+    expect(screen.queryByText('Green')).toBeNull();
+  });
 });
 
 describe('Month review card (G-13)', () => {

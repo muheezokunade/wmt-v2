@@ -77,15 +77,23 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
 -- to the open missed-day items v2 holds for moved members (buddy notes are reported, not moved).
 select to_regclass('migration.old_penalties') is not null as has_penalties \gset
 \if :has_penalties
-  \echo 'Obligations still open, old app (penalties by kind) and v2 (open missed-day items by kind):'
-  select 'old app' as side, kind, count(*) as open
-    from migration.old_penalties where settled_at is null and user_id in (select old_id from moved) group by kind
+  \echo 'Obligations, old app penalties by kind (all, unsettled, newest) and v2 open missed-day items:'
+  -- Every kind is listed, with 0 where there are none (reviewer, 5 Dec: the first run showed only
+  -- the total, because every old penalty was settled).
+  select k.kind,
+         (select count(*) from migration.old_penalties p where p.kind = k.kind and p.user_id in (select old_id from moved)) as old_all,
+         (select count(*) from migration.old_penalties p where p.kind = k.kind and p.settled_at is null
+                                                          and p.user_id in (select old_id from moved)) as old_unsettled,
+         (select max(p.date) from migration.old_penalties p where p.kind = k.kind and p.user_id in (select old_id from moved)) as old_newest,
+         (select count(*) from public.miss_items i where i.status = 'open' and i.member_id in (select new_id from moved)
+             and i.kind::text = case k.kind when 'vn' then 'reflection_note' when 'donation' then 'donation' else 'buddy_note' end) as v2_open
+    from (values ('vn'), ('donation'), ('buddy_vn')) k (kind)
   union all
-  select 'old app (all, settled or not)', 'any', count(*) from migration.old_penalties where user_id in (select old_id from moved)
-  union all
-  select 'v2', i.kind::text, count(*) from public.miss_items i
-   where i.status = 'open' and i.member_id in (select new_id from moved) group by i.kind
-  order by 1, 2;
+  select 'other kinds', (select count(*) from migration.old_penalties p where p.kind not in ('vn', 'donation', 'buddy_vn')
+                                                                   and p.user_id in (select old_id from moved)),
+         (select count(*) from migration.old_penalties p where p.kind not in ('vn', 'donation', 'buddy_vn') and p.settled_at is null
+                                                          and p.user_id in (select old_id from moved)),
+         null, null;
 \endif
 
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
