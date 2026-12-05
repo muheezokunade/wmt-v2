@@ -1,0 +1,31 @@
+import { useState } from 'react';
+import { Button } from '../../components/ui';
+
+export type FocusNote = { ayah: string; body: string };
+type JournalState = { status: 'idle' | 'loading' | 'error' } | { status: 'loaded'; notes: FocusNote[] };
+
+export function FocusJournal({ load }: { load: () => Promise<FocusNote[]> }) {
+  const [journal, setJournal] = useState<JournalState>({ status: 'idle' });
+  async function showNotes() {
+    setJournal({ status: 'loading' });
+    try {
+      setJournal({ status: 'loaded', notes: await load() });
+    } catch {
+      setJournal({ status: 'error' });
+    }
+  }
+
+  return <details onToggle={(event) => {
+    if (event.currentTarget.open) void showNotes();
+  }}>
+    <summary>Qur’an journal</summary>
+    {journal.status === 'loading' && <p role="status">Loading your notes…</p>}
+    {journal.status === 'error' && <p role="status">Couldn’t load your notes. <Button variant="secondary"
+      onClick={() => void showNotes()}>Try again</Button></p>}
+    {journal.status === 'loaded' && (journal.notes.length
+      ? <dl>{journal.notes.map((note) => <div key={note.ayah}>
+        <dt>Ayah {note.ayah}</dt><dd>{note.body}</dd>
+      </div>)}</dl>
+      : <p>Your notes from Focus sessions will appear here.</p>)}
+  </details>;
+}
