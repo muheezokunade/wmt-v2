@@ -23,7 +23,7 @@ export type ShareCard = {
   accent?: string;
 };
 
-/** Cards the app offers (Month and Wrapped come with G-13). */
+/** Cards the app offers. */
 export function perfectDayCard(day: string, done: number): ShareCard {
   return {
     label: 'PERFECT DAY',
@@ -44,6 +44,29 @@ export function beltCard(belt: string, nextName?: string, nextXp?: number): Shar
     sub: nextName && nextXp ? `Next: ${nextName} at ${nextXp.toLocaleString('en-GB')} XP` : 'The highest belt there is.',
     tint: '#fbf1d3',
     accent: '#7a5a00',
+  };
+}
+
+/** G-13: a month, after its review ("March", 22 of 28 days, 4 perfect, 3 of 4 goals hit). */
+export function monthCard(name: string, onTrack: number, counted: number, perfect: number, hit: number, goals: number): ShareCard {
+  const extras = [perfect ? `${perfect} perfect` : '', goals ? `${hit} of ${goals} goals hit` : ''].filter(Boolean).join(' · ');
+  return {
+    label: name.toUpperCase(),
+    value: String(onTrack),
+    unit: `of ${counted} days`,
+    line: 'On track this month.',
+    sub: extras || 'One day at a time.',
+  };
+}
+
+/** G-13: the year Wrapped. */
+export function wrappedCard(year: number, onTrack: number, counted: number, bestStreak: number, perfect: number): ShareCard {
+  return {
+    label: `${year} WRAPPED`,
+    value: onTrack.toLocaleString('en-GB'),
+    unit: `of ${counted.toLocaleString('en-GB')} days`,
+    line: 'On track this year.',
+    sub: `Longest run ${bestStreak.toLocaleString('en-GB')} days · ${perfect.toLocaleString('en-GB')} perfect days`,
   };
 }
 
@@ -104,13 +127,20 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
   const big = card.value.length > 4 ? 200 : 320;
   ctx.font = `300 ${big}px Manrope, sans-serif`;
   ctx.fillText(card.value, x - 12, 760 + big * 0.95);
+  let below = 0;
   if (card.unit) {
     const w = ctx.measureText(card.value).width;
     ctx.font = '400 96px Manrope, sans-serif';
-    ctx.fillText(card.unit, x + w + 8, 760 + big * 0.95);
+    if (x + w + 8 + ctx.measureText(card.unit).width <= W - x) {
+      ctx.fillText(card.unit, x + w + 8, 760 + big * 0.95);
+    } else {
+      // A long unit ("of 330 days") goes under the figure rather than off the card.
+      below = 120;
+      ctx.fillText(card.unit, x, 760 + big * 0.95 + below);
+    }
   }
 
-  let y = 760 + big * 0.95 + 150;
+  let y = 760 + big * 0.95 + 150 + below;
   ctx.font = '700 64px Manrope, sans-serif';
   for (const l of lines(ctx, card.line, W - 2 * x)) {
     ctx.fillText(l, x, y);
