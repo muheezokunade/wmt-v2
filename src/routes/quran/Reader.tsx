@@ -5,7 +5,7 @@ import { Button, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
-import { defaultReaderSettings, mushafPageAt, readerContent, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { myDayKey } from '../../lib/today';
 import { ReaderSettings } from './ReaderSettings';
 import { ReaderText } from './ReaderText';
@@ -32,6 +32,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const [settingsError, setSettingsError] = useState(false);
   const [verseStart, setVerseStart] = useState(0);
   const [activeAyah, setActiveAyah] = useState<string | null>(null);
+  const [activeWord, setActiveWord] = useState<number | null>(null);
   const [audioError, setAudioError] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -62,6 +63,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   function stop() {
     player.current?.pause();
     setActiveAyah(null);
+    setActiveWord(null);
     setAudioError(false);
   }
 
@@ -109,6 +111,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     }
     audio.src = item.audio;
     setActiveAyah(item.key);
+    setActiveWord(null);
     void audio.play().catch((error: unknown) => {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       if (audio.src === item.audio) {
@@ -134,22 +137,6 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   return <>
     <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
     <div className={s.reader}>
-      <div className={s.readerModes} role="group" aria-label="Reading mode">
-        <Button variant="secondary" aria-pressed={settings.mode === 'mushaf'}
-          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'mushaf') void updateSettings({ mode: 'mushaf' }); }}>
-          Page by page
-        </Button>
-        <Button variant="secondary" aria-pressed={settings.mode === 'verse'}
-          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'verse') void updateSettings({ mode: 'verse' }); }}>
-          Verse by verse
-        </Button>
-      </div>
-      <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)} />
-      {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
-      <nav className={s.navigation} aria-label="Mushaf pages">
-        <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
-        <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
-      </nav>
 
       {reading.isPending && <p role="status">Loading page…</p>}
       {reading.isError && <div role="status">
@@ -165,13 +152,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
               event.currentTarget.setPointerCapture(event.pointerId);
             }
           }} onPointerUp={finishSwipe} onPointerCancel={() => { swipe.current = null; }}>
-          <ReaderText data={reading.data} settings={settings} playing={activeAyah} preview={load !== readerContent} />
+          <ReaderText data={reading.data} settings={settings} playing={activeAyah} playingWord={activeWord} preview={load !== readerContent} />
         </section>
       )}
       {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
         <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent} />
       </section>)}
+      {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
+      {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
+        <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
+        <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
+      </nav>}
       {settings.mode === 'verse' && <div className={s.continue}>
         <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked}
           onClick={() => turn(1)}>Continue to next page</Button>
@@ -191,16 +183,30 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           if (activeAyah) stop();
           else { setAudioError(false); play(0); }
         }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
-        <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setAudioError(true); }}
+        <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setActiveWord(null); setAudioError(true); }}
+          onTimeUpdate={(event) => {
+            // #99 follow-up 2: the word being recited, from the verse's segment timings.
+            const verse = reading.data?.verses.find((item) => item.key === activeAyah);
+            const word = wordAt(verse?.segments, event.currentTarget.currentTime * 1000);
+            if (word !== activeWord) setActiveWord(word);
+          }}
           onEnded={() => play((reading.data?.verses.findIndex((verse) => verse.key === activeAyah) ?? -1) + 1)} />
       </section>
       {audioError && <p role="status">This recitation couldn’t play. Try again or choose another reciter.</p>}
       {reciters.isError && <p role="status">Recitation is unavailable right now.</p>}
-      <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
-
-      <details className={s.link}>
-        <summary>Link a daily action</summary>
-        <Field label="Qur’an reading action" help="Choose your reading action from today’s Faith goals. Saving your reading will tick it when it’s due.">
+      <div className={s.readerModes} role="group" aria-label="Reading mode">
+        <Button variant="secondary" aria-pressed={settings.mode === 'mushaf'}
+          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'mushaf') void updateSettings({ mode: 'mushaf' }); }}>
+          Page by page
+        </Button>
+        <Button variant="secondary" aria-pressed={settings.mode === 'verse'}
+          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'verse') void updateSettings({ mode: 'verse' }); }}>
+          Verse by verse
+        </Button>
+      </div>
+      <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
+        {/* #99 follow-up 4: in Reading settings, in plain words. */}
+        <Field label="Count this toward a daily action" help="Choose your reading action from today’s Faith goals. Done reading ticks it when it’s due.">
           {(id) => <select id={id} value={data.action ?? ''} disabled={linking || locked}
           onChange={async (event) => {
             const action = event.target.value || null;
@@ -210,14 +216,17 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             catch { setActionError(true); }
             finally { setLinking(false); }
           }}>
-          <option value="">No linked action</option>
+          <option value="">Don’t count it toward an action</option>
           {data.action && !data.actions.some((action) => action.id === data.action) &&
-            <option value={data.action}>Linked action isn’t due today</option>}
+            <option value={data.action}>The chosen action isn’t due today</option>}
           {data.actions.map((action) => <option key={action.id} value={action.id}>{action.title}</option>)}
           </select>}
         </Field>
-        {actionError && <p role="alert">Couldn’t update your linked action. Please try again.</p>}
-      </details>
+        {actionError && <p role="alert">Couldn’t update the daily action. Please try again.</p>}
+      </ReaderSettings>
+      {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
+      <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
+
 
       <div className={s.footer}>
         {saveState === 'saved' ? <>

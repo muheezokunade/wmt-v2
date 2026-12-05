@@ -705,9 +705,9 @@ export function Component() {
             <p className={s.familySoon}>Your family is coming within 24 hours. You&apos;ll see them here.</p>
           )}
           {family && (
-            <Link to="/community/family" className={s.family} aria-label={`${familyTitle(family.name)}, ${onTrack} of ${family.members.length} on track`}>
+            <Link to="/community/family" className={s.family}>
               <div className={s.familyHead}>
-                <span className={s.familyName}>{familyTitle(family.name)}</span>
+                <span className={s.familyName}>{familyTitle(family.name)}</span>{' '}
                 <span className={s.familyCount}>
                   {onTrack} of {family.members.length} on track
                 </span>
@@ -716,9 +716,9 @@ export function Component() {
                 {family.members.slice(0, 5).map((m) => (
                   <span key={m.user_id} className={s.person}>
                     <span className={`${s.ring} ${m.pct === null ? '' : m.pct >= data.standard_pct ? s.ringOk : s.ringLow}`}>
-                      <span className={s.face}>{initials(m.first_name)}</span>
+                      <span className={s.face} aria-hidden="true">{initials(m.first_name)}</span>
                     </span>
-                    {m.me ? 'You' : (m.first_name ?? '—')}
+                    {' '}{m.me ? 'You' : (m.first_name ?? '—')}{' '}
                   </span>
                 ))}
               </div>

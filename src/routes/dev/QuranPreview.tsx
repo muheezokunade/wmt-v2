@@ -7,6 +7,7 @@ import { MushafReader } from '../quran/Reader';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
+import { PREVIEW_PAGES } from './quranPreviewPages';
 
 const details: CircleDetails = {
   members: ['Mariam', 'Abdullah', 'Yusuf', 'Halimah', 'Zainab'].map((first_name, i) => ({
@@ -23,13 +24,11 @@ const logs: HifdhLog[] = [
 ];
 const circle: QuranCircle = { id: 'sample', name: 'Ihsan circle', goal: 'Read Surah Al-Kahf together before Jumu’ah.', role: 'checker' };
 
-// A short, local preview fixture. No provider credentials or responses are used here.
+// A local preview fixture: the whole of pages 604 and 1. No provider credentials are used here.
 const readerPreview: typeof readerContent = async <T,>(path: string) => {
   if (path === '/v1/reciters') return [] as T;
   const page = Number(path.split('/').at(-1));
-  return { page, juz: page === 604 ? 30 : 1, verses: page === 604
-    ? [{ key: '112:1', text: 'قُلْ هُوَ اللَّهُ أَحَدٌ', translation: 'Say: He is Allah, the One.', audio: null }]
-    : [{ key: '1:1', text: 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', translation: 'In the name of Allah, the Most Compassionate, the Most Merciful.', audio: null }],
+  return { page, juz: page === 604 ? 30 : 1, verses: PREVIEW_PAGES[page] ?? PREVIEW_PAGES[1]!,
   } as T;
 };
 

@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
 import type { ReaderSettings as Preferences } from '../../lib/quranReader';
 import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
-export function ReaderSettings({ value, disabled, onChange }: {
+export function ReaderSettings({ value, disabled, onChange, children }: {
   value: Preferences;
   disabled: boolean;
   onChange: (patch: Partial<Preferences>) => void;
+  /** More settings with their own saving (the daily action), after the reading ones. */
+  children?: ReactNode;
 }) {
   return <details className={s.settings}>
     <summary>Reading settings</summary>
@@ -35,5 +38,6 @@ export function ReaderSettings({ value, disabled, onChange }: {
         </select>}
       </Field>
     </fieldset>
+    {children}
   </details>;
 }

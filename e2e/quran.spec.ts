@@ -33,7 +33,7 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
   await page.goto('/dev/quran');
   await page.getByRole('link', { name: 'Open Mushaf' }).click();
   await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
-  await expect(page.locator('[dir="rtl"][translate="no"]')).toBeVisible();
+  await expect(page.locator('[dir="rtl"][translate="no"]').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Next page' }).click();
