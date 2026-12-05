@@ -22,14 +22,14 @@ describe('Qur’an practice', () => {
     expect(portions.older.map(({ id }) => id)).toEqual(['still-old']);
   });
 
-  it('opens the saved page on Quran.com and submits the daily total', async () => {
+  it('opens the in-app reader and submits the manual daily total', async () => {
     const user = userEvent.setup();
     const save = vi.fn(async () => undefined);
     render(<MemoryRouter><QuranPersonal save={save} revisionTo="/grow/quran/revision" progress={{
       today: '2026-12-03', start_page: 120, page: 134, month_pages: 14, monthly_goal: 60, today_pages: 2,
       focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
     }} /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: /Open Mushaf/ }).getAttribute('href')).toBe('https://quran.com/page/134');
+    expect(screen.getByRole('link', { name: /Open Mushaf/ }).getAttribute('href')).toBe('/grow/quran/read');
     expect(screen.getByText(/4-day practice streak/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Log today’s pages' }));
     const pages = screen.getByLabelText('Pages read today');

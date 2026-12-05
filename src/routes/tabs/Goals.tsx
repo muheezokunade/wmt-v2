@@ -51,7 +51,15 @@ export function Component() {
       <div className={s.body}>
         {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} />}
         {view === '/goals/year' && (
-          <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
+          <>
+            <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
+            {/* G-13: the year Wrapped. */}
+            <p className={s.empty}>
+              <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
+                Your {today.getFullYear()} Wrapped
+              </Link>
+            </p>
+          </>
         )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>

@@ -11,7 +11,7 @@
 import type { Env } from './handler';
 import { rpc, serviceHeaders, verify } from './handler';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
 /** Ways to pay in Popup: card first (it renews, PAY-04); transfer and USSD payers get a renew link. */
 const CHANNELS = ['card', 'bank_transfer', 'ussd', 'bank'];
@@ -23,7 +23,7 @@ export function allowedOrigin(origin: string | null, env: Env): string | null {
   return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
 }
 
-function cors(origin: string | null): Record<string, string> {
+export function cors(origin: string | null): Record<string, string> {
   return origin
     ? {
         'Access-Control-Allow-Origin': origin,
@@ -35,7 +35,7 @@ function cors(origin: string | null): Record<string, string> {
     : { Vary: 'Origin' };
 }
 
-function reply(status: number, body: unknown, origin: string | null): Response {
+export function reply(status: number, body: unknown, origin: string | null): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors(origin) },
@@ -43,7 +43,7 @@ function reply(status: number, body: unknown, origin: string | null): Response {
 }
 
 /** Who the token belongs to, from Supabase Auth itself (never trust a token we haven't checked). */
-async function signedInUser(env: Env, token: string): Promise<{ id: string; email: string } | null> {
+export async function signedInUser(env: Env, token: string): Promise<{ id: string; email: string } | null> {
   const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: `Bearer ${token}` },
   });
