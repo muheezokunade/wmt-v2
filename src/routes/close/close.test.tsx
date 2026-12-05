@@ -5,6 +5,10 @@ import * as journal from '../../lib/journal';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
+vi.mock('../../lib/files', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/files')>();
+  return { ...real, fileLink: vi.fn(async (id: string) => `https://files.example.test/${id}`) };
+});
 vi.mock('../../lib/journal', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/journal')>();
   return { ...real, flushEntries: vi.fn() };
@@ -46,7 +50,7 @@ const PAST: journal.PastEntry[] = [
   { id: 'e2', day: '2027-03-09', mood: 4, gratitude: 'Rain', reflection: null, voice_file_id: 'v1', prompt: 'Where did my time go today?',
     share_with: ['buddy'], voice: { duration_seconds: 42 } },
   { id: 'e1', day: '2027-03-08', mood: 2, gratitude: 'Sleep', reflection: 'A hard day, but I prayed.', voice_file_id: null, prompt: null,
-    share_with: [], voice: null },
+    share_with: [], voice: null, image_file_ids: ['img-a', 'img-b'] },
 ];
 
 describe('Close your day (D-04)', () => {
@@ -113,5 +117,12 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByText('Shared with your buddy')).toBeTruthy();
     expect(screen.getByText('A hard day, but I prayed.')).toBeTruthy();
     expect(screen.getByText('Private')).toBeTruthy();
+  });
+
+  it('shows photos moved from the old app with an entry (MG-01)', async () => {
+    open();
+    const first = await screen.findByAltText('Photo 1 of 2 from this entry');
+    expect(first.getAttribute('src')).toBe('https://files.example.test/img-a');
+    expect(screen.getByAltText('Photo 2 of 2 from this entry').getAttribute('src')).toBe('https://files.example.test/img-b');
   });
 });

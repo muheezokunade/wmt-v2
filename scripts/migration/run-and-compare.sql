@@ -116,6 +116,13 @@ select to_regclass('migration.old_penalties') is not null as has_penalties \gset
          null, null;
 \endif
 
+-- Journal images (Dec-49): what the copy at the switch will move. The dry run only counts.
+select to_regprocedure('migration.journal_image_plan()') is not null as has_images \gset
+\if :has_images
+  \echo 'Journal images (copied at the switch only):'
+  select migration.journal_image_plan() as journal_images;
+\endif
+
 -- Pardons and plans (MG-01, D-06): old outcome vs v2, by status; plans still running.
 select to_regclass('migration.old_pardon_requests') is not null as has_grace \gset
 \if :has_grace
