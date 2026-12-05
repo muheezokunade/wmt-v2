@@ -4,7 +4,7 @@ import { Hero, Row, TabHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
-import { BELTS, beltFor, shownBelt, useMyBelt } from '../../lib/belts';
+import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from '../you/You.module.css';
@@ -81,7 +81,7 @@ export function Component() {
           </div>
           <div className={s.bars}>
             {BELTS.map((b, i) => {
-              const fill = i < beltIndex + 1 ? 100 : i === beltIndex + 1 && next ? Math.min(100, Math.round(((xp - belt.xp) / (next.xp - belt.xp)) * 100)) : 0;
+              const fill = i < beltIndex + 1 ? 100 : i === beltIndex + 1 && next ? Math.max(0, Math.min(100, Math.round(((xp - belt.xp) / (next.xp - belt.xp)) * 100))) : 0;
               return (
                 <div key={b.name}>
                   <div className={s.bar}>
@@ -94,7 +94,7 @@ export function Component() {
           </div>
           {next && (
             <p className={s.beltText}>
-              {xp >= next.xp ? `Your next XP takes you to the ${beltFor(xp).belt.name} belt.` : `${fmt(next.xp - xp)} XP to ${next.name}.`} You earn XP by
+              {`${fmt(Math.max(0, next.xp - xp))} XP to ${next.name}.`} You earn XP by
               showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit.
             </p>
           )}

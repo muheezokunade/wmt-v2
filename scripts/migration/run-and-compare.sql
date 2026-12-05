@@ -69,6 +69,21 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
    group by 1, 2
    order by min(case coalesce(o.belt, 'white') when 'white' then 0 when 'yellow' then 1 when 'green' then 2 when 'blue' then 3
                 when 'brown' then 4 else 5 end), 2;
+  -- Dec-45 (revised 5 Dec): everyone keeps their old belt and starts v2 with 0 XP. Both must be 0.
+  \echo 'Dec-45 checks (both must be 0):'
+  select 'belt changed at switch' as what, count(*) as members
+    from moved m
+    left join lateral (select lower(split_part(h.to_belt, ' ', 1)) as belt from migration.old_belt_history h
+                        where h.user_id = m.old_id
+                        order by h.evaluation_date desc nulls last, h.created_at desc nulls last limit 1) o on true
+    left join lateral (select b.belt from public.member_belts b
+                        where b.user_id = m.new_id and b.space_id = (select id from public.spaces where slug = 'wmt')
+                        order by b.rank desc limit 1) n on true
+   where coalesce(o.belt, 'white') <> coalesce(n.belt, 'white')
+  union all
+  select 'XP after move above 0', count(*)
+    from public.member_stats st
+   where st.space_id = (select id from public.spaces where slug = 'wmt') and st.user_id in (select new_id from moved) and st.xp > 0;
 \else
   \echo 'belts: not compared (old belt history is loaded once MG-01 slice 2 is on main)'
 \endif

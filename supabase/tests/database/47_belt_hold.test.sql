@@ -1,11 +1,11 @@
--- Dec-45: hold the old belt at the switch. A moved member's history XP doesn't promote them past
--- the belt they had in the old app; their first live XP after the switch lifts the hold, and then
--- G-04's rule applies (the belt their XP has earned). Members who weren't moved are never held.
+-- Dec-45 (revised 5 Dec): every moved member starts v2 with 0 XP and keeps their old-app belt.
+-- After the switch, G-04's rule applies: the next belt comes when v2 XP crosses its line.
+-- Members who weren't moved get their belts as before.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(9);
+select plan(10);
 
 select set_config('wmt.test_now', '2026-12-04 09:00+00', true);
 insert into auth.users (id, email) values
@@ -27,32 +27,36 @@ $$;
 create function pg_temp.belt(p_user text) returns text language sql as $$
   select coalesce((select belt from public.member_belts where user_id = p_user::uuid order by rank desc limit 1), 'white')
 $$;
+create function pg_temp.xp_of(p_user text) returns int language sql as $$
+  select coalesce((select xp from public.member_stats where user_id = p_user::uuid), 0)
+$$;
 
 select migration.run();
-select is((migration.run_history() ->> 'belts_held')::int, 2, 'both moved members are held at their old belt');
-select results_eq($$ select user_id::text, max_rank from private.belt_holds order by user_id $$,
-  $$ values ('a4700000-0000-4000-8000-0000000000e1', 1::smallint), ('a4700000-0000-4000-8000-0000000000e2', 0::smallint) $$,
-  'Amina at Yellow, Yusuf at White');
+select is((migration.run_history() ->> 'belts_written')::int, 3, 'Amina gets White and Yellow, Yusuf White');
 
--- History XP during the move (as run_history_steps' day closing writes it).
+-- History XP written while the move runs (as run_history_steps' day closing would) is dropped.
 select set_config('wmt.migrating', 'on', true);
 select pg_temp.xp('a4700000-0000-4000-8000-0000000000e1', 5000, 'hist-a');
-select pg_temp.xp('a4700000-0000-4000-8000-0000000000e2', 1500, 'hist-y');
 select set_config('wmt.migrating', 'off', true);
-select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e1'), 'yellow', 'history XP for Green doesn''t promote Amina past her old Yellow');
-select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e2'), 'white', 'nor Yusuf past White');
-select is((select xp from public.member_stats where user_id = 'a4700000-0000-4000-8000-0000000000e1'), 6000, 'her XP is kept (the 1,000 belt floor and 5,000 from history)');
+select is(pg_temp.xp_of('a4700000-0000-4000-8000-0000000000e1'), 0, 'Amina starts v2 with 0 XP');
+select is(pg_temp.xp_of('a4700000-0000-4000-8000-0000000000e2'), 0, 'so does Yusuf');
+select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e1'), 'yellow', 'Amina keeps her old Yellow');
+select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e2'), 'white', 'Yusuf keeps White');
+select is((select count(*)::int from public.member_belts where user_id = 'a4700000-0000-4000-8000-0000000000e1' and seen_at is null),
+  0, 'no celebration for a belt she already had');
 
--- After the switch: the first live XP lifts the hold.
-select pg_temp.xp('a4700000-0000-4000-8000-0000000000e1', 10, 'live-a');
-select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e1'), 'green', 'her first live XP: the belt her XP has earned');
-select isnt((select released_at from private.belt_holds where user_id = 'a4700000-0000-4000-8000-0000000000e1'), null, 'and the hold is lifted');
-select is((migration.run_history() ->> 'belts_held')::int, 0, 'running the move again doesn''t hold anyone again');
+-- After the switch: live XP, G-04's rule.
+select pg_temp.xp('a4700000-0000-4000-8000-0000000000e1', 1200, 'live-a1');
+select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e1'), 'yellow', 'crossing Yellow''s line again gives nothing new');
+select pg_temp.xp('a4700000-0000-4000-8000-0000000000e1', 2900, 'live-a2');
+select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e1'), 'green', 'crossing Green''s line with v2 XP gives Green');
 
--- Someone who joined in v2 is never held.
+select is((migration.run_history() ->> 'belts_written')::int, 0, 'running the move again writes no belt twice');
+
+-- Someone who joined in v2 gets their belt as before.
 insert into public.memberships (space_id, user_id) select id, 'a4700000-0000-4000-8000-0000000000e3' from wmt;
 select pg_temp.xp('a4700000-0000-4000-8000-0000000000e3', 1200, 'new');
-select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e3'), 'yellow', 'a v2 member gets their belt as before');
+select is(pg_temp.belt('a4700000-0000-4000-8000-0000000000e3'), 'yellow', 'a v2 member gets Yellow at 1,000 XP');
 
 select * from finish();
 rollback;
