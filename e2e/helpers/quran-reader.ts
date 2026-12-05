@@ -7,6 +7,7 @@ export async function checkLargeReaderSettings(page: Page) {
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
   await page.goto('/dev/quran/read');
+  const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
   await expect(page.getByRole('button', { name: 'Page by page' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByText('Reading settings', { exact: true }).click();
   await page.getByLabel('Arabic text size').selectOption('5');
@@ -17,8 +18,8 @@ export async function checkLargeReaderSettings(page: Page) {
   await page.getByLabel('Show translation').check();
   await page.getByLabel('Translation text size').selectOption('5');
   await page.getByLabel('Arabic script').selectOption('indopak');
-  await expect(page.getByText('Say: He is Allah, the One.')).toHaveCSS('font-size', '24px');
-  await expect(page.locator('[dir="rtl"][translate="no"]')).toHaveCSS('font-size', '40px');
+  await expect(page.getByText('Say: He is Allah, the One.')).toHaveCSS('font-size', rootSize * 1.5 + 'px');
+  await expect(page.locator('[dir="rtl"][translate="no"]')).toHaveCSS('font-size', rootSize * 2.5 + 'px');
   for (const field of await page.locator('select:visible, input:visible').all()) {
     expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
   }
