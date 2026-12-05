@@ -533,7 +533,7 @@ export function Component() {
             </span>
             Family
           </Link>
-          <Link to="/grow/quran" className={s.quickItem}>
+          <Link to="/grow/quran/read?from=today" className={s.quickItem}>
             <span className={s.quickIcon}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />

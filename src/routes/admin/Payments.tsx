@@ -1,0 +1,189 @@
+import { useId, useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, FieldHelp, Row, SubHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { useAuth } from '../../lib/auth';
+import {
+  adminPaymentsCsv, adminPaymentsKey, amountLabel, paymentLabel, startRefund, useAdminPayments, writeAdminPayment,
+  type AdminPayment, type AdminPayments, type MembershipExit,
+} from '../../lib/adminPayments';
+import s from './Payments.module.css';
+
+type Actions = {
+  mark: (member: string, reference: string) => Promise<void>;
+  refund: (payment: string, reason: string) => Promise<string>;
+  settle: (exit: string, settlement: 'collected' | 'waived', reference: string) => Promise<void>;
+};
+
+const formatDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(new Date(iso));
+
+function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
+  label: string; help: string; button: string; submit: (value: string) => Promise<string>; min?: number; max?: number;
+}) {
+  const input = useId();
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ text: string; error: boolean }>();
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const value = String(new FormData(form).get('reference') ?? '').trim();
+    if (value.length < min) return;
+    setBusy(true);
+    setResult(undefined);
+    try {
+      setResult({ text: await submit(value), error: false });
+      form.reset();
+    } catch (error) {
+      const code = (error as { message?: string })?.message;
+      const detail = code === 'payment_reference_in_use' ? 'That reference has already been recorded.'
+        : code === 'provider_confirmation_unavailable' ? 'Paystack hasn’t confirmed the request. Retrying uses the same refund reference.'
+          : code === 'membership_cancel_pending' ? 'This member is scheduled to leave.'
+            : 'Couldn’t save this change. Check the details and try again.';
+      setResult({ text: detail, error: true });
+    } finally { setBusy(false); }
+  }
+  return <form onSubmit={(event) => void save(event)} className={s.form}>
+    <FieldHelp label={<label htmlFor={input}>{label}</label>} help={help} />
+    <input id={input} name="reference" required minLength={min} maxLength={max} disabled={busy} />
+    <Button type="submit" variant="secondary" disabled={busy}>{busy ? 'Saving…' : button}</Button>
+    {result && <p role={result.error ? 'alert' : 'status'}>{result.text}</p>}
+  </form>;
+}
+
+function PaymentHistory({ payment, actions }: { payment: AdminPayment; actions: Actions }) {
+  const canRefund = payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
+  return <article className={s.record}>
+    <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
+    <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
+    {payment.possible_duplicate && <p>Possible duplicate payment.</p>}
+    {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
+    {payment.refund && <p>Refund · {paymentLabel(payment.refund)}</p>}
+    {canRefund && <details>
+      <summary>{payment.refund === 'reserved' ? 'Retry refund request' : 'Refund payment'}</summary>
+      <p>Send a full refund to the original payment method.</p>
+      <PaymentForm label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
+        submit={async (value) => {
+          const result = await actions.refund(payment.id, value);
+          return result === 'processed' ? 'Payment refunded.' : result === 'failed' ? 'Paystack couldn’t process the refund.'
+            : 'Refund requested. The status will update when Paystack responds.';
+        }} />
+    </details>}
+  </article>;
+}
+
+function ExitFee({ exit, owner, actions }: { exit: MembershipExit; owner: boolean; actions: Actions }) {
+  return <article className={s.record}>
+    <h4>{exit.amount ? amountLabel(exit.amount) : 'No early-exit fee'}</h4>
+    <p>{exit.days} days remaining · {exit.voice_notes} buddy voice notes owed</p>
+    {exit.settled_at && <p>{exit.settlement === 'waived' ? 'Waived' : 'Collected'} · {formatDate(exit.settled_at)}</p>}
+    {exit.amount > 0 && !exit.settled_at && <>
+      <details>
+        <summary>Record fee collected</summary>
+        <PaymentForm label="Payment reference" help="Enter the reference for the fee already received."
+          button="Record collected fee" submit={async (reference) => {
+            await actions.settle(exit.id, 'collected', reference);
+            return 'Fee recorded as collected.';
+          }} />
+      </details>
+      {owner && <details>
+        <summary>Waive fee</summary>
+        <PaymentForm label="Waiver reason" help="Write a short reason for waiving this fee."
+          button="Confirm waiver" submit={async (reason) => {
+            await actions.settle(exit.id, 'waived', reason);
+            return 'Fee waived.';
+          }} />
+      </details>}
+    </>}
+  </article>;
+}
+
+export function PaymentsScreen({ data, owner, actions, onExport }: {
+  data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string>();
+  const member = data.members.find((item) => item.id === selected);
+  const members = data.members.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const payments = data.payments.filter((payment) => payment.user === member?.id);
+  const exits = data.exits.filter((exit) => exit.user === member?.id);
+
+  return <div className={s.body}>
+    <div className={s.toolbar}>
+      <div>
+        <FieldHelp label={<label htmlFor="payment-member-search">Find a member</label>} help="Search by first name to see membership fees, refunds and early-exit charges." />
+        <input type="search" id="payment-member-search" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      <Button variant="secondary" onClick={onExport}>Download CSV</Button>
+    </div>
+    <div className={s.grid}>
+      <section aria-label="Members">
+        <h2>Members</h2>
+        {members.map((item) => <Row key={item.id} title={item.name}
+          subline={item.membership === 'active' ? item.subscription ? paymentLabel(item.subscription) : 'No paid plan' : paymentLabel(item.membership)}
+          onClick={() => setSelected(item.id)} />)}
+        {members.length === 0 && <p>No members match this search.</p>}
+      </section>
+      {member && <section className={s.member} key={member.id} aria-label={member.name + ' payments'}>
+        <h2>{member.name}</h2>
+        {member.paid_until && <p>Paid through {formatDate(member.paid_until)}</p>}
+        {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
+        {owner && member.membership === 'active' && <details>
+          <summary>Mark membership paid</summary>
+          <PaymentForm label="Payment reference" help="Enter the reference from the payment already received, with at least six characters."
+            min={6} max={100} button="Mark paid" submit={async (reference) => {
+              await actions.mark(member.id, reference);
+              return 'Membership payment recorded.';
+            }} />
+        </details>}
+        <h3>Payments</h3>
+        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} />)}
+        {payments.length === 0 && <p>No payments yet.</p>}
+        <h3>Early-exit charges</h3>
+        {exits.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
+        {exits.length === 0 && <p>No early-exit charges.</p>}
+      </section>}
+    </div>
+  </div>;
+}
+
+export function Component() {
+  const space = useSpace();
+  const user = useAuth().user?.id;
+  const client = useQueryClient();
+  const allowed = space.role === 'owner' || space.role === 'admin';
+  const overview = useAdminPayments(space.id, user, allowed);
+  const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
+  const actions: Actions = {
+    mark: async (member, reference) => {
+      await writeAdminPayment('admin_mark_membership_paid', { p_space: space.id, p_user: member, p_reference: reference });
+      await refresh();
+    },
+    refund: async (payment, reason) => {
+      try { return await startRefund(space.id, payment, reason); }
+      finally { await refresh(); }
+    },
+    settle: async (exit, settlement, note) => {
+      await writeAdminPayment('admin_settle_membership_exit', { p_space: space.id, p_exit: exit, p_settlement: settlement, p_note: note });
+      await refresh();
+    },
+  };
+
+  function download() {
+    if (!overview.data) return;
+    const blob = new Blob(['\uFEFF', adminPaymentsCsv(overview.data)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'wmt-payments-' + new Date().toISOString().slice(0, 10) + '.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5_000);
+  }
+
+  return <>
+    <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
+    {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
+      : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
+        : overview.data ? <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
+          : <p className={s.body} role="status">Loading payments…</p>}
+  </>;
+}
