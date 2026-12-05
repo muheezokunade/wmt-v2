@@ -8,7 +8,7 @@ type Env = {
   SUPABASE_ANON_KEY: string;
 };
 
-type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number };
+type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number; position?: number };
 type Verse = {
   verse_key: string;
   juz_number: number;
@@ -16,7 +16,7 @@ type Verse = {
   text_indopak_nastaleeq?: string;
   translations?: { text: string }[];
   words?: PageWord[];
-  audio?: { url: string };
+  audio?: { url: string; segments?: unknown };
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 
@@ -70,6 +70,20 @@ async function quranContent<T>(env: Env, path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// Word timings for a verse's recitation: [word position, start ms, end ms], numbers only.
+function audioSegments(value: unknown): [number, number, number][] | null {
+  if (!Array.isArray(value)) return null;
+  const out: [number, number, number][] = [];
+  for (const item of value) {
+    if (!Array.isArray(item) || item.length < 3) continue;
+    const [n, start, end] = item.slice(-3) as unknown[];
+    if ([n, start, end].every((x) => typeof x === 'number' && Number.isFinite(x) && x >= 0) && (end as number) > (start as number)) {
+      out.push([n as number, start as number, end as number]);
+    }
+  }
+  return out.length ? out : null;
+}
+
 function audioUrl(value: string | undefined) {
   if (!value) return null;
   const url = new URL(value, 'https://verses.quran.foundation/');
@@ -79,7 +93,7 @@ function audioUrl(value: string | undefined) {
 async function pageContent(env: Env, page: number, reciter: number | null) {
   const params = new URLSearchParams({
     mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
-    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number', translations: '131', per_page: '50',
+    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: '131', per_page: '50',
   });
   if (reciter !== null) params.set('audio', String(reciter));
   const verses: Verse[] = [];
@@ -91,12 +105,12 @@ async function pageContent(env: Env, page: number, reciter: number | null) {
     verses.push(...data.verses);
     if (data.pagination.next_page === null) {
       if (!verses.length || verses.some((verse) => !verse.text_qpc_hafs)) throw new Error('incomplete_page');
-      const lines = new Map<number, { glyph: string; key: string; text?: string }[]>();
+      const lines = new Map<number, { glyph: string; key: string; text?: string; n?: number }[]>();
       for (const verse of verses) {
         for (const word of verse.words ?? []) {
           if (word.page_number !== page || !word.line_number || !word.code_v2) continue;
           const line = lines.get(word.line_number) ?? [];
-          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs });
+          line.push({ glyph: word.code_v2, key: verse.verse_key, text: word.text_qpc_hafs, ...(word.position ? { n: word.position } : {}) });
           lines.set(word.line_number, line);
         }
       }
@@ -109,6 +123,7 @@ async function pageContent(env: Env, page: number, reciter: number | null) {
         verses: verses.map((verse) => ({
           key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
           translation: verse.translations?.[0]?.text ?? null, audio: audioUrl(verse.audio?.url),
+          segments: audioUrl(verse.audio?.url) ? audioSegments(verse.audio?.segments) : null,
         })),
       };
     }
@@ -133,10 +148,17 @@ async function canRead(request: Request, env: Env) {
   return response.ok;
 }
 
+// The app's previews and staging (Pages), and the production domains, so the switch to
+// app.wemovetomorrow.com doesn't break the reader (reviewer, #99 follow-up 3).
+export function allowedOrigin(origin: string) {
+  return /^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)
+    || /^https:\/\/(?:app\.|www\.)?wemovetomorrow\.com$/.test(origin);
+}
+
 export async function handle(request: Request, env: Env, context: Context, cache: Cache) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin');
-  if (!origin || !/^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)) {
+  if (!origin || !allowedOrigin(origin)) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers({

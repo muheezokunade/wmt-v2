@@ -1,10 +1,19 @@
 import { accessToken } from './auth';
 import type { QuranProgress } from './quran';
 
-export type MushafVerse = { key: string; text: string; indoPak?: string | null; translation?: string | null; audio: string | null };
+export type MushafVerse = {
+  key: string; text: string; indoPak?: string | null; translation?: string | null; audio: string | null;
+  /** Word timings in the recitation: [word position, start ms, end ms]. */
+  segments?: [number, number, number][] | null;
+};
+/** The word being recited at a time in its verse's audio, from the segment timings. */
+export function wordAt(segments: MushafVerse['segments'], ms: number): number | null {
+  const hit = segments?.find(([, start, end]) => ms >= start && ms < end);
+  return hit ? hit[0] : null;
+}
 export type MushafPage = {
   page: number; juz: number; verses: MushafVerse[];
-  lines?: { key: string; glyph: string; text?: string }[][];
+  lines?: { key: string; glyph: string; text?: string; n?: number }[][];
   headings?: { before: number; text: string; kind: 'surah' | 'bismillah' }[];
 };
 export type Reciter = { id: number; name: string; style: string | null };
