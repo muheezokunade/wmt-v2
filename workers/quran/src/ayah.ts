@@ -69,7 +69,7 @@ async function sadiResource(getContent: Content) {
   const { tafsirs } = await getContent<{ tafsirs: Resource[] }>('/resources/tafsirs?language=ar');
   const matching = tafsirs.filter((item) => {
     const searchable = (item.name + ' ' + item.author_name + ' ' + item.slug).toLowerCase()
-      .replace(/['’‘ʻ\-]/g, '').replace(/\s+/g, '');
+      .replace(/['’‘ʻ-]/g, '').replace(/\s+/g, '');
     return /saadi|sadi|السعدي/.test(searchable);
   });
   const selected = matching.find((item) => item.language_name.toLowerCase() === 'english') ?? matching[0];
