@@ -132,6 +132,12 @@ function ThisMonth({
       </div>
       <p className={s.empty}>Each tick adds its action&apos;s amount toward the goal&apos;s target (1 unless you set it), as soon as you tick it.</p>
       {!win.open && <p className={s.empty}>{windowSentence(win)}</p>}
+      {/* G-13: the month review, open from the last 3 days. */}
+      <p className={s.empty}>
+        <Link to={`/goals/review/${month}`} className={s.textLink}>
+          Review {monthName(month)}
+        </Link>
+      </p>
     </>
   );
 }

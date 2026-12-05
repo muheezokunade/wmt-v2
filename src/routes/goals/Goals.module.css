@@ -325,3 +325,7 @@
 .wrapped { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .wrapped li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); color: var(--ink-soft); }
 .wrappedValue { font-size: 22px; font-weight: 700; color: var(--ink); margin-right: 4px; }
+/* G-13: Month review. */
+.hit { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--accent); font-weight: 700; }
+.missed { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
+.reviewActions { margin-top: 20px; display: grid; gap: 10px; }

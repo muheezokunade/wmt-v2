@@ -186,6 +186,7 @@
   caret-color: #ffffff;
   font: inherit;
   font-size: 28px;
+  --field-fs: 28px;
   font-weight: 600;
   letter-spacing: 0.5em;
   text-align: center;

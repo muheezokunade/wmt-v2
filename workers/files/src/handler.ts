@@ -42,8 +42,8 @@ export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
 export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
 export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 
-const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'donation_proof', 'journal_note']);
-const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'journal_note']);
+const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'post_image', 'donation_proof', 'journal_note']);
+const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'journal_note']);
 const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
@@ -114,7 +114,7 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   if (!MIMES.has(mime)) return fail(415, 'unsupported_type', origin);
 
   const isVoice = VOICE_KINDS.has(kind);
-  if (isVoice !== mime.startsWith('audio/')) return fail(415, 'unsupported_type', origin);
+  if (isVoice !== mime.startsWith('audio/') || (kind === 'post_image' && !mime.startsWith('image/'))) return fail(415, 'unsupported_type', origin);
   const seconds = isVoice ? Math.round(Number(url.searchParams.get('seconds'))) : null;
   if (isVoice && (!Number.isFinite(seconds) || (seconds ?? 0) < 1 || (seconds ?? 0) > MAX_VOICE_SECONDS)) {
     return fail(400, 'bad_duration', origin);
@@ -172,6 +172,23 @@ async function content(request: Request, id: string, env: Env, storage: Storage,
   if (!found.ok) return restFailure(found, origin);
   const [row] = (await found.json()) as Array<{ id: string; r2_key: string; mime: string }>;
   if (!row) return fail(404, 'not_found', origin);
+  return fileResponse(row, storage, origin);
+}
+
+async function communityMedia(request: Request, post: string, env: Env, storage: Storage, origin: string | null): Promise<Response> {
+  const token = bearer(request);
+  if (!token) return fail(401, 'not_signed_in', origin);
+  if (!UUID.test(post)) return fail(404, 'not_found', origin);
+  const found = await rest(env, token, 'rpc/community_media', {
+    method: 'POST',
+    body: JSON.stringify({ p_post: post }),
+  });
+  if (!found.ok) return restFailure(found, origin);
+  const row = await found.json() as { r2_key: string; mime: string } | null;
+  return row ? fileResponse(row, storage, origin) : fail(404, 'not_found', origin);
+}
+
+async function fileResponse(row: { r2_key: string; mime: string }, storage: Storage, origin: string | null): Promise<Response> {
   const object = await storage.get(row.r2_key);
   if (!object) return fail(404, 'not_found', origin);
   return new Response(object.body, {
@@ -179,6 +196,7 @@ async function content(request: Request, id: string, env: Env, storage: Storage,
     headers: {
       'Content-Type': row.mime,
       'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
       ...(object.size !== null ? { 'Content-Length': String(object.size) } : {}),
       ...cors(origin),
     },
@@ -196,6 +214,8 @@ export async function handle(request: Request, env: Env, storage: Storage): Prom
   if (url.pathname === '/v1/files' && request.method === 'POST') return upload(request, url, env, storage, origin);
   const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
   if (linkMatch && request.method === 'GET') return link(request, linkMatch[1] ?? '', env, storage, origin);
+  const communityMatch = /^\/v1\/community\/([^/]+)\/media$/.exec(url.pathname);
+  if (communityMatch && request.method === 'GET') return communityMedia(request, communityMatch[1] ?? '', env, storage, origin);
   const contentMatch = /^\/v1\/files\/([^/]+)\/content$/.exec(url.pathname);
   if (contentMatch && request.method === 'GET') return content(request, contentMatch[1] ?? '', env, storage, origin);
 
