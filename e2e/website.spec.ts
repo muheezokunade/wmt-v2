@@ -26,10 +26,20 @@ test('public website pages and season sign-up fit without console errors', async
   await expect(
     page.getByRole('heading', { name: 'Save your place' }),
   ).toBeVisible();
+  const help = page.getByRole('button', { name: "What's this?", exact: true });
+  await expect(help).toHaveCount(3);
+  for (const item of await help.all()) await expect(item).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await help.first().click();
+  await expect(page.getByText('The name you want us to use.')).toBeVisible();
+  await help.first().click();
   await page.getByLabel('First name').fill('Aisha');
   await page.getByLabel('WhatsApp number').fill('0801 234 5678');
   await page.getByLabel('Email').fill('aisha@example.test');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(help).toHaveCount(1);
+  await expect(help).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await help.click();
+  await expect(page.getByText('These choices tell us what you want to focus on when you join.')).toBeVisible();
   await page.getByLabel('Study', { exact: true }).check();
   await page.getByRole('button', { name: 'Save my place' }).click();
   await expect(

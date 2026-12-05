@@ -36,7 +36,7 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo }:
           </Link>
         ) : (
           initials && (
-            <Link to="/you" className={s.avatar} aria-label="Your profile">
+            <Link to="/you" className={s.avatar} aria-label={initials + ' · Your profile'}>
               {initials}
             </Link>
           )

@@ -19,6 +19,11 @@ export const routes: RouteObject[] = [
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
     errorElement: <NotFound />,
     children: [
+      // Keep legacy member bookmarks behind the same gate as their destinations.
+      { path: '/dashboard', element: <Navigate to="/today" replace /> },
+      { path: '/checklist', element: <Navigate to="/today" replace /> },
+      { path: '/finance/*', element: <Navigate to="/grow/money" replace /> },
+      { path: '/more', element: <Navigate to="/you" replace /> },
       { path: '/today', Component: Today.Component },
       { path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
@@ -77,6 +82,9 @@ export const routes: RouteObject[] = [
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).
+  ...['/signup', '/login', '/forgot-password'].map((path) => ({
+    path, element: <Navigate to="/signin" replace />,
+  })),
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },

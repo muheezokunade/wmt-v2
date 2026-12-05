@@ -84,6 +84,9 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
+    expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
+    expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah/ }).getAttribute('href'))
+      .toBe('/community/family');
     const quick = screen.getByRole('navigation', { name: 'Quick actions' });
     expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
       ['Voice note', '/today/close'],
