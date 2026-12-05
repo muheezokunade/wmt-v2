@@ -18,7 +18,8 @@ truncate migration.old_users, migration.old_user_profiles, migration.old_onboard
 
 -- Slice 2 (history) and slice 3 (records), once they're on staging.
 select to_regclass('migration.old_coin_transactions') is not null as has_history,
-       to_regclass('migration.old_membership_payments') is not null as has_records \gset
+       to_regclass('migration.old_membership_payments') is not null as has_records,
+       to_regclass('migration.old_pardon_requests') is not null as has_grace \gset
 \if :has_history
   truncate migration.old_coin_transactions, migration.old_belt_history, migration.old_penalties, migration.old_leave_bookings,
            migration.old_free_days;
@@ -33,6 +34,15 @@ select to_regclass('migration.old_coin_transactions') is not null as has_history
   \copy migration.old_membership_payments from 'old_membership_payments.csv' csv header
   \copy migration.old_journal_entries from 'old_journal_entries.csv' csv header
   \copy migration.old_journal_shares from 'old_journal_shares.csv' csv header
+\endif
+\if :has_grace
+  truncate migration.old_pardon_requests, migration.old_pardon_reviewers, migration.old_pardon_votes,
+           migration.old_comeback_plans, migration.old_pip_plans;
+  \copy migration.old_pardon_requests from 'old_pardon_requests.csv' csv header
+  \copy migration.old_pardon_reviewers from 'old_pardon_reviewers.csv' csv header
+  \copy migration.old_pardon_votes from 'old_pardon_votes.csv' csv header
+  \copy migration.old_comeback_plans from 'old_comeback_plans.csv' csv header
+  \copy migration.old_pip_plans from 'old_pip_plans.csv' csv header
 \endif
 commit;
 \echo 'Loaded. Members in the export:'

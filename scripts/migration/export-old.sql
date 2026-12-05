@@ -25,3 +25,33 @@ set default_transaction_read_only = on;
 \copy (select id, user_id, month_start, amount, confirmed, confirmed_at from public.membership_payments) to 'old_membership_payments.csv' csv header
 \copy (select id, user_id, entry_date, mood, went_well, challenge, gratitude, tomorrow_commitment, body from public.journal_entries) to 'old_journal_entries.csv' csv header
 \copy (select id, entry_id, shared_with_user_id, share_type from public.journal_entry_shares) to 'old_journal_shares.csv' csv header
+
+-- Pardons, comeback plans and support plans (MG-01, D-06). The read-only role was first granted
+-- the 16 tables above; until these are granted too, each writes an empty file with its header, so
+-- the dry run carries on and simply moves none.
+select has_table_privilege('public.pardon_requests', 'select') and has_table_privilege('public.pardon_request_reviewers', 'select')
+       and has_table_privilege('public.pardon_votes', 'select') as can_pardons,
+       has_table_privilege('public.comeback_plans', 'select') as can_comebacks,
+       has_table_privilege('public.pip_plans', 'select') as can_pip \gset
+\if :can_pardons
+  \copy (select id, user_id, date, reason, requested_by, sponsor_user_id, decision_processed_at, created_at from public.pardon_requests) to 'old_pardon_requests.csv' csv header
+  \copy (select request_id, user_id from public.pardon_request_reviewers) to 'old_pardon_reviewers.csv' csv header
+  \copy (select request_id, user_id, vote from public.pardon_votes) to 'old_pardon_votes.csv' csv header
+\else
+  \echo 'pardons: not readable by this role yet (empty files)'
+  \copy (select null::uuid as id, null::uuid as user_id, null::date as date, null::text as reason, null::uuid as requested_by, null::uuid as sponsor_user_id, null::timestamptz as decision_processed_at, null::timestamptz as created_at where false) to 'old_pardon_requests.csv' csv header
+  \copy (select null::uuid as request_id, null::uuid as user_id where false) to 'old_pardon_reviewers.csv' csv header
+  \copy (select null::uuid as request_id, null::uuid as user_id, null::text as vote where false) to 'old_pardon_votes.csv' csv header
+\endif
+\if :can_comebacks
+  \copy (select id, user_id, goal_ids, starts_on, ends_on, status from public.comeback_plans) to 'old_comeback_plans.csv' csv header
+\else
+  \echo 'comeback plans: not readable by this role yet (empty file)'
+  \copy (select null::uuid as id, null::uuid as user_id, null::uuid[] as goal_ids, null::date as starts_on, null::date as ends_on, null::text as status where false) to 'old_comeback_plans.csv' csv header
+\endif
+\if :can_pip
+  \copy (select id, member_id, start_date, assigned_lead_id, status, created_at from public.pip_plans) to 'old_pip_plans.csv' csv header
+\else
+  \echo 'support plans: not readable by this role yet (empty file)'
+  \copy (select null::uuid as id, null::uuid as member_id, null::date as start_date, null::uuid as assigned_lead_id, null::text as status, null::timestamptz as created_at where false) to 'old_pip_plans.csv' csv header
+\endif
