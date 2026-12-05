@@ -5,7 +5,7 @@ alter table public.refunds add column provider_status text check (provider_statu
 
 create function public.admin_payment_overview(p_space uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
-declare v_members jsonb; v_payments jsonb; v_exits jsonb := '[]';
+declare v_members jsonb; v_payments jsonb; v_exits jsonb;
 begin
   perform private.require_admin(p_space);
   select coalesce(jsonb_agg(jsonb_build_object('id', m.user_id, 'name', coalesce(nullif(p.first_name, ''), 'Member'),
@@ -39,18 +39,13 @@ begin
     order by a.created_at desc limit 1
   ) d on true where p.space_id = p_space;
 
-  -- PAY-06 supplies this table. The rest of the console can be previewed before PAY-06 is deployed.
-  if to_regclass('public.membership_exits') is not null then
-    execute $exits$
-      select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'user', e.user_id, 'amount', e.amount_kobo,
-        'days', e.days_remaining, 'voice_notes', e.voice_notes, 'settled_at', e.settled_at,
-        'settlement', a.details->>'settlement') order by e.cancelled_at desc), '[]')
-      from public.membership_exits e left join lateral (
-        select l.details from public.audit_log l where l.space_id = e.space_id and l.target_id = e.id
-         and l.action = 'membership.exit_fee_settled' order by l.created_at desc limit 1
-      ) a on true where e.space_id = $1
-    $exits$ into v_exits using p_space;
-  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'user', e.user_id, 'amount', e.amount_kobo,
+    'days', e.days_remaining, 'voice_notes', e.voice_notes, 'settled_at', e.settled_at,
+    'settlement', a.details->>'settlement') order by e.cancelled_at desc), '[]') into v_exits
+  from public.membership_exits e left join lateral (
+    select l.details from public.audit_log l where l.space_id = e.space_id and l.target_id = e.id
+      and l.action = 'membership.exit_fee_settled' order by l.created_at desc limit 1
+  ) a on true where e.space_id = p_space;
 
   return jsonb_build_object('members', v_members, 'payments', v_payments, 'exits', v_exits);
 end $$;
@@ -120,11 +115,9 @@ begin
   if p_settlement = 'waived' and not private.has_role(p_space, '{owner}') then
     raise exception 'owner_required' using errcode = '42501';
   end if;
-  if to_regclass('public.membership_exits') is null then raise exception 'exit_unavailable' using errcode = '22023'; end if;
-  execute $settle$
-    update public.membership_exits set settled_at = private.rules_now(), settled_by = $1, settlement_note = $2
-    where id = $3 and space_id = $4 and amount_kobo > 0 and settled_at is null returning amount_kobo
-  $settle$ into v_amount using u, v_note, p_exit, p_space;
+  update public.membership_exits e set settled_at = private.rules_now(), settled_by = u, settlement_note = v_note
+    where e.id = p_exit and e.space_id = p_space and e.amount_kobo > 0 and e.settled_at is null
+    returning e.amount_kobo into v_amount;
   if v_amount is null then raise exception 'exit_unavailable' using errcode = '22023'; end if;
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (p_space, u, 'membership.exit_fee_settled', 'membership_exits', p_exit,

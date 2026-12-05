@@ -22,12 +22,6 @@ insert into public.payments (id, space_id, user_id, reference, amount_kobo, stat
   ('00000000-0000-0000-0000-000000004607', '00000000-0000-0000-0000-000000004604', '00000000-0000-0000-0000-000000004603',
    'wmt_refund_fixture', 500000, 'success', 4607, '2026-12-05', '2026-12-05');
 
--- Allow a standalone preview before PAY-06 merges. When present this uses PAY-06's actual table.
-create table if not exists public.membership_exits (
-  id uuid primary key, space_id uuid, user_id uuid, subscription_id uuid, amount_kobo bigint, days_remaining integer,
-  voice_notes integer, in_trial boolean, access_until timestamptz, cancelled_at timestamptz, settled_at timestamptz,
-  settled_by uuid, settlement_note text
-);
 insert into public.membership_exits (id, space_id, user_id, subscription_id, amount_kobo, days_remaining, voice_notes, in_trial, access_until, cancelled_at)
 values ('00000000-0000-0000-0000-000000004608', '00000000-0000-0000-0000-000000004604',
   '00000000-0000-0000-0000-000000004603', '00000000-0000-0000-0000-000000004606', 1000000, 2, 2, false, '2027-01-05', '2026-12-05');
