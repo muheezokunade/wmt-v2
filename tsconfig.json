@@ -21,6 +21,9 @@
     },
     {
       "path": "./workers/registration"
+    },
+    {
+      "path": "./workers/quran"
     }
   ]
 }

@@ -89,7 +89,7 @@ describe('Today (D-02)', () => {
       ['Voice note', '/today/close'],
       ['Muhasabah', '/today/close'],
       ['Family', '/community/family'],
-      ["Qur'an", '/grow/quran'],
+      ["Qur'an", '/grow/quran/read?from=today'],
     ]);
   });
 

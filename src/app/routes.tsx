@@ -49,8 +49,10 @@ export const routes: RouteObject[] = [
       { path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
       // A-01: the missed-day queue.
       { path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
       { path: '/admin/members', lazy: () => import('../routes/admin/Members') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
+      { path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
       { path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
       { path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
@@ -83,6 +85,7 @@ export const routes: RouteObject[] = [
   // G-06: anyone can check a certificate's code.
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
+  { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
   { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
   { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
