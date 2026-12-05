@@ -77,3 +77,40 @@ it('puts the page first, then turning pages, then the settings, where a daily ac
   await user.selectOptions(screen.getByLabelText('Count this toward a daily action'), 'faith-action');
   expect(onLink).toHaveBeenCalledWith('faith-action');
 });
+
+it('opens an ayah’s sheet: translation, tafsir on request, revision bank and share (G-16)', async () => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute('open'); };
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const paths: string[] = [];
+  const sheetLoad: typeof readerContent = async <T,>(path: string, signal: AbortSignal) => {
+    paths.push(path);
+    if (path === '/v1/ayah/1:2/translation/yo') return { text: 'Ọpẹ́ ni fún Allāhu', language: 'yo', name: 'Yoruba translation', source: 'QuranEnc.com', version: '1.0.2' } as T;
+    if (path === '/v1/ayah/1:2/tafsir/ibn-kathir') return { text: '<p>Praise belongs to Allah.</p><script>alert(1)</script>', name: 'Ibn Kathir (Abridged)', language: 'en' } as T;
+    return load<T>(path, signal);
+  };
+  const onSaveAyah = vi.fn(async () => undefined);
+  const share = vi.fn(async () => undefined);
+  Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><MushafReader data={{ ...data, preferences: { mode: 'verse', script: 'uthmani', arabic_size: 2, translation_size: 2, show_translation: false, reciter: null } }}
+      backTo="/today" load={sheetLoad} onSave={vi.fn()} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()}
+      language="yo" savedAyahs={[]} onSaveAyah={onSaveAyah} /></MemoryRouter>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Ayah 1:2: translation and tafsir' }));
+  expect(paths.some((p) => p.startsWith('/v1/mushaf/604?lang=yo'))).toBe(true);
+  expect(await screen.findByText('Ọpẹ́ ni fún Allāhu')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'QuranEnc.com' }).getAttribute('href')).toBe('https://quranenc.com/');
+  await user.click(screen.getByRole('button', { name: 'Ibn Kathir' }));
+  expect(await screen.findByText('Praise belongs to Allah.')).toBeTruthy();
+  expect(document.querySelector('dialog script')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Add to revision bank' }));
+  expect(onSaveAyah).toHaveBeenCalledWith('1:2', 604);
+  expect(await screen.findByRole('button', { name: 'Added to revision bank' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Share' }));
+  expect(share).toHaveBeenCalledWith({ title: 'Qur’an 1:2', url: 'https://quran.com/1:2' });
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText('Ọpẹ́ ni fún Allāhu')).toBeNull();
+});

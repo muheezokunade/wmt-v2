@@ -190,6 +190,24 @@
   overflow-wrap: anywhere;
 }
 
+.ayahButton {
+  min-height: var(--tap);
+  padding: 0 .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--label-quran);
+  font: inherit;
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.arabic [data-key],
+.ayah {
+  cursor: pointer;
+}
+
 .ayahNumber,
 .pageMarker {
   color: var(--label-quran);

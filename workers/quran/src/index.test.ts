@@ -54,3 +54,31 @@ it('serves the app on Pages and on the production domains, and nothing else (#99
   for (const origin of ['http://app.wemovetomorrow.com', 'https://evil.wemovetomorrow.com.example', 'https://wemovetomorrow.com.evil.test',
     'https://example.pages.dev', 'https://api.wemovetomorrow.com']) expect(allowedOrigin(origin)).toBe(false);
 });
+
+it('serves one ayah’s translation in the member’s language and its tafsir (G-16)', async () => {
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    urls.push(url);
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    if (url.includes('/translations/131/by_ayah/2:255')) return Response.json({ translations: [{ verse_key: '2:255', text: 'Allah! There is no god except Him.' }] });
+    if (url.includes('quranenc.com/api/v1/translations/list/yo')) return Response.json({ translations: [{ key: 'yoruba_mikail', version: '1.0.2', title: 'Yoruba translation' }] });
+    if (url.includes('quranenc.com/api/v1/translation/aya/yoruba_mikail/2/255')) return Response.json({ result: { sura: '2', aya: '255', translation: 'Allahu, kò sí ọlọ́hun kan...', footnotes: '' } });
+    if (url.includes('/tafsirs/169/by_ayah/2:255')) return Response.json({ tafsir: { text: '<p>The greatest ayah.</p>', resource_name: 'Ibn Kathir (Abridged)' } });
+    throw new Error('unexpected ' + url);
+  }));
+  const entries = new Map<string, Response>();
+  const cache = { match: async (k: Request) => entries.get(k.url)?.clone(), put: async (k: Request, v: Response) => { entries.set(k.url, v); } } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = (path: string) => handle(new Request('https://worker.example.test' + path, {
+    headers: { Origin: 'https://app.wemovetomorrow.com', Authorization: 'Bearer app-token' },
+  }), env, { waitUntil: vi.fn() }, cache);
+
+  expect(await (await call('/v1/ayah/2:255/translation/en')).json()).toMatchObject({ text: 'Allah! There is no god except Him.', language: 'en', source: 'Quran Foundation' });
+  expect(await (await call('/v1/ayah/2:255/translation/yo')).json()).toMatchObject({ language: 'yo', source: 'QuranEnc.com', version: '1.0.2' });
+  expect(await (await call('/v1/ayah/2:255/tafsir/ibn-kathir')).json()).toMatchObject({ text: '<p>The greatest ayah.</p>', language: 'en' });
+  expect((await call('/v1/ayah/115:1/translation/en')).status).toBe(404);
+  expect((await call('/v1/ayah/2:255/translation/fr')).status).toBe(404);
+  expect((await call('/v1/ayah/2:255/tafsir/other')).status).toBe(404);
+  expect((await call('/v1/mushaf/1?lang=xx')).status).toBe(400);
+});

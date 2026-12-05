@@ -27,7 +27,7 @@ export function ReaderSettings({ value, disabled, onChange, children }: {
           {[1, 2, 3, 4, 5].map((size) => <option key={size} value={size}>{size} of 5</option>)}
         </select>}
       </Field>
-      <Field label="Show translation" help="Show the English translation under each ayah in verse mode.">
+      <Field label="Show translation" help="Show the translation under each ayah in verse mode, in your translation language.">
         {(id) => <input id={id} type="checkbox" checked={value.show_translation}
           onChange={(event) => onChange({ show_translation: event.target.checked })} />}
       </Field>

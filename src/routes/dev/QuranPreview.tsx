@@ -27,7 +27,16 @@ const circle: QuranCircle = { id: 'sample', name: 'Ihsan circle', goal: 'Read Su
 // A local preview fixture: the whole of pages 604 and 1. No provider credentials are used here.
 const readerPreview: typeof readerContent = async <T,>(path: string) => {
   if (path === '/v1/reciters') return [] as T;
-  const page = Number(path.split('/').at(-1));
+  // G-16: the ayah sheet, with sample text clearly marked as a preview.
+  const ayah = /^\/v1\/ayah\/(\d+:\d+)\/(translation|tafsir)\/([a-z-]+)$/.exec(path);
+  if (ayah?.[2] === 'translation') {
+    const verse = Object.values(PREVIEW_PAGES).flat().find((item) => item.key === ayah[1]);
+    return { text: verse?.translation ?? 'Preview: the translation shows here.', language: 'en', name: 'Preview translation', source: 'Quran Foundation' } as T;
+  }
+  if (ayah?.[2] === 'tafsir') {
+    return { text: '<p>Preview: the tafsir of ' + ayah[1] + ' shows here, from Quran Foundation.</p>', name: ayah[3] === 'sadi' ? 'As-Sa’di (preview)' : 'Ibn Kathir (preview)', language: 'en' } as T;
+  }
+  const page = Number(/\/v1\/mushaf\/(\d+)/.exec(path)?.[1]);
   return { page, juz: page === 604 ? 30 : 1, verses: PREVIEW_PAGES[page] ?? PREVIEW_PAGES[1]!,
   } as T;
 };

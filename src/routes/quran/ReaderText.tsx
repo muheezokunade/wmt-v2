@@ -28,13 +28,15 @@ function translationText(html: string) {
   return doc.body.textContent ?? '';
 }
 
-export function ReaderText({ data, settings, playing, playingWord = null, preview = false }: {
+export function ReaderText({ data, settings, playing, playingWord = null, preview = false, onAyah }: {
   data: MushafPage;
   settings: ReaderSettings;
   playing: string | null;
   /** The word being recited in the playing ayah (from the audio's segment timings). */
   playingWord?: number | null;
   preview?: boolean;
+  /** G-16: open an ayah's sheet (translation, tafsir, revision bank, share). */
+  onAyah?: (key: string) => void;
 }) {
   const qpc = settings.mode === 'mushaf' && settings.script === 'qpc' && Boolean(data.lines?.length) &&
     typeof FontFace !== 'undefined' && !preview;
@@ -59,23 +61,31 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   });
   if (settings.mode === 'verse') return <ol className={s.verseList} style={css} aria-label={'Page ' + data.page + ' ayat'}>
     {verses.map((verse) => <li key={verse.key} className={s.verse}>
-      <span className={s.ayahNumber}>{verse.key}</span>
+      {onAyah
+        ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
+            onClick={() => onAyah(verse.key)}>{verse.key}</button>
+        : <span className={s.ayahNumber}>{verse.key}</span>}
       <p className={s.ayah} data-script={verse.script} data-preview={preview || undefined} lang="ar" dir="rtl"
-        translate="no" data-playing={playing === verse.key || undefined}>{verse.arabic}</p>
+        translate="no" data-playing={playing === verse.key || undefined}
+        onClick={onAyah ? () => onAyah(verse.key) : undefined}>{verse.arabic}</p>
       {settings.show_translation && verse.translation && <p className={s.translation}>{translationText(verse.translation)}</p>}
     </li>)}
   </ol>;
 
-  return <div className={s.arabic} style={css} data-preview={preview || undefined} lang="ar" dir="rtl" translate="no">
+  return <div className={s.arabic} style={css} data-preview={preview || undefined} lang="ar" dir="rtl" translate="no"
+    onClick={onAyah ? (event) => {
+      const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
+      if (key) onAyah(key);
+    } : undefined}>
     {formattedPage ? <>
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
       <MushafLines data={data} renderLine={(line) => <div className={s.line} aria-hidden="true">
-        {line.map((word, position) => <span key={position}
+        {line.map((word, position) => <span key={position} data-key={word.key}
           data-playing={playing === word.key || undefined}
           data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>{decodeGlyph(word.glyph)}</span>)}
       </div>} />
     </> : verses.map((verse) =>
-      <span key={verse.key} data-script={verse.script}
+      <span key={verse.key} data-script={verse.script} data-key={verse.key}
         data-playing={playing === verse.key || undefined}>{verse.arabic}{' '}</span>)}
   </div>;
 }

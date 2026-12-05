@@ -7,6 +7,8 @@ import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { myDayKey } from '../../lib/today';
+import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
+import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
 import { ReaderText } from './ReaderText';
 import { Field } from './QuranForms';
@@ -21,9 +23,15 @@ type ReaderProps = {
   onLink: (action: string | null) => Promise<unknown>;
   onSave: (start: QuranProgress, session: string, count: number) => Promise<unknown>;
   onReload: () => void;
+  /** G-16: the member's translation language (Arabic only hides it), their saved ayat, and saving one. */
+  language?: QuranLanguage;
+  onLanguage?: (language: QuranLanguage) => Promise<unknown>;
+  savedAyahs?: string[];
+  onSaveAyah?: (key: string, page: number) => Promise<unknown>;
 };
 
-export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload }: ReaderProps) {
+export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
+  language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
   const [start] = useState(data.progress);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
@@ -33,6 +41,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const [verseStart, setVerseStart] = useState(0);
   const [activeAyah, setActiveAyah] = useState<string | null>(null);
   const [activeWord, setActiveWord] = useState<number | null>(null);
+  const [openAyah, setOpenAyah] = useState<{ key: string; page: number; arabic: string } | null>(null);
+  const [languageError, setLanguageError] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -52,13 +62,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
     : [page];
   const pages = useQueries({ queries: visible.map((number) => ({
-    queryKey: ['mushaf-page', number, reciter?.id],
+    queryKey: ['mushaf-page', number, reciter?.id, language],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      load<MushafPage>('/v1/mushaf/' + number + (reciter ? '?reciter=' + reciter.id : ''), signal),
+      load<MushafPage>('/v1/mushaf/' + number + '?lang=' + language + (reciter ? '&reciter=' + reciter.id : ''), signal),
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   })) });
   const reading = pages.at(-1)!;
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
+
+  function showAyah(key: string, page: MushafPage) {
+    const verse = page.verses.find((item) => item.key === key);
+    if (verse) setOpenAyah({ key, page: page.page, arabic: verse.text });
+  }
 
   function stop() {
     player.current?.pause();
@@ -152,12 +167,14 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
               event.currentTarget.setPointerCapture(event.pointerId);
             }
           }} onPointerUp={finishSwipe} onPointerCancel={() => { swipe.current = null; }}>
-          <ReaderText data={reading.data} settings={settings} playing={activeAyah} playingWord={activeWord} preview={load !== readerContent} />
+          <ReaderText data={reading.data} settings={settings} playing={activeAyah} playingWord={activeWord} preview={load !== readerContent}
+            onAyah={(key) => showAyah(key, reading.data!)} />
         </section>
       )}
       {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
-        <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent} />
+        <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent}
+          onAyah={(key) => showAyah(key, result.data!)} />
       </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
@@ -205,6 +222,17 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         </Button>
       </div>
       <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
+        {onLanguage && <Field label="Translation language" help="For the ayah sheet and verse mode. Arabic only hides the translation.">
+          {(id) => <select id={id} value={language} disabled={locked}
+            onChange={async (event) => {
+              setLanguageError(false);
+              try { await onLanguage(event.target.value as QuranLanguage); }
+              catch { setLanguageError(true); }
+            }}>
+            {quranLanguages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+          </select>}
+        </Field>}
+        {languageError && <p role="alert">Couldn’t save the translation language. Please try again.</p>}
         {/* #99 follow-up 4: in Reading settings, in plain words. */}
         <Field label="Count this toward a daily action" help="Choose your reading action from today’s Faith goals. Done reading ticks it when it’s due.">
           {(id) => <select id={id} value={data.action ?? ''} disabled={linking || locked}
@@ -227,6 +255,11 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
       <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
 
+
+      {openAyah && <AyahSheet ayah={openAyah.key} arabic={openAyah.arabic} language={language} load={load}
+        saved={savedAyahs.includes(openAyah.key)}
+        onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
+        onClose={() => setOpenAyah(null)} />}
 
       <div className={s.footer}>
         {saveState === 'saved' ? <>
@@ -256,6 +289,8 @@ export function Component() {
   const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
   const [version, setVersion] = useState(0);
   const key = ['quran-reader', space, user] as const;
+  const language = useQuranLanguage(space, user);
+  const saved = useRevisionAyahs(space, user);
   const reader = useQuery({
     queryKey: key, enabled: Boolean(user),
     queryFn: async () => await writeQuran('my_quran_reader', { p_space: space }) as ReaderProgress,
@@ -270,6 +305,16 @@ export function Component() {
   </>;
 
   return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+    language={language.data ?? 'en'}
+    onLanguage={async (value) => {
+      await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });
+      cache.setQueryData(quranLanguageKey(space, user), value);
+    }}
+    savedAyahs={saved.data?.map((item) => item.ayah_key) ?? []}
+    onSaveAyah={async (ayah, page) => {
+      await writeQuran('save_quran_revision_ayah', { p_space: space, p_ayah: ayah, p_page: page });
+      await cache.invalidateQueries({ queryKey: quranRevisionAyahsKey(space, user) });
+    }}
     onSettings={async (settings) => {
       await writeQuran('save_quran_reader_preferences', {
         p_space: space, p_mode: settings.mode, p_script: settings.script, p_arabic_size: settings.arabic_size,
