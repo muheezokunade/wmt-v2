@@ -33,9 +33,15 @@ import { useUnreadCount } from '../../lib/inbox';
  */
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
+let dayTitleFormatter: Intl.DateTimeFormat | undefined;
+let monthNameFormatter: Intl.DateTimeFormat | undefined;
 const dayTitle = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+  (dayTitleFormatter ??= new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  })).format(new Date(`${day}T12:00:00Z`));
+const monthName = (day: string) =>
+  (monthNameFormatter ??= new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }))
+    .format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
 function laterIds(day: string): string[] {
@@ -110,7 +116,7 @@ export function Component() {
   const monthRecap = useMonthRecap(space.id, userId, reviewMonth);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
   const membership = useMembership(space.id, userId);
-  const familyLive = useFamilySpace(space.id, userId);
+  const familyLive = useFamilySpace(space.id, query.data?.family ? userId : null);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
   const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
