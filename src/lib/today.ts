@@ -155,22 +155,10 @@ export function score(done: number, total: number, standard: number) {
   return { pct, perfect, met, need };
 }
 
-const hoursFormatters = new Map<string, Intl.DateTimeFormat>();
-const clockFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function timeFormatter(cache: Map<string, Intl.DateTimeFormat>, timeZone: string,
-  locale: string, options: Intl.DateTimeFormatOptions) {
-  const existing = cache.get(timeZone);
-  if (existing) return existing;
-  const format = new Intl.DateTimeFormat(locale, { ...options, timeZone });
-  cache.set(timeZone, format);
-  return format;
-}
-
 /** Hours since local midnight in a time zone (24.5 = 00:30 the next day, relative to p_day). */
 export function hoursIn(timeZone: string, at: Date, day: string): number {
-  const parts = timeFormatter(hoursFormatters, timeZone, 'en-CA', {
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(at);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0';
   const date = `${get('year')}-${get('month')}-${get('day')}`;
@@ -180,7 +168,7 @@ export function hoursIn(timeZone: string, at: Date, day: string): number {
 
 /** "11pm", "11:30pm", "midnight" in the member's own time zone. */
 export function clockIn(timeZone: string, at: Date): string {
-  const parts = timeFormatter(clockFormatters, timeZone, 'en-GB', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
   const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   if (h === 0 && m === 0) return 'midnight';
