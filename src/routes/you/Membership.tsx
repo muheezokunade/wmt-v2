@@ -42,6 +42,7 @@ const FAILURE: Record<string, string> = {
   not_signed_in: 'Your sign-in has expired. Sign in again, then pay.',
   not_allowed: "You're not an active member of this Space, so there's nothing to pay here.",
   already_paid: "You're already paid up for more than a week. Nothing to pay now.",
+  exempt: "Owners and admins of a Space don't pay a membership fee.",
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",
@@ -81,15 +82,17 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
 
   const m = membership.data;
-  const { word, line } = statusOf(m);
-  const canPay = Boolean(m?.plan) && !paidUp(m?.subscription ?? null) && m?.subscription?.status !== 'cancelled';
+  // Dec-46: owners and admins never get a trial or a membership fee.
+  const exempt = space.role === 'owner' || space.role === 'admin';
+  const { word, line } = exempt ? { word: 'EXEMPT', line: "Owners and admins of a Space don't pay a membership fee." } : statusOf(m);
+  const canPay = !exempt && Boolean(m?.plan) && !paidUp(m?.subscription ?? null) && m?.subscription?.status !== 'cancelled';
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, with the early-exit charge shown first.
   const [quote, setQuote] = useState<ExitQuote | null>(null);
   const [cancelPhase, setCancelPhase] = useState<'idle' | 'loading' | 'asking' | 'cancelling' | 'done'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
-  const cancellable = Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
+  const cancellable = !exempt && Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
 
   async function askToCancel() {
     setCancelError(null);
@@ -230,7 +233,7 @@ export function Component() {
           </p>
         )}
 
-        {sub?.status === 'active' && sub.next_charge_at && m?.plan && (
+        {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && (
           <section className={s.section} aria-labelledby="next-h">
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>

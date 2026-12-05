@@ -48,3 +48,19 @@ test('public website pages and season sign-up fit without console errors', async
   expect(await fits()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('a first-time visitor starts the offline cache when leaving the homepage', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
+  const registered = () => page.evaluate(async () => Boolean(await navigator.serviceWorker.getRegistration('/')));
+  expect(await registered()).toBe(false);
+  const secondScene = page.getByRole('region', { name: 'Every day counts' });
+  await expect(secondScene.locator('img')).toHaveCount(0);
+  await secondScene.scrollIntoViewIfNeeded();
+  await expect.poll(() => secondScene.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+  await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
+  await expect.poll(registered).toBe(true);
+});

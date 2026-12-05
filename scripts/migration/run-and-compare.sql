@@ -123,5 +123,30 @@ select to_regprocedure('migration.journal_image_plan()') is not null as has_imag
   select migration.journal_image_plan() as journal_images;
 \endif
 
+-- Pardons and plans (MG-01, D-06): old outcome vs v2, by status; plans still running.
+select to_regclass('migration.old_pardon_requests') is not null as has_grace \gset
+\if :has_grace
+  \echo 'Pardons by status, old app (as it decided them) and v2:'
+  select o.status, o.n as old_app, coalesce(v.n, 0) as v2
+    from (select case when p.decision_processed_at is null then 'open'
+                      when (select count(*) from migration.old_pardon_reviewers rv join migration.old_pardon_votes pv
+                              on pv.request_id = rv.request_id and pv.user_id = rv.user_id and pv.vote = 'yes'
+                             where rv.request_id = p.id)
+                           >= greatest(1, floor((select count(*) from migration.old_pardon_reviewers rv where rv.request_id = p.id) / 2.0)::integer + 1)
+                      then 'granted' else 'rejected' end as status, count(*) as n
+            from migration.old_pardon_requests p where p.user_id in (select old_id from moved) group by 1) o
+    left join (select status, count(*) as n from public.pardon_requests where member_id in (select new_id from moved) group by 1) v
+      on v.status = o.status
+   order by 1;
+  select 'comeback plans running' as what,
+         (select count(*) from migration.old_comeback_plans where status = 'active' and ends_on >= (now() at time zone 'Africa/Lagos')::date
+                                                       and user_id in (select old_id from moved)) as old_active,
+         (select count(*) from public.comeback_plans where user_id in (select new_id from moved)) as v2
+  union all
+  select 'support plans active',
+         (select count(*) from migration.old_pip_plans where status = 'active' and member_id in (select old_id from moved)),
+         (select count(*) from public.support_plans where ended_on is null and user_id in (select new_id from moved));
+\endif
+
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
 select kind, count(*) from migration.issues group by kind order by kind;

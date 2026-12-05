@@ -79,6 +79,11 @@ describe('join and pay (PAY-02)', () => {
     const paid = await post();
     expect(paid.status).toBe(409);
     expect(await paid.json()).toEqual({ error: 'already_paid' });
+    // Dec-46: owners and admins never pay.
+    fakes({ begin: () => new Response(JSON.stringify({ code: 'P0001', message: 'exempt' }), { status: 400 }) });
+    const exempt = await post();
+    expect(exempt.status).toBe(409);
+    expect(await exempt.json()).toEqual({ error: 'exempt' });
     fakes({ begin: () => new Response(JSON.stringify({ code: '42501', message: 'not_allowed' }), { status: 403 }) });
     expect((await post()).status).toBe(403);
     expect((await post({}, 'not-a-space')).status).toBe(400);

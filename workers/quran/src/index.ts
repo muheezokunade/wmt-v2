@@ -1,3 +1,4 @@
+import { encChapterTranslations, getTafsir, getTranslation } from './ayah';
 import { manuscriptHeadings } from './layout';
 
 type Env = {
@@ -90,7 +91,9 @@ function audioUrl(value: string | undefined) {
   return url.protocol === 'https:' && audioHosts.has(url.hostname) ? url.href : null;
 }
 
-async function pageContent(env: Env, page: number, reciter: number | null) {
+type PageLanguage = 'en' | 'yo' | 'ha' | 'ar';
+
+async function pageContent(env: Env, page: number, reciter: number | null, language: PageLanguage = 'en') {
   const params = new URLSearchParams({
     mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
     words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: '131', per_page: '50',
@@ -116,13 +119,20 @@ async function pageContent(env: Env, page: number, reciter: number | null) {
       }
       const headings = await manuscriptHeadings(<T>(path: string) => quranContent<T>(env, path), page, lines)
         .catch(() => []);
+      // G-16: verse mode shows the member's language; Yoruba and Hausa come from QuranEnc.
+      const enc = language === 'yo' || language === 'ha'
+        ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
+        : null;
+      const translationOf = (verse: Verse) => language === 'ar' ? null
+        : language === 'en' ? verse.translations?.[0]?.text ?? null
+        : enc?.get(verse.verse_key)?.text ?? null;
       return {
         page, juz: verses[0]!.juz_number,
         ...(headings.length ? { headings } : {}),
         lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
         verses: verses.map((verse) => ({
           key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,
-          translation: verse.translations?.[0]?.text ?? null, audio: audioUrl(verse.audio?.url),
+          translation: translationOf(verse), audio: audioUrl(verse.audio?.url),
           segments: audioUrl(verse.audio?.url) ? audioSegments(verse.audio?.segments) : null,
         })),
       };
@@ -171,19 +181,30 @@ export async function handle(request: Request, env: Env, context: Context, cache
   const pageMatch = /^\/v1\/mushaf\/([1-9]\d{0,2})$/.exec(url.pathname);
   const page = Number(pageMatch?.[1]);
   const isReciters = url.pathname === '/v1/reciters';
-  if (!isReciters && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
+  // G-16: one ayah's translation (the member's language) or tafsir (Ibn Kathir or as-Sa'di).
+  const ayahMatch = /^\/v1\/ayah\/([1-9]\d{0,2}:[1-9]\d{0,2})\/(translation\/(en|yo|ha)|tafsir\/(ibn-kathir|sadi))$/.exec(url.pathname);
+  const ayah = ayahMatch?.[1];
+  if (ayah && (Number(ayah.split(':')[0]) > 114 || Number(ayah.split(':')[1]) > 286)) return new Response(null, { status: 404, headers });
+  if (!isReciters && !ayahMatch && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
+  const language = url.searchParams.get('lang') ?? 'en';
+  if (!['en', 'yo', 'ha', 'ar'].includes(language)) return new Response(null, { status: 400, headers });
   const reciter = url.searchParams.get('reciter');
   if (reciter !== null && !/^[1-9]\d{0,2}$/.test(reciter)) return new Response(null, { status: 400, headers });
 
   try {
     if (!await canRead(request, env)) return new Response(null, { status: 401, headers });
     // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.
-    const key = new Request(url.origin + '/cache/v1' + url.pathname + (reciter && !isReciters ? '?reciter=' + reciter : ''));
+    const query = isReciters || ayahMatch ? '' : '?lang=' + language + (reciter ? '&reciter=' + reciter : '');
+    const key = new Request(url.origin + '/cache/v1' + url.pathname + query);
     const cached = await cache.match(key);
     headers.set('Content-Type', 'application/json; charset=utf-8');
     if (cached) return new Response(cached.body, { headers });
 
-    const result = isReciters ? await reciters(env) : await pageContent(env, page, reciter === null ? null : Number(reciter));
+    const content = <T,>(path: string) => quranContent<T>(env, path);
+    const result = isReciters ? await reciters(env)
+      : ayahMatch?.[3] ? await getTranslation(content, ayah!, ayahMatch[3] as 'en' | 'yo' | 'ha')
+      : ayahMatch?.[4] ? await getTafsir(content, ayah!, ayahMatch[4] as 'ibn-kathir' | 'sadi')
+      : await pageContent(env, page, reciter === null ? null : Number(reciter), language as PageLanguage);
     const body = JSON.stringify(result);
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers });
