@@ -103,7 +103,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -132,6 +132,7 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (response.status === 401) throw new CheckoutError('not_signed_in');
   if (response.status === 403) throw new CheckoutError('not_allowed');
   if (body.error === 'already_paid') throw new CheckoutError('already_paid');
+  if (body.error === 'exempt') throw new CheckoutError('exempt');
   throw new CheckoutError('server');
 }
 

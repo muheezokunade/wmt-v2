@@ -73,7 +73,7 @@ export async function checkout(request: Request, url: URL, env: Env): Promise<Re
     started = await rpc<Started>(env, 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    const known = ['not_allowed', 'already_paid', 'no_plan'].find((k) => message.includes(k));
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt'].find((k) => message.includes(k));
     return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }
 
