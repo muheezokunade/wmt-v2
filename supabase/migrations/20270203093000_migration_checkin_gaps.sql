@@ -21,6 +21,7 @@ declare
   v_this_month date := date_trunc('month', v_cutover)::date;
   v_counts jsonb;
 begin
+  drop table if exists mig_gaps;   -- called twice in one transaction (the dry run, a test)
   create temp table mig_gaps on commit drop as
   select c.id, c.goal_id, c.date, g.pillar, g.text, g.start_date, g.end_date,
          migration.new_id('tasks', c.goal_id || ':' || date_trunc('month', c.date)::date) as task_id
