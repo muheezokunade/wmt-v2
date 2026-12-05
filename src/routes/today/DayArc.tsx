@@ -28,13 +28,10 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
     const u = Math.max(0, Math.min(1, (h - startHour) / span));
     return { x: 179 - 165 * Math.cos(Math.PI * u), y: 172 - 150 * Math.sin(Math.PI * u) };
   };
-  const arc = (h1: number, h2: number) => {
-    const pts: string[] = [];
-    for (let i = 0; i <= 60; i += 1) {
-      const p = pos(h1 + ((h2 - h1) * i) / 60);
-      pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
-    }
-    return pts.join(' ');
+  const arc = (hour: number) => {
+    const from = pos(startHour);
+    const to = pos(hour);
+    return `M${from.x} ${from.y} A165 150 0 0 1 ${to.x} ${to.y}`;
   };
 
   const sorted = [...tasks].sort((a, b) => a.hour - b.hour);
@@ -50,8 +47,8 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
   return (
     <div className={s.arc}>
       <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
-        <polyline points={arc(startHour, endHour)} fill="none" stroke="var(--line)" strokeWidth="1.5" />
-        <polyline points={arc(startHour, Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+        <path d={arc(endHour)} fill="none" stroke="var(--line)" strokeWidth="1.5" />
+        <path d={arc(Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
         {/* The sun goes under the action dots (D-16 review): a count badge near "now" stays readable. */}
         <circle cx={sun.x} cy={sun.y} r="14" fill="var(--accent)" opacity="0.14" />
         <circle cx={sun.x} cy={sun.y} r="8" fill="var(--accent)" />

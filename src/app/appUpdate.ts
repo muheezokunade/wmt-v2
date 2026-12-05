@@ -112,6 +112,14 @@ export function startAppUpdates(): void {
       () => undefined,
     );
   };
-  if (document.readyState === 'complete') register();
-  else window.addEventListener('load', register, { once: true });
+  const afterLoad = () => {
+    if (hadController || typeof window.requestIdleCallback !== 'function') {
+      register();
+    } else {
+      // Installing the entire offline cache should not compete with the first screen.
+      window.requestIdleCallback(register, { timeout: 1500 });
+    }
+  };
+  if (document.readyState === 'complete') afterLoad();
+  else window.addEventListener('load', afterLoad, { once: true });
 }
