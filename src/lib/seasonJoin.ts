@@ -1,5 +1,3 @@
-import { supabase } from './supabase';
-
 export const focusOptions = [
   'Pray on time',
   'Qur’an',
@@ -25,14 +23,16 @@ export async function registerSeason(input: {
   phone: string;
   focus: string[];
 }) {
-  const { error } = await supabase().rpc('register_website_season', {
-    p_season: input.season,
-    p_name: input.name,
-    p_email: input.email,
-    p_whatsapp: input.phone,
-    p_focus: input.focus,
+  const endpoint = import.meta.env.VITE_WEBSITE_REGISTRATION_URL;
+  if (!endpoint) throw new Error('registration_unavailable');
+  const response = await fetch(endpoint + '/v1/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
   });
-  if (error) throw error;
+  if (!response.ok) {
+    throw new Error(response.status === 429 ? 'registration_rate_limited' : 'registration_unavailable');
+  }
 }
 export function joinGroupLink(raw: unknown) {
   if (typeof raw !== 'string') return null;

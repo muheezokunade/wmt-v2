@@ -77,6 +77,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
+          REGISTRATION_URL: ${{ vars.VITE_WEBSITE_REGISTRATION_URL }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
@@ -84,7 +85,12 @@ jobs:
           echo "VITE_FILES_URL=https://wmt-files-${TARGET}.${sub}.workers.dev" >> "$GITHUB_ENV"
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
           # talk to staging (pull request previews) can start a payment.
-          if [ "$TARGET" = "staging" ]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+          if [ "$TARGET" = "staging" ]; then
+            echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+          elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
+            echo "VITE_WEBSITE_REGISTRATION_URL=$REGISTRATION_URL" >> "$GITHUB_ENV"
+          fi
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build

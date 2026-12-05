@@ -18,6 +18,9 @@
     },
     {
       "path": "./workers/notify"
+    },
+    {
+      "path": "./workers/registration"
     }
   ]
 }

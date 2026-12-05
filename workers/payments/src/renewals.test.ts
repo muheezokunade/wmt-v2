@@ -40,10 +40,22 @@ describe('renewals (PAY-04)', () => {
     const calls = fakes([due('wmt_r3'), due('wmt_r4')], (ref) =>
       ref === 'wmt_r3'
         ? new Response(JSON.stringify({ status: false, message: 'Invalid authorization code' }), { status: 400 })
-        : new Response(JSON.stringify({ status: true, data: { status: 'send_otp' } })),
+        : new Response(JSON.stringify({ status: true, data: { status: 'ongoing' } })),
     );
     expect(await chargeRenewals(ENV)).toEqual(['failed', 'pending']);
     expect(calls.filter((c) => c.url.endsWith('/rpc/renewal_failed')).map((c) => c.body.p_reference)).toEqual(['wmt_r3']);
+  });
+
+  it('a bank that wants an OTP (or PIN, or approval) is recorded at once, so the member renews from Membership (PAY-08)', async () => {
+    const calls = fakes([due('wmt_r6'), due('wmt_r7'), due('wmt_r8')], (ref) =>
+      new Response(JSON.stringify({ status: true, data: { status: ref === 'wmt_r6' ? 'send_otp' : ref === 'wmt_r7' ? 'send_pin' : 'open_url' } })),
+    );
+    expect(await chargeRenewals(ENV)).toEqual(['needs_member', 'needs_member', 'needs_member']);
+    expect(calls.filter((c) => c.url.endsWith('/rpc/renewal_failed')).map((c) => c.body)).toEqual([
+      { p_reference: 'wmt_r6', p_reason: 'needs_member: Your bank asked for a one-time code' },
+      { p_reference: 'wmt_r7', p_reason: 'needs_member: Your bank asked for your card PIN' },
+      { p_reference: 'wmt_r8', p_reason: 'needs_member: Your bank asked you to approve the payment' },
+    ]);
   });
 
   it('a network failure leaves the payment pending (nothing is marked failed)', async () => {
