@@ -45,7 +45,8 @@ node scripts/migration/create-accounts.mjs old_users.csv --confirm
 
 - **No email is sent.** Each account is created with its email confirmed and no invite, so members first hear of v2 at step 9. Sign-in is the usual email code or Google.
 - **Safe to run twice:** an email that already has an account (someone who joined v2 early) is counted as `existing` and left alone; `migration.run` then links that account.
-- **Counts only:** it prints `{"emails", "not_an_email", "created", "existing", "failed"}` and never an address. `failed` above 0 exits with an error; run it again (it skips what was made).
+- **Counts only:** it prints `{"emails", "not_an_email", "created", "existing", "failed"}` and never an address.
+- **`not_an_email` must be 0** and **`failed` must be 0**; either above 0 exits with an error. For `not_an_email`, find the rows in the export (on the trusted machine, never in chat or CI logs) and fix them with Muheez before step 5: those members would have no account. For `failed`, run it again (it skips what was made).
 - **The key:** production's service-role key is pasted by Muheez into the terminal for this one run (or into a one-off GitHub Environment secret), and never committed, logged or kept. Staging's key is never used for production.
 - Owners and admins in the old app come in as admins of the WMT Space and pay no fee (Dec-46).
 

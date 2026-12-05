@@ -10,15 +10,41 @@ import { readFile } from 'node:fs/promises';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/** RFC 4180 CSV: quoted fields may hold commas, line breaks and doubled quotes. */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { field += '"'; i += 1; }
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(field); field = '';
+      if (row.some((value) => value !== '')) rows.push(row);
+      row = [];
+    } else field += c;
+  }
+  row.push(field);
+  if (row.some((value) => value !== '')) rows.push(row);
+  return rows;
+}
+
 /** Emails from the export's old_users.csv (header row; the email column by name), lowercased, unique. */
 export function emailsFrom(csv) {
-  const [header, ...rows] = csv.split(/\r?\n/).filter(Boolean);
-  const column = header.split(',').indexOf('email');
+  const [header = [], ...rows] = parseCsv(csv);
+  const column = header.indexOf('email');
   if (column < 0) throw new Error('no email column');
   const emails = new Set();
   let skipped = 0;
   for (const row of rows) {
-    const email = (row.split(',')[column] ?? '').trim().replace(/^"|"$/g, '').toLowerCase();
+    const email = (row[column] ?? '').trim().toLowerCase();
     if (EMAIL.test(email)) emails.add(email);
     else skipped += 1;
   }
@@ -54,7 +80,8 @@ async function main() {
   const { emails, skipped } = emailsFrom(await readFile(file, 'utf8'));
   const counts = await createAccounts(emails, { url, key });
   console.log(JSON.stringify({ emails: emails.length, not_an_email: skipped, ...counts }));
-  if (counts.failed) process.exitCode = 1;
+  // Every member must get an account: a row that isn't an email is looked at before the move.
+  if (counts.failed || skipped) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main().catch((error) => { console.error(error.message); process.exit(1); });
