@@ -165,7 +165,9 @@ begin
     or p_state not in ('pending', 'processing', 'needs-attention', 'failed')
   then raise exception 'invalid_refund_state' using errcode = '22023'; end if;
   select rr.* into r from public.refunds rr join public.payments p on p.id = rr.payment_id
-    where rr.request_reference = p_request for update of p;
+    where rr.request_reference is not null
+      and (rr.request_reference = p_request or (p_request is null and rr.paystack_refund_id = p_provider_id))
+    for update of p;
   if r.id is null or r.status <> 'pending' or (r.paystack_refund_id is not null and r.paystack_refund_id <> p_provider_id)
     or exists (select from public.refunds x where x.paystack_refund_id = p_provider_id and x.id <> r.id)
   then return; end if;
@@ -176,7 +178,7 @@ begin
   if p_state = 'failed' then
     insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
     values (r.space_id, null, 'payment.refund_failed', 'payments', r.payment_id,
-      jsonb_build_object('reference', p_request, 'amount_kobo', r.amount_kobo));
+      jsonb_build_object('reference', r.request_reference, 'amount_kobo', r.amount_kobo));
   end if;
 end $$;
 
@@ -186,7 +188,7 @@ create function private.attach_admin_refund_to_reversal()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
-  if new.status <> 'processed' or new.reason <> 'refund' or new.paystack_refund_id is null then return new; end if;
+  if new.status <> 'processed' or new.reason is distinct from 'refund' or new.paystack_refund_id is null then return new; end if;
   select r.id into v_id from public.refunds r where r.payment_id = new.payment_id
     and r.request_reference is not null and r.status = 'pending'
     and (r.paystack_refund_id = new.paystack_refund_id or (r.paystack_refund_id is null and r.amount_kobo = new.amount_kobo))

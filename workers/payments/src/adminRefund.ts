@@ -38,8 +38,11 @@ async function paystack(env: Env, path: string, body?: Record<string, unknown>) 
 
 export async function refundProgress(env: Env, state: string, data: Refund): Promise<string> {
   const request = data.refund_reference ?? data.reference;
-  if (!request || !requestFormat.test(request) || typeof data.id !== 'number') return 'ignored';
-  await rpc(env, 'record_admin_refund_update', { p_request: request, p_provider_id: data.id, p_state: state });
+  if (typeof data.id !== 'number') return 'ignored';
+  await rpc(env, 'record_admin_refund_update', {
+    p_request: request && requestFormat.test(request) ? request : null,
+    p_provider_id: data.id, p_state: state,
+  });
   return 'applied';
 }
 

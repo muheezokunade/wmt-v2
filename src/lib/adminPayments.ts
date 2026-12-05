@@ -53,7 +53,7 @@ export function amountLabel(amount: number, currency = 'NGN') {
 }
 
 export const paymentLabel = (status: string) => ({
-  success: 'Paid', reversed: 'Refunded', pending: 'Pending', failed: 'Failed', abandoned: 'Abandoned', trialing: 'Trial',
+  success: 'Paid', reversed: 'Reversed', pending: 'Pending', failed: 'Failed', abandoned: 'Abandoned', trialing: 'Trial',
   active: 'Paid', past_due: 'Past due', blocked: 'Blocked', paused: 'Paused', ended: 'Ended', cancelled: 'Cancelled',
   reserved: 'Waiting for Paystack confirmation', processed: 'Refunded', processing: 'Refund processing',
   'needs-attention': 'Needs attention in Paystack', left: 'Left', removed: 'Removed',
