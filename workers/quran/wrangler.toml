@@ -1,0 +1,6 @@
+name = "wmt-quran"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[env.staging]
+name = "wmt-quran-staging"
