@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
 import s from './Website.module.css';
@@ -92,6 +92,26 @@ const scenes = [
 ];
 const imageSet = (name: string) =>
   '/img/website/' + name + '-1x.webp 1x, /img/website/' + name + '-2x.webp 2x';
+function SceneArt({ name, opening }: { name: string; opening: boolean }) {
+  const picture = useRef<HTMLPictureElement>(null);
+  const [visible, setVisible] = useState(opening || typeof IntersectionObserver === 'undefined');
+  useEffect(() => {
+    const section = picture.current?.parentElement;
+    if (visible || !section) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) setVisible(true);
+    }, { threshold: 0.01 });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return <picture className={s.art} aria-hidden="true" ref={picture}>
+    {opening && <source media="(min-width: 760px) and (orientation: landscape)" srcSet={imageSet('wide')} />}
+    {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)}
+      alt="" loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'} />}
+  </picture>;
+}
+
 export function Home() {
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
@@ -107,21 +127,7 @@ export function Home() {
               className={s.scene + ' ' + (i === 0 ? s.opening : '')}
               aria-labelledby={'scene-' + i}
             >
-              <picture className={s.art} aria-hidden="true">
-                {i === 0 && (
-                  <source
-                    media="(min-width: 760px) and (orientation: landscape)"
-                    srcSet={imageSet('wide')}
-                  />
-                )}
-                <img
-                  src={'/img/website/' + scene.art + '-1x.webp'}
-                  srcSet={imageSet(scene.art)}
-                  alt=""
-                  loading={i === 0 ? 'eager' : 'lazy'}
-                  fetchPriority={i === 0 ? 'high' : 'auto'}
-                />
-              </picture>
+              <SceneArt name={scene.art} opening={i === 0} />
               {i === 0 && <SiteNav />}
               <div className={s.intro}>
                 <Heading id={'scene-' + i}>{scene.title}</Heading>
