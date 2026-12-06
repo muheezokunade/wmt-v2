@@ -15,7 +15,7 @@
 .prompt { margin: 0 0 10px; font-size: 15px; line-height: 22px; font-style: italic; color: var(--ink-soft); }
 .promptRow { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
 .textBtn { border: none; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; cursor: pointer; white-space: nowrap; }
-.modes { margin-bottom: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modes { margin-bottom: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tomorrow { border-top: 1px solid var(--line); }
 .tRow { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 15px; }
 .tWhen { width: 64px; flex: none; font-size: 13px; color: var(--ink-muted); }
@@ -47,3 +47,9 @@
 /* MG-01: photos moved from the old app's journal. */
 .entryImages { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 10px 0 0; }
 .entryImage { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: var(--line); }
+
+/* Live bug (6 Dec, iPhone): Close your day scrolled sideways. Nothing in a row may be wider than the
+   screen: long action titles, names and pasted links wrap instead of pushing the page out. */
+.tRow > :not(.tWhen) { min-width: 0; overflow-wrap: anywhere; }
+.entryHead > * { min-width: 0; overflow-wrap: anywhere; }
+.prompt, .doneLine, .muted { overflow-wrap: anywhere; }

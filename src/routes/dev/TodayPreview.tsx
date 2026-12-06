@@ -62,7 +62,7 @@ function sample(): MyDay {
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 90 },
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: true, pct: 90 },
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
         { user_id: 'u4', first_name: 'Zainab', me: false, buddy: false, pct: null },
@@ -134,10 +134,14 @@ export function TodayPreview() {
     ]);
     qc.setQueryData(['inbox-unread', USER.id], 3);
     // D-18: Close your day's past entries, buddy share and gratitude streak.
+    // ?long: real-world long content (a pasted link, a long action, a long name), for the no-sideways-scroll check.
+    const long = new URLSearchParams(window.location.search).has('long');
     const today = new Date().toISOString().slice(0, 10);
     const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
     const past: PastEntry[] = [
-      { id: 'j1', day: daysAgo(1), mood: 4, gratitude: 'Praying Fajr with my father.', reflection: null, voice_file_id: 'dev-voice',
+      { id: 'j1', day: daysAgo(1), mood: 4,
+        gratitude: long ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=12' : 'Praying Fajr with my father.',
+        reflection: long ? 'Alhamdulillahirabbilalameen'.repeat(4) : null, voice_file_id: 'dev-voice',
         prompt: 'Where did I feel closest to Allah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
       { id: 'j2', day: daysAgo(2), mood: 2, gratitude: 'A quiet evening.', reflection: 'I delayed Asr again. Tomorrow: wudu at the adhan.',
         voice_file_id: null, prompt: 'What did I delay today, and why?', share_with: ['family', 'mentor'], voice: null },
@@ -149,7 +153,7 @@ export function TodayPreview() {
     qc.setQueryData(['has-mentor', SPACE.id, USER.id], true);
     qc.setQueryData(['tomorrow-actions', SPACE.id], [
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: false },
-      { title: '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
+      { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
     const items = missItems();
     for (const item of items) qc.setQueryData(['miss-item', item.id], item);
