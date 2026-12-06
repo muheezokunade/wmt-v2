@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
+import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
 import { QuranPersonal, QuranRevision } from './Personal';
@@ -12,6 +13,7 @@ const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_qur
 
 export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision' | 'recitation' }) {
   const quran = useQuran();
+  const place = useReaderPlace(quran.space, quran.user, screen === 'overview');
   const client = useQueryClient();
   const [parameters, setParameters] = useSearchParams();
   const selected = parameters.get('circle');
@@ -55,7 +57,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
 
   return (
     <div className={s.body}>
-      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} />
+      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} />
       <section className={s.block}>
         <h2>Qur’an Circle</h2>
         {circle && !browse ? <>

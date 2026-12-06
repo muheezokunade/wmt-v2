@@ -39,11 +39,16 @@ export const defaultReaderSettings: ReaderSettings = {
 };
 export const mushafPageAt = (start: number, offset: number) => 1 + (start - 1 + offset) % 604;
 
+export class ReaderPageUnavailable extends Error {}
+
 export async function readerContent<T>(path: string, signal: AbortSignal): Promise<T> {
   const endpoint = import.meta.env.VITE_QURAN_READER_URL as string | undefined;
   const token = endpoint && await accessToken();
   if (!endpoint || !token) throw new Error('reader_unavailable');
   const response = await fetch(endpoint + path, { headers: { Authorization: 'Bearer ' + token }, signal });
+  if (response.status === 404 && response.headers.get('X-Reader-Error') === 'not_available:page') {
+    throw new ReaderPageUnavailable();
+  }
   if (!response.ok) throw new Error('reader_unavailable');
   return response.json() as Promise<T>;
 }

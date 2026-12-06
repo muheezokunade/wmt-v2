@@ -1,0 +1,35 @@
+.index {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 1rem var(--page-x) 3rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.index input {
+  width: 100%;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--field-border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: .25rem .75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: .5rem;
+}
