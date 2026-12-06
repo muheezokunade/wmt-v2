@@ -64,14 +64,29 @@ jobs:
       - run: supabase link --project-ref "$PROJECT_REF"
       - name: Database address (session pooler)
         run: bash scripts/backup/db-url.sh
-      - name: Dump staging
-        run: bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
-      - name: Migrations already on staging
+      # Main can apply a migration to staging while this dumps (a merge during a PR run). The dump would
+      # then hold the old schema while the list below already counts the new migration, so it would never
+      # be applied to the copy (6 Dec: #158's 107 landed mid-dump and test 66 failed). Read the list before
+      # and after the dump, and dump again if staging changed in between.
+      - name: Dump staging, and the migrations already on it
         run: |
-          psql "$DB_URL" -At -v ON_ERROR_STOP=1 \
-            -c "select version from supabase_migrations.schema_migrations order by 1" \
-            > "$RUNNER_TEMP/applied-migrations.txt"
-          echo "$(wc -l < "$RUNNER_TEMP/applied-migrations.txt") migrations are on staging."
+          applied() {
+            psql "$DB_URL" -At -v ON_ERROR_STOP=1 \
+              -c "select version from supabase_migrations.schema_migrations order by 1"
+          }
+          for attempt in 1 2 3; do
+            applied > "$RUNNER_TEMP/applied-before.txt"
+            rm -rf "$RUNNER_TEMP/dump"
+            bash scripts/backup/dump.sh "$RUNNER_TEMP/dump"
+            applied > "$RUNNER_TEMP/applied-migrations.txt"
+            if cmp -s "$RUNNER_TEMP/applied-before.txt" "$RUNNER_TEMP/applied-migrations.txt"; then
+              echo "$(wc -l < "$RUNNER_TEMP/applied-migrations.txt") migrations are on staging."
+              exit 0
+            fi
+            echo "Staging's migrations changed during dump $attempt; dumping again."
+          done
+          echo "::error::Staging kept changing during the dump. Rerun this job." >&2
+          exit 1
       - name: Restore into a scratch database, apply this PR's new migrations, run the tests
         env:
           # A PR that adds migrations brings tests for tables staging doesn't have yet. Apply the
