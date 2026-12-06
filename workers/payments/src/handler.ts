@@ -250,3 +250,20 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/admin/refunds' && (request.method === 'POST' || request.method === 'OPTIONS')) return adminRefund(request, env);
   return json(404, { error: 'not_found' });
 }
+
+/**
+ * PAY-08 (audit, 6 Dec): every minute, pending payments started 2 to 30 minutes ago are verified with
+ * Paystack and the paid ones applied, so a lost webhook or a closed tab doesn't leave a paid member
+ * without access. Returns how many were applied.
+ */
+export async function sweepPending(env: Env): Promise<number> {
+  const due = await rpc<Array<{ reference: string }>>(env, 'pending_payments_to_verify', { p_limit: 20 });
+  let applied = 0;
+  for (const { reference } of due ?? []) {
+    const verified = await verify(env, reference).catch(() => null);
+    if (verified?.status !== 'success') continue;
+    const result = await rpc<string>(env, 'apply_payment_success', { p_reference: reference, p_verified: verified }).catch(() => null);
+    if (result) applied += 1;
+  }
+  return applied;
+}
