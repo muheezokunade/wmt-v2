@@ -1,8 +1,9 @@
 import { createElement, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '../../components/ui';
-import type { QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
-import { CARD_SIZES, drawAyahCard, type CardSize } from '../../lib/ayahCard';
+import { Button, Tabs } from '../../components/ui';
+import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
+import { CARD_SIZES, canUseWordCard, drawAyahCard, type CardSize } from '../../lib/ayahCard';
+import { surahName } from '../../lib/surahNames';
 import { shareImage } from '../../lib/shareCard';
 import s from './AyahSheet.module.css';
 
@@ -50,6 +51,10 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
+  const player = useRef<HTMLAudioElement>(null);
+  const [view, setView] = useState('translation');
+  const [layout, setLayout] = useState('words');
+  const [audioError, setAudioError] = useState(false);
   const [expanded, setExpanded] = useState<TafsirName | null>(null);
   const [saving, setSaving] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);
@@ -64,6 +69,26 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     enabled: language !== 'ar', retry: false,
     queryFn: ({ signal }) => load<Translation>('/v1/ayah/' + ayah + '/translation/' + language, signal),
   });
+  const glossaryLanguage = language === 'ar' ? 'en' : language;
+  const glossary = useQuery({
+    queryKey: ['quran-ayah-words', ayah, glossaryLanguage],
+    retry: false, staleTime: 3_600_000,
+    queryFn: ({ signal }) => load<{ words: AyahWord[] }>(
+      '/v1/ayah/' + ayah + '/words/' + glossaryLanguage, signal),
+  });
+  const words = glossary.data?.words;
+  const wordCardAvailable = canUseWordCard(words);
+
+  function playWord(word: AyahWord) {
+    const audio = player.current;
+    if (!audio || !word.audio) return;
+    setAudioError(false);
+    audio.src = word.audio;
+    void audio.play().catch((cause: unknown) => {
+      if (!(cause instanceof DOMException && cause.name === 'AbortError')) setAudioError(true);
+    });
+  }
+
   const tafsir = useQuery({
     queryKey: ['quran-ayah-tafsir', ayah, expanded],
     enabled: expanded !== null, retry: false,
@@ -113,7 +138,10 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     setCardState('making');
     try {
       const extra = arabicOnly ? {} : cardTranslation();
-      const result = await drawAyahCard({ key: ayah, arabic, translation: extra.text, size });
+      const result = await drawAyahCard({
+        key: ayah, arabic, translation: extra.text, size,
+        ...(!arabicOnly && layout === 'words' && wordCardAvailable ? { words } : {}),
+      });
       if ('tooLong' in result) { setCardState(extra.text ? 'too_long' : 'too_long_arabic'); return; }
       const outcome = await shareImage(result.blob, `wmt-ayah-${ayah.replace(':', '-')}.png`, 'Qur’an ' + ayah + ' · We Move Tomorrow');
       if (outcome === 'saved') {
@@ -147,10 +175,27 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     onClose();
   }}>
     <header className={s.header}>
-      <h2 id={heading}>Ayah {ayah}</h2>
+      <div><h2 id={heading}>Ayah {ayah}</h2><p className={s.surahName}>{surahName(ayah)}</p></div>
       <Button variant="secondary" onClick={onClose}>Close</Button>
     </header>
-    {arabic && <p className={s.arabic} lang="ar" dir="rtl" translate="no">{arabic}</p>}
+    <Tabs label="Ayah reading view" tabs={[{ id: 'translation', label: 'Ayah' }, { id: 'words', label: 'Word by word' }]}
+      value={view} onChange={(next) => { player.current?.pause(); setView(next); }} />
+    {view === 'translation' && arabic && <p className={s.arabic} lang="ar" dir="rtl" translate="no">{arabic}</p>}
+    {view === 'words' && <section role="tabpanel" aria-label="Word by word">
+      {glossary.isPending && <p role="status">Loading words…</p>}
+      {glossary.isError && <p role="status">Word meanings are unavailable. <Button variant="secondary"
+        onClick={() => void glossary.refetch()}>Try again</Button></p>}
+      {words && <ol className={s.wordGrid} dir="rtl">
+        {words.map((word) => <li key={word.position}>
+          {word.audio ? <button type="button" onClick={() => playWord(word)} className={s.word}
+            aria-label={'Play word ' + word.position + ' · ' + word.arabic} lang="ar">{word.arabic}</button>
+            : <span className={s.word} lang="ar" translate="no">{word.arabic}</span>}
+          {word.meaning && <span dir="auto" className={s.meaning}>{word.meaning}</span>}
+        </li>)}
+      </ol>}
+      {audioError && <p role="status">Couldn’t play this word. Try again.</p>}
+    </section>}
+    <audio ref={player} preload="none" onError={() => setAudioError(true)} />
     {language !== 'ar' && <section aria-label="Translation">
       {translation.isPending && <p role="status">Loading translation…</p>}
       {translation.isError && <p role="status">Translation is unavailable. <button type="button" onClick={() => void translation.refetch()}>Try again</button></p>}
@@ -182,7 +227,17 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       <select id={heading + '-size'} value={size} onChange={(event) => { setSize(event.target.value as CardSize); setCardState('idle'); }}>
         {(Object.keys(CARD_SIZES) as CardSize[]).map((key) => <option key={key} value={key}>{CARD_SIZES[key].label}</option>)}
       </select>
-      <Button variant="secondary" disabled={cardState === 'making'} onClick={() => void shareAsCard()}>
+      {wordCardAvailable && <>
+        <label htmlFor={heading + '-layout'}>Card layout</label>
+        <select id={heading + '-layout'} value={layout} onChange={(event) => {
+          setLayout(event.target.value); setCardState('idle');
+        }}>
+          <option value="words">Word by word</option>
+          <option value="plain">Ayah and translation</option>
+        </select>
+      </>}
+      <Button variant="secondary" disabled={cardState === 'making' || (glossary.isPending && Boolean(arabic))}
+        onClick={() => void shareAsCard()}>
         {cardState === 'making' ? 'Making the card…' : 'Share card'}
       </Button>
       {cardState === 'too_long' && <p role="status">This ayah is too long for one card with its translation.{' '}
