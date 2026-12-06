@@ -114,7 +114,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
-          key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+          key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
           if [ -z "$key" ]; then echo "::error::No anon or publishable key for $PROJECT_REF"; exit 1; fi
           echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
@@ -201,7 +201,7 @@ jobs:
             whsec_*) echo "Paystack: webhook signing secret set" ;;
             *) echo "::error::PAYSTACK_WEBHOOK_SECRET in staging is not a Paystack webhook signing secret (whsec_)."; exit 1 ;;
           esac
-          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
           echo "::add-mask::$service"
@@ -212,6 +212,18 @@ jobs:
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
           echo "::notice::Payments Worker on staging. Paystack test webhook URL: https://wmt-payments-staging.${sub}.workers.dev/v1/paystack/webhook"
+          # Bug 3 (6 Dec): prove the deployed Worker's own Supabase key works before calling it done.
+          # /v1/health answers booleans only: the database accepts the key, and Auth accepts it as an
+          # apikey (a made-up member token is then refused with 403, not 401 "Invalid API key").
+          health=""
+          for attempt in 1 2 3 4 5 6; do
+            health=$(curl -fsS --max-time 15 "https://wmt-payments-staging.${sub}.workers.dev/v1/health" || true)
+            if echo "$health" | jq -e '.service_key == true and .auth_key == true' >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
+          echo "Payments Worker health: ${health:-no answer}"
+          echo "$health" | jq -e '.service_key == true and .auth_key == true' >/dev/null 2>&1 \
+            || { echo "::error::The payments Worker's Supabase key is refused (service_key/auth_key false): Pay would answer not_signed_in."; exit 1; }
       - name: Payments Worker tests
         run: |
           npm ci --silent
@@ -253,7 +265,7 @@ jobs:
           SEND: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
-          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
           echo "::add-mask::$service"
