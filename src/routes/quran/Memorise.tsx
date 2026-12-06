@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Button, SubHeader, Tabs } from '../../components/ui';
 import { readerPage } from '../../lib/quranIndex';
 import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
-import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
+import { readerContent, ReaderPageUnavailable, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import './Reader.module.css';
 import s from './Memorise.module.css';
 
@@ -59,6 +59,7 @@ export function Memorise({ initialPage, range, backTo, load = readerContent }: {
     staleTime: 3_600_000,
     retry: false,
   });
+  const unavailable = reading.error instanceof ReaderPageUnavailable;
   const verses = reading.data?.verses.filter(({ key }) => {
     if (!range) return true;
     const [surah, ayah] = key.split(':').map(Number);
@@ -71,8 +72,8 @@ export function Memorise({ initialPage, range, backTo, load = readerContent }: {
       <Tabs label="Reveal Qur’an text" tabs={options} value={mode} onChange={setMode} />
       {reading.isPending && <p role="status">Loading this page…</p>}
       {reading.isError && <div>
-        <p role="status">This page couldn’t load.</p>
-        <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>
+        <p role="status">{unavailable ? 'This page isn’t available on the test server.' : 'This page couldn’t load.'}</p>
+        {!unavailable && <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>}
       </div>}
       {verses?.length === 0 && <p role="status">This portion isn’t available on this page.</p>}
       {verses?.map((verse) => <PracticeAyah key={mode + ':' + reset + ':' + verse.key} verse={verse} byWord={mode === 'word'} />)}
