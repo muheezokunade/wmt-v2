@@ -168,7 +168,7 @@ it('shows the matching translation in QPC verse mode when the recited page omits
     } as T;
   });
   render(<QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter><MushafReader data={data} backTo="/today" load={translatedPage}
+    <MemoryRouter><MushafReader data={data} backTo="/today" load={translatedPage as typeof readerContent}
       onSave={vi.fn()} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()} /></MemoryRouter>
   </QueryClientProvider>);
   const user = userEvent.setup();
