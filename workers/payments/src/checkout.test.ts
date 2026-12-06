@@ -114,8 +114,22 @@ describe('Bug 3 (6 Dec): which side Auth refused, and the health check', () => {
   it('/v1/health proves the Worker’s own key works with the database and with Auth', async () => {
     const check = () => handle(new Request('https://payments.example.test/v1/health'), ENV, { later: () => undefined });
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/rest/v1/') ? new Response('{}') : new Response('{}', { status: 403 })));
-    expect(await (await check()).json()).toEqual({ ok: true, service_key: true, auth_key: true });
+    expect(await (await check()).json()).toEqual({ ok: true, key_set: true, paystack_key_set: true, service_key: true, auth_key: true });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"Invalid API key"}', { status: 401 })));
-    expect(await (await check()).json()).toEqual({ ok: true, service_key: false, auth_key: false });
+    expect(await (await check()).json()).toEqual({ ok: true, key_set: true, paystack_key_set: true, service_key: false, auth_key: false });
+  });
+});
+
+describe('6 Dec: a Worker without its service key says so instead of failing', () => {
+  it('checkout answers 401 worker_key_missing (not a 500); health reports key_set false', async () => {
+    const noKey = { ...ENV, SUPABASE_SERVICE_KEY: undefined as unknown as string };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refused = await handle(new Request(`https://payments.example.test/v1/checkout?space=${SPACE}`, {
+      method: 'POST', headers: { Origin: 'http://localhost:5173', Authorization: 'Bearer user-token' } }), noKey, { later: () => undefined });
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ auth_status: 0, auth_code: 'worker_key_missing' });
+    const health = await handle(new Request('https://payments.example.test/v1/health'), noKey, { later: () => undefined });
+    expect(await health.json()).toEqual({ ok: true, key_set: false, paystack_key_set: true, service_key: false, auth_key: false });
   });
 });

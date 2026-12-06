@@ -228,14 +228,17 @@ export async function retryDue(env: Env): Promise<string[]> {
  * it (service role), and Auth accepts it as an apikey (a made-up user token is then refused with
  * 403, not 401 "Invalid API key"). Booleans only; the deploy's smoke step calls this.
  */
-async function health(env: Env): Promise<{ ok: true; service_key: boolean; auth_key: boolean }> {
+async function health(env: Env): Promise<{ ok: true; key_set: boolean; paystack_key_set: boolean; service_key: boolean; auth_key: boolean }> {
+  const key_set = Boolean(env.SUPABASE_SERVICE_KEY);
+  const paystack_key_set = Boolean(env.PAYSTACK_SECRET_KEY);
+  if (!key_set) return { ok: true, key_set, paystack_key_set, service_key: false, auth_key: false };
   const [db, auth] = await Promise.all([
     fetch(`${env.SUPABASE_URL}/rest/v1/`, { headers: serviceHeaders(env.SUPABASE_SERVICE_KEY) }).catch(() => null),
     fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
       headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: 'Bearer health-check-not-a-token' },
     }).catch(() => null),
   ]);
-  return { ok: true, service_key: db?.status === 200, auth_key: auth?.status === 403 };
+  return { ok: true, key_set, paystack_key_set, service_key: db?.status === 200, auth_key: auth?.status === 403 };
 }
 
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
