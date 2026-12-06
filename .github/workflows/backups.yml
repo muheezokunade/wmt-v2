@@ -72,6 +72,11 @@ jobs:
             -c "select version from supabase_migrations.schema_migrations order by 1" \
             > "$RUNNER_TEMP/applied-migrations.txt"
           echo "$(wc -l < "$RUNNER_TEMP/applied-migrations.txt") migrations are on staging."
+      - name: TEMPORARY probe (counts only, remove before merge)
+        if: github.head_ref == 'probe-webhook-due'
+        run: |
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'due_not_final=' || count(*) from public.webhook_events w where w.processed_at is null and w.signature_ok and w.event in ('charge.success','refund.processed','charge.dispute.resolve') and not private.webhook_final(w.result) and w.attempts < 5 and w.retry_after <= now()"
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'by_event_result_attempts=' || coalesce(w.event,'') || '/' || coalesce(w.result,'') || '/' || w.attempts || ':' || count(*) from public.webhook_events w where w.processed_at is null and w.signature_ok and not private.webhook_final(w.result) group by 1, w.event, w.result, w.attempts order by count(*) desc limit 12"
       - name: Restore into a scratch database, apply this PR's new migrations, run the tests
         env:
           # A PR that adds migrations brings tests for tables staging doesn't have yet. Apply the
