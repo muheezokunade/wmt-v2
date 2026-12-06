@@ -58,6 +58,7 @@ begin
       ('payments',              'user_id = $1'),
       ('refunds',               'payment_id in (select p.id from public.payments p where p.user_id = $1)'),
       ('membership_exits',      'user_id = $1'),
+      ('extension_requests',    'user_id = $1'),          -- D-20 (skipped until that table exists)
       ('money_entries',         'user_id = $1'),
       ('money_months',          'user_id = $1'),
       ('money_budget_items',    'user_id = $1'),

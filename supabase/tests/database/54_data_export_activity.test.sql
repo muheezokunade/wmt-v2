@@ -62,7 +62,7 @@ insert into own_columns values
   ('family_posts', 'author_id'), ('family_nudges', 'from_id'), ('community_posts', 'author_id'),
   ('community_replies', 'author_id'), ('community_reactions', 'user_id'), ('community_preferences', 'user_id'),
   ('quran_circle_members', 'user_id'), ('quran_attendance', 'user_id'), ('quran_recitations', 'member_id'),
-  ('quran_peer_notes', 'sender_id');
+  ('quran_peer_notes', 'sender_id'), ('extension_requests', 'user_id');
 
 select is_empty($$
   select tbl from unnest(array['day_results', 'coin_ledger', 'xp_ledger', 'member_stats', 'member_belts', 'certificates',
