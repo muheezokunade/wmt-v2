@@ -17,7 +17,7 @@ import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
-import { prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
@@ -121,13 +121,16 @@ export function Component() {
     ? { city: profile.data.prayer_city, country: profile.data.prayer_country, method: profile.data.prayer_method ?? 3 }
     : null;
   const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
-  const pt = prayerTimes.data;
+  // G-17 (audit, 6 Dec): on the member's own clock, which the arc uses.
+  const pt = prayerTimes.data && query.data ? inZone(prayerTimes.data, query.data.time_zone) : prayerTimes.data;
+  const zoneMismatch = prayerTimes.data?.tz && query.data && prayerTimes.data.tz !== query.data.time_zone ? prayerTimes.data.tz : null;
   const prayers = pt ? hoursOf(pt) : null;
   // D-16: a day with no actions previews tomorrow (its actions with times, a welcome on the first day).
   const emptyDay = Boolean(query.data && query.data.tasks.length === 0 && !query.data.day_off);
   const tomorrow = useMyTomorrow(space.id, userId, emptyDay);
   const tmr = emptyDay ? tomorrow.data : undefined;
-  const tmrTimes = usePrayerTimes(place, tmr?.day ?? null).data;
+  const tmrRaw = usePrayerTimes(place, tmr?.day ?? null).data;
+  const tmrTimes = tmrRaw && query.data ? inZone(tmrRaw, query.data.time_zone) : tmrRaw;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
   const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
@@ -451,6 +454,12 @@ export function Component() {
               subline={subline}
               lockLabel={lockLabel}
             />
+          )}
+          {zoneMismatch && (
+            <p className={s.zoneNote} role="note">
+              Your prayer city is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
+              <Link to="/you/settings">Change your time zone</Link> if you live there.
+            </p>
           )}
           <div className={s.stats}>
             <div>

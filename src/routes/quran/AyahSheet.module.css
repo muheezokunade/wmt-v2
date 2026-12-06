@@ -63,3 +63,16 @@
   margin-top: 1rem;
   justify-content: flex-start;
 }
+
+/* Share: the card size and Share card. */
+.share {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.share select {
+  font: inherit;
+  font-size: 16px;
+  min-height: var(--tap);
+}

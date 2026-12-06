@@ -119,20 +119,21 @@ jobs:
           if [ -z "$key" ]; then echo "::error::No anon or publishable key for $PROJECT_REF"; exit 1; fi
           echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
           echo "SUPABASE_ANON_KEY=${key}" >> "$GITHUB_ENV"
-      - name: Deploy
-        run: |
-          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
-            --var "SUPABASE_URL:${SUPABASE_URL}" \
-            --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
-            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
-            --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}"
-      - name: R2 keys as Worker secrets
+      # 6 Dec: the R2 keys go in with the deploy (private temp file); `secret bulk` from stdin set nothing.
+      - name: Deploy, with the R2 keys as Worker secrets
         env:
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: |
-          node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY}))' \
-            | npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/files/wrangler.toml --env ${{ matrix.target }}
+          secrets=$(mktemp)
+          trap 'rm -f "$secrets"' EXIT
+          chmod 600 "$secrets"
+          node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY}))' > "$secrets"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
+            --var "SUPABASE_URL:${SUPABASE_URL}" \
+            --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
+            --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
+            --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
       - name: Health check
         run: |
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -207,10 +208,14 @@ jobs:
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
           echo "::add-mask::$service"
+          # 6 Dec: `secret bulk` from stdin set nothing ("No secrets were created or deleted"), so the Worker
+          # ran without its keys. The secrets now go in with the deploy itself, from a private temp file.
+          secrets=$(mktemp)
+          trap 'rm -f "$secrets"' EXIT
+          chmod 600 "$secrets"
+          PK="$PAYSTACK_SECRET_KEY" SK="$service" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co"
-          node -e 'const s = {PAYSTACK_SECRET_KEY: process.env.PK, SUPABASE_SERVICE_KEY: process.env.SK}; if (process.env.WS) s.PAYSTACK_WEBHOOK_SECRET = process.env.WS; process.stdout.write(JSON.stringify(s))' \
-            | PK="$PAYSTACK_SECRET_KEY" SK="$service" WS="$PAYSTACK_WEBHOOK_SECRET" npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/payments/wrangler.toml --env staging
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
           echo "::notice::Payments Worker on staging. Paystack test webhook URL: https://wmt-payments-staging.${sub}.workers.dev/v1/paystack/webhook"
@@ -220,12 +225,12 @@ jobs:
           health=""
           for attempt in 1 2 3 4 5 6; do
             health=$(curl -fsS --max-time 15 "https://wmt-payments-staging.${sub}.workers.dev/v1/health" || true)
-            if echo "$health" | jq -e '.service_key == true and .auth_key == true' >/dev/null 2>&1; then break; fi
+            if echo "$health" | jq -e '.key_set == true and .paystack_key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1; then break; fi
             sleep 10
           done
           echo "Payments Worker health: ${health:-no answer}"
-          echo "$health" | jq -e '.service_key == true and .auth_key == true' >/dev/null 2>&1 \
-            || { echo "::error::The payments Worker's Supabase key is refused (service_key/auth_key false): Pay would answer not_signed_in."; exit 1; }
+          echo "$health" | jq -e '.key_set == true and .paystack_key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1 \
+            || { echo "::error::The payments Worker is missing a key or Supabase refuses it (see the health line above): Pay would fail."; exit 1; }
       - name: Payments Worker tests
         run: |
           npm ci --silent
@@ -275,8 +280,11 @@ jobs:
             echo "::warning::VAPID keys are not set (variable VAPID_PUBLIC_KEY, secret VAPID_PRIVATE_KEY in the staging environment): the sender runs dry. See scripts/vapid-keys.mjs."
             SEND=false
           fi
+          # 6 Dec: secrets go in with the deploy (from a private temp file); `secret bulk` from stdin set nothing.
+          secrets=$(mktemp)
+          trap 'rm -f "$secrets"' EXIT
+          chmod 600 "$secrets"
+          S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SEND_ENABLED:${SEND}"
-          node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' \
-            | S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" npx --yes wrangler@${WRANGLER_VERSION} secret bulk --config workers/notify/wrangler.toml --env staging
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"

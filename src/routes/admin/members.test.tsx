@@ -7,7 +7,8 @@ import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/adminMembers', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/adminMembers')>();
-  return { ...real, useAdminMembers: vi.fn(), moveFamilyMember: vi.fn(), setPardonReviewer: vi.fn() };
+  return { ...real, useAdminMembers: vi.fn(), moveFamilyMember: vi.fn(), setPardonReviewer: vi.fn(),
+    useSupportPlan: vi.fn(() => ({ isLoading: false, data: null })), startSupportPlan: vi.fn(), endSupportPlan: vi.fn() };
 });
 vi.mock('../../lib/families', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/families')>();
@@ -87,5 +88,27 @@ describe('Admin members (A-02)', () => {
 
     await user.click(within(detail).getByRole('switch', { name: /pardon panel/ }));
     await waitFor(() => expect(adminMembers.setPardonReviewer).toHaveBeenCalledWith(TEST_SPACE.id, 'h', true));
+  });
+
+  it('starts a support plan with a mentor, and ends one (D-06, audit 6 Dec)', async () => {
+    const user = userEvent.setup();
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    const detail = screen.getByRole('region', { name: 'Halimah' });
+    const mentor = within(detail).getByLabelText('Mentor') as HTMLSelectElement;
+    await user.selectOptions(mentor, mentor.options[1]!.value);
+    await user.click(within(detail).getByRole('button', { name: 'Start a support plan' }));
+    await waitFor(() => expect(adminMembers.startSupportPlan).toHaveBeenCalledWith(TEST_SPACE.id, 'h', mentor.options[1]!.value));
+  });
+
+  it('shows an active support plan and ends it (D-06)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminMembers.useSupportPlan).mockReturnValue({ isLoading: false, data: { id: 'plan-1', started_on: '2027-03-01', mentor_id: 'z', mentor: { first_name: 'Zainab' } } } as never);
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    const detail = screen.getByRole('region', { name: 'Halimah' });
+    expect(within(detail).getByText('Since 1 Mar, with Zainab.')).toBeTruthy();
+    await user.click(within(detail).getByRole('button', { name: 'End support plan' }));
+    await waitFor(() => expect(adminMembers.endSupportPlan).toHaveBeenCalledWith('plan-1'));
   });
 });

@@ -52,6 +52,8 @@ export type AuthCheck =
  * and the log (Bug 3, 6 Dec): 403 means the member's token was refused, 401 our own key.
  */
 export async function checkUser(env: Env, token: string): Promise<AuthCheck> {
+  // Bug 3 (6 Dec): with no service key the old code threw here and the catch turned it into a 401.
+  if (!env.SUPABASE_SERVICE_KEY) return { user: null, status: 0, code: 'worker_key_missing' };
   const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: `Bearer ${token}` },
   }).catch(() => null);

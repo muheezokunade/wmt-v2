@@ -20,7 +20,7 @@ vi.mock('../../lib/onboarding', async (importOriginal) => {
 });
 vi.mock('../../lib/goals', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/goals')>();
-  return { ...real, saveGoal: vi.fn().mockResolvedValue('g1') };
+  return { ...real, saveGoal: vi.fn().mockResolvedValue('g1'), myGoalTitles: vi.fn().mockResolvedValue([]) };
 });
 beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.clearAllMocks());
@@ -77,6 +77,15 @@ describe('First 10 days (D-11)', () => {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
     expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+  });
+
+  it('step 4 pressed again (after going back) saves no goal twice (audit, 6 Dec)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(goals.myGoalTitles).mockResolvedValueOnce(['Walk every day']);
+    open('/welcome/4', { step: 5, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    await user.click(await screen.findByRole('button', { name: 'Looks good' }));
+    await waitFor(() => expect(goals.saveGoal).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(goals.saveGoal).mock.calls.map((call) => call[1].title)).not.toContain('Walk every day');
   });
 
   it('step 5: the covenant needs the box ticked', async () => {
