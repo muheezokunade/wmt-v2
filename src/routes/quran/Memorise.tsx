@@ -5,6 +5,7 @@ import { Button, SubHeader, Tabs } from '../../components/ui';
 import { readerPage } from '../../lib/quranIndex';
 import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
+import './Reader.module.css';
 import s from './Memorise.module.css';
 
 const options = [{ id: 'ayah', label: 'By ayah' }, { id: 'word', label: 'By word' }];
@@ -51,8 +52,9 @@ export function Memorise({ initialPage, range, backTo, load = readerContent }: {
   const [page, setPage] = useState(initialPage);
   const [mode, setMode] = useState('ayah');
   const [reset, setReset] = useState(0);
+  const source = load === readerContent ? 'member' : 'preview';
   const reading = useQuery({
-    queryKey: ['quran-memorise', page],
+    queryKey: ['quran-memorise', source, page],
     queryFn: ({ signal }) => load<MushafPage>('/v1/mushaf/' + page, signal),
     staleTime: 3_600_000,
     retry: false,
@@ -65,7 +67,7 @@ export function Memorise({ initialPage, range, backTo, load = readerContent }: {
 
   return <>
     <SubHeader title="Memorise" subline={'Page ' + page} backTo={backTo} />
-    <div className={s.practice}>
+    <div className={s.practice} data-preview={source === 'preview' || undefined}>
       <Tabs label="Reveal Qur’an text" tabs={options} value={mode} onChange={setMode} />
       {reading.isPending && <p role="status">Loading this page…</p>}
       {reading.isError && <div>
