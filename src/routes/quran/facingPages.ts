@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-const wide = '(min-width: 1024px), (min-width: 820px) and (orientation: landscape)';
+const wide = '(min-width: 820px) and (orientation: landscape), (min-width: 1024px) and (hover: hover) and (pointer: fine)';
 
 function facingViewport() {
   return typeof window.matchMedia === 'function' && window.matchMedia(wide).matches;

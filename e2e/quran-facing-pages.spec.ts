@@ -14,7 +14,11 @@ test('faces pages right to left on desktop and tablet landscape', async ({ page 
   await expect(first).toBeVisible();
 
   if (width < 1024) await expect(second).toHaveCount(0);
-  if (width === 820) await page.setViewportSize({ width, height: 600 });
+  if (width === 820) {
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    await expect(second).toHaveCount(0);
+    await page.setViewportSize({ width, height: 600 });
+  }
   if (width >= 820) {
     await expect(second).toBeVisible();
     expect((await first.boundingBox())!.x).toBeGreaterThan((await second.boundingBox())!.x);
