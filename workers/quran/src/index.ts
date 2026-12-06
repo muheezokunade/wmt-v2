@@ -1,5 +1,5 @@
 import { encChapterTranslations, getTafsir, getTranslation } from './ayah';
-import { manuscriptHeadings } from './layout';
+import { manuscriptHeadings, surahStarts } from './layout';
 
 type Env = {
   QF_CLIENT_ID: string;
@@ -117,8 +117,11 @@ async function pageContent(env: Env, page: number, reciter: number | null, langu
           lines.set(word.line_number, line);
         }
       }
-      const headings = await manuscriptHeadings(<T>(path: string) => quranContent<T>(env, path), page, lines)
-        .catch(() => []);
+      const get = <T,>(path: string) => quranContent<T>(env, path);
+      const [headings, surahs] = await Promise.all([
+        manuscriptHeadings(get, page, lines).catch(() => []),
+        surahStarts(get, verses.map((verse) => verse.verse_key)).catch(() => []),
+      ]);
       // G-16: verse mode shows the member's language; Yoruba and Hausa come from QuranEnc.
       const enc = language === 'yo' || language === 'ha'
         ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
@@ -129,6 +132,7 @@ async function pageContent(env: Env, page: number, reciter: number | null, langu
       return {
         page, juz: verses[0]!.juz_number,
         ...(headings.length ? { headings } : {}),
+        ...(surahs.length ? { surahs } : {}),
         lines: [...lines].sort(([a], [b]) => a - b).map(([, words]) => words),
         verses: verses.map((verse) => ({
           key: verse.verse_key, text: verse.text_qpc_hafs, indoPak: verse.text_indopak_nastaleeq ?? null,

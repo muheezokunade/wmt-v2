@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
 import { MushafLines } from './MushafLines';
 import s from './Reader.module.css';
@@ -59,8 +59,18 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     const indoPak = settings.script === 'indopak' && verse.indoPak;
     return { ...verse, arabic: indoPak || verse.text, script: indoPak ? 'indopak' : 'uthmani' };
   });
+  // A surah's banner and basmalah, as layout before its first ayah: the ayah text itself is unchanged.
+  const surahStart = (key: string) => {
+    const start = data.surahs?.find((item) => item.key === key);
+    return start && <div className={s.surahStart} data-script={settings.script === 'indopak' ? 'indopak' : 'uthmani'}>
+      <div className={s.printHeading} data-kind="surah">{start.name}</div>
+      {start.bismillah && <div className={s.printHeading} data-kind="bismillah">{start.bismillah}</div>}
+    </div>;
+  };
+
   if (settings.mode === 'verse') return <ol className={s.verseList} style={css} aria-label={'Page ' + data.page + ' ayat'}>
     {verses.map((verse) => <li key={verse.key} className={s.verse}>
+      {surahStart(verse.key)}
       {onAyah
         ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
             onClick={() => onAyah(verse.key)}>{verse.key}</button>
@@ -84,8 +94,10 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
           data-playing={playing === word.key || undefined}
           data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>{decodeGlyph(word.glyph)}</span>)}
       </div>} />
-    </> : verses.map((verse) =>
-      <span key={verse.key} data-script={verse.script} data-key={verse.key}
-        data-playing={playing === verse.key || undefined}>{verse.arabic}{' '}</span>)}
+    </> : verses.map((verse) => <Fragment key={verse.key}>
+      {surahStart(verse.key)}
+      <span data-script={verse.script} data-key={verse.key}
+        data-playing={playing === verse.key || undefined}>{verse.arabic}{' '}</span>
+    </Fragment>)}
   </div>;
 }
