@@ -1,4 +1,4 @@
-import { allowedOrigin, cors, reply, signedInUser, UUID } from './checkout';
+import { allowedOrigin, checkUser, cors, notSignedIn, reply, UUID } from './checkout';
 import { rpc, verify, type Env } from './handler';
 
 const requestFormat = /^wmt_refund_[0-9a-f]{32}$/;
@@ -59,8 +59,9 @@ export async function adminRefund(request: Request, env: Env): Promise<Response>
       !UUID.test(form.payment) || typeof form.reason !== 'string' || form.reason.trim().length < 3 || form.reason.length > 300) {
     return reply(400, { error: 'invalid_refund_request' }, origin);
   }
-  const user = await signedInUser(env, token).catch(() => null);
-  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+  const check = await checkUser(env, token);
+  if (!check.user) return notSignedIn(check, '/v1/admin/refunds', origin);
+  const user = check.user;
 
   let reservation: Reserved;
   try {

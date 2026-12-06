@@ -111,7 +111,7 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
           )}
           {card >= 3 && (
             <div className={s.questions}>
-              <p className={s.detail}>{storageError ? 'Your browser couldn’t save these answers.' : 'Your answers stay on this device.'}</p>
+              {storageError && <p className={s.detail}>Your browser couldn’t save these answers.</p>}
               {(card === 3 ? [0, 1] : [2, 3]).map((index) => (
                 <Fragment key={index}>
                   <label htmlFor={`story-answer-${index}`}>{questions[index]}</label>

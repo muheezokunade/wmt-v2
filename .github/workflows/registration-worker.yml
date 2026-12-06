@@ -56,7 +56,7 @@ jobs:
             echo "::error::Staging only."
             exit 1
           fi
-          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
           echo "::add-mask::$service"

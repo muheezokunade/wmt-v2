@@ -21,6 +21,8 @@ import {
   type ExitQuote,
   type Membership,
 } from '../../lib/membership';
+import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
+import { useProfile } from '../../lib/you';
 import s from './You.module.css';
 
 /**
@@ -54,7 +56,9 @@ function statusOf(m: Membership | undefined): { word: string; line: string } {
   if (!sub) return { word: 'NOT PAID YET', line: m?.plan ? `${m.plan.trial_days} days free from your first check-in, then monthly.` : '' };
   switch (sub.status) {
     case 'active':
-      return { word: 'ACTIVE', line: `Paid until ${sub.current_period_end ? date(sub.current_period_end) : '—'}.` };
+      // D-20: a renewal given more time is active with its period already over, until the new date.
+      return { word: 'ACTIVE', line: sub.current_period_end && Date.parse(sub.current_period_end) < Date.now() && sub.next_charge_at
+        ? `Next payment due ${date(sub.next_charge_at)}.` : `Paid until ${sub.current_period_end ? date(sub.current_period_end) : '—'}.` };
     case 'trialing':
       return { word: 'FREE TRIAL', line: sub.trial_ends_at ? `Your trial ends on ${date(sub.trial_ends_at)}.` : 'Your free trial.' };
     case 'past_due':
@@ -78,6 +82,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
   const membership = useMembership(space.id, userId);
+  const timeZone = useProfile(userId).data?.time_zone ?? 'Africa/Lagos';
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
 
@@ -240,7 +245,16 @@ export function Component() {
               {naira(m.plan.amount_kobo)} on {longDate(sub.next_charge_at)}
               {m.card?.last4 ? `, from your card ending ${m.card.last4}.` : ". You'll get a link to pay the day before."}
             </p>
+            {/* D-20: a renewal due within a week can be given more time by the owner. */}
+            {Date.parse(sub.next_charge_at) - Date.now() <= 7 * 86_400_000 && (
+              <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.next_charge_at} timeZone={timeZone}
+                onDecided={() => void membership.refetch()} />
+            )}
           </section>
+        )}
+        {!exempt && sub?.status === 'past_due' && sub.grace_ends_at && (
+          <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.grace_ends_at} timeZone={timeZone}
+            onDecided={() => void membership.refetch()} />
         )}
 
         <section className={s.section} aria-labelledby="card-h">

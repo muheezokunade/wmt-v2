@@ -113,6 +113,7 @@ export function Component() {
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
+          {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
         </div>
 
         <InstallCard alwaysOffer />

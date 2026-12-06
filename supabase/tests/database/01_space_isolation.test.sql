@@ -233,6 +233,11 @@ select member.circle_id,member.space_id,member.user_id,checker.user_id,'encourag
 from public.quran_circle_members member join public.quran_circle_members checker using (circle_id)
 where member.role = 'facilitator' and checker.role = 'checker' and member.space_id in (select id from pg_temp.fixture_spaces);
 
+-- D-20: a request for more time each.
+insert into public.extension_requests (space_id, user_id, kind, subscription_id, reason, deadline) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'renewal', '0000000a-0000-0000-0000-0000000000c3', 'Fixture reason', now() + interval '1 day'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'renewal', '0000000b-0000-0000-0000-0000000000c3', 'Fixture reason', now() + interval '1 day');
+
 -- G-09: personal money is independent per Space, including preserved legacy rows.
 insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,entry_on)
 select gen_random_uuid(),space_id,user_id,'income',100000,'Salary',current_date from public.memberships

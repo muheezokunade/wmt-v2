@@ -72,6 +72,12 @@ export async function accessToken(): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
+/** A newly refreshed sign-in token, for one retry after a Worker says the stored one was refused. */
+export async function freshAccessToken(): Promise<string | null> {
+  const { data, error } = await supabase().auth.refreshSession();
+  return error ? null : data.session?.access_token ?? null;
+}
+
 export async function currentUser(): Promise<AuthUser | null> {
   const { data } = await supabase().auth.getSession();
   return toAuthUser(data.session);

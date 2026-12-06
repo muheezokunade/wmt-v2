@@ -64,7 +64,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
           {details.data && <CircleWorkspace key={circle.id} circle={circle} details={details.data} user={quran.user} save={save} checkTo={quranPath('/check')} />}
           <div><Button variant="secondary" onClick={() => setBrowse(true)}>Browse circles</Button></div>
         </> : <>
-          <p className={s.muted}>Join when you’re ready to practise with others. Members can see your weekly page total once you join.</p>
+          <p className={s.muted}>Members can see your weekly page total once you join.</p>
           <CircleList circles={quran.data.circles} onSelect={select} save={save} />
         </>}
       </section>

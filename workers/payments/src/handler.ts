@@ -223,9 +223,24 @@ export async function retryDue(env: Env): Promise<string[]> {
   return results;
 }
 
+/**
+ * Bug 3 (6 Dec): proves the Worker's own Supabase key works, without a member: the database accepts
+ * it (service role), and Auth accepts it as an apikey (a made-up user token is then refused with
+ * 403, not 401 "Invalid API key"). Booleans only; the deploy's smoke step calls this.
+ */
+async function health(env: Env): Promise<{ ok: true; service_key: boolean; auth_key: boolean }> {
+  const [db, auth] = await Promise.all([
+    fetch(`${env.SUPABASE_URL}/rest/v1/`, { headers: serviceHeaders(env.SUPABASE_SERVICE_KEY) }).catch(() => null),
+    fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+      headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: 'Bearer health-check-not-a-token' },
+    }).catch(() => null),
+  ]);
+  return { ok: true, service_key: db?.status === 200, auth_key: auth?.status === 403 };
+}
+
 export async function handle(request: Request, env: Env, deps: Deps): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true });
+  if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, await health(env));
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
   if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
   if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);

@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp, SubHeader } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
+import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/families';
 import { FileError, uploadFile } from '../../lib/files';
@@ -142,7 +143,7 @@ export function Component() {
 
         {it.status === 'submitted' ? (
           <p className={s.sent} role="status">
-            Sent. An admin will confirm it. Until then it stays on your list.
+            Sent. An admin will confirm it.
           </p>
         ) : it.kind === 'donation' ? (
           <section className={s.proof} aria-labelledby="proof-h">
@@ -180,6 +181,11 @@ export function Component() {
           <p className={s.error} role="alert">
             {error}
           </p>
+        )}
+
+        {/* D-20: a donation (not a voice note) can be extended by the owner. */}
+        {it.kind === 'donation' && it.status === 'open' && mine && (
+          <AskForMoreTime kind="donation" target={it.id} deadline={it.due_at} timeZone={timeZone} />
         )}
 
         {cost && it.status === 'open' && (

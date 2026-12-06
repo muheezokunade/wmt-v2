@@ -1,6 +1,6 @@
 // The full text of pages 604 and 1 for the reader preview (#99 follow-up 1: a whole page, not one
 // ayah), as Quran.com's public API gives it (text_uthmani). No provider credentials are used.
-import type { MushafVerse } from '../../lib/quranReader';
+import type { MushafPage, MushafVerse } from '../../lib/quranReader';
 
 export const PREVIEW_PAGES: Record<number, MushafVerse[]> = {
   "604": [
@@ -137,6 +137,34 @@ export const PREVIEW_PAGES: Record<number, MushafVerse[]> = {
       "text": "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
       "translation": null,
       "audio": null
+    }
+  ]
+};
+
+// The surahs that begin on each preview page, from Quran.com's chapter data (name_arabic, bismillah_pre).
+export const PREVIEW_SURAHS: Record<number, NonNullable<MushafPage['surahs']>> = {
+  "604": [
+    {
+      "key": "112:1",
+      "name": "الإخلاص",
+      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+    },
+    {
+      "key": "113:1",
+      "name": "الفلق",
+      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+    },
+    {
+      "key": "114:1",
+      "name": "الناس",
+      "bismillah": "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ"
+    }
+  ],
+  "1": [
+    {
+      "key": "1:1",
+      "name": "الفاتحة",
+      "bismillah": null
     }
   ]
 };
