@@ -25,7 +25,12 @@
 .doneTitle { margin: 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; }
 .doneLine { margin: 10px 0 24px; font-size: 0.9375rem; color: var(--ink-muted); }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); color: var(--danger); }
-.actions { margin-top: 24px; }
+.actions {
+  position: sticky; bottom: 0; z-index: 5; margin: 24px calc(-1 * var(--page-x)) 0;
+  padding: 12px var(--page-x) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); background: var(--surface);
+}
+.pastRow { margin-top: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
 /* D-18: who to share with, and the history. */
 .shareGroup { margin-top: 20px; }

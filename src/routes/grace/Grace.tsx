@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, Sheet, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
@@ -19,7 +19,7 @@ const STATUS: Record<string, { word: string; tone: 'ok' | 'bad' | '' }> = {
 
 /**
  * Leave and grace (D-06; 07 C6; canvas "You › Leave and grace"): leave days left with "Take a
- * leave day" and "Bail out with coins"; how grace works; standing in for your buddy (a pardon);
+ * leave day" and "Use coins instead"; how grace works; standing in for your buddy (a pardon);
  * pardons to review if you're on the panel; comeback mode, pause and support plan; recent days.
  */
 export function Component() {
@@ -75,11 +75,11 @@ export function Component() {
             </Button>
             {bailable ? (
               <ButtonLink variant="secondary" to={`/today/item/${bailable.id}`}>
-                Bail out with coins
+                Use coins instead
               </ButtonLink>
             ) : (
               <Button variant="secondary" disabled>
-                Bail out with coins
+                Use coins instead
               </Button>
             )}
           </div>
@@ -152,33 +152,21 @@ export function Component() {
         )}
 
         <h2 className={s.h2}>How grace works</h2>
-        <div className={s.row}>
-          <span className={s.rowText}>
-            <span className={s.rowTitle}>Leave day</span>
-            <span className={s.rowSub}>Book before the day. Tasks pause, streak protected. 1 a month, max 2.</span>
-          </span>
-        </div>
-        <div className={s.row}>
-          <span className={s.rowText}>
-            <span className={s.rowTitle}>Pardon</span>
-            <span className={s.rowSub}>For a day already missed. Your buddy stands in for 10 coins; the review panel votes and a majority grants it.</span>
-          </span>
-        </div>
-        <div className={s.row}>
-          <span className={s.rowText}>
-            <span className={s.rowTitle}>After a miss</span>
-            <span className={s.rowSub}>
-              5-minute voice note by 9am, your buddy&apos;s 2-minute note by 9am, ₦5,000 donation proof within 72 hours. Overdue items pause ticking until
-              cleared.
-            </span>
-          </span>
-        </div>
-        <div className={s.row}>
-          <span className={s.rowText}>
-            <span className={s.rowTitle}>Bail out with coins</span>
-            <span className={s.rowSub}>Your own voice note: 100 coins. A donation: 50 coins. Buddy notes can&apos;t be bailed out.</span>
-          </span>
-        </div>
+        {/* UI audit finding 33: each rule is a short row; the detail is one tap deeper. */}
+        <RuleRow title="Leave day" summary="Book it before the day. 1 a month.">
+          Book a leave day before the day. Your tasks pause and your streak is protected. You get 1 a month, and an unused day
+          carries over, up to 2.
+        </RuleRow>
+        <RuleRow title="Pardon" summary="For a day already missed.">
+          Your buddy stands in for you for 10 coins. The review panel votes, and a majority grants it.
+        </RuleRow>
+        <RuleRow title="After a miss" summary="Two voice notes by 9am, then a donation.">
+          A 5-minute voice note from you by 9am, your buddy&apos;s 2-minute note by 9am, and proof of a ₦5,000 donation within 72
+          hours. Anything overdue pauses ticking until it&apos;s cleared.
+        </RuleRow>
+        <RuleRow title="Use coins instead" summary="Clear your own voice note or a donation.">
+          Your own voice note: 100 coins. A donation: 50 coins. Your buddy&apos;s note can&apos;t be cleared with coins.
+        </RuleRow>
         <Link to="/you/grace/comeback" className={s.row}>
           <span className={s.rowText}>
             <span className={s.rowTitle}>Comeback mode</span>
@@ -221,6 +209,24 @@ export function Component() {
           </Link>
         </div>
       </div>
+    </>
+  );
+}
+
+function RuleRow({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={`${s.row} ${s.ruleRow}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className={s.rowText}>
+          <span className={s.rowTitle}>{title}</span>
+          <span className={s.rowSub}>{summary}</span>
+        </span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+      </button>
+      {open && <Sheet title={title} onClose={() => setOpen(false)}>{children}</Sheet>}
     </>
   );
 }

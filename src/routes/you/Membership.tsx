@@ -247,11 +247,12 @@ export function Component() {
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={s.body}>
         <div className={s.heroBleed}>
+          {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
-            label={`MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
-            value={m?.plan ? naira(m.plan.amount_kobo) : '…'}
-            unit={m?.plan ? ' a month' : undefined}
-            line={line}
+            label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
+            value={exempt ? <span className={s.heroWords}>You don’t pay for WMT.</span> : m?.plan ? naira(m.plan.amount_kobo) : '…'}
+            unit={!exempt && m?.plan ? ' a month' : undefined}
+            line={exempt ? 'Owners and admins of a Space have no membership fee.' : line}
             tint="neutral"
           >
             {canPay && m?.plan && (
@@ -327,7 +328,7 @@ export function Component() {
               ))}
             </ul>
           ) : (
-            <p className={s.help}>Your payments and receipts show here.</p>
+            <p className={s.help}>No payments yet.</p>
           )}
         </section>
 

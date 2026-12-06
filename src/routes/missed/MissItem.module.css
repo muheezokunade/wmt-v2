@@ -1,7 +1,7 @@
 /* Missed-day item (canvas Voice note) */
 .body { padding: 0 var(--page-x) 24px; }
 .context { margin-top: 8px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--tint-money); border-radius: 4px; }
-.overdue { box-shadow: inset 3px 0 0 var(--danger); }
+/* Finding 32: an overdue item is the whole card in the money tint, with no one-off red side border. */
 .avatar { width: 40px; height: 40px; flex: none; box-sizing: border-box; padding: 2px; border-radius: var(--radius-pill); border: 2px solid var(--danger); display: block; }
 .face { width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
 .contextTitle { font-size: 0.9375rem; font-weight: 600; }

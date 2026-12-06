@@ -8,7 +8,10 @@ import s from './AppShell.module.css';
 export function AppShell() {
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
-  const admin = /^\/(admin\/|community\/moderation)/.test(useLocation().pathname);
+  const { pathname } = useLocation();
+  const admin = /^\/(admin\/|community\/moderation)/.test(pathname);
+  // Close your day is a short nightly flow with its own sticky button (finding 30): no tab bar.
+  const flow = pathname === '/today/close';
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
       {admin && <AdminNav />}
@@ -17,9 +20,11 @@ export function AppShell() {
           <Outlet />
         </Suspense>
       </main>
-      <div className={s.nav}>
-        <BottomNav />
-      </div>
+      {!flow && (
+        <div className={s.nav}>
+          <BottomNav />
+        </div>
+      )}
       <ScrollRestoration />
     </div>
   );

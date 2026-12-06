@@ -24,3 +24,4 @@
 .hit { color: var(--accent); }
 .missed { color: var(--danger); }
 .done { color: var(--ink-muted); }
+.soon { color: var(--ink-muted); }

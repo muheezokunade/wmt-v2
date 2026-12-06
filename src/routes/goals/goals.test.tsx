@@ -94,7 +94,7 @@ describe('Goals tab (D-01)', () => {
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
-    expect(screen.getByText(/You can add a goal any time; it starts the next day\. Changing or dropping goals opens from noon on Sun 31 Jan/)).toBeTruthy();
+    expect(screen.getByText(/You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
     expect(screen.getByText('MUST')).toBeTruthy();
   });
@@ -216,7 +216,7 @@ describe('goal progress (D-15 follow-up)', () => {
     expect(screen.getByRole('img', { name: 'Walk every day: 40%' })).toBeTruthy();
     expect(screen.getByText('30 of 150 prayers on time')).toBeTruthy();
     expect(screen.getByText('30')).toBeTruthy(); // (20 + 40) / 2
-    expect(screen.getByText(/Each tick adds its action's amount toward the goal's target/)).toBeTruthy();
+    expect(screen.queryByText(/Each tick adds its action's amount toward the goal's target/)).toBeNull(); // finding 37: the rings say it
   });
 });
 

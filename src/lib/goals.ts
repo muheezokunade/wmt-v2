@@ -146,6 +146,11 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
   return { allowed: win.open && win.month === month, starts: first };
 }
 
+/** The Goals tab's one short line (UI audit finding 37): "You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
+export function windowShort(win: GoalWindow): string {
+  return `You can change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+}
+
 /** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
 export function windowSentence(win: GoalWindow): string {
   return `You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;

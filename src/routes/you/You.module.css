@@ -58,3 +58,9 @@
 .exit { margin-top: 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-button); }
 .exitTitle { margin: 0; font-size: var(--fs-body); font-weight: 700; }
 .exitActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+/* Finding 31: a sentence in the hero, at title size. */
+.heroWords { display: block; font-size: var(--fs-title); line-height: 1.25; font-weight: 700; letter-spacing: 0; }
+
+/* Finding 35: admin rows under their own label. */
+.adminLabel { margin: 32px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }

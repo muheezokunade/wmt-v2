@@ -24,5 +24,8 @@
 
 .muted, .due { margin: 0; font-size: var(--fs-meta); }
 .muted { color: var(--ink-muted); }
-.due { color: var(--danger); font-weight: 650; }
-.due a { color: inherit; }
+.dueCard {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding: 16px; border-radius: 4px; background: var(--tint-money);
+}
+.dueText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; color: var(--ink); }
