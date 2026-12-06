@@ -1,0 +1,17 @@
+import { expect, test } from '@playwright/test';
+
+// Live bug (6 Dec, Muheez's iPhone): Close your day scrolled sideways with a voice-note entry.
+// Long real-world content (a pasted link, a long action, a long name), in both modes and after closing.
+const fits = (page: import('@playwright/test').Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+
+test('Close your day never scrolls sideways, with a voice-note entry and long content', async ({ page }) => {
+  await page.goto('/dev/today/close?long');
+  await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Play voice note/ }).first()).toBeVisible();
+  expect(await fits(page)).toBe(true);
+  await page.getByRole('button', { name: 'Record 60 seconds' }).click();
+  expect(await fits(page)).toBe(true);
+  await page.getByRole('button', { name: 'Close my day' }).click();
+  await expect(page.getByText('JazakAllahu khayran for showing up today.')).toBeVisible();
+  expect(await fits(page)).toBe(true);
+});

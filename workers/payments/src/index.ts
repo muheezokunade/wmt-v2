@@ -7,8 +7,18 @@ type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
 /** wmt-payments: Paystack webhooks and their retry sweep, starting payments (PAY-02), renewals (PAY-04) and nightly reconciliation (PAY-05). */
 export default {
-  fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    return handle(request, env, { later: (work) => ctx.waitUntil(work) });
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    try {
+      return await handle(request, env, { later: (work) => ctx.waitUntil(work) });
+    } catch (error) {
+      // Never a bare 500: the app gets JSON it can read (with CORS), and the log says what failed.
+      console.error(JSON.stringify({ event: 'worker_error', path: new URL(request.url).pathname, message: error instanceof Error ? error.message.slice(0, 200) : 'error' }));
+      const origin = request.headers.get('Origin');
+      return new Response(JSON.stringify({ error: 'server_error' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {}) },
+      });
+    }
   },
   // Every 5 minutes (wrangler.toml): retry events whose verify failed for a passing reason, and
   // charge the renewals that are due (PAY-04). Nightly at 00:30 UTC: reconcile with Paystack (PAY-05).

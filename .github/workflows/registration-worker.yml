@@ -60,7 +60,10 @@ jobs:
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
           echo "::add-mask::$service"
+          # 6 Dec: the secret goes in with the deploy (private temp file); `secret bulk` from stdin set nothing.
+          secrets=$(mktemp)
+          trap 'rm -f "$secrets"' EXIT
+          chmod 600 "$secrets"
+          SUPABASE_SERVICE_KEY="$service" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.SUPABASE_SERVICE_KEY }))' > "$secrets"
           npx --yes wrangler@4.170.0 deploy --config workers/registration/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co"
-          SUPABASE_SERVICE_KEY="$service" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.SUPABASE_SERVICE_KEY }))' \
-            | npx --yes wrangler@4.170.0 secret bulk --config workers/registration/wrangler.toml --env staging
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
