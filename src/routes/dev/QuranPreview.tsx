@@ -3,6 +3,8 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { ReaderIndex } from '../quran/ReaderIndex';
+import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { MushafReader } from '../quran/Reader';
@@ -47,6 +49,9 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [parameters] = useSearchParams();
+  const page = readerPage(parameters.get('page')) ?? undefined;
+  const reference = pageForAyah(parameters.get('ayah') ?? '');
+  const ayah = reference?.page === page ? reference?.ayah : undefined;
   const [showShare, setShowShare] = useState(true);
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
@@ -79,7 +84,9 @@ export function Component() {
         saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
     </>;
   }
-  if (screen === 'read') return <MushafReader data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
+  if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
+  if (screen === 'read') return <MushafReader key={String(page) + ':' + ayah}
+    navigation={{ indexTo: '/dev/quran/index', resumeTo: '/dev/quran/read', page, ayah }} data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
     backTo="/dev/quran" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
