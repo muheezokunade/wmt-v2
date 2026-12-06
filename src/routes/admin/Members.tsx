@@ -5,7 +5,11 @@ import { useSpace } from "../../app/space";
 import { beltFor } from "../../lib/belts";
 import {
   adminMembersKey,
+  endSupportPlan,
   membershipLabel,
+  startSupportPlan,
+  supportPlanKey,
+  useSupportPlan,
   moveFamilyMember,
   setPardonReviewer,
   statusLabel,
@@ -210,6 +214,7 @@ export function Component() {
               <MemberDetail
                 key={current.user_id}
                 member={current}
+                everyone={all}
                 spaceId={space.id}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
@@ -237,13 +242,74 @@ type Families = NonNullable<
   ReturnType<typeof useFamiliesAdmin>["data"]
 >["families"];
 
+/** D-06: a member's support plan, with a mentor, started and ended by owners and admins (audited). */
+function SupportPlanSection({ member: m, everyone, spaceId }: { member: AdminMember; everyone: AdminMember[]; spaceId: string }) {
+  const queryClient = useQueryClient();
+  const plan = useSupportPlan(spaceId, m.user_id);
+  const [mentor, setMentor] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const mentors = everyone.filter((x) => x.user_id !== m.user_id && x.membership_status === "active");
+  async function act(action: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      await queryClient.invalidateQueries({ queryKey: supportPlanKey(spaceId, m.user_id) });
+    } catch {
+      setError("That didn't save. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const started = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div className={s.detailLabel}>SUPPORT PLAN</div>
+      {plan.isLoading ? (
+        <p className={s.detailLine}>Loading…</p>
+      ) : plan.data ? (
+        <>
+          <p className={s.detailLine}>
+            Since {started(plan.data.started_on)}
+            {plan.data.mentor?.first_name ? `, with ${plan.data.mentor.first_name}` : ", no mentor yet"}.
+          </p>
+          <div style={{ marginTop: 8 }}>
+            <Button variant="secondary" disabled={busy} onClick={() => void act(() => endSupportPlan(plan.data!.id))}>
+              End support plan
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className={s.label} htmlFor={`mentor-${m.user_id}`}>Mentor</label>
+          <select id={`mentor-${m.user_id}`} className={s.select} value={mentor} onChange={(e) => setMentor(e.target.value)}>
+            <option value="">No mentor</option>
+            {mentors.map((x) => (
+              <option key={x.user_id} value={x.user_id}>{x.first_name ?? "No name yet"}</option>
+            ))}
+          </select>
+          <div style={{ marginTop: 8 }}>
+            <Button variant="secondary" disabled={busy} onClick={() => void act(() => startSupportPlan(spaceId, m.user_id, mentor || null))}>
+              Start a support plan
+            </Button>
+          </div>
+        </>
+      )}
+      {error && <p className={s.detailLine} role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+    </div>
+  );
+}
+
 function MemberDetail({
   member: m,
+  everyone,
   spaceId,
   families,
   onChanged,
 }: {
   member: AdminMember;
+  everyone: AdminMember[];
   spaceId: string;
   families: Families;
   onChanged: () => Promise<void>;
@@ -348,6 +414,8 @@ function MemberDetail({
               }
             />
           </div>
+
+          <SupportPlanSection member={m} everyone={everyone} spaceId={spaceId} />
 
           <label className={s.label} htmlFor="move-to">
             Move family
