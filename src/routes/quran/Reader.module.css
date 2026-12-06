@@ -169,11 +169,26 @@
 
 .printed {
   font-family: var(--reader-qpc-font);
+  /* Bug 5: the printed page is 15 lines that never wrap; MushafLines scales the type to the width. */
+  font-size: calc(var(--reader-arabic-size) * var(--fit, 1));
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+.printed[data-text] {
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
 }
 
 .line {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  white-space: nowrap;
+  column-gap: .2em;
+}
+
+/* A short line (the end of a surah) sits centred, as in the printed Mushaf. */
+.line[data-short] {
   justify-content: center;
   column-gap: .35em;
 }
@@ -253,4 +268,8 @@
 .readerModes [aria-pressed='true'] {
   background: var(--tint-quran);
   color: var(--label-quran);
+}
+
+.arabic[data-preview] .printed {
+  font-family: var(--font-arabic);
 }
