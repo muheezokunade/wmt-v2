@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, HelpButton, ScreenSkeleton, TabHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -662,12 +662,18 @@ export function Component() {
               </div>
               <div className={s.circles}>
                 {family.members.slice(0, 5).map((m) => (
-                  <span key={m.user_id} className={s.person}>
-                    <span className={`${s.ring} ${m.pct === null ? '' : m.pct >= data.standard_pct ? s.ringOk : s.ringLow}`}>
-                      <span className={s.face} aria-hidden="true">{initials(m.first_name)}</span>
-                    </span>
-                    {' '}{m.me ? 'You' : (m.first_name ?? '—')}{' '}
-                  </span>
+                  <StoryCircle
+                    key={m.user_id}
+                    size="sm"
+                    name={m.me ? 'You' : (m.first_name ?? 'Member')}
+                    face={initials(m.first_name)}
+                    status={storyStatus({
+                      pct: m.pct,
+                      target: data.standard_pct,
+                      quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
+                      quietAfter: QUIET_DAYS,
+                    })}
+                  />
                 ))}
               </div>
             </Link>

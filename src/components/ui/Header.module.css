@@ -110,14 +110,18 @@
 }
 .tabs {
   display: flex;
-  gap: 22px;
-  padding: 0 var(--page-x);
+  gap: 20px;
+  padding: 0 calc(var(--page-x) + 16px) 0 var(--page-x);
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar {
   display: none;
+}
+.tabs[data-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 .tab {
   flex: none;
