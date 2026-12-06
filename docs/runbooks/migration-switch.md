@@ -9,7 +9,7 @@ The move itself is built and rehearsed every week (MG-02's dry run). This page i
   - check-ins: **unexplained 0** (the rest have a reason in `migration.issues`)
   - belts: **belt changed at switch 0**, **XP after move above 0: 0** (Dec-45)
   - obligations, pardons and plans as expected
-- [ ] **Read access** for `wmt_migration_ro` on the 16 tables plus `pardon_requests`, `pardon_request_reviewers`, `pardon_votes`, `comeback_plans` and `pip_plans` (each export file is empty, not failing, without it), and read-only access to the old journal images (Dec-49).
+- [ ] **Read access** for `wmt_migration_ro` on the 16 tables plus `pardon_requests`, `pardon_request_reviewers`, `pardon_votes`, `comeback_plans`, `pip_plans` and `rants` (each export file is empty, not failing, without it), and read-only access to the old app's media files: the journal voice note and the rant images and voice note (Dec-49, Dec-53).
 - [ ] **Production is ready:** every item in `docs/production-checklist.md` ticked, migrations applied, the WMT owner set.
 - [ ] **A backup** of production from that night (F-09), and its restore test green.
 - [ ] **Free day:** the switch day is a free day in both apps, so nobody's day is cut in half.
@@ -29,7 +29,14 @@ The move itself is built and rehearsed every week (MG-02's dry run). This page i
    ```
    Each step is safe to run again: a second run moves nothing new (`migration.id_map`).
 6. **Compare**: run the compare part of `scripts/migration/run-and-compare.sql` (from "Totals, old app vs v2") against production. It must match the last dry run.
-7. **Journal images** (Dec-49): copy them into production files, read-only from the old app (its own runbook section, with MG-01's journal images task).
+7. **Media** (Dec-49, Dec-53): copy the old files into production files, read-only from the old app. For each file, ask the database where it goes, then upload the bytes to that key:
+   - journal images: `migration.attach_journal_image(old_entry, path, mime, bytes)` (the old app has none today);
+   - the journal voice note: `migration.attach_journal_voice(old_entry, path, mime, bytes)`;
+   - each rant's voice note, or else its first image: `migration.attach_rant_file(old_rant, path, mime, bytes)`. A v2 post holds one file, so a rant's further images are listed in `migration.issues` (`rant_extra_image`) for an admin.
+
+   Each returns `{file_id, r2_key}` and is safe to run again. `migration.media_plan()` gives the counts before and after; the dry run prints them.
+
+   The rants themselves move in step 6 with `run_records`: author, date, text (whole, even past 2,000 characters), anonymity and reposts. The likes, comments and reposts tables aren't moved.
 8. **Look at `migration.issues`** with an admin (`select kind, count(*) … group by kind`): no v2 account, pairs that break v2's rules, pardon days already taken, check-ins not moved, and so on. Each kind has its own fix; none blocks the switch.
 9. **Announce.** Only now does anyone hear about v2: Muheez's message, with the link. Members sign in with their old email (a code, or Google with the same address).
 

@@ -169,6 +169,19 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('19:51')).toBeTruthy();
   });
 
+  it('puts a London city\'s prayers on a Lagos member\'s clock, and says the zones differ (audit, 6 Dec)', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'London', prayer_country: 'UK', prayer_method: 3,
+    });
+    view.queryClient.setQueryData(['prayer-times', 'london|uk|3', '2027-03-10'], {
+      day: '2027-03-10', fajr: '05:03', dhuhr: '12:12', asr: '15:10', maghrib: '17:58', isha: '19:31', stale: false, tz: 'Europe/London',
+    });
+    expect(await screen.findByText('06:03')).toBeTruthy(); // Fajr, on Lagos time
+    expect(screen.getByRole('note').textContent).toMatch(/prayer city is on Europe\/London time; your day runs on Africa\/Lagos/);
+  });
+
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {
       ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });

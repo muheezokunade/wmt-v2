@@ -2,6 +2,8 @@ import { createElement, useEffect, useId, useRef, useState, type ReactNode } fro
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import type { QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
+import { CARD_SIZES, drawAyahCard, type CardSize } from '../../lib/ayahCard';
+import { shareImage } from '../../lib/shareCard';
 import s from './AyahSheet.module.css';
 
 type Load = <T>(path: string, signal: AbortSignal) => Promise<T>;
@@ -56,6 +58,9 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
   const [savedHere, setSavedHere] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  // Muheez (6 Dec): Share sends a WMT card. Feed size by default; too long for one card offers Arabic only or the link.
+  const [size, setSize] = useState<CardSize>('feed');
+  const [cardState, setCardState] = useState<'idle' | 'making' | 'saved' | 'too_long' | 'too_long_arabic'>('idle');
   const translation = useQuery({
     queryKey: ['quran-ayah-translation', ayah, language],
     enabled: language !== 'ar', retry: false,
@@ -83,6 +88,38 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
     try { await onSave(); setSavedHere(true); }
     catch { setError('Couldn’t add this ayah. Please try again.'); }
     finally { setSaving(false); }
+  }
+
+  function cardTranslation(): { text?: string; credit?: string } {
+    const item = translation.data;
+    if (!item || language === 'ar') return {};
+    const doc = new DOMParser().parseFromString(item.text, 'text/html');
+    doc.querySelectorAll('sup, script, style').forEach((node) => node.remove());
+    const text = (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const credit = item.source === 'Quran Foundation' ? `${item.name} · Quran Foundation`
+      : `${item.name}${item.version ? ' ' + item.version : ''} · QuranEnc.com`;
+    return text ? { text, credit } : {};
+  }
+
+  async function shareAsCard(arabicOnly = false) {
+    if (!arabic) return void share();
+    setError('');
+    setCopied(false);
+    setCardState('making');
+    try {
+      const extra = arabicOnly ? {} : cardTranslation();
+      const result = await drawAyahCard({ key: ayah, arabic, translation: extra.text, credit: extra.credit ?? 'Quran Foundation', size });
+      if ('tooLong' in result) { setCardState(extra.text ? 'too_long' : 'too_long_arabic'); return; }
+      const outcome = await shareImage(result.blob, `wmt-ayah-${ayah.replace(':', '-')}.png`, 'Qur’an ' + ayah + ' · We Move Tomorrow');
+      if (outcome === 'saved') {
+        // No share sheet here: the card is saved, and the ayah's link is copied too.
+        await navigator.clipboard?.writeText('https://quran.com/' + ayah).then(() => setCopied(true), () => undefined);
+      }
+      setCardState(outcome === 'saved' ? 'saved' : 'idle');
+    } catch {
+      setCardState('idle');
+      setError('Couldn’t make the card. You can share the ayah’s link instead.');
+    }
   }
 
   async function share() {
@@ -136,8 +173,22 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
       <Button disabled={saved || savedHere || saving} onClick={() => void save()}>
         {saved || savedHere ? 'Added to revision bank' : saving ? 'Adding…' : 'Add to revision bank'}
       </Button>
-      <Button variant="secondary" onClick={() => void share()}>Share</Button>
     </div>
+    <section className={s.share} aria-label="Share">
+      <label htmlFor={heading + '-size'}>Card size</label>
+      <select id={heading + '-size'} value={size} onChange={(event) => { setSize(event.target.value as CardSize); setCardState('idle'); }}>
+        {(Object.keys(CARD_SIZES) as CardSize[]).map((key) => <option key={key} value={key}>{CARD_SIZES[key].label}</option>)}
+      </select>
+      <Button variant="secondary" disabled={cardState === 'making'} onClick={() => void shareAsCard()}>
+        {cardState === 'making' ? 'Making the card…' : 'Share card'}
+      </Button>
+      {cardState === 'too_long' && <p role="status">This ayah is too long for one card with its translation.{' '}
+        <Button variant="secondary" onClick={() => void shareAsCard(true)}>Share Arabic only</Button>{' '}
+        <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
+      {cardState === 'too_long_arabic' && <p role="status">This ayah is too long for one card.{' '}
+        <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
+      {cardState === 'saved' && <p role="status">Card saved to your device.</p>}
+    </section>
     {copied && <p role="status">Ayah link copied.</p>}
     {error && <p role="alert">{error}</p>}
     {error.includes('share') && <a href={'https://quran.com/' + ayah}>Open the ayah link</a>}

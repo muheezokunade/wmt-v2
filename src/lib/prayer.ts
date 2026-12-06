@@ -7,7 +7,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
  * same city and method are used (they shift by only a minute or two a day).
  */
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
-export type PrayerTimes = { day: string; stale: boolean } & Record<PrayerKey, string>;
+/** `tz`: the city's own time zone (Aladhan's meta.timezone), the clock the times are on. */
+export type PrayerTimes = { day: string; stale: boolean; tz?: string } & Record<PrayerKey, string>;
 export type PrayerPlace = { city: string; country: string; method: number };
 
 export const METHODS: Array<{ id: number; name: string }> = [
@@ -62,13 +63,17 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
   const [y, m, d] = day.split('-');
   const url = `https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(place.city.trim())}&country=${encodeURIComponent(place.country.trim())}&method=${place.method}`;
   const key = placeKey(place);
+  // G-17 (audit, 6 Dec): cached daily. Today's times for this place are read first; Aladhan only once a day.
+  const cached = readCache()[key];
+  if (cached?.day === day) return { ...cached, stale: false };
   try {
     const response = await fetcher(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const json = (await response.json()) as { data?: { timings?: Record<string, string> } };
+    const json = (await response.json()) as { data?: { timings?: Record<string, string>; meta?: { timezone?: string } } };
     const t = json.data?.timings;
     if (!t?.Fajr || !t.Isha) throw new Error('no timings');
-    const times = { day, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha) };
+    const tz = json.data?.meta?.timezone;
+    const times = { day, fajr: hhmm(t.Fajr), dhuhr: hhmm(t.Dhuhr ?? ''), asr: hhmm(t.Asr ?? ''), maghrib: hhmm(t.Maghrib ?? ''), isha: hhmm(t.Isha), ...(tz ? { tz } : {}) };
     writeCache({ ...readCache(), [key]: times });
     return { ...times, stale: false };
   } catch (err) {
@@ -119,4 +124,32 @@ export function useSalahMust(spaceId: string, userId: string | null) {
 export async function setSalahMust(spaceId: string, prayer: PrayerKey, must: boolean): Promise<void> {
   const { error } = await supabase().rpc('set_salah_must', { p_space: spaceId, p_prayer: prayer, p_must: must });
   if (error) throw new Error(error.message);
+}
+
+/** Minutes a zone is ahead of UTC at an instant. */
+function offsetMinutes(zone: string, at: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(new Date(at)).reduce<Record<string, string>>((acc, p) => ({ ...acc, [p.type]: p.value }), {});
+  return (Date.UTC(+parts.year!, +parts.month! - 1, +parts.day!, +parts.hour!, +parts.minute!) - Math.floor(at / 60_000) * 60_000) / 60_000;
+}
+
+/**
+ * G-17 (audit, 6 Dec): the times on the member's own clock. Aladhan gives them on the city's clock, but
+ * Today's arc runs on the member's time zone, so a London member left on Lagos time saw prayers an hour off.
+ */
+export function inZone(times: PrayerTimes, zone: string): PrayerTimes {
+  if (!times.tz || times.tz === zone) return times;
+  const [y, m, d] = times.day.split('-').map(Number);
+  const shift = (value: string) => {
+    const [h, mi] = value.split(':').map(Number);
+    if (h === undefined || mi === undefined || Number.isNaN(h)) return value;
+    const guess = Date.UTC(y!, m! - 1, d!, h, mi);
+    const instant = guess - offsetMinutes(times.tz!, guess) * 60_000;
+    const local = instant + offsetMinutes(zone, instant) * 60_000;
+    const clock = new Date(local);
+    return `${String(clock.getUTCHours()).padStart(2, '0')}:${String(clock.getUTCMinutes()).padStart(2, '0')}`;
+  };
+  const out = { ...times, tz: zone };
+  for (const p of PRAYERS) out[p.key] = shift(times[p.key]);
+  return out;
 }

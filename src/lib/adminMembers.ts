@@ -94,3 +94,31 @@ export function statusLabel(m: AdminMember): string {
       return 'ON TRACK';
   }
 }
+
+// D-06 (audit, 6 Dec): support plans had functions but no screen. Owners and admins start and end them here.
+export type SupportPlan = { id: string; started_on: string; mentor_id: string | null; mentor: { first_name: string | null } | null };
+export const supportPlanKey = (spaceId: string, userId: string) => ['support-plan', spaceId, userId] as const;
+
+export function useSupportPlan(spaceId: string, userId: string) {
+  return useQuery({
+    queryKey: supportPlanKey(spaceId, userId),
+    queryFn: async (): Promise<SupportPlan | null> => {
+      const { data, error } = await supabase().from('support_plans')
+        .select('id, started_on, mentor_id, mentor:profiles!support_plans_mentor_id_fkey(first_name)')
+        .eq('space_id', spaceId).eq('user_id', userId).is('ended_on', null)
+        .order('started_on', { ascending: false }).limit(1).maybeSingle();
+      if (error) throw error;
+      return (data as unknown as SupportPlan | null) ?? null;
+    },
+  });
+}
+
+export async function startSupportPlan(spaceId: string, userId: string, mentorId: string | null): Promise<void> {
+  const { error } = await supabase().rpc('start_support_plan', { p_space: spaceId, p_user: userId, p_mentor: mentorId });
+  if (error) throw new Error(error.message);
+}
+
+export async function endSupportPlan(planId: string): Promise<void> {
+  const { error } = await supabase().rpc('end_support_plan', { p_plan: planId });
+  if (error) throw new Error(error.message);
+}

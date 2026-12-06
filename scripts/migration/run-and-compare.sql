@@ -134,6 +134,23 @@ select to_regprocedure('migration.journal_image_plan()') is not null as has_imag
   select migration.journal_image_plan() as journal_images;
 \endif
 
+-- Dec-53: rants old vs moved, and the media the copy will move (counts only).
+select to_regprocedure('migration.media_plan()') is not null as has_rants \gset
+\if :has_rants
+  \echo 'Rants, old app vs v2 (moved members only):'
+  select 'rants' as what,
+         (select count(*) from migration.old_rants r where r.status = 'active' and r.user_id in (select old_id from moved)) as old_app,
+         (select count(*) from public.community_posts p where p.moved_from_old) as v2
+  union all
+  select 'anonymous rants',
+         (select count(*) from migration.old_rants r where r.status = 'active' and r.is_anonymous and r.user_id in (select old_id from moved)),
+         (select count(*) from public.community_posts p where p.moved_from_old and p.anonymous);
+  \echo 'Rants not moved, by reason:'
+  select kind, count(*) from migration.issues where old_table = 'rants' group by kind order by kind;
+  \echo 'Rant and journal media (copied at the switch only):'
+  select migration.media_plan() as media;
+\endif
+
 -- Pardons and plans (MG-01, D-06): old outcome vs v2, by status; plans still running.
 select to_regclass('migration.old_pardon_requests') is not null as has_grace \gset
 \if :has_grace

@@ -84,3 +84,4 @@
   font-size: var(--fs-meta); line-height: 20px; font-weight: 600; text-decoration: none;
 }
 .familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); }
+.zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-soft); overflow-wrap: anywhere; }
