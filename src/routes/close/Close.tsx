@@ -237,9 +237,6 @@ export function Component() {
             Close my day
           </Button>
         </div>
-        <p className={s.muted} style={{ marginTop: 12 }}>
-          Private by default. Admins never see it.
-        </p>
 
         <PastEntries spaceId={space.id} userId={userId} today={d.day} />
       </div>

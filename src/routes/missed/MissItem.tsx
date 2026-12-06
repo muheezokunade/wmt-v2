@@ -142,7 +142,7 @@ export function Component() {
 
         {it.status === 'submitted' ? (
           <p className={s.sent} role="status">
-            Sent. An admin will confirm it. Until then it stays on your list.
+            Sent. An admin will confirm it.
           </p>
         ) : it.kind === 'donation' ? (
           <section className={s.proof} aria-labelledby="proof-h">
