@@ -45,6 +45,16 @@ const arabicDigits = (n: string) => n.replace(/\d/g, (d) => String.fromCharCode(
 /** The ayah number as printed at its end: ﴿٦﴾. */
 export const ayahMarker = (key: string) => '﴿' + arabicDigits(key.split(':')[1] ?? '') + '﴾';
 
+/** Some Hafs responses already carry their printed ayah number. Leave their text intact. */
+export function arabicWithAyahNumber(arabic: string, key: string): string {
+  const number = key.split(':')[1] ?? '';
+  const ending = arabic.trimEnd().replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, '');
+  const digits = ending.match(/([0-9٠-٩۰-۹]+)\s*[﴾﴿۝]?$/u)?.[1];
+  const normalized = digits?.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) - (digit <= '٩' ? 0x0660 : 0x06f0)));
+  if (normalized === number || ending.endsWith('۝')) return arabic;
+  return `${arabic} ${ayahMarker(key)}`;
+}
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const out: string[] = [];
   let line = '';
@@ -90,7 +100,7 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const bottom = H - 300;
   const room = bottom - top;
   const textWidth = W - 2 * M;
-  const arabic = `${card.arabic} ${ayahMarker(card.key)}`;
+  const arabic = arabicWithAyahNumber(card.arabic, card.key);
   const arabicShare = card.translation ? 0.55 : 1;
   ctx.direction = 'rtl';
   const ar = fit(ctx, arabic, (px) => `${px}px ${ARABIC_FONT}`, [128, 112, 96, 84, 76, 68, 60, 54, 48], textWidth, room * arabicShare, 1.75);  // 48px is the smallest that reads well
