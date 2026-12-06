@@ -6,6 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { memorisePath } from '../../lib/quranMemorise';
 import { myDayKey } from '../../lib/today';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { AyahSheet } from './AyahSheet';
@@ -18,6 +19,7 @@ type ContentLoader = typeof readerContent;
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
+  memoriseTo?: string;
   load?: ContentLoader;
   onSettings: (settings: Preferences) => Promise<unknown>;
   onLink: (action: string | null) => Promise<unknown>;
@@ -31,7 +33,7 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
+  language = 'en', onLanguage, savedAyahs = [], onSaveAyah, memoriseTo }: ReaderProps) {
   const [start] = useState(data.progress);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
@@ -260,6 +262,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
         onClose={() => setOpenAyah(null)} />}
 
+      {memoriseTo && reading.data && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
       <div className={s.footer}>
         {saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
@@ -303,7 +306,7 @@ export function Component() {
       : <p role="status">Loading your reader…</p>}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+  return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo} memoriseTo="/grow/quran/memorise"
     language={language.data ?? 'en'}
     onLanguage={async (value) => {
       await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });

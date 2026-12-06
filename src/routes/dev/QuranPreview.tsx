@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { Memorise } from '../quran/Memorise';
 import { MushafReader } from '../quran/Reader';
+import { readerPage } from '../../lib/quranIndex';
+import { practicePortion } from '../../lib/quranMemorise';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
@@ -14,7 +17,7 @@ const details: CircleDetails = {
     first_name, user_id: String(i), member_status: 'active', member_role: i === 0 ? 'checker' : 'member',
     pages: [14, 22, 30, 6, 0][i]!, goal_done: i < 3,
   })),
-  checks: [{ id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }],
+  checks: [{ id: 'check-2', member_id: '2', checker_id: '0', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null }, { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }],
   meetings: [], notes: [],
 };
 
@@ -44,6 +47,8 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { screen } = useParams();
+  const [search] = useSearchParams();
+  const practice = practicePortion(search.get('portion') ?? '');
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
@@ -59,14 +64,21 @@ export function Component() {
       }));
     }
   };
+  if (screen === 'memorise') {
+    const from = search.get('from');
+    return <Memorise initialPage={practice?.firstPage ?? readerPage(search.get('page')) ?? 1}
+      backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
+      range={practice} load={readerPreview} />;
+  }
   if (screen === 'read') return <MushafReader data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
-    backTo="/dev/quran" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
+    backTo="/dev/quran" memoriseTo="/dev/quran/memorise" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
       <SubHeader title={screen === 'revision' ? 'Revision' : 'Recitation check'} subline={circle.name} backTo="/dev/quran" />
       <div className={s.body}>
-        {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} />
+        {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} memoriseTo="/dev/quran/memorise"
+            savedAyahs={[{ ayah_key: "1:2", page: 1 }]} />
           : <CircleChecks circle={circle} details={details} user="0" save={save} />}
       </div>
       <BottomNav />
@@ -83,7 +95,7 @@ export function Component() {
         <section className={s.block}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}
-            details={details} user="0" checkTo="/dev/quran/check" />
+            details={details} user="2" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>
       </div>}
       <BottomNav />
