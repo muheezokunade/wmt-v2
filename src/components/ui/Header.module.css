@@ -102,8 +102,10 @@
   line-height: 1.25rem;
   font-weight: 600;
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
   cursor: pointer;
 }
 .tabs {

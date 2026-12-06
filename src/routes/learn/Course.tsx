@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, Hero, Row, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, Hero, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { courseDate, courseProgress, courseSchedule, courseWeek, courseWeekdays, learnWrite, readStudyPlan, useLearn, type Course, type Lesson, type StudyDay } from '../../lib/learn';
 import { Field, LearnForm, ScheduleFields, type Save } from './Forms';
 import { scheduleArgs, value } from './formValues';
@@ -165,7 +165,7 @@ export function Component() {
     await Promise.all([client.invalidateQueries({ queryKey: learn.queryKey }), client.invalidateQueries({ queryKey })]);
     return result;
   };
-  if (learn.isPending || (course && plan.isPending)) return <p className={s.body} role="status">Loading your course…</p>;
+  if (learn.isPending || (course && plan.isPending)) return <div className={s.body}><ScreenSkeleton label="Loading your course" hero={false} rows={5} /></div>;
   if (learn.isError || plan.isError) return <p className={s.body} role="alert">Could not load your course.</p>;
   if (!course || !learn.data) return <><SubHeader title="Course unavailable" backTo="/grow/learn" /><p className={s.body}>This course couldn’t be found.</p></>;
   return <CourseView key={course.id} course={course} today={learn.data.today} plan={plan.data ?? []} base="/grow/learn" save={save} />;

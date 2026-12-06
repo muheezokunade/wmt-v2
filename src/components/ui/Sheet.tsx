@@ -1,0 +1,47 @@
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { Button } from './Button';
+import s from './Sheet.module.css';
+
+/**
+ * A bottom sheet (a centred dialog from 768px): a title, its content and one close button.
+ * Escape or a tap outside closes it; focus moves in, stays in, and goes back where it was.
+ */
+export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
+  title: ReactNode;
+  children: ReactNode;
+  onClose: () => void;
+  closeLabel?: string;
+}) {
+  const titleId = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('button')?.focus();
+    return () => before?.focus?.();
+  }, []);
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea') ?? [])];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === items.length - 1 ? 0 : i + 1;
+    e.preventDefault();
+    items[next]?.focus();
+  }
+  return (
+    <div className={s.backdrop} onClick={onClose}>
+      <div ref={ref} className={s.sheet} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <span className={s.handle} aria-hidden="true" />
+        <h2 id={titleId} className={s.title}>{title}</h2>
+        <div className={s.body}>{children}</div>
+        <Button variant="secondary" block onClick={onClose}>{closeLabel}</Button>
+      </div>
+    </div>
+  );
+}

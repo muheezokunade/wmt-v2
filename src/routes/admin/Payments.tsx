@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, Row, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -215,6 +215,6 @@ export function Component() {
           <ReconciliationReport report={reconciliation.data} />
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
         </>
-          : <p className={s.body} role="status">Loading payments…</p>}
+          : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;
 }

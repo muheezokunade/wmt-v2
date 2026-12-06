@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { issuedOn, useMyCertificates, verifyUrl } from '../../lib/certificates';
 import { useProfile } from '../../lib/you';
@@ -24,7 +24,7 @@ export function Component() {
       </div>
       <div className={s.body}>
         {!c ? (
-          <p className={s.muted}>{list.isLoading ? 'Loading…' : 'This certificate isn’t in your list.'}</p>
+          list.isLoading ? <ScreenSkeleton label="Loading the certificate" rows={2} /> : <p className={s.muted}>This certificate isn’t in your list.</p>
         ) : (
           <>
             <article className={s.paper} aria-label={`Certificate: ${c.title}`}>

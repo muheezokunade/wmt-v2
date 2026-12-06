@@ -26,12 +26,14 @@ test('public website pages and season sign-up fit without console errors', async
   await expect(
     page.getByRole('heading', { name: 'Save your place' }),
   ).toBeVisible();
-  const help = page.getByRole('button', { name: "What's this?", exact: true });
+  // UI audit finding 13: each field's help is a 44px info button that opens a sheet.
+  const help = page.getByRole('button', { name: /^About / });
   await expect(help).toHaveCount(3);
   for (const item of await help.all()) await expect(item).toHaveCSS('color', 'rgb(255, 255, 255)');
   await help.first().click();
-  await expect(page.getByText('The name you want us to use.')).toBeVisible();
-  await help.first().click();
+  await expect(page.getByRole('dialog').getByText('The name you want us to use.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByLabel('First name').fill('Aisha');
   await page.getByLabel('WhatsApp number').fill('0801 234 5678');
   await page.getByLabel('Email').fill('aisha@example.test');

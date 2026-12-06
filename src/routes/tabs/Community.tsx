@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ButtonLink, StoryCircle, TabHeader, Tabs } from '../../components/ui';
+import { ButtonLink, ScreenSkeleton, StoryCircle, TabHeader, Tabs } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
@@ -85,7 +85,7 @@ export function Component() {
           />
         ) : (
           <p className={s.body} role={feed.isError ? 'alert' : 'status'}>
-            {feed.isError ? 'Couldn’t load posts.' : 'Loading posts…'}
+            {feed.isError ? 'Couldn’t load posts.' : <ScreenSkeleton label="Loading posts" hero={false} rows={4} />}
           </p>
         )
       ) : (

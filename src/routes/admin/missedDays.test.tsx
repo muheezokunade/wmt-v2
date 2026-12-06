@@ -52,7 +52,7 @@ describe('Admin missed-day queue (A-01)', () => {
   it('plays the note and confirms it, or asks again with a note', async () => {
     const user = userEvent.setup();
     open();
-    expect(await screen.findByLabelText('The voice note')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Play the voice note' })).toBeTruthy();
     const ask = screen.getByRole('button', { name: 'Ask again' }) as HTMLButtonElement;
     expect(ask.disabled).toBe(true);
     await user.type(screen.getByLabelText(/Note to Halimah/), 'We could not hear the second half.');

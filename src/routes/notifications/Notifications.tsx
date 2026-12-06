@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { SubHeader } from '../../components/ui';
+import { SubHeader, TextLink } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
 import { useProfile } from '../../lib/you';
@@ -130,7 +130,7 @@ export function Component() {
         )}
 
         <p className={s.note}>
-          Quiet hours 11:30pm to 5am. <Link to="/you/settings">Change</Link>
+          Quiet hours 11:30pm to 5am. <TextLink to="/you/settings">Change</TextLink>
         </p>
       </div>
     </>

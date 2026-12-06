@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -209,7 +209,7 @@ export function NewPostView({
               {record && (
                 <>
                   <p>People who know you may recognise your voice.</p>
-                  <Suspense fallback={<p role="status">Loading recorder…</p>}>
+                  <Suspense fallback={<Skeleton width="100%" height={56} />}>
                     <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
                       setVoice({ blob, seconds });
                       setRecord(false);
@@ -370,7 +370,7 @@ export function Post() {
       <>
         <SubHeader title="Post" backTo="/community" />
         <p className={s.body}>
-          {query.isError ? 'This post is unavailable.' : 'Loading post…'}
+          {query.isError ? 'This post is unavailable.' : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
         </p>
       </>
     );
@@ -462,7 +462,7 @@ export function Moderation() {
         <p className={s.body}>
           {query.isError
             ? 'This queue is available to moderators.'
-            : 'Loading reports…'}
+            : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
         </p>
       </>
     );

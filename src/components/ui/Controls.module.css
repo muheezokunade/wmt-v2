@@ -69,7 +69,7 @@
 .ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
 
 /* FieldHelp: a label, a "What's this?" on the right, and the explanation under both */
-.help { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
 .help > :first-child { flex: 1; }
 .helpButton {
   position: relative;
@@ -85,3 +85,28 @@
 .helpButton::before { content: ''; position: absolute; inset: -12px -8px; }
 .helpText { flex-basis: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 4px; background: var(--chip); font-size: 0.875rem; line-height: 1.3125rem; color: var(--ink-soft); }
 .helpText[hidden] { display: none; }
+
+/* HelpButton (finding 13): 44px tap area, 18px info icon, no underline. */
+.helpIcon {
+  flex: none; width: var(--tap); height: var(--tap); margin: -10px -12px -10px 0;
+  display: inline-grid; place-items: center; padding: 0; border: none; background: none;
+  color: var(--field-help-ink, var(--ink-muted)); cursor: pointer; border-radius: 999px;
+}
+.helpIcon:hover { color: var(--field-help-ink, var(--ink)); }
+.helpIcon:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+
+/* SegmentedControl (finding 23). */
+.segments {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px;
+  padding: 4px; border-radius: 4px; background: var(--chip);
+}
+.segment {
+  min-height: 36px; padding: 4px 8px; border: none; border-radius: 3px; background: transparent;
+  font: inherit; font-size: var(--fs-meta); line-height: 1.125rem; font-weight: 600; color: var(--ink-muted); cursor: pointer;
+}
+.segment[aria-checked='true'] { background: var(--ink); color: var(--surface); }
+.segment:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* FieldError (finding 12). */
+.fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--danger); }
+.fieldError svg { flex: none; margin-top: 1px; }

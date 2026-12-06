@@ -19,7 +19,7 @@
 .card { margin-top: 12px; padding: 14px 16px; background: var(--chip); border-radius: 4px; }
 .cardText { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; }
 .votes { font-size: 0.8125rem; color: var(--ink-muted); }
-.link { font-size: 0.875rem; font-weight: 600; color: var(--ink); background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; font-family: inherit; }
+.link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.875rem; font-weight: 600; color: var(--ink); background: none; border: none; padding: 0; cursor: pointer; text-decoration: none; font-family: inherit; }
 .notice { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
 .choice { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: none; border-bottom: 1px solid var(--line); background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
