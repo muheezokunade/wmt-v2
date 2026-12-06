@@ -3,6 +3,8 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { ReaderIndex } from '../quran/ReaderIndex';
+import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { MushafReader } from '../quran/Reader';
@@ -55,6 +57,9 @@ export function Component() {
   const bookmark = parameters.get('bookmark');
   const bookmarkPage = bookmark ? place.reader_bookmarks[bookmark] : undefined;
   const tracked = parameters.get('track') === '1';
+  const page = readerPage(parameters.get('page')) ?? undefined;
+  const reference = pageForAyah(parameters.get('ayah') ?? '');
+  const ayah = reference?.page === page ? reference?.ayah : undefined;
   const [showShare, setShowShare] = useState(true);
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
@@ -87,9 +92,10 @@ export function Component() {
         saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
     </>;
   }
-  if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark}
-    resume={{ page: tracked ? undefined : bookmarkPage ?? place.reader_page ?? undefined,
-      ayah: tracked ? undefined : (bookmarkPage && bookmark) || place.reader_ayah || undefined,
+  if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
+  if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
+    resume={{ page: page ?? (tracked ? undefined : bookmarkPage ?? place.reader_page ?? undefined), browse: Boolean(page),
+      ayah: page ? ayah : tracked ? undefined : (bookmarkPage && bookmark) || place.reader_ayah || undefined,
       trackedTo: '/dev/quran/read?track=1' }}
     onPlace={savePlace} bookmarks={place.reader_bookmarks}
     onBookmark={async (ayah, page, saved) => setPlace((previous) => {

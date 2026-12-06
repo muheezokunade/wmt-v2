@@ -117,18 +117,24 @@ const chapters = [
   ["An-Naas", 6230, 6],
 ] as const;
 
-const juzStarts = [
+export const juzStarts = [
   1, 149, 260, 386, 517, 641, 751, 900, 1042, 1201,
   1328, 1479, 1649, 1803, 2030, 2215, 2484, 2674, 2876, 3215,
   3386, 3564, 3733, 4090, 4265, 4511, 4706, 5105, 5242, 5673,
 ] as const;
 
-export function focusAyahDetails(key: string) {
-  const [surah, verse] = key.split(':').map(Number) as [number, number];
+export function mushafAyah(surah: number, verse: number) {
   const chapter = chapters[surah - 1];
   if (!chapter || verse < 1 || verse > chapter[2] || !Number.isInteger(verse)) return null;
   const [name, start, total] = chapter;
-  const ordinal = start + verse;
+  return { name, total, ordinal: start + verse };
+}
+
+export function focusAyahDetails(key: string) {
+  const [surah, verse] = key.split(':').map(Number) as [number, number];
+  const ayah = mushafAyah(surah, verse);
+  if (!ayah) return null;
+  const { name, total, ordinal } = ayah;
   const nextJuz = juzStarts.findIndex((juz) => juz > ordinal);
   return {
     name, verse, total, surahLeft: total - verse,
