@@ -175,6 +175,8 @@ jobs:
     env:
       PREVIEW_URL: ${{ needs.deploy.outputs.url }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      # One staging test member per pull request, so runs of different PRs never race on one member's day.
+      E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -211,7 +213,7 @@ jobs:
       - name: Staging test member
         run: |
           node e2e/setup-member.mjs
-          psql "$DB_URL" -q -f e2e/setup-member.sql
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
       - name: Playwright
         run: npx playwright test
       - name: Screens and report

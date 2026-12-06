@@ -9,7 +9,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
-const EMAIL = 'qa-e2e@example.test';
+// One test member per pull request (E2E_EMAIL, set by deploy.yml), so two PRs' runs on staging
+// never tick the same member's day at once (6 Dec: 'a tick survives a refresh' failed in a race).
+const EMAIL = process.env.E2E_EMAIL || 'qa-e2e@example.test';
+if (!/^qa-e2e(\+pr\d+)?@example\.test$/.test(EMAIL)) throw new Error('E2E_EMAIL must be a qa-e2e test address');
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, SUPABASE_ANON_KEY: anon, PROJECT_REF: ref } = process.env;
 
 if (!url || !service || !anon || !ref) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and PROJECT_REF are needed');
