@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { FieldHelp } from '../../components/ui';
+import { FieldError, FieldHelp } from '../../components/ui';
+
+type FieldProblems = Partial<Record<'name' | 'phone' | 'email', string>>;
 import {
   focusOptions,
   joinGroupLink,
@@ -16,6 +18,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const [details, setDetails] = useState({ name: '', email: '', phone: '' });
   const [focus, setFocus] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldProblems>({});
   const [busy, setBusy] = useState(false);
   const group = joinGroupLink(import.meta.env.VITE_WMT_2027_WHATSAPP_GROUP);
   useEffect(() => {
@@ -25,8 +28,15 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
     event.preventDefault();
     setError('');
     if (step === 1) {
-      if (!details.name.trim() || !normalizeWhatsapp(details.phone)) {
-        setError('Enter your first name and a valid WhatsApp number.');
+      // UI audit finding 12: each field says what's wrong under it, and the first one gets focus.
+      const problems: FieldProblems = {};
+      if (!details.name.trim()) problems.name = 'Add your first name.';
+      if (!normalizeWhatsapp(details.phone)) problems.phone = 'Add a WhatsApp number, like 0810 000 0000.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email.trim())) problems.email = 'Check your email address.';
+      setFieldErrors(problems);
+      const first = (['name', 'phone', 'email'] as const).find((k) => problems[k]);
+      if (first) {
+        document.getElementById('join-' + first)?.focus();
         return;
       }
       setStep(2);
@@ -101,50 +111,33 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             <h1>
               {step === 1 ? 'Save your place' : 'What do you want to work on?'}
             </h1>
-            <form className={s.form} onSubmit={next}>
+            <form className={s.form} onSubmit={next} noValidate>
               {step === 1 ? (
                 <>
                   {(
                     [
-                      [
-                        'name',
-                        'First name',
-                        'The name you want us to use.',
-                        'text',
-                        'given-name',
-                      ],
-                      [
-                        'phone',
-                        'WhatsApp number',
-                        'Use a Nigerian mobile number or include your international code.',
-                        'tel',
-                        'tel',
-                      ],
-                      [
-                        'email',
-                        'Email',
-                        'The email address you want to register with.',
-                        'email',
-                        'email',
-                      ],
+                      ['name', 'First name', null, 'text', 'given-name'],
+                      ['phone', 'WhatsApp number', 'We add you to your family’s WhatsApp group. A Nigerian number, or include your country code.', 'tel', 'tel'],
+                      ['email', 'Email', null, 'email', 'email'],
                     ] as const
-                  ).map(([key, label, help, type, auto]) => (
+                  ).map(([key, label, helper, type, auto]) => (
                     <div className={s.field} key={key}>
-                      <FieldHelp
-                        label={<label htmlFor={'join-' + key}>{label}</label>}
-                        help={help}
-                      />
+                      <label htmlFor={'join-' + key}>{label}</label>
+                      {helper && <p id={'join-' + key + '-help'} className={s.helper}>{helper}</p>}
                       <input
                         id={'join-' + key}
                         type={type}
                         autoComplete={auto}
                         value={details[key]}
-                        required
                         maxLength={key === 'email' ? 254 : 80}
-                        onChange={(event) =>
-                          setDetails({ ...details, [key]: event.target.value })
-                        }
+                        aria-invalid={fieldErrors[key] ? true : undefined}
+                        aria-describedby={[helper ? 'join-' + key + '-help' : '', fieldErrors[key] ? 'join-' + key + '-error' : ''].filter(Boolean).join(' ') || undefined}
+                        onChange={(event) => {
+                          setDetails({ ...details, [key]: event.target.value });
+                          if (fieldErrors[key]) setFieldErrors({ ...fieldErrors, [key]: undefined });
+                        }}
                       />
+                      <FieldError id={'join-' + key + '-error'}>{fieldErrors[key]}</FieldError>
                     </div>
                   ))}
                 </>

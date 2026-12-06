@@ -162,7 +162,6 @@ export function Component() {
             onPaste={onPaste}
           />
         </div>
-        <p className={s.codeTip}>Tip: press and hold the box, then tap Paste.</p>
         {typeof navigator.clipboard?.readText === 'function' && (
           <button type="button" className={s.paste} onClick={() => void pasteCode()} disabled={busy}>
             Paste code
@@ -181,11 +180,16 @@ export function Component() {
             {notice}
           </p>
         )}
-        <div className={s.actions}>
-          <button type="submit" className={s.button} disabled={busy || code.length !== CODE_LENGTH}>
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </div>
+        {/* UI audit finding 41: the code signs in by itself at 6 digits, so the button is there for
+            screen readers and keyboards only; a line says it's working. */}
+        {busy && (
+          <p className={s.lead} role="status">
+            Signing in…
+          </p>
+        )}
+        <button type="submit" className={s.srOnly} disabled={busy || code.length !== CODE_LENGTH}>
+          Sign in
+        </button>
       </form>
     </AuthScreen>
   );
