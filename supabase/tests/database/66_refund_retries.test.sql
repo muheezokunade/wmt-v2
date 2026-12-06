@@ -10,10 +10,11 @@ insert into public.webhook_events (event, event_key, signature_ok, payload, resu
   ('refund.processed', 'refund.processed:r66-3', true, '{}', 'applied', 1, now() - interval '1 minute'),
   ('charge.dispute.create', 'charge.dispute.create:r66-4', true, '{}', 'verify_failed', 1, now() - interval '1 minute');
 
-select results_eq($$ select event_key from public.due_webhook_retries(100) where event_key like '%:r66-%' order by event_key $$,
+create temp table mine as select id, event_key from public.webhook_events where event_key like '%:r66-%';
+select results_eq($$ select m.event_key from public.due_webhook_retries(100) d join mine m using (id) order by 1 $$,
   $$ values ('charge.dispute.resolve:r66-2'::text), ('refund.processed:r66-1'::text) $$,
   'an unfinished refund and a lost dispute are retried; a finished one and other events are not');
-select is((select count(*)::int from public.due_webhook_retries(100) where event_key like '%:r66-%'), 0,
+select is((select count(*)::int from public.due_webhook_retries(100) d join mine m using (id)), 0,
   'and not again until their next retry time');
 
 select * from finish();
