@@ -8,11 +8,11 @@ test('word-by-word opens the grid and cards render at both sizes', async ({ page
     await page.goto('/dev/quran/share?ayah=' + ayah);
     await page.getByRole('tab', { name: 'Word by word' }).click();
     await expect(page.getByText('Preview meaning 1', { exact: true })).toBeVisible();
-    const cardLayout = page.getByLabel('Card layout');
+    const cardLayout = page.getByLabel('Card layout', { exact: true });
     if (ayah === '112:1') await expect(cardLayout).toHaveValue('words');
     else await expect(cardLayout).toHaveCount(0);
     for (const [size, height] of [['feed', 1350], ['story', 1920]] as const) {
-      await page.getByLabel('Card size').selectOption(size);
+      await page.getByLabel('Card size', { exact: true }).selectOption(size);
       const event = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Share card' }).click();
       const download = await event;

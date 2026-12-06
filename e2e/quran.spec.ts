@@ -9,7 +9,7 @@ test('Qur’an preview logs pages and opens the revision bank without sideways s
   await page.goto('/dev/quran');
   await expect(page.getByText('Page 134')).toBeVisible();
   await page.getByRole('button', { name: 'Log today’s pages' }).click();
-  await page.getByLabel('Pages read today').fill('2');
+  await page.getByLabel('Pages read today', { exact: true }).fill('2');
   await page.getByRole('button', { name: 'Save pages' }).click();
   await expect(page.getByText('Page 136')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Qur’an Circle' })).toBeVisible();
@@ -20,7 +20,7 @@ test('Qur’an preview logs pages and opens the revision bank without sideways s
   await page.getByRole('button', { name: 'Back' }).click();
   await page.getByRole('link', { name: 'Recitation checks' }).click();
   await expect(page.getByRole('heading', { name: 'Recitation check' })).toBeVisible();
-  await expect(page.getByLabel('Recitation rating')).toBeVisible();
+  await expect(page.getByLabel('Recitation rating', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
