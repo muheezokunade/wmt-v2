@@ -46,6 +46,9 @@ it('checks member auth before serving the edge cache and reuses the provider tok
   expect(contentCalls[0]?.headers.get('x-auth-token')).toBe('mock-provider-token');
   expect(contentCalls[0]?.headers.get('Authorization')).toBeNull();
   expect(requests.find(({ url }) => url.endsWith('/oauth2/token'))?.body).toContain('grant_type=client_credentials');
+  // Tafsir has its own scope; without it every tafsir call was 403 (staging, 5 Dec).
+  expect(new URLSearchParams(requests.find(({ url }) => url.endsWith('/oauth2/token'))!.body).get('scope')).toContain('content.tafsirs.read');
+  expect(new URL(contentCalls[0]!.url).searchParams.get('translations')).toBe('131,85');
 });
 
 it('serves the app on Pages and on the production domains, and nothing else (#99 follow-up)', () => {
@@ -61,7 +64,11 @@ it('serves one ayah’s translation in the member’s language and its tafsir (G
     urls.push(url);
     if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
     if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
-    if (url.includes('/translations/131/by_ayah/2:255')) return Response.json({ translations: [{ verse_key: '2:255', text: 'Allah! There is no god except Him.' }] });
+    if (url.includes('/verses/by_key/2:255?translations=131,85')) return Response.json({ verse: { verse_key: '2:255', translations: [{ resource_id: 131, text: 'Allah! There is no god except Him.' }] } });
+    // Pre-live carries only Abdel Haleem (85) in English.
+    if (url.includes('/verses/by_key/2:256?translations=131,85')) return Response.json({ verse: { verse_key: '2:256', translations: [{ resource_id: 85, text: 'There is no compulsion in religion.' }] } });
+    if (url.includes('/verses/by_key/2:257?translations=131,85')) return Response.json({ verse: { verse_key: '2:257', translations: [] } });
+    if (url.includes('/resources/tafsirs?language=ar')) return Response.json({ tafsirs: [{ id: 170, name: 'Al-Saddi', author_name: 'Saddi', slug: 'ru-tafseer-al-saddi', language_name: 'russian' }] });
     if (url.includes('quranenc.com/api/v1/translations/list/yo')) return Response.json({ translations: [{ key: 'yoruba_mikail', version: '1.0.2', title: 'Yoruba translation' }] });
     if (url.includes('quranenc.com/api/v1/translation/aya/yoruba_mikail/2/255')) return Response.json({ result: { sura: '2', aya: '255', translation: 'Allahu, kò sí ọlọ́hun kan...', footnotes: '' } });
     if (url.includes('/tafsirs/169/by_ayah/2:255')) return Response.json({ tafsir: { text: '<p>The greatest ayah.</p>', resource_name: 'Ibn Kathir (Abridged)' } });
@@ -74,11 +81,48 @@ it('serves one ayah’s translation in the member’s language and its tafsir (G
     headers: { Origin: 'https://app.wemovetomorrow.com', Authorization: 'Bearer app-token' },
   }), env, { waitUntil: vi.fn() }, cache);
 
-  expect(await (await call('/v1/ayah/2:255/translation/en')).json()).toMatchObject({ text: 'Allah! There is no god except Him.', language: 'en', source: 'Quran Foundation' });
+  expect(await (await call('/v1/ayah/2:255/translation/en')).json()).toMatchObject({ text: 'Allah! There is no god except Him.', name: 'The Clear Quran · Mustafa Khattab', language: 'en', source: 'Quran Foundation' });
+  expect(await (await call('/v1/ayah/2:256/translation/en')).json()).toMatchObject({ name: 'The Qur’an · M.A.S. Abdel Haleem', language: 'en' });
+  const missing = await call('/v1/ayah/2:257/translation/en');
+  expect([missing.status, missing.headers.get('X-Reader-Error')]).toEqual([404, 'not_available:translation']);
+  // as-Sa'di only in Russian (pre-live): not shown, and not a 503.
+  const sadi = await call('/v1/ayah/2:255/tafsir/sadi');
+  expect([sadi.status, sadi.headers.get('X-Reader-Error')]).toEqual([404, 'not_available:tafsir']);
   expect(await (await call('/v1/ayah/2:255/translation/yo')).json()).toMatchObject({ language: 'yo', source: 'QuranEnc.com', version: '1.0.2' });
   expect(await (await call('/v1/ayah/2:255/tafsir/ibn-kathir')).json()).toMatchObject({ text: '<p>The greatest ayah.</p>', language: 'en' });
   expect((await call('/v1/ayah/115:1/translation/en')).status).toBe(404);
   expect((await call('/v1/ayah/2:255/translation/fr')).status).toBe(404);
   expect((await call('/v1/ayah/2:255/tafsir/other')).status).toBe(404);
   expect((await call('/v1/mushaf/1?lang=xx')).status).toBe(400);
+});
+
+it('says which upstream step failed, without a secret, when the reader returns 503', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  let tokenStatus = 401;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) {
+      return tokenStatus === 200 ? Response.json({ access_token: 'mock-provider-token', expires_in: 3600 })
+        : Response.json({ error: 'invalid_client', error_description: 'mock-secret was wrong' }, { status: tokenStatus });
+    }
+    return new Response('{}', { status: 429 });
+  }));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const cache = { match: async () => undefined, put: async () => {} } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = (path: string) => fresh(new Request('https://worker.example.test' + path, {
+    headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer app-token' },
+  }), env, { waitUntil: vi.fn() }, cache);
+
+  const refused = await call('/v1/mushaf/12');
+  expect(refused.status).toBe(503);
+  expect(refused.headers.get('X-Reader-Error')).toBe('oauth:401:invalid_client');
+  expect(refused.headers.get('Access-Control-Expose-Headers')).toBe('X-Reader-Error');
+  tokenStatus = 200;
+  expect((await call('/v1/ayah/2:71/translation/en')).headers.get('X-Reader-Error')).toBe('content:429');
+  const logged = log.mock.calls.map((args) => String(args[0])).join('\n');
+  expect(logged).toContain('"reason":"oauth:401:invalid_client"');
+  expect(logged).not.toMatch(/mock-secret|mock-provider-token|app-token/);
+  log.mockRestore();
 });

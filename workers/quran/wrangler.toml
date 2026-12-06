@@ -4,3 +4,7 @@ compatibility_date = "2026-12-01"
 
 [env.staging]
 name = "wmt-quran-staging"
+
+# Keep the Worker's console.error lines (e.g. reader_upstream_failed) in Workers Logs.
+[observability]
+enabled = true
