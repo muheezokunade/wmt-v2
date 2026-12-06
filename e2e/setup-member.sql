@@ -1,14 +1,22 @@
 -- QA-01: the staging test member's profile, WMT membership and one goal. STAGING ONLY (the
 -- workflow refuses the production project before this runs). Safe to run again.
 \set ON_ERROR_STOP on
+-- One test member per pull request: psql -v email=qa-e2e+pr123@example.test (default qa-e2e@example.test).
+\if :{?email}
+\else
+  \set email 'qa-e2e@example.test'
+\endif
+select set_config('wmt.e2e_email', :'email', false);
 do $$
 declare
-  v_user uuid := (select id from auth.users where email = 'qa-e2e@example.test');
+  v_email text := current_setting('wmt.e2e_email');
+  v_user uuid := (select id from auth.users where email = v_email);
   v_space uuid := (select id from public.spaces where slug = 'wmt');
   v_today date := (now() at time zone 'Africa/Lagos')::date;
   v_month date := date_trunc('month', (now() at time zone 'Africa/Lagos')::date)::date;
   v_goal uuid;
 begin
+  if v_email !~ '^qa-e2e(\+pr\d+)?@example\.test$' then raise exception 'Not a test member address'; end if;
   if v_user is null then raise exception 'The test member has not been created yet (e2e/setup-member.mjs)'; end if;
   if v_space is null then raise exception 'The WMT Space is missing'; end if;
 
