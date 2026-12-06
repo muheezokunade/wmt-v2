@@ -12,10 +12,10 @@ select set_config('wmt.test_now', '2027-03-10 12:00+00', true);
 insert into public.payments (space_id, user_id, reference, amount_kobo, currency, kind, status, created_at)
 select 'f6500000-0000-4000-8000-0000000000a1', 'f6500000-0000-4000-8000-0000000000e1', ref, 500000, 'NGN', 'membership', st::public.payment_status, at::timestamptz
   from (values ('wmt_just_now', 'pending', '2027-03-10 11:59+00'), ('wmt_five_min', 'pending', '2027-03-10 11:55+00'),
-               ('wmt_hour_ago', 'pending', '2027-03-10 11:00+00'), ('wmt_paid', 'success', '2027-03-10 11:55+00')) v(ref, st, at);
+               ('wmt_hour_ago', 'pending', '2027-03-10 11:00+00'), ('wmt_failed', 'failed', '2027-03-10 11:55+00')) v(ref, st, at);
 
 select results_eq($$ select reference from public.pending_payments_to_verify(20) $$, $$ values ('wmt_five_min'::text) $$,
-  'only a pending payment started 2 to 30 minutes ago (not one just started, one an hour old, or a paid one)');
+  'only a pending payment started 2 to 30 minutes ago (not one just started, one an hour old, or a failed one)');
 select ok(not has_function_privilege('authenticated', 'public.pending_payments_to_verify(integer)', 'execute'), 'members can''t call it');
 
 select * from finish();
