@@ -95,3 +95,14 @@ test('reading view: tap to hide the controls, Translation only, and dark', async
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(21, 24, 28)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// G-15c c2: listening for hifz (repeat, range, speed) fits every screen.
+test('listening: repeat an ayah, loop a range, change the speed', async ({ page }) => {
+  await page.goto('/dev/quran/read');
+  await page.getByLabel('Repeat each ayah').selectOption('3');
+  await page.getByLabel('Repeat ayat from').selectOption({ label: '113:1' });
+  await expect(page.getByLabel('Repeat ayat to')).toBeVisible();
+  await page.getByLabel('Repeat ayat to').selectOption({ label: '113:5' });
+  await page.getByLabel('Speed').selectOption('1.25');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

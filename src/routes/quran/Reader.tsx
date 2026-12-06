@@ -101,6 +101,13 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     return () => { delete root.dataset.readerTheme; };
   }, [theme]);
   const toggleControls = () => setImmersive((on) => !on);
+  // G-15c c2: listening for hifz. Each ayah N times, a range on a loop, a speed; pages turn by themselves.
+  const [repeat, setRepeat] = useState(1);
+  const [speed, setSpeed] = useState(1);
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const plays = useRef(0);
+  const playNextPage = useRef(false);
+  useEffect(() => { if (player.current) player.current.playbackRate = speed; }, [speed]);
 
   const page = mushafPageAt(start.page, offset);
   const maxPages = 604 - start.today_pages;
@@ -137,6 +144,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   function turn(direction: number) {
     if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < 0) return;
     stop();
+    setRange(null);
     const next = offset + direction;
     if (next < verseStart) setVerseStart(next);
     setOffset(next);
@@ -176,7 +184,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       if (item) setAudioError(true);
       return;
     }
+    plays.current = 0;
     audio.src = item.audio;
+    audio.playbackRate = speed;
     setActiveAyah(item.key);
     setActiveWord(null);
     void audio.play().catch((error: unknown) => {
@@ -187,6 +197,35 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       }
     });
   }
+
+  /** An ayah finished: again (repeat), back to the range's start, the next ayah, or the next page. */
+  function ended() {
+    const verses = reading.data?.verses ?? [];
+    const index = verses.findIndex((verse) => verse.key === activeAyah);
+    const audio = player.current;
+    plays.current += 1;
+    if (audio && index >= 0 && plays.current < repeat) {
+      audio.currentTime = 0;
+      setActiveWord(null);
+      void audio.play().catch(() => undefined);
+      return;
+    }
+    if (range && index === range.to) return play(range.from);
+    if (index + 1 < verses.length) return play(index + 1);
+    if (!range && reading.data && offset + 1 < maxPages && !locked) {
+      playNextPage.current = true;
+      turn(1);
+      return;
+    }
+    stop();
+  }
+  // After turning by itself, the recitation goes on from the new page's first ayah once it has loaded.
+  useEffect(() => {
+    if (!playNextPage.current || !reading.data || reading.data.page !== page) return;
+    playNextPage.current = false;
+    play(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reading.data, page]);
 
   async function finish() {
     if (!reading.data || locked || offset >= maxPages) return;
@@ -258,9 +297,35 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           </select>}
         </Field>
         <Button variant="secondary" disabled={!reading.data?.verses[0]?.audio} onClick={() => {
-          if (activeAyah) stop();
-          else { setAudioError(false); play(0); }
+          if (activeAyah) { playNextPage.current = false; stop(); }
+          else { setAudioError(false); play(range?.from ?? 0); }
         }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
+        <Field label="Repeat each ayah" help="Hear each ayah this many times before the next one. Useful when memorising.">
+          {(id) => <select id={id} value={repeat} onChange={(event) => setRepeat(Number(event.target.value))}>
+            {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'Once' : n + ' times'}</option>)}
+          </select>}
+        </Field>
+        <Field label="Repeat ayat from" help="Loop a few ayat on this page until you stop. Choose the first here and the last below.">
+          {(id) => <select id={id} value={range?.from ?? ''} disabled={!reading.data}
+            onChange={(event) => {
+              const from = event.target.value === '' ? null : Number(event.target.value);
+              setRange(from === null ? null : { from, to: Math.max(from, range?.to ?? from) });
+            }}>
+            <option value="">No range</option>
+            {reading.data?.verses.map((verse, index) => <option key={verse.key} value={index}>{verse.key}</option>)}
+          </select>}
+        </Field>
+        {range && <Field label="Repeat ayat to" help="The last ayah of the loop.">
+          {(id) => <select id={id} value={range.to} onChange={(event) => setRange({ from: range.from, to: Number(event.target.value) })}>
+            {reading.data?.verses.map((verse, index) => index >= range.from &&
+              <option key={verse.key} value={index}>{verse.key}</option>)}
+          </select>}
+        </Field>}
+        <Field label="Speed" help="Slower helps you follow each word; faster helps revision.">
+          {(id) => <select id={id} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+            {[0.75, 1, 1.25, 1.5].map((n) => <option key={n} value={n}>{n === 1 ? 'Normal' : n + '×'}</option>)}
+          </select>}
+        </Field>
         <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setActiveWord(null); setAudioError(true); }}
           onTimeUpdate={(event) => {
             // #99 follow-up 2: the word being recited, from the verse's segment timings.
@@ -268,7 +333,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             const word = wordAt(verse?.segments, event.currentTarget.currentTime * 1000);
             if (word !== activeWord) setActiveWord(word);
           }}
-          onEnded={() => play((reading.data?.verses.findIndex((verse) => verse.key === activeAyah) ?? -1) + 1)} />
+          onEnded={ended} />
       </section>
       {audioError && <p role="status">This recitation couldn’t play. Try again or choose another reciter.</p>}
       {reciters.isError && <p role="status">Recitation is unavailable right now.</p>}
