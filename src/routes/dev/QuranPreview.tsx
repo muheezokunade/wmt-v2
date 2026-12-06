@@ -87,7 +87,7 @@ export function Component() {
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(page) + ':' + ayah}
     navigation={{ indexTo: '/dev/quran/index', resumeTo: '/dev/quran/read', page, ayah }} data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
-    backTo="/dev/quran" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
+    backTo="/dev/quran" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>

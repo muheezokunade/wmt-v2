@@ -1,18 +1,8 @@
+import { juzStarts, mushafAyah } from './quranFocusMetadata';
 import { SURAH_NAMES } from './surahNames';
 
 // Structural Medina Mushaf metadata © 2008–2009 Tanzil Project (CC BY).
 // https://tanzil.net/docs/quran_metadata
-const chapterStarts = [
-  0, 7, 293, 493, 669, 789, 954, 1160, 1235, 1364, 1473, 1596, 1707, 1750,
-  1802, 1901, 2029, 2140, 2250, 2348, 2483, 2595, 2673, 2791, 2855, 2932, 3159, 3252,
-  3340, 3409, 3469, 3503, 3533, 3606, 3660, 3705, 3788, 3970, 4058, 4133, 4218, 4272,
-  4325, 4414, 4473, 4510, 4545, 4583, 4612, 4630, 4675, 4735, 4784, 4846, 4901, 4979,
-  5075, 5104, 5126, 5150, 5163, 5177, 5188, 5199, 5217, 5229, 5241, 5271, 5323, 5375,
-  5419, 5447, 5475, 5495, 5551, 5591, 5622, 5672, 5712, 5758, 5800, 5829, 5848, 5884,
-  5909, 5931, 5948, 5967, 5993, 6023, 6043, 6058, 6079, 6090, 6098, 6106, 6125, 6130,
-  6138, 6146, 6157, 6168, 6176, 6179, 6188, 6193, 6197, 6204, 6207, 6213, 6216, 6221,
-  6225, 6230, 6236,
-] as const;
 const pageFirstAyat = [
   1, 8, 13, 24, 32, 37, 45, 56, 65, 69, 77, 84, 91, 96,
   101, 109, 113, 120, 127, 134, 142, 149, 153, 161, 171, 177, 184, 189,
@@ -59,21 +49,8 @@ const pageFirstAyat = [
   5883, 5910, 5932, 5964, 5994, 6017, 6044, 6073, 6099, 6126, 6138, 6156, 6177, 6194,
   6208, 6222,
 ] as const;
-export const juzPages = [
-  1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262,
-  282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542,
-  562, 582,
-] as const;
 
-export function pageForAyah(input: string): { page: number; ayah: string } | null {
-  const match = /^([1-9]\d{0,2}):([1-9]\d{0,2})$/.exec(input.trim());
-  if (!match) return null;
-  const surah = Number(match[1]);
-  const verse = Number(match[2]);
-  const start = chapterStarts[surah - 1];
-  const end = chapterStarts[surah];
-  if (start === undefined || end === undefined || verse > end - start) return null;
-  const ordinal = start + verse;
+function pageForOrdinal(ordinal: number) {
   let low = 0;
   let high: number = pageFirstAyat.length;
   while (low < high) {
@@ -81,7 +58,16 @@ export function pageForAyah(input: string): { page: number; ayah: string } | nul
     if (pageFirstAyat[middle]! <= ordinal) low = middle + 1;
     else high = middle;
   }
-  return { page: low, ayah: surah + ':' + verse };
+  return low;
+}
+
+export const juzPages = juzStarts.map(pageForOrdinal);
+
+export function pageForAyah(input: string): { page: number; ayah: string } | null {
+  const match = /^([1-9]\d{0,2}):([1-9]\d{0,2})$/.exec(input.trim());
+  if (!match) return null;
+  const ayah = mushafAyah(Number(match[1]), Number(match[2]));
+  return ayah ? { page: pageForOrdinal(ayah.ordinal), ayah: match[0] } : null;
 }
 
 export function readerPage(input: string | null) {
