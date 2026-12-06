@@ -80,7 +80,9 @@ const README = `Your WMT data
 =============
 
 data.json holds everything WMT keeps about you, table by table: your profile, your Spaces,
-goals and daily actions, Buddy Family, voice notes and proofs (as file details), and billing.
+goals and daily actions with every tick, each day's result, coins, XP, belts and certificates,
+leave, pauses and pardons, Buddy Family and Community posts, journal, learning, Qur'an, money,
+voice notes and proofs (as file details), and billing.
 The files folder holds your voice notes and donation proofs themselves.
 
 Saved card authorization codes are never included. Questions: wemovetomorrow.com/contact
