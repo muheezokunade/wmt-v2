@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminPaymentsCsv } from '../../lib/adminPayments';
 import { samplePayments } from '../dev/paymentsFixture';
 import { PaymentsScreen } from './Payments';
@@ -28,4 +28,19 @@ it('escapes CSV cells including spreadsheet formulas and preserves numeric minor
   expect(csv).toContain("Membership\",\"'=Name,\"\"Q\"\"\"");
   expect(csv).toContain(',500000,"NGN",');
   expect(csv).toContain('"Early-exit fee"');
+});
+
+describe('PAY-05: the nightly check with Paystack on Admin Payments (audit, 6 Dec)', () => {
+  it('says when everything matches, and lists a payment Paystack has that WMT lacks', async () => {
+    const { ReconciliationReport } = await import('./Payments');
+    const base = { id: 'r1', run_at: '2027-03-10T00:30:00Z', paystack_count: 12, wmt_count: 12, missing_in_paystack: [], amount_mismatch: [] };
+    const { rerender } = render(<ReconciliationReport report={{ ...base, ok: true, missing_in_wmt: [] }} />);
+    expect(screen.getByText(/Everything matches: 12 on Paystack, 12 in WMT\./)).toBeTruthy();
+    rerender(<ReconciliationReport report={{ ...base, ok: false, wmt_count: 11, missing_in_wmt: [{ reference: 'wmt_abc123', amount_kobo: 500000, paid_at: '2027-03-09T18:00:00Z' }] }} />);
+    expect(screen.getByText('1 to look at.', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Paid on Paystack, missing in WMT (1)' })).toBeTruthy();
+    expect(screen.getByText('wmt_abc123')).toBeTruthy();
+    rerender(<ReconciliationReport report={null} />);
+    expect(screen.getByText(/No check has run yet/)).toBeTruthy();
+  });
 });
