@@ -210,8 +210,8 @@ function FamilyCard({
             ))}
         </select>
         <select aria-label="Kind of pair" className={s.select} value={kind} onChange={(e) => setKind(e.target.value as 'buddy' | 'support')}>
-          <option value="buddy">Buddies (same gender; each has one)</option>
-          <option value="support">Support link (never owes a voice note)</option>
+          <option value="buddy">Buddies</option>
+          <option value="support">Support link</option>
         </select>
         <Button
           variant="secondary"

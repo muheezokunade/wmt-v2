@@ -55,10 +55,6 @@ export function Component() {
     <>
       <SubHeader title="Free days" subline="Days that don't count for anyone" backTo="/you" />
       <div className={s.body}>
-        <p className={s.summary}>
-          On a free day nobody's actions count and every streak is safe, as on a leave day. Add Eid, national holidays and similar
-          days ahead of time.
-        </p>
 
         <label className={s.label} htmlFor="free-day">
           Day

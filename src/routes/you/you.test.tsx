@@ -107,7 +107,7 @@ describe('Settings (G-10)', () => {
     expect(await screen.findByText('Saved.')).toBeTruthy();
 
     expect(screen.getByText('Sister')).toBeTruthy();
-    expect(screen.getByText('Set when you joined. Ask an admin to change it.')).toBeTruthy();
+    expect(screen.getByText('Ask an admin to change it.')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Brother' })).toBeNull();
   });
 

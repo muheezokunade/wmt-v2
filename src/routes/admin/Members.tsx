@@ -335,7 +335,7 @@ function MemberDetail({
           <div style={{ marginTop: 12 }}>
             <Toggle
               title="On the pardon panel"
-              subline="Votes on pardon requests (DEC-18)."
+              subline="Votes on pardon requests"
               checked={m.pardon_reviewer}
               disabled={busy}
               onChange={(on) =>
@@ -452,9 +452,6 @@ function MemberDetail({
           {notice}
         </p>
       )}
-      <p className={s.muted} style={{ marginTop: 16 }}>
-        Moves, buddy changes and the pardon panel each go to the audit log.
-      </p>
     </section>
   );
 }

@@ -107,7 +107,6 @@ export function CircleWorkspace({ circle, details, user, save, checkTo }: {
       </details>}
       {save && circle.role !== 'facilitator' && <details className={s.details}>
         <summary>Leave this circle</summary>
-        <p>Your private reading and memorisation logs stay with you.</p>
         <QuranForm button="Leave circle" save={() => send('request_quran_circle', { p_join: false })} />
       </details>}
     </section>
@@ -157,7 +156,6 @@ export function CircleChecks({ circle, details, user, save }: {
   const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
   return <>
     <h2>{waiting.length} {waiting.length === 1 ? 'recitation' : 'recitations'} waiting for you</h2>
-    <p className={s.muted}>Strong passes the check. Manageable and Poor bring the portion back for revision tomorrow.</p>
     {details.checks.filter((check) => check.checker_id === user).map((check) => <div key={check.id} className={s.block}>
       <Row title={check.portion} subline={'Reciting · ' + name(check.member_id)} value={recitationRating[check.rating ?? 0]} />
       {check.feedback && <p>{check.feedback}</p>}

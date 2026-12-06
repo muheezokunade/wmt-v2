@@ -87,7 +87,7 @@ describe('the missed-day item screen (D-05)', () => {
 
   it('once sent, it waits for an admin', async () => {
     open(item({ status: 'submitted', submitted_at: '2027-03-11T06:30:00Z' }));
-    expect(await screen.findByText('Sent. An admin will confirm it. Until then it stays on your list.')).toBeTruthy();
+    expect(await screen.findByText('Sent. An admin will confirm it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Bail out/ })).toBeNull();
   });
 });
