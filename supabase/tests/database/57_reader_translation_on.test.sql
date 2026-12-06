@@ -5,6 +5,8 @@ set local search_path = extensions, public;
 select plan(2);
 
 insert into auth.users (id, email) values ('a5700000-0000-4000-8000-0000000000a1', 'reader-new@example.test');
+insert into public.memberships (space_id, user_id)
+  select id, 'a5700000-0000-4000-8000-0000000000a1' from public.spaces where slug = 'wmt';
 insert into public.quran_profiles (space_id, user_id)
   select id, 'a5700000-0000-4000-8000-0000000000a1' from public.spaces where slug = 'wmt';
 select is((select (reader_preferences ->> 'show_translation')::boolean from public.quran_profiles
