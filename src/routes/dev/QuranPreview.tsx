@@ -5,6 +5,8 @@ import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
 import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
+import { AyahSheet } from '../quran/AyahSheet';
+import { sharePreviewAyat } from './quranSharePreviewText';
 import { MushafReader } from '../quran/Reader';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -50,6 +52,7 @@ export function Component() {
   const page = readerPage(parameters.get('page')) ?? undefined;
   const reference = pageForAyah(parameters.get('ayah') ?? '');
   const ayah = reference?.page === page ? reference?.ayah : undefined;
+  const [showShare, setShowShare] = useState(true);
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
@@ -65,6 +68,22 @@ export function Component() {
       }));
     }
   };
+  if (screen === 'share') {
+    const ayah = parameters.get('ayah') ?? '112:1';
+    const arabic = sharePreviewAyat[ayah] ?? PREVIEW_PAGES[604]![0]!.text;
+    const loadShare: typeof readerContent = async <T,>(path: string) => {
+      if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
+        position: index + 1, arabic: word, meaning: 'Preview meaning ' + (index + 1), audio: null,
+      })) } as T;
+      return { text: 'Preview translation for the card layout.', language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
+    };
+    return <>
+      <SubHeader title="Share card preview" backTo="/dev/quran" />
+      <p>Arabic for the long-ayah samples is from <a href="https://tanzil.net/">Tanzil</a>. Translations are sample labels.</p>
+      {showShare && <AyahSheet ayah={ayah} arabic={arabic} language="en" load={loadShare}
+        saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
+    </>;
+  }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(page) + ':' + ayah}
     navigation={{ indexTo: '/dev/quran/index', resumeTo: '/dev/quran/read', page, ayah }} data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
