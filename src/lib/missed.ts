@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { formatTimeIn } from './time';
 
 /** Missed-day items (D-05, 07 C5): what a missed day asks of the member and of their buddy. */
 export type MissKind = 'reflection_note' | 'buddy_note' | 'donation';
@@ -97,13 +98,10 @@ export function missMessage(error: unknown): string {
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
 
-/** "9am", "11pm Sat 13 Mar": the deadline on the member's own clock. */
+/** "9:00am", "11:00pm Sat 13 Mar": the deadline on the member's own clock. */
 export function dueText(dueAt: string, timeZone: string, now = Date.now()): string {
   const at = new Date(dueAt);
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
-  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
-  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
-  const clock = `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  const clock = formatTimeIn(at, timeZone);
   if (at.getTime() - now < 20 * 60 * 60 * 1000) return clock;
   const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
   return `${clock} ${day}`;

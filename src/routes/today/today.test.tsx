@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ticks from '../../lib/ticks';
@@ -63,11 +63,11 @@ describe('Today helpers', () => {
   });
 
   it('tells the time in the member’s own zone', () => {
-    expect(clockIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'))).toBe('11pm');
+    expect(clockIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'))).toBe('11:00pm');
     expect(clockIn('UTC', new Date('2027-03-11T00:00:00Z'))).toBe('midnight');
     expect(hoursIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'), '2027-03-10')).toBe(23);
     expect(hoursIn('UTC', new Date('2027-03-11T00:30:00Z'), '2027-03-10')).toBe(24.5);
-    expect(taskWhen({ anchor: 'at_time', at_time: '05:20' })).toBe('5:20');
+    expect(taskWhen({ anchor: 'at_time', at_time: '05:20' })).toBe('5:20am');
     expect(taskWhen({ anchor: 'after_fajr', at_time: null })).toBe('Fajr');
   });
 });
@@ -80,16 +80,17 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
     expect(screen.getByText('Yellow')).toBeTruthy();
-    expect(screen.getByText(/1 of 3 done · locks 11pm/)).toBeTruthy();
+    expect(screen.getByText(/1 of 3 done · locks 11:00pm/)).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
+    // UI audit finding 21: grouped under headers, no time column.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['EVENING']));
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
     expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah/ }).getAttribute('href'))
       .toBe('/community/family');
     const quick = screen.getByRole('navigation', { name: 'Quick actions' });
     expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-      ['Voice note', '/today/close'],
       ['Muhasabah', '/today/close'],
       ['Family', '/community/family'],
       ["Qur'an", '/grow/quran/read?from=today'],
@@ -125,7 +126,7 @@ describe('Today (D-02)', () => {
     open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
     expect(await screen.findByText('The day counted. +10 XP · +1 coin')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
-    expect(screen.getByText(/locked at 11pm/)).toBeTruthy();
+    expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
   });
 
   it('asks for a plan in the month-end window, and a first goal when there is none', async () => {
@@ -163,10 +164,10 @@ describe('Today (D-02)', () => {
     view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', '2027-03-10'], {
       day: '2027-03-10', fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: false,
     });
-    expect(await screen.findByText('05:31')).toBeTruthy(); // Fajr
+    expect(await screen.findByText('5:31am')).toBeTruthy(); // Fajr
     expect(screen.getByText('Maghrib')).toBeTruthy();
     expect(screen.getByText('Isha')).toBeTruthy();
-    expect(screen.getByText('19:51')).toBeTruthy();
+    expect(screen.getByText('7:51pm')).toBeTruthy();
   });
 
   it('puts a London city\'s prayers on a Lagos member\'s clock, and says the zones differ (audit, 6 Dec)', async () => {
@@ -178,7 +179,7 @@ describe('Today (D-02)', () => {
     view.queryClient.setQueryData(['prayer-times', 'london|uk|3', '2027-03-10'], {
       day: '2027-03-10', fajr: '05:03', dhuhr: '12:12', asr: '15:10', maghrib: '17:58', isha: '19:31', stale: false, tz: 'Europe/London',
     });
-    expect(await screen.findByText('06:03')).toBeTruthy(); // Fajr, on Lagos time
+    expect(await screen.findByText('6:03am')).toBeTruthy(); // Fajr, on Lagos time
     expect(screen.getByRole('note').textContent).toMatch(/prayer city is on Europe\/London time; your day runs on Africa\/Lagos/);
   });
 
@@ -227,7 +228,7 @@ describe('Built-in salah (D-14, Dec-38)', () => {
   it('puts each prayer at its own time, just before what comes after it', () => {
     expect(taskHour({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe(16.4);
     expect(taskHour({ anchor: 'after_asr', at_time: null }, prayers)).toBeCloseTo(16.65);
-    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe('4:24');
+    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe('4:24pm');
     expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' })).toBe('Salah');
   });
 
@@ -286,7 +287,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByText("Tomorrow's plan")).toBeTruthy();
     const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
     expect([...rows].map((r) => r.textContent)).toEqual([
-      'SalahFajr', '6:30Walk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
+      'SalahFajr', '6:30amWalk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
     ]);
     expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
     expect(screen.queryByText('0%')).toBeNull();
@@ -443,8 +444,9 @@ describe('A missed renewal (PAY-04)', () => {
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
     // UI audit finding 5: one line above the list says why, with the way back.
-    expect(screen.getByText('Paused until your membership is renewed.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Renew membership' }).getAttribute('href')).toBe('/you/membership');
+    // UI audit findings 1 and 5: the way back is one alert right above the list, the only ink button.
+    const alert = screen.getByRole('region', { name: 'Ticking is paused' });
+    expect(within(alert).getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
   });
 });
 

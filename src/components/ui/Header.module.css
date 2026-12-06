@@ -13,17 +13,21 @@
   text-decoration: none;
 }
 .count {
+  /* UI audit finding 27: 16px min, 11px / 700, off the bell glyph's top-right corner
+     (top -4px, right -6px from the 22px glyph centred in 44px), with a 2px white ring. */
   position: absolute;
-  top: 8px;
-  right: 7px;
+  top: 7px;
+  right: 5px;
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
   border-radius: var(--radius-pill);
   background: var(--danger);
+  box-shadow: 0 0 0 2px var(--surface);
   color: #ffffff;
-  font-size: 0.625rem;
-  line-height: 1rem;
+  /* Inside a fixed 16px pill: grows a little with text size, never past 12px. */
+  font-size: min(0.6875rem, 12px);
+  line-height: 16px;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: lining-nums tabular-nums;
@@ -37,7 +41,7 @@
   place-items: center;
   background: var(--ink);
   color: var(--surface);
-  font-size: 0.75rem;
+  font-size: min(0.75rem, 14px);
   font-weight: 700;
   text-decoration: none;
 }
@@ -132,4 +136,19 @@
   font-weight: 700;
   color: var(--ink);
   border-bottom-color: var(--ink);
+}
+
+/* Fixed header slots (finding 27): an empty slot holds its 44px so the bell stays put. */
+.slot {
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+}
+.avatarSlot {
+  width: var(--tap);
+  height: var(--tap);
+  flex: none;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
 }

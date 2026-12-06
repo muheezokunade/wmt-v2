@@ -59,7 +59,7 @@ describe('Close your day (D-04)', () => {
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 4, offline: false, refused: 0 });
     const view = open();
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
-    expect(await screen.findByText('1 of 2 done · locks at 11pm')).toBeTruthy();
+    expect(await screen.findByText('1 of 2 done · locks at 11:00pm')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'Good' }));
     await user.type(screen.getByLabelText('One thing you are grateful for'), 'Praying Fajr with my father');
     await user.type(screen.getByLabelText('Your reflection'), 'A steady day.');

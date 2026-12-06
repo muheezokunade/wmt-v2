@@ -18,6 +18,7 @@ import {
 } from '../../lib/goals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
+import { useMyInitials } from '../../lib/you';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -28,6 +29,7 @@ const VIEWS = [
 /** Goals tab (07 Part B; canvas Goals): This month, Year, Archive. */
 export function Component() {
   const unread = useUnreadCount();
+  const myInitials = useMyInitials();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const view = VIEWS.some((v) => v.id === pathname) ? pathname : '/goals';
@@ -45,6 +47,7 @@ export function Component() {
         title="Goals"
         subline={count === 1 ? '1 goal this month' : `${count} goals this month`}
         unread={unread}
+        initials={myInitials}
         add={{ label: 'Add a goal', onClick: () => navigate('/goals/new') }}
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />

@@ -15,7 +15,7 @@ type TabHeaderProps = {
   settingsTo?: string;
 };
 
-/** Header of each of the five tabs (07 A3): title, one subline, +, bell, avatar or gear. */
+/** Header of each of the five tabs (07 A3): title, one subline, then + or gear, bell, avatar. */
 export function TabHeader({ title, subline, unread, add, initials, settingsTo }: TabHeaderProps) {
   return (
     <header className={s.tabHeader}>
@@ -23,23 +23,27 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo }:
         <h1 className={s.title}>{title}</h1>
         {subline && <p className={s.sub}>{subline}</p>}
       </div>
+      {/* UI audit finding 27: the same three 44px slots on every tab, so the bell never moves:
+          [contextual action][bell][avatar]. An empty slot keeps its place. */}
       <div className={s.actions}>
-        {add && (
+        {add ? (
           <button type="button" className={s.iconBtn} aria-label={add.label} onClick={add.onClick}>
             <PlusIcon />
           </button>
-        )}
-        <Bell unread={unread} />
-        {settingsTo ? (
+        ) : settingsTo ? (
           <Link to={settingsTo} className={s.iconBtn} aria-label="Settings">
             <GearIcon />
           </Link>
         ) : (
-          initials && (
-            <Link to="/you" className={s.avatar} aria-label={initials + ' · Your profile'}>
-              {initials}
-            </Link>
-          )
+          <span className={s.slot} aria-hidden="true" />
+        )}
+        <Bell unread={unread} />
+        {initials ? (
+          <Link to="/you" className={s.avatarSlot} aria-label={initials + ' · Your profile'}>
+            <span className={s.avatar}>{initials}</span>
+          </Link>
+        ) : (
+          <span className={s.slot} aria-hidden="true" />
         )}
       </div>
     </header>

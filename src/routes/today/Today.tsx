@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, TabHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, ScreenSkeleton, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -16,7 +16,8 @@ import { useOnboarding } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type MyDay, type PrayerHours } from '../../lib/today';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
+import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
@@ -211,11 +212,15 @@ export function Component() {
   if (!data) {
     return (
       <>
-        <TabHeader title="Today" unread={unread} />
+        <TabHeader title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
         <div className={s.body}>
-          <p className={s.empty} role={query.isError ? 'alert' : undefined}>
-            {query.isError ? "We couldn't load your day. Check your connection and pull to refresh." : 'Loading your day…'}
-          </p>
+          {query.isError ? (
+            <p className={s.empty} role="alert">
+              We couldn&apos;t load your day. Check your connection and pull to refresh.
+            </p>
+          ) : (
+            <ScreenSkeleton label="Loading your day" />
+          )}
         </div>
       </>
     );
@@ -281,10 +286,6 @@ export function Component() {
   // with D-13 and D-11.
   const cards: Card[] = [];
   const miss = missCard(missItems.data ?? [], data.time_zone, now);
-  const nextVoice = (missItems.data ?? [])
-    .filter((i) => i.status === 'open' && i.kind !== 'donation')
-    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
-  const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership.data?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -392,6 +393,8 @@ export function Component() {
   // A blocked card can't be put off: it's the way back to ticking.
   // A blocked card can't be put off: it's the way back to ticking (an overdue item, or the fee).
   const card = cards.find((c) => (blocked && (c.id.startsWith('miss:') || c.id === 'fee')) || !hidden.includes(c.id));
+  // The way back to ticking (an overdue item or the fee past its grace) can't be put off.
+  const urgent = Boolean(card && blocked && (card.id.startsWith('miss:') || card.id === 'fee'));
 
   const status = locked
     ? 'Locked'
@@ -495,71 +498,15 @@ export function Component() {
           </p>
         )}
 
-        {card && (
-          <section className={s.card} aria-label="Next step">
-            <p className={s.cardText}>{card.text}</p>
-            <div className={s.cardActions}>
-              {card.action.to ? (
-                <ButtonLink to={card.action.to}>{card.action.label}</ButtonLink>
-              ) : (
-                <Button onClick={card.action.onClick}>{card.action.label}</Button>
-              )}
-              {!(blocked && (card.id.startsWith('miss:') || card.id === 'fee')) && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    hideForToday(data.day, card.id);
-                    setHidden((h) => [...h, card.id]);
-                  }}
-                >
-                  Later
-                </Button>
-              )}
-            </div>
+        {/* UI audit finding 1: the list comes straight after the hero. The only ink button on the
+            screen is the way back to ticking, as one slim alert right above the list. */}
+        {card && urgent && (
+          <section className={s.alert} aria-label="Ticking is paused">
+            <p className={s.alertText}>{card.text}</p>
+            <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>
           </section>
         )}
 
-        {/* 07 C1: voice note, muhasabah, family, Qur'an. Voice note opens the next open item, or the recorder. */}
-        {week.data && (
-          <section className={s.card} aria-label="Your week">
-            <p className={s.cardText}>Your week is ready.{week.data.average === null ? '' : ` ${week.data.average}% average.`}</p>
-            <ButtonLink to="/today/week">See my week</ButtonLink>
-          </section>
-        )}
-        <nav className={s.quick} aria-label="Quick actions">
-          <Link to={voiceTo} className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
-            </span>
-            Voice note
-          </Link>
-          <Link to="/today/close" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
-              </svg>
-            </span>
-            Muhasabah
-          </Link>
-          <Link to="/community/family" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4" />
-              </svg>
-            </span>
-            Family
-          </Link>
-          <Link to="/grow/quran/read?from=today" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
-              </svg>
-            </span>
-            Qur&apos;an
-          </Link>
-        </nav>
 
         <div className={s.list} ref={listRef}>
           {preview && tmr ? (
@@ -612,53 +559,49 @@ export function Component() {
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
-          {open && blocked && !locked && total > 0 && (
-            <p className={s.pausedLine} role="status">
-              <span>
-                {miss?.blocked
-                  ? miss.label === 'Upload proof'
-                    ? 'Ticking is paused until your donation proof is in.'
-                    : 'Ticking is paused until your voice note is in.'
-                  : 'Paused until your membership is renewed.'}
-              </span>
-              <Link className={s.pausedAction} to={miss?.blocked ? miss.to : '/you/membership'}>
-                {miss?.blocked ? (miss.label === 'Upload proof' ? 'Upload' : 'Record') : 'Renew membership'}
-              </Link>
-            </p>
-          )}
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
                 {data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
               </p>
             ) : (
-              tasks.map((t) => (
+              groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] }).map((g) => (
+                <section key={g.key} aria-label={g.label}>
+                  <h3 className={s.groupHead}>{g.label}</h3>
+                  {g.tasks.map((t) => (
+                    <TaskRow
+                      key={t.id}
+                      title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                      when={taskWhen(t, prayers)}
+                      time={t.anchor === 'at_time' && !t.builtin ? taskWhen(t, prayers) : undefined}
+                      done={t.done}
+                      tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['FOCUS'] : [])]}
+                      paused={blocked && !locked}
+                      locked={locked}
+                      onTick={() => setConfirm({ id: t.id, done: t.done })}
+                    />
+                  ))}
+                </section>
+              ))
+            ))}
+          {open && bonus.length > 0 && (
+            <section aria-label="Night">
+              <h3 className={s.groupHead}>NIGHT · RAMADAN BONUS</h3>
+              {bonus.map((t) => (
                 <TaskRow
                   key={t.id}
-                  title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  title={sister && excused ? `Remember Allah · ${t.title} time` : t.title}
                   when={taskWhen(t, prayers)}
                   done={t.done}
-                  tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['FOCUS'] : [])]}
+                  tags={['BONUS']}
+                  describedBy="bonus-note"
                   paused={blocked && !locked}
                   locked={locked}
                   onTick={() => setConfirm({ id: t.id, done: t.done })}
                 />
-              ))
-            ))}
-          {open &&
-            bonus.map((t) => (
-              <TaskRow
-                key={t.id}
-                title={sister && excused ? `Remember Allah · ${t.title} time` : t.title}
-                when={taskWhen(t, prayers)}
-                done={t.done}
-                tags={['BONUS']}
-                describedBy="bonus-note"
-                paused={blocked && !locked}
-                locked={locked}
-                onTick={() => setConfirm({ id: t.id, done: t.done })}
-              />
-            ))}
+              ))}
+            </section>
+          )}
           {open && bonus.length > 0 && (
             <p id="bonus-note" className={s.bonusNote}>
               Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.
@@ -735,6 +678,69 @@ export function Component() {
           )}
         </div>
 
+        {/* Everything else waits under the list: the next step (no ink button), the week, quick actions. */}
+        {card && !urgent && (
+          <section className={s.card} aria-label="Next step">
+            <p className={s.cardText}>{card.text}</p>
+            <div className={s.cardActions}>
+              {card.action.to ? (
+                <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+              ) : (
+                <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+              )}
+              <Button
+                variant="soft"
+                onClick={() => {
+                  hideForToday(data.day, card.id);
+                  setHidden((h) => [...h, card.id]);
+                }}
+              >
+                Later
+              </Button>
+            </div>
+          </section>
+        )}
+
+        {week.data && (
+          <Link to="/today/week" className={s.weekRow}>
+            <span>
+              <span className={s.weekTitle}>Your week is ready</span>
+              {week.data.average !== null && <span className={s.weekSub}>{week.data.average}% average</span>}
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </Link>
+        )}
+
+        {/* 07 C1 quick actions, now under the list; the voice note lives in the alert when it's due. */}
+        <nav className={s.quick} aria-label="Quick actions">
+          <Link to="/today/close" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
+              </svg>
+            </span>
+            Muhasabah
+          </Link>
+          <Link to="/community/family" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4" />
+              </svg>
+            </span>
+            Family
+          </Link>
+          <Link to="/grow/quran/read?from=today" className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
+              </svg>
+            </span>
+            Qur&apos;an
+          </Link>
+        </nav>
+
         <InstallCard />
 
         {confirm &&
@@ -774,9 +780,11 @@ export function Component() {
 
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, when, done, tags, describedBy, paused, locked, onTick }: {
+function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, onTick }: {
   title: string;
   when: string;
+  /** An action set for a clock time shows it under its title (the group header gives the rest). */
+  time?: string;
   done: boolean;
   tags: string[];
   describedBy?: string;
@@ -797,10 +805,10 @@ function TaskRow({ title, when, done, tags, describedBy, paused, locked, onTick 
       className={`${s.task} ${paused ? s.taskPaused : ''}`}
       onClick={() => { if (!inactive) onTick(); }}
     >
-      <span className={s.taskWhen} aria-hidden="true">{when}</span>
       <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
         {title}
         {tags.map((tag) => <span key={tag} className={s.must}>{tag}</span>)}
+        {time && <span className={s.taskTime}>{time}</span>}
       </span>
       <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">
         {done ? (
@@ -816,4 +824,42 @@ function TaskRow({ title, when, done, tags, describedBy, paused, locked, onTick 
       </span>
     </button>
   );
+}
+
+type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
+
+/**
+ * UI audit finding 21: the list grouped under small headers ("FAJR · 5:30AM", "DURING THE DAY",
+ * "EVENING") instead of a left column that changes meaning every row. An action goes under the
+ * prayer it follows (by its time on the day); comeback mode's focus actions come first.
+ */
+function groupTasks(
+  tasks: DayTask[],
+  { prayers, labels, focus }: { prayers: PrayerHours | null; labels: Array<{ key: PrayerKey; label: string }>; focus: string[] },
+): Grouped[] {
+  const hours = prayers ?? ROUGH_PRAYER_HOURS;
+  const groups = new Map<string, Grouped>();
+  const add = (key: string, label: string, hour: number, task: DayTask) => {
+    const g = groups.get(key) ?? { key, label, hour, tasks: [] };
+    g.hour = Math.min(g.hour, hour);
+    g.tasks.push(task);
+    groups.set(key, g);
+  };
+  for (const task of tasks) {
+    const hour = taskHour(task, prayers);
+    if (focus.includes(task.id)) add('focus', 'YOUR FOCUS TODAY', -1, task);
+    else if (task.anchor === 'any_time' && !task.builtin) add('day', 'DURING THE DAY', hour, task);
+    else if (task.anchor === 'evening' && !task.builtin) add('evening', 'EVENING', hour, task);
+    else {
+      // Up to an hour before Fajr (e.g. "Pray Fajr on time" at 5:20) still belongs with Fajr.
+      const slot = [...labels].reverse().find((p) => hours[p.key] <= hour + 0.01)
+        ?? (labels[0] && hours[labels[0].key] - hour <= 1 ? labels[0] : undefined);
+      if (!slot) add('early', 'BEFORE FAJR', hour, task);
+      else {
+        const at = prayers ? ` · ${formatHours(prayers[slot.key]).toUpperCase()}` : '';
+        add(slot.key, `${slot.label.toUpperCase()}${at}`, hours[slot.key], task);
+      }
+    }
+  }
+  return [...groups.values()].sort((a, b) => a.hour - b.hour);
 }

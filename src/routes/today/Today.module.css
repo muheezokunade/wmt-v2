@@ -4,14 +4,19 @@
 .statusOk { color: var(--accent); }
 
 .hero { margin: 16px calc(-1 * var(--page-x)) 0; padding: 36px var(--page-x) 24px; background: var(--tint-today); }
-.arc { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 358 / 200; }
-.arcSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.arcCenter { position: absolute; left: 0; right: 0; top: 43%; text-align: center; }
-.pct { font-size: 5rem; line-height: 5rem; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: lining-nums tabular-nums; }
+/* UI audit finding 2: the arc and its centre text share one grid cell, so larger text grows the
+   hero instead of printing over the stat row. The SVG keeps its shape from its width and viewBox. */
+.arc { display: grid; width: 100%; max-width: 420px; margin: 0 auto; }
+.arcSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 200; overflow: visible; }
+/* 43% of the arc's height is 24% of its width (200 / 358). */
+.arcCenter { grid-area: 1 / 1; align-self: start; padding-top: 24%; text-align: center; }
+.pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: lining-nums tabular-nums; }
 .pctUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
-.arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 24px; }
-.stats { margin: 22px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
-.statValue { font-size: 1.875rem; line-height: 2.25rem; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
+.stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+/* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
+.stats > div { min-width: 0; }
+.statValue { flex-wrap: wrap; overflow-wrap: anywhere; font-size: min(1.875rem, 8vw); line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .statLabel { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 /* The belt as a small belt (a pill with a 1px edge and a knot), so White doesn't read as an empty checkbox. */
 .beltDot { position: relative; width: 22px; height: 8px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
@@ -23,7 +28,7 @@
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
 .notice { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); text-align: center; }
 
-.quick { margin-top: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.quick { margin-top: 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .quickItem { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink); font-size: 0.75rem; line-height: 1rem; font-weight: 500; text-decoration: none; }
 .quickIcon { width: 56px; height: 56px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--chip); }
 
@@ -45,14 +50,7 @@
 .taskPaused .taskTitle, .taskPaused .taskWhen { color: var(--ink-muted); }
 .taskPaused .check { opacity: 0.4; color: var(--ink); }
 .lock { display: block; }
-.pausedLine {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0;
-  padding: 8px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink);
-}
-.pausedAction {
-  flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px;
-  font-weight: 700; color: var(--ink); text-decoration: none;
-}
+
 .taskWhen { width: 56px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .taskTitle { flex: 1; font-size: 0.9375rem; line-height: 1.25rem; }
 .taskDone { color: var(--ink-muted); }
@@ -97,3 +95,26 @@
 }
 .familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+/* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
+.alert {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding: 12px 16px; border-radius: 4px; background: var(--tint-money, var(--chip));
+}
+.alertText { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.alert > a { flex: none; white-space: nowrap; }
+
+/* Finding 21: the list under small headers instead of a time column. */
+.groupHead {
+  margin: 0; padding: 18px 0 6px; border-bottom: 1px solid var(--line);
+  font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted);
+}
+.taskTime { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+
+/* "Your week is ready" as a row under the list (row 16 / 600, 14px padding, chevron). */
+.weekRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0;
+  border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.weekTitle { display: block; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; }
+.weekSub { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
