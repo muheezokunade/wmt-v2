@@ -25,6 +25,13 @@ const content = 'https://apis-prelive.quran.foundation/content/api/v4';
 const oauth = 'https://prelive-oauth2.quran.foundation/oauth2/token';
 const audioHosts = new Set(['verses.quran.foundation', 'verses.quran.com', 'audio.qurancdn.com', 'download.quranicaudio.com', 'quranicaudio.com']);
 let token: { value: string; expires: number } | undefined;
+
+// Which upstream step failed, and its HTTP status. Never carries a token, a secret or a member's data.
+export class UpstreamError extends Error {
+  constructor(readonly stage: 'oauth' | 'content' | 'quranenc', readonly status: number, readonly detail = '') {
+    super(stage + ':' + status + (detail ? ':' + detail : ''));
+  }
+}
 let pendingToken: Promise<string> | undefined;
 
 async function fetchToken(env: Env) {
@@ -40,12 +47,16 @@ async function fetchToken(env: Env) {
   });
   let response = await request(scope);
   if (!env.QF_CONTENT_SCOPE && response.status === 400) {
-    const body = await response.json() as { error?: string };
+    const body = await response.clone().json().catch(() => ({})) as { error?: string };
     if (body.error === 'invalid_scope') response = await request('content');
   }
-  if (!response.ok) throw new Error('oauth_unavailable');
+  if (!response.ok) {
+    // OAuth error codes are fixed words (invalid_client, invalid_scope...), safe to log.
+    const body = await response.json().catch(() => ({})) as { error?: unknown };
+    throw new UpstreamError('oauth', response.status, typeof body.error === 'string' ? body.error.replace(/[^a-z_]/g, '').slice(0, 40) : '');
+  }
   const data = await response.json() as { access_token?: string; expires_in?: number };
-  if (!data.access_token || !Number.isFinite(data.expires_in)) throw new Error('oauth_unavailable');
+  if (!data.access_token || !Number.isFinite(data.expires_in)) throw new UpstreamError('oauth', response.status, 'no_token');
   token = { value: data.access_token, expires: Date.now() + Math.max(0, data.expires_in! - 30) * 1000 };
   return token.value;
 }
@@ -67,7 +78,7 @@ async function quranContent<T>(env: Env, path: string): Promise<T> {
     if (token?.value === value) token = undefined;
     response = await get(await accessToken(env));
   }
-  if (!response.ok) throw new Error('content_unavailable');
+  if (!response.ok) throw new UpstreamError('content', response.status);
   return response.json() as Promise<T>;
 }
 
@@ -173,7 +184,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
   }
   const headers = new Headers({
     'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin', 'Cache-Control': 'private, no-store',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Expose-Headers': 'X-Reader-Error', Vary: 'Origin', 'Cache-Control': 'private, no-store',
   });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return new Response(null, { status: 405, headers });
@@ -208,7 +219,13 @@ export async function handle(request: Request, env: Env, context: Context, cache
     const body = JSON.stringify(result);
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers });
-  } catch {
+  } catch (error) {
+    // The reviewer and Workers Logs can see which step failed (e.g. "oauth:401:invalid_client") without a secret.
+    const reason = error instanceof UpstreamError ? error.message
+      : error instanceof Error && error.name === 'TimeoutError' ? 'timeout'
+      : error instanceof Error && /^[a-z_]{1,40}$/.test(error.message) ? error.message : 'error';
+    console.error(JSON.stringify({ event: 'reader_upstream_failed', path: url.pathname, reason }));
+    headers.set('X-Reader-Error', reason);
     return new Response(null, { status: 503, headers });
   }
 }

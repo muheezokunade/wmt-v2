@@ -82,3 +82,34 @@ it('serves one ayah’s translation in the member’s language and its tafsir (G
   expect((await call('/v1/ayah/2:255/tafsir/other')).status).toBe(404);
   expect((await call('/v1/mushaf/1?lang=xx')).status).toBe(400);
 });
+
+it('says which upstream step failed, without a secret, when the reader returns 503', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  let tokenStatus = 401;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) {
+      return tokenStatus === 200 ? Response.json({ access_token: 'mock-provider-token', expires_in: 3600 })
+        : Response.json({ error: 'invalid_client', error_description: 'mock-secret was wrong' }, { status: tokenStatus });
+    }
+    return new Response('{}', { status: 429 });
+  }));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const cache = { match: async () => undefined, put: async () => {} } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = (path: string) => fresh(new Request('https://worker.example.test' + path, {
+    headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer app-token' },
+  }), env, { waitUntil: vi.fn() }, cache);
+
+  const refused = await call('/v1/mushaf/12');
+  expect(refused.status).toBe(503);
+  expect(refused.headers.get('X-Reader-Error')).toBe('oauth:401:invalid_client');
+  expect(refused.headers.get('Access-Control-Expose-Headers')).toBe('X-Reader-Error');
+  tokenStatus = 200;
+  expect((await call('/v1/ayah/2:71/translation/en')).headers.get('X-Reader-Error')).toBe('content:429');
+  const logged = log.mock.calls.map((args) => String(args[0])).join('\n');
+  expect(logged).toContain('"reason":"oauth:401:invalid_client"');
+  expect(logged).not.toMatch(/mock-secret|mock-provider-token|app-token/);
+  log.mockRestore();
+});
