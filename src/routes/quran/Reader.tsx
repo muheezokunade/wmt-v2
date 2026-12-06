@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Button, SubHeader, TextLink } from '../../components/ui';
+import { Button, ButtonLink, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
@@ -35,6 +35,7 @@ type ReaderProps = {
   onLink: (action: string | null) => Promise<unknown>;
   onSave: (start: QuranProgress, session: string, count: number) => Promise<unknown>;
   onReload: () => void;
+  focusTo?: string;
   /** G-16: the member's translation language (Arabic only hides it), their saved ayat, and saving one. */
   language?: QuranLanguage;
   onLanguage?: (language: QuranLanguage) => Promise<unknown>;
@@ -43,7 +44,7 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
+  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
   const [start] = useState(data.progress);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
@@ -316,6 +317,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onClose={() => setOpenAyah(null)} />}
 
       <div className={s.footer}>
+        {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
@@ -359,6 +361,7 @@ export function Component() {
   </>;
 
   return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+    focusTo={'/grow/quran/focus' + (parameters.get('from') === 'today' ? '?from=today' : '')}
     language={language.data ?? 'en'}
     onLanguage={async (value) => {
       await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });
