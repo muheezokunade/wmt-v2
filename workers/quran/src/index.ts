@@ -1,3 +1,4 @@
+import { getAyahWords } from './words';
 import { encChapterTranslations, englishTranslation, englishTranslationIds, getTafsir, getTranslation, NotAvailable } from './ayah';
 import { manuscriptHeadings, surahStarts } from './layout';
 
@@ -199,7 +200,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
   const page = Number(pageMatch?.[1]);
   const isReciters = url.pathname === '/v1/reciters';
   // G-16: one ayah's translation (the member's language) or tafsir (Ibn Kathir or as-Sa'di).
-  const ayahMatch = /^\/v1\/ayah\/([1-9]\d{0,2}:[1-9]\d{0,2})\/(translation\/(en|yo|ha)|tafsir\/(ibn-kathir|sadi))$/.exec(url.pathname);
+  const ayahMatch = /^\/v1\/ayah\/([1-9]\d{0,2}:[1-9]\d{0,2})\/(translation\/(en|yo|ha)|tafsir\/(ibn-kathir|sadi)|words\/(en|yo|ha))$/.exec(url.pathname);
   const ayah = ayahMatch?.[1];
   if (ayah && (Number(ayah.split(':')[0]) > 114 || Number(ayah.split(':')[1]) > 286)) return new Response(null, { status: 404, headers });
   if (!isReciters && !ayahMatch && (!pageMatch || page > 604)) return new Response(null, { status: 404, headers });
@@ -221,6 +222,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
     const result = isReciters ? await reciters(env)
       : ayahMatch?.[3] ? await getTranslation(content, ayah!, ayahMatch[3] as 'en' | 'yo' | 'ha')
       : ayahMatch?.[4] ? await getTafsir(content, ayah!, ayahMatch[4] as 'ibn-kathir' | 'sadi')
+      : ayahMatch?.[5] ? await getAyahWords(content, ayah!, ayahMatch[5] as 'en' | 'yo' | 'ha')
       : await pageContent(env, page, reciter === null ? null : Number(reciter), language as PageLanguage);
     const body = JSON.stringify(result);
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
