@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MushafReader } from './Reader';
-import { wordAt, type readerContent, type ReaderProgress } from '../../lib/quranReader';
+import { ReaderPageUnavailable, wordAt, type readerContent, type ReaderProgress } from '../../lib/quranReader';
 import * as ayahCard from '../../lib/ayahCard';
 
 vi.mock('../../lib/ayahCard', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/ayahCard')>()), drawAyahCard: vi.fn() }));
@@ -155,6 +155,22 @@ it('puts a surah banner, and the basmalah where the surah has one, before each s
     expect(screen.getByText('First ayah of the next', { exact: false }).textContent?.trim()).toBe('First ayah of the next');
     unmount();
   }
+});
+
+it('explains a pre-live page limitation without counting the page', async () => {
+  const missing: typeof readerContent = async <T,>(path: string) => {
+    if (path === '/v1/reciters') return [] as T;
+    throw new ReaderPageUnavailable();
+  };
+  const onSave = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><MushafReader data={data} backTo="/today" load={missing}
+      onSave={onSave} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()} /></MemoryRouter>
+  </QueryClientProvider>);
+  expect(await screen.findByText('This page isn’t available on the test server.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Log pages read elsewhere' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Done reading/ })).toHaveProperty('disabled', true);
+  expect(onSave).not.toHaveBeenCalled();
 });
 
 it('shows text before reciters, warms the next page and only saves pages that loaded', async () => {
