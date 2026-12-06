@@ -29,7 +29,7 @@ function badge(item: QueueItem, now: number): { text: string; tone: 'bad' | 'ok'
   if (st === 'overdue') return { text: 'OVERDUE', tone: 'bad' };
   if (st === 'bailed') return { text: 'BAILED OUT', tone: '' };
   if (st === 'confirmed') return { text: 'CONFIRMED', tone: 'ok' };
-  if (st === 'to_confirm') return { text: item.submitted_at && item.submitted_at > item.due_at ? 'LATE' : 'ON TIME', tone: 'ok' };
+  if (st === 'to_confirm') return { text: item.submitted_at && Date.parse(item.submitted_at) > Date.parse(item.due_at) ? 'LATE' : 'ON TIME', tone: 'ok' };
   const hours = Math.max(1, Math.round((Date.parse(item.due_at) - now) / 3_600_000));
   return { text: `DUE IN ${hours}H`, tone: '' };
 }
