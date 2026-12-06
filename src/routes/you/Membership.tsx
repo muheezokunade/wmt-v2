@@ -84,7 +84,7 @@ export function Component() {
   const m = membership.data;
   // Dec-46: owners and admins never get a trial or a membership fee.
   const exempt = space.role === 'owner' || space.role === 'admin';
-  const { word, line } = exempt ? { word: 'EXEMPT', line: "Owners and admins of a Space don't pay a membership fee." } : statusOf(m);
+  const { word, line } = exempt ? { word: 'EXEMPT', line: '' } : statusOf(m);
   const canPay = !exempt && Boolean(m?.plan) && !paidUp(m?.subscription ?? null) && m?.subscription?.status !== 'cancelled';
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
@@ -248,7 +248,7 @@ export function Component() {
           <p className={s.help}>
             {m?.card?.last4
               ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. Your membership renews on it each month.`
-              : 'No card saved yet. Paying by card saves it for renewals; Paystack keeps the card, we keep only the last four digits.'}
+              : 'No card saved yet.'}
           </p>
         </section>
 
@@ -338,8 +338,6 @@ export function Component() {
             )}
           </section>
         )}
-
-        <p className={s.help}>Donations for missed days are separate from your membership and go to charity, not to WMT.</p>
       </div>
     </>
   );
