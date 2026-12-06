@@ -92,7 +92,7 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     } : undefined}>
     {formattedPage || textLines ? <>
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
-      <MushafLines data={data} text={!formattedPage} renderLine={(line, index) => <div className={s.line} aria-hidden="true" data-line={index + 1}>
+      <MushafLines data={data} text={!formattedPage} fitKey={settings.arabic_size + ':' + settings.script} renderLine={(line, index) => <div className={s.line} aria-hidden="true" data-line={index + 1}>
         {line.map((word, position) => <span key={position} data-key={word.key}
           data-playing={playing === word.key || undefined}
           data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>

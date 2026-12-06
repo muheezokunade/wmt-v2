@@ -7,11 +7,13 @@ import s from './Reader.module.css';
  * on one line, never wrapped. Bug 5 (6 Dec): the type is scaled so the widest line fits the width,
  * at most the member's Arabic size, measured again when the width or the font changes.
  */
-export function MushafLines({ data, renderLine, text = false }: {
+export function MushafLines({ data, renderLine, text = false, fitKey = '' }: {
   data: MushafPage;
   renderLine: (words: NonNullable<MushafPage['lines']>[number], index: number) => ReactNode;
   /** Words as text (Uthmani), not the page's own glyph font. */
   text?: boolean;
+  /** Anything that changes the lines' natural width without changing the page's (the Arabic size): fit again. */
+  fitKey?: string;
 }) {
   const lines = data.lines ?? [];
   const page = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export function MushafLines({ data, renderLine, text = false }: {
     let live = true;
     void document.fonts?.ready.then(() => { if (live) { width = -1; fit(); } });
     return () => { live = false; observer?.disconnect(); };
-  }, [data, text]);
+  }, [data, text, fitKey]);
 
   return <div ref={page} className={s.printed} data-text={text || undefined}>
     {lines.map((words, index) => <Fragment key={index}>
