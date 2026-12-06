@@ -1,0 +1,58 @@
+.focus {
+  max-width: 46rem;
+  margin: auto;
+  padding: 1rem clamp(.75rem, 4vw, 2rem) 4rem;
+  display: grid;
+  gap: 1rem;
+}
+.goal,
+.card,
+.summary {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: clamp(.875rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 1rem);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.goal h1,
+.summary h1,
+.focus p { margin: 0; }
+.swipe { touch-action: pan-y pinch-zoom; min-width: 0; }
+.card ol { margin: 0; }
+.tools,
+.nav,
+.timer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .625rem;
+  align-items: center;
+}
+.timer { justify-content: space-between; font-variant-numeric: tabular-nums; }
+.nav { justify-content: space-between; }
+.focus audio,
+.focus progress { width: 100%; }
+.focus input,
+.focus select,
+.focus textarea { width: 100%; min-width: 0; font: inherit; }
+.focus dl { margin: 0; display: grid; gap: .625rem; }
+.focus dl div { display: flex; gap: .75rem; justify-content: space-between; }
+.focus dd { margin: 0; }
+.focus details dl div { display: grid; gap: .25rem; }
+.focus details dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.focus footer { display: grid; justify-items: start; gap: .75rem; }
+
+.focus input,
+.focus select,
+.focus textarea {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--field-border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.focus progress { accent-color: var(--label-quran); }

@@ -76,3 +76,42 @@
   font-size: 1rem;
   min-height: var(--tap);
 }
+
+.surahName {
+  margin: .2rem 0 0;
+  color: var(--ink-muted);
+  font-size: var(--fs-meta);
+  font-weight: 500;
+}
+
+.wordGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.wordGrid li {
+  min-width: 0;
+  padding-bottom: .6rem;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: .15rem;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font-family: 'Quran Foundation Hafs', var(--font-arabic);
+  font-size: 1.65rem;
+}
+
+button.word { cursor: pointer; }
+.meaning { color: var(--ink-muted); font-size: var(--fs-small); }
