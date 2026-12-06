@@ -28,7 +28,7 @@ export function Component() {
       for (const key of Object.keys(AYAT)) {
         for (const size of Object.keys(CARD_SIZES) as CardSize[]) {
           const ayah = AYAT[key]!;
-          const result = await drawAyahCard({ key, arabic: ayah.arabic, translation: ayah.translation, credit: ayah.credit ?? 'Quran Foundation', size });
+          const result = await drawAyahCard({ key, arabic: ayah.arabic, translation: ayah.translation, size });
           const id = `${key}-${size}`;
           if ('blob' in result) { const url = URL.createObjectURL(result.blob); urls.push(url); out.push({ id, key, size, url }); }
           else out.push({ id, key, size, tooLong: true });

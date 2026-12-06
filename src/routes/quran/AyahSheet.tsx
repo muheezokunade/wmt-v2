@@ -36,11 +36,6 @@ export function TranslationText({ item, footnotes = false }: { item: Translation
   </div>;
 }
 
-export function TranslationCredit({ item }: { item: Translation }) {
-  const source = item.source === 'Quran Foundation' ? 'https://quran.foundation/' : 'https://quranenc.com/';
-  return <p className={s.credit}>{item.name} · <a href={source}>{item.source}</a>
-    {item.version && <> · Version {item.version}</>}</p>;
-}
 
 export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose }: {
   ayah: string;
@@ -90,15 +85,13 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
     finally { setSaving(false); }
   }
 
-  function cardTranslation(): { text?: string; credit?: string } {
+  function cardTranslation(): { text?: string } {
     const item = translation.data;
     if (!item || language === 'ar') return {};
     const doc = new DOMParser().parseFromString(item.text, 'text/html');
     doc.querySelectorAll('sup, script, style').forEach((node) => node.remove());
     const text = (doc.body.textContent ?? '').replace(/\s+/g, ' ').trim();
-    const credit = item.source === 'Quran Foundation' ? `${item.name} · Quran Foundation`
-      : `${item.name}${item.version ? ' ' + item.version : ''} · QuranEnc.com`;
-    return text ? { text, credit } : {};
+    return text ? { text } : {};
   }
 
   async function shareAsCard(arabicOnly = false) {
@@ -108,7 +101,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
     setCardState('making');
     try {
       const extra = arabicOnly ? {} : cardTranslation();
-      const result = await drawAyahCard({ key: ayah, arabic, translation: extra.text, credit: extra.credit ?? 'Quran Foundation', size });
+      const result = await drawAyahCard({ key: ayah, arabic, translation: extra.text, size });
       if ('tooLong' in result) { setCardState(extra.text ? 'too_long' : 'too_long_arabic'); return; }
       const outcome = await shareImage(result.blob, `wmt-ayah-${ayah.replace(':', '-')}.png`, 'Qur’an ' + ayah + ' · We Move Tomorrow');
       if (outcome === 'saved') {
@@ -151,7 +144,6 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
       {translation.isError && <p role="status">Translation is unavailable. <button type="button" onClick={() => void translation.refetch()}>Try again</button></p>}
       {translation.data && <>
         <TranslationText item={translation.data} footnotes />
-        <TranslationCredit item={translation.data} />
       </>}
     </section>}
     <section className={s.tafsir} aria-labelledby={heading + '-tafsir'}>
@@ -164,7 +156,6 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
           {tafsir.isError && <p role="status">Tafsir is unavailable. <button type="button" onClick={() => void tafsir.refetch()}>Try again</button></p>}
           {tafsir.data && <div lang={tafsir.data.language} dir={tafsir.data.language === 'ar' ? 'rtl' : 'ltr'}>
             <SourceText markup={tafsir.data.text} />
-            <p className={s.credit}>{tafsir.data.name} · <a href="https://quran.foundation/">Quran Foundation</a></p>
           </div>}
         </>}
       </div>)}
