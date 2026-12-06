@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
 import { iosBrowser, isIosBrowser } from './installPrompt';
@@ -80,5 +80,18 @@ describe('public pages', () => {
     const appLinks = screen.getAllByRole('link', { name: 'Open the app' });
     expect(appLinks.every((a) => a.getAttribute('href') === '/today')).toBe(true);
     expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
+  });
+});
+
+describe('screen titles and focus (UI audit finding 6)', () => {
+  it('names the screen in the page title, and focuses the new heading after a move', async () => {
+    const user = (await import('@testing-library/user-event')).default.setup();
+    open('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(document.title).toBe('Today · WMT');
+    await user.click(screen.getByRole('link', { name: /^Goals/ }));
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Goals' });
+    expect(document.title).toBe('Goals · WMT');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });

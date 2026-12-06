@@ -612,6 +612,20 @@ export function Component() {
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
+          {open && blocked && !locked && total > 0 && (
+            <p className={s.pausedLine} role="status">
+              <span>
+                {miss?.blocked
+                  ? miss.label === 'Upload proof'
+                    ? 'Ticking is paused until your donation proof is in.'
+                    : 'Ticking is paused until your voice note is in.'
+                  : 'Paused until your membership is renewed.'}
+              </span>
+              <Link className={s.pausedAction} to={miss?.blocked ? miss.to : '/you/membership'}>
+                {miss?.blocked ? (miss.label === 'Upload proof' ? 'Upload' : 'Record') : 'Renew membership'}
+              </Link>
+            </p>
+          )}
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
@@ -619,54 +633,31 @@ export function Component() {
               </p>
             ) : (
               tasks.map((t) => (
-                <button
+                <TaskRow
                   key={t.id}
-                  type="button"
-                  className={s.task}
-                  aria-pressed={t.done}
-                  disabled={locked || blocked}
-                  onClick={() => setConfirm({ id: t.id, done: t.done })}
-                >
-                  <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
-                  <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
-                    {t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
-                    {t.must && <span className={s.must}>MUST</span>}
-                    {data.focus?.includes(t.id) && <span className={s.must}>FOCUS</span>}
-                  </span>
-                  <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
-                    {t.done && (
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M20 6 9 17l-5-5" />
-                      </svg>
-                    )}
-                  </span>
-                </button>
+                  title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  when={taskWhen(t, prayers)}
+                  done={t.done}
+                  tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['FOCUS'] : [])]}
+                  paused={blocked && !locked}
+                  locked={locked}
+                  onTick={() => setConfirm({ id: t.id, done: t.done })}
+                />
               ))
             ))}
           {open &&
             bonus.map((t) => (
-              <button
+              <TaskRow
                 key={t.id}
-                type="button"
-                className={s.task}
-                aria-pressed={t.done}
-                aria-describedby="bonus-note"
-                disabled={locked || blocked}
-                onClick={() => setConfirm({ id: t.id, done: t.done })}
-              >
-                <span className={s.taskWhen}>{taskWhen(t, prayers)}</span>
-                <span className={`${s.taskTitle} ${t.done ? s.taskDone : ''}`}>
-                  {sister && excused ? `Remember Allah · ${t.title} time` : t.title}
-                  <span className={s.must}>BONUS</span>
-                </span>
-                <span className={`${s.check} ${t.done ? s.checkOn : ''}`} aria-hidden="true">
-                  {t.done && (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  )}
-                </span>
-              </button>
+                title={sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                when={taskWhen(t, prayers)}
+                done={t.done}
+                tags={['BONUS']}
+                describedBy="bonus-note"
+                paused={blocked && !locked}
+                locked={locked}
+                onTick={() => setConfirm({ id: t.id, done: t.done })}
+              />
             ))}
           {open && bonus.length > 0 && (
             <p id="bonus-note" className={s.bonusNote}>
@@ -778,5 +769,51 @@ export function Component() {
         )}
       </div>
     </>
+  );
+}
+
+/** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
+ *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
+function TaskRow({ title, when, done, tags, describedBy, paused, locked, onTick }: {
+  title: string;
+  when: string;
+  done: boolean;
+  tags: string[];
+  describedBy?: string;
+  paused: boolean;
+  locked: boolean;
+  onTick: () => void;
+}) {
+  const inactive = paused || locked;
+  const name = [title, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={done}
+      aria-label={name}
+      aria-describedby={describedBy}
+      aria-disabled={inactive || undefined}
+      className={`${s.task} ${paused ? s.taskPaused : ''}`}
+      onClick={() => { if (!inactive) onTick(); }}
+    >
+      <span className={s.taskWhen} aria-hidden="true">{when}</span>
+      <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
+        {title}
+        {tags.map((tag) => <span key={tag} className={s.must}>{tag}</span>)}
+      </span>
+      <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">
+        {done ? (
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        ) : paused ? (
+          <svg className={s.lock} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+        ) : null}
+      </span>
+    </button>
   );
 }

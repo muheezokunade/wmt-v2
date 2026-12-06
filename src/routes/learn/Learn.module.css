@@ -19,7 +19,7 @@
 
 .card h2, .body h2 {
   margin: 0;
-  font-size: var(--fs-heading, 19px);
+  font-size: var(--fs-heading, 1.1875rem);
 }
 
 .label {

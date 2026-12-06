@@ -5,8 +5,8 @@
   overflow-wrap: anywhere;
 }
 
-.body h2 { margin: 0; font-size: 19px; }
-.body h3 { margin: 0; font-size: 16px; }
+.body h2 { margin: 0; font-size: 1.1875rem; }
+.body h3 { margin: 0; font-size: 1rem; }
 .body p { margin-block: 4px; }
 .muted { color: var(--ink-muted); font-size: var(--fs-meta); }
 
@@ -18,7 +18,7 @@
   gap: 8px;
   text-align: center;
 }
-.summary strong { display: block; font-size: 17px; }
+.summary strong { display: block; font-size: 1.0625rem; }
 .income { color: var(--accent); }
 
 .field, .form, .block {
@@ -69,7 +69,7 @@
 .choice:has(:checked) { background: var(--ink); color: var(--surface); }
 .choice input { accent-color: var(--accent); }
 .field .amount {
-  font-size: clamp(30px, 9vw, var(--fs-hero));
+  font-size: clamp(1.875rem, 9vw, var(--fs-hero));
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-weight: var(--fw-hero);
