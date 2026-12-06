@@ -37,6 +37,11 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
   // Al-Ikhlas, al-Falaq and an-Nas each open with a banner and the basmalah (reviewer, 5 Dec).
   await expect(page.locator('[data-kind="surah"]')).toHaveCount(3);
   await expect(page.locator('[data-kind="bismillah"]')).toHaveCount(3);
+  // Bug 5: the printed page is 15 rows (9 lines, 3 banners, 3 basmalah lines), and no line wraps.
+  await expect(page.locator('[data-line]')).toHaveCount(9);
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-line]')]
+    .filter((line) => line.getBoundingClientRect().height > parseFloat(getComputedStyle(line).fontSize) * 2.6).length)).toBe(0);
+  expect(await page.evaluate(() => document.querySelectorAll('[data-line], [data-kind]').length)).toBe(15);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Next page' }).click();
@@ -58,7 +63,7 @@ test('an ayah opens its sheet with translation and tafsir, and it fits the scree
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/dev/quran/read');
-  await page.locator('[data-key="113:1"]').click();
+  await page.locator('[data-key="113:1"]').first().click();
   const sheet = page.getByRole('dialog', { name: 'Ayah 113:1' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('Preview: the translation shows here.')).toBeVisible();

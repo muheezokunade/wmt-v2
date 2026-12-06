@@ -7,7 +7,7 @@ import { MushafReader } from '../quran/Reader';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
-import { PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
+import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
 const details: CircleDetails = {
   members: ['Mariam', 'Abdullah', 'Yusuf', 'Halimah', 'Zainab'].map((first_name, i) => ({
@@ -38,6 +38,7 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
   }
   const page = Number(/\/v1\/mushaf\/(\d+)/.exec(path)?.[1]);
   return { page, juz: page === 604 ? 30 : 1, verses: PREVIEW_PAGES[page] ?? PREVIEW_PAGES[1]!, surahs: PREVIEW_SURAHS[page] ?? PREVIEW_SURAHS[1],
+    ...(PREVIEW_LAYOUT[page] ?? PREVIEW_LAYOUT[1]),
   } as T;
 };
 
