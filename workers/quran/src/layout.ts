@@ -50,3 +50,21 @@ export async function manuscriptHeadings(get: Content, page: number, lines: Map<
   }
   return headings;
 }
+
+export type SurahStart = { key: string; name: string; bismillah: string | null };
+
+/**
+ * The surahs that begin on this page, for the flowing text and verse mode (the printed QCF page uses
+ * manuscriptHeadings): each one's Arabic name and, unless the chapter data says otherwise (al-Fatiha,
+ * whose basmalah is its first ayah, and at-Tawbah), the basmalah. Layout only: the ayah text is unchanged.
+ */
+export async function surahStarts(get: Content, verseKeys: string[]): Promise<SurahStart[]> {
+  const firsts = verseKeys.filter((key) => key.endsWith(':1'));
+  if (!firsts.length) return [];
+  const source = await manuscript(get);
+  const chapters = new Map(source.chapters.map((chapter) => [chapter.id, chapter]));
+  return firsts.flatMap((key) => {
+    const chapter = chapters.get(Number(key.split(':')[0]));
+    return chapter ? [{ key, name: chapter.name_arabic, bismillah: chapter.bismillah_pre && source.bismillah ? source.bismillah : null }] : [];
+  });
+}

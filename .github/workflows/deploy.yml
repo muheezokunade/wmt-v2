@@ -196,7 +196,7 @@ jobs:
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
             echo "::error::The end-to-end test member runs on staging only."; exit 1
           fi
-          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json)
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
           service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
           if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi

@@ -259,6 +259,10 @@
   line-height: 1.9;
 }
 
+.surahStart {
+  margin: .5rem 0;
+}
+
 .printHeading[data-kind='surah'] {
   background: var(--tint-quran);
   color: var(--label-quran);

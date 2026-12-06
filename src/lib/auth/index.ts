@@ -6,6 +6,7 @@ export {
   accessToken,
   callbackError,
   currentUser,
+  freshAccessToken,
   sendCode,
   signInWithGoogle,
   signOut,

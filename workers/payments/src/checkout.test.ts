@@ -97,3 +97,25 @@ describe('join and pay (PAY-02)', () => {
     expect(abandon?.body).toEqual({ p_reference: 'wmt_abc', p_reason: 'initialize: HTTP 401' });
   });
 });
+
+describe('Bug 3 (6 Dec): which side Auth refused, and the health check', () => {
+  it('a refused sign-in says Auth’s status and code, never the token', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ message: 'Invalid API key', msg: 'Invalid API key' }, { status: 401 })));
+    const refused = await post();
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({ error: 'not_signed_in', auth_status: 401, auth_code: 'invalid_api_key' });
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }, { status: 403 })));
+    expect(await (await post()).json()).toEqual({ error: 'not_signed_in', auth_status: 403, auth_code: 'bad_jwt' });
+    expect(log.mock.calls.map((c) => String(c[0])).join('\n')).not.toContain('user-token');
+    log.mockRestore();
+  });
+
+  it('/v1/health proves the Worker’s own key works with the database and with Auth', async () => {
+    const check = () => handle(new Request('https://payments.example.test/v1/health'), ENV, { later: () => undefined });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/rest/v1/') ? new Response('{}') : new Response('{}', { status: 403 })));
+    expect(await (await check()).json()).toEqual({ ok: true, service_key: true, auth_key: true });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"Invalid API key"}', { status: 401 })));
+    expect(await (await check()).json()).toEqual({ ok: true, service_key: false, auth_key: false });
+  });
+});
