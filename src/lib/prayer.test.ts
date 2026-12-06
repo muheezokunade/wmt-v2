@@ -32,6 +32,17 @@ describe('prayer times (G-17)', () => {
     expect(inZone(noZone, 'Africa/Lagos')).toEqual(noZone);
   });
 
+  it('reads today\'s cached times first: Aladhan once a day per place (audit, 6 Dec)', async () => {
+    const first = ok({ Fajr: '05:29', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:29', Isha: '19:39' });
+    await fetchPrayerTimes(LAGOS, '2026-12-03', first as unknown as typeof fetch);
+    const again = vi.fn();
+    expect(await fetchPrayerTimes(LAGOS, '2026-12-03', again as unknown as typeof fetch)).toMatchObject({ fajr: '05:29', stale: false });
+    expect(again).not.toHaveBeenCalled();
+    const tomorrow = ok({ Fajr: '05:30', Dhuhr: '12:36', Asr: '15:59', Maghrib: '18:30', Isha: '19:40' });
+    expect(await fetchPrayerTimes(LAGOS, '2026-12-04', tomorrow as unknown as typeof fetch)).toMatchObject({ fajr: '05:30' });
+    expect(tomorrow).toHaveBeenCalledOnce();
+  });
+
   it('turns a time into hours', () => {
     expect(toHours('05:30')).toBe(5.5);
     expect(toHours('19:39')).toBeCloseTo(19.65);

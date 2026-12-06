@@ -168,12 +168,19 @@ export async function drawShareCard(card: ShareCard): Promise<Blob> {
  * …), else the image is saved. Returns what happened; a member closing the sheet is 'cancelled'.
  */
 export async function shareCard(card: ShareCard, draw: (c: ShareCard) => Promise<Blob> = drawShareCard): Promise<'shared' | 'saved' | 'cancelled'> {
-  const blob = await draw(card);
-  const file = new File([blob], 'wmt-card.png', { type: 'image/png' });
+  return shareImage(await draw(card), 'wmt-card.png', 'We Move Tomorrow');
+}
+
+/**
+ * Shares a PNG through the phone's share sheet when it can share images, else saves it. Nothing is
+ * uploaded. Returns what happened; closing the sheet is 'cancelled'.
+ */
+export async function shareImage(blob: Blob, name: string, text: string): Promise<'shared' | 'saved' | 'cancelled'> {
+  const file = new File([blob], name, { type: 'image/png' });
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
   if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
     try {
-      await nav.share({ files: [file], text: 'We Move Tomorrow' });
+      await nav.share({ files: [file], text });
       return 'shared';
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
@@ -183,7 +190,7 @@ export async function shareCard(card: ShareCard, draw: (c: ShareCard) => Promise
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'wmt-card.png';
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
