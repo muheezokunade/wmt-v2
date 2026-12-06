@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
+import { useProfile } from '../../lib/you';
 import s from './Notifications.module.css';
 
 /**
@@ -40,7 +41,9 @@ export function Component() {
   const navigate = useNavigate();
   const inbox = useInbox();
   const [digestOpen, setDigestOpen] = useState(false);
-  const groups = groupInbox(inbox.data ?? []);
+  // G-20 (audit, 6 Dec): Today and Yesterday in the member's own time zone, not the device's.
+  const timeZone = useProfile(userId).data?.time_zone;
+  const groups = groupInbox(inbox.data ?? [], Date.now(), timeZone);
   const anyUnread = (inbox.data ?? []).some((i) => !i.read_at);
 
   async function refresh() {

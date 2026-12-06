@@ -308,9 +308,15 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     expect(screen.queryByText("Jumu'ah")).toBeNull();
   });
 
+  it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {
+    open(day({ bonus: [taraweeh] }));   // noon
+    expect(await screen.findByText(/1 of 3 done/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Taraweeh/ })).toBeNull();
+  });
+
   it('on a Ramadan night, Taraweeh is a bonus: ticked after a confirm, never in the count', async () => {
     const user = userEvent.setup();
-    open(day({ bonus: [taraweeh] }));
+    open(day({ bonus: [taraweeh] }, '2027-03-10T20:30:00Z'));   // 21:30 in Lagos, after Isha
     const row = await screen.findByRole('button', { name: /Taraweeh/ });
     expect(row.textContent).toContain('BONUS');
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
