@@ -49,6 +49,9 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   }, [data.page, qpc]);
 
   const formattedPage = qpc && font === data.page;
+  // Bug 5: the page keeps its 15 lines in Uthmani too, and while the page's glyph font loads.
+  const textLines = settings.mode === 'mushaf' && !formattedPage && settings.script !== 'indopak' &&
+    Boolean(data.lines?.length && data.lines.every((line) => line.every((word) => word.text)));
   const css = {
     '--reader-arabic-size': [1.3, 1.55, 1.8, 2.1, 2.5][settings.arabic_size - 1] + 'rem',
     '--reader-translation-size': [1, 1.0625, 1.1875, 1.3125, 1.5][settings.translation_size - 1] + 'rem',
@@ -87,12 +90,13 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
       const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
       if (key) onAyah(key);
     } : undefined}>
-    {formattedPage ? <>
+    {formattedPage || textLines ? <>
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
-      <MushafLines data={data} renderLine={(line) => <div className={s.line} aria-hidden="true">
+      <MushafLines data={data} text={!formattedPage} fitKey={settings.arabic_size + ':' + settings.script} renderLine={(line, index) => <div className={s.line} aria-hidden="true" data-line={index + 1}>
         {line.map((word, position) => <span key={position} data-key={word.key}
           data-playing={playing === word.key || undefined}
-          data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>{decodeGlyph(word.glyph)}</span>)}
+          data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>
+          {formattedPage ? decodeGlyph(word.glyph) : word.text}</span>)}
       </div>} />
     </> : verses.map((verse) => <Fragment key={verse.key}>
       {surahStart(verse.key)}
