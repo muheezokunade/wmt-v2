@@ -3,6 +3,8 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { ReaderIndex } from '../quran/ReaderIndex';
+import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { Memorise } from '../quran/Memorise';
@@ -49,6 +51,9 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { screen } = useParams();
+  const page = readerPage(search.get('page')) ?? undefined;
+  const reference = pageForAyah(search.get('ayah') ?? '');
+  const ayah = reference?.page === page ? reference?.ayah : undefined;
   const [showShare, setShowShare] = useState(true);
   const [search] = useSearchParams();
   const practice = practicePortion(search.get('portion') ?? '');
@@ -89,8 +94,10 @@ export function Component() {
       backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
       range={practice} load={readerPreview} />;
   }
-  if (screen === 'read') return <MushafReader data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
-    backTo="/dev/quran" focusTo="/dev/quran-focus" memoriseTo="/dev/quran/memorise" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
+  if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
+  if (screen === 'read') return <MushafReader key={String(page) + ':' + ayah}
+    navigation={{ indexTo: '/dev/quran/index', resumeTo: '/dev/quran/read', page, ayah }} data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
+    backTo="/dev/quran" memoriseTo="/dev/quran/memorise" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>

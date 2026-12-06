@@ -62,6 +62,7 @@ export const routes: RouteObject[] = [
       { path: '/admin/members', lazy: () => import('../routes/admin/Members') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
+      { path: '/grow/quran/index', lazy: () => import('../routes/quran/ReaderIndex') },
       { path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
       { path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
