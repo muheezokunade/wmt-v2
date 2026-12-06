@@ -202,3 +202,22 @@ describe('Paystack-Signature with the webhook signing secret (PAY-03 follow-up)'
     expect((await send({ 'x-paystack-signature': 'nope' }, raw)).response.status).toBe(401);
   });
 });
+
+describe('PAY-08 sweep (audit, 6 Dec): a paid payment we missed is applied within a minute', () => {
+  it('verifies the recent pending payments and applies only the ones Paystack says are paid', async () => {
+    const { sweepPending } = await import('./handler');
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.endsWith('/rpc/pending_payments_to_verify')) return Response.json([{ reference: 'wmt_paid' }, { reference: 'wmt_abandoned' }]);
+      if (url.endsWith('/transaction/verify/wmt_paid')) return Response.json({ status: true, data: { status: 'success', reference: 'wmt_paid', amount: 500000 } });
+      if (url.endsWith('/transaction/verify/wmt_abandoned')) return Response.json({ status: true, data: { status: 'abandoned', reference: 'wmt_abandoned' } });
+      if (url.endsWith('/rpc/apply_payment_success')) return Response.json('applied');
+      return new Response('{}', { status: 404 });
+    }));
+    const env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_KEY: 'service', PAYSTACK_SECRET_KEY: 'sk_test_x' } as Parameters<typeof sweepPending>[0];
+    expect(await sweepPending(env)).toBe(1);
+    expect(calls.filter((url) => url.endsWith('/rpc/apply_payment_success'))).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+});

@@ -16,7 +16,7 @@ enabled = true
 [env.staging]
 # The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review), and
 # the nightly reconciliation with Paystack at 00:30 UTC (PAY-05; src/reconcile.ts RECONCILE_CRON).
-triggers = { crons = ["*/5 * * * *", "30 0 * * *"] }
+triggers = { crons = ["*/5 * * * *", "30 0 * * *", "* * * * *"] }   # PAY-08: the pending-payment sweep runs every minute
 
 [env.staging.vars]
 # PAY-02: who may start a payment (POST /v1/checkout): local development and pull request previews.
