@@ -127,6 +127,8 @@ export const routes: RouteObject[] = [
   },
   // G-11: the share cards as images.
   { path: '/dev/share', lazy: () => import('../routes/dev/SharePreview') },
+  // Muheez (6 Dec): the ayah share card, both sizes, short and long ayah.
+  { path: '/dev/ayah-card', lazy: () => import('../routes/dev/AyahCardPreview') },
   {
     path: '/dev/today',
     lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),

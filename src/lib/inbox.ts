@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './auth';
 import { isSupabaseConfigured, supabase } from './supabase';
 
@@ -42,6 +43,19 @@ export function useInbox() {
 /** The bell's red count on every tab header. */
 export function useUnreadCount(): number {
   const userId = useAuth().user?.id ?? null;
+  const queryClient = useQueryClient();
+  // G-20 (audit, 6 Dec): a push that arrives while the app is open refreshes the count at once.
+  useEffect(() => {
+    const worker = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+    if (!worker) return;
+    const onMessage = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type !== 'wmt-push') return;
+      void queryClient.invalidateQueries({ queryKey: unreadKey(userId) });
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] });
+    };
+    worker.addEventListener('message', onMessage);
+    return () => worker.removeEventListener('message', onMessage);
+  }, [queryClient, userId]);
   const query = useQuery({
     queryKey: unreadKey(userId),
     enabled: Boolean(userId) && isSupabaseConfigured,

@@ -346,6 +346,13 @@ function toGoalError(error: { message: string; code?: string }, status: number):
   return new GoalError('invalid');
 }
 
+/** The titles of the member's goals for a month (onboarding uses it so pressing twice saves nothing twice). */
+export async function myGoalTitles(spaceId: string, userId: string, month: string): Promise<string[]> {
+  const { data, error } = await supabase().from('goals').select('title').eq('space_id', spaceId).eq('owner_id', userId).eq('month', month);
+  if (error) throw error;
+  return (data ?? []).map((goal: { title: string }) => goal.title.trim());
+}
+
 export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
   const payload = {
     id: draft.id ?? '',
