@@ -1,5 +1,6 @@
 import logoOnLightUrl from '../assets/brand/wmt-coloured-on-light.svg';
 import { surahName } from './surahNames';
+import type { AyahWord } from './quranAyah';
 
 /**
  * Muheez (via #27, 6 Dec): Share an ayah as a WMT card, made in the browser (nothing is uploaded).
@@ -17,6 +18,7 @@ export const CARD_SIZES: Record<CardSize, { w: number; h: number; label: string 
 export type AyahCard = {
   key: string;            // "2:6"
   arabic: string;         // the ayah as the reader shows it
+  words?: AyahWord[];
   translation?: string;   // plain text, already in the member's language
   /** Muheez (6 Dec): sources are credited once in WMT (Settings), not on every card. */
   credit?: string;
@@ -83,6 +85,80 @@ const logo = () => new Promise<HTMLImageElement | null>((resolve) => {
   img.src = logoOnLightUrl;
 });
 
+export const canUseWordCard = (words?: AyahWord[]) =>
+  Boolean(words?.length && words.length <= 20 && words.every((word) => word.meaning));
+
+async function drawWordLayout(ctx: CanvasRenderingContext2D, card: AyahCard, W: number, H: number) {
+  const words = card.words;
+  if (!canUseWordCard(words) || !words) return false;
+  const cols = Math.min(words.length, 4);
+  const width = (W - M * 2) / cols;
+  const cell = 126;
+  const gridTop = 250;
+  const translationTop = gridTop + Math.ceil(words.length / cols) * cell + 55;
+  const full = card.translation
+    ? fit(ctx, card.translation, (px) => `400 ${px}px Manrope, sans-serif`, [39, 35, 31, 27, 24],
+      W - 2 * M, H - 130 - translationTop, 1.45)
+    : null;
+  if (card.translation && !full) return false;
+
+  const layout = words.map((word) => {
+    const arabic = [52, 45, 38, 32, 27].find((px) => {
+      ctx.font = `${px}px ${ARABIC_FONT}`;
+      return ctx.measureText(word.arabic).width <= width - 16;
+    });
+    const meaning = fit(ctx, word.meaning!, (px) => `400 ${px}px Manrope, sans-serif`,
+      [24, 22, 19], width - 16, 49, 1.25);
+    return { word, arabic, meaning };
+  });
+  if (layout.some(({ arabic, meaning }) => !arabic || !meaning)) return false;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = INK;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 46px Manrope, sans-serif';
+  ctx.fillText(`${surahName(card.key)} ${card.key}`, M, 145);
+  const mark = await logo();
+  if (mark) ctx.drawImage(mark, W - M - 125, 101, 125, 125 * (275 / 372));
+
+  layout.forEach(({ word, arabic, meaning }, index) => {
+    const x = W - M - width * (index % cols + 0.5);
+    const y = gridTop + Math.floor(index / cols) * cell;
+    ctx.textAlign = 'center';
+    ctx.direction = 'rtl';
+    ctx.fillStyle = INK;
+    ctx.font = `${arabic}px ${ARABIC_FONT}`;
+    ctx.fillText(word.arabic, x, y + 28);
+    ctx.direction = 'ltr';
+    ctx.fillStyle = SOFT;
+    ctx.font = `400 ${meaning!.px}px Manrope, sans-serif`;
+    meaning!.rows.forEach((row, line) => ctx.fillText(row, x, y + 74 + line * meaning!.px * 1.25));
+    ctx.strokeStyle = '#dce6e2';
+    ctx.beginPath();
+    ctx.moveTo(x - width / 2 + 10, y + cell - 9);
+    ctx.lineTo(x + width / 2 - 10, y + cell - 9);
+    ctx.stroke();
+  });
+
+  ctx.textAlign = 'left';
+  if (full) {
+    ctx.fillStyle = INK;
+    ctx.font = `400 ${full.px}px Manrope, sans-serif`;
+    full.rows.forEach((row, index) => ctx.fillText(row, M, translationTop + full.px * (index * 1.45 + 0.5)));
+  }
+  ctx.fillStyle = LABEL;
+  ctx.font = '600 30px Manrope, sans-serif';
+  ctx.fillText('wemovetomorrow.com', M, H - 85);
+  return true;
+}
+
+async function encodeCard(canvas: HTMLCanvasElement) {
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((value) => value ? resolve(value) : reject(new Error('no_image')), 'image/png'));
+  return { blob };
+}
+
 export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const { w: W, h: H } = CARD_SIZES[card.size];
   await Promise.all([
@@ -94,6 +170,7 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('no_canvas');
+  if (await drawWordLayout(ctx, card, W, H)) return encodeCard(canvas);
 
   // Layout: logo, then the ayah and its translation in the middle, then the reference, credit and address.
   const top = 300;
@@ -101,13 +178,19 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const room = bottom - top;
   const textWidth = W - 2 * M;
   const arabic = arabicWithAyahNumber(card.arabic, card.key);
-  const arabicShare = card.translation ? 0.55 : 1;
-  ctx.direction = 'rtl';
-  const ar = fit(ctx, arabic, (px) => `${px}px ${ARABIC_FONT}`, [128, 112, 96, 84, 76, 68, 60, 54, 48], textWidth, room * arabicShare, 1.75);  // 48px is the smallest that reads well
-  ctx.direction = 'ltr';
-  const tr = card.translation
-    ? fit(ctx, card.translation, (px) => `400 ${px}px Manrope, sans-serif`, [56, 50, 44, 40, 36, 33, 30], textWidth, room - (ar ? ar.rows.length * ar.px * 1.75 : 0) - 48, 1.45)
-    : null;
+  // Make room for the actual translation rather than reserving a fixed share of the card.
+  let ar: ReturnType<typeof fit> = null;
+  let tr: ReturnType<typeof fit> = null;
+  for (const px of [128, 112, 96, 84, 76, 68, 60, 54, 48, 44, 40, 36]) {
+    ctx.direction = 'rtl';
+    ar = fit(ctx, arabic, (size) => `${size}px ${ARABIC_FONT}`, [px], textWidth, room, 1.75);
+    ctx.direction = 'ltr';
+    if (!ar) continue;
+    if (!card.translation) break;
+    tr = fit(ctx, card.translation, (size) => `400 ${size}px Manrope, sans-serif`,
+      [56, 50, 44, 40, 36, 33, 30, 27], textWidth, room - ar.rows.length * ar.px * 1.75 - 48, 1.45);
+    if (tr) break;
+  }
   if (!ar || (card.translation && !tr)) return { tooLong: true };
 
   ctx.fillStyle = TINT;
@@ -143,6 +226,5 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   ctx.font = '600 30px Manrope, sans-serif';
   ctx.fillText('wemovetomorrow.com', M, H - 100);
 
-  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no_image'))), 'image/png'));
-  return { blob };
+  return encodeCard(canvas);
 }

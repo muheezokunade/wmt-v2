@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { AyahSheet } from '../quran/AyahSheet';
+import { sharePreviewAyat } from './quranSharePreviewText';
 import { MushafReader } from '../quran/Reader';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -46,6 +48,8 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { screen } = useParams();
+  const [parameters] = useSearchParams();
+  const [showShare, setShowShare] = useState(true);
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
@@ -61,6 +65,22 @@ export function Component() {
       }));
     }
   };
+  if (screen === 'share') {
+    const ayah = parameters.get('ayah') ?? '112:1';
+    const arabic = sharePreviewAyat[ayah] ?? PREVIEW_PAGES[604]![0]!.text;
+    const loadShare: typeof readerContent = async <T,>(path: string) => {
+      if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
+        position: index + 1, arabic: word, meaning: 'Preview meaning ' + (index + 1), audio: null,
+      })) } as T;
+      return { text: 'Preview translation for the card layout.', language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
+    };
+    return <>
+      <SubHeader title="Share card preview" backTo="/dev/quran" />
+      <p>Arabic for the long-ayah samples is from <a href="https://tanzil.net/">Tanzil</a>. Translations are sample labels.</p>
+      {showShare && <AyahSheet ayah={ayah} arabic={arabic} language="en" load={loadShare}
+        saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
+    </>;
+  }
   if (screen === 'read') return <MushafReader data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
     backTo="/dev/quran" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;

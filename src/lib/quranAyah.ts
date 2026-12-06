@@ -15,6 +15,7 @@ export type Translation = {
   source: 'Quran Foundation' | 'QuranEnc.com';
   version?: string;
 };
+export type AyahWord = { position: number; arabic: string; meaning: string | null; audio: string | null };
 export type TafsirName = 'ibn-kathir' | 'sadi';
 export type Tafsir = { name: string; text: string; language: 'en' | 'ar' };
 export type SavedAyah = { ayah_key: string; page: number };
