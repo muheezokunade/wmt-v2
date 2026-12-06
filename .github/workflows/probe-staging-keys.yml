@@ -1,0 +1,45 @@
+name: TEMPORARY probe - staging Supabase keys
+
+# Bug 3 (#27, 6 Dec): the payments Worker gets 401 from /auth/v1/user. Which key does the CLI hand
+# the deploy, and does Supabase accept it? Prints key names, types and SHAPE only (masked or not,
+# length, prefix family), and HTTP status codes. Never a key. Closed unmerged after one run.
+
+on:
+  pull_request:
+    paths: ['.github/workflows/probe-staging-keys.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'probe-staging-keys'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Shapes and status codes only
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set +e
+          [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ] && { echo "staging only"; exit 1; }
+          url="https://${PROJECT_REF}.supabase.co"
+          supabase projects api-keys --help 2>&1 | grep -i reveal || echo "no --reveal flag in this CLI"
+          for flag in "" "--reveal"; do
+            echo "== api-keys ${flag:-(no flag)}"
+            json=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json $flag 2>/dev/null)
+            echo "$json" | jq -r '.[] | .api_key' | while read -r k; do [ -n "$k" ] && echo "::add-mask::$k"; done
+            echo "$json" | jq -r '.[] | "\(.name) \(.type // "-") len=\(.api_key | length) family=\(if (.api_key|startswith("eyJ")) then "jwt" elif (.api_key|startswith("sb_secret_")) then "sb_secret" elif (.api_key|startswith("sb_publishable_")) then "sb_publishable" else "other" end) masked=\(.api_key | test("[•*·]"))"'
+            echo "$json" | jq -r '.[] | "\(.name)|\(.api_key)"' | while IFS='|' read -r name k; do
+              rest=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $k" "$url/rest/v1/")
+              auth=$(curl -s -o /tmp/a.json -w '%{http_code}' -H "apikey: $k" -H "Authorization: Bearer not-a-user-token" "$url/auth/v1/user")
+              echo "  $name: rest=$rest auth_user_with_bad_token=$auth msg=$(jq -r '.msg // .message // .error_code // "-"' /tmp/a.json 2>/dev/null | head -c 80)"
+            done
+          done
+          echo "== what the deploy's jq picks today"
+          picked=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0] | "\(.name) \(.type // "-") masked=\(.api_key | test("[•*·]"))"')
+          echo "picked: $picked"
