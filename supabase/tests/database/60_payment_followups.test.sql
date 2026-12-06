@@ -25,7 +25,9 @@ select set_config('wmt.test_now', '2027-03-10 09:00+00', true);
 select is((public.begin_membership_payment('f6000000-0000-4000-8000-0000000000a1', 'f6000000-0000-4000-8000-0000000000e1', 'p6-u1@example.test') ->> 'amount_kobo')::bigint,
   500000::bigint, 'she pays her own plan''s price, not the Space''s new one');
 
--- That Popup was closed at 09:00. At 09:30 her renewal waits; at 10:05 it is charged.
+-- That Popup was opened at 09:00 (on the test clock) and closed. At 09:30 her renewal waits; at 10:05 it is charged.
+update public.payments set created_at = '2027-03-10 09:00+00'
+ where user_id = 'f6000000-0000-4000-8000-0000000000e1' and status = 'pending';
 select set_config('wmt.test_now', '2027-03-10 09:30+00', true);
 select is((select count(*)::int from public.claim_renewals(20) where subscription_id = 'f6000000-0000-4000-8000-0000000000f1'), 0,
   'a Popup opened half an hour ago still holds the renewal (no double charge while she may be paying)');
