@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(5);
+select plan(6);
 
 insert into auth.users (id, email) values ('a6900000-0000-4000-8000-0000000000e1', 'four-amina@example.test');
 insert into migration.old_users (id, email, is_active, is_admin, created_at) values
@@ -26,6 +26,15 @@ select is((private.community_post_card((select p from public.community_posts p w
   3, 'the card says it has 3 photos');
 select throws_ok($$ update public.community_posts set extra_file_ids = array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()]
                      where id = migration.new_id('rants', 'c6900000-0000-4000-8000-000000000001') $$, '23514', null, 'never more than 4 photos on a post');
+
+-- A moderator reviewing the reported post sees that it has 3 photos.
+insert into auth.users (id, email) values ('a6900000-0000-4000-8000-0000000000e2', 'four-mod@example.test');
+insert into public.memberships (space_id, user_id, role) select id, 'a6900000-0000-4000-8000-0000000000e2', 'moderator' from public.spaces where slug = 'wmt';
+insert into public.community_reports (post_id, reporter_id, reason)
+  values (migration.new_id('rants', 'c6900000-0000-4000-8000-000000000001'), 'a6900000-0000-4000-8000-0000000000e2', 'Check the photos');
+select set_config('request.jwt.claims', '{"sub":"a6900000-0000-4000-8000-0000000000e2","role":"authenticated"}', true);
+select is((public.community_review_queue((select id from public.spaces where slug = 'wmt')) -> 0 ->> 'images')::int,
+  3, 'the moderation queue says the reported post has 3 photos');
 
 select * from finish();
 rollback;
