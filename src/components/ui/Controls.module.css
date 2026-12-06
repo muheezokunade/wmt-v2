@@ -32,7 +32,7 @@
   padding: var(--row-pad-y) 0;
   border-bottom: 1px solid var(--line);
 }
-.toggleText { flex: 1; }
+.toggleText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toggleTitle { display: block; font-size: var(--fs-body); line-height: 22px; font-weight: 600; }
 .toggleSub { display: block; font-size: var(--fs-small); line-height: 18px; color: var(--ink-muted); }
 .toggle {
