@@ -457,6 +457,13 @@ export function Component() {
               lockLabel={lockLabel}
             />
           )}
+          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
+          {place && prayerTimes.isError && (
+            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+          )}
+          {prayerTimes.data?.stale && (
+            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
+          )}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
               Your prayer city is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
