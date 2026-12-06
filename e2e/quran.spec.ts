@@ -95,3 +95,10 @@ test('reading view: tap to hide the controls, Translation only, and dark', async
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(21, 24, 28)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+// Reviewer (6 Dec): verse mode shows the translation without opening Reading settings.
+test('verse mode shows the translation by default', async ({ page }) => {
+  await page.goto('/dev/quran/read');
+  await page.getByRole('button', { name: 'Verse by verse' }).click();
+  await expect(page.getByText('Say: He is Allah, the One.')).toBeVisible();
+});

@@ -36,7 +36,7 @@ export type ReaderProgress = {
 };
 
 export const defaultReaderSettings: ReaderSettings = {
-  mode: 'mushaf', script: 'qpc', arabic_size: 2, translation_size: 2, show_translation: false, reciter: null,
+  mode: 'mushaf', script: 'qpc', arabic_size: 2, translation_size: 2, show_translation: true, reciter: null,
 };
 export const mushafPageAt = (start: number, offset: number) => 1 + (start - 1 + offset) % 604;
 
