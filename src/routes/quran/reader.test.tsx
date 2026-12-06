@@ -114,3 +114,28 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   await user.click(screen.getByRole('button', { name: 'Close' }));
   expect(screen.queryByText('Ọpẹ́ ni fún Allāhu')).toBeNull();
 });
+
+it('puts a surah banner, and the basmalah where the surah has one, before each surah that starts on the page (reviewer, 5 Dec)', async () => {
+  const { ReaderText } = await import('./ReaderText');
+  const { defaultReaderSettings } = await import('../../lib/quranReader');
+  const page = { page: 604, juz: 30, verses: [
+    { key: '112:4', text: 'Last ayah of one surah', audio: null },
+    { key: '113:1', text: 'First ayah of the next', audio: null },
+    { key: '9:1', text: 'A surah without basmalah', audio: null },
+  ], surahs: [
+    { key: '113:1', name: 'Next surah name', bismillah: 'Basmalah line' },
+    { key: '9:1', name: 'Tawbah name', bismillah: null },
+  ] };
+  for (const mode of ['mushaf', 'verse'] as const) {
+    const { container, unmount } = render(<ReaderText data={page} settings={{ ...defaultReaderSettings, mode, script: 'uthmani' }} playing={null} />);
+    const text = container.textContent ?? '';
+    expect(text.indexOf('Last ayah of one surah')).toBeLessThan(text.indexOf('Next surah name'));
+    expect(text.indexOf('Next surah name')).toBeLessThan(text.indexOf('Basmalah line'));
+    expect(text.indexOf('Basmalah line')).toBeLessThan(text.indexOf('First ayah of the next'));
+    expect(container.querySelectorAll('[data-kind="surah"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-kind="bismillah"]')).toHaveLength(1);
+    // The ayah's own text is unchanged: the banner is layout beside it.
+    expect(screen.getByText('First ayah of the next', { exact: false }).textContent?.trim()).toBe('First ayah of the next');
+    unmount();
+  }
+});

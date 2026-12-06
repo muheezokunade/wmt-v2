@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { accessToken } from './auth';
+import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
 
 /**
@@ -37,12 +37,20 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   if (!filesUrl) throw new FileError('unavailable');
   const token = await accessToken();
   if (!token) throw new FileError('not_signed_in');
+  // Bug 4: never wait forever (the screen would sit on "Sending…" with no error).
+  const send = (bearer: string) => fetch(`${filesUrl}${path}`, {
+    ...init,
+    headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${bearer}` },
+    signal: AbortSignal.timeout(60_000),
+  });
   let response: Response;
   try {
-    response = await fetch(`${filesUrl}${path}`, {
-      ...init,
-      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` },
-    });
+    response = await send(token);
+    // A stored sign-in can be refused (it expired while the phone slept): refresh once and retry.
+    if (response.status === 401) {
+      const fresh = await freshAccessToken();
+      if (fresh && fresh !== token) response = await send(fresh);
+    }
   } catch {
     throw new FileError('network');
   }

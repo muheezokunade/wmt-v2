@@ -9,6 +9,10 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
+# Keep console.error lines (auth_refused, Bug 3) in Workers Logs.
+[observability]
+enabled = true
+
 [env.staging]
 # The retry sweep for webhook events whose verify failed for a passing reason (PAY-03 review), and
 # the nightly reconciliation with Paystack at 00:30 UTC (PAY-05; src/reconcile.ts RECONCILE_CRON).

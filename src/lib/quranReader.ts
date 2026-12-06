@@ -15,6 +15,8 @@ export type MushafPage = {
   page: number; juz: number; verses: MushafVerse[];
   lines?: { key: string; glyph: string; text?: string; n?: number }[][];
   headings?: { before: number; text: string; kind: 'surah' | 'bismillah' }[];
+  /** Surahs that begin on this page: the banner and basmalah for the flowing text and verse mode. */
+  surahs?: { key: string; name: string; bismillah: string | null }[];
 };
 export type Reciter = { id: number; name: string; style: string | null };
 export type ReaderSettings = {

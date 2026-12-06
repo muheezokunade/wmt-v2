@@ -132,9 +132,9 @@ export function queueEntry(entry: Omit<JournalEntry, 'client_id'> & { client_id?
 export const pendingEntries = () => read<JournalEntry[]>(QUEUE, []);
 
 /** Sends queued entries. Stops at a connection problem; drops one the database refuses. Returns the last gratitude streak. */
-export async function flushEntries(): Promise<{ sent: number; streak: number | null; offline: boolean; refused: number }> {
+export async function flushEntries(): Promise<{ sent: number; streak: number | null; offline: boolean; refused: number; refusedReason?: string }> {
   let list = pendingEntries();
-  const result = { sent: 0, streak: null as number | null, offline: false, refused: 0 };
+  const result = { sent: 0, streak: null as number | null, offline: false, refused: 0, refusedReason: undefined as string | undefined };
   for (const entry of [...list]) {
     let data: unknown = null;
     let error: { message: string } | null = null;
@@ -149,6 +149,7 @@ export async function flushEntries(): Promise<{ sent: number; streak: number | n
         break;
       }
       result.refused += 1;
+      result.refusedReason = /wrong_file/.test(error.message) ? 'wrong_file' : /not_allowed/.test(error.message) ? 'not_allowed' : 'day_out_of_range';
     } else {
       result.sent += 1;
       result.streak = typeof data === 'number' ? data : result.streak;

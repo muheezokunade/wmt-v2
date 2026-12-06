@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { accessToken } from './auth';
+import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
 
 /**
@@ -118,17 +118,25 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (!paymentsUrl) throw new CheckoutError('unavailable');
   const token = await accessToken();
   if (!token) throw new CheckoutError('not_signed_in');
+  const call = (bearer: string) => fetcher(`${paymentsUrl}/v1/checkout?space=${encodeURIComponent(spaceId)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${bearer}` },
+  });
   let response: Response;
   try {
-    response = await fetcher(`${paymentsUrl}/v1/checkout?space=${encodeURIComponent(spaceId)}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    response = await call(token);
+    // Bug 3: a stored sign-in can be refused (expired while the phone slept); refresh it once and retry.
+    if (response.status === 401) {
+      const fresh = await freshAccessToken();
+      if (fresh && fresh !== token) response = await call(fresh);
+    }
   } catch {
     throw new CheckoutError('network');
   }
   if (response.ok) return (await response.json()) as { access_code: string; reference: string };
-  const body = (await response.json().catch(() => ({}))) as { error?: string };
+  const body = (await response.json().catch(() => ({}))) as { error?: string; auth_status?: number };
+  // Auth refused the Worker's own key (401) or couldn't be reached (0): our problem, not the member's sign-in.
+  if (response.status === 401 && (body.auth_status === 401 || body.auth_status === 0)) throw new CheckoutError('server');
   if (response.status === 401) throw new CheckoutError('not_signed_in');
   if (response.status === 403) throw new CheckoutError('not_allowed');
   if (body.error === 'already_paid') throw new CheckoutError('already_paid');
@@ -146,10 +154,15 @@ export async function verifyPayment(reference: string, fetcher: typeof fetch = f
   try {
     const token = await accessToken();
     if (!token) return 'not_signed_in';
-    const response = await fetcher(`${paymentsUrl}/v1/payments/verify?reference=${encodeURIComponent(reference)}`, {
+    const call = (bearer: string) => fetcher(`${paymentsUrl}/v1/payments/verify?reference=${encodeURIComponent(reference)}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${bearer}` },
     });
+    let response = await call(token);
+    if (response.status === 401) {
+      const fresh = await freshAccessToken();
+      if (fresh && fresh !== token) response = await call(fresh);
+    }
     const body = (await response.json().catch(() => ({}))) as { status?: string; error?: string };
     return body.status ?? body.error ?? 'error';
   } catch {

@@ -34,10 +34,16 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
   await page.getByRole('link', { name: 'Open Mushaf' }).click();
   await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
   await expect(page.locator('[dir="rtl"][translate="no"]').first()).toBeVisible();
+  // Al-Ikhlas, al-Falaq and an-Nas each open with a banner and the basmalah (reviewer, 5 Dec).
+  await expect(page.locator('[data-kind="surah"]')).toHaveCount(3);
+  await expect(page.locator('[data-kind="bismillah"]')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByText('Page 1 of 604 · Juz 1')).toBeVisible();
+  // Al-Fatiha: a banner only, since its first ayah is the basmalah.
+  await expect(page.locator('[data-kind="surah"]')).toHaveCount(1);
+  await expect(page.locator('[data-kind="bismillah"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Done reading · log 2 pages' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Reading saved.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

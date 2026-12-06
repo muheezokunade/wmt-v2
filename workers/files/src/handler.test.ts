@@ -209,3 +209,16 @@ describe('Community media', () => {
     expect(r2.put).not.toHaveBeenCalled();
   });
 });
+
+describe('Bug 4 (6 Dec): health proves the Supabase key', () => {
+  it('says whether Supabase accepts the Worker’s key, as a boolean', async () => {
+    const env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'anon', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's',
+      R2_BUCKET: 'b', ALLOWED_ORIGINS: '', ALLOW_PREVIEW_ORIGINS: 'true' } as unknown as Parameters<typeof handle>[1];
+    const r2 = { put: async () => true, get: async () => null, signedGetUrl: async () => '' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toEqual({ ok: true, db_key: true });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"Invalid API key"}', { status: 401 })));
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toEqual({ ok: true, db_key: false });
+    vi.unstubAllGlobals();
+  });
+});

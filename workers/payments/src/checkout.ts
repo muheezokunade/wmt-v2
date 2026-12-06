@@ -42,14 +42,35 @@ export function reply(status: number, body: unknown, origin: string | null): Res
   });
 }
 
-/** Who the token belongs to, from Supabase Auth itself (never trust a token we haven't checked). */
-export async function signedInUser(env: Env, token: string): Promise<{ id: string; email: string } | null> {
+export type AuthCheck =
+  | { user: { id: string; email: string }; status: number; code: string }
+  | { user: null; status: number; code: string };
+
+/**
+ * Who the token belongs to, from Supabase Auth itself (never trust a token we haven't checked).
+ * On a refusal, Auth's status and error code (fixed words such as bad_jwt) are kept for the reply
+ * and the log (Bug 3, 6 Dec): 403 means the member's token was refused, 401 our own key.
+ */
+export async function checkUser(env: Env, token: string): Promise<AuthCheck> {
   const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
     headers: { ...serviceHeaders(env.SUPABASE_SERVICE_KEY), Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok) return null;
-  const user = (await response.json()) as { id?: string; email?: string };
-  return user.id ? { id: user.id, email: user.email ?? '' } : null;
+  }).catch(() => null);
+  if (!response) return { user: null, status: 0, code: 'unreachable' };
+  const body = (await response.json().catch(() => ({}))) as { id?: string; email?: string; error_code?: unknown; msg?: unknown };
+  if (response.ok && body.id) return { user: { id: body.id, email: body.email ?? '' }, status: response.status, code: '' };
+  const code = typeof body.error_code === 'string' ? body.error_code
+    : typeof body.msg === 'string' && /invalid api key/i.test(body.msg) ? 'invalid_api_key' : '';
+  return { user: null, status: response.status, code: code.replace(/[^a-z_]/g, '').slice(0, 40) };
+}
+
+export async function signedInUser(env: Env, token: string): Promise<{ id: string; email: string } | null> {
+  return (await checkUser(env, token)).user;
+}
+
+/** 401 not_signed_in, saying which side Auth refused. Never includes the token. */
+export function notSignedIn(check: AuthCheck, path: string, origin: string | null): Response {
+  console.error(JSON.stringify({ event: 'auth_refused', path, auth_status: check.status, auth_code: check.code }));
+  return reply(401, { error: 'not_signed_in', auth_status: check.status, auth_code: check.code }, origin);
 }
 
 type Started = { payment_id: string; reference: string; amount_kobo: number; currency: string };
@@ -64,8 +85,9 @@ export async function checkout(request: Request, url: URL, env: Env): Promise<Re
   const space = url.searchParams.get('space') ?? '';
   if (!UUID.test(space)) return reply(400, { error: 'bad_space' }, origin);
 
-  const user = await signedInUser(env, token).catch(() => null);
-  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+  const check = await checkUser(env, token);
+  if (!check.user) return notSignedIn(check, '/v1/checkout', origin);
+  const user = check.user;
   if (!user.email) return reply(400, { error: 'no_email' }, origin);
 
   let started: Started;
@@ -115,8 +137,9 @@ export async function verifyReturn(request: Request, url: URL, env: Env): Promis
   const reference = url.searchParams.get('reference') ?? '';
   if (!/^wmt_[a-z0-9]{8,40}$/.test(reference)) return reply(400, { error: 'bad_reference' }, origin);
 
-  const user = await signedInUser(env, token).catch(() => null);
-  if (!user) return reply(401, { error: 'not_signed_in' }, origin);
+  const check = await checkUser(env, token);
+  if (!check.user) return notSignedIn(check, '/v1/payments/verify', origin);
+  const user = check.user;
 
   // Only the member's own payment.
   const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {
