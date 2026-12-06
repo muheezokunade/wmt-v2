@@ -55,9 +55,10 @@ export function Component() {
       }
     >
       <form onSubmit={onSubmit} noValidate={false}>
-        <label className={s.field}>
+        <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
           <input
+            id="signin-email"
             className={s.input}
             type="email"
             name="email"

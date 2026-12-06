@@ -55,10 +55,10 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
         <>
           <label className={s.label} htmlFor={`date-${r.id}`}>New date</label>
           <input id={`date-${r.id}`} className={s.input} type="date" min={dayAfter(r.deadline, tz)} value={date}
-            onChange={(e) => setDate(e.target.value)} style={{ fontSize: 16 }} />
+            onChange={(e) => setDate(e.target.value)} />
           <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (optional)</label>
           <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
-            style={{ fontSize: 16 }} />
+            />
           <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
             <Button disabled={busy || !date} onClick={() => void decide(true)}>Approve</Button>
             <Button variant="secondary" disabled={busy} onClick={() => void decide(false)}>Decline</Button>

@@ -14,11 +14,11 @@
   gap: 8px;
 }
 .head { justify-content: space-between; }
-.head h2 { margin: 0; font-size: 17px; }
+.head h2 { margin: 0; font-size: 1.0625rem; }
 
 .total {
   margin: 0;
-  font-size: clamp(32px, 8vw, 42px);
+  font-size: clamp(2rem, 8vw, 2.625rem);
   font-weight: var(--fw-hero);
 }
 

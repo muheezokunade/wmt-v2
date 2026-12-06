@@ -73,6 +73,6 @@
 
 .share select {
   font: inherit;
-  font-size: 16px;
+  font-size: 1rem;
   min-height: var(--tap);
 }

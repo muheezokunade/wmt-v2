@@ -5,15 +5,15 @@ import { checkScreen, watch } from './support';
 test('Today: a tick goes through the confirm sheet', async ({ page }, testInfo) => {
   const seen = watch(page);
   await page.goto('/dev/today');
-  const action = page.getByRole('button', { name: /Walk 6,000 steps/ });
+  const action = page.getByRole('checkbox', { name: /Walk 6,000 steps/ });
   await action.click();
   const sheet = page.getByRole('dialog', { name: 'Are you sure?' });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('Allaah sees you');
   await checkScreen(page, testInfo, seen, 'today-tick-sheet', 'Today');
   await sheet.getByRole('button', { name: 'Not yet' }).click();
-  await expect(action).toHaveAttribute('aria-pressed', 'false');
+  await expect(action).toHaveAttribute('aria-checked', 'false');
   await action.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
-  await expect(action).toHaveAttribute('aria-pressed', 'true');
+  await expect(action).toHaveAttribute('aria-checked', 'true');
 });

@@ -21,13 +21,36 @@ body {
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 15px;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
+/* The root keeps the browser's (or the member's) size, so 1rem = 16px by default; body text is 15px. */
+html {
+  font-size: 100%;
+}
+body {
+  font-size: var(--fs-body);
+}
+
+/* UI audit 6 Dec, finding 3: every size is in rem, so on iPhone the member's Larger Text setting
+   (Settings > Display & Brightness > Text Size) flows through. -apple-system-body sets the root size
+   from it (17px at the default setting). Only on iOS: macOS Safari supports it too, at 13px.
+   (-webkit-touch-callout exists only on iOS.) Only the size is taken; the font stays Manrope. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html {
+    font: -apple-system-body;
+    font-family: var(--font-sans);
+  }
+}
+
 a {
   color: inherit;
+}
+
+/* A screen's heading takes focus after a move (RouteFocus) for screen readers; no ring for that. */
+h1[tabindex='-1']:focus {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -43,9 +66,8 @@ a {
 
 /* iPhone Safari zooms into any field set under 16px as soon as it gets focus, and the zoomed page
    then scrolls sideways and loses its left margin (Qur'an "Pages read today", live test 4 Dec).
-   On touch screens, fields are at least 16px. A field drawn larger sets --field-fs to keep its size. */
-@media (pointer: coarse) {
-  html :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
-    font-size: max(16px, var(--field-fs, 16px));
-  }
+   Every field is at least 16px at every width (UI audit 6 Dec, finding 4), and grows with the
+   member's text size (1rem). A field drawn larger sets --field-fs to keep its size. */
+html :is(input, select, textarea):not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']) {
+  font-size: max(1rem, var(--field-fs, 1rem));
 }

@@ -6,6 +6,7 @@ import { lastSpaceId, pickSpace, useMySpaces } from '../lib/spaces';
 import { useProfile } from '../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { AppShell } from './AppShell';
+import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
 
@@ -45,6 +46,7 @@ export function AppGate() {
   if (inWelcome) {
     return (
       <SpaceContext.Provider value={space}>
+        <RouteFocus />
         <Outlet />
       </SpaceContext.Provider>
     );
@@ -52,6 +54,7 @@ export function AppGate() {
 
   return (
     <SpaceContext.Provider value={space}>
+      <RouteFocus />
       <AppShell />
     </SpaceContext.Provider>
   );

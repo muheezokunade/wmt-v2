@@ -55,7 +55,7 @@ test.describe('signed in', () => {
     test.skip(testInfo.project.name !== '390', 'runs once');
     await signIn(page);
     await page.goto('/today');
-    const action = page.getByRole('button', { name: /Walk 6,000 steps/ });
+    const action = page.getByRole('checkbox', { name: /Walk 6,000 steps/ });
     const failed = page.getByText("We couldn't load your day");
     await expect(action.or(failed)).toBeVisible();
     // A PR preview talks to staging, which only gets a PR's migrations when it merges.
@@ -63,20 +63,20 @@ test.describe('signed in', () => {
     test.skip(await action.isDisabled(), 'the day has locked (after 11pm Lagos time)');
 
     const ring = page.getByLabel(/Your day from 5am/).locator('div', { hasText: '%' }).first();
-    const before = await action.getAttribute('aria-pressed');
+    const before = await action.getAttribute('aria-checked');
     const pctBefore = await ring.innerText();
     await action.click();
     // D-17: confirm first (tick or untick), then the ring moves.
     await page.getByRole('dialog').getByRole('button', { name: before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     const after = before === 'true' ? 'false' : 'true';
-    await expect(action).toHaveAttribute('aria-pressed', after);
+    await expect(action).toHaveAttribute('aria-checked', after);
     await expect(ring).not.toHaveText(pctBefore);
 
     await page.reload();
-    await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', after);
+    await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', after);
 
-    await page.getByRole('button', { name: /Walk 6,000 steps/ }).click();
+    await page.getByRole('checkbox', { name: /Walk 6,000 steps/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
-    await expect(page.getByRole('button', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-pressed', before ?? 'false');
+    await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', before ?? 'false');
   });
 });

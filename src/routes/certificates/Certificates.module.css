@@ -1,6 +1,6 @@
 /* G-06: certificates. */
 .body { padding: 0 var(--page-x) 24px; }
-.muted { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); }
+.muted { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .list { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .row { display: block; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .rowTitle { display: block; font-size: var(--fs-row); font-weight: var(--fw-row); }
@@ -13,11 +13,11 @@
   outline: 6px solid var(--tint-today); outline-offset: -14px;
 }
 .paperEyebrow { margin: 14px 0 0; font-size: var(--fs-label); font-weight: var(--fw-label); letter-spacing: var(--ls-label); color: var(--label-today); }
-.paperTitle { margin: 6px 0 0; font-size: clamp(24px, 6vw, 34px); line-height: 1.15; font-weight: 700; }
-.paperName { margin: 10px 0 0; font-size: 20px; }
+.paperTitle { margin: 6px 0 0; font-size: clamp(1.5rem, 6vw, 2.125rem); line-height: 1.15; font-weight: 700; }
+.paperName { margin: 10px 0 0; font-size: 1.25rem; }
 .paperDetail { margin: 6px 0 0; font-size: var(--fs-meta); color: var(--ink-muted); }
 .paperDate { margin: 10px 0 0; font-size: var(--fs-meta); }
-.paperCode { margin: 14px 0 0; font-size: 12px; line-height: 17px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.paperCode { margin: 14px 0 0; font-size: 0.75rem; line-height: 1.0625rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .withdrawn { margin: 10px 0 0; font-size: var(--fs-meta); font-weight: 700; color: var(--danger); }
 .actions { margin-top: 20px; }
 @media print {

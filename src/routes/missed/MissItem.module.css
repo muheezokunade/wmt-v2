@@ -3,18 +3,18 @@
 .context { margin-top: 8px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--tint-money); border-radius: 4px; }
 .overdue { box-shadow: inset 3px 0 0 var(--danger); }
 .avatar { width: 40px; height: 40px; flex: none; box-sizing: border-box; padding: 2px; border-radius: var(--radius-pill); border: 2px solid var(--danger); display: block; }
-.face { width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
-.contextTitle { font-size: 15px; font-weight: 600; }
-.contextLine { font-size: 13px; color: var(--ink-muted); }
-.note { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 20px; }
-.sent { margin: 32px 0 0; font-size: var(--fs-body); line-height: 24px; text-align: center; }
-.h2 { margin: 24px 0 6px; font-size: 16px; font-weight: 700; }
-.help { margin: 0; font-size: 15px; line-height: 24px; color: var(--ink-soft); }
-.prompts { margin: 0; padding-left: 20px; font-size: 15px; line-height: 24px; color: var(--ink-soft); }
+.face { width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }
+.contextTitle { font-size: 0.9375rem; font-weight: 600; }
+.contextLine { font-size: 0.8125rem; color: var(--ink-muted); }
+.note { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; }
+.sent { margin: 32px 0 0; font-size: var(--fs-body); line-height: 1.5rem; text-align: center; }
+.h2 { margin: 24px 0 6px; font-size: 1rem; font-weight: 700; }
+.help { margin: 0; font-size: 0.9375rem; line-height: 1.5rem; color: var(--ink-soft); }
+.prompts { margin: 0; padding-left: 20px; font-size: 0.9375rem; line-height: 1.5rem; color: var(--ink-soft); }
 .proof { margin-top: 24px; display: flex; flex-direction: column; gap: 14px; }
-.proof h2 { margin: 0; font-size: 16px; font-weight: 700; }
-.file { display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1px dashed var(--field-border); border-radius: 4px; cursor: pointer; font-size: 15px; }
+.proof h2 { margin: 0; font-size: 1rem; font-weight: 700; }
+.file { display: flex; align-items: center; min-height: 52px; padding: 0 16px; border: 1px dashed var(--field-border); border-radius: 4px; cursor: pointer; font-size: 0.9375rem; }
 .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bail { margin-top: 28px; }
-.error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--danger); }
+.error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
