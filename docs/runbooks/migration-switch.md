@@ -14,6 +14,8 @@ The move itself is built and rehearsed every week (MG-02's dry run). This page i
 - [ ] **A backup** of production from that night (F-09), and its restore test green.
 - [ ] **Free day:** the switch day is a free day in both apps, so nobody's day is cut in half.
 
+For the staging Qur’an reader smoke check, open a page in Al-Fatihah or Al-Baqarah, such as page 11. Quran Foundation pre-live serves a limited part of the Mushaf. A page outside that range can say “This page isn’t available on the test server.” After the authorised production content setup, verify a page beyond Al-Baqarah before declaring the reader ready. [Quran Foundation’s pre-live coverage](https://api-docs.quran.foundation/docs/quickstart/).
+
 ## On the day, in this order
 
 1. **Freeze the old app.** Turn on its read-only notice; no new check-ins from here on. Note the time: that date is the **cutover**.

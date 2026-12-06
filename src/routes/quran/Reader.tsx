@@ -5,7 +5,7 @@ import { Button, ButtonLink, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
-import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
@@ -94,6 +94,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       setOpenAyah({ key: verse.key, page: reading.data.page, arabic: verse.text });
     }
   }, [target, reading.data]);
+  const pageUnavailable = reading.error instanceof ReaderPageUnavailable;
   const audioReading = useQuery({ ...contentQuery(page, reciter?.id), enabled: Boolean(reciter) });
   const audioVerses = reciter ? audioReading.data?.verses : reading.data?.verses;
   const nextPage = offset + 1 < maxPages ? mushafPageAt(beginning, offset + 1) : null;
@@ -194,8 +195,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
       </div>}
       {reading.isError && <div role="status">
-        <p>Couldn’t open this page.</p>
-        <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>
+        <p>{pageUnavailable ? 'This page isn’t available on the test server.' : 'Couldn’t open this page.'}</p>
+        {!pageUnavailable && <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>}
         {' '}<TextLink to="/grow/quran">Log pages read elsewhere</TextLink>
       </div>}
       {settings.mode === 'mushaf' && reading.data && (
