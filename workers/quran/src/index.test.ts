@@ -126,3 +126,31 @@ it('says which upstream step failed, without a secret, when the reader returns 5
   expect(logged).not.toMatch(/mock-secret|mock-provider-token|app-token/);
   log.mockRestore();
 });
+
+it('distinguishes an unsupported pre-live page from a temporary provider error', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  let status = 404;
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    return new Response(null, { status });
+  }));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const cache = { match: async () => undefined, put: vi.fn() } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = () => fresh(new Request('https://worker.example.test/v1/mushaf/300', {
+    headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer app-token' },
+  }), env, { waitUntil: vi.fn() }, cache);
+  try {
+    const missing = await call();
+    expect([missing.status, missing.headers.get('X-Reader-Error')]).toEqual([404, 'not_available:page']);
+    expect(log).not.toHaveBeenCalled();
+    status = 502;
+    const unavailable = await call();
+    expect([unavailable.status, unavailable.headers.get('X-Reader-Error')]).toEqual([503, 'content:502']);
+    expect(cache.put).not.toHaveBeenCalled();
+  } finally {
+    log.mockRestore();
+  }
+});
