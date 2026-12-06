@@ -13,6 +13,7 @@ import {
   naira,
   openPopup,
   paidUp,
+  startCardUpdate,
   startCheckout,
   useMembership,
   verifyPayment,
@@ -145,6 +146,27 @@ export function Component() {
             : "We couldn't cancel just now. Nothing has changed. Try again in a minute.",
       );
       setCancelPhase('asking');
+    }
+  }
+
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardNotice, setCardNotice] = useState<string | null>(null);
+  async function changeCard() {
+    setCardBusy(true);
+    setCardNotice(null);
+    setError(null);
+    try {
+      const { access_code, reference } = await startCardUpdate(space.id);
+      const outcome = await openPopup(access_code);
+      if (outcome === 'closed') { setCardNotice('Card not changed.'); return; }
+      await verifyPayment(reference);
+      const fresh = await membership.refetch();
+      const last4 = fresh.data?.card?.last4;
+      setCardNotice(last4 ? `Card saved. Your membership renews on the card ending ${last4}.` : 'Card saved. It may take a minute to show here.');
+    } catch (e) {
+      setError(FAILURE[e instanceof CheckoutError ? e.reason : 'server'] ?? FAILURE.server!);
+    } finally {
+      setCardBusy(false);
     }
   }
 
@@ -283,6 +305,14 @@ export function Component() {
               ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. Your membership renews on it each month.`
               : 'No card saved yet.'}
           </p>
+          {/* PAY-06 part 2 (Dec-54): Change card with a ₦50 card payment, which saves the new card for renewals. */}
+          {!exempt && sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status) && <>
+            <p className={s.help}>Changing card takes a ₦50 card payment, which saves the new card.</p>
+            <Button variant="secondary" disabled={cardBusy || !isPaymentsConfigured} onClick={() => void changeCard()}>
+              {cardBusy ? 'Opening Paystack…' : m?.card?.last4 ? 'Change card' : 'Add a card'}
+            </Button>
+            {cardNotice && <p className={s.notice} role="status">{cardNotice}</p>}
+          </>}
         </section>
 
         <section className={s.section} aria-labelledby="history-h">

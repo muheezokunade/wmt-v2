@@ -114,11 +114,16 @@ export class CheckoutError extends Error {
 }
 
 /** Asks the payments Worker to start a membership payment; returns Paystack's access code. */
-export async function startCheckout(spaceId: string, fetcher: typeof fetch = fetch): Promise<{ access_code: string; reference: string }> {
+/** PAY-06 part 2 (Dec-54): Change card, a ₦50 card payment that saves the new card for renewals. */
+export function startCardUpdate(spaceId: string, fetcher: typeof fetch = fetch) {
+  return startCheckout(spaceId, fetcher, '/v1/card/update');
+}
+
+export async function startCheckout(spaceId: string, fetcher: typeof fetch = fetch, path = '/v1/checkout'): Promise<{ access_code: string; reference: string }> {
   if (!paymentsUrl) throw new CheckoutError('unavailable');
   const token = await accessToken();
   if (!token) throw new CheckoutError('not_signed_in');
-  const call = (bearer: string) => fetcher(`${paymentsUrl}/v1/checkout?space=${encodeURIComponent(spaceId)}`, {
+  const call = (bearer: string) => fetcher(`${paymentsUrl}${path}?space=${encodeURIComponent(spaceId)}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${bearer}` },
   });
@@ -141,6 +146,7 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (response.status === 403) throw new CheckoutError('not_allowed');
   if (body.error === 'already_paid') throw new CheckoutError('already_paid');
   if (body.error === 'exempt') throw new CheckoutError('exempt');
+  if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
   throw new CheckoutError('server');
 }
 
