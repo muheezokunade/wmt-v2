@@ -23,7 +23,7 @@ set default_transaction_read_only = on;
 -- (migrations 20260515, 20260527, 20261101 in the old repo), so read that list from the function itself.
 \copy (select distinct d[1]::date as day, 'Free day (moved from old app)' as reason from (select pg_get_functiondef(to_regprocedure('public.get_member_status_range_base(uuid,date,date)')) as def) f cross join lateral regexp_matches(f.def, 'date ''\d{4}-\d{2}-\d{2}''(?:\s*,\s*date ''\d{4}-\d{2}-\d{2}'')+', 'g') as r(run) cross join lateral regexp_matches(r.run[1], '\d{4}-\d{2}-\d{2}', 'g') as d where r.run[1] like '%2026-05-16%' order by 1) to 'old_free_days.csv' csv header
 \copy (select id, user_id, month_start, amount, confirmed, confirmed_at from public.membership_payments) to 'old_membership_payments.csv' csv header
-\copy (select id, user_id, entry_date, mood, went_well, challenge, gratitude, tomorrow_commitment, body, image_paths from public.journal_entries) to 'old_journal_entries.csv' csv header
+\copy (select id, user_id, entry_date, mood, went_well, challenge, gratitude, tomorrow_commitment, body, image_paths, audio_path, audio_duration_seconds, audio_mime_type from public.journal_entries) to 'old_journal_entries.csv' csv header
 \copy (select id, entry_id, shared_with_user_id, share_type from public.journal_entry_shares) to 'old_journal_shares.csv' csv header
 
 -- Pardons, comeback plans and support plans (MG-01, D-06). The read-only role was first granted
@@ -54,4 +54,13 @@ select has_table_privilege('public.pardon_requests', 'select') and has_table_pri
 \else
   \echo 'support plans: not readable by this role yet (empty file)'
   \copy (select null::uuid as id, null::uuid as member_id, null::date as start_date, null::uuid as assigned_lead_id, null::text as status, null::timestamptz as created_at where false) to 'old_pip_plans.csv' csv header
+\endif
+
+-- Dec-53: rants (the read-only role was granted select on 6 Dec). Empty file if not readable.
+select has_table_privilege('public.rants', 'select') as can_rants \gset
+\if :can_rants
+  \copy (select id, user_id, text, is_anonymous, repost_of, status, created_at, audio_path, audio_duration_seconds, audio_mime_type, image_paths from public.rants) to 'old_rants.csv' csv header
+\else
+  \echo 'rants: not readable by this role yet (empty file)'
+  \copy (select null::uuid as id, null::uuid as user_id, null::text as text, null::boolean as is_anonymous, null::uuid as repost_of, null::text as status, null::timestamptz as created_at, null::text as audio_path, null::smallint as audio_duration_seconds, null::text as audio_mime_type, null::text[] as image_paths where false) to 'old_rants.csv' csv header
 \endif
