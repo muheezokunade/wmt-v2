@@ -11,6 +11,7 @@ import { profileKey, type Profile } from '../../lib/you';
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
+ * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -27,7 +28,8 @@ const PROFILE: Profile = {
 export function YouPreview() {
   // Dec-46: owners and admins pay no fee, so Membership is previewed as a member (?owner for the exempt view).
   const params = new URLSearchParams(window.location.search);
-  const space = window.location.pathname.includes('/membership') && !params.has('owner') ? { ...SPACE, role: 'member' as const } : SPACE;
+  const space = window.location.pathname.includes('/membership') && !params.has('owner') ? { ...SPACE, role: 'member' as const }
+    : params.has('admin') ? { ...SPACE, role: 'admin' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
@@ -36,7 +38,12 @@ export function YouPreview() {
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(
       membershipKey(SPACE.id, USER.id),
-      new URLSearchParams(window.location.search).has('paid')
+      params.has('renewal')
+        ? {
+            subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
+            plan, card: null, payments: [],
+          }
+        : params.has('paid')
         ? {
             subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
             plan,
@@ -94,6 +101,18 @@ export function YouPreview() {
       ],
       unassigned: [],
     });
+    qc.setQueryData(['my-extension', 'sub-1'], null);
+    const ext = (id: string, first_name: string, kind: 'donation' | 'renewal', status: 'pending' | 'approved' | 'declined' | 'expired', extra = {}) => ({
+      id, user_id: id, kind, status, reason: kind === 'donation' ? 'My salary comes in on Friday.' : 'My card was replaced; the new one arrives next week.',
+      deadline: inDays(kind === 'donation' ? 1 : 3), new_due_at: null, note: null, created_at: inDays(-0.2), decided_at: null,
+      member: { first_name, time_zone: 'Africa/Lagos' }, ...extra,
+    });
+    qc.setQueryData(['admin-extensions', SPACE.id], [
+      ext('x1', 'Halimah', 'donation', 'pending'),
+      ext('x2', 'Tunde', 'renewal', 'pending'),
+      ext('x3', 'Kareem', 'donation', 'approved', { new_due_at: inDays(6), note: 'Thank you for asking early.' }),
+      ext('x4', 'Zainab', 'renewal', 'declined', { note: 'Please pay this week.' }),
+    ]);
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
