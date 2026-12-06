@@ -68,10 +68,19 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const visible = settings.mode === 'verse'
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(beginning, verseStart + index))
     : [page];
+  const showTranslation = settings.mode === 'verse' && settings.show_translation && language !== 'ar';
   const pages = useQueries({ queries: visible.map((number) => ({
     queryKey: ['mushaf-page', number, reciter?.id, language],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       load<MushafPage>('/v1/mushaf/' + number + '?lang=' + language + (reciter ? '&reciter=' + reciter.id : ''), signal),
+    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
+  })) });
+  // A reciter-specific response can lack text that the page without audio already has.
+  const textPages = useQueries({ queries: visible.map((number, index) => ({
+    queryKey: ['mushaf-page', number, undefined, language],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      load<MushafPage>('/v1/mushaf/' + number + '?lang=' + language, signal),
+    enabled: showTranslation && Boolean(reciter && pages[index]?.data?.verses.some((verse) => !verse.translation)),
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   })) });
   const reading = pages.at(-1)!;
@@ -188,11 +197,23 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             onAyah={(key) => showAyah(key, reading.data!)} />
         </section>
       )}
-      {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
-        <h2 className={s.pageMarker}>Page {result.data.page}</h2>
-        <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent}
-          onAyah={(key) => showAyah(key, result.data!)} />
-      </section>)}
+      {settings.mode === 'verse' && pages.map((result, index) => {
+        if (!result.data) return null;
+        const source = result.data;
+        const text = showTranslation ? textPages[index]?.data : undefined;
+        const translations = new Map(text?.verses.map((verse) => [verse.key, verse.translation]));
+        const display = !text ? source : {
+          ...source,
+          verses: source.verses.map((verse) => ({
+            ...verse, translation: verse.translation || translations.get(verse.key),
+          })),
+        };
+        return <section key={source.page}>
+          <h2 className={s.pageMarker}>Page {source.page}</h2>
+          <ReaderText data={display} settings={{ ...settings, show_translation: showTranslation }}
+            playing={activeAyah} preview={load !== readerContent} onAyah={(key) => showAyah(key, source)} />
+        </section>;
+      })}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
         <Button variant="secondary" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>Previous page</Button>
