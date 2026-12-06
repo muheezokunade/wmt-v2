@@ -4,11 +4,13 @@ create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(2);
 
+-- Due long ago, so they come first even when the database already holds other due events (the staging dry run).
+
 insert into public.webhook_events (event, event_key, signature_ok, payload, result, attempts, retry_after) values
-  ('refund.processed', 'refund.processed:r66-1', true, '{}', 'not_reversed', 1, now() - interval '1 minute'),
-  ('charge.dispute.resolve', 'charge.dispute.resolve:r66-2', true, '{}', 'verify_failed', 1, now() - interval '1 minute'),
-  ('refund.processed', 'refund.processed:r66-3', true, '{}', 'applied', 1, now() - interval '1 minute'),
-  ('charge.dispute.create', 'charge.dispute.create:r66-4', true, '{}', 'verify_failed', 1, now() - interval '1 minute');
+  ('refund.processed', 'refund.processed:r66-1', true, '{}', 'not_reversed', 1, '2000-01-01 00:00+00'),
+  ('charge.dispute.resolve', 'charge.dispute.resolve:r66-2', true, '{}', 'verify_failed', 1, '2000-01-01 00:00+00'),
+  ('refund.processed', 'refund.processed:r66-3', true, '{}', 'applied', 1, '2000-01-01 00:00+00'),
+  ('charge.dispute.create', 'charge.dispute.create:r66-4', true, '{}', 'verify_failed', 1, '2000-01-01 00:00+00');
 
 create temp table mine as select id, event_key from public.webhook_events where event_key like '%:r66-%';
 select results_eq($$ select m.event_key from public.due_webhook_retries(100) d join mine m using (id) order by 1 $$,
