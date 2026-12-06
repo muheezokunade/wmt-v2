@@ -17,10 +17,13 @@ import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPag
 
 const details: CircleDetails = {
   members: ['Mariam', 'Abdullah', 'Yusuf', 'Halimah', 'Zainab'].map((first_name, i) => ({
-    first_name, user_id: String(i), member_status: 'active', member_role: i === 0 ? 'checker' : 'member',
+    first_name, user_id: String(i), member_status: 'active', member_role: i < 2 ? 'checker' : 'member',
     pages: [14, 22, 30, 6, 0][i]!, goal_done: i < 3,
   })),
-  checks: [{ id: 'check-2', member_id: '2', checker_id: '0', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null }, { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }],
+  checks: [
+    { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null },
+    { id: 'check-2', member_id: '0', checker_id: '1', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null },
+  ],
   meetings: [], notes: [],
 };
 
@@ -120,7 +123,7 @@ export function Component() {
         <section className={s.block}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}
-            details={details} user="2" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
+            details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>
       </div>}
       <BottomNav />
