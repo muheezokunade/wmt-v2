@@ -47,6 +47,16 @@ const arabicDigits = (n: string) => n.replace(/\d/g, (d) => String.fromCharCode(
 /** The ayah number as printed at its end: ﴿٦﴾. */
 export const ayahMarker = (key: string) => '﴿' + arabicDigits(key.split(':')[1] ?? '') + '﴾';
 
+/** Some Hafs responses already carry their printed ayah number. Leave their text intact. */
+export function arabicWithAyahNumber(arabic: string, key: string): string {
+  const number = key.split(':')[1] ?? '';
+  const ending = arabic.trimEnd().replace(/[\u061c\u200e\u200f\u2066-\u2069]/g, '');
+  const digits = ending.match(/([0-9٠-٩۰-۹]+)\s*[﴾﴿۝]?$/u)?.[1];
+  const normalized = digits?.replace(/[٠-٩۰-۹]/g, (digit) => String(digit.charCodeAt(0) - (digit <= '٩' ? 0x0660 : 0x06f0)));
+  if (normalized === number || ending.endsWith('۝')) return arabic;
+  return `${arabic} ${ayahMarker(key)}`;
+}
+
 function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
   const out: string[] = [];
   let line = '';
@@ -167,7 +177,7 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const bottom = H - 300;
   const room = bottom - top;
   const textWidth = W - 2 * M;
-  const arabic = `${card.arabic} ${ayahMarker(card.key)}`;
+  const arabic = arabicWithAyahNumber(card.arabic, card.key);
   // Make room for the actual translation rather than reserving a fixed share of the card.
   let ar: ReturnType<typeof fit> = null;
   let tr: ReturnType<typeof fit> = null;
