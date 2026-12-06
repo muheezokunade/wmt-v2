@@ -22,23 +22,18 @@ jobs:
         run: |
           psql "$OLD_APP_DB_URL" -X -v ON_ERROR_STOP=0 -P pager=off <<'SQL'
           set default_transaction_read_only = on;
-          \echo '== rants columns'
-          select a.attname as col, format_type(a.atttypid, a.atttypmod) as type, a.attnotnull as not_null
-            from pg_attribute a where a.attrelid = 'public.rants'::regclass and a.attnum > 0 and not a.attisdropped order by a.attnum;
-          \echo '== tables that reference rants (reactions, replies...)'
-          select conrelid::regclass as tbl, conname from pg_constraint where confrelid = 'public.rants'::regclass;
-          \echo '== rants counts'
-          select count(*) as rows, count(*) filter (where cardinality(image_paths) > 0) as with_images,
-                 coalesce(sum(cardinality(image_paths)), 0) as images, max(cardinality(image_paths)) as most_images,
-                 count(*) filter (where nullif(audio_path, '') is not null) as with_audio,
-                 count(*) filter (where nullif(audio_path, '') is not null and cardinality(image_paths) > 0) as audio_and_images,
-                 min(created_at)::date as first, max(created_at)::date as last
-            from public.rants;
-          \echo '== file name endings (rants images, rants audio, journal audio)'
-          select 'rant image' as what, lower(substring(p from '\.([A-Za-z0-9]+)$')) as ext, count(*) from public.rants, unnest(image_paths) p group by 2
-          union all select 'rant audio', lower(substring(audio_path from '\.([A-Za-z0-9]+)$')), count(*) from public.rants where nullif(audio_path,'') is not null group by 2
-          union all select 'journal audio', lower(substring(audio_path from '\.([A-Za-z0-9]+)$')), count(*) from public.journal_entries where nullif(audio_path,'') is not null group by 2;
-          \echo '== path prefixes (first segment only, which hints at the bucket layout)'
-          select 'rant' as what, split_part(p, '/', 1) ~ '^[0-9a-f-]{36}$' as starts_with_uuid, count(*) from public.rants, unnest(image_paths) p group by 2
-          union all select 'journal audio', split_part(audio_path, '/', 1) ~ '^[0-9a-f-]{36}$', count(*) from public.journal_entries where nullif(audio_path,'') is not null group by 2;
+          \echo '== rant status, reposts, text length'
+          select status, count(*), count(*) filter (where repost_of is not null) as reposts,
+                 count(*) filter (where is_anonymous) as anonymous,
+                 count(*) filter (where char_length(btrim(text)) < 2) as text_under_2,
+                 count(*) filter (where char_length(text) > 2000) as text_over_2000
+            from public.rants group by status order by 1;
+          \echo '== journal audio: duration known?'
+          select count(*) filter (where nullif(audio_path,'') is not null) as with_audio from public.journal_entries;
+          \echo '== likes, comments, reposts tables readable and counts'
+          select has_table_privilege('public.rant_likes','select') as likes, has_table_privilege('public.rant_comments','select') as comments,
+                 has_table_privilege('public.rant_reposts','select') as reposts;
+          \echo '== journal_entries columns about audio'
+          select a.attname, format_type(a.atttypid, a.atttypmod) from pg_attribute a
+           where a.attrelid = 'public.journal_entries'::regclass and a.attnum > 0 and not a.attisdropped and a.attname ~ 'audio';
           SQL
