@@ -48,6 +48,9 @@ export function Component() {
   const [offset, setOffset] = useState(0);
   const [mode, setMode] = useState<'write' | 'record'>('write');
   const [voiceId, setVoiceId] = useState<string | null>(null);
+  // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
+  const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
+  const [closing, setClosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<{ streak: number | null; offline: boolean } | null>(null);
 
@@ -104,14 +107,33 @@ export function Component() {
   async function close() {
     if (!d) return;
     setError(null);
-    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voiceId, prompt, share_with: share });
+    let voice = voiceId;
+    if (mode === 'record' && !voice) {
+      if (voiceState.recording) {
+        setError('Stop your recording first, then close your day.');
+        return;
+      }
+      if (voiceState.unsent) {
+        try {
+          const file = await uploadFile({ spaceId: space.id, kind: 'journal_note', blob: voiceState.unsent.blob, seconds: voiceState.unsent.seconds });
+          voice = file.id;
+          setVoiceId(file.id);
+        } catch {
+          setError("We couldn't upload your voice note, so your day isn't closed yet. Try again, or write it instead.");
+          return;
+        }
+      }
+    }
+    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
     const result = await flushEntries();
     // Today's entry joins the past entries and the gratitude count on the thanks screen.
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
     if (result.refused) {
-      setError("This day can't be closed any more.");
+      setError(result.refusedReason === 'wrong_file'
+        ? "Your voice note couldn't be attached. Record it again, or write it instead."
+        : "This day can't be closed any more.");
       return;
     }
     setClosed({ streak: result.streak, offline: result.offline });
@@ -192,7 +214,7 @@ export function Component() {
             Voice reflection saved. It goes with your entry.
           </p>
         ) : (
-          <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} />
+          <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
         )}
 
         <h2 className={s.h2}>Tomorrow starts with</h2>
@@ -227,14 +249,18 @@ export function Component() {
           </div>
         )}
 
-        {error && mode === 'write' && (
+        {/* Bug 4: errors show in both modes (a refused voice note was silent before). */}
+        {error && (mode === 'write' || !voiceState.unsent) && (
           <p className={s.error} role="alert">
             {error}
           </p>
         )}
         <div className={s.actions}>
-          <Button block onClick={() => void close().catch(() => setError('Something went wrong. Your entry is saved on this phone.'))}>
-            Close my day
+          <Button block disabled={closing} onClick={() => {
+            setClosing(true);
+            void close().catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
+          }}>
+            {closing ? 'Closing…' : 'Close my day'}
           </Button>
         </div>
 
