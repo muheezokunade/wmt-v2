@@ -44,14 +44,19 @@ select results_eq($$ select kind, count(*)::int from migration.issues where old_
   $$ values ('rant_extra_image', 2), ('rant_not_active', 1) $$, 'what isn''t moved is reported for an admin');
 select is(migration.run_rants(null, '2026-12-05') ->> 'rants_moved', '0', 'running the move again moves nothing twice');
 
--- The copy at the switch.
-select is((select f.kind || ' ' || f.duration_seconds from public.files f
-            where f.id = (migration.attach_rant_file('c5800000-0000-4000-8000-000000000005', 'a/1.webm', 'audio/webm', 1000) ->> 'file_id')::uuid),
+-- The copy at the switch (each call first, then what it wrote).
+create temp table attached (name text primary key, file uuid);
+insert into attached values
+  ('voice', (migration.attach_rant_file('c5800000-0000-4000-8000-000000000005', 'a/1.webm', 'audio/webm', 1000) ->> 'file_id')::uuid);
+insert into attached values
+  ('voice again', (migration.attach_rant_file('c5800000-0000-4000-8000-000000000005', 'a/1.webm', 'audio/webm', 1000) ->> 'file_id')::uuid);
+insert into attached values
+  ('image', (migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/1.jpg', 'image/jpeg', 500) ->> 'file_id')::uuid);
+select is((select f.kind || ' ' || f.duration_seconds from public.files f join attached a on a.file = f.id where a.name = 'voice'),
   'community_voice_note 40', 'a rant''s voice note becomes the post''s voice note, with its length');
-select is((pg_temp.post('c5800000-0000-4000-8000-000000000005')).file_id,
-  (migration.attach_rant_file('c5800000-0000-4000-8000-000000000005', 'a/1.webm', 'audio/webm', 1000) ->> 'file_id')::uuid,
-  'attached to the post, and the same file when the copy runs again');
-select is((select kind from public.files where id = (migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/1.jpg', 'image/jpeg', 500) ->> 'file_id')::uuid),
+select results_eq($$ select (pg_temp.post('c5800000-0000-4000-8000-000000000005')).file_id, (select file from attached where name = 'voice again') $$,
+  $$ select file, file from attached where name = 'voice' $$, 'attached to the post, and the same file when the copy runs again');
+select is((select f.kind from public.files f join attached a on a.file = f.id where a.name = 'image'),
   'post_image', 'the first image becomes the post''s image');
 select throws_ok($$ select migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/2.jpg', 'image/jpeg', 500) $$,
   '22023', 'not_the_rant_file', 'an extra image is not attached (it was reported)');
@@ -65,9 +70,11 @@ insert into migration.old_journal_entries (id, user_id, entry_date, audio_path, 
 insert into public.journal_entries (space_id, user_id, day, reflection, client_id)
   select id, 'a5800000-0000-4000-8000-0000000000e1', '2026-11-20', 'Moved entry', migration.stable_uuid('journal:d5800000-0000-4000-8000-000000000001')
     from public.spaces where slug = 'wmt';
+insert into attached values
+  ('journal', (migration.attach_journal_voice('d5800000-0000-4000-8000-000000000001', 'j/1.webm', 'audio/webm', 900) ->> 'file_id')::uuid);
 select is((select f.kind || ' ' || f.duration_seconds from public.journal_entries j join public.files f on f.id = j.voice_file_id
             where j.client_id = migration.stable_uuid('journal:d5800000-0000-4000-8000-000000000001')
-              and f.id = (migration.attach_journal_voice('d5800000-0000-4000-8000-000000000001', 'j/1.webm', 'audio/webm', 900) ->> 'file_id')::uuid),
+              and f.id = (select file from attached where name = 'journal')),
   'journal_note 55', 'the old journal voice note is the moved entry''s voice note');
 select is(migration.media_plan(), '{"rant_voice_notes": 1, "rant_first_images": 1, "rant_extra_images_reported": 2, "rant_files_attached": 2, "journal_voice_notes": 1, "journal_voice_attached": 1}'::jsonb,
   'the compare''s media counts');

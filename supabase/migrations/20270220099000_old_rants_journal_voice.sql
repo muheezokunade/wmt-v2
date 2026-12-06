@@ -111,7 +111,7 @@ begin
   if v_file is null then
     select * into o from migration.old_rants where id = p_old_rant;
     if o.id is null then raise exception 'unknown_rant' using errcode = '22023'; end if;
-    v_voice := p_path = nullif(o.audio_path, '');
+    v_voice := coalesce(p_path = nullif(o.audio_path, ''), false);
     if not v_voice and (nullif(o.audio_path, '') is not null or p_path is distinct from o.image_paths[1]) then
       raise exception 'not_the_rant_file' using errcode = '22023';     -- extra images aren't moved (reported)
     end if;
