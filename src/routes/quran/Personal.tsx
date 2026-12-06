@@ -115,7 +115,6 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
     </section>}
     {savedAyahs.length > 0 && <section className={s.block}>
       <h2>Saved ayat</h2>
-      <p className={s.muted}>Added from the Mushaf. Revise them with your portions.</p>
       {savedAyahs.map((item) => <Row key={item.ayah_key} title={'Ayah ' + item.ayah_key} subline={'Page ' + item.page} />)}
     </section>}
     <section className={s.block}>

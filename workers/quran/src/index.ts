@@ -1,4 +1,4 @@
-import { encChapterTranslations, getTafsir, getTranslation } from './ayah';
+import { encChapterTranslations, englishTranslation, englishTranslationIds, getTafsir, getTranslation, NotAvailable } from './ayah';
 import { manuscriptHeadings, surahStarts } from './layout';
 
 type Env = {
@@ -10,12 +10,13 @@ type Env = {
 };
 
 type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number; position?: number };
+type VerseTranslation = { resource_id?: number; text: string };
 type Verse = {
   verse_key: string;
   juz_number: number;
   text_qpc_hafs: string;
   text_indopak_nastaleeq?: string;
-  translations?: { text: string }[];
+  translations?: VerseTranslation[];
   words?: PageWord[];
   audio?: { url: string; segments?: unknown };
 };
@@ -25,10 +26,18 @@ const content = 'https://apis-prelive.quran.foundation/content/api/v4';
 const oauth = 'https://prelive-oauth2.quran.foundation/oauth2/token';
 const audioHosts = new Set(['verses.quran.foundation', 'verses.quran.com', 'audio.qurancdn.com', 'download.quranicaudio.com', 'quranicaudio.com']);
 let token: { value: string; expires: number } | undefined;
+
+// Which upstream step failed, and its HTTP status. Never carries a token, a secret or a member's data.
+export class UpstreamError extends Error {
+  constructor(readonly stage: 'oauth' | 'content' | 'quranenc', readonly status: number, readonly detail = '') {
+    super(stage + ':' + status + (detail ? ':' + detail : ''));
+  }
+}
 let pendingToken: Promise<string> | undefined;
 
 async function fetchToken(env: Env) {
-  const scope = env.QF_CONTENT_SCOPE || 'content.quran.read content.audio.read content.metadata.read content.translations.read';
+  // Tafsir needs its own scope: without it Quran Foundation answers 403 insufficient_scope.
+  const scope = env.QF_CONTENT_SCOPE || 'content.quran.read content.audio.read content.metadata.read content.translations.read content.tafsirs.read';
   const request = (requestedScope: string) => fetch(oauth, {
     method: 'POST',
     headers: {
@@ -40,12 +49,16 @@ async function fetchToken(env: Env) {
   });
   let response = await request(scope);
   if (!env.QF_CONTENT_SCOPE && response.status === 400) {
-    const body = await response.json() as { error?: string };
+    const body = await response.clone().json().catch(() => ({})) as { error?: string };
     if (body.error === 'invalid_scope') response = await request('content');
   }
-  if (!response.ok) throw new Error('oauth_unavailable');
+  if (!response.ok) {
+    // OAuth error codes are fixed words (invalid_client, invalid_scope...), safe to log.
+    const body = await response.json().catch(() => ({})) as { error?: unknown };
+    throw new UpstreamError('oauth', response.status, typeof body.error === 'string' ? body.error.replace(/[^a-z_]/g, '').slice(0, 40) : '');
+  }
   const data = await response.json() as { access_token?: string; expires_in?: number };
-  if (!data.access_token || !Number.isFinite(data.expires_in)) throw new Error('oauth_unavailable');
+  if (!data.access_token || !Number.isFinite(data.expires_in)) throw new UpstreamError('oauth', response.status, 'no_token');
   token = { value: data.access_token, expires: Date.now() + Math.max(0, data.expires_in! - 30) * 1000 };
   return token.value;
 }
@@ -67,7 +80,7 @@ async function quranContent<T>(env: Env, path: string): Promise<T> {
     if (token?.value === value) token = undefined;
     response = await get(await accessToken(env));
   }
-  if (!response.ok) throw new Error('content_unavailable');
+  if (!response.ok) throw new UpstreamError('content', response.status);
   return response.json() as Promise<T>;
 }
 
@@ -96,7 +109,7 @@ type PageLanguage = 'en' | 'yo' | 'ha' | 'ar';
 async function pageContent(env: Env, page: number, reciter: number | null, language: PageLanguage = 'en') {
   const params = new URLSearchParams({
     mushaf: '1', fields: 'text_qpc_hafs,text_indopak_nastaleeq',
-    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: '131', per_page: '50',
+    words: 'true', word_fields: 'code_v2,text_qpc_hafs,page_number,line_number,position', translations: englishTranslationIds, per_page: '50',
   });
   if (reciter !== null) params.set('audio', String(reciter));
   const verses: Verse[] = [];
@@ -127,7 +140,7 @@ async function pageContent(env: Env, page: number, reciter: number | null, langu
         ? await encChapterTranslations([...new Set(verses.map((verse) => verse.verse_key.split(':')[0]!))], language).catch(() => null)
         : null;
       const translationOf = (verse: Verse) => language === 'ar' ? null
-        : language === 'en' ? verse.translations?.[0]?.text ?? null
+        : language === 'en' ? englishTranslation(verse.translations)?.text ?? null
         : enc?.get(verse.verse_key)?.text ?? null;
       return {
         page, juz: verses[0]!.juz_number,
@@ -177,7 +190,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
   }
   const headers = new Headers({
     'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin', 'Cache-Control': 'private, no-store',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Expose-Headers': 'X-Reader-Error', Vary: 'Origin', 'Cache-Control': 'private, no-store',
   });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return new Response(null, { status: 405, headers });
@@ -212,7 +225,17 @@ export async function handle(request: Request, env: Env, context: Context, cache
     const body = JSON.stringify(result);
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers });
-  } catch {
+  } catch (error) {
+    if (error instanceof NotAvailable) {
+      headers.set('X-Reader-Error', 'not_available:' + error.message);
+      return new Response(null, { status: 404, headers });
+    }
+    // The reviewer and Workers Logs can see which step failed (e.g. "oauth:401:invalid_client") without a secret.
+    const reason = error instanceof UpstreamError ? error.message
+      : error instanceof Error && error.name === 'TimeoutError' ? 'timeout'
+      : error instanceof Error && /^[a-z_]{1,40}$/.test(error.message) ? error.message : 'error';
+    console.error(JSON.stringify({ event: 'reader_upstream_failed', path: url.pathname, reason }));
+    headers.set('X-Reader-Error', reason);
     return new Response(null, { status: 503, headers });
   }
 }

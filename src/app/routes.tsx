@@ -56,6 +56,8 @@ export const routes: RouteObject[] = [
       { path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
       // A-01: the missed-day queue.
       { path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      // D-20: requests for more time (only the owner decides).
+      { path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
       { path: '/admin/members', lazy: () => import('../routes/admin/Members') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
@@ -146,6 +148,7 @@ export const routes: RouteObject[] = [
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },

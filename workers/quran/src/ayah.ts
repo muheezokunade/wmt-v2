@@ -10,6 +10,17 @@ type FoundationTafsir = {
   verses?: Record<string, { text?: string }>;
 };
 
+// Not offered by this Quran Foundation server (pre-live carries fewer resources than production).
+export class NotAvailable extends Error {}
+
+// English: The Clear Quran (131) where the server has it; pre-live only carries M.A.S. Abdel Haleem (85).
+const englishNames: Record<number, string> = { 131: 'The Clear Quran · Mustafa Khattab', 85: 'The Qur’an · M.A.S. Abdel Haleem' };
+export const englishTranslationIds = '131,85';
+export function englishTranslation(rows: Array<{ resource_id?: number; text: string }> | undefined) {
+  const row = [131, 85].map((id) => rows?.find((item) => item.resource_id === id && item.text)).find(Boolean);
+  return row ? { text: row.text, name: englishNames[row.resource_id!]! } : null;
+}
+
 const editions: Record<EncLanguage, string> = { yo: 'yoruba_mikail', ha: 'hausa_gummi' };
 const quranEnc = 'https://quranenc.com/api/v1';
 
@@ -48,12 +59,12 @@ export async function encChapterTranslations(chapters: string[], language: EncLa
 export async function getTranslation(getContent: Content, ayah: string, language: Exclude<Language, 'ar'>) {
   const [chapter, verse] = ayah.split(':');
   if (language === 'en') {
-    const { translations } = await getContent<{ translations: Array<{ text: string; verse_key?: string }> }>(
-      '/translations/131/by_ayah/' + ayah + '?fields=verse_key,text',
+    const { verse } = await getContent<{ verse: { verse_key?: string; translations?: Array<{ resource_id?: number; text: string }> } }>(
+      '/verses/by_key/' + ayah + '?translations=' + englishTranslationIds + '&fields=verse_key',
     );
-    const row = translations.find((item) => !item.verse_key || item.verse_key === ayah);
-    if (!row?.text) throw new Error('translation_unavailable');
-    return { text: row.text, name: 'The Clear Quran · Mustafa Khattab', language: 'en', source: 'Quran Foundation' };
+    const row = verse?.verse_key === undefined || verse.verse_key === ayah ? englishTranslation(verse?.translations) : null;
+    if (!row) throw new NotAvailable('translation');
+    return { text: row.text, name: row.name, language: 'en', source: 'Quran Foundation' };
   }
   const [edition, { result }] = await Promise.all([
     encEdition(language),
@@ -68,12 +79,14 @@ type Resource = { id: number; name: string; author_name: string; slug: string; l
 async function sadiResource(getContent: Content) {
   const { tafsirs } = await getContent<{ tafsirs: Resource[] }>('/resources/tafsirs?language=ar');
   const matching = tafsirs.filter((item) => {
+    if (!['arabic', 'english'].includes(item.language_name.toLowerCase())) return false;
     const searchable = (item.name + ' ' + item.author_name + ' ' + item.slug).toLowerCase()
       .replace(/['’‘ʻ-]/g, '').replace(/\s+/g, '');
     return /saadi|sadi|السعدي/.test(searchable);
   });
   const selected = matching.find((item) => item.language_name.toLowerCase() === 'english') ?? matching[0];
-  if (!selected) throw new Error('tafsir_unavailable');
+  // Production has the Arabic as-Sa'di (91); pre-live only has it in Russian, which we don't show.
+  if (!selected) throw new NotAvailable('tafsir');
   return { id: selected.id, name: selected.name, language: selected.language_name.toLowerCase() === 'english' ? 'en' : 'ar' };
 }
 

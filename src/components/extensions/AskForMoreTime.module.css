@@ -1,0 +1,7 @@
+.box { margin-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.box h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.status { margin: 0; font-size: 15px; line-height: 24px; color: var(--ink-soft); }
+.label { font-size: 15px; font-weight: 600; }
+.textarea { width: 100%; box-sizing: border-box; min-height: 96px; padding: 12px 14px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 16px; line-height: 22px; background: var(--surface); color: var(--ink); resize: vertical; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.error { margin: 0; font-size: var(--fs-meta); line-height: 20px; color: var(--danger); }

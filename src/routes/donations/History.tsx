@@ -11,7 +11,6 @@ export function DonationHistoryView({ data, page, onPage, back, upload }: {
   return <>
     <SubHeader title="Donation history" backTo={back} />
     <div className={s.body}>
-      <p className={s.muted}>Only donations for missed commitments appear here. Confirmed totals use the date you sent the proof.</p>
       {data.history.length ? data.history.map((item) => (
         <Row key={item.id} title={'Missed day · ' + dateLabel(item.day)}
           subline={status[item.status] + (item.proof_date ? ' · Proof sent ' + dateLabel(item.proof_date) : '')}

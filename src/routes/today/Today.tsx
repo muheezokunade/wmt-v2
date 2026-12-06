@@ -688,7 +688,7 @@ export function Component() {
               {sister && (
                 <Toggle
                   title="Excused days"
-                  subline="Shows the five as “Remember Allah” at each prayer time. Saved only on this phone."
+                  subline="Shows the five as “Remember Allah” at each prayer time."
                   checked={excused}
                   onChange={(on) => {
                     writeFlag(EXCUSED_KEY, on);

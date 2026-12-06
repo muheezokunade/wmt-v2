@@ -94,7 +94,7 @@ export function Component() {
     try {
       await reviewItem(current.id, accept, accept ? undefined : note);
       await queryClient.invalidateQueries({ queryKey: queueKey(space.id) });
-      setNotice(accept ? `Confirmed ${current.owner.first_name ?? 'the member'}'s ${KIND[current.kind].toLowerCase()}.` : 'Asked again. They can see your note.');
+      setNotice(accept ? `Confirmed ${current.owner.first_name ?? 'the member'}'s ${KIND[current.kind].toLowerCase()}.` : 'Asked again.');
       setSelected(null);
     } catch (err) {
       setError(err instanceof Error && err.message.includes('not_submitted') ? 'That item has changed. Refresh and look again.' : 'Something went wrong. Please try again.');
@@ -232,10 +232,6 @@ export function Component() {
                   Ask again
                 </Button>
               </div>
-              <p className={s.detailLine}>
-                Confirming clears it and unblocks ticking if nothing else is overdue. Ask again keeps it open and tells the member why. Both go to the
-                audit log with your name.
-              </p>
               {error && (
                 <p className={s.errors} role="alert">
                   {error}

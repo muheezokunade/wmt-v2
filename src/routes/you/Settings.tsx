@@ -167,7 +167,7 @@ export function Component() {
           </div>
           <span className={s.label}>Brother or sister</span>
           <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
-          <p className={s.help}>Set when you joined. Ask an admin to change it.</p>
+          <p className={s.help}>Ask an admin to change it.</p>
         </section>
 
         {(spaces.data?.length ?? 0) > 1 && (
@@ -196,7 +196,6 @@ export function Component() {
 
         <section className={s.section} aria-labelledby="prayer-h">
           <h2 id="prayer-h">Prayer times</h2>
-          <p className={s.help}>Your city puts Fajr to Isha on Today&apos;s arc and times your actions around the prayers.</p>
           <label className={s.label} htmlFor="prayer-city">
             City
           </label>
@@ -215,7 +214,6 @@ export function Component() {
               </option>
             ))}
           </select>
-          <p className={s.help}>Times come from Aladhan (aladhan.com); only your city and method are sent.</p>
           <div className={s.actions}>
             <Button
               variant="secondary"
@@ -272,7 +270,7 @@ export function Component() {
           {push === 'on' || push === 'off' ? (
             <Toggle
               title="Notifications on this device"
-              subline="Your morning plan, an 8pm nudge, the last call before the lock and deadline reminders. Nothing between 11:30pm and 5am except the last call."
+              subline="Your morning plan, an 8pm nudge, the last call before the lock and deadline reminders."
               checked={push === 'on'}
               disabled={busy !== null}
               onChange={(on) => void togglePush(on)}
@@ -309,7 +307,7 @@ export function Component() {
               Changes from {zoneNow.replace(/_/g, ' ')} to {zonePending.replace(/_/g, ' ')} on {shortDate(profile.data.time_zone_from)}.
             </p>
           )}
-          <p className={s.help}>Your day, the 11pm lock and the 9am deadlines follow your own time. A change starts the next day, once every 30 days.</p>
+          <p className={s.help}>A change starts the next day, once every 30 days.</p>
           <div className={s.actions}>
             <Button variant="secondary" disabled={busy !== null || !profile.data || zoneShown === (zonePending ?? zoneNow)} onClick={() => void changeZone()}>
               Change time zone
@@ -329,7 +327,6 @@ export function Component() {
 
         <section className={s.section} aria-labelledby="data-h">
           <h2 id="data-h">Your data</h2>
-          <p className={s.help}>A zip of everything WMT keeps about you, with your voice notes and proofs.</p>
           <div className={s.actions}>
             <Button variant="secondary" disabled={busy !== null} onClick={() => void download()}>
               {busy === 'download' ? 'Preparing…' : 'Download my data'}
