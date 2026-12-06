@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(44);
+select plan(45);
 
 -- Fixtures (as postgres) -------------------------------------------------------
 
@@ -200,8 +200,8 @@ where space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_circles (space_id,name)
 select space_id,'Hifdh circle' from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
-insert into public.quran_profiles (space_id,user_id)
-select space_id,user_id from public.memberships
+insert into public.quran_profiles (space_id,user_id,reader_page,reader_ayah,reader_bookmarks)
+select space_id,user_id,1,'1:1','{"1:1":1}'::jsonb from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_reading_days (space_id,user_id,day,pages)
 select space_id,user_id,current_date,10 from public.memberships
@@ -323,6 +323,11 @@ select is(private.is_member('0000000b-0000-0000-0000-000000000000'), false,
 select is(private.has_role('0000000b-0000-0000-0000-000000000000',
             '{owner,admin,mentor,moderator,member}'), false,
   'has_role(B, any role) is false for A owner');
+
+select is_empty(
+  $$ select reader_page, reader_ayah, reader_bookmarks from public.quran_profiles
+       where space_id = '0000000b-0000-0000-0000-000000000000' $$,
+  'A owner cannot read the last place or bookmarks of Space B members');
 
 -- Writes into Space B: filtered out by RLS (updates) or refused (the rest).
 select is_empty(

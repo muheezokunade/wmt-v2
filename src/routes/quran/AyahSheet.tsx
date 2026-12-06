@@ -37,19 +37,22 @@ export function TranslationText({ item, footnotes = false }: { item: Translation
 }
 
 
-export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose }: {
+export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose }: {
   ayah: string;
   arabic?: string;
   language: QuranLanguage;
   load: Load;
   saved: boolean;
   onSave: () => Promise<void>;
+  bookmarked?: boolean;
+  onBookmark?: (saved: boolean) => Promise<void>;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
   const [expanded, setExpanded] = useState<TafsirName | null>(null);
   const [saving, setSaving] = useState(false);
+  const [bookmarking, setBookmarking] = useState(false);
   const [savedHere, setSavedHere] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -83,6 +86,15 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
     try { await onSave(); setSavedHere(true); }
     catch { setError('Couldn’t add this ayah. Please try again.'); }
     finally { setSaving(false); }
+  }
+
+  async function bookmark() {
+    if (!onBookmark) return;
+    setBookmarking(true);
+    setError('');
+    try { await onBookmark(!bookmarked); }
+    catch { setError('Couldn’t update your bookmark. Please try again.'); }
+    finally { setBookmarking(false); }
   }
 
   function cardTranslation(): { text?: string } {
@@ -181,6 +193,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, onClose
       {cardState === 'saved' && <p role="status">Card saved to your device.</p>}
     </section>
     {copied && <p role="status">Ayah link copied.</p>}
+    {onBookmark && <Button variant="secondary" disabled={bookmarking} aria-pressed={Boolean(bookmarked)}
+      onClick={() => void bookmark()}>Bookmark</Button>}
     {error && <p role="alert">{error}</p>}
     {error.includes('share') && <a href={'https://quran.com/' + ayah}>Open the ayah link</a>}
   </dialog>;

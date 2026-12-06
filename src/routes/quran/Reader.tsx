@@ -1,11 +1,12 @@
-import { useRef, useState, type PointerEvent } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Button, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { myDayKey } from '../../lib/today';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { AyahSheet } from './AyahSheet';
@@ -18,6 +19,10 @@ type ContentLoader = typeof readerContent;
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
+  resume?: { page?: number; ayah?: string; trackedTo: string };
+  onPlace?: (page: number, ayah?: string) => void;
+  bookmarks?: Record<string, number>;
+  onBookmark?: (ayah: string, page: number, saved: boolean) => Promise<void>;
   load?: ContentLoader;
   onSettings: (settings: Preferences) => Promise<unknown>;
   onLink: (action: string | null) => Promise<unknown>;
@@ -31,8 +36,15 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
+  language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, onPlace, bookmarks, onBookmark }: ReaderProps) {
   const [start] = useState(data.progress);
+  const [initialPlace] = useState(resume);
+  const initialPage = initialPlace?.page ?? start.page;
+  const target = initialPlace?.ayah;
+  const browsing = initialPage !== start.page;
+  const minOffset = browsing ? 1 - initialPage : 0;
+  const lastLoadedPage = useRef<number>();
+  const openedTarget = useRef(false);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
   const [settings, setSettings] = useState(data.preferences ?? defaultReaderSettings);
@@ -50,8 +62,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const player = useRef<HTMLAudioElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
-  const page = mushafPageAt(start.page, offset);
-  const maxPages = 604 - start.today_pages;
+  const page = mushafPageAt(initialPage, offset);
+  const maxPages = browsing ? 605 - initialPage : 604 - start.today_pages;
   const reciters = useQuery({
     queryKey: ['quran-recitation-list'],
     queryFn: ({ signal }) => load<Reciter[]>('/v1/reciters', signal),
@@ -59,7 +71,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   });
   const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
   const visible = settings.mode === 'verse'
-    ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
+    ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(initialPage, verseStart + index))
     : [page];
   const pages = useQueries({ queries: visible.map((number) => ({
     queryKey: ['mushaf-page', number, reciter?.id, language],
@@ -68,11 +80,23 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   })) });
   const reading = pages.at(-1)!;
+  useEffect(() => {
+    if (!reading.data || reading.data.page !== page || lastLoadedPage.current === page) return;
+    lastLoadedPage.current = page;
+    const ayah = !openedTarget.current && target
+      ? reading.data.verses.find((item) => item.key === target)
+      : undefined;
+    openedTarget.current = true;
+    if (ayah) setOpenAyah({ key: ayah.key, page, arabic: ayah.text });
+    onPlace?.(page, ayah?.key);
+  }, [onPlace, page, reading.data, target]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
 
   function showAyah(key: string, page: MushafPage) {
     const verse = page.verses.find((item) => item.key === key);
-    if (verse) setOpenAyah({ key, page: page.page, arabic: verse.text });
+    if (!verse) return;
+    setOpenAyah({ key, page: page.page, arabic: verse.text });
+    onPlace?.(page.page, key);
   }
 
   function stop() {
@@ -83,7 +107,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   function turn(direction: number) {
-    if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < 0) return;
+    if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < minOffset) return;
     stop();
     const next = offset + direction;
     if (next < verseStart) setVerseStart(next);
@@ -137,10 +161,11 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   async function finish() {
-    if (!reading.data || locked || offset >= maxPages) return;
+    if (browsing || !reading.data || locked || offset >= maxPages) return;
     setSaveState('saving');
     try {
       await onSave(start, session, offset + 1);
+      onPlace?.(mushafPageAt(start.page, offset + 1));
       stop();
       setSaveState('saved');
     } catch (error) {
@@ -178,7 +203,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
-        <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
+        <Button variant="secondary" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>Previous page</Button>
         <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
       </nav>}
       {settings.mode === 'verse' && <div className={s.continue}>
@@ -258,10 +283,12 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       {openAyah && <AyahSheet ayah={openAyah.key} arabic={openAyah.arabic} language={language} load={load}
         saved={savedAyahs.includes(openAyah.key)}
         onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
+        bookmarked={Boolean(bookmarks?.[openAyah.key])}
+        onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
         onClose={() => setOpenAyah(null)} />}
 
       <div className={s.footer}>
-        {saveState === 'saved' ? <>
+        {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume tracked reading at page {start.page}</TextLink> : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
         </> : <>
@@ -290,20 +317,44 @@ export function Component() {
   const key = ['quran-reader', space, user] as const;
   const language = useQuranLanguage(space, user);
   const saved = useRevisionAyahs(space, user);
+  const place = useReaderPlace(space, user);
+  const placeKey = readerPlaceKey(space, user);
+  const { mutate: remember } = useMutation({
+    scope: { id: 'quran-place:' + space + ':' + user },
+    mutationFn: (value: { page: number; ayah?: string }) => writeQuran('save_quran_reader_place', {
+      p_space: space, p_page: value.page, p_ayah: value.ayah ?? null,
+    }),
+    onSuccess: (_, value) => cache.setQueryData(placeKey, (current: typeof place.data) => ({
+      ...(current ?? emptyReaderPlace), reader_page: value.page, reader_ayah: value.ayah ?? null,
+    })),
+  });
+  const onPlace = useCallback((page: number, ayah?: string) => remember({ page, ayah }), [remember]);
+  const fromToday = parameters.get('from') === 'today';
+  const tracked = fromToday || parameters.get('track') === '1';
+  const bookmark = parameters.get('bookmark');
+  const bookmarkPage = bookmark ? place.data?.reader_bookmarks[bookmark] : undefined;
+  const requested = bookmarkPage !== undefined && bookmark ? { page: bookmarkPage, ayah: bookmark }
+    : !tracked ? { page: place.data?.reader_page ?? undefined, ayah: place.data?.reader_ayah ?? undefined } : undefined;
   const reader = useQuery({
     queryKey: key, enabled: Boolean(user),
     queryFn: async () => await writeQuran('my_quran_reader', { p_space: space }) as ReaderProgress,
     retry: false,
   });
 
-  if (!reader.data) return <>
+  if (!reader.data || (!tracked && place.isPending)) return <>
     <SubHeader title="Mushaf" backTo={backTo} />
     <div className={s.reader}>{reader.isError
       ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
       : <p role="status">Loading your reader…</p>}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark} data={reader.data} backTo={backTo}
+    resume={{ ...requested, trackedTo: '/grow/quran/read?track=1' }}
+    onPlace={onPlace} bookmarks={place.data?.reader_bookmarks}
+    onBookmark={async (ayah, page, value) => {
+      await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
+      await cache.invalidateQueries({ queryKey: placeKey });
+    }}
     language={language.data ?? 'en'}
     onLanguage={async (value) => {
       await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });
