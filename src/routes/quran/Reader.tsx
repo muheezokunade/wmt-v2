@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Button, SubHeader, TextLink } from '../../components/ui';
@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { myDayKey } from '../../lib/today';
+import { surahName } from '../../lib/surahNames';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
@@ -15,6 +16,40 @@ import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
 type ContentLoader = typeof readerContent;
+
+/** G-15c: light, sepia or dark, remembered on this device (it suits the room more than the member). */
+export type ReaderTheme = 'light' | 'sepia' | 'dark';
+const THEME_KEY = 'wmt-reader-theme';
+function savedTheme(): ReaderTheme {
+  try {
+    const value = window.localStorage.getItem(THEME_KEY);
+    return value === 'sepia' || value === 'dark' ? value : 'light';
+  } catch { return 'light'; }
+}
+
+/** G-15c: keep the screen awake while the reader is open and visible (where the browser allows it). */
+function useWakeLock() {
+  useEffect(() => {
+    type Sentinel = { release: () => Promise<void> };
+    const wake = (navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<Sentinel> } }).wakeLock;
+    if (!wake) return;
+    let lock: Sentinel | null = null;
+    let live = true;
+    const request = () => {
+      if (document.visibilityState !== 'visible') return;
+      void wake.request('screen').then((sentinel) => {
+        if (live) lock = sentinel; else void sentinel.release().catch(() => undefined);
+      }, () => undefined);
+    };
+    request();
+    document.addEventListener('visibilitychange', request);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', request);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
+}
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
@@ -49,6 +84,23 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
   const player = useRef<HTMLAudioElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  // G-15c: nothing but the page while reading; a tap on the page (or the top line's button) brings the controls back.
+  const [immersive, setImmersive] = useState(false);
+  const [theme, setTheme] = useState<ReaderTheme>(savedTheme);
+  useWakeLock();
+  useEffect(() => {
+    const root = document.documentElement;
+    if (immersive) root.dataset.readerImmersive = '';
+    else delete root.dataset.readerImmersive;
+    return () => { delete root.dataset.readerImmersive; };
+  }, [immersive]);
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.readerTheme = theme;
+    try { window.localStorage.setItem(THEME_KEY, theme); } catch { /* private window: this visit only */ }
+    return () => { delete root.dataset.readerTheme; };
+  }, [theme]);
+  const toggleControls = () => setImmersive((on) => !on);
 
   const page = mushafPageAt(start.page, offset);
   const maxPages = 604 - start.today_pages;
@@ -58,7 +110,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   });
   const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
-  const visible = settings.mode === 'verse'
+  const visible = settings.mode !== 'mushaf'
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
     : [page];
   const pages = useQueries({ queries: visible.map((number) => ({
@@ -149,9 +201,16 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     }
   }
 
+  const firstKey = reading.data?.verses[0]?.key;
   return <>
-    <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
-    <div className={s.reader}>
+    {!immersive && <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />}
+    <div className={s.reader} data-theme={theme} data-immersive={immersive || undefined}>
+      <div className={s.topLine}>
+        <span>{firstKey ? surahName(firstKey) + ' · ' : ''}{reading.data ? 'Juz ' + reading.data.juz + ' · ' : ''}Page {page}</span>
+        <button type="button" className={s.controlsToggle} aria-pressed={immersive} onClick={toggleControls}>
+          {immersive ? 'Show controls' : 'Hide controls'}
+        </button>
+      </div>
 
       {reading.isPending && <p role="status">Loading page…</p>}
       {reading.isError && <div role="status">
@@ -168,24 +227,26 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             }
           }} onPointerUp={finishSwipe} onPointerCancel={() => { swipe.current = null; }}>
           <ReaderText data={reading.data} settings={settings} playing={activeAyah} playingWord={activeWord} preview={load !== readerContent}
-            onAyah={(key) => showAyah(key, reading.data!)} />
+            onAyah={(key) => showAyah(key, reading.data!)} onBackground={toggleControls} />
         </section>
       )}
-      {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
+      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page}>
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
         <ReaderText data={result.data} settings={settings} playing={activeAyah} preview={load !== readerContent}
-          onAyah={(key) => showAyah(key, result.data!)} />
+          onAyah={(key) => showAyah(key, result.data!)} onBackground={toggleControls} />
       </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
         <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
         <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
       </nav>}
-      {settings.mode === 'verse' && <div className={s.continue}>
+      {settings.mode !== 'mushaf' && <div className={s.continue}>
         <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked}
           onClick={() => turn(1)}>Continue to next page</Button>
       </div>}
 
+      {/* Hidden, not removed, while reading: the recitation keeps playing. */}
+      <div hidden={immersive}>
       <section className={s.audio} aria-label="Recitation">
         <Field label="Reciter" help="Choose whose recitation you want to hear.">
           {(id) => <select id={id} value={reciter?.id ?? ''} disabled={!reciters.data?.length || savingSettings || locked}
@@ -220,6 +281,10 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'verse') void updateSettings({ mode: 'verse' }); }}>
           Verse by verse
         </Button>
+        <Button variant="secondary" aria-pressed={settings.mode === 'translation'}
+          disabled={savingSettings || locked} onClick={() => { if (settings.mode !== 'translation') void updateSettings({ mode: 'translation' }); }}>
+          Translation only
+        </Button>
       </div>
       <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
         {onLanguage && <Field label="Translation language" help="For the ayah sheet and verse mode. Arabic only hides the translation.">
@@ -233,6 +298,13 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           </select>}
         </Field>}
         {languageError && <p role="alert">Couldn’t save the translation language. Please try again.</p>}
+        <Field label="Theme" help="Sepia and dark are easier on the eyes at night. This phone remembers it.">
+          {(id) => <select id={id} value={theme} onChange={(event) => setTheme(event.target.value as ReaderTheme)}>
+            <option value="light">Light</option>
+            <option value="sepia">Sepia</option>
+            <option value="dark">Dark</option>
+          </select>}
+        </Field>
         {/* #99 follow-up 4: in Reading settings, in plain words. */}
         <Field label="Count this toward a daily action" help="Choose your reading action from today’s Faith goals. Done reading ticks it when it’s due.">
           {(id) => <select id={id} value={data.action ?? ''} disabled={linking || locked}
@@ -253,6 +325,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         {actionError && <p role="alert">Couldn’t update the daily action. Please try again.</p>}
       </ReaderSettings>
       {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
+      </div>
       <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
 
 
@@ -261,7 +334,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
         onClose={() => setOpenAyah(null)} />}
 
-      <div className={s.footer}>
+      {!immersive && <div className={s.footer}>
         {saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
@@ -276,7 +349,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             <Button variant="secondary" onClick={onReload}>Reopen reader</Button>
           </>}
         </>}
-      </div>
+      </div>}
     </div>
   </>;
 }

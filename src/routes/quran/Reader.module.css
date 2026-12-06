@@ -277,3 +277,88 @@
 .arabic[data-preview] .printed {
   font-family: var(--font-arabic);
 }
+
+/* G-15c: the thin line above the page, and the controls toggle. */
+.topLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+
+.controlsToggle {
+  min-height: var(--tap);
+  padding: 0 .5rem;
+  border: 0;
+  background: transparent;
+  color: var(--label-quran);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reader[data-immersive] {
+  padding-top: max(.5rem, env(safe-area-inset-top));
+}
+
+/* While reading with the controls hidden, the app's own bottom bar steps aside too. */
+:global(html[data-reader-immersive]) nav[aria-label='Main'] {
+  display: none;
+}
+
+/* G-15c: Translation only, as prose. */
+.prose {
+  margin: 1rem 0;
+  font-size: var(--reader-translation-size);
+  line-height: 1.75;
+}
+
+.proseSurah {
+  margin: 1.25rem 0 .5rem;
+  font-size: var(--fs-subtitle, 1.125rem);
+}
+
+.proseAyah {
+  cursor: pointer;
+}
+
+.proseAyah[data-playing] {
+  background: var(--tint-quran);
+  border-radius: .25rem;
+}
+
+.proseNumber {
+  margin-inline-end: .2em;
+  color: var(--label-quran);
+  font-size: .7em;
+  font-weight: 700;
+}
+
+/* G-15c: sepia and dark themes, for the whole screen while the reader is open. */
+:global(html[data-reader-theme='sepia']) {
+  --surface: #f6efe1;
+  --ink: #3b2f20;
+  --ink-soft: #4b3d2b;
+  --ink-muted: #6e5d45;
+  --line: #e4d8c1;
+  --tint-quran: #ece0c6;
+  --label-quran: #6b4f1d;
+  color: var(--ink);
+}
+
+:global(html[data-reader-theme='dark']) {
+  --surface: #15181c;
+  --ink: #e8e6e3;
+  --ink-soft: #d0cdc8;
+  --ink-muted: #a3a09b;
+  --line: #2c3036;
+  --tint-quran: #1f3a35;
+  --label-quran: #8fd3c4;
+  color: var(--ink);
+}
+
+:global(html[data-reader-theme='sepia']) body { background: var(--surface); color: var(--ink); }
+:global(html[data-reader-theme='dark']) body { background: var(--surface); color: var(--ink); }
+:global(html[data-reader-theme='dark']) { color-scheme: dark; }

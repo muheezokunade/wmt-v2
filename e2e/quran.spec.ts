@@ -63,7 +63,7 @@ test('an ayah opens its sheet with translation and tafsir, and it fits the scree
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/dev/quran/read');
-  await page.locator('[data-key="113:1"]').first().click();
+  await page.locator('[data-ayah-end][data-key="113:1"]').click();
   const sheet = page.getByRole('dialog', { name: 'Ayah 113:1' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('Preview: the translation shows here.')).toBeVisible();
@@ -74,4 +74,24 @@ test('an ayah opens its sheet with translation and tafsir, and it fits the scree
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
   expect(errors).toEqual([]);
+});
+
+// G-15c c1: nothing but the page while reading; Translation only; sepia and dark.
+test('reading view: tap to hide the controls, Translation only, and dark', async ({ page }) => {
+  await page.goto('/dev/quran/read');
+  await expect(page.getByText('Al-Ikhlas · Juz 30 · Page 604')).toBeVisible();
+  await page.locator('[data-line] [data-key]:not([data-ayah-end])').first().click();
+  await expect(page.getByRole('button', { name: 'Show controls' })).toBeVisible();
+  await expect(page.locator('h1')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Play recitation/ })).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Show controls' }).click();
+  await expect(page.locator('h1')).toHaveText('Mushaf');
+
+  await page.getByRole('button', { name: 'Translation only' }).click();
+  await expect(page.getByLabel('Page 604 translation')).toContainText('Say: He is Allah, the One.');
+  await page.getByText('Reading settings', { exact: true }).click();
+  await page.getByLabel('Theme').selectOption('dark');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(21, 24, 28)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
