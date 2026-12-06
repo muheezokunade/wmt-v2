@@ -1,0 +1,48 @@
+name: TEMPORARY probe - old journal images
+
+# Reviewer's question (#27, 5 Dec): are there really no journal images in the old app, or are we
+# reading the wrong column? Read-only role, catalog names and counts only, no member data.
+# This file is deleted and its PR closed after one run.
+
+on:
+  pull_request:
+    paths: ['.github/workflows/probe-old-journal-images.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'probe-old-journal-images'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Count, read-only
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+        run: |
+          [ -n "$OLD_APP_DB_URL" ] || { echo "OLD_APP_DB_URL not set"; exit 1; }
+          psql "$OLD_APP_DB_URL" -X -v ON_ERROR_STOP=0 -P pager=off <<'SQL'
+          set default_transaction_read_only = on;
+          \echo '== public columns that could hold an image, photo, file or path'
+          select c.relname as tbl, a.attname as col, format_type(a.atttypid, a.atttypmod) as type
+          from pg_attribute a join pg_class c on c.oid = a.attrelid join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'public' and c.relkind in ('r','p','v') and a.attnum > 0 and not a.attisdropped
+            and a.attname ~* '(image|photo|picture|pic|attach|media|file|path|url|upload|avatar)'
+          order by 1, 2;
+          \echo '== public tables named for images, photos, attachments or media'
+          select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'public' and c.relkind in ('r','p') and c.relname ~* '(image|photo|attach|media|file|upload)';
+          \echo '== journal_entries: rows, and rows with anything in image_paths'
+          select count(*) as rows,
+                 count(*) filter (where image_paths is not null) as image_paths_not_null,
+                 count(*) filter (where coalesce(image_paths::text, '') not in ('', '{}', '[]', 'null')) as image_paths_with_content,
+                 count(*) filter (where body ~* '(storage/v1|<img|\.jpe?g|\.png|\.webp)') as body_mentions_image
+          from public.journal_entries;
+          \echo '== storage: can this role see buckets and objects? (counts per bucket only)'
+          select has_table_privilege('storage.buckets', 'select') as buckets_readable,
+                 has_table_privilege('storage.objects', 'select') as objects_readable;
+          select b.id as bucket, b.public, count(o.id) as objects
+          from storage.buckets b left join storage.objects o on o.bucket_id = b.id
+          group by 1, 2 order by 1;
+          SQL
