@@ -1,11 +1,12 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { AyahSheet } from './AyahSheet';
@@ -18,6 +19,7 @@ type ContentLoader = typeof readerContent;
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
+  navigation?: { indexTo: string; resumeTo: string; page?: number; ayah?: string };
   load?: ContentLoader;
   onSettings: (settings: Preferences) => Promise<unknown>;
   onLink: (action: string | null) => Promise<unknown>;
@@ -31,8 +33,11 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  language = 'en', onLanguage, savedAyahs = [], onSaveAyah }: ReaderProps) {
+  language = 'en', onLanguage, savedAyahs = [], onSaveAyah, navigation }: ReaderProps) {
   const [start] = useState(data.progress);
+  const navigate = useNavigate();
+  const openedTarget = useRef(false);
+  const browsePage = navigation?.page;
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
   const [settings, setSettings] = useState(data.preferences ?? defaultReaderSettings);
@@ -50,8 +55,10 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const player = useRef<HTMLAudioElement>(null);
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
-  const page = mushafPageAt(start.page, offset);
-  const maxPages = 604 - start.today_pages;
+  const beginning = browsePage ?? start.page;
+  const page = mushafPageAt(beginning, offset);
+  const minOffset = browsePage ? 1 - browsePage : 0;
+  const maxPages = browsePage ? 605 - browsePage : 604 - start.today_pages;
   const reciters = useQuery({
     queryKey: ['quran-recitation-list'],
     queryFn: ({ signal }) => load<Reciter[]>('/v1/reciters', signal),
@@ -59,7 +66,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   });
   const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
   const visible = settings.mode === 'verse'
-    ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
+    ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(beginning, verseStart + index))
     : [page];
   const pages = useQueries({ queries: visible.map((number) => ({
     queryKey: ['mushaf-page', number, reciter?.id, language],
@@ -68,6 +75,15 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   })) });
   const reading = pages.at(-1)!;
+  const target = navigation?.ayah;
+  useEffect(() => {
+    if (!openedTarget.current && target && reading.data) {
+      const verse = reading.data.verses.find((item) => item.key === target);
+      if (!verse) return;
+      openedTarget.current = true;
+      setOpenAyah({ key: verse.key, page: reading.data.page, arabic: verse.text });
+    }
+  }, [target, reading.data]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
 
   function showAyah(key: string, page: MushafPage) {
@@ -83,7 +99,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   function turn(direction: number) {
-    if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < 0) return;
+    if (locked || (direction > 0 && (!reading.data || offset + 1 >= maxPages)) || offset + direction < minOffset) return;
     stop();
     const next = offset + direction;
     if (next < verseStart) setVerseStart(next);
@@ -137,7 +153,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   async function finish() {
-    if (!reading.data || locked || offset >= maxPages) return;
+    if (browsePage || !reading.data || locked || offset >= maxPages) return;
     setSaveState('saving');
     try {
       await onSave(start, session, offset + 1);
@@ -150,7 +166,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   return <>
-    <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
+    <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo}
+      action={navigation && { label: 'Index', onClick: () => navigate(navigation.indexTo) }} />
     <div className={s.reader}>
 
       {reading.isPending && <p role="status">Loading page…</p>}
@@ -178,7 +195,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
-        <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
+        <Button variant="secondary" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>Previous page</Button>
         <Button variant="secondary" disabled={!reading.data || offset + 1 >= maxPages || locked} onClick={() => turn(1)}>Next page</Button>
       </nav>}
       {settings.mode === 'verse' && <div className={s.continue}>
@@ -261,7 +278,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onClose={() => setOpenAyah(null)} />}
 
       <div className={s.footer}>
-        {saveState === 'saved' ? <>
+        {browsePage ? <TextLink to={navigation?.resumeTo ?? backTo}>Resume at page {start.page}</TextLink> : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
         </> : <>
@@ -287,6 +304,10 @@ export function Component() {
   const [parameters] = useSearchParams();
   const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
   const [version, setVersion] = useState(0);
+  const browsePage = readerPage(parameters.get('page')) ?? undefined;
+  const chosenAyah = pageForAyah(parameters.get('ayah') ?? '');
+  const target = chosenAyah?.page === browsePage ? chosenAyah?.ayah : undefined;
+  const from = parameters.get('from') === 'today' ? '?from=today' : '';
   const key = ['quran-reader', space, user] as const;
   const language = useQuranLanguage(space, user);
   const saved = useRevisionAyahs(space, user);
@@ -303,7 +324,9 @@ export function Component() {
       : <p role="status">Loading your reader…</p>}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version} data={reader.data} backTo={backTo}
+  return <MushafReader key={space + ':' + user + ':' + version + ':' + browsePage + ':' + target}
+    data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}
+    navigation={{ indexTo: '/grow/quran/index' + from, resumeTo: '/grow/quran/read' + from, page: browsePage, ayah: target }}
     language={language.data ?? 'en'}
     onLanguage={async (value) => {
       await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });
