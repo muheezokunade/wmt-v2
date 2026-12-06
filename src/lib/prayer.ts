@@ -62,6 +62,9 @@ export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher:
   const [y, m, d] = day.split('-');
   const url = `https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(place.city.trim())}&country=${encodeURIComponent(place.country.trim())}&method=${place.method}`;
   const key = placeKey(place);
+  // G-17 (audit, 6 Dec): cached daily. Today's times for this place are read first; Aladhan only once a day.
+  const cached = readCache()[key];
+  if (cached?.day === day) return { ...cached, stale: false };
   try {
     const response = await fetcher(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

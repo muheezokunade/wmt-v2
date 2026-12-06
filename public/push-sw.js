@@ -7,13 +7,18 @@ self.addEventListener('push', (event) => {
     data = { title: 'WMT', body: event.data ? event.data.text() : '' };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || 'WMT', {
-      body: data.body || '',
-      tag: data.tag,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/badge-96.png',
-      data: { url: data.url || '/today' },
-    }),
+    Promise.all([
+      self.registration.showNotification(data.title || 'WMT', {
+        body: data.body || '',
+        tag: data.tag,
+        icon: '/icons/icon-192.png',
+        badge: '/icons/badge-96.png',
+        data: { url: data.url || '/today' },
+      }),
+      // G-20 (audit, 6 Dec): an open app updates the bell's count now, not at its next minute check.
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        .then((windows) => windows.forEach((client) => client.postMessage({ type: 'wmt-push' }))),
+    ]),
   );
 });
 

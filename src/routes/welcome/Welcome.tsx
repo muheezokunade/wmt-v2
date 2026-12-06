@@ -5,7 +5,7 @@ import { Button } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
-import { saveGoal } from '../../lib/goals';
+import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
   BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
   onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, type Onboarding,
@@ -220,8 +220,9 @@ export function Component() {
   if (step === 4) {
     const chosen = plan ?? suggestPlan(focus);
     // Actions start tomorrow (DEC-29): the goal belongs to tomorrow's month.
-    const tomorrow = new Date(Date.now() + 86_400_000);
-    const month = `${tomorrow.toISOString().slice(0, 7)}-01`;
+    // Audit (6 Dec): tomorrow in the member's own time zone, not UTC.
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
+    const month = `${tomorrow.slice(0, 7)}-01`;
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
@@ -266,9 +267,11 @@ export function Component() {
           disabled={busy || chosen.length === 0}
           onClick={() =>
             void run(async () => {
+              // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
+              const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
               for (const key of chosen) {
                 const a = STARTER_PLAN.find((p) => p.key === key);
-                if (a) await saveGoal(space.id, { ...a.goal, month });
+                if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
               }
               await saveOnboarding(space.id, 5);
               await queryClient.invalidateQueries({ queryKey: ['goals'] });
