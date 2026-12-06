@@ -47,3 +47,38 @@ test('a sample Rant can attach and display a photo without uploading to staging'
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('Dec-54: a sample Rant can post 3 photos and show them as a gallery', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/dev/community/new');
+  const pngs = await page.evaluate(() => ['#0f6e62', '#2c64a0', '#7a4a9b'].map((colour) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 40;
+    canvas.height = 30;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = colour;
+    ctx.fillRect(0, 0, 40, 30);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }));
+  await page.getByLabel('Add a photo').setInputFiles(pngs.slice(0, 2).map((png, n) => ({
+    name: `sample-${n}.png`, mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  })));
+  await expect(page.getByText('2 photos attached.')).toBeVisible();
+  await page.getByLabel('Add another photo').setInputFiles({
+    name: 'sample-2.png', mimeType: 'image/png', buffer: Buffer.from(pngs[2]!, 'base64'),
+  });
+  await expect(page.getByText('3 photos attached.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Photo 3 of 3' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.getByRole('button', { name: 'Show 3 photos' }).click();
+  for (const n of [1, 2, 3]) {
+    const image = page.getByRole('img', { name: `Photo ${n} of 3 attached to this Rant` });
+    await expect(image).toBeVisible();
+    await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(40);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});

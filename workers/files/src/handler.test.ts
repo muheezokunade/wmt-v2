@@ -222,3 +222,24 @@ describe('Bug 4 (6 Dec): health proves the Supabase key', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('Dec-54: photo n of a Community post', () => {
+  it('asks community_media_at for photos 2 to 4, and refuses anything else', async () => {
+    const env2 = { SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'anon', R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY_ID: 'k', R2_SECRET_ACCESS_KEY: 's',
+      R2_BUCKET: 'b', ALLOWED_ORIGINS: '', ALLOW_PREVIEW_ORIGINS: 'true' } as unknown as Parameters<typeof handle>[1];
+    const r2 = { put: async () => true, get: async () => ({ body: new ArrayBuffer(3), contentType: 'image/jpeg', size: 3 }), signedGetUrl: async () => '' };
+    const calls: Array<{ url: string; body: string }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: String(init?.body ?? '') });
+      return Response.json({ r2_key: 'space/post_image/x', mime: 'image/jpeg' });
+    }));
+    const post = '0f000000-0000-4000-8000-000000000001';
+    const get = (n: string) => handle(new Request(`https://files.example.test/v1/community/${post}/media?n=${n}`, { headers: { Authorization: 'Bearer t' } }), env2, r2);
+    expect((await get('2')).status).toBe(200);
+    expect(calls.at(-1)).toMatchObject({ url: 'https://db.example.test/rest/v1/rpc/community_media_at', body: JSON.stringify({ p_post: post, p_index: 2 }) });
+    expect((await get('0')).status).toBe(200);
+    expect(calls.at(-1)?.url).toBe('https://db.example.test/rest/v1/rpc/community_media');
+    expect((await get('4')).status).toBe(404);
+    vi.unstubAllGlobals();
+  });
+});

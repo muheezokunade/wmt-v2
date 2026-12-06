@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BottomNav, TabHeader } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
@@ -24,11 +24,13 @@ export function Component() {
   const { screen } = useParams();
   const navigate = useNavigate();
   const [post, setPost] = useState(sample);
-  const [media, setMedia] = useState<Blob | null>(null);
-  const loadMedia = async () => {
-    if (!media) throw new Error('No sample attachment');
-    return media;
+  const [media, setMedia] = useState<Blob[]>([]);
+  const loadMedia = async (_post: string, n: number) => {
+    const blob = media[n];
+    if (!blob) throw new Error('No sample attachment');
+    return blob;
   };
+  const stored = useRef<Blob[]>([]);
   const [hidden, setHidden] = useState(false);
   const write: CommunityWrite = async (action, args) => {
     if (action === 'react_community_post')
@@ -43,15 +45,24 @@ export function Component() {
         ...p,
         id: String(args.p_id),
         body: String(args.p_body),
-        attachment: args.p_file === 'post_image' || args.p_file === 'community_voice_note' ? args.p_file : null,
+        attachment: typeof args.p_file === 'string'
+          ? (args.p_file.split(':')[0] as CommunityPost['attachment'])
+          : null,
+        images: typeof args.p_file === 'string' && args.p_file.startsWith('post_image') ? 1 : 0,
         me: true,
       }));
+    if (action === 'add_community_post_images')
+      setPost((p) => ({ ...p, images: (p.images ?? 0) + (args.p_files as string[]).length }));
   };
   return (
     <div style={{ maxWidth: 850, margin: '0 auto' }}>
       {screen === 'new' ? (
         <NewPostView space="sample" canModerate save={write} base={base}
-          storeFile={async ({ blob, kind }) => { setMedia(blob); return { id: kind }; }} />
+          storeFile={async ({ blob, kind }) => {
+            const n = stored.current.push(blob) - 1;
+            setMedia([...stored.current]);
+            return { id: `${kind}:${n}` };
+          }} />
       ) : screen === 'moderation' ? (
         <ModerationView
           posts={

@@ -31,8 +31,8 @@ create function pg_temp.post(p_old text) returns public.community_posts language
   select * from public.community_posts where id = migration.new_id('rants', p_old)
 $$;
 
-select is(migration.run_rants(null, '2026-12-05'), '{"rants_moved": 5, "rant_images_not_moved": 2}'::jsonb,
-  'five rants move (not the removed one, nor one after the cutover); two extra images are reported');
+select is(migration.run_rants(null, '2026-12-05'), '{"rants_moved": 5, "rant_images_not_moved": 0}'::jsonb,
+  'five rants move (not the removed one, nor one after the cutover); with 4 photos a post (Dec-54), no image is left out');
 select results_eq($$ select author_id, kind, body, anonymous, created_at, family_id from pg_temp.post('c5800000-0000-4000-8000-000000000001') $$,
   $$ values ('a5800000-0000-4000-8000-0000000000e1'::uuid, 'rant', 'A long day, alhamdulillah.', false, '2026-07-01 18:00+00'::timestamptz, null::uuid) $$,
   'author, text and date are kept, for everyone in the Space');
@@ -41,7 +41,7 @@ select is(char_length((pg_temp.post('c5800000-0000-4000-8000-000000000003')).bod
 select results_eq($$ select repost_of, body from pg_temp.post('c5800000-0000-4000-8000-000000000004') $$,
   $$ select migration.new_id('rants', 'c5800000-0000-4000-8000-000000000001'), '…'::text $$, 'a repost points at the moved original');
 select results_eq($$ select kind, count(*)::int from migration.issues where old_table = 'rants' group by kind order by kind $$,
-  $$ values ('rant_extra_image', 2), ('rant_not_active', 1) $$, 'what isn''t moved is reported for an admin');
+  $$ values ('rant_not_active', 1) $$, 'what isn''t moved is reported for an admin');
 select is(migration.run_rants(null, '2026-12-05') ->> 'rants_moved', '0', 'running the move again moves nothing twice');
 
 -- The copy at the switch (each call first, then what it wrote).
@@ -58,8 +58,8 @@ select results_eq($$ select (pg_temp.post('c5800000-0000-4000-8000-000000000005'
   $$ select file, file from attached where name = 'voice' $$, 'attached to the post, and the same file when the copy runs again');
 select is((select f.kind from public.files f join attached a on a.file = f.id where a.name = 'image'),
   'post_image', 'the first image becomes the post''s image');
-select throws_ok($$ select migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/2.jpg', 'image/jpeg', 500) $$,
-  '22023', 'not_the_rant_file', 'an extra image is not attached (it was reported)');
+select lives_ok($$ select migration.attach_rant_file('c5800000-0000-4000-8000-000000000002', 'p/2.jpg', 'image/jpeg', 500) $$,
+  'a second image is attached too (Dec-54: up to 4 photos a post)');
 select throws_ok($$ insert into public.community_posts (id, space_id, author_id, kind, body, anonymous)
   select gen_random_uuid(), id, 'a5800000-0000-4000-8000-0000000000e1', 'rant', repeat('x', 2100), false from public.spaces where slug = 'wmt' $$,
   '23514', null, 'a new post still keeps the 2,000-character limit');
@@ -76,7 +76,7 @@ select is((select f.kind || ' ' || f.duration_seconds from public.journal_entrie
             where j.client_id = migration.stable_uuid('journal:d5800000-0000-4000-8000-000000000001')
               and f.id = (select file from attached where name = 'journal')),
   'journal_note 55', 'the old journal voice note is the moved entry''s voice note');
-select is(migration.media_plan(), '{"rant_voice_notes": 1, "rant_first_images": 1, "rant_extra_images_reported": 2, "rant_files_attached": 2, "journal_voice_notes": 1, "journal_voice_attached": 1}'::jsonb,
+select is(migration.media_plan(), '{"rant_voice_notes": 1, "rant_first_images": 1, "rant_extra_images_reported": 0, "rant_files_attached": 3, "journal_voice_notes": 1, "journal_voice_attached": 1}'::jsonb,
   'the compare''s media counts');
 select ok(migration.run_records('nobody@example.test', '2026-12-05') ? 'rants_moved', 'run_records moves the rants');
 

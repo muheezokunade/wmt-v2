@@ -13,6 +13,8 @@ export type CommunityPost = {
   anonymous: boolean;
   repost?: boolean;
   attachment?: CommunityAttachment | null;
+  /** Dec-54: how many photos the post has (0 to 4). */
+  images?: number;
   family: boolean;
   created_at: string;
   me: boolean;
@@ -41,6 +43,7 @@ export type ReviewPost = {
   anonymous: boolean;
   reasons: string[];
   attachment?: CommunityAttachment | null;
+  images?: number;
 };
 export type CommunityWrite = (
   action: string,

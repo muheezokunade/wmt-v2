@@ -60,3 +60,44 @@
   object-fit: contain;
   margin-block: 8px;
 }
+
+/* Dec-54: up to 4 photos on a Rant, two to a row. */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 8px;
+}
+.gallery[data-count='3'] .galleryPhoto:first-child {
+  grid-column: 1 / -1;
+}
+.galleryPhoto {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--chip);
+}
+.gallery[data-count='3'] .galleryPhoto:first-child {
+  aspect-ratio: 2;
+}
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.thumbs li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.thumbs img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}

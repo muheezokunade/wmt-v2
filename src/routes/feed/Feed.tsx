@@ -19,7 +19,7 @@ export function FeedCard({
   post: CommunityPost;
   write: CommunityWrite;
   base?: string;
-  loadMedia?: (post: string) => Promise<Blob>;
+  loadMedia?: (post: string, n: number) => Promise<Blob>;
 }) {
   const navigate = useNavigate();
   const [options, setOptions] = useState(false);
@@ -98,7 +98,7 @@ export function FeedCard({
               : null
           }
           text={post.body}
-          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} load={loadMedia} />}
+          attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} load={loadMedia} />}
           meta={meta}
           reacted={post.reacted}
           othersCount={Math.max(0, post.reaction_count - Number(post.reacted))}
@@ -194,7 +194,7 @@ export function FeedView({
   page: number;
   onPage: (page: number) => void;
   base?: string;
-  loadMedia?: (post: string) => Promise<Blob>;
+  loadMedia?: (post: string, n: number) => Promise<Blob>;
 }) {
   return (
     <div className={s.body}>
