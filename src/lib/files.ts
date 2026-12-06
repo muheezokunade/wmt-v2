@@ -88,8 +88,9 @@ export async function fileContent(id: string): Promise<Blob> {
 }
 
 /** Fetch media as the viewer of this Community post. No persistent signed URL is returned. */
-export async function communityMedia(postId: string): Promise<Blob> {
-  const response = await call(`/v1/community/${encodeURIComponent(postId)}/media`, { method: 'GET' });
+export async function communityMedia(postId: string, n = 0): Promise<Blob> {
+  const photo = n > 0 ? `?n=${n}` : '';
+  const response = await call(`/v1/community/${encodeURIComponent(postId)}/media${photo}`, { method: 'GET' });
   return response.blob();
 }
 

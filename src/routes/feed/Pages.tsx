@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, FieldHelp, SubHeader } from '../../components/ui';
@@ -54,43 +54,67 @@ export function NewPostView({
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [record, setRecord] = useState(false);
-  const [attachment, setAttachment] = useState<{ kind: CommunityAttachment; blob: Blob; seconds?: number } | null>(null);
+  const [voice, setVoice] = useState<{ blob: Blob; seconds: number } | null>(null);
+  // Dec-54: a Rant holds up to 4 photos. The first goes with the post; the rest are added right after.
+  const [photos, setPhotos] = useState<Blob[]>([]);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
-  const uploaded = useRef<{ blob: Blob; id: string } | null>(null);
+  const uploaded = useRef(new Map<Blob, string>());
+  const posted = useRef(false);
   const [error, setError] = useState('');
+  const attached = voice !== null || photos.length > 0;
   const canBeAnonymous = kind === 'rant' || kind === 'dua';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     setError('');
     const data = new FormData(event.currentTarget);
-    const media = kind === 'rant' ? attachment : null;
+    const rantVoice = kind === 'rant' ? voice : null;
+    const rantPhotos = kind === 'rant' ? photos : [];
     const caption = String(data.get('body') ?? '').trim();
-    if ((!media && caption.length < 2) || caption.length === 1) {
+    if ((!rantVoice && !rantPhotos.length && caption.length < 2) || caption.length === 1) {
       setError('Write at least two characters for your post.');
       setBusy(false);
       return;
     }
+    const store = async (args: { kind: CommunityAttachment; blob: Blob; seconds?: number }) => {
+      const known = uploaded.current.get(args.blob);
+      if (known) return known;
+      const file = await storeFile({ spaceId: space, ...args });
+      uploaded.current.set(args.blob, file.id);
+      return file.id;
+    };
     try {
-      if (media && uploaded.current?.blob !== media.blob) {
-        const file = await storeFile({ spaceId: space, ...media });
-        uploaded.current = { blob: media.blob, id: file.id };
+      const fileIds = rantVoice
+        ? [await store({ kind: 'community_voice_note', ...rantVoice })]
+        : await Promise.all(rantPhotos.map((blob) => store({ kind: 'post_image', blob })));
+      if (!posted.current) {
+        await save('create_community_post', {
+          p_space: space,
+          p_id: id,
+          p_kind: kind,
+          p_body: caption || (rantVoice ? 'Voice rant' : rantPhotos.length > 1 ? 'Photos' : 'Photo'),
+          p_file: fileIds[0] ?? null,
+          p_anonymous: canBeAnonymous && data.has('anonymous'),
+          p_family: data.get('audience') === 'family',
+        });
+        posted.current = true;
       }
-      await save('create_community_post', {
-        p_space: space,
-        p_id: id,
-        p_kind: kind,
-        p_body: caption || (media?.kind === 'community_voice_note' ? 'Voice rant' : 'Photo'),
-        p_file: media ? uploaded.current?.id : null,
-        p_anonymous: canBeAnonymous && data.has('anonymous'),
-        p_family: data.get('audience') === 'family',
-      });
+      if (fileIds.length > 1) {
+        try {
+          await save('add_community_post_images', { p_post: id, p_files: fileIds.slice(1) });
+        } catch (e) {
+          // wrong_file here means a retry after the photos did attach (only the reply was lost).
+          if (!(e instanceof Error && e.message === 'wrong_file')) throw new Error('photos_not_attached');
+        }
+      }
       navigate(base + '/post/' + id, { replace: true });
     } catch (e) {
       setError(
         e instanceof Error && e.message === 'family_unavailable'
           ? 'Join a family before posting to it.'
-          : 'Couldn’t post. Try again.',
+          : posted.current
+            ? 'Your post is up with its first photo, but the others didn’t attach. Tap Attach photos to try again.'
+            : 'Couldn’t post. Try again.',
       );
     } finally {
       setBusy(false);
@@ -111,9 +135,9 @@ export function NewPostView({
             disabled={preparingPhoto || busy}
             onChange={(e) => {
               setKind(e.target.value as CommunityKind);
-              setAttachment(null);
+              setVoice(null);
+              setPhotos([]);
               setRecord(false);
-              uploaded.current = null;
             }}
           >
             {types
@@ -133,49 +157,71 @@ export function NewPostView({
             name="body"
             minLength={2}
             maxLength={2000}
-            required={!attachment}
+            required={!attached}
           />
           {kind === 'rant' && (
             <>
-              {!attachment && !record && (
+              {photos.length > 0 && (
+                <ul className={s.thumbs} aria-label="Photos to post">
+                  {photos.map((blob, n) => (
+                    <li key={n}>
+                      <PhotoThumb blob={blob} label={`Photo ${n + 1} of ${photos.length}`} />
+                      <Button variant="soft" disabled={busy || posted.current}
+                        onClick={() => setPhotos((list) => list.filter((x) => x !== blob))}>
+                        {photos.length === 1 ? 'Remove photo' : `Remove photo ${n + 1}`}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {photos.length > 0 && (
+                <p role="status">{photos.length === 1 ? 'Photo attached.' : `${photos.length} photos attached.`}</p>
+              )}
+              {!voice && !record && photos.length < 4 && (
                 <>
-                  <FieldHelp label={<label htmlFor="post-photo">Add a photo</label>}
-                    help="Choose a photo to include. People may recognise what’s in it." />
-                  <input id="post-photo" type="file" accept="image/jpeg,image/png,image/webp"
-                    disabled={preparingPhoto || busy}
+                  <FieldHelp label={<label htmlFor="post-photo">{photos.length ? 'Add another photo' : 'Add a photo'}</label>}
+                    help={`Up to 4 photos. People may recognise what’s in them.`} />
+                  <input id="post-photo" type="file" accept="image/jpeg,image/png,image/webp" multiple
+                    disabled={preparingPhoto || busy || posted.current}
                     onChange={async (event) => {
-                      const file = event.currentTarget.files?.[0];
-                      if (!file) return;
+                      const input = event.currentTarget;
+                      const files = Array.from(input.files ?? []);
+                      if (!files.length) return;
                       setPreparingPhoto(true);
                       setError('');
                       try {
-                        const blob = await encodePostPhoto(file);
-                        setAttachment({ kind: 'post_image', blob });
+                        const room = 4 - photos.length;
+                        const blobs = await Promise.all(files.slice(0, room).map(encodePostPhoto));
+                        setPhotos((list) => [...list, ...blobs].slice(0, 4));
+                        if (files.length > room) setError('A post holds 4 photos. We kept the first ' + room + '.');
                       } catch {
                         setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
                       } finally {
+                        input.value = '';
                         setPreparingPhoto(false);
                       }
                     }} />
-                  <Button variant="secondary" disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>Record a voice rant</Button>
                 </>
+              )}
+              {!voice && !record && photos.length === 0 && (
+                <Button variant="secondary" disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>Record a voice rant</Button>
               )}
               {record && (
                 <>
                   <p>People who know you may recognise your voice.</p>
                   <Suspense fallback={<p role="status">Loading recorder…</p>}>
                     <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
-                      setAttachment({ kind: 'community_voice_note', blob, seconds });
+                      setVoice({ blob, seconds });
                       setRecord(false);
                     }} />
                   </Suspense>
                   <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
                 </>
               )}
-              {attachment && (
+              {voice && (
                 <div className={s.actions}>
-                  <p>{attachment.kind === 'post_image' ? 'Photo attached.' : 'Voice rant attached.'}</p>
-                  <Button variant="soft" disabled={busy} onClick={() => { setAttachment(null); uploaded.current = null; }}>Remove attachment</Button>
+                  <p>Voice rant attached.</p>
+                  <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
                 </div>
               )}
             </>
@@ -201,7 +247,7 @@ export function NewPostView({
           </select>
           {error && <p role="alert">{error}</p>}
           <Button disabled={busy || preparingPhoto || record} type="submit">
-            {busy ? 'Posting…' : 'Post'}
+            {busy ? 'Posting…' : posted.current ? 'Attach photos' : 'Post'}
           </Button>
         </form>
       </div>
@@ -230,7 +276,7 @@ export function DetailView({
   detail: PostDetail;
   write: CommunityWrite;
   base?: string;
-  loadMedia?: (post: string) => Promise<Blob>;
+  loadMedia?: (post: string, n: number) => Promise<Blob>;
 }) {
   const [parent, setParent] = useState<CommunityReply | null>(null);
   const [id, setId] = useState(() => crypto.randomUUID());
@@ -366,7 +412,7 @@ export function ModerationView({
                 {post.anonymous ? ' · posted anonymously' : ''}
               </strong>
               <p>{post.body}</p>
-              {post.attachment && <PostMedia post={post.id} kind={post.attachment} />}
+              {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
               <ul>
                 {post.reasons.map((reason, i) => (
                   <li key={i}>{reason}</li>
@@ -421,4 +467,14 @@ export function Moderation() {
       </>
     );
   return <ModerationView posts={query.data} write={write} />;
+}
+
+function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(blob);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [blob]);
+  return url ? <img src={url} alt={label} /> : null;
 }
