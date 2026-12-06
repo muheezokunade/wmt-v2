@@ -105,7 +105,8 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   await user.click(await screen.findByRole('button', { name: 'Ayah 1:2: translation and tafsir' }));
   expect(paths.some((p) => p.startsWith('/v1/mushaf/604?lang=yo'))).toBe(true);
   expect(await screen.findByText('Ọpẹ́ ni fún Allāhu')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'QuranEnc.com' }).getAttribute('href')).toBe('https://quranenc.com/');
+  // Muheez (6 Dec): sources are credited once in Settings, not under each translation or card.
+  expect(screen.queryByRole('link', { name: 'QuranEnc.com' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Ibn Kathir' }));
   expect(await screen.findByText('Praise belongs to Allah.')).toBeTruthy();
   expect(document.querySelector('dialog script')).toBeNull();
@@ -118,7 +119,8 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   await user.click(screen.getByRole('button', { name: 'Share card' }));
   await waitFor(() => expect(share).toHaveBeenCalledWith({ files: [expect.any(File)], text: 'Qur’an 1:2 · We Move Tomorrow' }));
   expect(vi.mocked(ayahCard.drawAyahCard).mock.calls[0]?.[0]).toMatchObject({ key: '1:2', translation: 'Ọpẹ́ ni fún Allāhu',
-    credit: 'Yoruba translation 1.0.2 · QuranEnc.com', size: 'feed' });
+    size: 'feed' });
+  expect(vi.mocked(ayahCard.drawAyahCard).mock.calls[0]?.[0]).not.toHaveProperty('credit');
   // Too long for one card with its translation: Arabic only, or the link.
   vi.mocked(ayahCard.drawAyahCard).mockResolvedValueOnce({ tooLong: true });
   await user.selectOptions(screen.getByLabelText('Card size'), 'story');

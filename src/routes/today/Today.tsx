@@ -204,7 +204,9 @@ export function Component() {
       return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
     });
   // D-19: Taraweeh on a Ramadan night: ticked like an action, never in done, total or the %.
-  const bonus = (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }));
+  // Dec-43 (audit, 6 Dec): it appears after Isha (its time, or 8pm until prayer times are set), not all day.
+  const afterIsha = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= (prayers ? prayers.isha : 20);
+  const bonus = afterIsha ? (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done })) : [];
 
   if (!data) {
     return (
@@ -454,6 +456,13 @@ export function Component() {
               subline={subline}
               lockLabel={lockLabel}
             />
+          )}
+          {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
+          {place && prayerTimes.isError && (
+            <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
+          )}
+          {prayerTimes.data?.stale && (
+            <p className={s.zoneNote} role="status">Prayer times from {prayerTimes.data.day}: today&apos;s couldn&apos;t load.</p>
           )}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">

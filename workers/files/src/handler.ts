@@ -175,13 +175,14 @@ async function content(request: Request, id: string, env: Env, storage: Storage,
   return fileResponse(row, storage, origin);
 }
 
-async function communityMedia(request: Request, post: string, env: Env, storage: Storage, origin: string | null): Promise<Response> {
+async function communityMedia(request: Request, post: string, env: Env, storage: Storage, origin: string | null, index = 0): Promise<Response> {
   const token = bearer(request);
   if (!token) return fail(401, 'not_signed_in', origin);
-  if (!UUID.test(post)) return fail(404, 'not_found', origin);
-  const found = await rest(env, token, 'rpc/community_media', {
+  if (!UUID.test(post) || !Number.isInteger(index) || index < 0 || index > 3) return fail(404, 'not_found', origin);
+  // Dec-54: photo n of a post (0 is the first, as before; 1 to 3 the extra photos).
+  const found = await rest(env, token, index === 0 ? 'rpc/community_media' : 'rpc/community_media_at', {
     method: 'POST',
-    body: JSON.stringify({ p_post: post }),
+    body: JSON.stringify(index === 0 ? { p_post: post } : { p_post: post, p_index: index }),
   });
   if (!found.ok) return restFailure(found, origin);
   const row = await found.json() as { r2_key: string; mime: string } | null;
@@ -219,7 +220,9 @@ export async function handle(request: Request, env: Env, storage: Storage): Prom
   const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
   if (linkMatch && request.method === 'GET') return link(request, linkMatch[1] ?? '', env, storage, origin);
   const communityMatch = /^\/v1\/community\/([^/]+)\/media$/.exec(url.pathname);
-  if (communityMatch && request.method === 'GET') return communityMedia(request, communityMatch[1] ?? '', env, storage, origin);
+  if (communityMatch && request.method === 'GET') {
+    return communityMedia(request, communityMatch[1] ?? '', env, storage, origin, Number(url.searchParams.get('n') ?? '0'));
+  }
   const contentMatch = /^\/v1\/files\/([^/]+)\/content$/.exec(url.pathname);
   if (contentMatch && request.method === 'GET') return content(request, contentMatch[1] ?? '', env, storage, origin);
 

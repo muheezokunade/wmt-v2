@@ -182,6 +182,18 @@ describe('Today (D-02)', () => {
     expect(screen.getByRole('note').textContent).toMatch(/prayer city is on Europe\/London time; your day runs on Africa\/Lagos/);
   });
 
+  it('says when prayer times are from an earlier day (audit, 6 Dec)', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+      deletion_requested_at: null, created_at: '', prayer_city: 'Lagos', prayer_country: 'Nigeria', prayer_method: 3,
+    });
+    view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', '2027-03-10'], {
+      day: '2027-03-09', fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: true,
+    });
+    expect(await screen.findByText(/Prayer times from 2027-03-09: today.s couldn.t load/)).toBeTruthy();
+  });
+
   it('keeps unsent ticks for the right member and day only', () => {
     act(() => {
       ticks.queueTick({ userId: 'someone-else', taskId: 't2', day: '2027-03-10', done: true });
@@ -321,9 +333,15 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
     expect(screen.queryByText("Jumu'ah")).toBeNull();
   });
 
+  it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {
+    open(day({ bonus: [taraweeh] }));   // noon
+    expect(await screen.findByText(/1 of 3 done/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Taraweeh/ })).toBeNull();
+  });
+
   it('on a Ramadan night, Taraweeh is a bonus: ticked after a confirm, never in the count', async () => {
     const user = userEvent.setup();
-    open(day({ bonus: [taraweeh] }));
+    open(day({ bonus: [taraweeh] }, '2027-03-10T20:30:00Z'));   // 21:30 in Lagos, after Isha
     const row = await screen.findByRole('button', { name: /Taraweeh/ });
     expect(row.textContent).toContain('BONUS');
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();

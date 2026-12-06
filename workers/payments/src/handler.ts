@@ -246,6 +246,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, await health(env));
   if (url.pathname === '/v1/paystack/webhook' && request.method === 'POST') return webhook(request, env, deps);
   if (url.pathname === '/v1/checkout' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env);
+  if (url.pathname === '/v1/card/update' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env, 'card');
   if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);
   if (url.pathname === '/v1/admin/refunds' && (request.method === 'POST' || request.method === 'OPTIONS')) return adminRefund(request, env);
   return json(404, { error: 'not_found' });
