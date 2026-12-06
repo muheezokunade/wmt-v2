@@ -9,7 +9,6 @@ import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { Memorise } from '../quran/Memorise';
 import { MushafReader } from '../quran/Reader';
-import { readerPage } from '../../lib/quranIndex';
 import { practicePortion } from '../../lib/quranMemorise';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -51,11 +50,11 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { screen } = useParams();
+  const [search] = useSearchParams();
   const page = readerPage(search.get('page')) ?? undefined;
   const reference = pageForAyah(search.get('ayah') ?? '');
   const ayah = reference?.page === page ? reference?.ayah : undefined;
   const [showShare, setShowShare] = useState(true);
-  const [search] = useSearchParams();
   const practice = practicePortion(search.get('portion') ?? '');
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
