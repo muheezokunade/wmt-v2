@@ -156,3 +156,29 @@ it('puts a surah banner, and the basmalah where the surah has one, before each s
     unmount();
   }
 });
+
+it('shows the matching translation in QPC verse mode when the recited page omits it', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const translatedPage = vi.fn(async <T,>(path: string) => {
+    if (path === '/v1/reciters') return [{ id: 7, name: 'Reciter', style: null }] as T;
+    return { page: 604, juz: 30, verses: path.includes('reciter=7')
+      ? [{ key: '112:2', text: 'Second ayah', translation: null, audio: 'https://example.test/2.mp3' }]
+      : [{ key: '112:1', text: 'First ayah', translation: 'First translation', audio: null },
+         { key: '112:2', text: 'Second ayah', translation: 'Second translation', audio: null }],
+    } as T;
+  });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><MushafReader data={data} backTo="/today" load={translatedPage}
+      onSave={vi.fn()} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()} /></MemoryRouter>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+  await waitFor(() => expect(translatedPage).toHaveBeenCalledWith(
+    '/v1/mushaf/604?lang=en&reciter=7', expect.any(AbortSignal)));
+  await user.click(screen.getByRole('button', { name: 'Verse by verse' }));
+  expect(await screen.findByText('Second translation')).toBeTruthy();
+  expect(screen.queryByText('First translation')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Play recitation' })).toHaveProperty('disabled', false);
+  await user.click(screen.getByText('Reading settings'));
+  await user.click(screen.getByLabelText('Show translation'));
+  expect(screen.queryByText('Second translation')).toBeNull();
+});
