@@ -48,9 +48,9 @@ jobs:
             tok=$(echo "$json" | jq -r '.access_token // empty')
             [ -n "$tok" ] && echo "::add-mask::$tok"
             if [ -n "$tok" ]; then
-              for path in "/chapters/1" "/verses/by_page/12?mushaf=1&fields=text_qpc_hafs,text_indopak_nastaleeq&words=true&word_fields=code_v2,text_qpc_hafs,page_number,line_number,position&translations=131&per_page=50&page=1&audio=7" "/verses/by_key/2:71?translations=20,85,84,95,131&fields=text_qpc_hafs" "/resources/translations?language=en"; do
+              for path in "/chapters/1" "/verses/by_page/12?mushaf=1&fields=text_qpc_hafs,text_indopak_nastaleeq&words=true&word_fields=code_v2,text_qpc_hafs,page_number,line_number,position&translations=131&per_page=50&page=1&audio=7" "/resources/tafsirs?language=ar" "/tafsirs/91/by_ayah/2:71" "/verses/by_page/12?mushaf=1&translations=131,85&per_page=50&page=1"; do
                 c=$(curl -s -m 15 -o /tmp/r.json -w '%{http_code} %{time_total}s' -H "x-auth-token: $tok" -H "x-client-id: $QF_CLIENT_ID" "https://apis-prelive.quran.foundation/content/api/v4$path")
-                echo "  content $path -> HTTP $c key_tr=$(jq -c '((.verse.translations // []) | map({resource_id, len: ((.text // "") | length)}))' /tmp/r.json 2>&1 | head -c 300) en=$(jq -c '[(.translations // [])[] | select(.language_name == "english") | "\(.id) \(.name)"]' /tmp/r.json 2>&1 | head -c 1500)"
+                echo "  content $path -> HTTP $c tafsirs=$(jq -c '[(.tafsirs // [])[] | "\(.id) \(.slug) \(.language_name)"]' /tmp/r.json 2>&1 | head -c 1500) tafsir_len=$(jq -c '((.tafsir.text // "") | length)' /tmp/r.json 2>&1) page_tr=$(jq -c '[(.verses // [])[] | ((.translations // []) | map(.resource_id))]' /tmp/r.json 2>&1 | head -c 200)"
               done
             fi
           done
