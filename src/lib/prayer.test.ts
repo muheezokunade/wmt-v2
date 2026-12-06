@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchPrayerTimes, isFriday, prayersFor, toHours } from './prayer';
+import { fetchPrayerTimes, inZone, isFriday, prayersFor, toHours } from './prayer';
 
 beforeEach(() => window.localStorage.clear());
 
@@ -21,6 +21,15 @@ describe('prayer times (G-17)', () => {
     const times = await fetchPrayerTimes(LAGOS, '2026-12-04', down as unknown as typeof fetch);
     expect(times).toMatchObject({ fajr: '05:29', isha: '19:39', stale: true });
     await expect(fetchPrayerTimes({ city: 'London', country: 'UK', method: 3 }, '2026-12-04', down as unknown as typeof fetch)).rejects.toThrow();
+  });
+
+  it('puts a city\'s times on the member\'s own clock (audit, 6 Dec: London city, Lagos day)', () => {
+    const london = { day: '2026-12-06', stale: false, tz: 'Europe/London', fajr: '06:15', dhuhr: '11:58', asr: '13:35', maghrib: '15:53', isha: '17:40' };
+    expect(inZone(london, 'Africa/Lagos')).toMatchObject({ fajr: '07:15', dhuhr: '12:58', isha: '18:40', tz: 'Africa/Lagos' });
+    expect(inZone(london, 'Europe/London')).toBe(london);
+    const { tz: _tz, ...noZone } = london;
+    void _tz;
+    expect(inZone(noZone, 'Africa/Lagos')).toEqual(noZone);
   });
 
   it('reads today\'s cached times first: Aladhan once a day per place (audit, 6 Dec)', async () => {
