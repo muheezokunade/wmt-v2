@@ -263,6 +263,12 @@ export function Component() {
             }}>
             {quranLanguages.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
           </select>
+          {/* Muheez (6 Dec): the Qur'an's sources are credited here, once, not on every page and card. */}
+          <p className={s.help}>
+            Qur’an sources: the Arabic text, recitations, English translation and tafsir from{' '}
+            <a href="https://quran.foundation/">Quran Foundation</a>; the Yoruba (Abu Rahima Mikail) and Hausa (Abubakar Gumi)
+            translations from <a href="https://quranenc.com/">QuranEnc.com</a>, unchanged.
+          </p>
         </section>}
 
         <section className={s.section} aria-labelledby="push-h">

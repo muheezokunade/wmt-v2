@@ -253,7 +253,6 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         {actionError && <p role="alert">Couldn’t update the daily action. Please try again.</p>}
       </ReaderSettings>
       {settingsError && <p role="alert">Couldn’t save your reading settings. Please try again.</p>}
-      <p className={s.credit}><a href="https://quran.foundation/">Text and audio: Quran Foundation</a>{reciter && <> · Recited by {reciter.name}</>}</p>
 
 
       {openAyah && <AyahSheet ayah={openAyah.key} arabic={openAyah.arabic} language={language} load={load}

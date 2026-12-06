@@ -18,7 +18,8 @@ export type AyahCard = {
   key: string;            // "2:6"
   arabic: string;         // the ayah as the reader shows it
   translation?: string;   // plain text, already in the member's language
-  credit?: string;        // "M.A.S. Abdel Haleem · Quran Foundation"
+  /** Muheez (6 Dec): sources are credited once in WMT (Settings), not on every card. */
+  credit?: string;
   size: CardSize;
 };
 export type AyahCardResult = { blob: Blob } | { tooLong: true };
