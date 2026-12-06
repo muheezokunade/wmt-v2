@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Hero, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -84,6 +84,9 @@ export function Component() {
   const membership = useMembership(space.id, userId);
   const timeZone = useProfile(userId).data?.time_zone ?? 'Africa/Lagos';
   const [phase, setPhase] = useState<Phase>('idle');
+  // PAY-08 (audit, 6 Dec): after "Paystack says it's paid", keep checking (verify again and reload)
+  // for up to 10 minutes instead of stopping after one try.
+  const pending = useRef<{ reference: string; before: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const m = membership.data;
@@ -175,6 +178,7 @@ export function Component() {
     // PAY-08: ask the Worker to verify with Paystack now, rather than wait for the webhook.
     await verifyPayment(reference);
     const before = m.subscription?.status === 'active' ? m.subscription.current_period_end : null;
+    pending.current = { reference, before };
     const now = await waitForActive(() => fetchMembership(space.id, userId), before);
     if (now) {
       queryClient.setQueryData(membershipKey(space.id, userId), now);
@@ -184,6 +188,21 @@ export function Component() {
       setPhase('slow');
     }
   }
+
+  useEffect(() => {
+    if (phase !== 'slow' || !pending.current) return;
+    const { reference } = pending.current;
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (Date.now() - started > 10 * 60_000) { window.clearInterval(timer); return; }
+      void verifyPayment(reference).then(() => membership.refetch());
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [phase, membership]);
+  useEffect(() => {
+    const now = membership.data?.subscription;
+    if (phase === 'slow' && now?.status === 'active' && now.current_period_end !== (pending.current?.before ?? null)) setPhase('done');
+  }, [phase, membership.data]);
 
   const sub = m?.subscription;
   const notice =

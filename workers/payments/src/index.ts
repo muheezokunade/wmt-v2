@@ -23,6 +23,14 @@ export default {
   // Every 5 minutes (wrangler.toml): retry events whose verify failed for a passing reason, and
   // charge the renewals that are due (PAY-04). Nightly at 00:30 UTC: reconcile with Paystack (PAY-05).
   scheduled(event: { cron?: string }, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : Promise.allSettled([retryDue(env), chargeRenewals(env)]));
+    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : Promise.allSettled([retryDue(env), chargeRenewals(env)]).then((results) => {
+      // Audit (6 Dec): a failing sweep or renewal run was dropped silently; log it.
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          console.error(JSON.stringify({ event: 'cron_failed', job: i === 0 ? 'webhook_retries' : 'renewals',
+            message: result.reason instanceof Error ? result.reason.message.slice(0, 200) : 'error' }));
+        }
+      });
+    }));
   },
 };
