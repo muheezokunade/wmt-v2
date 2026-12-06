@@ -50,7 +50,7 @@ jobs:
             if [ -n "$tok" ]; then
               for path in "/chapters/1" "/verses/by_page/12?mushaf=1&fields=text_qpc_hafs,text_indopak_nastaleeq&words=true&word_fields=code_v2,text_qpc_hafs,page_number,line_number,position&translations=131&per_page=50&page=1&audio=7" "/translations/131/by_ayah/2:71?fields=verse_key,text" "/tafsirs/169/by_ayah/2:71" "/resources/recitations?language=en"; do
                 c=$(curl -s -m 15 -o /tmp/r.json -w '%{http_code} %{time_total}s' -H "x-auth-token: $tok" -H "x-client-id: $QF_CLIENT_ID" "https://apis-prelive.quran.foundation/content/api/v4$path")
-                echo "  content $path -> HTTP $c $(jq -c '{message, type, verses: (.verses|length?), translations: (.translations|length?), tafsir_text: ((.tafsir.text // "")|length)} | with_entries(select(.value != null))' /tmp/r.json 2>/dev/null | head -c 200)"
+                echo "  content $path -> HTTP $c $(jq -c '{message, type, verses: (.verses|length?), translations: (.translations|length?), tafsir_text: ((.tafsir.text // "")|length)} | with_entries(select(.value != null))' /tmp/r.json 2>/dev/null | head -c 200) shape=$(jq -c '[paths | map(tostring) | join(".")] | .[0:12]' /tmp/r.json 2>/dev/null | head -c 400)"
               done
             fi
           done
