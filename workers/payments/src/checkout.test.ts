@@ -133,3 +133,22 @@ describe('6 Dec: a Worker without its service key says so instead of failing', (
     expect(await health.json()).toEqual({ ok: true, key_set: false, paystack_key_set: true, service_key: false, auth_key: false });
   });
 });
+
+describe('PAY-06 part 2 (Dec-54): Change card', () => {
+  it('starts a ₦50 card-only payment through begin_card_update', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? '{}') as Record<string, unknown>;
+      calls.push({ url, body });
+      if (url.endsWith('/auth/v1/user')) return Response.json({ id: 'user-1', email: 'member@example.test' });
+      if (url.endsWith('/rpc/begin_card_update')) return Response.json({ payment_id: 'pay-c', reference: 'wmt_cabc', amount_kobo: 5000, currency: 'NGN' });
+      if (url.endsWith('/transaction/initialize')) return Response.json({ status: true, data: { access_code: 'ACCESS_card', reference: 'wmt_cabc' } });
+      return new Response(null, { status: 204 });
+    }));
+    const response = await handle(new Request(`https://payments.example.test/v1/card/update?space=${SPACE}`, {
+      method: 'POST', headers: { Origin: 'http://localhost:5173', Authorization: 'Bearer user-token' } }), ENV, { later: () => undefined });
+    expect(await response.json()).toMatchObject({ access_code: 'ACCESS_card', reference: 'wmt_cabc', amount_kobo: 5000 });
+    const init = calls.find((c) => c.url.endsWith('/transaction/initialize'))!;
+    expect(init.body).toMatchObject({ amount: '5000', channels: ['card'], metadata: { kind: 'card_update' } });
+  });
+});

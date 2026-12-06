@@ -77,7 +77,11 @@ export function notSignedIn(check: AuthCheck, path: string, origin: string | nul
 
 type Started = { payment_id: string; reference: string; amount_kobo: number; currency: string };
 
-export async function checkout(request: Request, url: URL, env: Env): Promise<Response> {
+/**
+ * PAY-06 part 2 (Dec-54): 'card' is Change card: a ₦50 card-only payment that saves the new card, which
+ * then becomes the one renewals use (the database does that once the payment is verified).
+ */
+export async function checkout(request: Request, url: URL, env: Env, purpose: 'membership' | 'card' = 'membership'): Promise<Response> {
   const origin = allowedOrigin(request.headers.get('Origin'), env);
   if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
   if (!origin) return reply(403, { error: 'origin_not_allowed' }, null);
@@ -88,16 +92,16 @@ export async function checkout(request: Request, url: URL, env: Env): Promise<Re
   if (!UUID.test(space)) return reply(400, { error: 'bad_space' }, origin);
 
   const check = await checkUser(env, token);
-  if (!check.user) return notSignedIn(check, '/v1/checkout', origin);
+  if (!check.user) return notSignedIn(check, purpose === 'card' ? '/v1/card/update' : '/v1/checkout', origin);
   const user = check.user;
   if (!user.email) return reply(400, { error: 'no_email' }, origin);
 
   let started: Started;
   try {
-    started = await rpc<Started>(env, 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
+    started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt'].find((k) => message.includes(k));
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership'].find((k) => message.includes(k));
     return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }
 
@@ -109,8 +113,9 @@ export async function checkout(request: Request, url: URL, env: Env): Promise<Re
       amount: String(started.amount_kobo),
       currency: started.currency,
       reference: started.reference,
-      channels: CHANNELS,
-      metadata: { payment_id: started.payment_id, space_id: space, user_id: user.id, kind: 'membership' },
+      // A card change must be a card; a membership payment may be any channel.
+      channels: purpose === 'card' ? ['card'] : CHANNELS,
+      metadata: { payment_id: started.payment_id, space_id: space, user_id: user.id, kind: purpose === 'card' ? 'card_update' : 'membership' },
     }),
   }).catch(() => null);
   const body = init ? ((await init.json().catch(() => ({}))) as { status?: boolean; data?: { access_code?: string } }) : {};
