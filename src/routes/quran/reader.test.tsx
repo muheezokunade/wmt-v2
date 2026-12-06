@@ -157,6 +157,34 @@ it('puts a surah banner, and the basmalah where the surah has one, before each s
   }
 });
 
+it('shows text before reciters, warms the next page and only saves pages that loaded', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  let resolveNext!: (value: unknown) => void;
+  const next = new Promise((resolve) => { resolveNext = resolve; });
+  const fetchPage = vi.fn(async <T,>(path: string) => {
+    if (path === '/v1/reciters') return await new Promise<T>(() => undefined);
+    if (path.startsWith('/v1/mushaf/1?')) return await next as T;
+    return { page: 604, juz: 30, verses: [{ key: '112:1', text: 'Visible first page', audio: null }] } as T;
+  });
+  const onSave = vi.fn();
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><MushafReader data={data} backTo="/today" load={fetchPage as typeof readerContent}
+      onSave={onSave} onSettings={vi.fn()} onLink={vi.fn()} onReload={vi.fn()} /></MemoryRouter>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+  expect(await screen.findByText(/Visible first page/)).toBeTruthy();
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledWith('/v1/mushaf/1?lang=en', expect.any(AbortSignal)));
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(screen.getByText('Loading page…')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Done reading/ })).toHaveProperty('disabled', true);
+  expect(onSave).not.toHaveBeenCalled();
+  resolveNext({ page: 1, juz: 1, verses: [{ key: '1:1', text: 'Visible next page', audio: null }] });
+  expect(await screen.findByText(/Visible next page/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Done reading · log 2 pages' }));
+  expect(onSave).toHaveBeenCalledExactlyOnceWith(data.progress, expect.any(String), 2);
+  expect(fetchPage.mock.calls.filter(([path]) => path === '/v1/mushaf/1?lang=en')).toHaveLength(1);
+});
+
 it('shows the matching translation in QPC verse mode when the recited page omits it', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   const translatedPage = vi.fn(async <T,>(path: string) => {
@@ -176,8 +204,8 @@ it('shows the matching translation in QPC verse mode when the recited page omits
     '/v1/mushaf/604?lang=en&reciter=7', expect.any(AbortSignal)));
   await user.click(screen.getByRole('button', { name: 'Verse by verse' }));
   expect(await screen.findByText('Second translation')).toBeTruthy();
-  expect(screen.queryByText('First translation')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Play recitation' })).toHaveProperty('disabled', false);
+  expect(screen.getByText('First translation')).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play recitation' })).toHaveProperty('disabled', false));
   await user.click(screen.getByText('Reading settings'));
   await user.click(screen.getByLabelText('Show translation'));
   expect(screen.queryByText('Second translation')).toBeNull();

@@ -277,3 +277,24 @@
 .arabic[data-preview] .printed {
   font-family: var(--font-arabic);
 }
+
+.pagePlaceholder {
+  min-height: clamp(24rem, 105vw, 36rem);
+  display: grid;
+  place-content: center stretch;
+  justify-items: center;
+  gap: .8rem;
+  margin-block: .75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 1rem);
+}
+
+.pagePlaceholder > [aria-hidden] {
+  display: block;
+  width: 82%;
+  height: .45rem;
+  border-radius: 1rem;
+  background: var(--line);
+}
+
+.pagePlaceholder > [aria-hidden]:nth-child(3n) { width: 74%; }

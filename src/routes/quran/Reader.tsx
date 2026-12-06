@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Button, SubHeader, TextLink } from '../../components/ui';
@@ -15,6 +15,17 @@ import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
 type ContentLoader = typeof readerContent;
+
+function mushafPageQuery(load: ContentLoader, source: string, page: number, language: QuranLanguage, reciter?: number) {
+  return {
+    queryKey: ['mushaf-page', source, page, language, reciter] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => load<MushafPage>(
+      '/v1/mushaf/' + page + '?lang=' + language + (reciter ? '&reciter=' + reciter : ''), signal),
+    staleTime: 3_600_000,
+    gcTime: 3_600_000,
+    retry: false as const,
+  };
+}
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
@@ -61,22 +72,20 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const visible = settings.mode === 'verse'
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(start.page, verseStart + index))
     : [page];
-  const showTranslation = settings.mode === 'verse' && settings.show_translation && language !== 'ar';
-  const pages = useQueries({ queries: visible.map((number) => ({
-    queryKey: ['mushaf-page', number, reciter?.id, language],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      load<MushafPage>('/v1/mushaf/' + number + '?lang=' + language + (reciter ? '&reciter=' + reciter.id : ''), signal),
-    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
-  })) });
-  // A reciter-specific response can lack text that the page without audio already has.
-  const textPages = useQueries({ queries: visible.map((number, index) => ({
-    queryKey: ['mushaf-page', number, undefined, language],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      load<MushafPage>('/v1/mushaf/' + number + '?lang=' + language, signal),
-    enabled: showTranslation && Boolean(reciter && pages[index]?.data?.verses.some((verse) => !verse.translation)),
-    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
-  })) });
+  const queryClient = useQueryClient();
+  const source = load === readerContent ? 'member' : 'preview';
+  const contentQuery = (number: number, audio?: number) => mushafPageQuery(load, source, number, language, audio);
+  const pages = useQueries({ queries: visible.map((number) => contentQuery(number)) });
   const reading = pages.at(-1)!;
+  const audioReading = useQuery({ ...contentQuery(page, reciter?.id), enabled: Boolean(reciter) });
+  const audioVerses = reciter ? audioReading.data?.verses : reading.data?.verses;
+  const nextPage = offset + 1 < maxPages ? mushafPageAt(start.page, offset + 1) : null;
+  const hasPage = Boolean(reading.data);
+  useEffect(() => {
+    if (hasPage && nextPage !== null) {
+      void queryClient.prefetchQuery(mushafPageQuery(load, source, nextPage, language));
+    }
+  }, [hasPage, nextPage, queryClient, load, source, language]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
 
   function showAyah(key: string, page: MushafPage) {
@@ -126,7 +135,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   function play(index: number) {
-    const item = reading.data?.verses[index];
+    const item = audioVerses?.[index];
     const audio = player.current;
     if (!item || !audio || !item.audio) {
       stop();
@@ -162,7 +171,10 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     <SubHeader title="Mushaf" subline={'Page ' + page + (reading.data ? ' of 604 · Juz ' + reading.data.juz : ' of 604')} backTo={backTo} />
     <div className={s.reader}>
 
-      {reading.isPending && <p role="status">Loading page…</p>}
+      {reading.isPending && <div className={s.pagePlaceholder} role="status">
+        <span className={s.assistive}>Loading page…</span>
+        {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
+      </div>}
       {reading.isError && <div role="status">
         <p>Couldn’t open this page.</p>
         <Button variant="secondary" onClick={() => void reading.refetch()}>Try again</Button>
@@ -180,23 +192,11 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             onAyah={(key) => showAyah(key, reading.data!)} />
         </section>
       )}
-      {settings.mode === 'verse' && pages.map((result, index) => {
-        if (!result.data) return null;
-        const source = result.data;
-        const text = showTranslation ? textPages[index]?.data : undefined;
-        const translations = new Map(text?.verses.map((verse) => [verse.key, verse.translation]));
-        const display = !text ? source : {
-          ...source,
-          verses: source.verses.map((verse) => ({
-            ...verse, translation: verse.translation || translations.get(verse.key),
-          })),
-        };
-        return <section key={source.page}>
-          <h2 className={s.pageMarker}>Page {source.page}</h2>
-          <ReaderText data={display} settings={{ ...settings, show_translation: showTranslation }}
-            playing={activeAyah} preview={load !== readerContent} onAyah={(key) => showAyah(key, source)} />
-        </section>;
-      })}
+      {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
+        <h2 className={s.pageMarker}>Page {result.data.page}</h2>
+        <ReaderText data={result.data} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} playing={activeAyah} preview={load !== readerContent}
+          onAyah={(key) => showAyah(key, result.data!)} />
+      </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
         <Button variant="secondary" disabled={offset === 0 || locked} onClick={() => turn(-1)}>Previous page</Button>
@@ -217,18 +217,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </option>)}
           </select>}
         </Field>
-        <Button variant="secondary" disabled={!reading.data?.verses[0]?.audio} onClick={() => {
+        <Button variant="secondary" disabled={!audioVerses?.[0]?.audio} onClick={() => {
           if (activeAyah) stop();
           else { setAudioError(false); play(0); }
         }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
         <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setActiveWord(null); setAudioError(true); }}
           onTimeUpdate={(event) => {
             // #99 follow-up 2: the word being recited, from the verse's segment timings.
-            const verse = reading.data?.verses.find((item) => item.key === activeAyah);
+            const verse = audioVerses?.find((item) => item.key === activeAyah);
             const word = wordAt(verse?.segments, event.currentTarget.currentTime * 1000);
             if (word !== activeWord) setActiveWord(word);
           }}
-          onEnded={() => play((reading.data?.verses.findIndex((verse) => verse.key === activeAyah) ?? -1) + 1)} />
+          onEnded={() => play((audioVerses?.findIndex((verse) => verse.key === activeAyah) ?? -1) + 1)} />
       </section>
       {audioError && <p role="status">This recitation couldn’t play. Try again or choose another reciter.</p>}
       {reciters.isError && <p role="status">Recitation is unavailable right now.</p>}
