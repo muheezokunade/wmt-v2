@@ -210,7 +210,11 @@ export async function handle(request: Request, env: Env, storage: Storage): Prom
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
   if (request.headers.get('Origin') && !origin) return fail(403, 'origin_not_allowed', null);
 
-  if (url.pathname === '/v1/health' && request.method === 'GET') return json(200, { ok: true }, origin);
+  if (url.pathname === '/v1/health' && request.method === 'GET') {
+    // Bug 4 (6 Dec): also prove Supabase accepts the Worker's key (a boolean only), for the deploy's smoke step.
+    const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: env.SUPABASE_ANON_KEY } }).catch(() => null);
+    return json(200, { ok: true, db_key: auth?.status === 200 }, origin);
+  }
   if (url.pathname === '/v1/files' && request.method === 'POST') return upload(request, url, env, storage, origin);
   const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
   if (linkMatch && request.method === 'GET') return link(request, linkMatch[1] ?? '', env, storage, origin);
