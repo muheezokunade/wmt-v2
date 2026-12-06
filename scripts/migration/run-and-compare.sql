@@ -93,6 +93,17 @@ select to_regprocedure('migration.report_checkin_gaps(date)') is not null as has
   \echo 'belts: not compared (old belt history is loaded once MG-01 slice 2 is on main)'
 \endif
 
+-- Dec-50: old-app streaks of 30, 100 and 365 days, recognised with certificates (no XP).
+select to_regprocedure('migration.run_old_streaks(text,date)') is not null as has_old_streaks \gset
+\if :has_old_streaks
+  \echo 'Old-app streak certificates by length (Dec-50):'
+  select l.days, count(c.id) as certificates
+    from (values ('30'), ('100'), ('365')) l(days)
+    left join public.certificates c on c.kind = 'streak' and c.subject = l.days
+     and c.detail = 'Reached in WMT before the new app' and c.user_id in (select new_id from moved)
+   group by l.days order by l.days::int;
+\endif
+
 -- Obligations (reviewer, 4 Dec: 0 came back open). The old app's unsettled penalties by kind, next
 -- to the open missed-day items v2 holds for moved members (buddy notes are reported, not moved).
 select to_regclass('migration.old_penalties') is not null as has_penalties \gset
