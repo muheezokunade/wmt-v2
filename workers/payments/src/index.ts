@@ -32,6 +32,14 @@ export default {
       }));
       return;
     }
-    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : Promise.allSettled([retryDue(env), chargeRenewals(env)]));
+    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : Promise.allSettled([retryDue(env), chargeRenewals(env)]).then((results) => {
+      // Audit (6 Dec): a failing sweep or renewal run was dropped silently; log it.
+      results.forEach((result, i) => {
+        if (result.status === 'rejected') {
+          console.error(JSON.stringify({ event: 'cron_failed', job: i === 0 ? 'webhook_retries' : 'renewals',
+            message: result.reason instanceof Error ? result.reason.message.slice(0, 200) : 'error' }));
+        }
+      });
+    }));
   },
 };

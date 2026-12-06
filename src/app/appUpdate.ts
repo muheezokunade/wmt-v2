@@ -6,7 +6,8 @@
 // takes over we reload, unless the member is typing or recording; then a "New version ready" bar
 // waits for them to tap Refresh.
 
-const CHECK_EVERY_MS = 60_000;
+// D-16 (audit, 6 Dec): every 30s, so a new deploy is picked up within a minute even counting the install.
+const CHECK_EVERY_MS = 30_000;
 
 let ready = false;
 let holds = 0;

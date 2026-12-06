@@ -5,7 +5,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   adminPaymentsCsv, adminPaymentsKey, amountLabel, paymentLabel, startRefund, useAdminPayments, writeAdminPayment,
-  type AdminPayment, type AdminPayments, type MembershipExit,
+  type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
 } from '../../lib/adminPayments';
 import s from './Payments.module.css';
 
@@ -97,6 +97,32 @@ function ExitFee({ exit, owner, actions }: { exit: MembershipExit; owner: boolea
   </article>;
 }
 
+/** PAY-05: the latest nightly check with Paystack: everything matches, or what's missing on either side. */
+export function ReconciliationReport({ report }: { report: Reconciliation | null | undefined }) {
+  if (report === undefined) return null;
+  const when = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' }).format(new Date(iso));
+  const list = (title: string, line: string, items: Reconciliation['missing_in_wmt'], amount: (item: Reconciliation['missing_in_wmt'][number]) => string) =>
+    items.length > 0 && <>
+      <h3>{title} ({items.length})</h3>
+      <p>{line}</p>
+      <ul>{items.map((item) => <li key={item.reference}><code>{item.reference}</code> · {amount(item)}{item.paid_at ? ' · ' + when(item.paid_at) : ''}</li>)}</ul>
+    </>;
+  return <section className={s.body} aria-label="Nightly check with Paystack">
+    <h2>Nightly check with Paystack</h2>
+    {report === null ? <p>No check has run yet. It runs every night at 1:30am.</p> : <>
+      <p role="status">{when(report.run_at)} · {report.ok
+        ? `Everything matches: ${report.paystack_count} on Paystack, ${report.wmt_count} in WMT.`
+        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length} to look at.`}</p>
+      {list('Paid on Paystack, missing in WMT', 'The member may be without access. Check the reference in Paystack, then record it with Mark paid.',
+        report.missing_in_wmt, (item) => amountLabel(item.amount_kobo ?? 0))}
+      {list('Paid in WMT, missing on Paystack', 'Check the reference in Paystack before doing anything.',
+        report.missing_in_paystack, (item) => amountLabel(item.amount_kobo ?? 0))}
+      {list('Different amounts', 'Paystack and WMT disagree on the amount.',
+        report.amount_mismatch, (item) => `Paystack ${amountLabel(item.paystack_kobo ?? 0)}, WMT ${amountLabel(item.wmt_kobo ?? 0)}`)}
+    </>}
+  </section>;
+}
+
 export function PaymentsScreen({ data, owner, actions, onExport }: {
   data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void;
 }) {
@@ -152,6 +178,7 @@ export function Component() {
   const client = useQueryClient();
   const allowed = space.role === 'owner' || space.role === 'admin';
   const overview = useAdminPayments(space.id, user, allowed);
+  const reconciliation = useLatestReconciliation(allowed);
   const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
   const actions: Actions = {
     mark: async (member, reference) => {
@@ -183,7 +210,10 @@ export function Component() {
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
     {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
       : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
-        : overview.data ? <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
+        : overview.data ? <>
+          <ReconciliationReport report={reconciliation.data} />
+          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
+        </>
           : <p className={s.body} role="status">Loading payments…</p>}
   </>;
 }
