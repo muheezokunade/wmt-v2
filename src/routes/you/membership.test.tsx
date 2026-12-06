@@ -61,7 +61,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     open(ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull();
-    expect(screen.getByText(/Donations for missed days are separate from your membership/)).toBeTruthy();
+    expect(screen.queryByText(/Donations for missed days are separate/)).toBeNull();
   });
 
   it('says plainly when Paystack can\'t start the payment', async () => {
@@ -167,7 +167,7 @@ describe('Owners and admins (Dec-46)', () => {
     const view = renderApp('/you/membership', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(membership.membershipKey(TEST_SPACE.id, TEST_USER.id), ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · EXEMPT')).toBeTruthy();
-    expect(screen.getByText("Owners and admins of a Space don't pay a membership fee.")).toBeTruthy();
+    expect(screen.queryByText(/don't pay a membership fee/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Next payment' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel membership' })).toBeNull();
