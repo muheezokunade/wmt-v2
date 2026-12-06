@@ -228,6 +228,10 @@ export async function handle(request: Request, env: Env, context: Context, cache
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers });
   } catch (error) {
+    if (pageMatch && error instanceof UpstreamError && error.stage === 'content' && error.status === 404) {
+      headers.set('X-Reader-Error', 'not_available:page');
+      return new Response(null, { status: 404, headers });
+    }
     if (error instanceof NotAvailable) {
       headers.set('X-Reader-Error', 'not_available:' + error.message);
       return new Response(null, { status: 404, headers });
