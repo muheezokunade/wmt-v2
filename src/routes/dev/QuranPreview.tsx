@@ -99,7 +99,7 @@ export function Component() {
       return { ...previous, reader_bookmarks };
     })}
     data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
-    backTo="/dev/quran" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
+    backTo="/dev/quran" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>

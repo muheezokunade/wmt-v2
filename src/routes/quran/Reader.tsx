@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { Button, SubHeader, TextLink } from '../../components/ui';
+import { Button, ButtonLink, SubHeader, TextLink } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
@@ -39,6 +39,7 @@ type ReaderProps = {
   onLink: (action: string | null) => Promise<unknown>;
   onSave: (start: QuranProgress, session: string, count: number) => Promise<unknown>;
   onReload: () => void;
+  focusTo?: string;
   /** G-16: the member's translation language (Arabic only hides it), their saved ayat, and saving one. */
   language?: QuranLanguage;
   onLanguage?: (language: QuranLanguage) => Promise<unknown>;
@@ -47,7 +48,7 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, onPlace, bookmarks, onBookmark }: ReaderProps) {
+  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, onPlace, bookmarks, onBookmark }: ReaderProps) {
   const [start] = useState(data.progress);
   const [initialPlace] = useState(resume);
   const initialPage = initialPlace?.page ?? start.page;
@@ -309,6 +310,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onClose={() => setOpenAyah(null)} />}
 
       <div className={s.footer}>
+        {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume tracked reading at page {start.page}</TextLink> : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
           <TextLink to={backTo}>Back</TextLink>
@@ -376,6 +378,7 @@ export function Component() {
       await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
       await cache.invalidateQueries({ queryKey: placeKey });
     }}
+    focusTo={'/grow/quran/focus' + (parameters.get('from') === 'today' ? '?from=today' : '')}
     language={language.data ?? 'en'}
     onLanguage={async (value) => {
       await writeQuran('set_quran_translation_language', { p_space: space, p_language: value });

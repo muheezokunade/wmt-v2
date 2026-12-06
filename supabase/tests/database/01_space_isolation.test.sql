@@ -212,6 +212,12 @@ where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_hifdh_logs (id,space_id,user_id,day,portion,units,unit,firmness)
 select gen_random_uuid(),space_id,user_id,current_date,'A portion',4,'ayat',3 from public.memberships
 where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+insert into public.quran_focus_sessions (id,space_id,user_id,started_at,ended_at,mode,goal,verses,pages,seconds,reached,khatm_page)
+select gen_random_uuid(),space_id,user_id,now(),now(),'verses',10,10,1,0,true,2 from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+insert into public.quran_focus_notes (space_id,user_id,ayah,body)
+select space_id,user_id,'1:1','Private note' from public.memberships
+where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
 insert into public.quran_circle_members (circle_id,space_id,user_id,status,role,joined_on)
 select c.id,m.space_id,m.user_id,'active',
   case m.role when 'owner' then 'facilitator' else 'checker' end,current_date
