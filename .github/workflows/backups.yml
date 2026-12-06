@@ -75,6 +75,9 @@ jobs:
       - name: TEMPORARY probe (counts only, remove before merge)
         if: github.head_ref == 'probe-webhook-due'
         run: |
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'fn_has_refund=' || (pg_get_functiondef('public.due_webhook_retries(integer)'::regprocedure) like '%refund.processed%') || ' fn_has_dispute=' || (pg_get_functiondef('public.due_webhook_retries(integer)'::regprocedure) like '%charge.dispute.resolve%') || ' final_verify_failed=' || private.webhook_final('verify_failed') || ' final_not_reversed=' || private.webhook_final('not_reversed')"
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'mig107=' || count(*) from supabase_migrations.schema_migrations where version = '20270220107000'"
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'latest_versions=' || string_agg(version, ',' order by version desc) from (select version from supabase_migrations.schema_migrations order by version desc limit 6) v"
           psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'due_not_final=' || count(*) from public.webhook_events w where w.processed_at is null and w.signature_ok and w.event in ('charge.success','refund.processed','charge.dispute.resolve') and not private.webhook_final(w.result) and w.attempts < 5 and w.retry_after <= now()"
           psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select 'by_event_result_attempts=' || coalesce(w.event,'') || '/' || coalesce(w.result,'') || '/' || w.attempts || ':' || count(*) from public.webhook_events w where w.processed_at is null and w.signature_ok and not private.webhook_final(w.result) group by w.event, w.result, w.attempts order by count(*) desc limit 12"
       - name: Restore into a scratch database, apply this PR's new migrations, run the tests
