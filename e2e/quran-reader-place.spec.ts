@@ -1,0 +1,33 @@
+import { expect, test } from '@playwright/test';
+
+test('returns to the last ayah and manages a private bookmark separately from reading', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+
+  await page.goto('/dev/quran/read', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible();
+  await page.locator('[data-key="1:2"]').first().click();
+  const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
+  await sheet.getByRole('button', { name: 'Bookmark' }).click();
+  await expect(sheet.getByRole('button', { name: 'Bookmark' })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.getByRole('link', { name: 'Continue from 1:2' }).click();
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('button', { name: /Done reading/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+  await page.getByRole('link', { name: 'Ayah 1:2 · Page 1' }).click();
+  await sheet.getByRole('button', { name: 'Bookmark' }).click();
+  await expect(sheet.getByRole('button', { name: 'Bookmark' })).toHaveAttribute('aria-pressed', 'false');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Bookmarks' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

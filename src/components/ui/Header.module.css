@@ -22,8 +22,8 @@
   border-radius: var(--radius-pill);
   background: var(--danger);
   color: #ffffff;
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 0.625rem;
+  line-height: 1rem;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: lining-nums tabular-nums;
@@ -37,7 +37,7 @@
   place-items: center;
   background: var(--ink);
   color: var(--surface);
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-decoration: none;
 }
@@ -51,14 +51,14 @@
 .title {
   margin: 0;
   font-size: var(--fs-title);
-  line-height: 30px;
+  line-height: 1.875rem;
   font-weight: var(--fw-title);
   letter-spacing: -0.01em;
 }
 .sub {
   margin: 2px 0 0;
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--ink-muted);
 }
 .actions {
@@ -79,14 +79,14 @@
 .subTitle {
   margin: 0;
   font-size: var(--fs-subtitle);
-  line-height: 26px;
+  line-height: 1.625rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .subSub {
   margin: 0;
   font-size: var(--fs-small);
-  line-height: 18px;
+  line-height: 1.125rem;
   color: var(--ink-muted);
 }
 .textAction {
@@ -94,8 +94,8 @@
   border: none;
   background: none;
   font: inherit;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   font-weight: 600;
   color: var(--ink);
   text-decoration: underline;
@@ -124,7 +124,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-body);
-  line-height: 20px;
+  line-height: 1.25rem;
   font-weight: 500;
   color: var(--ink-muted);
 }

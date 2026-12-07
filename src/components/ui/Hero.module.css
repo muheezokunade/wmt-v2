@@ -12,7 +12,7 @@
 .label {
   margin: 0;
   font-size: var(--fs-label);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: var(--fw-label);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
@@ -26,16 +26,16 @@
   letter-spacing: var(--ls-hero);
   font-variant-numeric: lining-nums tabular-nums;
 }
-.large { font-size: 80px; }
+.large { font-size: 5rem; }
 .unit {
-  font-size: 28px;
+  font-size: 1.75rem;
   font-weight: 400;
   letter-spacing: 0;
 }
 .line {
   margin: 4px 0 0;
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--ink-soft);
 }
 .track {

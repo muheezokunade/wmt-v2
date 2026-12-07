@@ -39,3 +39,13 @@ describe('Qur’an practice', () => {
     expect(save).toHaveBeenCalledWith('log_quran_pages', { p_pages: 5 });
   });
 });
+
+it('shows the exact place and lists bookmarked ayat on Grow', () => {
+  render(<MemoryRouter><QuranPersonal save={async () => undefined} revisionTo="/grow/quran/revision" progress={{
+    today: '2026-12-03', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,
+    focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0,
+  }} place={{ reader_page: 11, reader_ayah: '2:71', reader_bookmarks: { '2:255': 42, '2:71': 11 } }} /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: 'Continue from 2:71' }).getAttribute('href')).toBe('/grow/quran/read');
+  expect(screen.getByRole('link', { name: 'Ayah 2:255 · Page 42' }).getAttribute('href'))
+    .toBe('/grow/quran/read?bookmark=2%3A255');
+});

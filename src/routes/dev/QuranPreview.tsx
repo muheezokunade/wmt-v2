@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
@@ -8,6 +8,7 @@ import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
 import { MushafReader } from '../quran/Reader';
+import { emptyReaderPlace } from '../../lib/quranReaderPlace';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
@@ -51,6 +52,13 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [parameters] = useSearchParams();
+  const [place, setPlace] = useState(emptyReaderPlace);
+  const savePlace = useCallback((page: number, ayah?: string) => {
+    setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
+  }, []);
+  const bookmark = parameters.get('bookmark');
+  const bookmarkPage = bookmark ? place.reader_bookmarks[bookmark] : undefined;
+  const tracked = parameters.get('track') === '1';
   const page = readerPage(parameters.get('page')) ?? undefined;
   const reference = pageForAyah(parameters.get('ayah') ?? '');
   const ayah = reference?.page === page ? reference?.ayah : undefined;
@@ -87,8 +95,18 @@ export function Component() {
     </>;
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
-  if (screen === 'read') return <MushafReader key={String(page) + ':' + ayah}
-    navigation={{ indexTo: '/dev/quran/index', resumeTo: '/dev/quran/read', page, ayah }} data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
+  if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
+    resume={{ page: page ?? (tracked ? undefined : bookmarkPage ?? place.reader_page ?? undefined), browse: Boolean(page),
+      ayah: page ? ayah : tracked ? undefined : (bookmarkPage && bookmark) || place.reader_ayah || undefined,
+      trackedTo: '/dev/quran/read?track=1' }}
+    onPlace={savePlace} bookmarks={place.reader_bookmarks}
+    onBookmark={async (ayah, page, saved) => setPlace((previous) => {
+      const reader_bookmarks = { ...previous.reader_bookmarks };
+      if (saved) reader_bookmarks[ayah] = page;
+      else delete reader_bookmarks[ayah];
+      return { ...previous, reader_bookmarks };
+    })}
+    data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
     backTo="/dev/quran" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
@@ -108,7 +126,7 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" />
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place} />
         <section className={s.block}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}

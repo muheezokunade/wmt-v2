@@ -51,18 +51,18 @@
 }
 .title {
   margin: 0;
-  font-size: 34px;
-  line-height: 40px;
+  font-size: 2.125rem;
+  line-height: 2.5rem;
   font-weight: 600;
 }
 .titleSmall {
-  font-size: 30px;
-  line-height: 36px;
+  font-size: 1.875rem;
+  line-height: 2.25rem;
 }
 .lead {
   margin: 8px 0 0;
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 1rem;
+  line-height: 1.5rem;
   color: var(--on-photo-muted);
 }
 .spacer {
@@ -72,7 +72,7 @@
 .footer {
   text-align: center;
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--on-photo-muted);
 }
 .footer a,
@@ -102,7 +102,7 @@
 .label {
   display: block;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--on-photo-muted);
 }
@@ -116,7 +116,7 @@
   background: var(--glass);
   color: #ffffff;
   font: inherit;
-  font-size: 16px;
+  font-size: 1rem;
   backdrop-filter: blur(10px);
 }
 .input:focus-visible,
@@ -142,7 +142,7 @@
   background: #ffffff;
   color: var(--ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -163,7 +163,7 @@
   background: rgba(255, 255, 255, 0.92);
   color: var(--danger);
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   font-weight: 600;
 }
 
@@ -185,8 +185,8 @@
   color: #ffffff;
   caret-color: #ffffff;
   font: inherit;
-  font-size: 28px;
-  --field-fs: 28px;
+  font-size: 1.75rem;
+  --field-fs: 1.75rem;
   font-weight: 600;
   letter-spacing: 0.5em;
   text-align: center;
@@ -204,7 +204,7 @@
   margin: 8px 0 0;
   color: rgba(255, 255, 255, 0.85);
   font-size: var(--fs-small);
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 /* The Toggle component on a photo: white text, no hairline */
@@ -218,7 +218,7 @@
 .remember span {
   color: #ffffff;
   font-weight: 500;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* "Paste code": reads the clipboard in one tap where the phone allows it */
@@ -230,7 +230,7 @@
   background: none;
   color: #ffffff;
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;

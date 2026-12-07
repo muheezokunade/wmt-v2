@@ -37,7 +37,7 @@
   color: var(--ink);
   background: var(--surface);
   font: inherit;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .form {

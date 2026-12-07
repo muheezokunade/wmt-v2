@@ -25,14 +25,14 @@
   overflow: hidden;
   background: var(--chip);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
 }
 .face img { width: 100%; height: 100%; object-fit: cover; }
 .name {
   max-width: var(--story-size);
   font-size: var(--fs-nav);
-  line-height: 15px;
+  line-height: 0.9375rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -41,10 +41,10 @@
 .missed .ring { border-color: var(--danger); }
 .quiet .ring { border-color: var(--quiet); }
 .family .ring { border-color: var(--ink); }
-.family .face { background: var(--ink); color: #ffffff; font-size: 13px; }
+.family .face { background: var(--ink); color: #ffffff; font-size: 0.8125rem; }
 .sm { width: 52px; }
 .sm .ring { width: 52px; height: 52px; padding: 2px; border-width: 2px; }
-.sm .face { font-size: 13px; }
+.sm .face { font-size: 0.8125rem; }
 .xs { width: 36px; }
 .xs .ring { width: 36px; height: 36px; padding: 2px; border-width: 2px; }
-.xs .face { font-size: 11px; }
+.xs .face { font-size: 0.6875rem; }

@@ -6,20 +6,20 @@
 .title {
   margin: 0;
   font-size: var(--fs-row);
-  line-height: 22px;
+  line-height: 1.375rem;
   font-weight: var(--fw-row);
 }
 .text {
   margin: 4px 0 0;
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--ink-muted);
 }
 .steps {
   margin: 10px 0 0;
   padding-left: 20px;
   font-size: var(--fs-meta);
-  line-height: 22px;
+  line-height: 1.375rem;
 }
 .actions {
   margin-top: 14px;
