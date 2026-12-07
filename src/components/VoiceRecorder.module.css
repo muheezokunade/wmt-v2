@@ -4,15 +4,15 @@
 }
 .time {
   margin-top: 56px;
-  font-size: 80px;
-  line-height: 82px;
+  font-size: 5rem;
+  line-height: 5.125rem;
   font-weight: 300;
   letter-spacing: -0.04em;
   font-variant-numeric: lining-nums tabular-nums;
 }
 .of {
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--ink-muted);
 }
 .wave {
@@ -44,7 +44,7 @@
   border: none;
   background: transparent;
   font: inherit;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--ink);
   cursor: pointer;
@@ -104,7 +104,7 @@
   margin: 20px auto 0;
   max-width: 320px;
   font-size: var(--fs-meta);
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--ink-soft);
 }
 .error {

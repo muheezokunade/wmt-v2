@@ -3,11 +3,17 @@ import { Link } from 'react-router-dom';
 import { Button, Hero, Row, TextLink } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
+import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { Field, QuranForm, Rating } from './QuranForms';
 import s from './Quran.module.css';
 
-export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read' }: { progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string }) {
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', place }: {
+  progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; place?: ReaderPlace;
+}) {
   const [reading, setReading] = useState(false);
+  const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
+  const readLabel = place?.reader_page
+    ? readerPlaceLabel(place.reader_page, place.reader_ayah) : 'Open Mushaf';
   const [hifdhId, setHifdhId] = useState(() => crypto.randomUUID());
   const start = quranDay(progress.today, -30);
   const figure = Math.min(100, Math.floor(progress.memorised * 100 / progress.target));
@@ -21,7 +27,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
           <div className={s.line}>
             <Button aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}>Log today’s pages</Button>
-            <Link className={s.mushaf} to={readerTo}>Open Mushaf</Link>
+            <Link className={s.mushaf} to={readerTo}>{readLabel}</Link>
           </div>
         </Hero>
       </div>
@@ -34,6 +40,12 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </QuranForm>
         </section>
       )}
+      {bookmarks.length > 0 && <section aria-label="Bookmarks">
+        <h2>Bookmarks</h2>
+        <ul>{bookmarks.map(([ayah, page]) => <li key={ayah}>
+          <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>Ayah {ayah} · Page {page}</TextLink>
+        </li>)}</ul>
+      </section>}
       <section aria-label="Memorisation">
         <Row title={progress.focus ? 'Memorising ' + progress.focus : 'Memorisation'} value={progress.focus ? figure + '%' : undefined}
           subline={progress.memorised + ' of ' + progress.target + ' ' + progress.unit + ' · ' + progress.streak + '-day practice streak'} />

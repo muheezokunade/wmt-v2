@@ -54,7 +54,7 @@
 .top a {
   background: transparent;
   color: #16191f;
-  font-size: 24px;
+  font-size: 1.5rem;
   min-width: 46px;
   padding: 0;
 }
@@ -62,13 +62,13 @@
 .content { flex: 1; padding-block: clamp(56px, 14dvh, 126px) 34px; }
 .kicker { color: #105c52; font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 18px; }
 .kicker:focus { outline: none; }
-.stat { margin: 0 0 26px; font-size: clamp(29px, 7vw, 42px); line-height: 1.15; }
-.stat strong { font-size: clamp(74px, 17vw, 110px); font-weight: 500; }
-.headline { font-size: clamp(23px, 5.7vw, 35px); font-weight: 700; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
-.detail { font-size: 15px; color: #31534c; line-height: 1.55; margin: 0 0 8px; }
+.stat { margin: 0 0 26px; font-size: clamp(1.8125rem, 7vw, 2.625rem); line-height: 1.15; }
+.stat strong { font-size: clamp(4.625rem, 17vw, 6.875rem); font-weight: 500; }
+.headline { font-size: clamp(1.4375rem, 5.7vw, 2.1875rem); font-weight: 700; line-height: 1.35; margin: 0 0 12px; overflow-wrap: anywhere; }
+.detail { font-size: 0.9375rem; color: #31534c; line-height: 1.55; margin: 0 0 8px; }
 .actions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .questions { display: grid; gap: 8px; }
 .questions label { font-weight: 750; }
-.questions details { font-size: 13px; color: #31534c; }
+.questions details { font-size: 0.8125rem; color: #31534c; }
 .questions textarea { box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid #91a6a0; padding: 10px; border-radius: 4px; font: inherit; margin-bottom: 12px; }
 .status { padding: 24px; }
