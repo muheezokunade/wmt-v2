@@ -50,6 +50,12 @@
   background: #19283c;
   color: white;
 }
+/* Do not paint and composite the full below-fold scenes on initial mobile load.
+   The explicit minimum height keeps scroll positions and intersection targets stable. */
+.scene:not(.opening) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 100svh;
+}
 .art {
   position: absolute;
   inset: 0;
@@ -66,7 +72,7 @@
   transition: opacity 300ms ease;
 }
 .art img[data-loaded] { opacity: 1; }
-.art::before {
+.art[style]::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -268,7 +274,8 @@
     padding-top: 2.5rem;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+/* The large image animation is decorative. Avoid continuous compositing on mobile. */
+@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
   .opening .art img {
     animation: settle 9s ease-out both;
   }

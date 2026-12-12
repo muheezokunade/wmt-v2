@@ -1,0 +1,17 @@
+.page { padding: 16px; max-width: 1200px; margin: 0 auto; }
+.page h1 { font-size: 24px; margin: 0 0 8px; }
+.note { color: var(--ink-soft); margin: 0 0 16px; max-width: 70ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+.controls fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls legend { font-weight: 700; margin-bottom: 8px; width: 100%; }
+.option { min-height: 44px; min-width: 44px; padding: 0 16px; font: inherit; font-size: 16px; border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.option[aria-pressed='true'] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.grid { display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
+.actual { display: flex; flex-direction: column; gap: 32px; }
+.card { margin: 0; }
+.card figcaption { margin-top: 8px; }
+.card figcaption b { display: block; }
+.card figcaption span { color: var(--ink-soft); }
+.fit { width: 100%; height: auto; aspect-ratio: 9 / 16; border: 1px solid var(--line); display: block; }
+.full { width: 1080px; height: 1920px; border: 1px solid var(--line); display: block; max-width: none; }
+.scroll { overflow-x: auto; }

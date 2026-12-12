@@ -1,29 +1,39 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
 import { startInstallListener } from './app/installPrompt';
 import { startMonitoring } from './lib/monitoring';
 import './styles/base.css';
-
-// Error reporting first, so errors while starting up are caught too (F-08).
-startMonitoring();
 
 // Listen before React renders: Chrome fires its install prompt only once.
 startInstallListener();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+const appRoot = createRoot(root);
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+// A first-time visitor needs only the public website. The member app, auth,
+// query cache and offline update machinery load on the next document navigation.
+// Installed or already-controlled clients keep the normal app router.
+const landing = window.location.pathname === '/' && !navigator.serviceWorker?.controller
+  && !window.matchMedia('(display-mode: standalone)').matches;
+startMonitoring();
 
-// Fade out the installed-app launch splash once the first screen has rendered.
-requestAnimationFrame(() => {
-  const splash = document.getElementById('wmt-splash');
-  if (!splash) return;
-  splash.style.opacity = '0';
-  window.setTimeout(() => splash.remove(), 250);
+async function boot() {
+  const Screen = landing
+    ? (await import('./routes/website/Landing')).Landing
+    : (await import('./App')).App;
+  appRoot.render(<StrictMode><Screen /></StrictMode>);
+
+  // Fade out the installed-app launch splash once the first screen has rendered.
+  requestAnimationFrame(() => {
+    const splash = document.getElementById('wmt-splash');
+    if (!splash) return;
+    splash.style.opacity = '0';
+    window.setTimeout(() => splash.remove(), 250);
+  });
+}
+void boot().catch((error: unknown) => {
+  console.error('WMT could not start', error);
+  appRoot.render(<main style={{ padding: '2rem' }}><h1>Something went wrong</h1>
+    <button type="button" onClick={() => window.location.reload()}>Try again</button></main>);
 });

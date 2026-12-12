@@ -5,6 +5,14 @@ import { expect, test } from '@playwright/test';
 const fits = (page: import('@playwright/test').Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 test('Close your day never scrolls sideways, with a voice-note entry and long content', async ({ page }) => {
+  // The preview's Close my day sends save_journal_entry to staging, and closing then refetches
+  // the past entries. Answer here instead: a slow staging left the button on "Closing…" past the
+  // 15 s wait (#220, 12 Dec), and this test is about the layout, not the network.
+  await page.route('**/rest/v1/**', (route) =>
+    /\/rpc\/save_journal_entry/.test(route.request().url())
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: '4' })
+      : route.abort(),
+  );
   await page.goto('/dev/today/close?long');
   await page.getByText('Past entries', { exact: true }).click(); // finding 30: behind a row
   await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();
