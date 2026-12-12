@@ -35,10 +35,16 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
 
   // The family thread keeps what she writes.
   const words = `Salaam family, e2e ${Date.now().toString(36)}`;
-  await page.getByLabel('Message to your family').fill(words);
+  // Wait for the post to be saved before reloading: a reload mid-request drops it (#184's CI, 12 Dec).
+  const box = page.getByLabel('Message to your family');
+  await box.fill(words);
+  const saved = page.waitForResponse((r) => r.url().includes('/rpc/post_family_message'));
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.getByText(words)).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  await expect(box).toHaveValue('');
+  const thread = page.getByRole('region', { name: 'Check-ins' }).getByRole('listitem');
+  await expect(thread.filter({ hasText: words })).toBeVisible();
   await page.reload();
-  await expect(page.getByText(words)).toBeVisible();
+  await expect(thread.filter({ hasText: words })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
