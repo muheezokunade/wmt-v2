@@ -24,7 +24,7 @@ ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
 
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main, with the
-# production Paystack key (live only after B-15). Webhook URL: wmt-payments-production/v1/paystack/webhook.
+# live Paystack key. Webhook URL: wmt-payments-production/v1/paystack/webhook.
 [env.production]
 triggers = { crons = ["*/5 * * * *", "30 0 * * *", "* * * * *"] }
 

@@ -23,5 +23,7 @@ select space_id, user_id, 'owner', 'active' from target
 on conflict (user_id, space_id) do update set role = 'owner', status = 'active';
 insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
 select space_id, null, 'membership.owner_set', 'memberships', user_id, '{"by": "go-live"}'::jsonb from target;
-select 'The WMT Space has its owner' as done;
+-- So Muheez can confirm it picked his account: the email's domain only, and when it was made.
+select 'The WMT Space has its owner' as done, split_part(u.email, '@', 2) as email_domain, u.created_at::date as account_created
+  from target t join auth.users u on u.id = t.user_id;
 commit;

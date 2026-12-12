@@ -167,7 +167,7 @@ jobs:
         run: |
           case "$PAYSTACK_SECRET_KEY" in
             sk_live_*) echo "Paystack: live secret key" ;;
-            sk_test_*) echo "::warning::Paystack: TEST key in production. Members can't really pay until B-15 puts the live key here." ;;
+            sk_test_*) echo "::warning::Paystack: TEST key in production. Members can't really pay until the live key is here." ;;
             *) echo "::error::PAYSTACK_SECRET_KEY is missing from the production environment or isn't a Paystack secret key."; exit 1 ;;
           esac
           case "$PAYSTACK_WEBHOOK_SECRET" in

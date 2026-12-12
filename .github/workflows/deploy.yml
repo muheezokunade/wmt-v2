@@ -87,7 +87,7 @@ jobs:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           REGISTRATION_URL: ${{ vars.VITE_WEBSITE_REGISTRATION_URL }}
           # Go-live (docs/runbooks/go-live.md): production Workers the main build may use, once the Go live
-          # workflow has deployed them, e.g. "quran,registration" (payments only after B-15).
+          # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
