@@ -31,3 +31,19 @@ test('refuses a desktop audit or a different origin', () => {
   invalid[0].finalDisplayedUrl = 'https://example.test/';
   throws(() => buildReport(invalid), /expected mobile staging page/);
 });
+
+test('projects production SEO only for confirmed staging noindex, not broken robots', () => {
+  const sample = reports();
+  for (const report of sample) {
+    report.categories.seo = { score: 0.5, title: 'SEO', auditRefs: [
+      { id: 'is-crawlable', weight: 4 }, { id: 'robots-txt', weight: 1 }, { id: 'title', weight: 5 },
+    ] };
+    report.audits['is-crawlable'] = { score: 0, title: 'Indexing blocked', details: { items: [{ source: 'X-Robots-Tag: noindex' }] } };
+    report.audits['robots-txt'] = { score: 0, title: 'Invalid robots.txt' };
+    report.audits.title = { score: 1, title: 'Document title' };
+  }
+  match(buildReport(sample), /expected production SEO 90\/100 — staging-only noindex/);
+  match(buildReport(sample), /Invalid robots.txt/);
+  sample[0].audits['is-crawlable'].details.items.push({ source: 'unexplained blocking rule' });
+  match(buildReport(sample), /\/\: expected production SEO 50\/100 — no staging-only adjustment/);
+});

@@ -6,6 +6,16 @@ import { VitePWA } from 'vite-plugin-pwa';
 export default defineConfig({
   plugins: [
     react(),
+    // Cloudflare previews also send X-Robots-Tag. Keep the HTML itself explicitly
+    // non-indexable for staging builds, never for the production build.
+    {
+      name: 'wmt-staging-noindex',
+      transformIndexHtml() {
+        return process.env.VITE_WMT_BUILD === 'staging'
+          ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex' }, injectTo: 'head' as const }]
+          : [];
+      },
+    },
     // Service worker (F-04): precaches the app shell so it opens offline and installs as an app.
     // The manifest is our own public/manifest.webmanifest (DS-02), so the plugin does not write one.
     VitePWA({

@@ -13,6 +13,28 @@ function failedAudits(report, category) {
     .sort((a, b) => b.weight * (1 - b.audit.score) - a.weight * (1 - a.audit.score));
 }
 
+// Only discount the known staging noindex audit when Lighthouse actually reports
+// noindex as the sole cause. Never discount robots.txt failures or other SEO issues.
+function stagingNoindex(report) {
+  const audit = report.audits['is-crawlable'];
+  const items = audit?.details?.items;
+  return audit?.score === 0 && Array.isArray(items) && items.length > 0 &&
+    items.every((item) => typeof item.source === 'string' && /\bnoindex\b/i.test(item.source));
+}
+function productionSeo(report) {
+  const refs = report.categories.seo.auditRefs;
+  if (!Array.isArray(refs)) return null;
+  const adjusted = stagingNoindex(report);
+  let total = 0, earned = 0;
+  for (const { id, weight } of refs) {
+    const score = report.audits[id]?.score;
+    if (!(weight > 0) || typeof score !== 'number') continue;
+    total += weight;
+    earned += weight * (adjusted && id === 'is-crawlable' ? 1 : score);
+  }
+  return total ? Math.round(100 * earned / total) : null;
+}
+
 function describe(audit) {
   return esc(audit.title) + (audit.displayValue ? ' (' + esc(audit.displayValue) + ')' : '');
 }
@@ -23,6 +45,7 @@ export function buildReport(reports) {
     '| Page | Performance | Accessibility | Best practices | SEO |',
     '| --- | ---: | ---: | ---: | ---: |'];
   const findings = [];
+  const projections = [];
   for (const [index, route] of routes.entries()) {
     const report = reports[index];
     const expected = origin + route;
@@ -46,9 +69,15 @@ export function buildReport(reports) {
       }
       return score;
     });
+    const projected = productionSeo(report);
+    const onlyNoindex = stagingNoindex(report);
+    projections.push('- ' + route + ': expected production SEO ' +
+      (projected === null ? 'unavailable (no weighted audit detail)' : projected + '/100') +
+      (onlyNoindex ? ' — staging-only noindex (is-crawlable); all other audits unchanged.' :
+        ' — no staging-only adjustment supported by audit detail.'));
     lines.push('| ' + route + ' | ' + scores.join(' | ') + ' |');
   }
-  return [...lines, '', ...findings].join('\n');
+  return [...lines, '', ...findings, '', '**Expected production SEO (estimate, not a production audit):**', ...projections].join('\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
