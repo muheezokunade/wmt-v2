@@ -191,8 +191,8 @@ jobs:
     if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
-    # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
-    # member, so a re-run of an old head racing a new push's run broke each other's setup
+    # One e2e run per pull request at a time (#27, 12 Dec). A newer run supersedes an older preview. Previously shared
+    # members caused races during setup
     # (miss_items_one_each). A newer run of the same PR replaces the older one.
     concurrency:
       group: e2e-pr-${{ github.event.pull_request.number }}
@@ -203,8 +203,8 @@ jobs:
     env:
       PREVIEW_URL: ${{ needs.deploy.outputs.url }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      # One staging test member per pull request, so runs of different PRs never race on one member's day.
-      E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
+      # Fresh member per run and attempt; no stale sessions, balances or previous day items.
+      E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}-r${{ github.run_id }}-a${{ github.run_attempt }}@example.test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -223,7 +223,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then
             echo "::error::The end-to-end test member runs on staging only."; exit 1
           fi
           keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
@@ -244,7 +244,14 @@ jobs:
           again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
           node e2e/setup-member.mjs
           again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
-          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
+          # Separate member for each missed-day browser attempt. Never reset a running test's member.
+          for attempt in 0 1; do
+            email="${E2E_EMAIL%@example.test}-miss${attempt}@example.test"
+            E2E_EMAIL="$email" E2E_SESSION_FILE="e2e/.auth/missed-${attempt}.json" node e2e/setup-member.mjs
+            again psql "$DB_URL" -q -v email="$email" -f e2e/setup-member.sql
+            psql "$DB_URL" -q -v email="$email" -f e2e/setup-missed-day.sql
+            psql "$DB_URL" -q -v email="$email" -f e2e/check-missed-fixture.sql
+          done
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
         continue-on-error: true

@@ -6,8 +6,8 @@ export const SESSION_FILE = 'e2e/.auth/session.json';
 export const hasMember = () => existsSync(SESSION_FILE);
 
 /** Signs the page in as the staging test member before the app loads ("remember this phone"). */
-export async function signIn(page: Page): Promise<void> {
-  const session = readFileSync(SESSION_FILE, 'utf8');
+export async function signIn(page: Page, sessionFile = SESSION_FILE): Promise<void> {
+  const session = readFileSync(sessionFile, 'utf8');
   const until = String(Date.now() + 24 * 60 * 60 * 1000);
   await page.addInitScript(
     ([value, rememberUntil]) => {

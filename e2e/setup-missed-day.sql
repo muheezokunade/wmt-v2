@@ -19,11 +19,21 @@ declare
   v_space uuid := (select id from public.spaces where slug = 'wmt');
   v_day date := (now() at time zone 'Africa/Lagos')::date - 2;
 begin
-  if v_email !~ '^qa-e2e(\+pr\d+)?@example\.test$' then raise exception 'Not a test member address'; end if;
+  if v_email !~ '^qa-e2e(\+pr\d+(-r\d+-a\d+(-miss[01])?)?)?@example\.test$' then raise exception 'Not a test member address'; end if;
   if v_user is null or v_space is null then raise exception 'Run setup-member first'; end if;
-  -- Fresh items each run (new ids, so the bail-out charges again). Due later than now, so they
-  -- don't block ticking for the other specs running at the same time.
-  delete from public.miss_items where space_id = v_space and member_id = v_user and day = v_day;
+  -- Fresh fixture per browser attempt; refuse a reused row instead of deleting it.
+  if v_email !~ '^qa-e2e\+pr\d+-r\d+-a\d+-miss[01]@example\.test
+  insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo) values
+    (v_space, v_user, v_user, v_day, 'reflection_note', now() + interval '1 day', 300, null),
+    (v_space, v_user, v_user, v_day, 'donation', now() + interval '3 days', null, 500000);
+  -- Enough coins for the 100-coin bail-out.
+  perform private.settle('coin_ledger', v_space, v_user, 'e2e:bail-coins:' || (extract(epoch from clock_timestamp()) * 1000)::bigint,
+                         100, 'Test coins (staging e2e)', v_day);
+end $$;
+commit;
+select 'Test member has a missed day with a voice note and a donation due' as done;
+ then raise exception 'Dedicated missed-day fixture required'; end if;
+  if exists (select 1 from public.miss_items where space_id=v_space and member_id=v_user and day=v_day) then raise exception 'Fixture already used'; end if;
   insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo) values
     (v_space, v_user, v_user, v_day, 'reflection_note', now() + interval '1 day', 300, null),
     (v_space, v_user, v_user, v_day, 'donation', now() + interval '3 days', null, 500000);

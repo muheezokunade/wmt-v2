@@ -6,9 +6,9 @@
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, PROJECT_REF: ref, DRY_RUN } = process.env;
 if (!url || !service || !ref) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY and PROJECT_REF are needed');
-if (ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) throw new Error('Refusing to run against production');
+if (ref !== 'ymyijyrbcnudogecvacd' || url !== 'https://ymyijyrbcnudogecvacd.supabase.co' || ref === PRODUCTION_REF) throw new Error('Refusing to run against production');
 
-const PER_PR = /^qa-e2e\+pr\d+@example\.test$/i;   // never the shared qa-e2e@example.test
+const PER_PR = /^qa-e2e\+pr\d+(-r\d+-a\d+(-miss[01])?)?@example\.test$/i;   // never the shared qa-e2e@example.test
 const DAY = 24 * 60 * 60 * 1000;
 const headers = service.startsWith('sb_') ? { apikey: service } : { apikey: service, Authorization: `Bearer ${service}` };
 

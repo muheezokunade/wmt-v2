@@ -10,14 +10,16 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
-// One test member per pull request (E2E_EMAIL, set by deploy.yml), so two PRs' runs on staging
+// One test member per run and attempt (E2E_EMAIL, set by deploy.yml), so two PRs' runs on staging
 // never tick the same member's day at once (6 Dec: 'a tick survives a refresh' failed in a race).
 const EMAIL = process.env.E2E_EMAIL || 'qa-e2e@example.test';
-if (!/^qa-e2e(\+pr\d+)?@example\.test$/.test(EMAIL)) throw new Error('E2E_EMAIL must be a qa-e2e test address');
+const sessionFile = process.env.E2E_SESSION_FILE ?? 'e2e/.auth/session.json';
+if (!/^e2e\/\.auth\/(session|missed-[01])\.json$/.test(sessionFile)) throw new Error('Invalid synthetic session file');
+if (!/^qa-e2e(\+pr\d+(-r\d+-a\d+(-miss[01])?)?)?@example\.test$/.test(EMAIL)) throw new Error('E2E_EMAIL must be a qa-e2e test address');
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, SUPABASE_ANON_KEY: anon, PROJECT_REF: ref } = process.env;
 
 if (!url || !service || !anon || !ref) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and PROJECT_REF are needed');
-if (ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) throw new Error('Refusing to run against production');
+if (ref !== 'ymyijyrbcnudogecvacd' || url !== 'https://ymyijyrbcnudogecvacd.supabase.co' || ref === PRODUCTION_REF) throw new Error('Refusing to run against production');
 
 // New-style secret keys go in apikey only; legacy service_role JWTs in both headers.
 const auth = (key) => (key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` });
@@ -64,5 +66,5 @@ const session = await retryStep('Test member session', async () => {
 session.expires_at ??= Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600);
 
 mkdirSync('e2e/.auth', { recursive: true });
-writeFileSync('e2e/.auth/session.json', JSON.stringify(session));
+writeFileSync(sessionFile, JSON.stringify(session), { mode: 0o600 });
 console.log(`Staging test member ${user.id ? 'ready' : 'found'} (${EMAIL}); session saved for Playwright.`);

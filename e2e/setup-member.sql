@@ -20,7 +20,7 @@ declare
   v_month date := date_trunc('month', (now() at time zone 'Africa/Lagos')::date)::date;
   v_goal uuid;
 begin
-  if v_email !~ '^qa-e2e(\+pr\d+)?@example\.test$' then raise exception 'Not a test member address'; end if;
+  if v_email !~ '^qa-e2e(\+pr\d+(-r\d+-a\d+(-miss[01])?)?)?@example\.test$' then raise exception 'Not a test member address'; end if;
   if v_user is null then raise exception 'The test member has not been created yet (e2e/setup-member.mjs)'; end if;
   if v_space is null then raise exception 'The WMT Space is missing'; end if;
 
