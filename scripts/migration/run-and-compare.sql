@@ -3,39 +3,7 @@
 --   psql "$SCRATCH_DB_URL" -f scripts/migration/run-and-compare.sql
 \set ON_ERROR_STOP on
 set client_min_messages = warning;   -- not one "table does not exist, skipping" per member
--- 12 Dec (Dec-56, beta 20 Dec): -v families='Falah, Himmah, Sabr' moves only those families' members,
--- one member at a time (each step takes one email), as the beta switch will. Empty: everyone.
-\if :{?families}
-\else
-  \set families ''
-\endif
-select set_config('wmt.families', :'families', false);
-create temp table scope_old (id uuid primary key, email text not null);
-do $$
-declare
-  v_names text[] := array(select lower(btrim(x)) from unnest(string_to_array(current_setting('wmt.families'), ',')) x where btrim(x) <> '');
-  v_name text;
-  v_found integer;
-begin
-  if cardinality(v_names) = 0 then
-    insert into scope_old select id, email from migration.old_users;
-    return;
-  end if;
-  -- Each name must match exactly one old family (case, spaces and a leading "Family" ignored), or the run stops.
-  foreach v_name in array v_names loop
-    select count(*) into v_found from migration.old_families
-     where lower(btrim(name)) in (v_name, 'family ' || v_name);   -- the old app says "Family Falah"
-    if v_found <> 1 then
-      raise exception 'Family "%" matches % old families (need exactly 1). The old families are: %', v_name, v_found,
-        (select string_agg(name, ' | ' order by name) from migration.old_families);
-    end if;
-  end loop;
-  insert into scope_old
-  select u.id, u.email from migration.old_users u
-    join migration.old_family_members fm on fm.user_id = u.id
-    join migration.old_families f on f.id = fm.family_id
-   where lower(btrim(f.name)) = any (v_names) or lower(btrim(f.name)) = any (array(select 'family ' || n from unnest(v_names) n));
-end $$;
+\ir scope.sql
 select case when :'families' = '' then 'everyone' else :'families' end as moving, count(*) as members from scope_old;
 
 select to_regprocedure('migration.run_history(text,date)') is not null as has_history,
@@ -53,18 +21,24 @@ select :'families' = '' as everyone \gset
     select migration.run_records();
   \endif
 \else
-  \echo 'Steps 1-11, one member at a time (the families chosen):'
-  -- All of each step first (so a pair forms once both buddies have moved), then the next step. Each
-  -- call is its own statement and transaction, as at the switch; their output (counts) is hidden.
-  \o /dev/null
-  select format('select migration.run(%L)', email) from scope_old order by email \gexec
-  \if :has_history
-    select format('select migration.run_history(%L)', email) from scope_old order by email \gexec
+  \echo 'Steps 1-11, one member at a time (the families chosen), with move-steps.sql as on production:'
+  select (now() at time zone 'Africa/Lagos')::date as cutover \gset
+  \ir move-steps.sql
+  -- -v then_rest=true: then everyone else, as on 1 Jan (move.sql -v moved_before=...). The families
+  -- just moved are left out, so the compare below shows whether anyone was moved twice.
+  \if :{?then_rest}
+  \else
+    \set then_rest false
   \endif
-  \if :has_records
-    select format('select migration.run_records(%L)', email) from scope_old order by email \gexec
+  \if :then_rest
+    \set families ''
+    select ((now() at time zone 'Africa/Lagos')::date + 1)::text as moved_before \gset
+    \ir scope.sql
+    select 'then everyone else, as on 1 Jan' as moving, count(*) as members from scope_old;
+    \ir move-steps.sql
+    \set moved_before ''
+    \ir scope.sql
   \endif
-  \o
 \endif
 
 \echo 'Totals, old app vs v2 (moved members only):'

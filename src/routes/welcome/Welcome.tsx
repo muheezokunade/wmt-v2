@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
 import { useSpace } from '../../app/space';
@@ -8,7 +8,7 @@ import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families'
 import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
   BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
-  onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, type Onboarding,
+  onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
 import { profileKey, useProfile } from '../../lib/you';
 import s from './Welcome.module.css';
@@ -24,6 +24,11 @@ import s from './Welcome.module.css';
 const STEPS = 6;
 
 function Frame({ step, children, onBack }: { step: number; children: ReactNode; onBack?: () => void }) {
+  const auth = useAuth();
+  const onboarding = useOnboarding(useSpace().id, auth.user?.id ?? null);
+  const path = welcomePath(onboarding.data);
+  const at = Math.max(0, path.indexOf(step)) + 1;
+  const total = path.length;
   const space = useSpace();
   const navigate = useNavigate();
   return (
@@ -34,9 +39,9 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <div className={s.dots} role="img" aria-label={`Step ${step} of ${STEPS}`}>
-          {Array.from({ length: STEPS }, (_, i) => (
-            <span key={i} className={`${s.dot} ${i + 1 < step ? s.dotDone : ''} ${i + 1 === step ? s.dotNow : ''}`} />
+        <div className={s.dots} role="img" aria-label={`Step ${at} of ${total}`}>
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={`${s.dot} ${i + 1 < at ? s.dotDone : ''} ${i + 1 === at ? s.dotNow : ''}`} />
           ))}
         </div>
         <button
@@ -93,7 +98,11 @@ export function Component() {
   }, [onboarding.data]);
 
   const go = (n: number) => navigate(`/welcome/${n}`);
-  const back = step > 1 ? () => go(step - 1) : undefined;
+  const path = welcomePath(onboarding.data);
+  const fromOldApp = Boolean(onboarding.data?.from_old_app);
+  const prev = path[path.indexOf(step) - 1];
+  const back = prev ? () => go(prev) : undefined;
+  const after1 = path[1] ?? 2;
 
   async function run(action: () => Promise<void>, next?: number) {
     setBusy(true);
@@ -119,13 +128,25 @@ export function Component() {
     </p>
   );
 
+  // Moved from the old app: no focus, blockers or starter plan (their goals came with them).
+  if (fromOldApp && step > 1 && step < 5) return <Navigate to="/welcome/5" replace />;
+
   if (step === 1) {
     const genderLocked = Boolean(profile.data?.gender);
     const adultDone = Boolean(profile.data?.adult_confirmed_at);
     return (
       <Frame step={1}>
-        <h1 className={s.title}>Before we start disturbing your life, let&apos;s get to know you a little.</h1>
-        <p className={s.lead}>I can&apos;t not know your name.</p>
+        {fromOldApp ? (
+          <>
+            <h1 className={s.title}>Welcome to the new WMT.</h1>
+            <p className={s.lead}>Your goals, days, coins and belt came with you. Check a few things first.</p>
+          </>
+        ) : (
+          <>
+            <h1 className={s.title}>Before we start disturbing your life, let&apos;s get to know you a little.</h1>
+            <p className={s.lead}>I can&apos;t not know your name.</p>
+          </>
+        )}
         <label className={s.label} htmlFor="onb-name">
           What should I call you?
         </label>
@@ -165,8 +186,8 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               await saveAboutMe(userId as string, name, genderLocked ? null : gender, !adultDone && adult);
-              await saveOnboarding(space.id, 2);
-            }, 2)
+              await saveOnboarding(space.id, after1);
+            }, after1)
           }
         >
           Continue

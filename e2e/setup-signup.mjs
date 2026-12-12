@@ -45,6 +45,34 @@ if (!code || !/^\d{6}$/.test(code)) throw new Error('The sign-up code is not 6 d
 // the service key has no table grants on staging.
 const invite = `qa-signup-${tag}-${randomBytes(6).toString('hex')}`;
 
+// D-11: a member moved from the old app. Their account exists before they ever sign in, made the
+// way scripts/migration/create-accounts.mjs makes it (email confirmed, no email sent); their first
+// sign-in is an ordinary email code. e2e/setup-moved.sql then gives them a family and records them
+// in migration.id_map as the move does, which marks their welcome as from the old app.
+const movedEmail = `qa-signup+${tag}m-${Date.now().toString(36)}@example.test`;
+const movedUser = await must('/auth/v1/admin/users', {
+  method: 'POST',
+  body: { email: movedEmail, email_confirm: true },
+});
+const movedLink = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: movedEmail } });
+const movedCode = movedLink?.properties?.email_otp ?? movedLink?.email_otp;
+const movedId = movedUser?.id ?? movedLink?.id ?? movedLink?.user?.id;
+if (!movedCode || !/^\d{6}$/.test(movedCode) || !movedId) throw new Error('No sign-in code for the moved test member');
+
+// D-13: a family of two for the family thread, nudge and quiet-alert test. Zaynab signs in (a code
+// like any member's); Hafsa never does, and is quiet. e2e/setup-family.sql sets them up.
+async function account(suffix, withCode) {
+  const address = `qa-signup+${tag}${suffix}-${Date.now().toString(36)}@example.test`;
+  const user = await must('/auth/v1/admin/users', { method: 'POST', body: { email: address, email_confirm: true } });
+  if (!withCode) return { email: address, userId: user.id };
+  const sent = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } });
+  const otp = sent?.properties?.email_otp ?? sent?.email_otp;
+  if (!otp || !/^\d{6}$/.test(otp)) throw new Error('No sign-in code for a family test member');
+  return { email: address, code: otp, userId: user.id };
+}
+const family = { member: await account('f', true), quiet: await account('q', false) };
+
 mkdirSync('e2e/.auth', { recursive: true });
-writeFileSync('e2e/.auth/signup.json', JSON.stringify({ email, code, invite, userId }));
+writeFileSync('e2e/.auth/signup.json', JSON.stringify({ email, code, invite, userId,
+  moved: { email: movedEmail, code: movedCode, userId: movedId }, family }));
 console.log(`Fresh sign-up ready on staging (${email}); its code and invite are saved for Playwright.`);

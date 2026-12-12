@@ -21,8 +21,13 @@ for (const user of users) {
 if (stale) console.log(`Removed ${stale} sign-up test member(s) left by earlier runs.`);
 
 if (!existsSync('e2e/.auth/signup.json')) process.exit(0);
-const { email, userId } = JSON.parse(readFileSync('e2e/.auth/signup.json', 'utf8'));
+const { email, userId, moved, family } = JSON.parse(readFileSync('e2e/.auth/signup.json', 'utf8'));
 if (!TEST_ADDRESS.test(email)) throw new Error('Not a sign-up test address');
 
 if (userId) await call(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, 'DELETE');
+// D-11 and D-13: the moved test member and the family pair, too (their families and id_map row:
+// e2e/cleanup-signup.sql).
+for (const other of [moved, family?.member, family?.quiet]) {
+  if (other?.userId && TEST_ADDRESS.test(other.email ?? '')) await call(`/auth/v1/admin/users/${encodeURIComponent(other.userId)}`, 'DELETE');
+}
 console.log(`Removed the sign-up test member (${email}); e2e/cleanup-signup.sql removes the invite.`);

@@ -261,6 +261,11 @@ jobs:
         run: |
           node e2e/setup-signup.mjs
           psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
+          marked=$(psql "$DB_URL" -qAt -v moved="$(jq -r .moved.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-moved.sql | tail -1)
+          echo "Moved test member marked from the old app: ${marked:-no}"
+          if [ "$marked" = "1" ]; then jq '.moved.ready = true' e2e/.auth/signup.json > e2e/.auth/s.json && mv e2e/.auth/s.json e2e/.auth/signup.json; fi
+          psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
+            -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
       - name: Playwright
         run: npx playwright test
       - name: Remove the sign-up member
