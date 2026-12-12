@@ -140,8 +140,9 @@ export const routes: RouteObject[] = [
       { path: 'admin', lazy: () => import('../routes/admin/Families') },
     ],
   },
-  // G-11: the share cards as images.
-  { path: '/dev/share', lazy: () => import('../routes/dev/SharePreview') },
+  // G-11: every share card as the image members share, mint or ivory, fitted or at 1080×1920.
+  { path: '/dev/share-cards', lazy: () => import('../routes/dev/ShareCardsPreview') },
+  { path: '/dev/share', lazy: () => import('../routes/dev/ShareCardsPreview') },
   // Muheez (6 Dec): the ayah share card, both sizes, short and long ayah.
   { path: '/dev/ayah-card', lazy: () => import('../routes/dev/AyahCardPreview') },
   {
