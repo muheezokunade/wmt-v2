@@ -31,6 +31,10 @@ test('public website pages and season sign-up fit without console errors', async
   const help = page.getByRole('button', { name: /^About / });
   await expect(help).toHaveCount(0);
   await expect(page.getByText(/We add you to your family’s WhatsApp group/)).toBeVisible();
+  // UI audit finding 4: Join's fields are at least 16px at every width (iPhone Safari zooms below that).
+  for (const field of await page.locator('form input:not([type="checkbox"])').all()) {
+    expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+  }
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByText('Add your first name.')).toBeVisible();
   await expect(page.getByText('Add a WhatsApp number, like 0810 000 0000.')).toBeVisible();
