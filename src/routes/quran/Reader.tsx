@@ -11,6 +11,7 @@ import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
+import { surahName } from '../../lib/surahNames';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { facingPage, useFacingPages } from './facingPages';
 import { AyahSheet } from './AyahSheet';
@@ -20,6 +21,40 @@ import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
 type ContentLoader = typeof readerContent;
+
+/** G-15c: light, sepia or dark, remembered on this device (it suits the room more than the member). */
+export type ReaderTheme = 'light' | 'sepia' | 'dark';
+const THEME_KEY = 'wmt-reader-theme';
+function savedTheme(): ReaderTheme {
+  try {
+    const value = window.localStorage.getItem(THEME_KEY);
+    return value === 'sepia' || value === 'dark' ? value : 'light';
+  } catch { return 'light'; }
+}
+
+/** G-15c: keep the screen awake while the reader is open and visible (where the browser allows it). */
+function useWakeLock() {
+  useEffect(() => {
+    type Sentinel = { release: () => Promise<void> };
+    const wake = (navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<Sentinel> } }).wakeLock;
+    if (!wake) return;
+    let lock: Sentinel | null = null;
+    let live = true;
+    const request = () => {
+      if (document.visibilityState !== 'visible') return;
+      void wake.request('screen').then((sentinel) => {
+        if (live) lock = sentinel; else void sentinel.release().catch(() => undefined);
+      }, () => undefined);
+    };
+    request();
+    document.addEventListener('visibilitychange', request);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', request);
+      void lock?.release().catch(() => undefined);
+    };
+  }, []);
+}
 
 function mushafPageQuery(load: ContentLoader, source: string, page: number, language: QuranLanguage, reciter?: number) {
   return {
@@ -70,6 +105,23 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // G-15c: nothing but the page while reading; a tap on the page (or the top line's button) brings the controls back.
+  const [immersive, setImmersive] = useState(false);
+  const [theme, setTheme] = useState<ReaderTheme>(savedTheme);
+  useWakeLock();
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.readerTheme = theme;
+    try { window.localStorage.setItem(THEME_KEY, theme); } catch { /* private window: this visit only */ }
+    return () => { delete root.dataset.readerTheme; };
+  }, [theme]);
+  const toggleControls = () => setImmersive((on) => !on);
+  // G-15c c2: listening for hifz. Each ayah N times, a range on a loop, a speed; pages turn by themselves.
+  const [repeat, setRepeat] = useState(1);
+  const [speed, setSpeed] = useState(1);
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null);
+  const plays = useRef(0);
+  const playNextPage = useRef(false);
   const [verseStart, setVerseStart] = useState(0);
   const [activeAyah, setActiveAyah] = useState<string | null>(null);
   const [activeWord, setActiveWord] = useState<number | null>(null);
@@ -96,7 +148,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
   });
   const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
-  const visible = settings.mode === 'verse'
+  const visible = settings.mode !== 'mushaf'
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(initialPage, verseStart + index))
     : [page];
   const queryClient = useQueryClient();
@@ -130,6 +182,15 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     : faceBefore
       ? [...(following?.verses ?? []), ...(reading.data?.verses ?? [])]
       : [...(reading.data?.verses ?? []), ...(following?.verses ?? [])];
+  // G-15c c2: after turning by itself, the recitation goes on from the new page once its audio has loaded.
+  const firstAudioKey = audioVerses[0]?.audio ? audioVerses[0].key : null;
+  useEffect(() => {
+    if (!playNextPage.current || !firstAudioKey || audioReading.data?.page !== page) return;
+    playNextPage.current = false;
+    play(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstAudioKey, audioReading.data?.page, page]);
+  useEffect(() => { if (player.current) player.current.playbackRate = speed; }, [speed]);
   const nextPage = shownPages < maxPages ? mushafPageAt(initialPage, shownPages) : null;
   const hasPage = Boolean(reading.data);
   useEffect(() => {
@@ -156,6 +217,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   function turn(direction: number) {
     if (locked || (direction > 0 && !canTurnNext) || (direction < 0 && offset === minOffset)) return;
     stop();
+    setRange(null);
     const next = direction > 0 ? shownPages : previousTurns.current.get(offset) ?? offset - 1;
     if (direction > 0) previousTurns.current.set(next, offset);
     if (next < verseStart) setVerseStart(next);
@@ -196,7 +258,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       if (item) setAudioError(true);
       return;
     }
+    plays.current = 0;
     audio.src = item.audio;
+    audio.playbackRate = speed;
     setActiveAyah(item.key);
     setActiveWord(null);
     void audio.play().catch((error: unknown) => {
@@ -206,6 +270,27 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         setAudioError(true);
       }
     });
+  }
+
+  /** An ayah finished: again (repeat), back to the range's start, the next ayah, or the next page. */
+  function ended() {
+    const index = audioVerses.findIndex((verse) => verse.key === activeAyah);
+    const audio = player.current;
+    plays.current += 1;
+    if (audio && index >= 0 && plays.current < repeat) {
+      audio.currentTime = 0;
+      setActiveWord(null);
+      void audio.play().catch(() => undefined);
+      return;
+    }
+    if (range && index === range.to) return play(range.from);
+    if (index >= 0 && index + 1 < audioVerses.length) return play(index + 1);
+    if (!range && index >= 0 && canTurnNext && !locked) {
+      playNextPage.current = true;
+      turn(1);
+      return;
+    }
+    stop();
   }
 
   async function finish() {
@@ -230,15 +315,22 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     return <section aria-label={'Mushaf page ' + data.page} key={data.page} className={s.printedPage}>
       {face !== null && <p className={s.printedNumber}>{data.page}</p>}
       <ReaderText data={data} settings={settings} playing={activeAyah} playingWord={activeWord} preview={load !== readerContent}
-        onAyah={(key) => showAyah(key, data)} />
+        onAyah={(key) => showAyah(key, data)} onBackground={toggleControls} />
     </section>;
   }
 
+  const firstKey = reading.data?.verses[0]?.key;
   return <>
-    <SubHeader title="Mushaf" subline={content} backTo={backTo}
+    {!immersive && <SubHeader title="Mushaf" subline={content} backTo={backTo}
       action={indexTo ? { label: 'Index', onClick: () => navigate(indexTo) } : undefined}
-      iconAction={{ label: 'Reading settings', icon: <GearIcon />, onClick: () => setSettingsOpen(true) }} />
-    <div className={s.reader} data-facing={face !== null || undefined}>
+      iconAction={{ label: 'Reading settings', icon: <GearIcon />, onClick: () => setSettingsOpen(true) }} />}
+    <div className={s.reader} data-facing={face !== null || undefined} data-theme={theme} data-immersive={immersive || undefined}>
+      <div className={s.topLine}>
+        <span>{firstKey ? surahName(firstKey) + ' · ' : ''}{reading.data ? 'Juz ' + reading.data.juz + ' · ' : ''}Page {page}</span>
+        <button type="button" className={s.controlsToggle} aria-pressed={immersive} onClick={toggleControls}>
+          {immersive ? 'Show controls' : 'Hide controls'}
+        </button>
+      </div>
 
       {reading.isPending && <div className={s.pagePlaceholder} role="status">
         <span className={s.assistive}>Loading page…</span>
@@ -267,10 +359,10 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </div> : null}
         </div>
       )}
-      {settings.mode === 'verse' && pages.map((result) => result.data && <section key={result.data.page}>
+      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page}>
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
         <ReaderText data={result.data} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} playing={activeAyah} preview={load !== readerContent}
-          onAyah={(key) => showAyah(key, result.data!)} />
+          onAyah={(key) => showAyah(key, result.data!)} onBackground={toggleControls} />
       </section>)}
       {/* #99 follow-up 1: the page first under the header; turning pages below it. */}
       {/* UI audit finding 9: a Mushaf turns forward to the left. Next is on the left, Previous on the
@@ -283,17 +375,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           Previous page <span aria-hidden="true">→</span>
         </Button>
       </nav>}
-      {settings.mode === 'verse' && <div className={s.continue}>
+      {settings.mode !== 'mushaf' && <div className={s.continue}>
         <Button variant="secondary" disabled={!canTurnNext || locked}
           onClick={() => turn(1)}>Continue to next page</Button>
       </div>}
 
       {/* Finding 24: Play stays by the page; when there's nothing to play it says why instead. */}
-      <section className={s.audio} aria-label="Recitation">
+      {/* G-15c: hidden, not removed, while reading, so the recitation keeps playing. */}
+      <section className={s.audio} aria-label="Recitation" hidden={immersive}>
         {audioVerses[0]?.audio ? (
           <Button variant="secondary" disabled={!audioVerses[0]?.audio} onClick={() => {
-          if (activeAyah) stop();
-          else { setAudioError(false); play(0); }
+          if (activeAyah) { playNextPage.current = false; stop(); }
+          else { setAudioError(false); play(range?.from ?? 0); }
         }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
         ) : (
           <p className={s.audioNote}>{reciters.isError ? 'Recitation is unavailable right now.' : reciter ? 'There’s no recitation for this page yet.' : 'Choose a reciter in Reading settings to listen.'}</p>
@@ -305,17 +398,13 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             const word = wordAt(verse?.segments, event.currentTarget.currentTime * 1000);
             if (word !== activeWord) setActiveWord(word);
           }}
-          onEnded={() => {
-            const index = audioVerses.findIndex((verse) => verse.key === activeAyah);
-            if (index < 0) stop();
-            else play(index + 1);
-          }} />
+          onEnded={ended} />
       </section>
       {audioError && <p role="status">This recitation couldn’t play. Try again or choose another reciter.</p>}
       {settingsOpen && <Sheet title="Reading settings" closeLabel="Done" onClose={() => setSettingsOpen(false)}>
         <div className={s.sheetStack}>
           <SegmentedControl label="Reading mode" value={settings.mode}
-            options={[{ id: 'mushaf', name: 'Page by page' }, { id: 'verse', name: 'Verse by verse' }]}
+            options={[{ id: 'mushaf', name: 'Page by page' }, { id: 'verse', name: 'Verse by verse' }, { id: 'translation', name: 'Translation only' }]}
             onChange={(mode) => { if (!savingSettings && !locked && mode !== settings.mode) void updateSettings({ mode }); }} />
           <Field label="Reciter" help="Choose whose recitation you want to hear.">
           {(id) => <select id={id} value={reciter?.id ?? ''} disabled={!reciters.data?.length || savingSettings || locked}
@@ -326,6 +415,40 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </option>)}
           </select>}
         </Field>
+          {/* G-15c c2: listening for hifz. */}
+          <Field label="Repeat each ayah" help="Hear each ayah this many times before the next one. Useful when memorising.">
+            {(id) => <select id={id} value={repeat} onChange={(event) => setRepeat(Number(event.target.value))}>
+              {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'Once' : n + ' times'}</option>)}
+            </select>}
+          </Field>
+          <Field label="Repeat ayat from" help="Loop a few ayat on this page until you stop. Choose the first here and the last below.">
+            {(id) => <select id={id} value={range?.from ?? ''} disabled={!audioVerses.length}
+              onChange={(event) => {
+                const from = event.target.value === '' ? null : Number(event.target.value);
+                setRange(from === null ? null : { from, to: Math.max(from, range?.to ?? from) });
+              }}>
+              <option value="">No range</option>
+              {audioVerses.map((verse, index) => <option key={verse.key} value={index}>{verse.key}</option>)}
+            </select>}
+          </Field>
+          {range && <Field label="Repeat ayat to" help="The last ayah of the loop.">
+            {(id) => <select id={id} value={range.to} onChange={(event) => setRange({ from: range.from, to: Number(event.target.value) })}>
+              {audioVerses.map((verse, index) => index >= range.from &&
+                <option key={verse.key} value={index}>{verse.key}</option>)}
+            </select>}
+          </Field>}
+          <Field label="Speed" help="Slower helps you follow each word; faster helps revision.">
+            {(id) => <select id={id} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+              {[0.75, 1, 1.25, 1.5].map((n) => <option key={n} value={n}>{n === 1 ? 'Normal' : n + '×'}</option>)}
+            </select>}
+          </Field>
+          <Field label="Theme" help="Sepia and dark are easier on the eyes at night. This phone remembers it.">
+            {(id) => <select id={id} value={theme} onChange={(event) => setTheme(event.target.value as ReaderTheme)}>
+              <option value="light">Light</option>
+              <option value="sepia">Sepia</option>
+              <option value="dark">Dark</option>
+            </select>}
+          </Field>
           <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
         {onLanguage && <Field label="Translation language" help="For the ayah sheet and verse mode. Arabic only hides the translation.">
           {(id) => <select id={id} value={language} disabled={locked}
@@ -369,8 +492,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
         onClose={() => setOpenAyah(null)} />}
 
-      {memoriseTo && reading.data && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
-      <div className={s.footer}>
+      {memoriseTo && reading.data && !immersive && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
+      <div className={s.footer} hidden={immersive}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume at page {start.page}</TextLink> : saveState === 'saved' ? <>
           <p role="status">Reading saved.</p>
