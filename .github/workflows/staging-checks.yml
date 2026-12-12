@@ -10,18 +10,19 @@ name: Staging checks
 # test installed-app delivery and tapping the reminder on a phone using a staging fixture.
 # G-20 bell-count: compare the three counts in the summary, or leave one item unread
 # for the browser check. Sign in as the fixture and open the new item in Notifications.
+# G-14 lighthouse-report: read the five mobile scores and the audits keeping any score below 90.
 on:
   workflow_dispatch:
     inputs:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap, end-season, report-post, notify-once, bell-count]
+        options: [month-recap, end-season, report-post, notify-once, bell-count, lighthouse-report]
         required: true
       first_name:
-        description: Unique first name of a synthetic WMT member
+        description: Unique synthetic WMT first name (blank for Lighthouse)
         type: string
-        required: true
+        required: false
       reporter_first_name:
         description: A different synthetic member (report-post only)
         type: string
@@ -48,12 +49,16 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+      - run: node --test scripts/staging/checks/lighthouse-report.test.mjs
       - run: supabase db start
       - run: bash scripts/staging/checks/rehearse.sh
 
   staging:
     name: Prepare staging proof
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.check != 'lighthouse-report'
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -81,3 +86,17 @@ jobs:
       - name: Run the selected staging check
         shell: bash
         run: bash scripts/staging/checks/run.sh | tee -a "$GITHUB_STEP_SUMMARY"
+
+  lighthouse:
+    name: Audit staging-test public pages on mobile
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.check == 'lighthouse-report'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.5
+      - name: Run Lighthouse
+        shell: bash
+        run: bash scripts/staging/checks/lighthouse.sh | tee -a "$GITHUB_STEP_SUMMARY"
