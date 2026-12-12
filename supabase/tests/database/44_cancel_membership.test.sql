@@ -88,14 +88,28 @@ reset role;
 
 -- Access ends at the period end -------------------------------------------------------------------------
 select set_config('wmt.test_now', '2027-03-06 09:00+00', true);
-select is(private.end_cancelled_memberships(), 1, 'the trial member''s access ends with the trial');
+-- Checked on this test's own rows: on a restored copy of staging (F-09), other cancelled memberships
+-- end too (Muheez's PAY-06 live test, 12 Dec), so the function's count isn't ours alone.
+select private.end_cancelled_memberships();
+select results_eq($$ select id::text, status::text from public.subscriptions where id in ('f6000000-0000-4000-8000-0000000000f1', 'f6000000-0000-4000-8000-0000000000f2') order by id $$,
+  $$ values ('f6000000-0000-4000-8000-0000000000f1', 'active'), ('f6000000-0000-4000-8000-0000000000f2', 'ended') $$,
+  'the trial member''s access ends with the trial');
 select set_config('wmt.test_now', '2027-03-10 10:30+00', true);
-select is(private.end_cancelled_memberships(), 1, 'the paid member''s at the end of the paid month');
+select private.end_cancelled_memberships();
+select is((select status::text from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f1'), 'ended',
+  'the paid member''s at the end of the paid month');
 select results_eq(
   $$ select s.status::text, m.status from public.subscriptions s join public.memberships m on m.user_id = s.user_id and m.space_id = s.space_id
       where s.id = 'f6000000-0000-4000-8000-0000000000f1' $$,
   $$ values ('ended', 'left') $$, 'then the membership ends and they leave the Space');
-select is(private.end_cancelled_memberships(), 0, 'safe to run twice');
+create temp table before_rerun as
+select (select count(*) from public.membership_exits where space_id = 'f6000000-0000-4000-8000-0000000000a1') as exits,
+       (select count(*) from public.audit_log where space_id = 'f6000000-0000-4000-8000-0000000000a1') as audits;
+select private.end_cancelled_memberships();
+select results_eq(
+  $$ select (select count(*) from public.membership_exits where space_id = 'f6000000-0000-4000-8000-0000000000a1'),
+            (select count(*) from public.audit_log where space_id = 'f6000000-0000-4000-8000-0000000000a1') $$,
+  $$ select exits, audits from before_rerun $$, 'safe to run twice');
 
 select * from finish();
 rollback;
