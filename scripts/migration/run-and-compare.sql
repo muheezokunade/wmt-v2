@@ -2,6 +2,7 @@
 -- Prints counts only: no names, emails or ids.
 --   psql "$SCRATCH_DB_URL" -f scripts/migration/run-and-compare.sql
 \set ON_ERROR_STOP on
+set client_min_messages = warning;   -- not one "table does not exist, skipping" per member
 -- 12 Dec (Dec-56, beta 20 Dec): -v families='Falah, Himmah, Sabr' moves only those families' members,
 -- one member at a time (each step takes one email), as the beta switch will. Empty: everyone.
 \if :{?families}
@@ -248,3 +249,13 @@ select to_regclass('migration.old_pardon_requests') is not null as has_grace \gs
 
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
 select kind, count(*) from migration.issues group by kind order by kind;
+-- Pairs the move didn't make, because v2 allows them only inside one family, and buddies only of the
+-- same gender (DEC-16, DEC-25). For the beta these members start without that buddy or support link.
+\echo 'Pairs not made, by kind and why (counts):'
+select detail ->> 'kind' as pair_kind,
+       case when (detail ->> 'same_family')::boolean then 'same family' else 'different families' end as families,
+       case when detail -> 'genders' ->> 0 is null or detail -> 'genders' ->> 1 is null then 'a gender is missing'
+            when detail -> 'genders' ->> 0 = detail -> 'genders' ->> 1 then 'same gender' else 'different genders' end as genders,
+       count(*)
+  from migration.issues where kind = 'pair_breaks_rules'
+ group by 1, 2, 3 order by 1, 2, 3;
