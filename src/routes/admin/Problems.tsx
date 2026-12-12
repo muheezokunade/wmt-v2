@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, SubHeader } from '../../components/ui';
+import { useSpace } from '../../app/space';
+import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
+import s from './Admin.module.css';
+
+const when = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' }).format(new Date(iso));
+
+/**
+ * /admin/problems (Dec-58): what members reported from You → Settings → Report a problem, newest
+ * first, with the screen, app version and time. Owners and admins mark each one handled (audited).
+ */
+export function Component() {
+  const space = useSpace();
+  const allowed = space.role === 'owner' || space.role === 'admin';
+  const reports = useProblemReports(space.id, allowed);
+  const queryClient = useQueryClient();
+  const [show, setShow] = useState<'open' | 'handled'>('open');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!allowed) {
+    return (
+      <>
+        <SubHeader title="Problems" backTo="/you" />
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
+          Only the Space owner and admins can read problem reports.
+        </p>
+      </>
+    );
+  }
+
+  async function mark(r: ProblemReport, handled: boolean) {
+    setBusy(r.id);
+    setError(null);
+    try {
+      await handleProblem(r.id, handled);
+      await queryClient.invalidateQueries({ queryKey: problemsKey(space.id) });
+    } catch {
+      setError("Couldn't save that. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const all = reports.data ?? [];
+  const open = all.filter((r) => !r.handled_at);
+  const list = show === 'open' ? open : all.filter((r) => r.handled_at);
+
+  return (
+    <>
+      <SubHeader title="Problems" subline="What members reported from Settings" backTo="/you" />
+      <div className={`${s.body} ${s.wide}`}>
+        <div className={s.filters} role="group" aria-label="Show">
+          <button type="button" className={`${s.filter} ${show === 'open' ? s.filterOn : ''}`} aria-pressed={show === 'open'} onClick={() => setShow('open')}>
+            To look at {open.length}
+          </button>
+          <button type="button" className={`${s.filter} ${show === 'handled' ? s.filterOn : ''}`} aria-pressed={show === 'handled'} onClick={() => setShow('handled')}>
+            Handled
+          </button>
+        </div>
+        {error && (
+          <p className={s.errors} role="alert">
+            {error}
+          </p>
+        )}
+        {reports.isPending && <p className={s.empty}>Loading…</p>}
+        {reports.isError && <p className={s.empty}>Couldn't load the reports. Check your connection.</p>}
+        {!reports.isPending && list.length === 0 && (
+          <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members report problems from You → Settings.' : 'Nothing handled yet.'}</p>
+        )}
+        <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
+          {list.map((r) => (
+            <li key={r.id} className={s.tile}>
+              <p className={s.itemName}>{r.member?.first_name ?? 'A member'} · {when(r.created_at)}</p>
+              <p style={{ margin: '6px 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
+              <p className={s.itemLine}>
+                {r.screen ? `Screen ${r.screen}` : 'No screen'} · Version {r.app_version ?? 'unknown'}
+              </p>
+              <div style={{ marginTop: 10 }}>
+                <Button variant="secondary" disabled={busy === r.id} onClick={() => void mark(r, !r.handled_at)}>
+                  {r.handled_at ? 'Move back to look at' : 'Mark handled'}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}

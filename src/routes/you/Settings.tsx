@@ -10,6 +10,7 @@ import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/pu
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { ReportProblem } from './ReportProblem';
 import s from './You.module.css';
 
 /**
@@ -345,6 +346,8 @@ export function Component() {
             </p>
           )}
         </section>
+
+        <ReportProblem spaceId={space.id} />
 
         <section className={s.section} aria-labelledby="account-h">
           <h2 id="account-h">Account</h2>
