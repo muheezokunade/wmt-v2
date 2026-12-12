@@ -17,10 +17,10 @@ on:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap, end-season, report-post, notify-once, bell-count, lighthouse-report, pardon-panel]
+        options: [month-recap, end-season, report-post, notify-once, bell-count, lighthouse-report, pardon-panel, leave-carry]
         required: true
       first_name:
-        description: Unique synthetic WMT first name (blank for Lighthouse or pardon-panel)
+        description: Unique synthetic WMT first name (blank for Lighthouse, pardon-panel or leave-carry)
         type: string
         required: false
       reporter_first_name:
@@ -101,10 +101,10 @@ jobs:
         shell: bash
         run: bash scripts/staging/checks/lighthouse.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # D-06: this specific PR can prove against staging before merge; the transaction rolls back.
+  # D-06: these specific PRs can prove against staging before merge; transactions roll back.
   pardon-preview:
-    name: D-06 pardon-panel (staging rollback proof)
-    if: github.event_name == 'pull_request' && github.head_ref == 'codex/d06-pardon-panel' && github.event.pull_request.head.repo.full_name == github.repository
+    name: D-06 ${{ github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }} (staging rollback proof)
+    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/d06-pardon-panel' || github.head_ref == 'codex/d06-leave-carry') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -112,7 +112,7 @@ jobs:
       cancel-in-progress: false
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      CHECK: pardon-panel
+      CHECK: ${{ github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }}
     steps:
       - name: Require exact staging project
         run: |
