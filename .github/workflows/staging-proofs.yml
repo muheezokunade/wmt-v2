@@ -1,0 +1,148 @@
+name: Staging proofs
+
+# Builder (Claude 3), #27, 12 Dec: lets the Reviewer prove in-progress tasks (outside payments) on
+# STAGING. Run by hand: Actions > Staging proofs > Run workflow, pick the proof, fill in first_name
+# where it asks. STAGING ONLY: the job uses the staging environment and stops on the production ref.
+# Test members are picked by first name (exactly one active WMT member must have it). Every change is
+# audited (staging_proofs.*). Nothing here sends email, costs money or deletes anything.
+#
+# Each proof, and what to check in the app afterwards (on staging-test):
+#   d11-new-member    D-11: makes qa-proof+N@example.test, an active member with no welcome yet.
+#                     Check: sign in as it with the code in the run summary; you land on /welcome/1
+#                     and go through all six steps. Then run d11-check with the name you gave.
+#   d11-moved-member  D-11: makes a qa-proof+N member as the move makes one (first_name, gender, a
+#                     family, migration.id_map). Check: sign in with the code in the run summary;
+#                     /welcome/1 "Welcome to the new WMT.", Step 1 of 3, name filled in, Brother/
+#                     Sister locked, then the covenant (2 of 3) and consent and family (3 of 3).
+#   d11-check         D-11 Done when, read-only: welcome finished, covenant and consent rows, 18+,
+#                     and the day their actions start (a new member's: tomorrow).
+#   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
+#
+# Signing in as a test member: on the staging-test sign-in page, open the browser console and run
+#   sessionStorage.setItem('wmt.signin.email', '<address>'); sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()))
+# then open /signin/code and type the 6-digit code from the run summary. Don't press "Send me a
+# code" for a qa-proof address: it would replace the code (and the mail can't be delivered).
+
+on:
+  workflow_dispatch:
+    inputs:
+      proof:
+        description: Which proof to run (see the runbook at the top of this file)
+        type: choice
+        options: [d11-new-member, d11-moved-member, d11-check, signin-code]
+      first_name:
+        description: "The test member's first name (d11-moved-member: the name to give them; d11-check, signin-code: who)"
+        required: false
+        default: ""
+      gender:
+        description: "d11-moved-member only: Brother or Sister from the old app"
+        type: choice
+        options: [sister, brother]
+        default: sister
+  # On a pull request that changes the proofs: rehearse them on a fresh LOCAL database only.
+  pull_request:
+    paths:
+      - .github/workflows/staging-proofs.yml
+      - scripts/staging/proofs/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-proofs-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  rehearse:
+    name: Rehearse on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Rehearse every proof
+        run: bash scripts/staging/proofs/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+  proof:
+    name: ${{ inputs.proof }} (staging)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      FIRST_NAME: ${{ inputs.first_name }}
+      PROOF: ${{ inputs.proof }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging proofs run on staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: First name given
+        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member'
+        run: |
+          if [ -z "$(echo "$FIRST_NAME" | tr -d '[:space:]')" ]; then echo "::error::This proof needs first_name."; exit 1; fi
+
+      # Test accounts (D-11, signin-code): the Auth admin API with the staging service key, masked.
+      - uses: supabase/setup-cli@v1
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Staging service key
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          { echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"; echo "SUPABASE_SERVICE_KEY=${service}"; } >> "$GITHUB_ENV"
+
+      - name: "D-11: a fresh test member"
+        if: inputs.proof == 'd11-new-member' || inputs.proof == 'd11-moved-member'
+        env:
+          GENDER: ${{ inputs.gender }}
+        run: |
+          kind=new; [ "$PROOF" = d11-moved-member ] && kind=moved
+          name="${FIRST_NAME:-Maryam}"
+          email=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -f scripts/staging/proofs/next-address.sql)
+          PROOF_MODE=create PROOF_EMAIL="$email" node scripts/staging/proofs/account.mjs
+          user_id=$(jq -r .userId proof-account.json)
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v user_id="$user_id" -v kind="$kind" \
+            -v first_name="$name" -v gender="$GENDER" -f scripts/staging/proofs/d11-member.sql
+          {
+            echo "### D-11: $kind test member"
+            echo "- Address: \`$email\`"
+            if [ "$kind" = moved ]; then echo "- First name: $name ($GENDER), in a family of their own, moved from the old app"; fi
+            echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
+            if [ "$kind" = moved ]; then welcome='the short welcome: Step 1 of 3 with the name filled in and Brother/Sister locked, then the covenant, consent and their family'
+            else welcome='/welcome/1 and all six steps'; fi
+            echo "- Check: sign in (steps at the top of staging-proofs.yml) and you get $welcome. Then run **d11-check** with their first name."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f proof-account.json
+      - name: "D-11: Done when check (read-only)"
+        if: inputs.proof == 'd11-check'
+        run: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/d11-check.sql
+      - name: A fresh sign-in code (qa-proof test members only)
+        if: inputs.proof == 'signin-code'
+        run: |
+          email=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/signin-email.sql)
+          PROOF_MODE=code PROOF_EMAIL="$email" node scripts/staging/proofs/account.mjs
+          {
+            echo "### Sign-in code for $FIRST_NAME"
+            echo "- Address: \`$email\`"
+            echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f proof-account.json
