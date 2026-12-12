@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Row, TextLink } from '../../components/ui';
 import { readForm, type CircleDetails, type CircleMember, type QuranCircle, type QuranWrite } from '../../lib/quran';
+import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { Field, QuranForm } from './QuranForms';
 import s from './Quran.module.css';
 
@@ -28,13 +29,17 @@ function MemberPicker({ members, label, help, field = 'person' }: { members: Cir
   </Field>;
 }
 
-export function CircleWorkspace({ circle, details, user, save, checkTo }: {
-  circle: QuranCircle; details: CircleDetails; user: string; save?: QuranWrite; checkTo: string;
+export function CircleWorkspace({ circle, details, user, save, checkTo, memoriseTo = "/grow/quran/memorise" }: {
+  circle: QuranCircle; details: CircleDetails; user: string; save?: QuranWrite; checkTo: string; memoriseTo?: string;
 }) {
   const members = details.members.filter((m) => m.member_status === 'active');
   const others = members.filter((m) => m.user_id !== user);
   const admin = circle.role === 'facilitator' || circle.role === 'deputy';
   const me = members.find((m) => m.user_id === user);
+  const portions = details.checks.filter((check) => check.member_id === user).flatMap((check) => {
+    const range = practicePortion(check.portion);
+    return range ? [[check.portion, memorisePath(memoriseTo, range)] as const] : [];
+  });
   const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
   const send: QuranWrite = (action, args) => save!(action, { ...args, p_circle: circle.id });
   return (
@@ -47,6 +52,10 @@ export function CircleWorkspace({ circle, details, user, save, checkTo }: {
         {save && <QuranForm button={me?.goal_done ? 'Undo goal completion' : 'Mark circle goal done'}
           save={() => send('set_quran_circle_goal', { p_done: !me?.goal_done })} />}
       </>}
+      {portions.length > 0 && <section aria-label="Your circle portions">
+        <h4>Your circle portions</h4>
+        {[...new Map(portions)].map(([portion, to]) => <Row key={portion} title={portion} subline="Practise this portion" to={to} />)}
+      </section>}
       {circle.role !== 'member' && <TextLink to={checkTo}>Recitation checks</TextLink>}
       <details className={s.details}>
         <summary>Meetings and attendance</summary>
@@ -116,7 +125,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo }: {
 export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]; onSelect: (id: string) => void; save: QuranWrite }) {
   const [creating, setCreating] = useState(false);
   return <>
-    {circles.length === 0 && <p className={s.muted}>There aren’t any circles in this Space yet.</p>}
+    {circles.length === 0 && <p className={s.muted}>No circles yet.</p>}
     {circles.map((circle) => circle.status === 'active' ? (
       <Row key={circle.id} title={circle.name} subline={circle.goal} onClick={() => onSelect(circle.id)} />
     ) : (

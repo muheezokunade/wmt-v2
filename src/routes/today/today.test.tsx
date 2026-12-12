@@ -91,6 +91,7 @@ describe('Today (D-02)', () => {
       .toBe('/community/family');
     const quick = screen.getByRole('navigation', { name: 'Quick actions' });
     expect([...quick.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Voice note', '/today/close'],
       ['Close your dayMuhasabah', '/today/close'],
       ['Family', '/community/family'],
       ["Qur'an", '/grow/quran/read?from=today'],

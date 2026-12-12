@@ -6,12 +6,13 @@ import s from './AppShell.module.css';
 
 /** The member app: one column, the tab's screen, and the five-tab bottom navigation (07 Part B). */
 export function AppShell() {
+  const { pathname } = useLocation();
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
-  const { pathname } = useLocation();
   const admin = /^\/(admin\/|community\/moderation)/.test(pathname);
-  // Close your day is a short nightly flow with its own sticky button (finding 30): no tab bar.
-  const flow = pathname === '/today/close';
+  // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and
+  // Close your day, with its sticky button (finding 30).
+  const flow = pathname === '/grow/quran/read' || pathname === '/today/close';
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
       {admin && <AdminNav />}

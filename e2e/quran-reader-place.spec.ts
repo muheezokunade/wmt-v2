@@ -6,9 +6,9 @@ test('returns to the last ayah and manages a private bookmark separately from re
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   await page.goto('/dev/quran/read', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
+  await expect(page.getByText(/^(Page 604 of 604 · Juz 30|Pages 603–604 of 604( · Juz 30)?)$/) /* 603|604 is the spread on wide screens */).toBeVisible();
   await page.getByRole('button', { name: 'Next page' }).click();
-  await expect(page.getByText('Page 1 of 604 · Juz 1')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible();
   await page.locator('[data-key="1:2"]').first().click();
   const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
   await sheet.getByRole('button', { name: 'Bookmark' }).click();
