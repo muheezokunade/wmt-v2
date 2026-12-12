@@ -70,4 +70,5 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
       - name: Run the selected staging check
+        shell: bash
         run: bash scripts/staging/checks/run.sh | tee -a "$GITHUB_STEP_SUMMARY"
