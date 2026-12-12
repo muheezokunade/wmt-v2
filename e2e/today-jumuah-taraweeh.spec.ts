@@ -21,11 +21,14 @@ test('Today on a Ramadan night: Taraweeh is a bonus and leaves the day % unchang
   await expect(page.getByRole('checkbox', { name: /Jumu'ah/ })).toHaveCount(0);
   const count = page.getByText(/\d+ of \d+ done/).first();
   const before = await count.textContent();
-  const ring = await page.locator('section[aria-label^="Your day"]').innerText();
+  // The ring's %, not its whole text: the arc's prayer times can arrive between the two reads.
+  const ringPct = async () => (await page.locator('section[aria-label^="Your day"]').innerText()).match(/\d+%/)?.[0];
+  const pct = await ringPct();
+  expect(pct).toMatch(/^\d+%$/);
   await taraweeh.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Yes, Alhamdulillah' }).click();
   await expect(taraweeh).toHaveAttribute('aria-checked', 'true');
   await expect(count).toHaveText(before ?? '');
-  expect(await page.locator('section[aria-label^="Your day"]').innerText()).toBe(ring);
+  expect(await ringPct()).toBe(pct);
   await checkScreen(page, testInfo, seen, 'today-ramadan-night', 'Today');
 });
