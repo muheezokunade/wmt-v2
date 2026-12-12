@@ -73,3 +73,25 @@ test('a first-time visitor starts the offline cache when leaving the homepage', 
   await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
   await expect.poll(registered).toBe(true);
 });
+
+test('homepage does not request offscreen scene images before scrolling', async ({ page }) => {
+  const requested: string[] = [];
+  page.on('request', request => requested.push(request.url()));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Every day counts' }).locator('img')).toHaveCount(0);
+  expect(requested.filter(url => /\/img\/website\/(day|family|belt)-[12]x\.webp/.test(url))).toEqual([]);
+  const second = page.getByRole('region', { name: 'Every day counts' });
+  await second.scrollIntoViewIfNeeded();
+  await expect.poll(() => second.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('first visit uses the light landing entry and can navigate to the member app', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
+  const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name));
+  expect(loaded.some(url => /\/assets\/App-[^/]+\.js/.test(url))).toBe(false);
+  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
+});

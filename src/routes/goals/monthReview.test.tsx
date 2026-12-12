@@ -33,6 +33,26 @@ describe('Month review (G-13)', () => {
     expect(review.reviewMonthFor('2027-04-04')).toBeNull();
   });
 
+  it('reads a short or any-day link as the month, and anything else as no month (Reviewer, 12 Dec)', () => {
+    expect(review.monthFromParam('2026-11')).toBe('2026-11-01');
+    expect(review.monthFromParam('2026-11-01')).toBe('2026-11-01');
+    expect(review.monthFromParam('2026-11-17')).toBe('2026-11-01');
+    expect(['2026-13', '2026-02-30', 'november', '', '2026-1']).toEqual(['2026-13', '2026-02-30', 'november', '', '2026-1'].filter((x) => review.monthFromParam(x) === null));
+  });
+
+  it('opens the short link /goals/review/2027-03 at the full month address', async () => {
+    const view = renderApp('/goals/review/2027-03');
+    view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
+    expect(await screen.findByText('22')).toBeTruthy();
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/goals/review/2027-03-01'));
+  });
+
+  it('says a link that is not a month is wrong, instead of blaming the connection', async () => {
+    renderApp('/goals/review/2027-13');
+    expect(await screen.findByText(/That link doesn.t point to a month/)).toBeTruthy();
+    expect(screen.queryByText(/Check your connection/)).toBeNull();
+  });
+
   it('shows days on track, each goal HIT or MISSED at 80%, and saves the three answers', async () => {
     const user = userEvent.setup();
     vi.mocked(review.saveMonthReview).mockResolvedValue(true);
