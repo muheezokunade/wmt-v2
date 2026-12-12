@@ -132,6 +132,15 @@ jobs:
           if psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Trialfix -f scripts/staging/prove-refund-audit.sql; then
             echo 'Expected refund proof to refuse a non-Replayfix fixture.'; exit 1
           fi
+          # The earlier day-5 rehearsal intentionally leaves Renewfix blocked. Reset just
+          # its disposable subscription before starting a separate recovery scenario.
+          psql "$db" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+          update public.subscriptions s
+             set status='active', failed_attempts=0, grace_ends_at=null,
+                 current_period_end=now()+interval '20 days', next_charge_at=now()+interval '20 days'
+            from auth.users u
+           where s.user_id=u.id and u.email='wmt-staging-renew@example.test' and s.status='blocked';
+          SQL
           recovery=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Renewfix -f scripts/staging/prove-renewal-recovery.sql 2>&1) || { printf '%s\n' "$recovery"; exit 1; }
           printf '%s\n' "$recovery"
           grep -Fq 'Renewal recovery proved' <<< "$recovery"
