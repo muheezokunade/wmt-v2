@@ -122,3 +122,11 @@
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* The error screen's one line of detail, to quote in a report. */
+.detail {
+  margin-top: 20px;
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
