@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 case "${CHECK:?Choose a check}" in
+  end-season) script=end-season.sql ;;
   month-recap) script=month-recap.sql ;;
   *) echo "Unknown staging check." >&2; exit 1 ;;
 esac

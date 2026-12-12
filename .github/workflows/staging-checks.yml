@@ -2,13 +2,15 @@ name: Staging checks
 
 # G-13 month-recap: sign in as the named fixture and open the Month review URL in the job summary.
 # Check the recap is ready and the on-track day count matches the summary.
+# G-02 end-season: check the fixture’s final points in the summary. App check when the Seasons
+# page ships: Community → Seasons → the named test season → final standings and Share.
 on:
   workflow_dispatch:
     inputs:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap]
+        options: [month-recap, end-season]
         required: true
       first_name:
         description: Unique first name of a synthetic WMT member

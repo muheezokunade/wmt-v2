@@ -23,3 +23,12 @@ if FIRST_NAME=Notatest bash run.sh; then
   echo 'The check accepted a non-test account.' >&2
   exit 1
 fi
+
+export CHECK=end-season
+bash run.sh | grep -F 'Fixture final points: 210'
+bash run.sh | grep -F 'Fixture final points: 210'
+[ "$(q -c "select count(*) from public.seasons where title like 'Staging check season %'")" = 1 ]
+if FIRST_NAME=Notatest bash run.sh; then
+  echo 'The season check accepted a non-test account.' >&2
+  exit 1
+fi
