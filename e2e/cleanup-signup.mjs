@@ -1,16 +1,19 @@
 // Removes the fresh sign-up member and their invite after the run (see e2e/setup-signup.mjs). STAGING ONLY.
 import { existsSync, readFileSync } from 'node:fs';
+import { stagingFetch } from './helpers/staging-api.mjs';
 
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, PROJECT_REF: ref } = process.env;
 if (!url || !service || !ref || ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) process.exit(0);
 const auth = service.startsWith('sb_') ? { apikey: service } : { apikey: service, Authorization: `Bearer ${service}` };
-const call = (path, method) => fetch(`${url}${path}`, { method, headers: { ...auth, 'Content-Type': 'application/json' } });
+// A busy staging answer is retried (e2e/helpers/staging-api.mjs), so test members don't pile up.
+const call = (path, method) =>
+  stagingFetch(`${url}${path}`, { method, headers: { ...auth, 'Content-Type': 'application/json' } }, `${method} ${path.split('?')[0]}`);
 const TEST_ADDRESS = /^qa-signup\+[a-z0-9]+-[a-z0-9]+@example\.test$/i;
 
 // Anything a failed run left behind: sign-up test members older than a day.
 const listed = await call('/auth/v1/admin/users?page=1&per_page=1000', 'GET');
-const users = listed.ok ? ((await listed.json()).users ?? []) : [];
+const users = listed.ok ? (listed.data?.users ?? []) : [];
 let stale = 0;
 for (const user of users) {
   if (TEST_ADDRESS.test(user.email ?? '') && Date.parse(user.created_at) < Date.now() - 86_400_000) {

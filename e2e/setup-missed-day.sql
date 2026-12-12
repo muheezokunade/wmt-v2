@@ -7,7 +7,11 @@
 \else
   \set email 'qa-e2e@example.test'
 \endif
-select set_config('wmt.e2e_email', :'email', false);
+-- One transaction, so the setting and the block that reads it run on the same connection: DB_URL
+-- can be a transaction pooler, where each statement may land on another server connection
+-- (12 Dec: "unrecognized configuration parameter wmt.e2e_email").
+begin;
+select set_config('wmt.e2e_email', :'email', true);
 do $$
 declare
   v_email text := current_setting('wmt.e2e_email');
@@ -27,4 +31,5 @@ begin
   perform private.settle('coin_ledger', v_space, v_user, 'e2e:bail-coins:' || (extract(epoch from clock_timestamp()) * 1000)::bigint,
                          100, 'Test coins (staging e2e)', v_day);
 end $$;
+commit;
 select 'Test member has a missed day with a voice note and a donation due' as done;
