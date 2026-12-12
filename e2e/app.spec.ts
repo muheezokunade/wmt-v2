@@ -16,6 +16,12 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'you-grace', path: '/you/grace', heading: 'Leave and grace' },
   { name: 'you-grace-comeback', path: '/you/grace/comeback', heading: 'Comeback mode' },
   { name: 'you-grace-pause', path: '/you/grace/pause', heading: 'Pause' },
+  { name: 'today-week', path: '/today/week', heading: / of 5 · / },
+  { name: 'notifications', path: '/notifications', heading: 'Notifications' },
+  { name: 'goals-year', path: '/goals/year', heading: 'Goals' },
+  { name: 'grow-learn', path: '/grow/learn', heading: 'Grow' },
+  { name: 'grow-money', path: '/grow/money', heading: 'Grow' },
+  { name: 'you-certificates', path: '/you/certificates', heading: 'Certificates' },
   { name: 'admin-members', path: '/admin/members', heading: 'Members' }, // the test member isn't an admin: the refusal
   // D-11: the first 10 days, each step as it looks (viewing doesn't change anything).
   { name: 'welcome-1', path: '/welcome/1' },
