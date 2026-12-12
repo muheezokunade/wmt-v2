@@ -235,3 +235,18 @@ describe('remember this phone for 60 days', () => {
     expect(window.localStorage.getItem('wmt.remember_until')).toBeNull();
   });
 });
+
+describe('the sign-in callback says which sign-in failed (#27 item 7)', () => {
+  it('tells Google, an email link and an expired link apart', async () => {
+    const { callbackFailure } = await import('../../lib/auth');
+    window.sessionStorage.setItem('wmt.google-sign-in-started', String(Date.now()));
+    expect(callbackFailure('?error=server_error&error_code=unexpected_failure&error_description=Unable+to+exchange+external+code', ''))
+      .toMatchObject({ method: 'google', title: 'Google sign-in isn’t working right now' });
+    expect(callbackFailure('?error=access_denied&error_description=User+cancelled', '')).toMatchObject({ method: 'google' });
+    window.sessionStorage.removeItem('wmt.google-sign-in-started');
+    expect(callbackFailure('', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'))
+      .toMatchObject({ method: 'email', title: 'That sign-in link has expired' });
+    expect(callbackFailure('?error=invalid_request&error_description=code+challenge+does+not+match', ''))
+      .toMatchObject({ method: 'email', title: 'That email link didn’t sign you in' });
+  });
+});
