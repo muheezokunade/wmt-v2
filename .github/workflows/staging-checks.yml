@@ -4,18 +4,24 @@ name: Staging checks
 # Check the recap is ready and the on-track day count matches the summary.
 # G-02 end-season: check the fixture’s final points in the summary. App check when the Seasons
 # page ships: Community → Seasons → the named test season → final standings and Share.
+# G-01 report-post: in Community → Rant, find the staging check post. Open /community/moderation
+# as a staging moderator, select Hide post for its report, then confirm it leaves both lists.
 on:
   workflow_dispatch:
     inputs:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap, end-season]
+        options: [month-recap, end-season, report-post]
         required: true
       first_name:
         description: Unique first name of a synthetic WMT member
         type: string
         required: true
+      reporter_first_name:
+        description: A different synthetic member (report-post only)
+        type: string
+        required: false
   pull_request:
     paths:
       - .github/workflows/staging-checks.yml
@@ -49,6 +55,7 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       CHECK: ${{ inputs.check }}
       FIRST_NAME: ${{ inputs.first_name }}
+      REPORTER_FIRST_NAME: ${{ inputs.reporter_first_name }}
     steps:
       - name: Require the staging project
         run: |

@@ -32,3 +32,33 @@ if FIRST_NAME=Notatest bash run.sh; then
   echo 'The season check accepted a non-test account.' >&2
   exit 1
 fi
+
+fixture wmt-staging-check-reporter@example.test Reportcheck
+fixture wmt-staging-check-moderator@example.test Moderationcheck
+q -c "update public.memberships set role = 'moderator' where user_id =
+  (select id from auth.users where email = 'wmt-staging-check-moderator@example.test')"
+export CHECK=report-post REPORTER_FIRST_NAME=Reportcheck
+post=$(bash run.sh | sed -n 's/^Post ID: //p')
+[ -n "$post" ]
+[ "$(q -v post="$post" <<'SQL'
+select id as space_id from public.spaces where slug = 'wmt' \gset
+select id as moderator from auth.users where email = 'wmt-staging-check-moderator@example.test' \gset
+select set_config('request.jwt.claims', json_build_object('sub', :'moderator', 'role', 'authenticated')::text, false) is not null as claims_set \gset
+set role authenticated;
+select exists (select 1 from jsonb_array_elements(public.community_review_queue(:'space_id')) as item
+               where item->>'id' = :'post');
+select public.moderate_community_post(:'post', true) is null as hidden \gset
+select not exists (select 1 from jsonb_array_elements(public.community_review_queue(:'space_id')) as item
+                   where item->>'id' = :'post');
+reset role;
+select hidden_at is not null from public.community_posts where id = :'post';
+SQL
+)" = "$(printf 't\nt\nt')" ]
+if REPORTER_FIRST_NAME=Notatest bash run.sh; then
+  echo 'The moderation check accepted a non-test reporter.' >&2
+  exit 1
+fi
+if REPORTER_FIRST_NAME=Recapcheck bash run.sh; then
+  echo 'The moderation check accepted the author as the reporter.' >&2
+  exit 1
+fi
