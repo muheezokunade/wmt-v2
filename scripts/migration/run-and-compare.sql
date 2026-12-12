@@ -23,7 +23,10 @@ begin
   -- Each name must match exactly one old family (case and spaces ignored), or the run stops.
   foreach v_name in array v_names loop
     select count(*) into v_found from migration.old_families where lower(btrim(name)) = v_name;
-    if v_found <> 1 then raise exception 'Family "%" matches % old families (need exactly 1)', v_name, v_found; end if;
+    if v_found <> 1 then
+      raise exception 'Family "%" matches % old families (need exactly 1). The old families are: %', v_name, v_found,
+        (select string_agg(name, ' | ' order by name) from migration.old_families);
+    end if;
   end loop;
   insert into scope_old
   select u.id, u.email from migration.old_users u
