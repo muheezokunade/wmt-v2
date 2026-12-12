@@ -20,6 +20,8 @@ name: Staging tools
 ## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
 ## QA proof: reconcile_synthetic — see the Actions report; Admin > Payments remains unchanged.
 ## QA proof: weekly_story — inspect this week’s metrics in Actions; check the five-card UI at /dev/weekly-story (sample data).
+## QA proof: trial_day_eight — refresh Today, check the free-trial Pay prompt, then open Membership without paying.
+
 on:
   workflow_dispatch:
     inputs:
@@ -51,7 +53,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight]
         default: none
 
   pull_request:
@@ -97,6 +99,24 @@ jobs:
           if psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=NoSuchFixture -f scripts/staging/prove-weekly-story.sql; then
             echo 'Expected weekly story to refuse a missing synthetic fixture.'; exit 1
           fi
+          psql "$db" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+          update public.subscriptions s
+             set trial_ends_at = private.lock_at(s.space_id, s.user_id, private.member_date(s.space_id, s.user_id) + 5)
+            from auth.users u
+           where s.user_id = u.id and u.email = 'wmt-staging-trial@example.test' and s.status = 'trialing';
+          SQL
+          charges_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Trialfix -f scripts/staging/set-trial-day-eight.sql
+          test "$charges_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          result=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 <<'SQL'
+          select count(*) = 1 from public.subscriptions s join auth.users u on s.user_id=u.id
+            where u.email='wmt-staging-trial@example.test' and s.status='trialing' and s.next_charge_at is null
+              and s.trial_ends_at=private.lock_at(s.space_id,s.user_id,private.member_date(s.space_id,s.user_id)+2)
+              and s.trial_ends_at > now() and s.trial_ends_at - interval '72 hours' <= now();
+          SQL
+          )
+          test "$result" = t
+          echo 'Trial day 8 is within the pay-prompt window and created no payment.'
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
@@ -267,5 +287,6 @@ jobs:
             replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
             reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
+            trial_day_eight) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/set-trial-day-eight.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
