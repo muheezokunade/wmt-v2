@@ -14,6 +14,7 @@ import { emptyReaderPlace } from '../../lib/quranReaderPlace';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import s from '../quran/Quran.module.css';
+import { previewFacingPage } from './quranFacingPreview';
 import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPages';
 
 const details: CircleDetails = {
@@ -47,6 +48,7 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
     return { text: '<p>Preview: the tafsir of ' + ayah[1] + ' shows here, from Quran Foundation.</p>', name: ayah[3] === 'sadi' ? 'As-Sa’di (preview)' : 'Ibn Kathir (preview)', language: 'en' } as T;
   }
   const page = Number(/\/v1\/mushaf\/(\d+)/.exec(path)?.[1]);
+  if (page === 2) return previewFacingPage as T;
   return { page, juz: page === 604 ? 30 : 1, verses: PREVIEW_PAGES[page] ?? PREVIEW_PAGES[1]!, surahs: PREVIEW_SURAHS[page] ?? PREVIEW_SURAHS[1],
     ...(PREVIEW_LAYOUT[page] ?? PREVIEW_LAYOUT[1]),
   } as T;

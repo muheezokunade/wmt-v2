@@ -45,11 +45,13 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Next page' }).click();
-  await expect(page.getByText('Page 1 of 604 · Juz 1')).toBeVisible();
+  const first = page.getByRole('region', { name: 'Mushaf page 1' });
+  await expect(first).toBeVisible();
   // Al-Fatiha: a banner only, since its first ayah is the basmalah.
-  await expect(page.locator('[data-kind="surah"]')).toHaveCount(1);
-  await expect(page.locator('[data-kind="bismillah"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Done reading · log 2 pages' }).click();
+  await expect(first.locator('[data-kind="surah"]')).toHaveCount(1);
+  await expect(first.locator('[data-kind="bismillah"]')).toHaveCount(0);
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+  await page.getByRole('button', { name: 'Done reading · log ' + (wide ? 3 : 2) + ' pages' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Reading saved.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
