@@ -21,7 +21,9 @@ commit;
 \echo 'The certificate, as /verify/ shows it to anyone (signed out):'
 -- The certificate is issued already: a hiccup showing it as anon mustn't hide the code below.
 \set ON_ERROR_STOP off
-set role anon;
+-- One transaction, so the role holds on the transaction pooler too.
+begin;
+set local role anon;
 select public.verify_certificate(:'code') as verify;
-reset role;
+rollback;
 \echo 'VERIFY CODE:' :code
