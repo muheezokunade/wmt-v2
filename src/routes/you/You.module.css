@@ -27,7 +27,8 @@
 .beltText { margin-top: 12px; font-size: 0.8125rem; line-height: 1.1875rem; color: var(--ink-muted); }
 .rows { margin-top: 24px; border-top: 1px solid var(--line); }
 .signOut {
-  display: block; margin: 20px auto 0; padding: 8px; border: none; background: none; font: inherit;
+  display: flex; align-items: center; width: fit-content; min-height: 44px; /* a 44 px target */
+  margin: 20px auto 0; padding: 0 12px; border: none; background: none; font: inherit;
   font-size: var(--fs-meta); font-weight: 600; color: var(--ink-muted); cursor: pointer;
 }
 
@@ -45,7 +46,7 @@
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .error { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .danger { background: var(--danger) !important; color: #ffffff !important; }
-.dangerLink { color: var(--danger); }
+.dangerLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
 .spaceRow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }
 .readOnly { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink); }
