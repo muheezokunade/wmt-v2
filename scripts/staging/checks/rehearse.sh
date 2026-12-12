@@ -82,3 +82,15 @@ if FIRST_NAME=Notatest bash run.sh; then
   echo 'The bell check accepted a non-test account.' >&2
   exit 1
 fi
+
+export CHECK=pardon-panel FIRST_NAME=
+pardon=$(bash run.sh)
+grep -F 'PASS: own_pardon denied' <<<"$pardon"
+grep -F 'PASS: own_buddy denied' <<<"$pardon"
+grep -F 'PASS: two yes votes do not grant' <<<"$pardon"
+grep -F 'PASS: three yes votes grant' <<<"$pardon"
+grep -F 'PASS: rejected request refunds nothing' <<<"$pardon"
+grep -F 'PASS: transaction rolled back' <<<"$pardon"
+[ "$(q -c "select count(*) from auth.users where id::text like 'd0600000-%'")" = 0 ]
+[ "$(q -c "select count(*) from public.spaces where slug='staging-d06-pardon-proof'")" = 0 ]
+bash run.sh | grep -F 'PASS: transaction rolled back'

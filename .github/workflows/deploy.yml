@@ -312,3 +312,21 @@ jobs:
             const existing = comments.find((c) => c.body && c.body.includes(marker));
             if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+
+  # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
+  lighthouse-preview:
+    name: G-14 mobile Lighthouse (PR preview)
+    needs: deploy
+    if: github.event_name == 'pull_request' && github.head_ref == 'codex/g14-home-performance' && needs.deploy.outputs.url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Audit staging preview
+        shell: bash
+        run: bash scripts/staging/checks/lighthouse-preview.sh | tee -a "$GITHUB_STEP_SUMMARY"
