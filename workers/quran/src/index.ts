@@ -70,6 +70,14 @@ function accessToken(env: Env) {
   return pendingToken;
 }
 
+// Queue item 5 (#27, 12 Dec): keep the token warm. In its last 5 minutes a request starts the next
+// token in the background (one at a time), so no reader waits for OAuth at the hour mark.
+export function warmToken(env: Env, context: Context, now = Date.now()) {
+  if (!token || pendingToken || token.expires - now > 5 * 60_000) return;
+  pendingToken = fetchToken(env).catch(() => token?.value ?? '').finally(() => { pendingToken = undefined; });
+  context.waitUntil(pendingToken);
+}
+
 async function quranContent<T>(env: Env, path: string): Promise<T> {
   const get = (value: string) => fetch(content + path, {
     headers: { 'x-auth-token': value, 'x-client-id': env.QF_CLIENT_ID },
@@ -166,14 +174,30 @@ async function reciters(env: Env) {
   return data.recitations.map(({ id, reciter_name, style }) => ({ id, name: reciter_name, style }));
 }
 
+// A member's sign-in, once checked with Supabase, is trusted for 60 s on this Worker instance, so
+// turning pages doesn't wait on Supabase every time. Only a SHA-256 of the header is kept, never
+// the token itself.
+const signedIn = new Map<string, number>();
+const SIGNED_IN_MS = 60_000;
+
 async function canRead(request: Request, env: Env) {
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return false;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authorization));
+  const key = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const until = signedIn.get(key);
+  if (until && until > Date.now()) return true;
   const response = await fetch(env.SUPABASE_URL + '/auth/v1/user', {
     headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY },
     signal: AbortSignal.timeout(5000),
   });
-  return response.ok;
+  if (!response.ok) {
+    signedIn.delete(key);
+    return false;
+  }
+  if (signedIn.size >= 500) signedIn.delete(signedIn.keys().next().value as string);
+  signedIn.set(key, Date.now() + SIGNED_IN_MS);
+  return true;
 }
 
 // The app's previews and staging (Pages), and the production domains, so the switch to
@@ -191,8 +215,15 @@ export async function handle(request: Request, env: Env, context: Context, cache
   }
   const headers = new Headers({
     'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization',
-    'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Expose-Headers': 'X-Reader-Error', Vary: 'Origin', 'Cache-Control': 'private, no-store',
+    'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Expose-Headers': 'X-Reader-Error, Server-Timing',
+    'Timing-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'private, no-store',
   });
+  // Queue item 5: where the time goes, readable in the browser's network panel and in CI.
+  const started = Date.now();
+  const timing: string[] = [];
+  const mark = (name: string, since: number, desc?: string) =>
+    timing.push(name + (desc ? ';desc="' + desc + '"' : '') + ';dur=' + (Date.now() - since));
+  const withTiming = () => { mark('total', started); headers.set('Server-Timing', timing.join(', ')); return headers; };
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   if (request.method !== 'GET') return new Response(null, { status: 405, headers });
 
@@ -209,32 +240,44 @@ export async function handle(request: Request, env: Env, context: Context, cache
   const reciter = url.searchParams.get('reciter');
   if (reciter !== null && !/^[1-9]\d{0,2}$/.test(reciter)) return new Response(null, { status: 400, headers });
 
+  let upstreamStarted = 0;
   try {
-    if (!await canRead(request, env)) return new Response(null, { status: 401, headers });
+    const authStarted = Date.now();
+    const allowed = await canRead(request, env);
+    mark('auth', authStarted);
+    if (!allowed) return new Response(null, { status: 401, headers: withTiming() });
+    warmToken(env, context);
     // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.
     const query = isReciters || ayahMatch ? '' : '?lang=' + language + (reciter ? '&reciter=' + reciter : '');
     const key = new Request(url.origin + '/cache/v1' + url.pathname + query);
+    const cacheStarted = Date.now();
     const cached = await cache.match(key);
+    mark('cache', cacheStarted, cached ? 'hit' : 'miss');
     headers.set('Content-Type', 'application/json; charset=utf-8');
-    if (cached) return new Response(cached.body, { headers });
+    if (cached) return new Response(cached.body, { headers: withTiming() });
 
+    upstreamStarted = Date.now();
     const content = <T,>(path: string) => quranContent<T>(env, path);
     const result = isReciters ? await reciters(env)
       : ayahMatch?.[3] ? await getTranslation(content, ayah!, ayahMatch[3] as 'en' | 'yo' | 'ha')
       : ayahMatch?.[4] ? await getTafsir(content, ayah!, ayahMatch[4] as 'ibn-kathir' | 'sadi')
       : ayahMatch?.[5] ? await getAyahWords(content, ayah!, ayahMatch[5] as 'en' | 'yo' | 'ha')
       : await pageContent(env, page, reciter === null ? null : Number(reciter), language as PageLanguage);
+    mark('qf', upstreamStarted);
     const body = JSON.stringify(result);
+    // QF Developer Terms: content may not be cached longer than 1 week. We keep it 1 day.
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
-    return new Response(body, { headers });
+    return new Response(body, { headers: withTiming() });
   } catch (error) {
+    // Errors say where the time went too (pre-live's missing pages took 0.5-2 s with no breakdown).
+    if (upstreamStarted) mark('qf', upstreamStarted);
     if (pageMatch && error instanceof UpstreamError && error.stage === 'content' && error.status === 404) {
       headers.set('X-Reader-Error', 'not_available:page');
-      return new Response(null, { status: 404, headers });
+      return new Response(null, { status: 404, headers: withTiming() });
     }
     if (error instanceof NotAvailable) {
       headers.set('X-Reader-Error', 'not_available:' + error.message);
-      return new Response(null, { status: 404, headers });
+      return new Response(null, { status: 404, headers: withTiming() });
     }
     // The reviewer and Workers Logs can see which step failed (e.g. "oauth:401:invalid_client") without a secret.
     const reason = error instanceof UpstreamError ? error.message
@@ -242,7 +285,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
       : error instanceof Error && /^[a-z_]{1,40}$/.test(error.message) ? error.message : 'error';
     console.error(JSON.stringify({ event: 'reader_upstream_failed', path: url.pathname, reason }));
     headers.set('X-Reader-Error', reason);
-    return new Response(null, { status: 503, headers });
+    return new Response(null, { status: 503, headers: withTiming() });
   }
 }
 

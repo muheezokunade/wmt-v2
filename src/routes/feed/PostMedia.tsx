@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, VoiceNotePlayer } from '../../components/ui';
 import { communityMedia } from '../../lib/files';
 import type { CommunityAttachment } from '../../lib/community';
 import s from './Feed.module.css';
@@ -35,7 +35,7 @@ export function PostMedia({ post, kind, count = 1, load = communityMedia }: {
   }
 
   if (urls.length) {
-    if (!photo) return <audio className={s.media} controls src={urls[0]} aria-label="Voice rant" />;
+    if (!photo) return <div className={s.media}><VoiceNotePlayer src={urls[0] ?? ''} label="voice rant" /></div>;
     if (urls.length === 1) return <img className={s.media} src={urls[0]} alt="Photo attached to this Rant" />;
     return (
       <div className={s.gallery} data-count={urls.length}>
@@ -49,7 +49,7 @@ export function PostMedia({ post, kind, count = 1, load = communityMedia }: {
   return (
     <>
       <Button variant="secondary" disabled={status === 'loading'} onClick={() => void open()}>
-        {status === 'loading' ? 'Loading…' : !photo ? 'Load voice rant' : total === 1 ? 'Show photo' : `Show ${total} photos`}
+        {status === 'loading' ? 'Opening…' : !photo ? 'Load voice rant' : total === 1 ? 'Show photo' : `Show ${total} photos`}
       </Button>
       {status === 'error' && <p role="status">This attachment couldn’t be opened.</p>}
     </>

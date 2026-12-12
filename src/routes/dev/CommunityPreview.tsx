@@ -106,6 +106,7 @@ export function Component() {
             add={{ label: 'New post', onClick: () => navigate(base + '/new') }}
           />
           <FeedView
+            kind="rant"
             feed={{
               posts: hidden ? [] : [post],
               more: false,

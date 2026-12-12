@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
+import { surahName } from '../../lib/surahNames';
 import { MushafLines } from './MushafLines';
 import s from './Reader.module.css';
 
@@ -28,7 +29,9 @@ function translationText(html: string) {
   return doc.body.textContent ?? '';
 }
 
-export function ReaderText({ data, settings, playing, playingWord = null, preview = false, onAyah }: {
+const AYAH_NUMBER = /^[\u0660-\u0669\u06F0-\u06F9]+$/;
+
+export function ReaderText({ data, settings, playing, playingWord = null, preview = false, onAyah, onBackground }: {
   data: MushafPage;
   settings: ReaderSettings;
   playing: string | null;
@@ -37,6 +40,8 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   preview?: boolean;
   /** G-16: open an ayah's sheet (translation, tafsir, revision bank, share). */
   onAyah?: (key: string) => void;
+  /** G-15c: a tap on the page that isn't an ayah's number shows or hides the reading controls. */
+  onBackground?: () => void;
 }) {
   const qpc = settings.mode === 'mushaf' && settings.script === 'qpc' && Boolean(data.lines?.length) &&
     typeof FontFace !== 'undefined' && !preview;
@@ -53,7 +58,8 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   const textLines = settings.mode === 'mushaf' && !formattedPage && settings.script !== 'indopak' &&
     Boolean(data.lines?.length && data.lines.every((line) => line.every((word) => word.text)));
   const css = {
-    '--reader-arabic-size': [1.3, 1.55, 1.8, 2.1, 2.5][settings.arabic_size - 1] + 'rem',
+    // UI audit finding 10: the default (step 2) is 28px Arabic.
+    '--reader-arabic-size': [1.45, 1.75, 2, 2.3, 2.6][settings.arabic_size - 1] + 'rem',
     '--reader-translation-size': [1, 1.0625, 1.1875, 1.3125, 1.5][settings.translation_size - 1] + 'rem',
     ...(formattedPage ? { '--reader-qpc-font': 'WmtQpc' + data.page } : {}),
   } as CSSProperties;
@@ -71,13 +77,31 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     </div>;
   };
 
+  // G-15c: Translation only, the translation as continuous prose, with the ayah numbers small.
+  if (settings.mode === 'translation') return <div className={s.prose} style={css} aria-label={'Page ' + data.page + ' translation'}
+    onClick={(event) => {
+      const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
+      if (key && onAyah) onAyah(key); else onBackground?.();
+    }}>
+    {verses.some((verse) => verse.translation) ? verses.filter((verse) => verse.translation).map((verse) => <Fragment key={verse.key}>
+      {data.surahs?.some((start) => start.key === verse.key) && <h3 className={s.proseSurah}>{surahName(verse.key)}</h3>}
+      <span className={s.proseAyah} data-key={verse.key} data-playing={playing === verse.key || undefined}>
+        <sup className={s.proseNumber}>{verse.key.split(':')[1]}</sup>{translationText(verse.translation ?? '')}{' '}
+      </span>
+    </Fragment>) : <p role="status">There’s no translation to show. Choose a translation language in Reading settings.</p>}
+  </div>;
+
   if (settings.mode === 'verse') return <ol className={s.verseList} style={css} aria-label={'Page ' + data.page + ' ayat'}>
     {verses.map((verse) => <li key={verse.key} className={s.verse}>
       {surahStart(verse.key)}
-      {onAyah
-        ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
-            onClick={() => onAyah(verse.key)}>{verse.key}</button>
-        : <span className={s.ayahNumber}>{verse.key}</span>}
+      {/* UI audit finding 39: the number sits at the start of the line in reading order (the right),
+          plain 13px, no pill; the whole ayah opens its sheet. */}
+      <div className={s.verseHead} dir="rtl">
+        {onAyah
+          ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
+              onClick={() => onAyah(verse.key)}>{verse.key}</button>
+          : <span className={s.ayahNumber}>{verse.key}</span>}
+      </div>
       <p className={s.ayah} data-script={verse.script} data-preview={preview || undefined} lang="ar" dir="rtl"
         translate="no" data-playing={playing === verse.key || undefined}
         onClick={onAyah ? () => onAyah(verse.key) : undefined}>{verse.arabic}</p>
@@ -86,14 +110,19 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   </ol>;
 
   return <div className={s.arabic} style={css} data-preview={preview || undefined} lang="ar" dir="rtl" translate="no"
-    onClick={onAyah ? (event) => {
-      const key = (event.target as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key;
-      if (key) onAyah(key);
-    } : undefined}>
+    onClick={(event) => {
+      const word = (event.target as HTMLElement).closest<HTMLElement>('[data-key]');
+      // G-15c: on the printed page only the ayah-number marker opens the study sheet; any other tap
+      // shows or hides the controls. In running text, the ayah itself opens it.
+      const printed = Boolean(word?.closest('[data-line]'));
+      if (word?.dataset.key && onAyah && (!printed || word.dataset.ayahEnd !== undefined)) onAyah(word.dataset.key);
+      else onBackground?.();
+    }}>
     {formattedPage || textLines ? <>
       <div className={s.assistive}>{verses.map((verse) => verse.text).join(' ')}</div>
       <MushafLines data={data} text={!formattedPage} fitKey={settings.arabic_size + ':' + settings.script} renderLine={(line, index) => <div className={s.line} aria-hidden="true" data-line={index + 1}>
         {line.map((word, position) => <span key={position} data-key={word.key}
+          data-ayah-end={(word.text !== undefined && AYAH_NUMBER.test(word.text)) || undefined}
           data-playing={playing === word.key || undefined}
           data-word-active={(playing === word.key && playingWord !== null && word.n === playingWord) || undefined}>
           {formattedPage ? decodeGlyph(word.glyph) : word.text}</span>)}

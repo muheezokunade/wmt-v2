@@ -33,10 +33,17 @@
 .tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; font-variant-numeric: tabular-nums; }
 .tileLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
-.filter { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }
+.filter { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }
 .filterOn { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .split { margin-top: 16px; display: grid; gap: 20px; }
-@media (min-width: 1100px) { .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+/* Finding 7: list and detail side by side on a laptop (400px list, flexible detail); rows stay on one
+   line and buttons never wrap. */
+@media (min-width: 1024px) {
+  .split { grid-template-columns: 400px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .split .itemName, .split .itemLine { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .split .detail { position: sticky; top: 16px; }
+  .row2 > * { white-space: nowrap; min-width: 160px; }
+}
 .item { width: 100%; display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: none; border-bottom: 1px solid var(--line); background: transparent; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .itemOn { background: var(--chip); }
 .ini { width: 36px; height: 36px; flex: none; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; }

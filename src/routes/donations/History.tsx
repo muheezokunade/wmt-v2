@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Row, SubHeader } from '../../components/ui';
+import { Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { dateLabel, donationNaira, useMissedDonations, type DonationData } from '../../lib/missedDonations';
 import s from './Donations.module.css';
 
@@ -31,7 +31,7 @@ export function Component() {
   if (!query.data) return <>
     <SubHeader title="Donation history" backTo="/grow/money" />
     <div className={s.body}>
-      {query.isError ? <p role="alert">Could not load your donation history.</p> : <p role="status">Loading donation history…</p>}
+      {query.isError ? <p role="alert">Could not load your donation history.</p> : <ScreenSkeleton label="Loading donation history" hero={false} rows={5} />}
     </div>
   </>;
   return <DonationHistoryView data={query.data} page={page} onPage={setPage} back="/grow/money"

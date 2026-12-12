@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Row } from '../../components/ui';
+import { ButtonLink, GoalRing, Row, ScreenSkeleton } from '../../components/ui';
 import { courseProgress, courseSchedule, courseWeek, courseWeekdays, learnWrite, useLearn, type Course } from '../../lib/learn';
 import { AddCourseForm, type Save } from './Forms';
 import s from './Learn.module.css';
@@ -50,7 +50,7 @@ export function Learn() {
   const learn = useLearn();
   const client = useQueryClient();
   const navigate = useNavigate();
-  if (learn.isPending) return <p className={s.body} role="status">Loading your courses…</p>;
+  if (learn.isPending) return <div className={s.body}><ScreenSkeleton label="Loading your courses" hero={false} rows={4} /></div>;
   if (learn.isError || !learn.data) return <p className={s.body} role="alert">Could not load your courses.</p>;
   if (!learn.data.enabled) return <p className={s.body}>Learn is unavailable in this Space.</p>;
   const save: Save = async (action, args) => {

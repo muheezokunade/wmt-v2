@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { useState } from 'react';
-import { Button, Hero, SubHeader } from '../../components/ui';
+import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { shareCard, wrappedCard } from '../../lib/shareCard';
@@ -23,7 +23,7 @@ export function Component() {
       <SubHeader title={`${year} Wrapped`} subline="Your year in WMT" backTo="/goals/year" />
       <div className={s.body}>
         {!w ? (
-          <p className={s.empty}>Loading…</p>
+          <ScreenSkeleton label="Loading your year" rows={3} />
         ) : (
           <>
             <div className={s.heroBleed}>

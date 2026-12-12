@@ -17,10 +17,10 @@ test('Money opens on the populated month and calculates zakat with a displayed s
   await page.getByRole('button', { name: 'Back' }).click();
 
   await page.getByRole('link', { name: /Zakat check/ }).click();
-  await page.getByLabel('Savings to check (₦)').fill('100000');
-  await page.getByLabel('Price per gram of silver (₦)').fill('100');
-  await page.getByLabel('Price source').fill('Example rate');
-  await page.getByLabel('Has your zakat year ended?').selectOption('yes');
+  await page.getByLabel('Savings to check (₦)', { exact: true }).fill('100000');
+  await page.getByLabel('Price per gram of silver (₦)', { exact: true }).fill('100');
+  await page.getByLabel('Price source', { exact: true }).fill('Example rate');
+  await page.getByLabel('Has your zakat year ended?', { exact: true }).selectOption('yes');
   await page.getByRole('button', { name: 'Check zakat' }).click();
   await expect(page.getByRole('heading', { name: /₦2,500/ })).toBeVisible();
   await expect(page.getByText(/Price source: Example rate/)).toBeVisible();
@@ -28,7 +28,7 @@ test('Money opens on the populated month and calculates zakat with a displayed s
   expect(await fits()).toBe(true);
   for (const [label, heading] of [['Budget', 'Budget'], ['Plan', 'Plan'], ['Goals', 'Money goals']]) {
     await page.getByRole('button', { name: 'Back' }).click();
-    await page.getByLabel('Money tools').getByRole('link', { name: label, exact: true }).click();
+    await page.getByLabel('Money tools', { exact: true }).getByRole('link', { name: label, exact: true }).click();
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     expect(await fits()).toBe(true);
   }

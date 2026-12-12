@@ -5,7 +5,7 @@ test('admin payments fit and an early-exit fee can be recorded', async ({ page }
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.goto('/dev/admin-payments');
-  await page.getByLabel('Find a member').fill('Yus');
+  await page.getByLabel('Find a member', { exact: true }).fill('Yus');
   await page.getByRole('button', { name: /Yusuf.*Past due/i }).click();
   await expect(page.getByRole('heading', { name: 'Early-exit charges' })).toBeVisible();
   await page.getByText('Record fee collected').click();

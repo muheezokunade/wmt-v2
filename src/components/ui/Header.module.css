@@ -47,11 +47,14 @@
 }
 .tabHeader {
   display: flex;
+  flex-wrap: wrap; /* at very large text the three slots move under the title instead of off-screen */
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding: 24px var(--page-x) 8px;
 }
+.tabHeader > div:first-child { flex: 1 1 auto; min-width: 0; }
+.tabHeader > .actions { margin-left: auto; }
 .title {
   margin: 0;
   font-size: var(--fs-title);
@@ -102,20 +105,26 @@
   line-height: 1.25rem;
   font-weight: 600;
   color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
   cursor: pointer;
 }
 .tabs {
   display: flex;
-  gap: 22px;
-  padding: 0 var(--page-x);
+  gap: 20px;
+  padding: 0 calc(var(--page-x) + 16px) 0 var(--page-x);
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
   scrollbar-width: none;
 }
 .tabs::-webkit-scrollbar {
   display: none;
+}
+.tabs[data-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
 .tab {
   flex: none;
@@ -152,3 +161,6 @@
   place-items: center;
   text-decoration: none;
 }
+
+/* #27 (12 Dec): the title with the Staging badge beside it on test builds. */
+.titleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }

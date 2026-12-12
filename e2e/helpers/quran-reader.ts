@@ -8,21 +8,28 @@ export async function checkLargeReaderSettings(page: Page) {
 
   await page.goto('/dev/quran/read');
   const rootSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-  await expect(page.getByRole('button', { name: 'Page by page' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByText('Reading settings', { exact: true }).click();
-  await page.getByLabel('Arabic text size').selectOption('5');
+  // UI audit finding 10: mode and settings live in one sheet behind the header's settings button.
+  const settings = page.getByRole('dialog', { name: 'Reading settings' });
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await expect(settings.getByRole('radio', { name: 'Page by page' })).toHaveAttribute('aria-checked', 'true');
+  await settings.getByLabel('Arabic text size', { exact: true }).selectOption('5');
+  await settings.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.locator('[dir="rtl"][translate="no"]').first()).toBeVisible();
   expect(await fits()).toBe(true);
 
-  await page.getByRole('button', { name: 'Verse by verse' }).click();
-  await page.getByLabel('Show translation').check();
-  await page.getByLabel('Translation text size').selectOption('5');
-  await page.getByLabel('Arabic script').selectOption('indopak');
-  await expect(page.getByText('Say: He is Allah, the One.')).toHaveCSS('font-size', rootSize * 1.5 + 'px');
-  await expect(page.locator('[dir="rtl"][translate="no"]').first()).toHaveCSS('font-size', rootSize * 2.5 + 'px');
-  for (const field of await page.locator('select:visible, input:visible').all()) {
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await settings.getByRole('radio', { name: 'Verse by verse' }).click();
+  await settings.getByLabel('Show translation', { exact: true }).check();
+  await settings.getByLabel('Translation text size', { exact: true }).selectOption('5');
+  await settings.getByLabel('Arabic script', { exact: true }).selectOption('indopak');
+  for (const field of await settings.locator('select:visible, input:visible').all()) {
     expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
   }
+  await settings.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByText('Say: He is Allah, the One.')).toHaveCSS('font-size', rootSize * 1.5 + 'px');
+  // WebKit reports 2.6rem as 41.599998px, so compare within a tenth of a pixel.
+  await expect.poll(() => page.locator('[dir="rtl"][translate="no"]').first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize)))
+    .toBeCloseTo(rootSize * 2.6, 1);
   await page.getByRole('button', { name: 'Continue to next page' }).click();
   await expect(page.getByRole('list', { name: 'Page 604 ayat' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Page 1 ayat' })).toBeVisible();

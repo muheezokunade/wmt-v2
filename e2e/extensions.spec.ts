@@ -6,7 +6,7 @@ test('Extensions: a member asks for more time; the owner decides, an admin only 
   const seen = watch(page);
   await page.goto('/dev/you/membership?renewal');
   await page.getByRole('button', { name: 'Ask for more time' }).click();
-  await expect(page.getByLabel('Why do you need more time?')).toBeVisible();
+  await expect(page.getByLabel('Why do you need more time?', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send request' })).toBeDisabled();
   await checkScreen(page, testInfo, seen, 'membership-more-time', 'Membership');
 

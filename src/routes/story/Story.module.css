@@ -70,5 +70,5 @@
 .questions { display: grid; gap: 8px; }
 .questions label { font-weight: 750; }
 .questions details { font-size: 0.8125rem; color: #31534c; }
-.questions textarea { box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid #91a6a0; padding: 10px; border-radius: 4px; font: inherit; margin-bottom: 12px; }
+.questions textarea { box-sizing: border-box; width: 100%; resize: none; border: 1px solid #91a6a0; padding: 10px; border-radius: 4px; font: inherit; margin-bottom: 12px; }
 .status { padding: 24px; }

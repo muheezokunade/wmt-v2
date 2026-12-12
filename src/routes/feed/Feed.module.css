@@ -35,10 +35,14 @@
 .actions,
 .families {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 104px;
+  overflow: hidden;
 }
+.storySkeleton { width: 60px; flex: none; display: grid; justify-items: center; gap: 8px; }
+.storySkeletonFace { width: 52px; height: 52px; border-radius: 999px; }
+.storySkeletonLine { width: 40px; height: 12px; }
 .prompt {
   padding: 14px;
   background: var(--tint-today);

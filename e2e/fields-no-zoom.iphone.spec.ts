@@ -18,7 +18,7 @@ test.skip(({ isMobile }) => !isMobile, 'iPhone only');
 for (const { path, open } of screens) {
   test(`fields on ${path} are big enough not to zoom, and nothing is wider than the screen`, async ({ page }) => {
     await page.goto(path);
-    if (open) await page.getByRole('button', { name: open }).click();
+    if (open) await page.getByRole('button', { name: open }).or(page.getByRole('radio', { name: open })).click();
     await page.waitForLoadState('networkidle');
     const small = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('input, select, textarea')]

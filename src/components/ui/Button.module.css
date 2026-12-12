@@ -14,7 +14,7 @@
   line-height: 1.25rem;
   font-weight: 600;
 }
-.primary { background: var(--ink); color: #ffffff; }
+.primary { background: var(--ink); color: var(--surface); } /* white on ink; flips with the reader's dark theme */
 .secondary { background: var(--surface); color: var(--ink); border-color: var(--field-border); }
 .soft { background: var(--chip); color: var(--ink); }
 .block { width: 100%; }
@@ -28,7 +28,12 @@
   line-height: 1.25rem;
   font-weight: 600;
   color: var(--ink);
-  text-decoration: underline;
   text-underline-offset: 2px;
+  cursor: pointer;
+  /* UI audit findings 13 and 43: a text action is a 44px target with no underline. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
   cursor: pointer;
 }

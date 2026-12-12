@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
@@ -125,13 +125,14 @@ describe('Add or edit a goal (D-01)', () => {
   it('explains each field in plain words under "What\'s this?" (Dec-35)', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
-    const buttons = await screen.findAllByRole('button', { name: "What's this?" });
+    // UI audit finding 13: each explanation is an info button ("About <field>") that opens a sheet.
+    const buttons = await screen.findAllByRole('button', { name: /^About / });
     expect(buttons).toHaveLength(7); // Pillar, Goal, Why, Target, Daily actions, Each tick adds, Non-negotiable (the new action is open)
-    const help = screen.getByText(/your days are judged on your daily actions/);
-    expect(help.hidden).toBe(true);
+    expect(screen.queryByText(/your days are judged on your daily actions/)).toBeNull();
     await user.click(buttons[3]!);
-    expect(buttons[3]!.getAttribute('aria-expanded')).toBe('true');
-    expect(help.hidden).toBe(false);
+    expect(within(screen.getByRole('dialog')).getByText(/your days are judged on your daily actions/)).toBeTruthy();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Got it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     // MUST is explained on the Non-negotiable switch itself, not as a second row.
     expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
     await user.click(buttons[6]!);

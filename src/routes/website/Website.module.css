@@ -262,3 +262,6 @@
 .join fieldset legend {
   margin-bottom: 0.4rem;
 }
+
+/* The menu button is a <summary>: no disclosure chevron from base.css (PR 7 replaces this menu). */
+.menu summary::after { content: none; }

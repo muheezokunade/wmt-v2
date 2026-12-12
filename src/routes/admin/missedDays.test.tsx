@@ -42,7 +42,7 @@ describe('Admin missed-day queue (A-01)', () => {
   it('shows the tiles and each item where it stands', async () => {
     open();
     expect(await screen.findByText('1 voice note · 0 buddy notes · 0 donations')).toBeTruthy();
-    expect(screen.getByText('Zainab · contact them today (DEC-21)')).toBeTruthy();
+    expect(screen.getByText('Zainab · contact them today')).toBeTruthy();
     expect(screen.getByText('LATE')).toBeTruthy();
     expect(screen.getAllByText('OVERDUE')).toHaveLength(2); // the tile and Zainab's buddy note
     expect(screen.getByText('BAILED OUT')).toBeTruthy();
@@ -52,7 +52,7 @@ describe('Admin missed-day queue (A-01)', () => {
   it('plays the note and confirms it, or asks again with a note', async () => {
     const user = userEvent.setup();
     open();
-    expect(await screen.findByLabelText('The voice note')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Play the voice note' })).toBeTruthy();
     const ask = screen.getByRole('button', { name: 'Ask again' }) as HTMLButtonElement;
     expect(ask.disabled).toBe(true);
     await user.type(screen.getByLabelText(/Note to Halimah/), 'We could not hear the second half.');

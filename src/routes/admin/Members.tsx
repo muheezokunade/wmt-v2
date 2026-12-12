@@ -25,6 +25,7 @@ import {
   useFamiliesAdmin,
 } from "../../lib/families";
 import s from "./Admin.module.css";
+import { ScreenSkeleton } from '../../components/ui';
 
 /**
  * Admin · Members (A-02; 07 C21; canvas AdminMembers): everyone in the Space with their family,
@@ -161,7 +162,7 @@ export function Component() {
               <span>STATUS</span>
               <span>MEMBERSHIP</span>
             </div>
-            {members.isPending && <p className={s.empty}>Loading…</p>}
+            {members.isPending && <ScreenSkeleton label="Loading members" hero={false} rows={6} />}
             {!members.isPending && shown.length === 0 && (
               <p className={s.empty}>Nobody here.</p>
             )}
@@ -205,8 +206,8 @@ export function Component() {
             ))}
             <p className={s.summary}>
               Showing {shown.length} of {all.length}. Select a member to open
-              them. At risk = 3 or more missed days in 7; blocked days count as
-              missed (DEC-21).
+              them. At risk means 3 or more missed days in the last 7. Blocked
+              days count as missed.
             </p>
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>
@@ -267,7 +268,7 @@ function SupportPlanSection({ member: m, everyone, spaceId }: { member: AdminMem
     <div style={{ marginTop: 18 }}>
       <div className={s.detailLabel}>SUPPORT PLAN</div>
       {plan.isLoading ? (
-        <p className={s.detailLine}>Loading…</p>
+        <ScreenSkeleton label="Loading the member" hero={false} rows={3} />
       ) : plan.data ? (
         <>
           <p className={s.detailLine}>

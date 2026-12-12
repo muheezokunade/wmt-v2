@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the code field is visible, big enough not to zoom, and takes a pasted code', async ({ page }, testInfo) => {
   await page.goto('/signin/code');
-  const field = page.getByLabel('6-digit code');
+  const field = page.getByLabel('6-digit code', { exact: true });
   await expect(field).toBeVisible();
   const style = await field.evaluate((el) => {
     const css = getComputedStyle(el);

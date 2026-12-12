@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { itemState, queueKey, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
@@ -133,7 +133,7 @@ export function Component() {
             <div className={s.tileNum}>{queue.data?.blocked3.length ?? 0}</div>
             <div className={s.tileLine}>
               {(queue.data?.blocked3 ?? []).map((b) => b.first_name ?? 'A member').join(', ') || 'Nobody'}
-              {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today (DEC-21)' : ''}
+              {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today' : ''}
             </div>
           </div>
           <div className={s.tile}>
@@ -159,7 +159,7 @@ export function Component() {
 
         <div className={s.split}>
           <div>
-            {queue.isLoading && <p className={s.empty}>Loading…</p>}
+            {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
             {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
             {shown.map((i) => {
               const b = badge(i, now);
@@ -200,9 +200,9 @@ export function Component() {
               </p>
               {current.kind !== 'donation' ? (
                 link ? (
-                  <audio className={s.audio} controls src={link} aria-label="The voice note" />
+                  <VoiceNotePlayer src={link} label="the voice note" />
                 ) : (
-                  <p className={s.detailLine}>Loading the voice note…</p>
+                  <Skeleton width={220} height={56} />
                 )
               ) : link ? (
                 current.file?.mime === 'application/pdf' ? (
@@ -215,7 +215,7 @@ export function Component() {
                   <img className={s.proofImg} src={link} alt="The donation proof" />
                 )
               ) : (
-                <p className={s.detailLine}>Loading the proof…</p>
+                <Skeleton width="100%" height={240} />
               )}
               {current.kind === 'donation' && (
                 <p className={s.detailLine}>{naira(current.amount_kobo ?? 0)} to a charity of their choice · the proof is deleted 90 days after you confirm.</p>

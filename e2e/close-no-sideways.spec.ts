@@ -9,7 +9,7 @@ test('Close your day never scrolls sideways, with a voice-note entry and long co
   await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Play voice note/ }).first()).toBeVisible();
   expect(await fits(page)).toBe(true);
-  await page.getByRole('button', { name: 'Record 60 seconds' }).click();
+  await page.getByRole('radio', { name: 'Record 60 seconds' }).click();
   expect(await fits(page)).toBe(true);
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByText('JazakAllahu khayran for showing up today.')).toBeVisible();

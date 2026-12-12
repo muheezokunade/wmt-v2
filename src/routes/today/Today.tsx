@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, ScreenSkeleton, TabHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -116,7 +116,6 @@ export function Component() {
   const sister = profile.data?.gender === 'sister';
   const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
   const [noteSeen, setNoteSeen] = useState(() => readFlag(SALAH_NOTE_KEY));
-  const [salahHelp, setSalahHelp] = useState(false);
   // G-17: the member's prayer times for the day, when they've set a city.
   const place = profile.data?.prayer_city && profile.data.prayer_country
     ? { city: profile.data.prayer_city, country: profile.data.prayer_country, method: profile.data.prayer_method ?? 3 }
@@ -633,15 +632,12 @@ export function Component() {
               )}
               <div className={s.salahHead}>
                 <span className={s.salahLabel}>Fajr, Dhuhr, Asr, Maghrib and Isha are built in.</span>
-                <button type="button" className={s.salahGotIt} aria-expanded={salahHelp} aria-controls="salah-help" onClick={() => setSalahHelp((o) => !o)}>
-                  What&apos;s this?
-                </button>
+                <HelpButton about="the built-in prayers">
+                  They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
+                  they count toward your day like any action. To make one MUST, use Settings.
+                  {sister ? ` ${SISTER_LINE}` : ''}
+                </HelpButton>
               </div>
-              <p id="salah-help" className={s.salahNote} hidden={!salahHelp}>
-                They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
-                they count toward your day like any action. To make one MUST, use Settings.
-                {sister ? ` ${SISTER_LINE}` : ''}
-              </p>
               {sister && (
                 <Toggle
                   title="Excused days"
@@ -671,12 +667,18 @@ export function Component() {
               </div>
               <div className={s.circles}>
                 {family.members.slice(0, 5).map((m) => (
-                  <span key={m.user_id} className={s.person}>
-                    <span className={`${s.ring} ${m.pct === null ? '' : m.pct >= data.standard_pct ? s.ringOk : s.ringLow}`}>
-                      <span className={s.face} aria-hidden="true">{initials(m.first_name)}</span>
-                    </span>
-                    {' '}{m.me ? 'You' : (m.first_name ?? '—')}{' '}
-                  </span>
+                  <StoryCircle
+                    key={m.user_id}
+                    size="sm"
+                    name={m.me ? 'You' : (m.first_name ?? 'Member')}
+                    face={initials(m.first_name)}
+                    status={storyStatus({
+                      pct: m.pct,
+                      target: data.standard_pct,
+                      quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
+                      quietAfter: QUIET_DAYS,
+                    })}
+                  />
                 ))}
               </div>
             </Link>

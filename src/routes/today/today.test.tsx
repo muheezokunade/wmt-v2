@@ -238,7 +238,7 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos' });
     expect(await screen.findByRole('checkbox', { name: /Asr/ })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: "What's this?" }));
+    await user.click(screen.getByRole('button', { name: 'About the built-in prayers' }));
     expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
     expect(screen.queryByText(/Not praying these days/)).toBeNull();
     expect(screen.queryByRole('switch', { name: /Excused days/ })).toBeNull();
