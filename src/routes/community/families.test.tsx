@@ -84,6 +84,33 @@ describe('Family space (D-07)', () => {
     expect(familySpace.postFamilyMessage).toHaveBeenCalledWith(TEST_SPACE.id, 'Salaam all');
   });
 
+  it("opens for the staging owner's shape: three members, a support pair but no buddy (Reviewer, 12 Dec)", async () => {
+    const view = renderApp('/community/family');
+    const small: families.Family = {
+      id: 'fam-2', name: 'Test family',
+      members: [{ userId: TEST_USER.id, firstName: 'Me', gender: 'brother' }, { userId: 'o1', firstName: 'Bilal', gender: 'brother' }, { userId: 'o2', firstName: 'Umar', gender: 'brother' }],
+      pairs: [{ id: 'p1', a: 'o1', b: 'o2', kind: 'buddy' }, { id: 'p2', a: TEST_USER.id, b: 'o1', kind: 'support' }],
+    };
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], small);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: small.id, name: small.name, target: 80, week_pct: 0,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 0, quiet_days: null },
+        { user_id: 'o1', first_name: 'Bilal', me: false, buddy: false, pct: 0, quiet_days: 0 },
+        { user_id: 'o2', first_name: 'Umar', me: false, buddy: false, pct: 0, quiet_days: 3 },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(small.id), [
+      { id: 't1', author_id: 'o1', kind: 'text', body: 'Salaam', created_at: '2026-12-03T08:00:00Z', voice_file_id: null, voice: null },
+      { id: 't2', author_id: null, kind: 'prompt', body: 'Check-in', created_at: '2026-12-10T07:00:00Z', voice_file_id: null, voice: null },
+    ]);
+    expect(await screen.findByRole('heading', { name: 'Test family' })).toBeTruthy();
+    expect(screen.getByText('3 members')).toBeTruthy();
+    expect(screen.queryByText('Your buddy')).toBeNull();
+    expect(screen.getByText(/Umar/, { selector: 'strong' })).toBeTruthy();
+    expect(screen.getByText('Salaam')).toBeTruthy();
+  });
+
   it('plays voice notes in the thread and offers to record one (D-13 follow-up)', async () => {
     const user = userEvent.setup();
     const view = renderApp('/community/family');

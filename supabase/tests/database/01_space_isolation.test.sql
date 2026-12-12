@@ -243,6 +243,10 @@ where member.role = 'facilitator' and checker.role = 'checker' and member.space_
 insert into public.extension_requests (space_id, user_id, kind, subscription_id, reason, deadline) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'renewal', '0000000a-0000-0000-0000-0000000000c3', 'Fixture reason', now() + interval '1 day'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'renewal', '0000000b-0000-0000-0000-0000000000c3', 'Fixture reason', now() + interval '1 day');
+-- Dec-58: a problem report each.
+insert into public.problem_reports (space_id, user_id, message, screen) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Fixture problem', '/today');
 
 -- G-09: personal money is independent per Space, including preserved legacy rows.
 insert into public.money_entries (id,space_id,user_id,kind,amount_kobo,category,entry_on)
