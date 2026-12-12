@@ -117,7 +117,7 @@ select period, '₦' || to_char(b / 100, 'FM999,999,990') as before, '₦' || to
  order by o;
 select :'a_today'::bigint - :'b_today'::bigint = :'e_today'::bigint
    and :'a_month'::bigint - :'b_month'::bigint = :'e_month'::bigint
-   and :'a_all'::bigint - :'b_all'::bigint = :'e_all'::bigint and :has_unpaid as all_ok,
+   and :'a_all'::bigint - :'b_all'::bigint = :'e_all'::bigint and :'has_unpaid'::boolean as all_ok,
        format('SHOWS: Today ₦%s · This month ₦%s · All time ₦%s',
          to_char(:'a_today'::bigint / 100, 'FM999,999,990'), to_char(:'a_month'::bigint / 100, 'FM999,999,990'),
          to_char(:'a_all'::bigint / 100, 'FM999,999,990')) as shows \gset
