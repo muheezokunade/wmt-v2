@@ -209,6 +209,9 @@
   border: 1px solid #ffffff90;
   border-radius: var(--radius-button);
   font: inherit;
+  /* UI audit finding 4: 'font: inherit' outranked base.css and made Join's fields 15px, so iPhone
+     Safari zoomed on focus. At least 16px, growing with the member's text size. */
+  font-size: max(1rem, 16px);
   color: white;
   background: #16213bbd;
 }
