@@ -1,0 +1,203 @@
+name: Go live (production)
+
+# The production steps for the 20 Dec beta and the 1 Jan launch (docs/runbooks/go-live.md).
+# Run by hand only, from main only, one step at a time, in the "production" GitHub Environment
+# (Muheez approves each run there). The builder never runs this. Migrations and the auth email
+# templates have their own workflows (Database migrations, Auth email settings: target production);
+# this one checks production, deploys the production Workers and sets the WMT owner.
+#
+#   check          read-only: migrations not yet applied, the WMT Space and its settings, the
+#                  owner, sign-in health, which production Workers exist. Changes nothing.
+#   notify         deploy the notification sender (wmt-notify-production); sends only if "send" is ticked
+#   quran          deploy the Qur'an reader (wmt-quran-production) with Quran Foundation's production client
+#   registration   deploy the website's registration Worker (wmt-registration-production)
+#   payments       deploy the payments Worker (wmt-payments-production) with the production Paystack key
+#   owner          make the member with this first name the WMT Space owner (after they first sign in)
+
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "Which step"
+        type: choice
+        options: [check, notify, quran, registration, payments, owner]
+        default: check
+      send:
+        description: "notify only: send notifications (leave off to deploy it dry)"
+        type: boolean
+        default: false
+      first_name:
+        description: "owner only: the member's first name on production (must match exactly one WMT member)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-live-production
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+  WRANGLER_VERSION: 4.170.0
+  PRODUCTION_REF: hnrqxljywcecfucvtyrh
+
+jobs:
+  production:
+    name: "Go live: ${{ inputs.step }}"
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: This is the production project
+        run: |
+          if [ "$PROJECT_REF" != "$PRODUCTION_REF" ]; then
+            echo "::error::The production environment's SUPABASE_PROJECT_REF is not the production project."; exit 1
+          fi
+          echo "Production project confirmed."
+      - name: Production service key (masked)
+        if: inputs.step != 'check' && inputs.step != 'owner'
+        run: |
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the production service key"; exit 1; fi
+          echo "::add-mask::$service"
+          echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
+      - name: Database address (masked)
+        if: inputs.step == 'check' || inputs.step == 'owner'
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+
+      # ---- check (read-only) ----------------------------------------------------------------
+      - name: "Check: migrations not yet on production"
+        if: inputs.step == 'check'
+        run: |
+          supabase migration list --db-url "$DB_URL" > list.txt 2>/dev/null || { echo "::warning::Could not list migrations"; exit 0; }
+          local=$(ls supabase/migrations/*.sql | wc -l)
+          missing=$(awk -F'|' 'NF >= 2 { l=$1; r=$2; gsub(/ /, "", l); gsub(/ /, "", r); if (l ~ /^[0-9]+$/ && r == "") n++ } END { print n+0 }' list.txt)
+          echo "Migrations in the repo: ${local}; not yet applied to production: ${missing}."
+          rm -f list.txt
+      - name: "Check: the WMT Space, its settings and owner"
+        if: inputs.step == 'check'
+        run: psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
+      - name: "Check: sign-in health (yes/no only)"
+        if: inputs.step == 'check'
+        continue-on-error: true
+        run: node scripts/auth-config.mjs health
+      - name: "Check: production Workers that exist"
+        if: inputs.step == 'check'
+        run: |
+          curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts" \
+            | jq -r '[.result[].id | select(endswith("-production"))] | if length == 0 then "No production Workers yet." else "Production Workers: " + join(", ") end'
+
+      # ---- notify ----------------------------------------------------------------------------
+      - name: Deploy the notification sender (production)
+        if: inputs.step == 'notify'
+        env:
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SEND: ${{ inputs.send && 'true' || 'false' }}
+        run: |
+          if [ "$SEND" = "true" ] && { [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; }; then
+            echo "::error::Sending needs VAPID_PUBLIC_KEY (variable) and VAPID_PRIVATE_KEY (secret) in the production environment: a pair of its own, not staging's."; exit 1
+          fi
+          npm ci --silent && npx vitest run workers/notify
+          secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
+          S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
+          echo "::notice::Notification sender deployed to production; sending: ${SEND}"
+
+      # ---- quran -----------------------------------------------------------------------------
+      - name: Deploy the Qur'an reader (production)
+        if: inputs.step == 'quran'
+        env:
+          # Their own names, so the pre-live client (QF_CLIENT_ID, staging) can never stand in for it.
+          QF_CLIENT_ID: ${{ secrets.QF_PRODUCTION_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_PRODUCTION_CLIENT_SECRET }}
+          QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+        run: |
+          if [ -z "$QF_CLIENT_ID" ] || [ -z "$QF_CLIENT_SECRET" ]; then
+            echo "::error::QF_PRODUCTION_CLIENT_ID and QF_PRODUCTION_CLIENT_SECRET (Quran Foundation's production client) are missing from the production environment."; exit 1
+          fi
+          npm ci --silent && npx vitest run workers/quran
+          anon=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json \
+            | jq -r '([.[] | select(.name == "anon")] + [.[] | select(.type == "publishable")]) | .[0].api_key // empty')
+          if [ -z "$anon" ]; then echo "::error::Could not read the production public key."; exit 1; fi
+          echo "::add-mask::$anon"
+          bindings=$(mktemp); trap 'rm -f "$bindings"' EXIT; chmod 600 "$bindings"
+          node -e 'const e = process.env; process.stdout.write(JSON.stringify({QF_CLIENT_ID:e.QF_CLIENT_ID,QF_CLIENT_SECRET:e.QF_CLIENT_SECRET}))' > "$bindings"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SUPABASE_ANON_KEY:$anon" \
+            --var "QF_CONTENT_SCOPE:$QF_CONTENT_SCOPE" --var "QF_ENV:production" --secrets-file "$bindings"
+          echo "::notice::Qur'an reader deployed to production. Add quran to the repository variable LIVE_WORKERS so the app uses it."
+
+      # ---- registration ----------------------------------------------------------------------
+      - name: Deploy the registration Worker (production)
+        if: inputs.step == 'registration'
+        run: |
+          npm ci --silent && npx vitest run workers/registration
+          secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
+          S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
+          echo "::notice::Registration Worker deployed to production. Add registration to the repository variable LIVE_WORKERS so the website uses it."
+
+      # ---- payments --------------------------------------------------------------------------
+      - name: Deploy the payments Worker (production)
+        if: inputs.step == 'payments'
+        env:
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          PAYSTACK_WEBHOOK_SECRET: ${{ secrets.PAYSTACK_WEBHOOK_SECRET }}
+        run: |
+          case "$PAYSTACK_SECRET_KEY" in
+            sk_live_*) echo "Paystack: live secret key" ;;
+            sk_test_*) echo "::warning::Paystack: TEST key in production. Members can't really pay until B-15 puts the live key here." ;;
+            *) echo "::error::PAYSTACK_SECRET_KEY is missing from the production environment or isn't a Paystack secret key."; exit 1 ;;
+          esac
+          case "$PAYSTACK_WEBHOOK_SECRET" in
+            "") echo "::warning::PAYSTACK_WEBHOOK_SECRET is not set in production: webhooks are checked with X-Paystack-Signature only." ;;
+            whsec_*) echo "Paystack: webhook signing secret set" ;;
+            *) echo "::error::PAYSTACK_WEBHOOK_SECRET in production is not a Paystack webhook signing secret (whsec_)."; exit 1 ;;
+          esac
+          npm ci --silent && npx vitest run workers/payments
+          secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
+          PK="$PAYSTACK_SECRET_KEY" SK="$SERVICE_KEY" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
+          health=""
+          for attempt in 1 2 3 4 5 6; do
+            health=$(curl -fsS --max-time 15 "https://wmt-payments-production.${sub}.workers.dev/v1/health" || true)
+            if echo "$health" | jq -e '.key_set == true and .paystack_key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1; then break; fi
+            sleep 10
+          done
+          echo "Payments Worker health: ${health:-no answer}"
+          echo "$health" | jq -e '.key_set == true and .paystack_key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1 \
+            || { echo "::error::The production payments Worker is missing a key or Supabase refuses it."; exit 1; }
+          echo "::notice::Payments Worker deployed to production. Set its webhook in the Paystack dashboard (path /v1/paystack/webhook), then add payments to LIVE_WORKERS."
+
+      # ---- owner -----------------------------------------------------------------------------
+      - name: Make the WMT owner (production)
+        if: inputs.step == 'owner'
+        env:
+          FIRST_NAME: ${{ inputs.first_name }}
+        run: |
+          if [ -z "$FIRST_NAME" ]; then echo "::error::Fill in first_name."; exit 1; fi
+          psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql

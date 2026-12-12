@@ -22,3 +22,11 @@ triggers = { crons = ["*/5 * * * *", "30 0 * * *", "* * * * *"] }   # PAY-08: th
 # PAY-02: who may start a payment (POST /v1/checkout): local development and pull request previews.
 ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
+
+# Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main, with the
+# production Paystack key (live only after B-15). Webhook URL: wmt-payments-production/v1/paystack/webhook.
+[env.production]
+triggers = { crons = ["*/5 * * * *", "30 0 * * *", "* * * * *"] }
+
+[env.production.vars]
+ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"

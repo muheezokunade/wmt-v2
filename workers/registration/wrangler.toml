@@ -12,3 +12,13 @@ ALLOW_PREVIEW_ORIGINS = "true"
 name = "REGISTRATION_LIMIT"
 namespace_id = "20270127"
 simple = { limit = 8, period = 60 }
+
+# Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main. Its own
+# rate-limit namespace, so staging traffic never counts against production.
+[env.production.vars]
+ALLOWED_ORIGINS = "https://wemovetomorrow.com,https://www.wemovetomorrow.com,https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
+
+[[env.production.ratelimits]]
+name = "REGISTRATION_LIMIT"
+namespace_id = "20270212"
+simple = { limit = 8, period = 60 }
