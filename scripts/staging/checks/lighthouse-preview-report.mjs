@@ -19,6 +19,13 @@ for (const [i, path] of paths.entries()) {
   if (typeof tbt !== 'number') throw new Error('Missing TBT');
   if (i === 0) home = scores[0];
   console.log('| ' + path + ' | ' + scores.join(' | ') + ' | ' + Math.round(tbt) + ' |');
+  if (i === 0) {
+    const audits = ['mainthread-work-breakdown', 'bootup-time', 'long-tasks', 'largest-contentful-paint'];
+    for (const id of audits) {
+      const a = r.audits?.[id];
+      if (a) console.error(id + ': ' + JSON.stringify({ value: a.displayValue, items: a.details?.items?.slice(0, 8) }));
+    }
+  }
 }
 if (home < 90) {
   console.error('Homepage performance did not reach 90: ' + home);

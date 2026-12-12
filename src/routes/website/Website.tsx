@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+import { SiteLink as Link } from './WebsiteNavigation';
 import { Logo } from '../../components/Logo';
 import { BELTS } from '../../lib/beltDefinitions';
 import s from './Website.module.css';

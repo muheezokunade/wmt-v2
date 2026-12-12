@@ -85,3 +85,13 @@ test('homepage does not request offscreen scene images before scrolling', async 
   await second.scrollIntoViewIfNeeded();
   await expect.poll(() => second.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });
+
+test('first visit uses the light landing entry and can navigate to the member app', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'WMT 2027', exact: true })).toBeVisible();
+  const loaded = await page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name));
+  expect(loaded.some(url => /\/assets\/App-[^/]+\.js/.test(url))).toBe(false);
+  await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
+});
