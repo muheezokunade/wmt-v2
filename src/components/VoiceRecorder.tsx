@@ -300,10 +300,13 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
         {formatDuration(Math.floor(elapsed))}
       </div>
       <div className={s.of}>of {formatDuration(targetSeconds)}</div>
+      {/* UI audit finding 32: before anything is recorded, a flat line, not bars that look recorded. */}
       <div className={s.wave} aria-hidden="true">
-        {bars.map((bar, i) => (
-          <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />
-        ))}
+        {phase === 'idle' || phase === 'starting' || phase === 'blocked' ? (
+          <span className={s.flat} />
+        ) : (
+          bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)
+        )}
       </div>
 
       <div className={s.controls}>
@@ -313,6 +316,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           onClick={redo}
           disabled={phase === 'idle' || phase === 'starting' || phase === 'finishing' || phase === 'sending'}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
           Redo
         </button>
         {phase === 'recording' ? (
@@ -334,6 +338,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
           onClick={onSendClick}
           disabled={!longEnough || !(phase === 'recording' || phase === 'recorded')}
         >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12 20 4l-6 16-3-7-7-1z" /></svg>
           {phase === 'sending' || (phase === 'finishing' && sendAfterStop.current) ? 'Sending…' : 'Send'}
         </button>
       </div>

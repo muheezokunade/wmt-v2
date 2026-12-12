@@ -6,8 +6,9 @@
 .heroUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
 .heroLine { margin-top: 4px; font-size: 0.875rem; color: var(--ink-soft); }
 .h2 { margin: 24px 0 10px; font-size: 1rem; font-weight: 700; }
-.moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-.mood { min-height: 44px; border: none; border-radius: 4px; background: var(--chip); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+/* Five in a row; at large text sizes they wrap to fewer per row rather than spill (200% text). */
+.moods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.5rem), 1fr)); gap: 8px; }
+.mood { min-height: 44px; padding: 4px; overflow-wrap: anywhere; border: none; border-radius: 4px; background: var(--chip); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
 .moodOn { background: var(--ink); color: var(--surface); }
 .input, .textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background: var(--surface); color: var(--ink); }
 .input { height: 48px; }
@@ -25,7 +26,12 @@
 .doneTitle { margin: 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; }
 .doneLine { margin: 10px 0 24px; font-size: 0.9375rem; color: var(--ink-muted); }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); color: var(--danger); }
-.actions { margin-top: 24px; }
+.actions {
+  position: sticky; bottom: 0; z-index: 5; margin: 24px calc(-1 * var(--page-x)) 0;
+  padding: 12px var(--page-x) calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line); background: var(--surface);
+}
+.pastRow { margin-top: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
 /* D-18: who to share with, and the history. */
 .shareGroup { margin-top: 20px; }

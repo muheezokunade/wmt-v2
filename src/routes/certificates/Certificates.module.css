@@ -25,3 +25,15 @@
   .body { padding: 0; }
   .paper { margin: 0 auto; max-width: none; width: 100%; border: none; }
 }
+
+/* Finding 34: the first certificate, locked, with the way there. */
+.locked { margin-top: 16px; }
+.lockedPaper {
+  display: grid; justify-items: center; gap: 6px; padding: 32px 16px; border: 1px solid var(--line); border-radius: 4px;
+  opacity: 0.4; text-align: center;
+}
+.lockedKicker { font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }
+.lockedTitle { font-size: var(--fs-title); font-weight: 700; }
+.lockedLine { font-size: var(--fs-meta); color: var(--ink-muted); }
+.lockedTrack { margin-top: 16px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.lockedTrack > span { display: block; height: 4px; background: var(--accent); }

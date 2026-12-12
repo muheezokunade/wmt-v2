@@ -19,7 +19,7 @@
   text-align: center;
 }
 .summary strong { display: block; font-size: 1.0625rem; }
-.income { color: var(--accent); }
+.income { color: var(--ink); } /* finding 22: green is the Health pillar, not "good money" */
 
 .field, .form, .block {
   display: grid;

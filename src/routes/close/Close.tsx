@@ -251,6 +251,8 @@ export function Component() {
             {error}
           </p>
         )}
+        {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach. */}
+        <PastEntriesRow spaceId={space.id} userId={userId} today={d.day} />
         <div className={s.actions}>
           <Button block disabled={closing} onClick={() => {
             setClosing(true);
@@ -259,9 +261,17 @@ export function Component() {
             {closing ? 'Closing…' : 'Close my day'}
           </Button>
         </div>
-
-        <PastEntries spaceId={space.id} userId={userId} today={d.day} />
       </div>
     </>
+  );
+}
+
+function PastEntriesRow({ spaceId, userId, today }: { spaceId: string; userId: string | null; today: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className={s.pastRow} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Past entries</summary>
+      {open && <PastEntries spaceId={spaceId} userId={userId} today={today} />}
+    </details>
   );
 }
