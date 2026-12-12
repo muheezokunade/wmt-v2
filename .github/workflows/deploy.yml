@@ -225,6 +225,7 @@ jobs:
         run: |
           node e2e/setup-member.mjs
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
         continue-on-error: true
