@@ -24,6 +24,16 @@ async function listUsers() {
   return all;
 }
 
+// The notify Worker calls claim_notifications through the API with this key. A deliberately bad
+// argument proves the key and the grant reach it without claiming anything: 400 is good, 401/403
+// means the Worker can't send (12 Dec: 148 old notifications still queued after sending went on).
+const probe = await fetch(`${url}/rest/v1/rpc/claim_notifications`, {
+  method: 'POST',
+  headers: { ...headers, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ p_limit: 'not-a-number' }),
+});
+console.log(`Sender's API call with the service key: HTTP ${probe.status} (400 = reaches the function; 401/403/404 = it can't).`);
+
 const now = Date.now();
 const testMembers = (await listUsers()).filter((u) => PER_PR.test(u.email ?? ''));
 const stale = testMembers.filter((u) => now - Date.parse(u.last_sign_in_at ?? u.created_at) > DAY);

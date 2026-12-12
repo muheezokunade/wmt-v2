@@ -38,3 +38,11 @@ select count(*) as sent_late from public.notifications
  where push_status = 'sent' and sent_at > send_after + interval '3 hours';
 select count(*) as still_queued_older_than_3_hours from public.notifications
  where push_status = 'queued' and send_after < now() - interval '3 hours';
+
+-- The sender's claim, tried and rolled back: an error here is what stops the notify Worker.
+\echo 'Sender check (rolled back, nothing claimed):'
+begin;
+select count(*) as claimable_now,
+       count(*) filter (where cardinality(array(select jsonb_array_elements(devices))) > 0) as with_a_device
+  from public.claim_notifications(500);
+rollback;
