@@ -102,7 +102,7 @@ export function Component() {
   const fromOldApp = Boolean(onboarding.data?.from_old_app);
   const prev = path[path.indexOf(step) - 1];
   const back = prev ? () => go(prev) : undefined;
-  const after1 = path[1];
+  const after1 = path[1] ?? 2;
 
   async function run(action: () => Promise<void>, next?: number) {
     setBusy(true);
