@@ -20,7 +20,8 @@ export type MushafPage = {
 };
 export type Reciter = { id: number; name: string; style: string | null };
 export type ReaderSettings = {
-  mode: 'mushaf' | 'verse';
+  /** G-15c: 'translation' is Translation only, the translation as continuous prose. */
+  mode: 'mushaf' | 'verse' | 'translation';
   script: 'qpc' | 'uthmani' | 'indopak';
   arabic_size: number;
   translation_size: number;
