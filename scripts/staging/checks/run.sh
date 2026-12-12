@@ -3,6 +3,7 @@ set -euo pipefail
 case "${CHECK:?Choose a check}" in
   end-season) script=end-season.sql ;;
   report-post) script=report-post.sql ;;
+  notify-once) script=notify-once.sql ;;
   month-recap) script=month-recap.sql ;;
   *) echo "Unknown staging check." >&2; exit 1 ;;
 esac

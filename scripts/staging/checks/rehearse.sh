@@ -62,3 +62,11 @@ if REPORTER_FIRST_NAME=Recapcheck bash run.sh; then
   echo 'The moderation check accepted the author as the reporter.' >&2
   exit 1
 fi
+
+export CHECK=notify-once
+bash run.sh | grep -F 'repeat added 0'
+q -v first_name=Recapcheck -v local_claim=1 -f notify-once.sql | grep -F 'urgent remains due at 23:45'
+if FIRST_NAME=Notatest bash run.sh; then
+  echo 'The notification check accepted a non-test account.' >&2
+  exit 1
+fi
