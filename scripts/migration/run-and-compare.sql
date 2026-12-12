@@ -8,8 +8,15 @@ select case when :'families' = '' then 'everyone' else :'families' end as moving
 
 select to_regprocedure('migration.run_history(text,date)') is not null as has_history,
        to_regprocedure('migration.run_records(text,date)') is not null as has_records \gset
+-- -v compare_only=true: no move, only the comparison (production, after Go live's move step).
+\if :{?compare_only}
+\else
+  \set compare_only false
+\endif
 select :'families' = '' as everyone \gset
-\if :everyone
+\if :compare_only
+  \echo 'Compare only: nothing is moved.'
+\elif :everyone
   \echo 'Step 1-5 (members, families, pairs, goals, check-ins):'
   select migration.run();
   \if :has_history
