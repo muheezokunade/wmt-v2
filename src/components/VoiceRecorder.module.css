@@ -39,18 +39,25 @@
   gap: 36px;
 }
 .side {
-  min-width: 72px;
+  /* Finding 32: Redo and Send look like buttons (44px, icon and label). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 96px;
   min-height: var(--tap);
-  border: none;
-  background: transparent;
+  padding: 0 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--ink);
   cursor: pointer;
 }
 .side:disabled {
-  opacity: 0.35;
+  opacity: 0.4;
   cursor: default;
 }
 .send {
@@ -111,3 +118,5 @@
   color: var(--danger);
   font-weight: 600;
 }
+
+.flat { display: block; width: 100%; max-width: 240px; height: 2px; border-radius: 1px; background: var(--field-border); }

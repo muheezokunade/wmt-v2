@@ -10,8 +10,9 @@ export function AppShell() {
   // UI audit finding 7: admin screens get a desktop console from 1024px (sidebar, wide content,
   // no member tab bar); on a phone they stay in the app's column.
   const admin = /^\/(admin\/|community\/moderation)/.test(pathname);
-  // UI audit finding 10: the Qur'an reader is a quiet room, with no tab bar while reading.
-  const flow = pathname === '/grow/quran/read';
+  // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and
+  // Close your day, with its sticky button (finding 30).
+  const flow = pathname === '/grow/quran/read' || pathname === '/today/close';
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
       {admin && <AdminNav />}

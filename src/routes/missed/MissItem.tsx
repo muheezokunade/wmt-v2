@@ -97,7 +97,7 @@ export function Component() {
   }
 
   async function onBail() {
-    if (!cost || !window.confirm(`Bail out for ${cost} coins? This clears it without ${it.kind === 'donation' ? 'the donation' : 'the voice note'}.`)) return;
+    if (!cost || !window.confirm(`Use ${cost} coins instead? This clears it without ${it.kind === 'donation' ? 'the donation' : 'the voice note'}.`)) return;
     setBusy(true);
     setError(null);
     try {
@@ -122,7 +122,7 @@ export function Component() {
     <>
       <SubHeader title={title} subline={subline} backTo={back} />
       <div className={s.body}>
-        <div className={`${s.context} ${overdue && it.status === 'open' ? s.overdue : ''}`}>
+        <div className={s.context}>
           <span className={s.avatar} aria-hidden="true">
             <span className={s.face}>{initials(mine ? (profile.data?.first_name ?? null) : (it.member?.first_name ?? null))}</span>
           </span>
@@ -191,7 +191,7 @@ export function Component() {
         {cost && it.status === 'open' && (
           <div className={s.bail}>
             <Button variant="secondary" block disabled={busy} onClick={() => void onBail()}>
-              Bail out for {cost} coins
+              Use {cost} coins instead
             </Button>
             {error && it.kind !== 'donation' && (
               <p className={s.error} role="alert">

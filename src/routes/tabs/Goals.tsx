@@ -13,7 +13,7 @@ import {
   useGoalProgress,
   useGoals,
   usePastMonths,
-  windowSentence,
+  windowShort,
   type Goal,
 } from '../../lib/goals';
 import s from '../goals/Goals.module.css';
@@ -133,8 +133,8 @@ function ThisMonth({
           <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0} />
         ))}
       </div>
-      <p className={s.empty}>Each tick adds its action&apos;s amount toward the goal&apos;s target (1 unless you set it), as soon as you tick it.</p>
-      {!win.open && <p className={s.empty}>{windowSentence(win)}</p>}
+      {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
+      {!win.open && <p className={s.windowLine}>{windowShort(win)}</p>}
       {/* G-13: the month review, open from the last 3 days. */}
       <p className={s.empty}>
         <Link to={`/goals/review/${month}`} className={s.textLink}>

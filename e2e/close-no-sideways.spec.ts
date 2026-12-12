@@ -6,6 +6,7 @@ const fits = (page: import('@playwright/test').Page) => page.evaluate(() => docu
 
 test('Close your day never scrolls sideways, with a voice-note entry and long content', async ({ page }) => {
   await page.goto('/dev/today/close?long');
+  await page.getByText('Past entries', { exact: true }).click(); // finding 30: behind a row
   await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Play voice note/ }).first()).toBeVisible();
   expect(await fits(page)).toBe(true);

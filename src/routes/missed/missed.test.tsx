@@ -65,7 +65,7 @@ describe('the missed-day item screen (D-05)', () => {
     const view = open(item());
     expect(await screen.findByText('Five things to cover')).toBeTruthy();
     expect(screen.getByText(/I am staying in/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Bail out for 100 coins' }));
+    await user.click(screen.getByRole('button', { name: 'Use 100 coins instead' }));
     await waitFor(() => expect(missed.bailOutMissItem).toHaveBeenCalledWith('i1'));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
@@ -74,7 +74,7 @@ describe('the missed-day item screen (D-05)', () => {
     open(item({ kind: 'buddy_note', member_id: 'u2', min_seconds: 120, member: { first_name: 'Yusuf', gender: 'brother' } }));
     expect(await screen.findByText('Yusuf missed a day')).toBeTruthy();
     expect(screen.getByText("Where you fell short as Yusuf's buddy, and what you'll do differently.")).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Bail out/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /coins instead/ })).toBeNull();
   });
 
   it('takes a donation proof, with a 50-coin bail-out', async () => {
@@ -82,12 +82,12 @@ describe('the missed-day item screen (D-05)', () => {
     expect(await screen.findByRole('heading', { name: 'Upload the proof' })).toBeTruthy();
     expect(screen.getByText(/WMT never collects or holds this money/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Send proof' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: 'Bail out for 50 coins' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use 50 coins instead' })).toBeTruthy();
   });
 
   it('once sent, it waits for an admin', async () => {
     open(item({ status: 'submitted', submitted_at: '2027-03-11T06:30:00Z' }));
     expect(await screen.findByText('Sent. An admin will confirm it.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Bail out/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /coins instead/ })).toBeNull();
   });
 });

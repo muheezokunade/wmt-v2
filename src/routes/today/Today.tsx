@@ -737,7 +737,7 @@ export function Component() {
                 <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
               </svg>
             </span>
-            Muhasabah
+            <span>Close your day<span className={s.quickSub}>Muhasabah</span></span>
           </Link>
           <Link to="/community/family" className={s.quickItem}>
             <span className={s.quickIcon}>

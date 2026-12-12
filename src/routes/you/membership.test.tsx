@@ -40,7 +40,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(await screen.findByText(/Payment not finished, so nothing has changed/)).toBeTruthy();
     expect(membership.fetchMembership).not.toHaveBeenCalled();
     expect(membership.verifyPayment).not.toHaveBeenCalled(); // closed early: nothing to verify
-    expect(screen.getByText('Your payments and receipts show here.')).toBeTruthy();
+    expect(screen.getByText('No payments yet.')).toBeTruthy();
   });
 
   it('after Paystack says paid, it waits for the verified webhook, then shows the new date', async () => {
@@ -170,7 +170,7 @@ describe('Owners and admins (Dec-46)', () => {
   it('never pay: exempt, with no Pay, next payment or Cancel', async () => {
     const view = renderApp('/you/membership', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
     view.queryClient.setQueryData(membership.membershipKey(TEST_SPACE.id, TEST_USER.id), ACTIVE);
-    expect(await screen.findByText('MEMBERSHIP · EXEMPT')).toBeTruthy();
+    expect(await screen.findByText('NO FEE FOR YOU')).toBeTruthy();
     expect(screen.queryByText(/don't pay a membership fee/)).toBeNull();
     expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Next payment' })).toBeNull();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SegmentedControl, TextLink } from '../../components/ui';
+import { ButtonLink, SegmentedControl, Skeleton, TextLink } from '../../components/ui';
 import { donationNaira, useMissedDonations, type DonationData, type DonationPeriod } from '../../lib/missedDonations';
 import s from './Donations.module.css';
 import { formatDateTimeIn } from '../../lib/time';
@@ -25,9 +25,11 @@ export function DonationSectionView({ data, history, upload }: {
         <p className={s.total}>{donationNaira(total.amount)}</p>
         <p className={s.muted}>{total.count} confirmed {total.count === 1 ? 'donation' : 'donations'} for missed commitments</p>
       </div>
-      {data.unpaid && <p className={s.due}>
-        {donationNaira(data.unpaid.amount_kobo)} due by {due} · <TextLink to={upload(data.unpaid.id)}>Mark as paid</TextLink>
-      </p>}
+      {/* UI audit finding 22: a money obligation with a deadline is a card, not a footnote. */}
+      {data.unpaid && <div className={s.dueCard} role="note">
+        <p className={s.dueText}>{donationNaira(data.unpaid.amount_kobo)} donation due {due}</p>
+        <ButtonLink variant="secondary" to={upload(data.unpaid.id)}>Mark as paid</ButtonLink>
+      </div>}
       {data.awaiting > 0 && <p className={s.muted}>{data.awaiting} {data.awaiting === 1 ? 'proof is' : 'proofs are'} waiting for confirmation.</p>}
     </section>
   );
@@ -36,6 +38,6 @@ export function DonationSectionView({ data, history, upload }: {
 export function DonationSection() {
   const query = useMissedDonations();
   if (query.isError) return <p className={s.muted} role="alert">Could not load missed-day donations.</p>;
-  if (!query.data) return <p className={s.muted} role="status">Loading missed-day donations…</p>;
+  if (!query.data) return <Skeleton width="100%" height={160} />;
   return <DonationSectionView data={query.data} history="/grow/money/donations" upload={(id) => '/today/item/' + id + '?from=money'} />;
 }

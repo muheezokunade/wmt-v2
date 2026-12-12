@@ -11,6 +11,10 @@ name: Staging tools
 #                          refuses unless two live goals have that title.
 #   undo-last-drop:        puts back the last goal staging tools dropped for the member
 #                          (scripts/staging/undo-last-drop.sql).
+#   renewal:               PAY-04 / PAY-08 live tests (scripts/staging/renewal.sql): due_now (the
+#                          Worker charges the saved card within 5 minutes), refused (a declined
+#                          renewal, as the Worker records it) or needs_member (the bank wants the
+#                          member there). Untick owner and tasks_today to run only this.
 
 on:
   workflow_dispatch:
@@ -35,6 +39,11 @@ on:
         description: Undo the last goal drop made by staging tools for them
         type: boolean
         default: false
+      renewal:
+        description: "Their membership renewal (PAY-04/08 tests): due now, refused, or the bank wants them"
+        type: choice
+        options: [none, due_now, refused, needs_member]
+        default: none
 
 permissions:
   contents: read
@@ -139,3 +148,35 @@ jobs:
           FIRST_NAME: ${{ inputs.first_name }}
         run: |
           psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/staging/undo-last-drop.sql
+
+  renewal:
+    name: Membership renewal (staging)
+    needs: owner-and-tasks-today
+    if: ${{ !cancelled() && !failure() && inputs.renewal != 'none' }}
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          echo "DB_URL=postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require" >> "$GITHUB_ENV"
+      - name: Run
+        env:
+          FIRST_NAME: ${{ inputs.first_name }}
+          RENEWAL: ${{ inputs.renewal }}
+        run: |
+          psql "$DB_URL" -v first_name="$FIRST_NAME" -v renewal="$RENEWAL" -f scripts/staging/renewal.sql

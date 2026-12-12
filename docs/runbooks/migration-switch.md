@@ -44,31 +44,35 @@ For the staging Qur’an reader smoke check, open a page in Al-Fatihah or Al-Baq
 
 ## The beta (20 Dec): Falah, Himmah and Sabr only
 
-The same steps as the switch, for three families, one member at a time, with `scripts/migration/move.sql`. Muheez runs these from a trusted machine, never a builder.
+Muheez runs it from GitHub; no terminal is needed.
 
 1. **Their old-app day ends.** Tell the three families that from the cutover date they check in on v2 only, and note the date. The old app isn't frozen for anyone else.
-2. **Export and load**: switch steps 2 and 3 above. The export is the whole old app; only the three families are moved.
-3. **Their emails**, written to a file on this machine only:
-   ```bash
-   psql "$PRODUCTION_DB_URL" -v step=emails -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql
-   ```
-   This writes `users_to_move.csv`. It stops if a name matches no old family or more than one, and lists the old family names.
-4. **Their accounts**: `create-accounts.mjs users_to_move.csv --confirm` (step 4 below). No email is sent.
-5. **The move**, with the cutover date:
-   ```bash
-   psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql
-   ```
-   It refuses to start while any of the families' members has no account. It prints the members moved and `migration.issues` by kind. Safe to run again.
-6. **Compare, media and issues**: switch steps 6 to 8 above. The last dry run (Actions → Migration dry run, families `Falah, Himmah, Sabr`) gives the numbers to expect.
-7. **Pair the unpaired** (Dec-57). In Admin → Members → **No buddy**, an admin pairs the unpaired members of each family by hand, Brother with Brother and Sister with Sister. The move isn't re-run for pairs.
-8. **Announce to the three families only.**
+2. **The move.** Actions → **Go live (production)** → Run workflow → step **`move`**, families `Falah, Himmah, Sabr`, cutover `YYYY-MM-DD`. Muheez approves the run in the production environment. Inside the runner, it:
+   1. exports the old app (read-only);
+   2. loads the export into production's migration schema;
+   3. creates the families' accounts (no email sent);
+   4. moves them one member at a time;
+   5. prints the compare.
+
+   The export and the email list never leave the runner, and the log shows counts only. It's safe to run again.
+   - **Needs:** `OLD_APP_DB_URL` (the old app's read-only role, the same one the dry run uses on staging) in the **production** environment.
+   - The numbers should match the last dry run (Actions → Migration dry run, families `Falah, Himmah, Sabr`).
+3. **Media**, as switch step 7 below.
+4. **Pair the unpaired** (Dec-57). In Admin → Members → **No buddy**, an admin pairs the unpaired members of each family by hand, Brother with Brother and Sister with Sister. The move isn't re-run for pairs.
+5. **Announce to the three families only.**
+
+**Fallback, from a terminal** (`scripts/migration/move.sql`, with `psql` and production's database address):
+- switch steps 2–3 (export and load);
+- `psql "$PRODUCTION_DB_URL" -v step=emails -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql`, which writes `users_to_move.csv` (keep it on that machine);
+- `create-accounts.mjs users_to_move.csv --confirm` (step 4 below);
+- `psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql`.
 
 ### On 1 Jan: everyone else
 
 The switch above, with two changes:
 
 - Accounts: `old_users.csv` as usual. The beta members' accounts are counted as `existing`.
-- **Step 5 runs `move.sql` with `-v moved_before=2027-01-01`** instead of the four `select`s:
+- **Go live → `move`** with families empty and **moved_before `2027-01-01`** does steps 2–6 in one run. Or, from a terminal, step 5 runs `move.sql` with `-v moved_before=2027-01-01` instead of the four `select`s:
   ```bash
   psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='' -v moved_before=2027-01-01 -f scripts/migration/move.sql
   ```

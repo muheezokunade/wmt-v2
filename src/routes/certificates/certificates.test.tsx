@@ -54,6 +54,7 @@ describe('certificates (G-06)', () => {
   it('shows an empty list kindly', async () => {
     const view = renderApp('/you/certificates');
     view.queryClient.setQueryData(certificatesKey(TEST_USER.id), []);
-    expect(await screen.findByText(/Your first certificate comes with your Yellow belt/)).toBeTruthy();
+    expect(await screen.findByText(/XP to your first certificate \(the Yellow belt\)/)).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'XP toward the Yellow belt' })).toBeTruthy();
   });
 });

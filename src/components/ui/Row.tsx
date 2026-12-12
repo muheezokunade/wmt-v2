@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ChevronIcon } from './icons';
 import s from './Row.module.css';
 
-export type TagKind = 'must' | 'hit' | 'missed' | 'done';
-const TAG_WORD: Record<TagKind, string> = { must: 'Must', hit: 'Hit', missed: 'Missed', done: 'Done' };
+export type TagKind = 'must' | 'hit' | 'missed' | 'done' | 'soon';
+const TAG_WORD: Record<TagKind, string> = { must: 'Must', hit: 'Hit', missed: 'Missed', done: 'Done', soon: 'Soon' };
 
 /** MUST, HIT, MISSED, DONE: the word carries the meaning, colour only supports it (07 A1). */
 export function Tag({ kind }: { kind: TagKind }) {

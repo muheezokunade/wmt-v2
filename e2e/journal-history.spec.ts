@@ -7,6 +7,7 @@ test('Close your day: share with family, buddy or mentor; past entries by month'
   await page.goto('/dev/today/close');
   await expect(page.getByRole('switch', { name: /My buddy/ })).toBeVisible();
   await expect(page.getByRole('switch', { name: /My mentor/ })).toBeVisible();
+  await page.getByText('Past entries', { exact: true }).click(); // finding 30: behind a row
   await expect(page.getByRole('heading', { name: 'Your past entries' })).toBeVisible();
   await expect(page.getByText('3 days of gratitude in a row')).toBeVisible();
   await page.getByRole('button', { name: 'Previous month' }).click();

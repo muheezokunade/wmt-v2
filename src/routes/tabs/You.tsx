@@ -87,7 +87,12 @@ export function Component() {
               return (
                 <div key={b.name}>
                   <div className={s.bar}>
-                    <div className={s.barFill} style={{ width: `${i <= beltIndex ? 100 : fill}%`, background: b.color }} />
+                    {/* UI audit finding 35: the belt in progress shows its progress in accent, never less than 4px. */}
+                    {i <= beltIndex ? (
+                      <div className={s.barFill} style={{ width: '100%', background: b.color }} />
+                    ) : i === beltIndex + 1 && next ? (
+                      <div className={s.barFill} style={{ width: `max(4px, ${fill}%)`, background: 'var(--accent)' }} />
+                    ) : null}
                   </div>
                   <div className={`${s.barName} ${i === beltIndex ? s.current : ''}`}>{b.name}</div>
                 </div>
@@ -104,12 +109,14 @@ export function Component() {
 
         <div className={s.rows}>
           <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
-          <Row title="Coins" subline="Balance, spend and send" />
-          <Row title="History and insights" subline="Every day since you joined" />
-          <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" />
+          {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
+          <Row title="Coins" subline="Balance, spend and send" tag="soon" />
+          <Row title="History and insights" subline="Every day since you joined" tag="soon" />
+          <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
+          {canModerate && <p className={s.adminLabel}>ADMIN</p>}
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}

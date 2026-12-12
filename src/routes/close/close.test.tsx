@@ -105,7 +105,10 @@ describe('Close your day (D-04)', () => {
   });
 
   it('lists past entries: date, mood, gratitude, prompt, reflection or voice note, and who it was shared with (D-18)', async () => {
+    const user = userEvent.setup();
     open();
+    // UI audit finding 30: past entries sit behind a "Past entries" row.
+    await user.click(await screen.findByText('Past entries', { selector: 'summary' }));
     const list = await screen.findByRole('heading', { name: 'Your past entries' });
     expect(list).toBeTruthy();
     expect(screen.getByText('4 days of gratitude in a row')).toBeTruthy();
@@ -120,7 +123,9 @@ describe('Close your day (D-04)', () => {
   });
 
   it('shows photos moved from the old app with an entry (MG-01)', async () => {
+    const user = userEvent.setup();
     open();
+    await user.click(await screen.findByText('Past entries', { selector: 'summary' }));
     const first = await screen.findByAltText('Photo 1 of 2 from this entry');
     expect(first.getAttribute('src')).toBe('https://files.example.test/img-a');
     expect(screen.getByAltText('Photo 2 of 2 from this entry').getAttribute('src')).toBe('https://files.example.test/img-b');
