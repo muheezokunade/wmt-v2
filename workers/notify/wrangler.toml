@@ -1,4 +1,4 @@
-# The notification sender (D-08). Deployed by .github/workflows/workers.yml, staging only for now.
+# The notification sender (D-08). Staging: .github/workflows/workers.yml. Production: go-live.yml.
 # SUPABASE_URL and SEND_ENABLED are passed with --var at deploy time; SUPABASE_SERVICE_KEY,
 # VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are Worker secrets. Sending stays off until the
 # repository variable NOTIFY_SEND is "true".
@@ -9,4 +9,8 @@ workers_dev = true
 preview_urls = false
 
 [env.staging]
+triggers = { crons = ["*/5 * * * *"] }
+
+# Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
+[env.production]
 triggers = { crons = ["*/5 * * * *"] }
