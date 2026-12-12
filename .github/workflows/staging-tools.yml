@@ -20,6 +20,7 @@ name: Staging tools
 ## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
 ## QA proof: reconcile_synthetic — compare the Actions report with Admin > Payments; the app's report stays unchanged.
 ## QA proof: weekly_story — inspect the current-week metrics in Actions and use /dev/weekly-story to check the five cards.
+## QA proof: trial_day_eight — refresh Today, look for the free-trial Pay prompt, and open Membership without paying.
 on:
   workflow_dispatch:
     inputs:
@@ -51,7 +52,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight]
         default: none
 
 permissions:
@@ -241,5 +242,6 @@ jobs:
             replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
             reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
+            trial_day_eight) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/set-trial-day-eight.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
