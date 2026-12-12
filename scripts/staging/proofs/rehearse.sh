@@ -74,4 +74,16 @@ code=$(sed -n 's/^VERIFY CODE: //p' <<< "$out")
 [ "$(q -c "set role anon; select (public.verify_certificate('$code') ->> 'valid') || '|' || (public.verify_certificate('$code') ->> 'first_name')")" = "true|Maryam" ] \
   || fail "the code doesn't verify for anyone signed out"
 
+echo "== G-19: missed-day donations against the Money totals"
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g19-donations.sql); echo "$out"
+grep -q '^MATCH:' <<< "$out" || fail "the donation totals didn't match"
+[ "$(q -c "select count(*) || '|' || count(*) filter (where status = 'confirmed') || '|' || count(*) filter (where status = 'open') from public.miss_items where member_id = '$moved_id' and kind = 'donation'")" = "4|3|1" ] \
+  || fail "expected 3 confirmed and 1 unpaid proof donation"
+[ "$(q -c "select count(*) from public.money_entries where user_id = '$moved_id' and category = 'Charity'")" = 1 ] || fail "no personal gift"
+grep -q '^MATCH:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g19-donations.sql)" || fail "a second run didn't match"
+[ "$(q -c "select count(*) from public.miss_items where member_id = '$moved_id' and kind = 'donation'")" = 8 ] || fail "a second run didn't find free days"
+q -c "update public.space_settings set module_money = false where space_id = (select id from public.spaces where slug = 'wmt')" >/dev/null
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g19-donations.sql >/dev/null 2>&1; then fail "ran with Money switched off"; fi
+q -c "update public.space_settings set module_money = true where space_id = (select id from public.spaces where slug = 'wmt')" >/dev/null
+
 echo "Rehearsal passed."

@@ -31,6 +31,12 @@ name: Staging proofs
 #                     Check: signed out, open /verify/<code> on staging-test: their first name, the
 #                     title, WMT, today's date, valid. Signed in as them: You → Certificates lists it
 #                     and Save as PDF / print works.
+#   g19-donations     G-19: gives an @example.test fixture missed-day donations proved today, yesterday
+#                     and last month, one unpaid donation and one personal gift (Money tracker,
+#                     Charity), and checks the totals as the app reads them. Check: sign in as them,
+#                     Grow → Money → Donated for missed days: Today, This month and All time equal the
+#                     SHOWS line in the run summary (the ₦7,000 gift is in none of them), the unpaid
+#                     ₦3,000 shows as a card with Mark as paid, and History lists the new ones.
 #   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
 #
 # Signing in as a test member: on the staging-test sign-in page, open the browser console and run
@@ -44,7 +50,7 @@ on:
       proof:
         description: Which proof to run (see the runbook at the top of this file)
         type: choice
-        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, signin-code]
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, signin-code]
       first_name:
         description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
         required: false
@@ -208,6 +214,17 @@ jobs:
             echo '```'; echo "$out"; echo '```'
             echo "Check: signed out, /verify/$code shows $FIRST_NAME, Staging test certificate, WMT, today, valid. Signed in as $FIRST_NAME: You → Certificates lists it; Save as PDF / print."; } >> "$GITHUB_STEP_SUMMARY"
           [ -n "$code" ]
+      - name: "G-19: missed-day donations against the Money totals"
+        if: inputs.proof == 'g19-donations'
+        run: |
+          set +e
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/g19-donations.sql 2>&1)
+          status=$?
+          set -e
+          echo "$out"
+          { echo "### G-19: donations for $FIRST_NAME"; echo '```'; echo "$out"; echo '```'
+            echo "Check: sign in as $FIRST_NAME (signin-code for a fresh code), Grow → Money → Donated for missed days: Today, This month and All time equal the SHOWS line above; the ₦7,000 personal gift is in none of them; the unpaid ₦3,000 shows as a card with Mark as paid; History lists the new donations."; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - name: A fresh sign-in code (qa-proof test members only)
         if: inputs.proof == 'signin-code'
         run: |
