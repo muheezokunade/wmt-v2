@@ -57,4 +57,14 @@ q -c "update public.member_stats set coins = coins + 1 where user_id = '$moved_i
 grep -q '^MISMATCH:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql)" || fail "a stored balance off by one wasn't caught"
 q -c "update public.member_stats set coins = coins - 1 where user_id = '$moved_id'" >/dev/null
 
+echo "== G-04: the Green belt, then the backfill report"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql
+[ "$(q -c "select xp from public.member_stats where user_id = '$moved_id'")" = 4001 ] || fail "not moved to 4,001 XP"
+[ "$(q -c "select count(*) from public.member_belts where user_id = '$moved_id' and belt = 'green' and seen_at is null")" = 1 ] || fail "no Green belt waiting to be celebrated"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql 2>/dev/null; then fail "gave proof XP twice"; fi
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql); echo "$out"
+grep -q '^NOBODY LOST A BELT' <<< "$out" || fail "the report found someone below a belt"
+q -c "delete from public.member_belts where user_id = '$moved_id' and belt = 'green'" >/dev/null
+grep -q '^SOMEONE IS BELOW A BELT' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql)" || fail "a missing Green belt wasn't caught"
+
 echo "Rehearsal passed."

@@ -22,6 +22,11 @@ name: Staging proofs
 #   g03-balances      G-03, read-only: a member's XP and coins rebuilt from the ledgers against the
 #                     stored balances, plus the daily cap, keys used twice and the Space's drift.
 #                     Check: the summary says MATCH; the coins and XP on You / Today equal the stored values.
+#   g04-belt-report   G-04, read-only: the belt backfill report for the whole WMT Space (nobody below
+#                     their old-app belt or their XP's belt). Check: it ends NOBODY LOST A BELT.
+#   g04-green         G-04: moves a qa-proof test member just past 4,000 XP (one ledger row, through
+#                     the usual gate). Check: sign in as them; Today shows the Green belt celebration
+#                     at once, and You shows Green. The summary also prints the Green certificate code.
 #   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
 #
 # Signing in as a test member: on the staging-test sign-in page, open the browser console and run
@@ -35,7 +40,7 @@ on:
       proof:
         description: Which proof to run (see the runbook at the top of this file)
         type: choice
-        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, signin-code]
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, signin-code]
       first_name:
         description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
         required: false
@@ -101,7 +106,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
       - name: First name given
-        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member'
+        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report'
         run: |
           if [ -z "$(echo "$FIRST_NAME" | tr -d '[:space:]')" ]; then echo "::error::This proof needs first_name."; exit 1; fi
 
@@ -175,6 +180,20 @@ jobs:
           { echo "### G-03: $FIRST_NAME's balances"; echo '```'; echo "$out"; echo '```'
             echo "Check: the last line says MATCH, and the coins and XP $FIRST_NAME sees in the app equal the stored values."; } >> "$GITHUB_STEP_SUMMARY"
           grep -q '^MATCH:' <<< "$out"
+      - name: "G-04: belt backfill report (read-only)"
+        if: inputs.proof == 'g04-belt-report'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/staging/proofs/g04-belt-report.sql)
+          echo "$out"
+          { echo "### G-04: belt backfill report"; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^NOBODY LOST A BELT' <<< "$out"
+      - name: "G-04: a test member just past 4,000 XP"
+        if: inputs.proof == 'g04-green'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/g04-green.sql)
+          echo "$out"
+          { echo "### G-04: $FIRST_NAME is past 4,000 XP"; echo '```'; echo "$out"; echo '```'
+            echo "Check: sign in as $FIRST_NAME (signin-code for a fresh code) and open Today: the Green belt celebration shows at once; after closing it, You shows Green. The Green certificate's code opens at /verify/<code>."; } >> "$GITHUB_STEP_SUMMARY"
       - name: A fresh sign-in code (qa-proof test members only)
         if: inputs.proof == 'signin-code'
         run: |
