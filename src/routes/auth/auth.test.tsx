@@ -93,7 +93,7 @@ describe('sign in (07 C20)', () => {
     expect(field.getAttribute('autocomplete')).toBe('one-time-code');
     expect(field.getAttribute('inputmode')).toBe('numeric');
     expect(field.placeholder).toBe('······');
-    expect(screen.getByText('Tip: press and hold the box, then tap Paste.')).toBeTruthy();
+    expect(screen.queryByText('Tip: press and hold the box, then tap Paste.')).toBeNull(); // finding 41: one way to say it
   });
 
   it('when the phone refuses the clipboard, focuses the field and says how to paste there', async () => {

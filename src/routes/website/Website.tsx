@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
+import { BELTS } from '../../lib/belts';
 import s from './Website.module.css';
 
 const nav = [
@@ -21,6 +22,55 @@ function NavLinks() {
     </>
   );
 }
+/**
+ * UI audit 6 Dec, finding 11: on a phone the menu is a full-screen sheet (56px rows, a 44px close
+ * button, and Join pinned at the bottom), not a small floating box of links.
+ */
+function MenuSheet() {
+  const [open, setOpen] = useState(false);
+  const { pathname, hash } = useLocation();
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => setOpen(false), [pathname, hash]);
+  useEffect(() => {
+    if (!open) return;
+    close.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [open]);
+  return (
+    <div className={s.menu}>
+      <button type="button" className={s.menuButton} aria-expanded={open} aria-controls="site-menu" onClick={() => setOpen(true)}>
+        Menu
+      </button>
+      {open && (
+        <div id="site-menu" className={s.menuSheet} role="dialog" aria-modal="true" aria-label="Menu">
+          <div className={s.menuTop}>
+            <Logo height={36} variant="black" alt="We Move Tomorrow" />
+            <button ref={close} type="button" className={s.menuClose} aria-label="Close menu" onClick={() => setOpen(false)}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <nav className={s.menuRows} aria-label="Website menu">
+            {nav.map(([label, to]) => (
+              <Link key={label} to={to}>{label}</Link>
+            ))}
+            <Link to="/signin">Sign in</Link>
+          </nav>
+          <Link to="/join/2027" className={s.menuJoin}>Join WMT 2027</Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SiteNav() {
   return (
     <header className={s.nav}>
@@ -30,13 +80,8 @@ export function SiteNav() {
       <nav className={s.links} aria-label="Website">
         <NavLinks />
       </nav>
-      <Link to="/signin">Sign in</Link>
-      <details className={s.menu}>
-        <summary>Menu</summary>
-        <nav className={s.links} aria-label="Website menu">
-          <NavLinks />
-        </nav>
-      </details>
+      <Link to="/signin" className={s.signIn}>Sign in</Link>
+      <MenuSheet />
     </header>
   );
 }
@@ -105,10 +150,16 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
     return () => observer.disconnect();
   }, [visible]);
 
-  return <picture className={s.art} aria-hidden="true" ref={picture}>
+  // Finding 45: on slow data the section shows its small 1x picture, blurred, until the photo is in.
+  const [loaded, setLoaded] = useState(false);
+  const placeholder = { '--ph': `url(/img/website/${name}-1x.webp)` } as CSSProperties;
+  return <picture className={s.art} aria-hidden="true" ref={picture} style={opening ? undefined : placeholder}>
     {opening && <source media="(min-width: 760px) and (orientation: landscape)" srcSet={imageSet('wide')} />}
     {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)}
-      alt="" loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'} />}
+      alt="" loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'}
+      data-loaded={opening || loaded ? '' : undefined}
+      ref={(img) => { if (img?.complete && img.naturalWidth) setLoaded(true); }}
+      onLoad={() => setLoaded(true)} />}
   </picture>;
 }
 
@@ -178,27 +229,27 @@ const info: Record<string, { title: string; body: ReactNode }> = {
   },
   'how-it-works': {
     title: 'How it works',
+    // UI audit finding 44: one section per idea, each with its photo and two lines of copy.
     body: (
       <>
-        <p>
+        <InfoSection photo="day" title="Your day" id="day">
           Choose small daily actions across faith, health, learning and work.
-          Check them off around your prayers and aim for 80% by 11pm.
-        </p>
-        <h2 id="families">Buddy families</h2>
-        <p>
-          Your family has ten members. One buddy checks in with you and your
+          Tick them off around your prayers and aim for 80% by 11pm.
+        </InfoSection>
+        <InfoSection photo="family" title="Buddy families" id="families">
+          Your family has ten members. One buddy checks in with you, and your
           family notices when you go quiet.
-        </p>
-        <h2 id="seasons">Seasons</h2>
-        <p>
-          Work on one goal with your family during a shared challenge and review
-          what helped you make progress.
-        </p>
-        <h2 id="belts">Belts</h2>
-        <p>
-          Earn XP for showing up and move through White, Yellow, Green, Blue,
-          Brown and Black.
-        </p>
+        </InfoSection>
+        <InfoSection photo="wide" title="Seasons" id="seasons">
+          Work on one goal with your family during a shared challenge, then
+          look back at what helped.
+        </InfoSection>
+        <InfoSection photo="belt" title="Belts" id="belts">
+          Earn XP for showing up and move from White to Black.
+          <span className={s.belts} role="img" aria-label="White, Yellow, Green, Blue, Brown and Black belts">
+            {BELTS.map((b) => <span key={b.name} style={{ background: b.color }} />)}
+          </span>
+        </InfoSection>
       </>
     ),
   },
@@ -226,6 +277,16 @@ const info: Record<string, { title: string; body: ReactNode }> = {
     ),
   },
 };
+function InfoSection({ photo, title, id, children }: { photo: string; title: string; id: string; children: ReactNode }) {
+  return (
+    <section className={s.infoSection} aria-labelledby={id}>
+      <img className={s.infoPhoto} src={'/img/website/' + photo + '-1x.webp'} srcSet={imageSet(photo)} alt="" loading="lazy" />
+      <h2 id={id}>{title}</h2>
+      <p>{children}</p>
+    </section>
+  );
+}
+
 export function Info() {
   const { pathname, hash } = useLocation();
   const page = pathname.slice(1);
