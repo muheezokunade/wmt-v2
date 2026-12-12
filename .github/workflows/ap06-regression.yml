@@ -1,0 +1,26 @@
+name: AP-06 regression
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/autopilot/**'
+      - '.github/workflows/ap06*.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/autopilot/**'
+      - '.github/workflows/ap06*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: AP-06 incident policy regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/autopilot/report-check.test.mjs

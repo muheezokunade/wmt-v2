@@ -1,0 +1,35 @@
+name: AP-06 check failure reporting
+
+on:
+  workflow_run:
+    workflows: [CI, Deploy to Cloudflare Pages, Database migrations, Migration dry run, Account deletion, Auth email settings, File retention, Backups, Staging cleanup, Workers, Qur’an reader Worker, Registration Worker, Uptime]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+concurrency:
+  group: ap06-${{ github.event.workflow_run.workflow_id }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # workflow_run can receive untrusted events; only checked-out main is executable.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Report main check outcomes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/autopilot/report-workflow.mjs
