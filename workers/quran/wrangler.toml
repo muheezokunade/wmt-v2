@@ -8,3 +8,8 @@ name = "wmt-quran-staging"
 # Keep the Worker's console.error lines (e.g. reader_upstream_failed) in Workers Logs.
 [observability]
 enabled = true
+
+# Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main, with
+# Quran Foundation's production client (QF_ENV=production is passed at deploy time).
+[env.production]
+name = "wmt-quran-production"

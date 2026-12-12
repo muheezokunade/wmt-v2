@@ -78,6 +78,11 @@
 }
 .footer a,
 .footer button {
+  /* A 44 px target even inside the sentence ("New here? Join WMT 2027"): the rule is every tap target. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  vertical-align: middle;
   padding: 0;
   border: none;
   background: none;

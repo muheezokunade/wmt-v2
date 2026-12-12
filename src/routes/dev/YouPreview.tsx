@@ -68,7 +68,7 @@ export function YouPreview() {
     qc.setQueryData(['admin-missed', SPACE.id], {
       items: [
         item('h', 'Halimah', { status: 'submitted', submitted_at: hoursFromNow(-1), file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } }),
-        item('z', 'Zainab', { kind: 'buddy_note', min_seconds: 120, member: { first_name: 'Halimah' } }),
+        item('z', 'Zainab', { kind: 'buddy_note', min_seconds: 120, member_id: 'h', member: { first_name: 'Halimah' } }),
         item('t', 'Tunde', { kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
       ],

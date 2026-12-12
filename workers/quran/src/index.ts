@@ -8,6 +8,8 @@ type Env = {
   QF_CONTENT_SCOPE?: string;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
+  /** "production" on the production Worker (Quran Foundation's production API); pre-live otherwise. */
+  QF_ENV?: string;
 };
 
 type PageWord = { code_v2: string; text_qpc_hafs?: string; line_number: number; page_number: number; position?: number };
@@ -23,8 +25,12 @@ type Verse = {
 };
 type Context = { waitUntil(promise: Promise<unknown>): void };
 
-const content = 'https://apis-prelive.quran.foundation/content/api/v4';
-const oauth = 'https://prelive-oauth2.quran.foundation/oauth2/token';
+// Go-live (#27, 12 Dec): the production Worker uses Quran Foundation's production API, with its own
+// production client; staging stays on pre-live.
+export const qfContent = (env: Pick<Env, 'QF_ENV'>) =>
+  env.QF_ENV === 'production' ? 'https://apis.quran.foundation/content/api/v4' : 'https://apis-prelive.quran.foundation/content/api/v4';
+export const qfOauth = (env: Pick<Env, 'QF_ENV'>) =>
+  env.QF_ENV === 'production' ? 'https://oauth2.quran.foundation/oauth2/token' : 'https://prelive-oauth2.quran.foundation/oauth2/token';
 const audioHosts = new Set(['verses.quran.foundation', 'verses.quran.com', 'audio.qurancdn.com', 'download.quranicaudio.com', 'quranicaudio.com']);
 let token: { value: string; expires: number } | undefined;
 
@@ -39,7 +45,7 @@ let pendingToken: Promise<string> | undefined;
 async function fetchToken(env: Env) {
   // Tafsir needs its own scope: without it Quran Foundation answers 403 insufficient_scope.
   const scope = env.QF_CONTENT_SCOPE || 'content.quran.read content.audio.read content.metadata.read content.translations.read content.tafsirs.read';
-  const request = (requestedScope: string) => fetch(oauth, {
+  const request = (requestedScope: string) => fetch(qfOauth(env), {
     method: 'POST',
     headers: {
       Authorization: 'Basic ' + btoa(env.QF_CLIENT_ID + ':' + env.QF_CLIENT_SECRET),
@@ -79,7 +85,7 @@ export function warmToken(env: Env, context: Context, now = Date.now()) {
 }
 
 async function quranContent<T>(env: Env, path: string): Promise<T> {
-  const get = (value: string) => fetch(content + path, {
+  const get = (value: string) => fetch(qfContent(env) + path, {
     headers: { 'x-auth-token': value, 'x-client-id': env.QF_CLIENT_ID },
     signal: AbortSignal.timeout(8000),
   });

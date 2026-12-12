@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { itemState, queueKey, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { groupQueue, itemState, namesOnce, queueKey, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
@@ -16,7 +16,10 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
  * day opened, with its deadline in the member's own time. Play the voice note or open the proof,
  * then Confirm or Ask again (with a note). Both go to the audit log (D-05's review_miss_item).
  */
-type Filter = 'all' | 'reflection_note' | 'buddy_note' | 'donation' | 'overdue';
+type Filter = 'to_confirm' | 'all' | 'reflection_note' | 'buddy_note' | 'donation' | 'overdue';
+
+// #27, 12 Dec (Reviewer): grouped by member and missed day, most urgent first, 20 groups a page.
+const PAGE = 20;
 
 const KIND: Record<QueueItem['kind'], string> = { reflection_note: 'Reflection voice note', buddy_note: 'Buddy voice note', donation: 'Donation' };
 const shortDay = (day: string) =>
@@ -47,7 +50,8 @@ export function Component() {
   const space = useSpace();
   const queryClient = useQueryClient();
   const queue = useMissedQueue(space.id);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [chosen, setChosen] = useState<Filter | null>(null);
+  const [pages, setPages] = useState(1);
   const [selected, setSelected] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -57,10 +61,13 @@ export function Component() {
   const now = Date.now();
 
   const items = useMemo(() => queue.data?.items ?? [], [queue.data]);
+  const filter: Filter = chosen ?? (items.some((i) => i.status === 'submitted') ? 'to_confirm' : 'all');
   const shown = items.filter((i) =>
-    filter === 'all' ? true : filter === 'overdue' ? itemState(i, now) === 'overdue' : i.kind === filter,
+    filter === 'all' ? true : filter === 'to_confirm' ? i.status === 'submitted' : filter === 'overdue' ? itemState(i, now) === 'overdue' : i.kind === filter,
   );
-  const current = items.find((i) => i.id === selected) ?? shown.find((i) => i.status === 'submitted') ?? null;
+  const groups = groupQueue(shown, now);
+  const visible = groups.slice(0, pages * PAGE);
+  const current = items.find((i) => i.id === selected) ?? visible.flatMap((g) => g.items).find((i) => i.status === 'submitted') ?? null;
 
   useEffect(() => {
     setLink(null);
@@ -104,11 +111,12 @@ export function Component() {
   }
 
   const FILTERS: Array<[Filter, string]> = [
+    ['to_confirm', `To confirm ${toConfirm.length}`],
+    ['overdue', `Overdue ${overdue.length}`],
     ['all', `All ${items.length}`],
     ['reflection_note', `Voice notes ${items.filter((i) => i.kind === 'reflection_note').length}`],
     ['buddy_note', `Buddy notes ${items.filter((i) => i.kind === 'buddy_note').length}`],
     ['donation', `Donations ${items.filter((i) => i.kind === 'donation').length}`],
-    ['overdue', `Overdue ${overdue.length}`],
   ];
 
   return (
@@ -132,7 +140,7 @@ export function Component() {
             <div className={s.tileLabel}>BLOCKED 3 DAYS RUNNING</div>
             <div className={s.tileNum}>{queue.data?.blocked3.length ?? 0}</div>
             <div className={s.tileLine}>
-              {(queue.data?.blocked3 ?? []).map((b) => b.first_name ?? 'A member').join(', ') || 'Nobody'}
+              {namesOnce((queue.data?.blocked3 ?? []).map((b) => b.first_name)) || 'Nobody'}
               {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today' : ''}
             </div>
           </div>
@@ -145,7 +153,7 @@ export function Component() {
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={filter === id} className={`${s.filter} ${filter === id ? s.filterOn : ''}`} onClick={() => setFilter(id)}>
+            <button key={id} type="button" aria-pressed={filter === id} className={`${s.filter} ${filter === id ? s.filterOn : ''}`} onClick={() => { setChosen(id); setPages(1); }}>
               {label}
             </button>
           ))}
@@ -161,27 +169,43 @@ export function Component() {
           <div>
             {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
             {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
-            {shown.map((i) => {
-              const b = badge(i, now);
-              return (
-                <button key={i.id} type="button" className={`${s.item} ${current?.id === i.id ? s.itemOn : ''}`} onClick={() => setSelected(i.id)}>
+            {visible.map((g) => (
+              <section key={g.key} className={s.group} aria-label={`${g.name}, missed ${shortDay(g.day)}`}>
+                <h2 className={s.groupHead}>
                   <span className={s.ini} aria-hidden="true">
-                    {initials(i.owner.first_name)}
+                    {initials(g.name)}
                   </span>
                   <span className={s.itemBody}>
-                    <span className={s.itemName}>{i.owner.first_name ?? 'A member'}</span>
+                    <span className={s.itemName}>{g.name}</span>
                     <span className={s.itemLine} style={{ display: 'block' }}>
-                      {i.kind === 'buddy_note' ? `Buddy voice note for ${i.member.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind]} · missed{' '}
-                      {shortDay(i.day)}
-                    </span>
-                    <span className={s.itemLine} style={{ display: 'block' }}>
-                      {line(i)}
+                      Missed {shortDay(g.day)}
+                      {g.pct !== null ? ` · ${g.pct}%` : ''} · {plural(g.items.length, 'item')}
                     </span>
                   </span>
-                  <span className={`${s.badge} ${b.tone === 'bad' ? s.badgeBad : b.tone === 'ok' ? s.badgeOk : ''}`}>{b.text}</span>
-                </button>
-              );
-            })}
+                </h2>
+                {g.items.map((i) => {
+                  const b = badge(i, now);
+                  return (
+                    <button key={i.id} type="button" className={`${s.item} ${s.groupItem} ${current?.id === i.id ? s.itemOn : ''}`} onClick={() => setSelected(i.id)}>
+                      <span className={s.itemBody}>
+                        <span className={s.itemName}>
+                          {i.kind === 'buddy_note' ? `Buddy voice note from ${i.owner.first_name ?? 'their buddy'}` : i.kind === 'donation' ? `Donation ${naira(i.amount_kobo ?? 0)}` : KIND[i.kind]}
+                        </span>
+                        <span className={s.itemLine} style={{ display: 'block' }}>
+                          {line(i)}
+                        </span>
+                      </span>
+                      <span className={`${s.badge} ${b.tone === 'bad' ? s.badgeBad : b.tone === 'ok' ? s.badgeOk : ''}`}>{b.text}</span>
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+            {groups.length > visible.length && (
+              <Button variant="secondary" block onClick={() => setPages((n) => n + 1)}>
+                Show {Math.min(PAGE, groups.length - visible.length)} more of {groups.length - visible.length}
+              </Button>
+            )}
           </div>
 
           {current && current.status === 'submitted' && (

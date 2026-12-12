@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi, afterEach } from 'vitest';
-import { allowedOrigin, handle } from './index';
+import { allowedOrigin, handle, qfContent, qfOauth } from './index';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -185,4 +185,11 @@ it('says where the time went, and checks a member with Supabase once a minute, n
   expect(second.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, cache;desc="hit";dur=\d+, total;dur=\d+$/);
   expect(second.headers.get('Timing-Allow-Origin')).toBe('https://wmt-v2.pages.dev');
   expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(1);
+});
+
+it('the production Worker uses Quran Foundation production; anything else pre-live', () => {
+  expect(qfContent({ QF_ENV: 'production' })).toBe('https://apis.quran.foundation/content/api/v4');
+  expect(qfOauth({ QF_ENV: 'production' })).toBe('https://oauth2.quran.foundation/oauth2/token');
+  expect(qfContent({})).toBe('https://apis-prelive.quran.foundation/content/api/v4');
+  expect(qfOauth({ QF_ENV: 'staging' })).toBe('https://prelive-oauth2.quran.foundation/oauth2/token');
 });
