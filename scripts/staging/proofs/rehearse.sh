@@ -40,4 +40,38 @@ psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=maryam -f d11-check.sql
 [ "$(q -v first_name=Maryam -f signin-email.sql)" = "$second" ] || fail "signin-email didn't find Maryam's address"
 if q -v first_name=Nobody -f d11-check.sql 2>/dev/null; then fail "picked a member who doesn't exist"; fi
 
+echo "== G-17: a prayer city by first name"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=London -f g17-city.sql
+[ "$(q -c "select prayer_city || '|' || prayer_country || '|' || prayer_method from public.profiles where id = '$moved_id'")" = "London|United Kingdom|3" ] || fail "London wasn't set"
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Abuja -f g17-city.sql >/dev/null
+[ "$(q -c "select prayer_city || '|' || prayer_country from public.profiles where id = '$moved_id'")" = "Abuja|Nigeria" ] || fail "Abuja wasn't set"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Paris -f g17-city.sql 2>/dev/null; then fail "accepted a city it doesn't know"; fi
+
+echo "== G-03: balances rebuilt from the ledgers"
+space=$(q -c "select id from public.spaces where slug = 'wmt'")
+q -c "insert into public.coin_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 20, 'rehearsal', 'rehearsal:c1')" >/dev/null
+q -c "insert into public.xp_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 50, 'rehearsal', 'rehearsal:x1')" >/dev/null
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql); echo "$out"
+grep -q '^MATCH:' <<< "$out" || fail "balances that follow the ledgers didn't match"
+q -c "update public.member_stats set coins = coins + 1 where user_id = '$moved_id'" >/dev/null
+grep -q '^MISMATCH:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql)" || fail "a stored balance off by one wasn't caught"
+q -c "update public.member_stats set coins = coins - 1 where user_id = '$moved_id'" >/dev/null
+
+echo "== G-04: the Green belt, then the backfill report"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql
+[ "$(q -c "select xp from public.member_stats where user_id = '$moved_id'")" = 4001 ] || fail "not moved to 4,001 XP"
+[ "$(q -c "select count(*) from public.member_belts where user_id = '$moved_id' and belt = 'green' and seen_at is null")" = 1 ] || fail "no Green belt waiting to be celebrated"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql 2>/dev/null; then fail "gave proof XP twice"; fi
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql); echo "$out"
+grep -q '^NOBODY LOST A BELT' <<< "$out" || fail "the report found someone below a belt"
+q -c "delete from public.member_belts where user_id = '$moved_id' and belt = 'green'" >/dev/null
+grep -q '^SOMEONE IS BELOW A BELT' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql)" || fail "a missing Green belt wasn't caught"
+
+echo "== G-06: a test certificate that verifies"
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g06-certificate.sql); echo "$out"
+code=$(sed -n 's/^VERIFY CODE: //p' <<< "$out")
+[[ "$code" =~ ^WMT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{2}$ ]] || fail "no certificate code came back ($code)"
+[ "$(q -c "set role anon; select (public.verify_certificate('$code') ->> 'valid') || '|' || (public.verify_certificate('$code') ->> 'first_name')")" = "true|Maryam" ] \
+  || fail "the code doesn't verify for anyone signed out"
+
 echo "Rehearsal passed."
