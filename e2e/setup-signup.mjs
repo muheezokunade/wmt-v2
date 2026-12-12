@@ -1,7 +1,8 @@
 // Queue item 7 (#27, 12 Dec): a brand-new member signs up on every pull request. STAGING ONLY.
 //
-// Makes a fresh address (qa-signup+pr<N>-<time>@example.test), asks the Auth admin API for its
-// 6-digit sign-up code (this sends no email), and makes a one-use, one-day invite to the WMT Space.
+// Makes a fresh address (qa-signup+pr<N>-<time>@example.test) and asks the Auth admin API for its
+// 6-digit sign-up code (this sends no email). e2e/setup-signup.sql then makes a one-use, one-day
+// invite to the WMT Space with the code this writes.
 // Writes { email, code, invite, userId } to e2e/.auth/signup.json for e2e/signup.spec.ts, which
 // signs up in the browser exactly as a new member would. e2e/cleanup-signup.mjs removes both.
 //
@@ -40,14 +41,9 @@ const code = link?.properties?.email_otp ?? link?.email_otp;
 const userId = link?.id ?? link?.user?.id;
 if (!code || !/^\d{6}$/.test(code)) throw new Error('The sign-up code is not 6 digits: the OTP length on staging is wrong');
 
-const [space] = await must('/rest/v1/spaces?slug=eq.wmt&select=id');
-if (!space?.id) throw new Error('No WMT Space on staging');
+// The invite itself is written by e2e/setup-signup.sql (psql), like the test member's membership:
+// the service key has no table grants on staging.
 const invite = `qa-signup-${tag}-${randomBytes(6).toString('hex')}`;
-await must('/rest/v1/invites', {
-  method: 'POST',
-  prefer: 'return=minimal',
-  body: { space_id: space.id, code: invite, max_uses: 1, expires_at: new Date(Date.now() + 86_400_000).toISOString() },
-});
 
 mkdirSync('e2e/.auth', { recursive: true });
 writeFileSync('e2e/.auth/signup.json', JSON.stringify({ email, code, invite, userId }));

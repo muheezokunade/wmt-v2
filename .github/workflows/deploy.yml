@@ -229,12 +229,18 @@ jobs:
       - name: Fresh sign-up member (no email sent)
         env:
           SIGNUP_TAG: pr${{ github.event.pull_request.number }}
-        run: node e2e/setup-signup.mjs
+        run: |
+          node e2e/setup-signup.mjs
+          psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
       - name: Playwright
         run: npx playwright test
       - name: Remove the sign-up member
         if: always()
-        run: node e2e/cleanup-signup.mjs
+        run: |
+          node e2e/cleanup-signup.mjs
+          if [ -f e2e/.auth/signup.json ]; then
+            psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/cleanup-signup.sql
+          fi
       - name: Screens and report
         if: always()
         uses: actions/upload-artifact@v4
