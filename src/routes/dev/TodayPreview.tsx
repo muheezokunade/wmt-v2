@@ -8,6 +8,7 @@ import { isFriday } from '../../lib/prayer';
 import { missItemsKey, type MissItem } from '../../lib/missed';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
+import { previewClock } from './todayPreviewClock';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -17,14 +18,17 @@ import { profileKey } from '../../lib/you';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
+ * arc once prayer times load); ?at=HH:MM sets the clock in Lagos. A Ramadan night (the same dates as
+ * private.ramadan_periods) adds Taraweeh, and without ?at the clock is then 21:30, after Isha, so it
+ * shows at once. Tick it to see the ring and "x of y done" stay put.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
 
 function sample(): MyDay {
   const params = new URLSearchParams(window.location.search);
-  const now = Date.now();
-  const day = new Date(now).toISOString().slice(0, 10);
+  const { day, now, ramadan } = previewClock(window.location.search);
   // 23:00 in Lagos (22:00 UTC) today, unless ?lock=<minutes> or ?locked.
   const lockAt = params.has('locked') ? now - 5 * 60_000 : params.has('lock') ? now + Number(params.get('lock')) * 60_000 : Date.parse(`${day}T22:00:00Z`);
   const task = (id: string, title: string, anchor: MyDay['tasks'][number]['anchor'], at: string | null, done: boolean, must = false) => ({
@@ -70,8 +74,8 @@ function sample(): MyDay {
     },
     has_goals: true,
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
-    // D-19: ?ramadan shows a Ramadan night's Taraweeh bonus.
-    bonus: params.has('ramadan')
+    // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
+    bonus: ramadan
       ? [{ id: 'taraweeh', title: 'Taraweeh', anchor: 'after_isha', at_time: null, must: false, goal_id: null, pillar: 'faith', done: false, builtin: 'taraweeh', bonus: true }]
       : [],
   };
