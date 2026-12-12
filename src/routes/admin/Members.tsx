@@ -206,8 +206,8 @@ export function Component() {
             ))}
             <p className={s.summary}>
               Showing {shown.length} of {all.length}. Select a member to open
-              them. At risk = 3 or more missed days in 7; blocked days count as
-              missed (DEC-21).
+              them. At risk means 3 or more missed days in the last 7. Blocked
+              days count as missed.
             </p>
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>

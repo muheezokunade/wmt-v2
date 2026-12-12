@@ -95,3 +95,17 @@ describe('screen titles and focus (UI audit finding 6)', () => {
     await waitFor(() => expect(document.activeElement).toBe(heading));
   });
 });
+
+describe('admin console shell (UI audit finding 7)', () => {
+  it('gives admin screens their own sidebar, and member screens none', async () => {
+    const { TEST_SPACE } = await import('../test/renderApp');
+    const admin = renderApp('/admin/free-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    const nav = await screen.findByRole('navigation', { name: 'Admin' });
+    expect(nav.querySelector('a[href="/admin/members"]')).toBeTruthy();
+    expect(nav.querySelector('a[href="/admin/free-days"]')?.getAttribute('aria-current')).toBe('page');
+    admin.unmount();
+    renderApp('/today');
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(screen.queryByRole('navigation', { name: 'Admin' })).toBeNull();
+  });
+});

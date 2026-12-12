@@ -133,7 +133,7 @@ export function Component() {
             <div className={s.tileNum}>{queue.data?.blocked3.length ?? 0}</div>
             <div className={s.tileLine}>
               {(queue.data?.blocked3 ?? []).map((b) => b.first_name ?? 'A member').join(', ') || 'Nobody'}
-              {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today (DEC-21)' : ''}
+              {(queue.data?.blocked3.length ?? 0) > 0 ? ' · contact them today' : ''}
             </div>
           </div>
           <div className={s.tile}>
