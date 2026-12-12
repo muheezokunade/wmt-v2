@@ -225,6 +225,7 @@ jobs:
         run: |
           node e2e/setup-member.mjs
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
         continue-on-error: true
@@ -232,8 +233,32 @@ jobs:
           READER_URL: ${{ needs.deploy.outputs.reader }}
           ORIGIN: ${{ needs.deploy.outputs.url }}
         run: node scripts/reader-timing.mjs
+      # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
+      # member must be able to sign up. The health check fails the run if the email is the default.
+      - name: Staging sign-in email is our code template
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A PR that changes the templates can't match staging until it merges (#185 follow-up).
+          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate -q '.[].filename' \
+               | grep -qE '^supabase/(templates/|auth\.json$)'; then export SKIP_TEMPLATE_MATCH=1; fi
+          node scripts/auth-config.mjs health
+      - name: Fresh sign-up member (no email sent)
+        env:
+          SIGNUP_TAG: pr${{ github.event.pull_request.number }}
+        run: |
+          node e2e/setup-signup.mjs
+          psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
       - name: Playwright
         run: npx playwright test
+      - name: Remove the sign-up member
+        if: always()
+        run: |
+          node e2e/cleanup-signup.mjs
+          if [ -f e2e/.auth/signup.json ]; then
+            psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/cleanup-signup.sql
+          fi
       - name: Screens and report
         if: always()
         uses: actions/upload-artifact@v4

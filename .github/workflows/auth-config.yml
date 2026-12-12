@@ -68,6 +68,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          # This job runs on PRs that change the auth settings: they can't match staging until merged.
+          SKIP_TEMPLATE_MATCH: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
   apply:
     name: Apply auth settings
