@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ButtonLink, ScreenSkeleton, StoryCircle, TabHeader, Tabs } from '../../components/ui';
+import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
 import { initials, useMyFamily } from '../../lib/families';
+import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
 import s from '../feed/Feed.module.css';
 
@@ -26,6 +27,7 @@ export function Component() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id ?? null;
   const family = useMyFamily(space, user);
+  const live = useFamilySpace(space, user);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [session] = useState(communitySession);
@@ -38,7 +40,7 @@ export function Component() {
     <>
       <TabHeader
         title="Community"
-        subline={family.data?.name ?? 'Your family and all of WMT'}
+        subline="Your family and all of WMT"
         unread={unread}
         initials={myInitials}
         add={{
@@ -46,23 +48,30 @@ export function Component() {
           onClick: () => navigate('/community/new?kind=' + tab),
         }}
       />
-      {family.data && (
+      {/* UI audit finding 16: the story row keeps its 104px while it loads, so the tabs don't jump. */}
+      {(family.isLoading || family.data) && (
         <div className={s.body}>
-          <div className={s.families}>
-            {family.data.members.slice(0, 5).map((member) => (
-              <StoryCircle
-                key={member.userId}
-                size="sm"
-                name={
-                  member.userId === user
-                    ? 'You'
-                    : (member.firstName ?? 'Member')
-                }
-                face={initials(member.firstName)}
-                status="family"
-                to="/community/family"
-              />
-            ))}
+          <div className={s.families} aria-busy={family.isLoading || live.isLoading}>
+            {family.data && !live.isLoading
+              ? family.data.members.slice(0, 5).map((member) => {
+                  const stat = live.data?.members.find((m) => m.user_id === member.userId);
+                  return (
+                    <StoryCircle
+                      key={member.userId}
+                      size="sm"
+                      name={member.userId === user ? 'You' : (member.firstName ?? 'Member')}
+                      face={initials(member.firstName)}
+                      status={storyStatus({ pct: stat?.pct, target: 80, quietDays: member.userId === user ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS })}
+                      to="/community/family"
+                    />
+                  );
+                })
+              : Array.from({ length: 5 }, (_, i) => (
+                  <span key={i} className={s.storySkeleton} aria-hidden="true">
+                    <Skeleton className={s.storySkeletonFace} />
+                    <Skeleton className={s.storySkeletonLine} />
+                  </span>
+                ))}
           </div>
         </div>
       )}
@@ -78,6 +87,7 @@ export function Component() {
       {active ? (
         feed.data ? (
           <FeedView
+            kind={tab}
             feed={feed.data}
             write={write}
             page={page}

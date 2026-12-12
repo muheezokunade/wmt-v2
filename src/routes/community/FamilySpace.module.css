@@ -50,10 +50,18 @@
 .prompt { background: var(--tint-quran); }
 .postHead { font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
 .postBody { font-size: 0.9375rem; line-height: 1.3125rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.composer { margin-top: 12px; display: grid; gap: 8px; justify-items: end; }
-.input { width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; }
+.composer { position: relative; margin-top: 12px; }
+.input { display: block; width: 100%; box-sizing: border-box; min-height: 72px; padding: 10px 52px 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; }
 .muted { margin: 12px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 
 /* D-13 follow-up: voice notes in the thread. */
 .postVoice { display: block; margin-top: 6px; }
 .recorder { margin-top: 12px; display: grid; gap: 10px; }
+
+.send {
+  position: absolute; right: 4px; bottom: 4px; width: var(--tap); height: var(--tap);
+  display: grid; place-items: center; padding: 0; border: none; border-radius: 999px;
+  background: none; color: var(--ink); cursor: pointer;
+}
+.send:disabled { opacity: 0.4; cursor: default; }
+.send:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

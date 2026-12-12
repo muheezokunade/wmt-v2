@@ -111,6 +111,17 @@ describe('formatDuration', () => {
   });
 });
 
+describe('storyStatus (UI audit finding 17)', () => {
+  it('says on track, not yet, quiet, private or missed by one rule', async () => {
+    const { storyStatus } = await import('./storyStatus');
+    expect(storyStatus({ pct: 80, target: 80 })).toBe('onTrack');
+    expect(storyStatus({ pct: 40, target: 80 })).toBe('behind');
+    expect(storyStatus({ pct: 90, target: 80, quietDays: 2 })).toBe('quiet');
+    expect(storyStatus({ pct: null, target: 80 })).toBe('private');
+    expect(storyStatus({ pct: 90, target: 80, missed: true })).toBe('missed');
+  });
+});
+
 describe('BuildBadge (#27, 12 Dec)', () => {
   it('shows Staging on any build that is not production', async () => {
     const { BuildBadge } = await import('./BuildBadge');

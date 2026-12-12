@@ -7,6 +7,7 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
   await page.goto('/dev/community');
   await expect(page.getByText('Anonymous',{exact:true})).toBeVisible();
+  await expect(page.getByText('What’s weighing on you today?')).toBeVisible(); // finding 18: the Rant wall's own prompt
   await page.getByRole('button',{name:'Felt this',exact:true}).click();
   await expect(page.getByRole('button',{name:'You felt this'})).toBeVisible();
   expect(await fits()).toBe(true);
@@ -14,8 +15,9 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   await expect(page.getByRole('heading',{name:'New post'})).toBeVisible();
   await expect(page.getByLabel('Post anonymously', { exact: true })).toBeChecked();
   expect(await fits()).toBe(true);
-  await page.getByRole('button',{name:'Back'}).click();
-  await page.getByRole('link',{name:'Moderation queue'}).click();
+  // UI audit finding 18: the queue is reached from You's admin rows, not from the member feed.
+  await expect(page.getByRole('link',{name:'Moderation queue'})).toHaveCount(0);
+  await page.goto('/dev/community/moderation');
   await page.getByRole('button',{name:'Hide post'}).click();
   await expect(page.getByText('No reports waiting.')).toBeVisible();
   expect(await fits()).toBe(true);

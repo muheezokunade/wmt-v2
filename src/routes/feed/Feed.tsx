@@ -181,6 +181,13 @@ export function FeedCard({
   );
 }
 
+const TAB_PROMPTS: Record<string, string | undefined> = {
+  rant: 'What’s weighing on you today?',
+  dua: 'What should your family and WMT make du’a for?',
+  wins: 'What’s one win you want to remember?',
+  deeds: 'What small kindness did you do today?',
+};
+
 export function FeedView({
   feed,
   write,
@@ -188,7 +195,10 @@ export function FeedView({
   onPage,
   base = '/community',
   loadMedia,
+  kind,
 }: {
+  /** The wall on show; its own prompt replaces the general one. */
+  kind?: string;
   feed: CommunityFeed;
   write: CommunityWrite;
   page: number;
@@ -198,12 +208,8 @@ export function FeedView({
 }) {
   return (
     <div className={s.body}>
-      {feed.prompt && <p className={s.prompt}>{feed.prompt}</p>}
-      {feed.can_moderate && (
-        <ButtonLink variant="secondary" to={base + '/moderation'}>
-          Moderation queue
-        </ButtonLink>
-      )}
+      {/* UI audit finding 18: each wall asks its own question; moderation lives with the admin rows on You. */}
+      {(kind ? TAB_PROMPTS[kind] : feed.prompt) && <p className={s.prompt}>{kind ? TAB_PROMPTS[kind] : feed.prompt}</p>}
       {feed.posts.length ? (
         feed.posts.map((post) => (
           <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />

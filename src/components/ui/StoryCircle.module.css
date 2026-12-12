@@ -25,7 +25,8 @@
   overflow: hidden;
   background: var(--chip);
   color: var(--ink);
-  font-size: 0.875rem;
+  /* Inside a fixed circle: grows with text size up to 16px. */
+  font-size: min(0.875rem, 16px);
   font-weight: 700;
 }
 .face img { width: 100%; height: 100%; object-fit: cover; }
@@ -37,13 +38,27 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Finding 17: a status the ring says at a glance, always with the word under it. */
+.word {
+  max-width: var(--story-size);
+  margin-top: -4px;
+  font-size: var(--fs-tag);
+  line-height: 0.875rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.onTrack .word { color: var(--accent); }
+.missed .word { color: var(--danger); }
 .onTrack .ring { border-color: var(--accent); }
+.behind .ring { border-color: var(--field-border); }
+.private .ring { border-color: var(--line); }
 .missed .ring { border-color: var(--danger); }
 .quiet .ring { border-color: var(--quiet); }
 .family .ring { border-color: var(--ink); }
 .family .face { background: var(--ink); color: #ffffff; font-size: 0.8125rem; }
-.sm { width: 52px; }
-.sm .ring { width: 52px; height: 52px; padding: 2px; border-width: 2px; }
+.sm { width: 60px; }
+.sm .name, .sm .word { max-width: 60px; }
+.sm .ring { width: 52px; height: 52px; padding: 3px; border-width: 2.5px; }
 .sm .face { font-size: 0.8125rem; }
 .xs { width: 36px; }
 .xs .ring { width: 36px; height: 36px; padding: 2px; border-width: 2px; }
