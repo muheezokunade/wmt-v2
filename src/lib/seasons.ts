@@ -95,7 +95,7 @@ export function seasonCard(st: SeasonStandings): ShareCard {
   const place = st.me?.place;
   return {
     label: 'SEASON COMPLETE',
-    value: String(st.me?.points ?? 0),
+    value: (st.me?.points ?? 0).toLocaleString('en-GB'),
     unit: 'points',
     line: `I finished ${st.season.title} on track.`,
     sub: place ? `${ordinal(place)} in WMT · ${seasonDates(st.season)}` : seasonDates(st.season),
