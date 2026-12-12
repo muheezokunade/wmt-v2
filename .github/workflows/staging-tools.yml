@@ -24,6 +24,8 @@ name: Staging tools
 
 ## QA proof: refund_audit — verify the synthetic reversal, grace and audit assertions in the Actions log; all rows roll back.
 
+## QA proof: renewal_recovery — check the failure/success and advanced paid-through assertions in Actions; the global pause claim is tested on disposable DB only.
+
 on:
   workflow_dispatch:
     inputs:
@@ -55,7 +57,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit, renewal_recovery]
         default: none
 
   pull_request:
@@ -130,6 +132,13 @@ jobs:
           if psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Trialfix -f scripts/staging/prove-refund-audit.sql; then
             echo 'Expected refund proof to refuse a non-Replayfix fixture.'; exit 1
           fi
+          recovery=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Renewfix -f scripts/staging/prove-renewal-recovery.sql 2>&1) || { printf '%s\n' "$recovery"; exit 1; }
+          printf '%s\n' "$recovery"
+          grep -Fq 'Renewal recovery proved' <<< "$recovery"
+          pause_tap=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/36_renewals.test.sql)
+          printf '%s\n' "$pause_tap"
+          if grep -Eq '^not ok' <<< "$pause_tap"; then exit 1; fi
+          grep -Eq '^ok [[:digit:]]+ - the paused member is never charged' <<< "$pause_tap"
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
@@ -302,5 +311,6 @@ jobs:
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
             trial_day_eight) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/set-trial-day-eight.sql ;;
             refund_audit) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-refund-audit.sql ;;
+            renewal_recovery) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-recovery.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
