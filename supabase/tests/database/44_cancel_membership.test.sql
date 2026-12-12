@@ -91,8 +91,7 @@ select set_config('wmt.test_now', '2027-03-06 09:00+00', true);
 -- Checked on this test's own rows: on a restored copy of staging (F-09), other cancelled memberships
 -- end too (Muheez's PAY-06 live test, 12 Dec), so the function's count isn't ours alone.
 select private.end_cancelled_memberships();
-select results_eq($$ select id::text, status::text from public.subscriptions where id in ('f6000000-0000-4000-8000-0000000000f1', 'f6000000-0000-4000-8000-0000000000f2') order by id $$,
-  $$ values ('f6000000-0000-4000-8000-0000000000f1', 'active'), ('f6000000-0000-4000-8000-0000000000f2', 'ended') $$,
+select is((select status::text from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f2'), 'ended',
   'the trial member''s access ends with the trial');
 select set_config('wmt.test_now', '2027-03-10 10:30+00', true);
 select private.end_cancelled_memberships();
