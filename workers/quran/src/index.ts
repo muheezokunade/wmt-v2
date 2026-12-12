@@ -240,6 +240,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
   const reciter = url.searchParams.get('reciter');
   if (reciter !== null && !/^[1-9]\d{0,2}$/.test(reciter)) return new Response(null, { status: 400, headers });
 
+  let upstreamStarted = 0;
   try {
     const authStarted = Date.now();
     const allowed = await canRead(request, env);
@@ -255,7 +256,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
     headers.set('Content-Type', 'application/json; charset=utf-8');
     if (cached) return new Response(cached.body, { headers: withTiming() });
 
-    const upstreamStarted = Date.now();
+    upstreamStarted = Date.now();
     const content = <T,>(path: string) => quranContent<T>(env, path);
     const result = isReciters ? await reciters(env)
       : ayahMatch?.[3] ? await getTranslation(content, ayah!, ayahMatch[3] as 'en' | 'yo' | 'ha')
@@ -268,13 +269,15 @@ export async function handle(request: Request, env: Env, context: Context, cache
     context.waitUntil(cache.put(key, new Response(body, { headers: { 'Cache-Control': 'public, max-age=86400' } })));
     return new Response(body, { headers: withTiming() });
   } catch (error) {
+    // Errors say where the time went too (pre-live's missing pages took 0.5-2 s with no breakdown).
+    if (upstreamStarted) mark('qf', upstreamStarted);
     if (pageMatch && error instanceof UpstreamError && error.stage === 'content' && error.status === 404) {
       headers.set('X-Reader-Error', 'not_available:page');
-      return new Response(null, { status: 404, headers });
+      return new Response(null, { status: 404, headers: withTiming() });
     }
     if (error instanceof NotAvailable) {
       headers.set('X-Reader-Error', 'not_available:' + error.message);
-      return new Response(null, { status: 404, headers });
+      return new Response(null, { status: 404, headers: withTiming() });
     }
     // The reviewer and Workers Logs can see which step failed (e.g. "oauth:401:invalid_client") without a secret.
     const reason = error instanceof UpstreamError ? error.message
@@ -282,7 +285,7 @@ export async function handle(request: Request, env: Env, context: Context, cache
       : error instanceof Error && /^[a-z_]{1,40}$/.test(error.message) ? error.message : 'error';
     console.error(JSON.stringify({ event: 'reader_upstream_failed', path: url.pathname, reason }));
     headers.set('X-Reader-Error', reason);
-    return new Response(null, { status: 503, headers });
+    return new Response(null, { status: 503, headers: withTiming() });
   }
 }
 

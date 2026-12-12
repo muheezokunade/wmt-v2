@@ -119,6 +119,8 @@ it('says which upstream step failed, without a secret, when the reader returns 5
   expect(refused.status).toBe(503);
   expect(refused.headers.get('X-Reader-Error')).toBe('oauth:401:invalid_client');
   expect(refused.headers.get('Access-Control-Expose-Headers')).toBe('X-Reader-Error, Server-Timing');
+  // Errors say where the time went too (pre-live's missing pages were 0.5-2 s with no breakdown).
+  expect(refused.headers.get('Server-Timing')).toMatch(/qf;dur=\d+, total;dur=\d+$/);
   tokenStatus = 200;
   expect((await call('/v1/ayah/2:71/translation/en')).headers.get('X-Reader-Error')).toBe('content:429');
   const logged = log.mock.calls.map((args) => String(args[0])).join('\n');
