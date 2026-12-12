@@ -7,6 +7,7 @@ export { Hero, type HeroTint } from './Hero';
 export { PostCard } from './PostCard';
 export { Row, Tag, type TagKind } from './Row';
 export { StoryCircle, type StoryStatus } from './StoryCircle';
+export { ScreenSkeleton, Skeleton } from './Skeleton';
 export { SubHeader } from './SubHeader';
 export { TabHeader } from './TabHeader';
 export { Tabs } from './Tabs';

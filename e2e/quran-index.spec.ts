@@ -10,7 +10,7 @@ test('finds a surah, juz, page and ayah without moving tracked reading', async (
   await page.getByLabel('Find a surah').fill('1');
   await expect(page.getByRole('tabpanel', { name: 'Surahs' }).getByRole('link')).toHaveCount(1);
   await page.getByRole('link', { name: /1\. Al-Fati/ }).click();
-  await expect(page.getByText('Page 1 of 604 · Juz 1')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
   await expect(page.getByRole('button', { name: /Done reading/ })).toHaveCount(0);
 

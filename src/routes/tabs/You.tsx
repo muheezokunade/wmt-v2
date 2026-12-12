@@ -6,7 +6,7 @@ import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyDay } from '../../lib/today';
-import { useProfile } from '../../lib/you';
+import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 
@@ -19,6 +19,7 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
  */
 export function Component() {
   const unread = useUnreadCount();
+  const myInitials = useMyInitials();
   const auth = useAuth();
   const navigate = useNavigate();
   const space = useSpace();
@@ -39,7 +40,7 @@ export function Component() {
 
   return (
     <>
-      <TabHeader title="You" unread={unread} settingsTo="/you/settings" />
+      <TabHeader title="You" unread={unread} settingsTo="/you/settings" initials={myInitials} />
       <div className={s.body}>
         <section className={s.profile} aria-label="Profile">
           <span className={s.avatar} aria-hidden="true">

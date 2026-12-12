@@ -24,11 +24,12 @@ describe('Notifications in Settings (D-08)', () => {
     vi.mocked(push.pushState).mockResolvedValue('off');
     vi.mocked(push.turnOnPush).mockResolvedValue('on');
     open();
-    const toggle = await screen.findByRole('switch', { name: /Notifications on this device/ });
+    // The settings screen loads several queries first; give it longer than the 1 s default under a full run.
+    const toggle = await screen.findByRole('switch', { name: /Notifications on this device/ }, { timeout: 3000 });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     await user.click(toggle);
     await waitFor(() => expect(push.turnOnPush).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole('switch', { name: /Notifications on this device/ }).getAttribute('aria-checked')).toBe('true'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: /Notifications on this device/ }).getAttribute('aria-checked')).toBe('true'), { timeout: 3000 });
   });
 
   it('on an iPhone browser tab, explains adding WMT to the Home Screen first', async () => {

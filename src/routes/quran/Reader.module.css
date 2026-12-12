@@ -134,7 +134,7 @@
 
 .reader select,
 .reader input {
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .settings input[type='checkbox'] {
@@ -298,3 +298,31 @@
 }
 
 .pagePlaceholder > [aria-hidden]:nth-child(3n) { width: 74%; }
+
+.reader[data-facing] {
+  width: min(100%, 76rem);
+}
+
+.swipe[data-spread] {
+  display: grid;
+  direction: rtl;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(.5rem, 2vw, 1.5rem);
+}
+
+.printedPage {
+  min-width: 0;
+}
+
+.printedPage .printedNumber {
+  color: var(--ink-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+  margin: 0;
+}
+
+.swipe[data-spread] .arabic {
+  margin-block-start: .25rem;
+  padding-inline: clamp(.5rem, 1.35vw, 1.25rem);
+}

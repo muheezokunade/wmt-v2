@@ -31,7 +31,7 @@
 .eyebrow {
   margin: 0;
   font-size: var(--fs-label);
-  line-height: 16px;
+  line-height: 1rem;
   font-weight: var(--fw-label);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
@@ -39,15 +39,15 @@
 }
 .title {
   margin: 8px 0 0;
-  font-size: 32px;
-  line-height: 38px;
+  font-size: 2rem;
+  line-height: 2.375rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .lead {
   margin: 12px 0 0;
-  font-size: 17px;
-  line-height: 26px;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
   color: var(--ink-soft);
 }
 .meta {
@@ -57,20 +57,20 @@
 }
 .body h2 {
   margin: 36px 0 0;
-  font-size: 20px;
-  line-height: 26px;
+  font-size: 1.25rem;
+  line-height: 1.625rem;
   font-weight: 700;
 }
 .body h3 {
   margin: 20px 0 0;
   font-size: var(--fs-row);
-  line-height: 22px;
+  line-height: 1.375rem;
   font-weight: var(--fw-row);
 }
 .body p,
 .body li {
   font-size: var(--fs-body);
-  line-height: 24px;
+  line-height: 1.5rem;
 }
 .body p {
   margin: 8px 0 0;

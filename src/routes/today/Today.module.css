@@ -4,27 +4,32 @@
 .statusOk { color: var(--accent); }
 
 .hero { margin: 16px calc(-1 * var(--page-x)) 0; padding: 36px var(--page-x) 24px; background: var(--tint-today); }
-.arc { position: relative; width: 100%; max-width: 420px; margin: 0 auto; aspect-ratio: 358 / 200; }
-.arcSvg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.arcCenter { position: absolute; left: 0; right: 0; top: 43%; text-align: center; }
-.pct { font-size: 80px; line-height: 80px; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: lining-nums tabular-nums; }
-.pctUnit { font-size: 28px; font-weight: 400; letter-spacing: 0; }
-.arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); padding: 0 24px; }
-.stats { margin: 22px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
-.statValue { font-size: 30px; line-height: 36px; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.statLabel { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+/* UI audit finding 2: the arc and its centre text share one grid cell, so larger text grows the
+   hero instead of printing over the stat row. The SVG keeps its shape from its width and viewBox. */
+.arc { display: grid; width: 100%; max-width: 420px; margin: 0 auto; }
+.arcSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 200; overflow: visible; }
+/* 43% of the arc's height is 24% of its width (200 / 358). */
+.arcCenter { grid-area: 1 / 1; align-self: start; padding-top: 24%; text-align: center; }
+.pct { font-size: min(5rem, 22vw); line-height: 1; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: lining-nums tabular-nums; }
+.pctUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
+.arcSub { margin-top: 6px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); padding: 0 16%; } /* inside the arc, clear of the Fajr and Lock labels */
+.stats { margin: 24px auto 0; max-width: 420px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+/* The big numbers are already large: they stop growing at ~8vw so three fit side by side at any text size. */
+.stats > div { min-width: 0; }
+.statValue { flex-wrap: wrap; overflow-wrap: anywhere; font-size: min(1.875rem, 8vw); line-height: 1.2; font-weight: 400; letter-spacing: -0.02em; font-variant-numeric: lining-nums tabular-nums; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.statLabel { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 /* The belt as a small belt (a pill with a 1px edge and a knot), so White doesn't read as an empty checkbox. */
 .beltDot { position: relative; width: 22px; height: 8px; border-radius: var(--radius-pill); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); box-sizing: border-box; }
 .beltDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 10px; transform: translate(-50%, -50%); border-radius: 1px; background: inherit; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 
 .card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
-.cardText { margin: 0; font-size: 15px; line-height: 22px; text-align: center; text-wrap: balance; }
+.cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
-.notice { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--danger); text-align: center; }
+.notice { margin: 16px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); text-align: center; }
 
-.quick { margin-top: 30px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.quickItem { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink); font-size: 12px; line-height: 16px; font-weight: 500; text-decoration: none; }
+.quick { margin-top: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.quickItem { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--ink); font-size: 0.75rem; line-height: 1rem; font-weight: 500; text-decoration: none; }
 .quickIcon { width: 56px; height: 56px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--chip); }
 
 .list { margin-top: 30px; border-top: 1px solid var(--line); }
@@ -32,48 +37,53 @@
   width: 100%; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 0;
   border: none; border-bottom: 1px solid var(--line); background: transparent; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
 }
-.listTitle { display: block; font-size: 16px; line-height: 22px; font-weight: 500; }
-.listSub { display: block; font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+.listTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 500; }
+.listSub { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .chev { transition: transform 0.15s; }
 .chevOpen { transform: rotate(90deg); }
 .task {
   width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 8px 0 8px 4px;
   border: none; border-bottom: 1px solid var(--line); background: transparent; cursor: pointer; text-align: left; color: var(--ink); font: inherit;
 }
-.task:disabled { cursor: default; }
-.taskWhen { width: 56px; flex: none; font-size: 13px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.taskTitle { flex: 1; font-size: 15px; line-height: 20px; }
+.task:disabled, .task[aria-disabled='true'] { cursor: default; }
+/* Ticking paused (an overdue item or the fee): the rows say so instead of looking live. */
+.taskPaused .taskTitle, .taskPaused .taskWhen { color: var(--ink-muted); }
+.taskPaused .check { opacity: 0.4; color: var(--ink); }
+.lock { display: block; }
+
+.taskWhen { width: 56px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.taskTitle { flex: 1; font-size: 0.9375rem; line-height: 1.25rem; }
 .taskDone { color: var(--ink-muted); }
-.must { margin-left: 8px; font-size: 11px; letter-spacing: 0.06em; color: var(--ink-muted); }
+.must { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
 .check {
   width: 22px; height: 22px; flex: none; border-radius: var(--radius-pill); box-sizing: border-box; display: grid; place-items: center;
   border: 1.5px solid var(--ink-muted); color: var(--surface);
 }
 .checkOn { background: var(--ink); border-color: var(--ink); }
-.empty { padding: 16px 0; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
+.empty { padding: 16px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
 
 .family { display: block; padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .familyHead { display: flex; justify-content: space-between; align-items: baseline; }
-.familyName { font-size: 16px; font-weight: 600; }
-.familyCount { font-size: 14px; color: var(--ink-muted); }
+.familyName { font-size: 1rem; font-weight: 600; }
+.familyCount { font-size: 0.875rem; color: var(--ink-muted); }
 .circles { margin-top: 14px; display: flex; gap: 12px; overflow: hidden; }
-.person { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; }
+.person { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
 .ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: var(--radius-pill); padding: 3px; border: 2.5px solid var(--line); display: block; }
 .ringOk { border-color: var(--accent); }
 .ringLow { border-color: var(--ink-muted); }
-.face { width: 100%; height: 100%; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: 14px; font-weight: 700; background: var(--chip); }
+.face { width: 100%; height: 100%; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: 0.875rem; font-weight: 700; background: var(--chip); }
 
 /* D-14: built-in salah line, and Dec-38 for sisters */
 .salah { padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
-.salahLabel { font-size: 13px; color: var(--ink-muted); }
-.salahNote { margin: 0 0 8px; padding: 10px 12px; border-radius: 4px; background: var(--tint-quran); font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.salahLabel { font-size: 0.8125rem; color: var(--ink-muted); }
+.salahNote { margin: 0 0 8px; padding: 10px 12px; border-radius: 4px; background: var(--tint-quran); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
 .salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
 .salahGotIt::before { content: ''; position: absolute; inset: -12px -8px; }
 .salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-.salahHead .salahGotIt { flex: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.salahHead .salahGotIt { flex: none; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
 .salahNote[hidden] { display: none; }
 /* D-19: Taraweeh, a Ramadan bonus. */
-.bonusNote { margin: 0; padding: 8px 0 12px 74px; font-size: 13px; line-height: 18px; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
+.bonusNote { margin: 0; padding: 8px 0 12px 74px; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); border-bottom: 1px solid var(--line); }
 
 /* D-16: tomorrow's plan on an empty day. */
 .plan { margin: 0; padding: 0; list-style: none; }
@@ -81,7 +91,30 @@
 .cityPrompt {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); padding: 12px;
   margin-top: 12px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--label-today);
-  font-size: var(--fs-meta); line-height: 20px; font-weight: 600; text-decoration: none;
+  font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; text-decoration: none;
 }
-.familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 20px; color: var(--ink-muted); }
-.zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 20px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+/* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
+.alert {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 16px; padding: 12px 16px; border-radius: 4px; background: var(--tint-money, var(--chip));
+}
+.alertText { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.alert > a { flex: none; white-space: nowrap; }
+
+/* Finding 21: the list under small headers instead of a time column. */
+.groupHead {
+  margin: 0; padding: 18px 0 6px; border-bottom: 1px solid var(--line);
+  font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted);
+}
+.taskTime { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+
+/* "Your week is ready" as a row under the list (row 16 / 600, 14px padding, chevron). */
+.weekRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0;
+  border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none;
+}
+.weekTitle { display: block; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; }
+.weekSub { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }

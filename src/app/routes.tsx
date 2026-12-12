@@ -1,8 +1,12 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
+import type { RouteTitle } from './RouteFocus';
 
 import * as Today from '../routes/tabs/Today';
 import { Home, Info as WebsiteInfo } from '../routes/website/Website';
+
+const growTitle: RouteTitle = ({ section }) =>
+  `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
 
 // Today still starts with the app bundle. The other routes load their own chunks.
 export const routes: RouteObject[] = [
@@ -24,65 +28,66 @@ export const routes: RouteObject[] = [
       { path: '/checklist', element: <Navigate to="/today" replace /> },
       { path: '/finance/*', element: <Navigate to="/grow/money" replace /> },
       { path: '/more', element: <Navigate to="/you" replace /> },
-      { path: '/today', Component: Today.Component },
-      { path: '/today/week', lazy: () => import('../routes/story/Story') },
+      { handle: { title: "Today" }, path: '/today', Component: Today.Component },
+      { handle: { title: "Your week" }, path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
-      { path: '/today/close', lazy: () => import('../routes/close/Close') },
+      { handle: { title: "Close your day" }, path: '/today/close', lazy: () => import('../routes/close/Close') },
       // D-11: the first 10 days.
       { path: '/welcome', element: <Navigate to="/welcome/1" replace /> },
-      { path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
+      { handle: { title: "Welcome" }, path: '/welcome/:step', lazy: () => import('../routes/welcome/Welcome') },
       // D-05: one missed-day item (voice note or donation proof).
-      { path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
-      { path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
-      { path: '/goals', lazy: () => import('../routes/tabs/Goals') },
-      { path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
-      { path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
+      { handle: { title: "Notifications" }, path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
+      { handle: { title: "Missed day" }, path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
+      { handle: { title: "Goals" }, path: '/goals', lazy: () => import('../routes/tabs/Goals') },
+      { handle: { title: "Year · Goals" }, path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
+      { handle: { title: "Past goals" }, path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
       // D-01: add, edit and plan (07 Part B: /goals/:id/edit, /goals/plan).
       // G-13: the year Wrapped.
-      { path: '/goals/wrapped/:year', lazy: () => import('../routes/goals/Wrapped') },
+      { handle: { title: "Your year" }, path: '/goals/wrapped/:year', lazy: () => import('../routes/goals/Wrapped') },
       // G-13: the month review.
-      { path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
-      { path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
-      { path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
-      { path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
-      { path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
-      { path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
-      { path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
-      { path: '/community', lazy: () => import('../routes/tabs/Community') },
+      { handle: { title: "Month review" }, path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
+      { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
+      { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
+      { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
+      { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
+      { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
+      { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
-      { path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
-      { path: '/admin/families', lazy: () => import('../routes/admin/Families') },
+      { handle: { title: "Family" }, path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
+      { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
       // D-12: free days (DEC-17).
-      { path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
+      { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
       // A-01: the missed-day queue.
-      { path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
       // D-20: requests for more time (only the owner decides).
-      { path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
-      { path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
-      { path: '/admin/members', lazy: () => import('../routes/admin/Members') },
+      { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
+      { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
+      { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
-      { path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
-      { path: '/grow/quran/index', lazy: () => import('../routes/quran/ReaderIndex') },
-      { path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
-      { path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
-      { path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
-      { path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
-      { path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
-      { path: '/grow/money/:screen/:entry?', lazy: () => import('../routes/money/Money') },
-      { path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
-      { path: '/you', lazy: () => import('../routes/tabs/You') },
+      { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
+      { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },
+      { handle: { title: "Find a page · Qur'an · Grow" }, path: '/grow/quran/index', lazy: () => import('../routes/quran/ReaderIndex') },
+      { handle: { title: "Qur'an reader · Grow" }, path: '/grow/quran/read', lazy: () => import('../routes/quran/Reader') },
+      { handle: { title: "Revision bank · Grow" }, path: '/grow/quran/revision', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="revision" /> })) },
+      { handle: { title: "Recitation check · Grow" }, path: '/grow/quran/check', lazy: () => import('../routes/quran/Quran').then(({ Quran }) => ({ Component: () => <Quran screen="recitation" /> })) },
+      { handle: { title: "Course · Learn · Grow" }, path: '/grow/learn/:course', lazy: () => import('../routes/learn/Course') },
+      { handle: { title: "Donations · Money · Grow" }, path: '/grow/money/donations', lazy: () => import('../routes/donations/History') },
+      { handle: { title: "Money · Grow" }, path: '/grow/money/:screen/:entry?', lazy: () => import('../routes/money/Money') },
+      { handle: { title: growTitle }, path: '/grow/:section', lazy: () => import('../routes/tabs/Grow') },
+      { handle: { title: "You" }, path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
-      { path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
       // PAY-02: plan, Pay with Paystack Popup, payments.
-      { path: '/you/membership', lazy: () => import('../routes/you/Membership') },
+      { handle: { title: "Membership" }, path: '/you/membership', lazy: () => import('../routes/you/Membership') },
       // G-06: certificates, each printable with its public code.
-      { path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
-      { path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
-      { path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
+      { handle: { title: "Certificates" }, path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
+      { handle: { title: "Certificate" }, path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
+      { handle: { title: "Delete account" }, path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
-      { path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
-      { path: '/you/grace/comeback', lazy: () => import('../routes/grace/Comeback') },
-      { path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
+      { handle: { title: "Leave and grace" }, path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
+      { handle: { title: "Come back" }, path: '/you/grace/comeback', lazy: () => import('../routes/grace/Comeback') },
+      { handle: { title: "Pause" }, path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).

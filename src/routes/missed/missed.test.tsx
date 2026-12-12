@@ -32,13 +32,13 @@ function item(overrides: Partial<missed.MissItem> = {}): missed.MissItem {
 
 describe('missed-day wording (D-05)', () => {
   it('puts the most pressing item on the one card', () => {
-    expect(missed.missCard([item()], 'Africa/Lagos', NOW)?.text).toBe('You missed yesterday. Record your voice note by 9am.');
+    expect(missed.missCard([item()], 'Africa/Lagos', NOW)?.text).toBe('You missed yesterday. Record your voice note by 9:00am.');
     expect(
       missed.missCard([item({ kind: 'buddy_note', member_id: 'u2', min_seconds: 120, member: { first_name: 'Yusuf', gender: 'brother' } })], 'Africa/Lagos', NOW)?.text,
-    ).toBe('Yusuf missed yesterday. Send him a voice note by 9am.');
+    ).toBe('Yusuf missed yesterday. Send him a voice note by 9:00am.');
     expect(
       missed.missCard([item({ kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: '2027-03-13T22:00:00Z' })], 'Africa/Lagos', NOW)?.text,
-    ).toBe('Give ₦5,000 to a charity and upload the proof by 11pm Sat 13 Mar.');
+    ).toBe('Give ₦5,000 to a charity and upload the proof by 11:00pm Sat 13 Mar.');
     const later = Date.parse('2027-03-11T08:30:00Z');
     expect(missed.missCard([item()], 'Africa/Lagos', later)).toMatchObject({ text: 'Your voice note is overdue. Record it to tick again.', blocked: true });
     expect(missed.missCard([item({ status: 'submitted' })], 'Africa/Lagos', NOW)).toBeNull();
@@ -46,8 +46,8 @@ describe('missed-day wording (D-05)', () => {
   });
 
   it('shows deadlines on the member’s own clock', () => {
-    expect(missed.dueText('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toBe('9am');
-    expect(missed.dueText('2027-03-13T22:00:00Z', 'Africa/Lagos', NOW)).toBe('11pm Sat 13 Mar');
+    expect(missed.dueText('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toBe('9:00am');
+    expect(missed.dueText('2027-03-13T22:00:00Z', 'Africa/Lagos', NOW)).toBe('11:00pm Sat 13 Mar');
     expect(missed.naira(500000)).toBe('₦5,000');
   });
 });

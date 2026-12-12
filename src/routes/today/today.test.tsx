@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as ticks from '../../lib/ticks';
@@ -63,11 +63,11 @@ describe('Today helpers', () => {
   });
 
   it('tells the time in the member’s own zone', () => {
-    expect(clockIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'))).toBe('11pm');
+    expect(clockIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'))).toBe('11:00pm');
     expect(clockIn('UTC', new Date('2027-03-11T00:00:00Z'))).toBe('midnight');
     expect(hoursIn('Africa/Lagos', new Date('2027-03-10T22:00:00Z'), '2027-03-10')).toBe(23);
     expect(hoursIn('UTC', new Date('2027-03-11T00:30:00Z'), '2027-03-10')).toBe(24.5);
-    expect(taskWhen({ anchor: 'at_time', at_time: '05:20' })).toBe('5:20');
+    expect(taskWhen({ anchor: 'at_time', at_time: '05:20' })).toBe('5:20am');
     expect(taskWhen({ anchor: 'after_fajr', at_time: null })).toBe('Fajr');
   });
 });
@@ -80,9 +80,11 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getByText('2,860')).toBeTruthy();
     expect(screen.getByText('Yellow')).toBeTruthy();
-    expect(screen.getByText(/1 of 3 done · locks 11pm/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Pray Fajr on time/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/1 of 3 done · locks 11:00pm/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('MUST')).toBeTruthy();
+    // UI audit finding 21: grouped under headers, no time column.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(expect.arrayContaining(['EVENING']));
     expect(screen.getByText('1 of 3 on track')).toBeTruthy(); // Halimah; Yusuf hasn't consented
     expect(screen.getByRole('link', { name: /^.+ · Your profile$/ }).getAttribute('href')).toBe('/you');
     expect(screen.getByRole('link', { name: /Ihsan family 1 of 3 on track.*Halimah/ }).getAttribute('href'))
@@ -99,17 +101,17 @@ describe('Today (D-02)', () => {
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
     const user = userEvent.setup();
     const first = open(day());
-    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' })); // D-17: confirm first
     expect(screen.getByText('66')).toBeTruthy(); // 2 of 3, rounded down as the engine does
-    expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
     expect(ticks.flushTicks).toHaveBeenCalled();
     first.unmount();
 
     // A refresh: the server hasn't got the tick yet, but the queue still has it.
     open(day());
     expect(await screen.findByText('66')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Read 2 pages/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('counts down the last hour on the one card', async () => {
@@ -124,8 +126,8 @@ describe('Today (D-02)', () => {
   it('after the lock, nothing can be ticked', async () => {
     open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
     expect(await screen.findByText('The day counted. +10 XP · +1 coin')).toBeTruthy();
-    expect((screen.getByRole('button', { name: /Walk 6,000 steps/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText(/locked at 11pm/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
   });
 
   it('asks for a plan in the month-end window, and a first goal when there is none', async () => {
@@ -150,7 +152,7 @@ describe('Today (D-02)', () => {
     expect(await screen.findByText('Your voice note is overdue. Record it to tick again.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/i1');
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
-    expect((screen.getByRole('button', { name: /Walk 6,000 steps/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your overdue item is done/)).toBeTruthy();
   });
 
@@ -163,10 +165,10 @@ describe('Today (D-02)', () => {
     view.queryClient.setQueryData(['prayer-times', 'lagos|nigeria|3', '2027-03-10'], {
       day: '2027-03-10', fajr: '05:31', dhuhr: '12:38', asr: '15:58', maghrib: '18:42', isha: '19:51', stale: false,
     });
-    expect(await screen.findByText('05:31')).toBeTruthy(); // Fajr
+    expect(await screen.findByText('5:31am')).toBeTruthy(); // Fajr
     expect(screen.getByText('Maghrib')).toBeTruthy();
     expect(screen.getByText('Isha')).toBeTruthy();
-    expect(screen.getByText('19:51')).toBeTruthy();
+    expect(screen.getByText('7:51pm')).toBeTruthy();
   });
 
   it('puts a London city\'s prayers on a Lagos member\'s clock, and says the zones differ (audit, 6 Dec)', async () => {
@@ -178,7 +180,7 @@ describe('Today (D-02)', () => {
     view.queryClient.setQueryData(['prayer-times', 'london|uk|3', '2027-03-10'], {
       day: '2027-03-10', fajr: '05:03', dhuhr: '12:12', asr: '15:10', maghrib: '17:58', isha: '19:31', stale: false, tz: 'Europe/London',
     });
-    expect(await screen.findByText('06:03')).toBeTruthy(); // Fajr, on Lagos time
+    expect(await screen.findByText('6:03am')).toBeTruthy(); // Fajr, on Lagos time
     expect(screen.getByRole('note').textContent).toMatch(/prayer city is on Europe\/London time; your day runs on Africa\/Lagos/);
   });
 
@@ -227,7 +229,7 @@ describe('Built-in salah (D-14, Dec-38)', () => {
   it('puts each prayer at its own time, just before what comes after it', () => {
     expect(taskHour({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe(16.4);
     expect(taskHour({ anchor: 'after_asr', at_time: null }, prayers)).toBeCloseTo(16.65);
-    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe('4:24');
+    expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' }, prayers)).toBe('4:24pm');
     expect(taskWhen({ anchor: 'after_asr', at_time: null, builtin: 'asr' })).toBe('Salah');
   });
 
@@ -235,7 +237,7 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const user = userEvent.setup();
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos' });
-    expect(await screen.findByRole('button', { name: /Asr/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /Asr/ })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: "What's this?" }));
     expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
     expect(screen.queryByText(/Not praying these days/)).toBeNull();
@@ -251,8 +253,8 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
     await user.click(screen.getByRole('switch', { name: /Excused days/ }));
-    expect(screen.getByRole('button', { name: /Remember Allah · Asr time/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Walk 6,000 steps/ })).toBeTruthy(); // other actions unchanged
+    expect(screen.getByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy(); // other actions unchanged
     expect(window.localStorage.getItem('wmt.excused-days')).toBe('1');
   });
 });
@@ -286,7 +288,7 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByText("Tomorrow's plan")).toBeTruthy();
     const rows = screen.getByRole('list', { name: "Tomorrow's actions" }).querySelectorAll('li');
     expect([...rows].map((r) => r.textContent)).toEqual([
-      'SalahFajr', '6:30Walk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
+      'SalahFajr', '6:30amWalk 20 minutes', 'SalahDhuhr', 'SalahAsr', 'SalahMaghrib', 'SalahIsha',
     ]);
     expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
     expect(screen.queryByText('0%')).toBeNull();
@@ -336,19 +338,19 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
   it('on a Ramadan day, Taraweeh only shows after Isha (Dec-43, audit 6 Dec)', async () => {
     open(day({ bonus: [taraweeh] }));   // noon
     expect(await screen.findByText(/1 of 3 done/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Taraweeh/ })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: /Taraweeh/ })).toBeNull();
   });
 
   it('on a Ramadan night, Taraweeh is a bonus: ticked after a confirm, never in the count', async () => {
     const user = userEvent.setup();
     open(day({ bonus: [taraweeh] }, '2027-03-10T20:30:00Z'));   // 21:30 in Lagos, after Isha
-    const row = await screen.findByRole('button', { name: /Taraweeh/ });
+    const row = await screen.findByRole('checkbox', { name: /Taraweeh/ });
     expect(row.textContent).toContain('BONUS');
     expect(screen.getByText("Taraweeh is a Ramadan bonus. It doesn't count toward your day.")).toBeTruthy();
     expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
     await user.click(row);
     await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
-    expect(screen.getByRole('button', { name: /Taraweeh/ }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('checkbox', { name: /Taraweeh/ }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByText('33')).toBeTruthy(); // the ring hasn't moved
     expect(screen.getByText(/1 of 3 done/)).toBeTruthy();
     expect(ticks.pendingFor(TEST_USER.id, '2027-03-10').get('tw')).toBe(true);
@@ -356,8 +358,8 @@ describe("Jumu'ah and Taraweeh (D-19, Dec-43)", () => {
 
   it('on an ordinary night there is no Taraweeh row', async () => {
     open(day());
-    expect(await screen.findByRole('button', { name: /Walk 6,000 steps/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Taraweeh/ })).toBeNull();
+    expect(await screen.findByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Taraweeh/ })).toBeNull();
     expect(screen.queryByText(/Ramadan bonus/)).toBeNull();
   });
 
@@ -373,7 +375,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before a tick; "Not yet" and Escape change nothing; "Yes, Alhamdulillah" ticks', async () => {
     const user = userEvent.setup();
     open(day());
-    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     const sheet = screen.getByRole('dialog', { name: 'Are you sure?' });
     expect(sheet.textContent).toContain("We don't see what you do in private, but Allaah sees you.");
     expect(sheet.textContent).toContain("Did you complete Read 2 pages of Qur'an to the required standard?");
@@ -383,12 +385,12 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     expect(screen.getByText('33')).toBeTruthy();
     expect(ticks.flushTicks).not.toHaveBeenCalledWith(expect.anything(), expect.anything());
 
-    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('33')).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
     await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
     expect(screen.getByText('66')).toBeTruthy();
   });
@@ -396,12 +398,12 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('asks before an untick; "Keep it checked" keeps it; "Yes, uncheck it" unticks', async () => {
     const user = userEvent.setup();
     open(day());
-    await user.click(await screen.findByRole('button', { name: /Pray Fajr on time/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /Pray Fajr on time/ }));
     const sheet = screen.getByRole('dialog', { name: 'Uncheck this task?' });
     expect(sheet.textContent).toContain("This will remove Pray Fajr on time from today's completed tasks and may lower your percentage.");
     await user.click(screen.getByRole('button', { name: 'Keep it checked' }));
     expect(screen.getByText('33')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /Pray Fajr on time/ }));
+    await user.click(screen.getByRole('checkbox', { name: /Pray Fajr on time/ }));
     await user.click(screen.getByRole('button', { name: 'Yes, uncheck it' }));
     expect(screen.getByText('0')).toBeTruthy();
   });
@@ -409,7 +411,7 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   it('keeps focus inside the sheet', async () => {
     const user = userEvent.setup();
     open(day());
-    await user.click(await screen.findByRole('button', { name: /Read 2 pages/ }));
+    await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
     await user.tab();
     expect(document.activeElement?.textContent).toBe('Not yet');
     await user.tab();
@@ -429,7 +431,7 @@ describe('A missed renewal (PAY-04)', () => {
     });
     expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
-    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 
   it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
@@ -440,8 +442,12 @@ describe('A missed renewal (PAY-04)', () => {
     });
     expect(await screen.findByText('Ticking is paused until your membership is renewed.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
-    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/paused until your membership is renewed/, { selector: 'span' })).toBeTruthy();
+    // UI audit finding 5: one line above the list says why, with the way back.
+    // UI audit findings 1 and 5: the way back is one alert right above the list, the only ink button.
+    const alert = screen.getByRole('region', { name: 'Ticking is paused' });
+    expect(within(alert).getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
   });
 });
 
@@ -461,7 +467,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('earlier in the trial, nothing to pay yet', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-16T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByRole('button', { name: /Read 2 pages/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /Read 2 pages/ })).toBeTruthy();
     expect(screen.queryByText(/Your free trial ends/)).toBeNull();
   });
 
@@ -472,7 +478,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
       plan, card: null, payments: [],
     });
     expect(await screen.findByText('Your free trial has ended. Pay ₦5,000 by Sun 14 Mar to keep ticking.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Read 2 pages/ }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
   });
 });
 

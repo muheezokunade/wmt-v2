@@ -18,6 +18,7 @@ import {
   type NudgeResult,
 } from '../../lib/familySpace';
 import s from './FamilySpace.module.css';
+import { formatTimeIn } from '../../lib/time';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
@@ -33,7 +34,7 @@ const NUDGE_WORDS: Record<NudgeResult, string> = {
   limit: "That's 3 nudges to them today.",
 };
 const when = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
+  `${new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(iso))} ${formatTimeIn(new Date(iso))}`;
 export function Component() {
   const space = useSpace();
   const auth = useAuth();

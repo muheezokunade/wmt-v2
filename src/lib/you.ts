@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { useAuth } from './auth';
+import { initials } from './families';
 import { fileContent, isFilesConfigured } from './files';
 import { makeZip, type ZipEntry } from './zip';
 
@@ -26,6 +28,12 @@ export type Profile = {
 };
 
 export const profileKey = (userId: string) => ['profile', userId] as const;
+
+/** The signed-in member's initials for the header avatar on every tab (UI audit finding 27). */
+export function useMyInitials(): string {
+  const user = useAuth().user?.id ?? null;
+  return initials(useProfile(user).data?.first_name ?? null);
+}
 
 export function useProfile(userId: string | null) {
   return useQuery({

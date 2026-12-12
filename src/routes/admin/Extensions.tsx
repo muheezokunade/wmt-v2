@@ -5,6 +5,7 @@ import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
 import s from './Admin.module.css';
+import { formatDateTimeIn } from '../../lib/time';
 
 /**
  * /admin/extensions (D-20, Dec-52): members' requests for more time on a donation or a renewal.
@@ -12,9 +13,7 @@ import s from './Admin.module.css';
  */
 const KIND = { donation: 'Missed-day donation', renewal: 'Membership renewal' } as const;
 const STATUS = { approved: 'APPROVED', declined: 'DECLINED', expired: 'NO ANSWER', pending: 'OPEN' } as const;
-const when = (at: string, timeZone: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone })
-    .format(new Date(at)).replace(' am', 'am').replace(' pm', 'pm');
+const when = (at: string, timeZone: string) => formatDateTimeIn(new Date(at), timeZone);
 /** The day after the deadline, in the member's zone, as yyyy-mm-dd: the earliest new date. */
 const dayAfter = (at: string, timeZone: string) => {
   const local = new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at));
@@ -55,10 +54,10 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
         <>
           <label className={s.label} htmlFor={`date-${r.id}`}>New date</label>
           <input id={`date-${r.id}`} className={s.input} type="date" min={dayAfter(r.deadline, tz)} value={date}
-            onChange={(e) => setDate(e.target.value)} style={{ fontSize: 16 }} />
+            onChange={(e) => setDate(e.target.value)} />
           <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (optional)</label>
           <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
-            style={{ fontSize: 16 }} />
+            />
           <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
             <Button disabled={busy || !date} onClick={() => void decide(true)}>Approve</Button>
             <Button variant="secondary" disabled={busy} onClick={() => void decide(false)}>Decline</Button>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, TextLink } from '../../components/ui';
 import { donationNaira, useMissedDonations, type DonationData, type DonationPeriod } from '../../lib/missedDonations';
 import s from './Donations.module.css';
+import { formatDateTimeIn } from '../../lib/time';
 
 const periods: { id: DonationPeriod; name: string }[] = [
   { id: 'today', name: 'Today' }, { id: 'month', name: 'This month' }, { id: 'all', name: 'All time' },
@@ -12,9 +13,7 @@ export function DonationSectionView({ data, history, upload }: {
 }) {
   const [period, setPeriod] = useState<DonationPeriod>('month');
   const total = data.periods[period];
-  const due = data.unpaid && new Intl.DateTimeFormat('en-GB', {
-    timeZone: data.time_zone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-  }).format(new Date(data.unpaid.due_at));
+  const due = data.unpaid && formatDateTimeIn(new Date(data.unpaid.due_at), data.time_zone);
   return (
     <section className={s.donations} aria-labelledby="donated-title">
       <div className={s.head}>

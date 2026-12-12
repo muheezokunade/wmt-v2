@@ -53,6 +53,6 @@
   border-radius: .5rem;
   background: var(--surface);
   color: var(--ink);
-  font-size: max(1rem, 16px);
+  font-size: 1rem;
 }
 .focus progress { accent-color: var(--label-quran); }

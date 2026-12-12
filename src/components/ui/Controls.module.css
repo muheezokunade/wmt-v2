@@ -13,7 +13,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--fs-small);
-  line-height: 18px;
+  line-height: 1.125rem;
   font-weight: 600;
 }
 /* The visible chip is 34px (canvas); the hit area grows to the 44px tap target. */
@@ -33,8 +33,8 @@
   border-bottom: 1px solid var(--line);
 }
 .toggleText { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.toggleTitle { display: block; font-size: var(--fs-body); line-height: 22px; font-weight: 600; }
-.toggleSub { display: block; font-size: var(--fs-small); line-height: 18px; color: var(--ink-muted); }
+.toggleTitle { display: block; font-size: var(--fs-body); line-height: 1.375rem; font-weight: 600; }
+.toggleSub { display: block; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
 .toggle {
   position: relative;
   flex: none;
@@ -78,10 +78,10 @@
   background: none;
   color: var(--field-help-ink, var(--accent));
   font: inherit;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
 }
 .helpButton::before { content: ''; position: absolute; inset: -12px -8px; }
-.helpText { flex-basis: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 4px; background: var(--chip); font-size: 14px; line-height: 21px; color: var(--ink-soft); }
+.helpText { flex-basis: 100%; margin: 0 0 10px; padding: 10px 12px; border-radius: 4px; background: var(--chip); font-size: 0.875rem; line-height: 1.3125rem; color: var(--ink-soft); }
 .helpText[hidden] { display: none; }
