@@ -40,4 +40,11 @@ psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=maryam -f d11-check.sql
 [ "$(q -v first_name=Maryam -f signin-email.sql)" = "$second" ] || fail "signin-email didn't find Maryam's address"
 if q -v first_name=Nobody -f d11-check.sql 2>/dev/null; then fail "picked a member who doesn't exist"; fi
 
+echo "== G-17: a prayer city by first name"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=London -f g17-city.sql
+[ "$(q -c "select prayer_city || '|' || prayer_country || '|' || prayer_method from public.profiles where id = '$moved_id'")" = "London|United Kingdom|3" ] || fail "London wasn't set"
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Abuja -f g17-city.sql >/dev/null
+[ "$(q -c "select prayer_city || '|' || prayer_country from public.profiles where id = '$moved_id'")" = "Abuja|Nigeria" ] || fail "Abuja wasn't set"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Paris -f g17-city.sql 2>/dev/null; then fail "accepted a city it doesn't know"; fi
+
 echo "Rehearsal passed."
