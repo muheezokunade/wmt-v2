@@ -10,8 +10,9 @@ export function ReaderSettings({ value, disabled, onChange, children }: {
   /** More settings with their own saving (the daily action), after the reading ones. */
   children?: ReactNode;
 }) {
-  return <details className={s.settings}>
-    <summary>Reading settings</summary>
+  // UI audit finding 10: the reading settings live in one sheet (opened from the header), not a
+  // disclosure under the page.
+  return <div className={s.settings}>
     <fieldset disabled={disabled}>
       <Field label="Arabic script" help="The QPC font follows the printed Mushaf layout. In verse mode it uses Uthmani Hafs.">
         {(id) => <select id={id} value={value.script} onChange={(event) =>
@@ -39,5 +40,5 @@ export function ReaderSettings({ value, disabled, onChange, children }: {
       </Field>
     </fieldset>
     {children}
-  </details>;
+  </div>;
 }

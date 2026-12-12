@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -72,11 +72,14 @@ it('puts the page first, then turning pages, then the settings, where a daily ac
   const { container, onLink } = renderReader();
   const user = userEvent.setup();
   await screen.findByText('First ayah fixture');
-  const order = [...container.querySelectorAll('[dir="rtl"], nav[aria-label="Mushaf pages"], [role="group"][aria-label="Reading mode"]')]
+  const order = [...container.querySelectorAll('[dir="rtl"], nav[aria-label="Mushaf pages"]')]
     .map((node) => node.getAttribute('aria-label') ?? 'page');
-  expect(order).toEqual(['page', 'Mushaf pages', 'Reading mode']);
+  expect(order).toEqual(['page', 'Mushaf pages']);
+  // UI audit finding 10: mode and every setting live in one sheet behind the header's settings button.
+  expect(screen.queryByRole('radiogroup', { name: 'Reading mode' })).toBeNull();
   expect(screen.queryByText('Link a daily action')).toBeNull();
-  await user.click(screen.getByText('Reading settings'));
+  await user.click(screen.getByRole('button', { name: 'Reading settings' }));
+  expect(within(screen.getByRole('dialog')).getByRole('radiogroup', { name: 'Reading mode' })).toBeTruthy();
   await user.selectOptions(screen.getByLabelText('Count this toward a daily action'), 'faith-action');
   expect(onLink).toHaveBeenCalledWith('faith-action');
 });
@@ -218,11 +221,13 @@ it('shows the matching translation in QPC verse mode when the recited page omits
   const user = userEvent.setup();
   await waitFor(() => expect(translatedPage).toHaveBeenCalledWith(
     '/v1/mushaf/604?lang=en&reciter=7', expect.any(AbortSignal)));
-  await user.click(screen.getByRole('button', { name: 'Verse by verse' }));
+  await user.click(screen.getByRole('button', { name: 'Reading settings' }));
+  await user.click(screen.getByRole('radio', { name: 'Verse by verse' }));
+  await user.click(screen.getByRole('button', { name: 'Done' }));
   expect(await screen.findByText('Second translation')).toBeTruthy();
   expect(screen.getByText('First translation')).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play recitation' })).toHaveProperty('disabled', false));
-  await user.click(screen.getByText('Reading settings'));
+  await user.click(screen.getByRole('button', { name: 'Reading settings' }));
   await user.click(screen.getByLabelText('Show translation'));
   expect(screen.queryByText('Second translation')).toBeNull();
 });
