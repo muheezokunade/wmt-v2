@@ -23,9 +23,9 @@ select jsonb_typeof(j) as t, jsonb_typeof(j -> 'members') as members_t, jsonb_ar
 select jsonb_typeof(m -> 'pct') as pct_t, jsonb_typeof(m -> 'quiet_days') as quiet_t, jsonb_typeof(m -> 'first_name') as name_t, count(*)
   from jsonb_array_elements((select public.family_space(:'space_id')) -> 'members') m group by 1, 2, 3;
 \echo '4. the thread'
-select kind, count(*) as posts, count(*) filter (where body is null) as null_body, count(voice_file_id) as voice,
-       count(f.id) as voice_visible, count(*) filter (where author_id is null) as no_author, min(p.created_at)::date, max(p.created_at)::date
-  from public.family_posts p left join public.files f on f.id = p.voice_file_id where p.family_id = :'fid' group by kind;
+select p.kind, count(*) as posts, count(*) filter (where p.body is null) as null_body, count(p.voice_file_id) as voice,
+       count(f.id) as voice_visible, count(*) filter (where p.author_id is null) as no_author, min(p.created_at)::date, max(p.created_at)::date
+  from public.family_posts p left join public.files f on f.id = p.voice_file_id where p.family_id = :'fid' group by p.kind;
 select count(*) filter (where f.duration_seconds is null) as voice_no_duration from public.family_posts p join public.files f on f.id = p.voice_file_id
  where p.family_id = :'fid';
 rollback;
