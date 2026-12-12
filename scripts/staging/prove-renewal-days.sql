@@ -90,7 +90,8 @@ begin
   update public.subscriptions set status = 'blocked' where id = v_sub.id and status = 'past_due'
     and grace_ends_at <= private.rules_now();
   if not found or not exists (
-    select 1 from private.overdue_items(v_space, v_user, private.rules_now())
+    select 1 from private.overdue_items(v_space, v_user, private.rules_now()) item
+      where item.id = v_sub.id and item.note = 'membership fee'
   ) then raise exception 'Day 5 did not block ticking'; end if;
   v_status := private.close_member_day(v_space, v_user, v_day);
   if v_status is distinct from 'missed' or not exists (
