@@ -265,9 +265,10 @@ export function Component() {
           </select>
           {/* Muheez (6 Dec): the Qur'an's sources are credited here, once, not on every page and card. */}
           <p className={s.help}>
-            Qur’an sources: the Arabic text, recitations, English translation and tafsir from{' '}
-            <a href="https://quran.foundation/">Quran Foundation</a>; the Yoruba (Abu Rahima Mikail) and Hausa (Abubakar Gumi)
-            translations from <a href="https://quranenc.com/">QuranEnc.com</a>, unchanged.
+            {/* QF Connected Apps guide: this exact sentence, once, somewhere members can find it. */}
+            Quran data provided by <a href="https://quran.foundation/">Quran Foundation</a>: the Arabic text, recitations,
+            English translation and tafsir. The Yoruba (Abu Rahima Mikail) and Hausa (Abubakar Gumi) translations are from{' '}
+            <a href="https://quranenc.com/">QuranEnc.com</a>. All unchanged.
           </p>
         </section>}
 
