@@ -6,6 +6,8 @@ name: Auth email settings
 #   Pull request  -> compare staging with the repo and show what would change (changes nothing)
 #   Push to main  -> apply to staging
 #   Run workflow  -> apply to staging or production (production only from main)
+#   Every morning -> health check of staging sign-in (fails if templates drift, sign-ups are off,
+#                    or Google is off or has no client ID or secret); also on every pull request
 #
 # Needs: secrets.SUPABASE_ACCESS_TOKEN; vars.SUPABASE_PROJECT_REF per environment.
 
@@ -23,6 +25,8 @@ on:
       - "supabase/templates/**"
       - "scripts/auth-config.mjs"
       - ".github/workflows/auth-config.yml"
+  schedule:
+    - cron: "15 5 * * *" # 06:15 Lagos
   workflow_dispatch:
     inputs:
       target:
@@ -46,6 +50,21 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node scripts/auth-config.mjs check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+
+  health:
+    name: Staging sign-in health
+    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/auth-config.mjs health
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
