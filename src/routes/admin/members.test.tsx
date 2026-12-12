@@ -53,6 +53,26 @@ describe('Admin members (A-02)', () => {
     expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
   });
 
+  it('lists each family with its members without a buddy first, and filters them (Dec-57)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminMembers.useAdminMembers).mockReturnValue({
+      data: [
+        { ...base, user_id: 'p1', first_name: 'Amina', buddy_id: 'p2', buddy_name: 'Bilqis' },
+        { ...base, user_id: 'p2', first_name: 'Bilqis', buddy_id: 'p1', buddy_name: 'Amina' },
+        { ...base, user_id: 'u1', first_name: 'Yusra' },
+        { ...base, user_id: 'u2', first_name: 'Umar', gender: 'brother', family_id: 'f2', family_name: 'Falah' },
+      ],
+      isPending: false, isError: false,
+    } as never);
+    renderApp('/admin/members', asAdmin);
+    await screen.findByText('Yusra');
+    const names = () => screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent ?? '').filter((s) => /Amina|Bilqis|Yusra|Umar/.test(s)).map((s) => /Amina|Bilqis|Yusra|Umar/.exec(s)![0]);
+    expect(names()).toEqual(['Umar', 'Yusra', 'Amina', 'Bilqis']); // Falah, then Ihsan with Yusra (no buddy) first
+    expect(screen.getAllByText(/No buddy ·/)).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'No buddy 2' }));
+    expect(names()).toEqual(['Umar', 'Yusra']);
+  });
+
   it('lists active members with counts, filters and search', async () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);
