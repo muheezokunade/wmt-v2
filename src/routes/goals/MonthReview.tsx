@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { monthFromParam, monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { monthCard, shareCard } from '../../lib/shareCard';
 import s from './Goals.module.css';
 
@@ -15,12 +15,15 @@ import s from './Goals.module.css';
  * G-11's share cards, #85.)
  */
 export function Component() {
-  const { month = '' } = useParams();
+  const { month: param = '' } = useParams();
+  // "2026-11" or any day in the month opens the month (its first day); anything else isn't a month.
+  const asked = monthFromParam(param);
+  const month = asked ?? '';
   const space = useSpace();
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
-  const recap = useMonthRecap(space.id, userId, month);
+  const recap = useMonthRecap(space.id, userId, asked);
   const r = recap.data;
   const [worked, setWorked] = useState('');
   const [fellShort, setFellShort] = useState('');
@@ -53,6 +56,19 @@ export function Component() {
   }
 
   const hit = r?.goals.filter((g) => g.hit).length ?? 0;
+  if (asked && asked !== param) return <Navigate to={`/goals/review/${asked}`} replace />;
+  if (!asked) {
+    return (
+      <>
+        <SubHeader title="Month review" backTo="/goals" />
+        <div className={s.body}>
+          <p className={s.empty} role="alert">
+            That link doesn&apos;t point to a month. Open your month review from Goals.
+          </p>
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <SubHeader title="Month review" subline={month ? monthLabel(month) : ''} backTo="/goals" />
