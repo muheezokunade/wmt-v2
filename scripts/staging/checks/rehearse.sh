@@ -70,3 +70,15 @@ if FIRST_NAME=Notatest bash run.sh; then
   echo 'The notification check accepted a non-test account.' >&2
   exit 1
 fi
+
+export CHECK=bell-count
+counts=$(bash run.sh)
+grep -F 'Unread before: 0' <<<"$counts"
+grep -F 'Unread after insert: 1' <<<"$counts"
+grep -F 'Unread after marking the item read: 0' <<<"$counts"
+LEAVE_BELL_UNREAD=true bash run.sh | grep -F 'Left unread for the browser check.'
+[ "$(q -c "select count(*) from public.notifications where dedupe_key like 'staging-check:bell:%' and read_at is null and push_status = 'off' and email_status = 'off'")" = 1 ]
+if FIRST_NAME=Notatest bash run.sh; then
+  echo 'The bell check accepted a non-test account.' >&2
+  exit 1
+fi
