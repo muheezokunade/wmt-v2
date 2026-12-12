@@ -338,3 +338,40 @@
 
 .sheetStack fieldset { display: grid; gap: 12px; }
 .sheetStack input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; margin: 0; justify-self: start; accent-color: var(--accent); }
+
+/* G-15c c1: the thin line above the page, and the controls toggle. */
+.topLine {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+  font-size: var(--fs-meta); color: var(--ink-muted);
+}
+.controlsToggle {
+  min-height: var(--tap); padding: 0 .5rem; border: 0; background: transparent;
+  color: var(--label-quran); font: inherit; font-weight: 600; cursor: pointer;
+}
+.reader[data-immersive] { padding-top: max(.5rem, env(safe-area-inset-top)); }
+
+/* G-15c c1: Translation only, as prose. */
+.prose { margin: 1rem 0; font-size: var(--reader-translation-size); line-height: 1.75; }
+.proseSurah { margin: 1.25rem 0 .5rem; font-size: var(--fs-subtitle); }
+.proseAyah { cursor: pointer; }
+.proseAyah[data-playing] { background: var(--tint-quran); border-radius: .25rem; }
+.proseNumber { margin-inline-end: .2em; color: var(--label-quran); font-size: .7em; font-weight: 700; }
+
+/* G-15c c1: sepia and dark, for the whole screen while the reader is open (no black-and-gold). */
+:global(html[data-reader-theme='sepia']) {
+  --surface: #f6efe1; --ink: #3b2f20; --ink-soft: #4b3d2b; --ink-muted: #6e5d45; --line: #e4d8c1;
+  --field-border: #cdbd9f; --chip: #ece0c6; --tint-quran: #ece0c6; --label-quran: #6b4f1d;
+  color: var(--ink);
+}
+:global(html[data-reader-theme='dark']) {
+  --surface: #15181c; --ink: #e8e6e3; --ink-soft: #d0cdc8; --ink-muted: #a3a09b; --line: #2c3036;
+  --field-border: #4a4f57; --chip: #23272d; --tint-quran: #1f3a35; --label-quran: #8fd3c4;
+  color: var(--ink); color-scheme: dark;
+}
+:global(html[data-reader-theme='sepia']) body,
+:global(html[data-reader-theme='dark']) body { background: var(--surface); color: var(--ink); }
+.footer[hidden], .audio[hidden] { display: none; }
+/* The select chevron in the dark theme (base.css draws it in ink). */
+:global(html[data-reader-theme='dark']) select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e8e6e3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}

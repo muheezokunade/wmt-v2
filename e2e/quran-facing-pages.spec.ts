@@ -23,7 +23,7 @@ test('faces pages right to left on desktop and tablet landscape', async ({ page 
     await expect(second).toBeVisible();
     expect((await first.boundingBox())!.x).toBeGreaterThan((await second.boundingBox())!.x);
     await expect(page.getByRole('button', { name: 'Done reading · log 3 pages' })).toBeEnabled();
-    await second.locator('[data-key="2:2"]').first().click();
+    await second.locator('[data-ayah-end][data-key="2:2"]').first().click(); // G-15c c1: the ayah number opens the sheet
     const sheet = page.getByRole('dialog', { name: 'Ayah 2:2' });
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Close' }).click();
