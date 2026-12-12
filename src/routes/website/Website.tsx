@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
-import { BELTS } from '../../lib/belts';
+import { BELTS } from '../../lib/beltDefinitions';
 import s from './Website.module.css';
 
 const nav = [
@@ -153,13 +153,13 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
   // Finding 45: on slow data the section shows its small 1x picture, blurred, until the photo is in.
   const [loaded, setLoaded] = useState(false);
   const placeholder = { '--ph': `url(/img/website/${name}-1x.webp)` } as CSSProperties;
-  return <picture className={s.art} aria-hidden="true" ref={picture} style={opening ? undefined : placeholder}>
+  return <picture className={s.art} aria-hidden="true" ref={picture} style={opening || !visible ? undefined : placeholder}>
     {opening && <source media="(min-width: 760px) and (orientation: landscape)" srcSet={imageSet('wide')} />}
     {visible && <img src={'/img/website/' + name + '-1x.webp'} srcSet={imageSet(name)}
       alt="" loading={opening ? 'eager' : 'lazy'} fetchPriority={opening ? 'high' : 'low'}
       data-loaded={opening || loaded ? '' : undefined}
-      ref={(img) => { if (img?.complete && img.naturalWidth) setLoaded(true); }}
-      onLoad={() => setLoaded(true)} />}
+      ref={(img) => { if (!opening && img?.complete && img.naturalWidth) setLoaded(true); }}
+      onLoad={opening ? undefined : () => setLoaded(true)} />}
   </picture>;
 }
 

@@ -268,7 +268,8 @@
     padding-top: 2.5rem;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
+/* The large image animation is decorative. Avoid continuous compositing on mobile. */
+@media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
   .opening .art img {
     animation: settle 9s ease-out both;
   }
