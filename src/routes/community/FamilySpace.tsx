@@ -18,7 +18,8 @@ import {
   type NudgeResult,
 } from '../../lib/familySpace';
 import s from './FamilySpace.module.css';
-import { formatTimeIn } from '../../lib/time';
+import { formatRecentIn } from '../../lib/time';
+import { useProfile } from '../../lib/you';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
@@ -33,14 +34,14 @@ const NUDGE_WORDS: Record<NudgeResult, string> = {
   too_soon: 'You nudged them less than 2 hours ago.',
   limit: "That's 3 nudges to them today.",
 };
-const when = (iso: string) =>
-  `${new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(iso))} ${formatTimeIn(new Date(iso))}`;
 export function Component() {
   const space = useSpace();
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
   const thread = useFamilyThread(family.data?.id ?? null);
+  // Post times on the member's own clock, not the browser's.
+  const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
   const [recording, setRecording] = useState(false);
@@ -181,7 +182,7 @@ export function Component() {
             {(thread.data ?? []).map((p) => (
               <li key={p.id} className={p.kind === 'prompt' ? s.prompt : s.post}>
                 <span className={s.postHead}>
-                  {p.kind === 'prompt' ? 'WMT check-in' : (names.get(p.author_id ?? '') ?? 'Former member')} · {when(p.created_at)}
+                  {p.kind === 'prompt' ? 'WMT check-in' : (names.get(p.author_id ?? '') ?? 'Former member')} · {formatRecentIn(new Date(p.created_at), zone)}
                 </span>
                 {p.body && <span className={s.postBody}>{p.body}</span>}
                 {p.voice_file_id && (

@@ -6,13 +6,17 @@ name: Staging checks
 # page ships: Community → Seasons → the named test season → final standings and Share.
 # G-01 report-post: in Community → Rant, find the staging check post. Open /community/moderation
 # as a staging moderator, select Hide post for its report, then confirm it leaves both lists.
+# D-08 notify-once: check dedupe, the outbox result and quiet hours in the summary. Then
+# test installed-app delivery and tapping the reminder on a phone using a staging fixture.
+# G-20 bell-count: compare the three counts in the summary, or leave one item unread
+# for the browser check. Sign in as the fixture and open the new item in Notifications.
 on:
   workflow_dispatch:
     inputs:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap, end-season, report-post]
+        options: [month-recap, end-season, report-post, notify-once, bell-count]
         required: true
       first_name:
         description: Unique first name of a synthetic WMT member
@@ -22,6 +26,10 @@ on:
         description: A different synthetic member (report-post only)
         type: string
         required: false
+      leave_bell_unread:
+        description: Leave the bell item unread for an in-app check (bell-count only)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - .github/workflows/staging-checks.yml
@@ -55,6 +63,7 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       CHECK: ${{ inputs.check }}
       FIRST_NAME: ${{ inputs.first_name }}
+      LEAVE_BELL_UNREAD: ${{ inputs.leave_bell_unread }}
       REPORTER_FIRST_NAME: ${{ inputs.reporter_first_name }}
     steps:
       - name: Require the staging project
