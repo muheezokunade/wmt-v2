@@ -1,0 +1,30 @@
+-- D-05: the staging test member missed a day two days ago, so the e2e can work through the loop
+-- (Today's card → bail out of the voice note → upload the donation proof). STAGING ONLY (the
+-- workflow refuses the production project before this runs). Run after setup-member.sql, which
+-- settles anything left from the last run. Safe to run again.
+\set ON_ERROR_STOP on
+\if :{?email}
+\else
+  \set email 'qa-e2e@example.test'
+\endif
+select set_config('wmt.e2e_email', :'email', false);
+do $$
+declare
+  v_email text := current_setting('wmt.e2e_email');
+  v_user uuid := (select id from auth.users where email = v_email);
+  v_space uuid := (select id from public.spaces where slug = 'wmt');
+  v_day date := (now() at time zone 'Africa/Lagos')::date - 2;
+begin
+  if v_email !~ '^qa-e2e(\+pr\d+)?@example\.test$' then raise exception 'Not a test member address'; end if;
+  if v_user is null or v_space is null then raise exception 'Run setup-member first'; end if;
+  -- Fresh items each run (new ids, so the bail-out charges again). Due later than now, so they
+  -- don't block ticking for the other specs running at the same time.
+  delete from public.miss_items where space_id = v_space and member_id = v_user and day = v_day;
+  insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo) values
+    (v_space, v_user, v_user, v_day, 'reflection_note', now() + interval '1 day', 300, null),
+    (v_space, v_user, v_user, v_day, 'donation', now() + interval '3 days', null, 500000);
+  -- Enough coins for the 100-coin bail-out.
+  perform private.settle('coin_ledger', v_space, v_user, 'e2e:bail-coins:' || (extract(epoch from clock_timestamp()) * 1000)::bigint,
+                         100, 'Test coins (staging e2e)', v_day);
+end $$;
+select 'Test member has a missed day with a voice note and a donation due' as done;
