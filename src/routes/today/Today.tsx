@@ -12,7 +12,7 @@ import { missCard, useMyMissItems } from '../../lib/missed';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { naira, useMembership } from '../../lib/membership';
-import { useOnboarding } from '../../lib/onboarding';
+import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
@@ -388,9 +388,10 @@ export function Component() {
   // Last: the first-10-days checklist (D-11), until it's done.
   if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
     const step = onboarding.data?.step ?? 1;
+    const progress = welcomeProgress(onboarding.data);
     cards.push({
       id: 'welcome',
-      text: `Finish setting up: ${step - 1} of 6 steps done. It takes a few minutes.`,
+      text: `Finish setting up: ${progress.done} of ${progress.total} steps done. It takes a few minutes.`,
       action: { label: 'Continue', to: `/welcome/${step}` },
     });
   }
