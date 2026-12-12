@@ -2,17 +2,69 @@
 -- Prints counts only: no names, emails or ids.
 --   psql "$SCRATCH_DB_URL" -f scripts/migration/run-and-compare.sql
 \set ON_ERROR_STOP on
-\echo 'Step 1-5 (members, families, pairs, goals, check-ins):'
-select migration.run();
+set client_min_messages = warning;   -- not one "table does not exist, skipping" per member
+-- 12 Dec (Dec-56, beta 20 Dec): -v families='Falah, Himmah, Sabr' moves only those families' members,
+-- one member at a time (each step takes one email), as the beta switch will. Empty: everyone.
+\if :{?families}
+\else
+  \set families ''
+\endif
+select set_config('wmt.families', :'families', false);
+create temp table scope_old (id uuid primary key, email text not null);
+do $$
+declare
+  v_names text[] := array(select lower(btrim(x)) from unnest(string_to_array(current_setting('wmt.families'), ',')) x where btrim(x) <> '');
+  v_name text;
+  v_found integer;
+begin
+  if cardinality(v_names) = 0 then
+    insert into scope_old select id, email from migration.old_users;
+    return;
+  end if;
+  -- Each name must match exactly one old family (case, spaces and a leading "Family" ignored), or the run stops.
+  foreach v_name in array v_names loop
+    select count(*) into v_found from migration.old_families
+     where lower(btrim(name)) in (v_name, 'family ' || v_name);   -- the old app says "Family Falah"
+    if v_found <> 1 then
+      raise exception 'Family "%" matches % old families (need exactly 1). The old families are: %', v_name, v_found,
+        (select string_agg(name, ' | ' order by name) from migration.old_families);
+    end if;
+  end loop;
+  insert into scope_old
+  select u.id, u.email from migration.old_users u
+    join migration.old_family_members fm on fm.user_id = u.id
+    join migration.old_families f on f.id = fm.family_id
+   where lower(btrim(f.name)) = any (v_names) or lower(btrim(f.name)) = any (array(select 'family ' || n from unnest(v_names) n));
+end $$;
+select case when :'families' = '' then 'everyone' else :'families' end as moving, count(*) as members from scope_old;
+
 select to_regprocedure('migration.run_history(text,date)') is not null as has_history,
        to_regprocedure('migration.run_records(text,date)') is not null as has_records \gset
-\if :has_history
-  \echo 'Steps 5b-9 (leave, closing days, coins, belt floor, obligations):'
-  select migration.run_history();
-\endif
-\if :has_records
-  \echo 'Steps 10-11 (payments, journal):'
-  select migration.run_records();
+select :'families' = '' as everyone \gset
+\if :everyone
+  \echo 'Step 1-5 (members, families, pairs, goals, check-ins):'
+  select migration.run();
+  \if :has_history
+    \echo 'Steps 5b-9 (leave, closing days, coins, belt floor, obligations):'
+    select migration.run_history();
+  \endif
+  \if :has_records
+    \echo 'Steps 10-11 (payments, journal):'
+    select migration.run_records();
+  \endif
+\else
+  \echo 'Steps 1-11, one member at a time (the families chosen):'
+  -- All of each step first (so a pair forms once both buddies have moved), then the next step. Each
+  -- call is its own statement and transaction, as at the switch; their output (counts) is hidden.
+  \o /dev/null
+  select format('select migration.run(%L)', email) from scope_old order by email \gexec
+  \if :has_history
+    select format('select migration.run_history(%L)', email) from scope_old order by email \gexec
+  \endif
+  \if :has_records
+    select format('select migration.run_records(%L)', email) from scope_old order by email \gexec
+  \endif
+  \o
 \endif
 
 \echo 'Totals, old app vs v2 (moved members only):'
@@ -21,10 +73,29 @@ select to_regprocedure('migration.run_history(text,date)') is not null as has_hi
 select to_regclass('migration.old_coin_transactions') is not null as has_coins,
        to_regclass('migration.old_belt_history') is not null and to_regclass('public.member_belts') is not null as has_belts \gset
 create temp view moved as select old_id::uuid as old_id, new_id from migration.id_map where old_table = 'users';
-select 'members' as what, (select count(*) from migration.old_users)::bigint as old_app, (select count(*) from moved)::bigint as v2
+select 'members' as what, (select count(*) from scope_old)::bigint as old_app, (select count(*) from moved)::bigint as v2
 union all
 select 'check-ins', (select count(*) from migration.old_checkins c where c.user_id in (select old_id from moved)),
        (select count(*) from public.task_days d where d.owner_id in (select new_id from moved));
+
+-- By family (names are the families', not members'): members and check-ins, old app vs v2.
+\echo 'By family, old app vs v2:'
+select f.name as family,
+       count(distinct s.id) as members_old, count(distinct m.new_id) as members_v2,
+       (select count(*) from migration.old_checkins c join migration.old_family_members x on x.user_id = c.user_id
+         where x.family_id = f.id and c.user_id in (select id from scope_old)) as checkins_old,
+       (select count(*) from public.task_days d join moved mm on mm.new_id = d.owner_id
+          join migration.old_family_members x on x.user_id = mm.old_id where x.family_id = f.id) as checkins_v2
+  from migration.old_families f
+  join migration.old_family_members fm on fm.family_id = f.id
+  join scope_old s on s.id = fm.user_id
+  left join moved m on m.old_id = s.id
+ group by f.id, f.name order by f.name;
+-- A beta family's member whose active buddy is outside the families moved: that pair can't form yet.
+select count(*) as active_buddy_pairs_leaving_the_families
+  from migration.old_buddy_relationships b
+ where b.status = 'active'
+   and ((b.user_one_id in (select id from scope_old)) <> (b.user_two_id in (select id from scope_old)));
 
 -- Check-ins reconciled (reviewer, 4 Dec: 252 short): every old check-in is moved, or not moved with
 -- a reason in migration.issues (checkin_not_moved). "unexplained" must be 0.
@@ -178,3 +249,13 @@ select to_regclass('migration.old_pardon_requests') is not null as has_grace \gs
 
 \echo 'For an admin (counts by kind; details stay in migration.issues on staging):'
 select kind, count(*) from migration.issues group by kind order by kind;
+-- Pairs the move didn't make, because v2 allows them only inside one family, and buddies only of the
+-- same gender (DEC-16, DEC-25). For the beta these members start without that buddy or support link.
+\echo 'Pairs not made, by kind and why (counts):'
+select detail ->> 'kind' as pair_kind,
+       case when (detail ->> 'same_family')::boolean then 'same family' else 'different families' end as families,
+       case when detail -> 'genders' ->> 0 is null or detail -> 'genders' ->> 1 is null then 'a gender is missing'
+            when detail -> 'genders' ->> 0 = detail -> 'genders' ->> 1 then 'same gender' else 'different genders' end as genders,
+       count(*)
+  from migration.issues where kind = 'pair_breaks_rules'
+ group by 1, 2, 3 order by 1, 2, 3;
