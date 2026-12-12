@@ -158,3 +158,6 @@
   place-items: center;
   text-decoration: none;
 }
+
+/* #27 (12 Dec): the title with the Staging badge beside it on test builds. */
+.titleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
