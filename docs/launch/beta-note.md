@@ -1,6 +1,6 @@
 # The beta note (B-14): draft for Muheez to send
 
-For the families Falah, Himmah and Sabr, a day or two before the cutover. Fill in the three items in [brackets]. It's written to be pasted into each family's WhatsApp group as it is.
+For the families Falah, Himmah and Sabr, a day or two before the cutover. Fill in the items in [brackets]: the family name, the cutover date and the app address. It's written to be pasted into each family's WhatsApp group as it is.
 
 ---
 
@@ -31,10 +31,7 @@ From [cutover date], please **don't check in on the old app**. It won't count in
 
 **Reminders.** Turn on notifications in **You → Settings**. On iPhone, add the app to your home screen first: iPhone only allows reminders from apps added to the home screen.
 
-**Something wrong or confusing?** Tell us. Nothing is too small. **[How: for example, a message to the admin on WhatsApp]**. Please include:
-- a screenshot;
-- which screen you were on;
-- roughly what time.
+**Something wrong or confusing?** Tell us. Nothing is too small. In the app, go to **You → Settings → Report a problem** and say what happened. It adds the screen you were on, the app version and the time, and an admin reads every report. If the app won't open at all, message an admin instead.
 
 We'll fix what you find before the rest of WMT moves on 1 January.
 
@@ -43,6 +40,7 @@ JazakumAllahu khayran for going first.
 ---
 
 **Notes for Muheez (not for the families)**
+- **Reports** arrive in Admin → Problems (You → Problems on a phone), newest first; mark each one handled.
 - **The app address:** `app.wemovetomorrow.com` once the custom domain is active (docs/production-checklist.md). Until then, use the Pages address the Go live summary gives.
 - **The email:** sign-in only matches their moved history if they use the email the old app has. The move creates their account with it (no email is sent).
 - **"No buddy":** the 12 Dec dry run had 9 pairs to make by hand in Admin → Members → No buddy (Dec-57). Doing it before the note goes out removes that paragraph.
