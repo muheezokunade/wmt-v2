@@ -86,6 +86,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           REGISTRATION_URL: ${{ vars.VITE_WEBSITE_REGISTRATION_URL }}
+          # Go-live (docs/runbooks/go-live.md): production Workers the main build may use, once the Go live
+          # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
+          LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
@@ -97,8 +100,16 @@ jobs:
             echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
             echo "VITE_QURAN_READER_URL=https://wmt-quran-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
             echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
-          elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
-            echo "VITE_WEBSITE_REGISTRATION_URL=$REGISTRATION_URL" >> "$GITHUB_ENV"
+          else
+            live=",${LIVE_WORKERS// /},"
+            if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            if [[ "$live" == *",quran,"* ]]; then echo "VITE_QURAN_READER_URL=https://wmt-quran-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
+            if [[ "$live" == *",registration,"* ]]; then
+              echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-production.${sub}.workers.dev" >> "$GITHUB_ENV"
+            elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
+              echo "VITE_WEBSITE_REGISTRATION_URL=$REGISTRATION_URL" >> "$GITHUB_ENV"
+            fi
+            echo "Production Workers this build uses: ${LIVE_WORKERS:-none yet (files only)}"
           fi
       # Queue item 5: the reader Worker's address, for the timing step after the e2e member is ready.
       - name: Reader Worker address

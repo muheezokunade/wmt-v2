@@ -34,7 +34,17 @@ import { ScreenSkeleton } from '../../components/ui';
  * (DEC-18). Families are built on /admin/families and free days on /admin/free-days.
  */
 
-type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial";
+type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired";
+
+// Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
+// lists its members without a buddy first, with Brother/Sister; families in name order.
+const unpaired = (m: AdminMember) => m.status !== "inactive" && m.family_id !== null && m.buddy_id === null;
+function byFamily(a: AdminMember, b: AdminMember): number {
+  const fa = a.family_name ?? "\uffff";
+  const fb = b.family_name ?? "\uffff";
+  return fa.localeCompare(fb) || Number(unpaired(b)) - Number(unpaired(a)) || (a.gender ?? "~").localeCompare(b.gender ?? "~")
+    || (a.first_name ?? "").localeCompare(b.first_name ?? "");
+}
 const BAD: MemberStatus[] = ["at_risk", "blocked"];
 const fmt = (n: number) => n.toLocaleString("en-GB");
 const sinceLabel = (iso: string) =>
@@ -72,6 +82,7 @@ export function Component() {
         (m) => m.status !== "inactive" && m.subscription_status === "trialing",
       ),
       inactive: c((m) => m.status === "inactive"),
+      unpaired: c(unpaired),
     };
   }, [all]);
 
@@ -93,7 +104,9 @@ export function Component() {
         ? m.status === "inactive"
         : filter === "trial"
           ? m.status === "inactive" || m.subscription_status !== "trialing"
-          : m.status !== filter
+          : filter === "unpaired"
+            ? !unpaired(m)
+            : m.status !== filter
     )
       return false;
     return (
@@ -103,6 +116,7 @@ export function Component() {
       )
     );
   });
+  shown.sort(byFamily);
   const current = all.find((m) => m.user_id === selected) ?? null;
 
   const FILTERS: Array<[Filter, string, number]> = [
@@ -111,6 +125,7 @@ export function Component() {
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
     ["trial", "On trial", counts.trial],
+    ["unpaired", "No buddy", counts.unpaired],
     ["inactive", "Inactive", counts.inactive],
   ];
 
@@ -186,7 +201,7 @@ export function Component() {
                         : m.gender === "brother"
                           ? "Brother"
                           : "Not set"}{" "}
-                      · {sinceLabel(m.joined_at)}
+                      · {unpaired(m) ? "No buddy · " : ""}{sinceLabel(m.joined_at)}
                     </span>
                   </span>
                 </span>
@@ -322,13 +337,17 @@ function MemberDetail({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const family = families.find((f) => f.id === m.family_id);
-  const buddyOptions = (family?.members ?? []).filter(
-    (x) =>
-      x.userId !== m.user_id &&
-      x.gender &&
-      x.gender === m.gender &&
-      x.userId !== m.buddy_id,
-  );
+  const buddyOf = new Map(everyone.map((x) => [x.user_id, x.buddy_name ?? (x.buddy_id ? "someone" : null)]));
+  const buddyOptions = (family?.members ?? [])
+    .filter(
+      (x) =>
+        x.userId !== m.user_id &&
+        x.gender &&
+        x.gender === m.gender &&
+        x.userId !== m.buddy_id,
+    )
+    // Dec-57: those without a buddy first, so pairing the unpaired takes minutes.
+    .sort((a, b) => Number(Boolean(buddyOf.get(a.userId))) - Number(Boolean(buddyOf.get(b.userId))));
   const belt = beltFor(m.xp).belt;
   const active = m.membership_status === "active";
 
@@ -490,6 +509,7 @@ function MemberDetail({
                   {buddyOptions.map((x) => (
                     <option key={x.userId} value={x.userId}>
                       {x.firstName ?? "No name yet"}
+                      {buddyOf.get(x.userId) ? ` (buddy: ${buddyOf.get(x.userId)})` : " (no buddy)"}
                     </option>
                   ))}
                 </select>

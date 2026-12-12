@@ -2,7 +2,7 @@
 
 Production Supabase project: `hnrqxljywcecfucvtyrh`. Staging (`ymyijyrbcnudogecvacd`) is the reference: copy what it has.
 
-Tick each item once it's done and checked, and add new items as tasks find them.
+Tick each item once it's done and checked, and add new items as tasks find them. **The order to do them in, with the workflow for each step: [runbooks/go-live.md](runbooks/go-live.md).**
 
 ## Supabase Auth (from F-06; staging was set on 1 Dec)
 
