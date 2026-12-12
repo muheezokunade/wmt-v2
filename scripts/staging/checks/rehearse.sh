@@ -94,3 +94,15 @@ grep -F 'PASS: transaction rolled back' <<<"$pardon"
 [ "$(q -c "select count(*) from auth.users where id::text like 'd0600000-%'")" = 0 ]
 [ "$(q -c "select count(*) from public.spaces where slug='staging-d06-pardon-proof'")" = 0 ]
 bash run.sh | grep -F 'PASS: transaction rolled back'
+
+export CHECK=leave-carry FIRST_NAME=
+leave=$(bash run.sh)
+grep -F 'PASS: one unused credit carries into next month' <<<"$leave"
+grep -F 'PASS: multiple unused months are capped at two credits' <<<"$leave"
+grep -F 'PASS: book_ahead denied' <<<"$leave"
+grep -F 'PASS: too_far denied' <<<"$leave"
+grep -F 'PASS: no_leave_left denied' <<<"$leave"
+grep -F 'PASS: transaction rolled back' <<<"$leave"
+[ "$(q -c "select count(*) from auth.users where id::text like 'd0610000-%'")" = 0 ]
+[ "$(q -c "select count(*) from public.spaces where slug='staging-d06-leave-proof'")" = 0 ]
+bash run.sh | grep -F 'PASS: transaction rolled back'
