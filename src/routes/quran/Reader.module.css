@@ -21,10 +21,9 @@
 }
 
 .arabic {
+  /* UI audit finding 10: the Qur'an on the page itself, no card around it. */
   margin: 1rem 0;
-  padding: clamp(.75rem, 4vw, 1.75rem);
-  border: 1px solid var(--line);
-  border-radius: var(--r-card, 1rem);
+  padding: 0;
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
   font-size: clamp(1.7rem, 4.5vw, 2.5rem);
   line-height: 2.15;
@@ -67,11 +66,11 @@
   display: block;
   width: 100%;
   max-width: 100%;
-  min-height: 44px;
-  padding: .5rem;
+  min-height: 48px;
+  padding: 0 40px 0 14px;
   border: 1px solid var(--field-border);
-  border-radius: .5rem;
-  background: var(--surface);
+  border-radius: 4px;
+  background-color: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -152,7 +151,7 @@
 
 .ayah {
   margin: 0;
-  line-height: 2.2;
+  line-height: 1.86; /* 28px on 52px at the default size */
   overflow-wrap: anywhere;
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
 }
@@ -205,15 +204,16 @@
   overflow-wrap: anywhere;
 }
 
+.verseHead { display: flex; }
 .ayahButton {
   min-height: var(--tap);
-  padding: 0 .75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--label-quran);
+  min-width: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-muted);
   font: inherit;
-  font-size: var(--fs-meta);
+  font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -326,3 +326,15 @@
   margin-block-start: .25rem;
   padding-inline: clamp(.5rem, 1.35vw, 1.25rem);
 }
+
+/* UI audit findings 9, 10 and 24. */
+.navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+.navigation > * { min-height: 48px; }
+.audioNote { margin: 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+.sheetStack { display: grid; gap: 16px; text-align: left; }
+.sheetStack .settings { margin: 0; }
+.sheetStack fieldset { border: none; padding: 0; }
+.footer > button { width: 100%; min-height: 48px; }
+
+.sheetStack fieldset { display: grid; gap: 12px; }
+.sheetStack input[type='checkbox'] { width: 24px; height: 24px; min-height: 0; margin: 0; justify-self: start; accent-color: var(--accent); }
