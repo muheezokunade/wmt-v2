@@ -41,3 +41,42 @@ describe('the notification sender (D-08)', () => {
     ]);
   });
 });
+
+describe('F-02: reminder sender capacity', () => {
+  it('F-02: drains 1,000 urgent due reminders in one invocation without claiming or reporting an ID twice', async () => {
+    const backlog = Array.from({ length: 1000 }, (_, i) => ({
+      id: 'n' + i, user_id: 'u' + i, title: 'Lock warning', body: 'Your day closes soon',
+      url: '/today', urgent: true,
+      devices: [{ endpoint: 'https://push.example.test/' + i, p256dh: 'k', auth: 'a' }],
+    }));
+    const remaining = [...backlog];
+    const reports: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
+      if (url.endsWith('/claim_notifications')) {
+        const { p_limit } = JSON.parse(init?.body ?? '{}');
+        return new Response(JSON.stringify(remaining.splice(0, Math.min(p_limit, 500))));
+      }
+      if (url.endsWith('/report_notification')) {
+        const { p_id } = JSON.parse(init?.body ?? '{}');
+        reports.push(p_id);
+        return new Response(null, { status: 204 });
+      }
+      // The synthetic queue metrics query has no side effects.
+      if (url.includes('/rest/v1/notifications?')) {
+        return new Response(JSON.stringify(remaining.length ? [{ send_after: '2026-12-12T20:00:00Z' }] : []), {
+          headers: { 'Content-Range': remaining.length ? '0-0/' + remaining.length : '*/0' },
+        });
+      }
+      throw new Error('Unexpected request in synthetic sender regression: ' + url);
+    }));
+    const push = vi.fn(async () => 201);
+    const result = await run(ENV, push);
+    expect(result.claimed).toBe(1000);
+    expect(result.sent).toBe(1000);
+    expect(result.failed).toBe(0);
+    expect(remaining).toHaveLength(0);
+    expect(push).toHaveBeenCalledTimes(1000);
+    expect(reports).toHaveLength(1000);
+    expect(new Set(reports).size).toBe(1000);
+  });
+});
