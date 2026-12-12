@@ -6,6 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
@@ -31,6 +32,7 @@ function mushafPageQuery(load: ContentLoader, source: string, page: number, lang
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
+  memoriseTo?: string;
   resume?: { page?: number; browse?: boolean; ayah?: string; trackedTo: string };
   onPlace?: (page: number, ayah?: string) => void;
   bookmarks?: Record<string, number>;
@@ -50,7 +52,7 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, indexTo, onPlace, bookmarks, onBookmark }: ReaderProps) {
+  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, indexTo, onPlace, bookmarks, onBookmark, memoriseTo }: ReaderProps) {
   const navigate = useNavigate();
   const [start] = useState(data.progress);
   const [initialPlace] = useState(resume);
@@ -314,6 +316,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
         onClose={() => setOpenAyah(null)} />}
 
+      {memoriseTo && reading.data && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
       <div className={s.footer}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume at page {start.page}</TextLink> : saveState === 'saved' ? <>
@@ -389,6 +392,7 @@ export function Component() {
       await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
       await cache.invalidateQueries({ queryKey: placeKey });
     }}
+    memoriseTo="/grow/quran/memorise"
     focusTo={'/grow/quran/focus' + (parameters.get('from') === 'today' ? '?from=today' : '')}
     language={language.data ?? 'en'}
     onLanguage={async (value) => {

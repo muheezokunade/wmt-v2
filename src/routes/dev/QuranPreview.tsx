@@ -7,7 +7,9 @@ import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
 import { sharePreviewAyat } from './quranSharePreviewText';
+import { Memorise } from '../quran/Memorise';
 import { MushafReader } from '../quran/Reader';
+import { practicePortion } from '../../lib/quranMemorise';
 import { emptyReaderPlace } from '../../lib/quranReaderPlace';
 import type { readerContent, ReaderSettings } from '../../lib/quranReader';
 import { type CircleDetails, type HifdhLog, type QuranCircle, type QuranProgress, type QuranWrite } from '../../lib/quran';
@@ -16,10 +18,13 @@ import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPag
 
 const details: CircleDetails = {
   members: ['Mariam', 'Abdullah', 'Yusuf', 'Halimah', 'Zainab'].map((first_name, i) => ({
-    first_name, user_id: String(i), member_status: 'active', member_role: i === 0 ? 'checker' : 'member',
+    first_name, user_id: String(i), member_status: 'active', member_role: i < 2 ? 'checker' : 'member',
     pages: [14, 22, 30, 6, 0][i]!, goal_done: i < 3,
   })),
-  checks: [{ id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }],
+  checks: [
+    { id: 'check-1', member_id: '2', checker_id: '0', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null },
+    { id: 'check-2', member_id: '0', checker_id: '1', portion: 'Al-Fatihah 2–3', rating: null, feedback: null, revision_due_on: null },
+  ],
   meetings: [], notes: [],
 };
 
@@ -49,18 +54,19 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 
 export function Component() {
   const { screen } = useParams();
-  const [parameters] = useSearchParams();
+  const [search] = useSearchParams();
   const [place, setPlace] = useState(emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);
-  const bookmark = parameters.get('bookmark');
+  const bookmark = search.get('bookmark');
   const bookmarkPage = bookmark ? place.reader_bookmarks[bookmark] : undefined;
-  const tracked = parameters.get('track') === '1';
-  const page = readerPage(parameters.get('page')) ?? undefined;
-  const reference = pageForAyah(parameters.get('ayah') ?? '');
+  const tracked = search.get('track') === '1';
+  const page = readerPage(search.get('page')) ?? undefined;
+  const reference = pageForAyah(search.get('ayah') ?? '');
   const ayah = reference?.page === page ? reference?.ayah : undefined;
   const [showShare, setShowShare] = useState(true);
+  const practice = practicePortion(search.get('portion') ?? '');
   const [preferences, setPreferences] = useState<ReaderSettings>();
   const [section, setSection] = useState('quran');
   const [progress, setProgress] = useState<QuranProgress>({
@@ -77,7 +83,7 @@ export function Component() {
     }
   };
   if (screen === 'share') {
-    const ayah = parameters.get('ayah') ?? '112:1';
+    const ayah = search.get('ayah') ?? '112:1';
     const arabic = sharePreviewAyat[ayah] ?? PREVIEW_PAGES[604]![0]!.text;
     const loadShare: typeof readerContent = async <T,>(path: string) => {
       if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
@@ -92,6 +98,12 @@ export function Component() {
         saved={false} onSave={async () => undefined} onClose={() => setShowShare(false)} />}
     </>;
   }
+  if (screen === 'memorise') {
+    const from = search.get('from');
+    return <Memorise initialPage={practice?.firstPage ?? readerPage(search.get('page')) ?? 1}
+      backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
+      range={practice} load={readerPreview} />;
+  }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
     resume={{ page: page ?? (tracked ? undefined : bookmarkPage ?? place.reader_page ?? undefined), browse: Boolean(page),
@@ -105,13 +117,14 @@ export function Component() {
       return { ...previous, reader_bookmarks };
     })}
     data={{ progress: { ...progress, page: 604 }, preferences, action: null, actions: [] }}
-    backTo="/dev/quran" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
+    backTo="/dev/quran" memoriseTo="/dev/quran/memorise" focusTo="/dev/quran-focus" load={readerPreview} onSettings={async (value) => setPreferences(value)} onLink={async () => undefined} onSave={async () => undefined}
     onReload={() => undefined} />;
   if (screen === 'revision' || screen === 'check') return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
       <SubHeader title={screen === 'revision' ? 'Revision' : 'Recitation check'} subline={circle.name} backTo="/dev/quran" />
       <div className={s.body}>
-        {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} />
+        {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} memoriseTo="/dev/quran/memorise"
+            savedAyahs={[{ ayah_key: "1:2", page: 1 }]} />
           : <CircleChecks circle={circle} details={details} user="0" save={save} />}
       </div>
       <BottomNav />
@@ -128,7 +141,7 @@ export function Component() {
         <section className={s.block}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}
-            details={details} user="0" checkTo="/dev/quran/check" />
+            details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
         </section>
       </div>}
       <BottomNav />
