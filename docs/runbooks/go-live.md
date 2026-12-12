@@ -11,20 +11,23 @@ Every step can be run twice safely.
 | Name | Kind | Used by | Notes |
 | --- | --- | --- | --- |
 | `SUPABASE_DB_PASSWORD` | secret | migrations, check, owner | Already set (Database migrations uses it). |
-| `QF_PRODUCTION_CLIENT_ID`, `QF_PRODUCTION_CLIENT_SECRET` | secrets | quran | **Beta blocker:** without them, production members see only Al-Fatihah and Al-Baqarah. See below. Separate names, so the pre-live client can never stand in. |
+| `QF_PRODUCTION_CLIENT_ID`, `QF_PRODUCTION_CLIENT_SECRET` | secrets | quran | ✅ **Done (12 Dec).** Quran Foundation's production client for the "We Move Tomorrow" server app. Separate names, so the pre-live client can never stand in. |
 | `VAPID_PUBLIC_KEY` (variable), `VAPID_PRIVATE_KEY` (secret) | | notify, app build | A pair of its own for production, made with `node scripts/vapid-keys.mjs` in your browser, as for staging. |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` | secrets | payments | The **live** keys (B-15 is done: Paystack is Live, 12 Dec). Payments aren't in the beta (C-07). |
 | Required reviewers on the **production** environment | setting | every step | Settings → Environments → production → Required reviewers: Muheez. |
 
-### Quran Foundation production client (do this first)
+### Quran Foundation production client (done)
 
-From Quran Foundation's API docs (api-docs.quran.foundation, Quickstart and Client setup, read 12 Dec):
+The "We Move Tomorrow" server app in the QF Developer Console has a production client (status Ready). Its production permissions are all granted:
+- `content.quran.read`
+- `content.translations.read`
+- `content.tafsirs.read`
+- `content.audio.read`
+- `content.metadata.read`
 
-1. Sign in at **dev-console.quran.foundation** → **Projects** → open the app that already gives staging its pre-live client, or **New project**. The type must be **Backend/server app**: only that type gets a client secret.
-2. The console issues **pre-live and production** credentials for the same app. The default production Content read access (all 114 surahs) is granted **immediately, with no review**. Only extra scopes (Search, User APIs and so on) are reviewed, within 24 hours, and the reader doesn't need them.
-3. Copy the **production** client ID and secret (the secret is shown once) into the production environment as `QF_PRODUCTION_CLIENT_ID` and `QF_PRODUCTION_CLIENT_SECRET`.
-4. Set the production **variable** `QF_CONTENT_SCOPE` to the scopes the console lists for the production client. New server apps get granular scopes such as `content.quran.read`; asking for plain `content` then fails with `invalid_scope`. Include the tafsir scope too, as on staging.
-5. Go live → `quran`. If it fails, the error names the step and status, for example `oauth:400:invalid_scope`, and never a secret. QF help: developers@quran.com.
+The Worker asks for exactly these by default, so leave `QF_CONTENT_SCOPE` unset in production. Nothing needs requesting.
+
+If Go live → `quran` fails, the error names the step and status, for example `oauth:401:invalid_client`, and never a secret. QF help: developers@quran.com.
 
 ## The beta (20 Dec): in this order
 
