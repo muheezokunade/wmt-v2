@@ -67,4 +67,11 @@ grep -q '^NOBODY LOST A BELT' <<< "$out" || fail "the report found someone below
 q -c "delete from public.member_belts where user_id = '$moved_id' and belt = 'green'" >/dev/null
 grep -q '^SOMEONE IS BELOW A BELT' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql)" || fail "a missing Green belt wasn't caught"
 
+echo "== G-06: a test certificate that verifies"
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g06-certificate.sql); echo "$out"
+code=$(sed -n 's/^VERIFY CODE: //p' <<< "$out")
+[[ "$code" =~ ^WMT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{2}$ ]] || fail "no certificate code came back ($code)"
+[ "$(q -c "set role anon; select (public.verify_certificate('$code') ->> 'valid') || '|' || (public.verify_certificate('$code') ->> 'first_name')")" = "true|Maryam" ] \
+  || fail "the code doesn't verify for anyone signed out"
+
 echo "Rehearsal passed."
