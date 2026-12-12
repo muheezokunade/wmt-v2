@@ -13,6 +13,10 @@ on:
         description: "Only these old families, comma-separated (e.g. Falah, Himmah, Sabr). Empty: everyone."
         required: false
         default: ''
+      then_rest:
+        description: "With families: then move everyone else, as on 1 Jan (beta families left out), and compare everyone."
+        type: boolean
+        default: false
   schedule:
     - cron: '0 2 * * 1'   # Mondays 03:00 Lagos
 
@@ -54,6 +58,7 @@ jobs:
         env:
           OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
           FAMILIES: ${{ inputs.families }}
+          THEN_REST: ${{ inputs.then_rest && 'true' || 'false' }}
         run: |
           work=$(mktemp -d)
           cp scripts/migration/*.sql "$work"/
@@ -62,7 +67,7 @@ jobs:
           psql "$SCRATCH_DB_URL" -q -f load-export.sql
           psql "$SCRATCH_DB_URL" -q -f scratch-accounts.sql
           rm -f ./*.csv
-          psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -f run-and-compare.sql
+          psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v then_rest="$THEN_REST" -f run-and-compare.sql
       - name: Discard the scratch database
         if: always() && env.SKIP != '1'
         run: supabase stop --no-backup
