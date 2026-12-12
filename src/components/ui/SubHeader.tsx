@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { BackIcon } from './icons';
 import s from './Header.module.css';
+import { BuildBadge } from './BuildBadge';
 
 type SubHeaderProps = {
   title: string;
@@ -25,7 +26,10 @@ export function SubHeader({ title, subline, backTo, action }: SubHeaderProps) {
         <BackIcon />
       </button>
       <div className={s.subBody}>
-        <h1 className={s.subTitle}>{title}</h1>
+        <div className={s.titleRow}>
+          <h1 className={s.subTitle}>{title}</h1>
+          <BuildBadge />
+        </div>
         {subline && <p className={s.subSub}>{subline}</p>}
       </div>
       {action && (
