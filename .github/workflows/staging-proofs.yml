@@ -71,7 +71,7 @@ jobs:
         run: bash scripts/staging/proofs/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
   proof:
-    name: ${{ inputs.proof }} (staging)
+    name: Proof on staging
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: staging
