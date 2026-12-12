@@ -26,8 +26,13 @@ async function startAt(page: Page, target: number) {
   const start = Number(await field.inputValue());
   const next = 1 + ((((start - 1 + target - now.page) % 604) + 604) % 604);
   await field.fill(String(next));
-  await page.getByRole('button', { name: 'Save goals' }).click();
-  await expect.poll(async () => (await progress(page)).page).toBe(target);
+  const save = page.getByRole('button', { name: 'Save goals' });
+  await save.click();
+  // Wait for the save itself: leaving the page at once would cancel it (first run of #252).
+  const form = page.locator('form').filter({ has: save });
+  await expect(form.getByRole('status').filter({ hasText: 'Saved.' }).or(form.getByRole('alert'))).toBeVisible();
+  await expect(form.getByRole('alert')).toHaveCount(0);
+  expect((await progress(page)).page).toBe(target);
 }
 
 /** Leaves the reading action unticked on Today. Returns false when the day has locked. */
@@ -151,6 +156,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       const settings = await openSettings(page);
       await settings.getByRole('radio', { name: 'Page by page' }).click();
       await settings.getByRole('button', { name: 'Done', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible({ timeout: 30_000 });
       await page.locator('[data-ayah-end][data-key="1:2"]').first().click();
       const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
       await expect(sheet).toBeVisible();
