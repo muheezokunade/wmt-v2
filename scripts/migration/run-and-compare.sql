@@ -188,6 +188,19 @@ select to_regprocedure('migration.journal_image_plan()') is not null as has_imag
   select migration.journal_image_plan() as journal_images;
 \endif
 
+-- Payments aren't in the beta (C-07): when the moved members' v2 memberships fall due, by Lagos date
+-- (counts only). A due date before payments go live (1 Jan) can't be paid in v2 when it comes.
+\echo 'Moved members: their v2 membership and when it falls due:'
+select case when s.id is null then 'no running membership'
+            when s.next_charge_at is null then s.status::text || ', no due date'
+            else s.status::text || ', due ' || to_char((s.next_charge_at at time zone 'Africa/Lagos')::date, 'YYYY-MM') ||
+                 case when (s.next_charge_at at time zone 'Africa/Lagos')::date < date '2027-01-01' then ' (before 1 Jan)' else '' end
+       end as membership,
+       count(*) as members
+  from moved mv
+  left join public.subscriptions s on s.user_id = mv.new_id::uuid and s.status not in ('cancelled', 'ended')
+ group by 1 order by 1;
+
 -- Dec-53: rants old vs moved, and the media the copy will move (counts only).
 select to_regprocedure('migration.media_plan()') is not null as has_rants \gset
 \if :has_rants
