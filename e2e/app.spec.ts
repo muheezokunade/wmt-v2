@@ -72,11 +72,16 @@ test.describe('signed in', () => {
     await expect(action).toHaveAttribute('aria-checked', after);
     await expect(ring).not.toHaveText(pctBefore);
 
+    // Sent before the refresh, so the refresh shows what the server kept.
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
     await page.reload();
     await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', after);
 
     await page.getByRole('checkbox', { name: /Walk 6,000 steps/ }).click();
     await page.getByRole('dialog').getByRole('button', { name: after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     await expect(page.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toHaveAttribute('aria-checked', before ?? 'false');
+    // The last tap must reach the server before the page closes, or the next run of this PR's test
+    // member starts from the other state (12 Dec, #193: the run after began ticked).
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
   });
 });
