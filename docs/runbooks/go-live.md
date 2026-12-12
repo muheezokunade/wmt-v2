@@ -40,7 +40,8 @@ Every step can be run twice safely.
    Then set the repository variable **`LIVE_WORKERS`** to `quran,registration`. The next main build (any merge) points the app and the website at them. Payments stay on staging until B-15; add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name.
-7. **The beta families.** Move Falah, Himmah and Sabr with docs/runbooks/migration-switch.md, for those families only. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean. Pairs whose members have no gender in the old app are made once each member picks Brother/Sister: run the move again for the family.
+7. **The beta families.** Move Falah, Himmah and Sabr with docs/runbooks/migration-switch.md, for those families only. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
+   - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 12 Dec dry run had 9 such pairs: the old app had no gender for one of the two. The move isn't re-run for pairs.
 8. **Notifications.** Muheez turns notifications on in Settings on his phones. Then Go live → `notify` with *send* **ticked**. Anything queued more than 3 hours before it can be sent expires instead (#36), so nothing old fires.
 9. **Uptime.** The Go live summary lists the production Workers; their `/health` paths go into UptimeRobot (#27, F-08). Don't paste a Worker address on #27: the workers.dev name contains part of a private address.
 
