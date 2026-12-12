@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/admin/free-days', label: 'Free days' },
   { to: '/admin/missed-days', label: 'Missed days' },
   { to: '/admin/extensions', label: 'Extensions' },
+  { to: '/admin/problems', label: 'Problems' },
 ];
 
 /** UI audit 6 Dec, finding 7: the admin console's own sidebar from 1024px (hidden on phones). */
