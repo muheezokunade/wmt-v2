@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+q() { psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 "$@"; }
+fixture() {
+  q -v email="$1" -v first_name="$2" <<'SQL'
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', :'email', now(), now(), now())
+returning id \gset
+update public.profiles set first_name = :'first_name' where id = :'id';
+insert into public.memberships (space_id, user_id, status)
+select id, :'id', 'active' from public.spaces where slug = 'wmt';
+SQL
+}
+
+fixture wmt-staging-check-recap@example.test Recapcheck
+fixture example@example.com Notatest
+export CHECK=month-recap FIRST_NAME=Recapcheck
+bash run.sh | grep -F 'On-track days: 1 of 1'
+bash run.sh | grep -F 'On-track days: 1 of 1'
+if FIRST_NAME=Notatest bash run.sh; then
+  echo 'The check accepted a non-test account.' >&2
+  exit 1
+fi
