@@ -54,6 +54,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
       { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
+      // G-02 slice 2: a season's standings.
+      { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { handle: { title: "Family" }, path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
       { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
@@ -165,6 +167,15 @@ export const routes: RouteObject[] = [
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+    ],
+  },
+  // G-02 slice 2: the Seasons tab and a season page with sample data.
+  {
+    path: '/dev/seasons',
+    lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsTabPreview })) },
+      { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
     ],
   },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
