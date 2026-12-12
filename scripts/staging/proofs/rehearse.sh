@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Staging proofs, rehearsed on a FRESH LOCAL database (every migration applied by `supabase db start`)
+# on each pull request that changes them, so a green check means the SQL really ran. Never staging:
+# it refuses any database that isn't on this machine. Test accounts are made straight in auth.users,
+# which only a local database allows; on staging, account.mjs uses the Auth admin API instead.
+#   bash scripts/staging/proofs/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
+set -euo pipefail
+DB="${1:?Pass the local database URL}"
+case "$DB" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "Rehearsals run on a local database only." >&2; exit 1 ;; esac
+cd "$(dirname "$0")"
+q() { psql "$DB" -X -qAt -v ON_ERROR_STOP=1 "$@"; }
+fail() { echo "REHEARSAL FAILED: $*" >&2; exit 1; }
+account() {   # a local test account, as the Auth admin API would make it
+  q -c "insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+        values (gen_random_uuid(), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '$1', now(), now(), now())
+        returning id" | head -1
+}
+
+echo "== D-11: next address, a new member and a moved member"
+first=$(q -f next-address.sql)
+[ "$first" = "qa-proof+1@example.test" ] || fail "first address was $first"
+new_id=$(account "$first")
+second=$(q -f next-address.sql)
+[ "$second" = "qa-proof+2@example.test" ] || fail "second address was $second"
+moved_id=$(account "$second")
+psql "$DB" -X -v ON_ERROR_STOP=1 -v user_id="$new_id" -v kind=new -f d11-member.sql
+psql "$DB" -X -v ON_ERROR_STOP=1 -v user_id="$moved_id" -v kind=moved -v first_name=Maryam -v gender=sister -f d11-member.sql
+[ "$(q -c "select count(*) from public.onboarding where user_id = '$new_id'")" = 0 ] || fail "the new member has an onboarding row (they'd skip step 1)"
+[ "$(q -c "select count(*) from public.memberships m join public.spaces s on s.id = m.space_id and s.slug = 'wmt' where m.user_id = '$new_id' and m.status = 'active'")" = 1 ] || fail "the new member isn't an active WMT member"
+[ "$(q -c "select from_old_app from public.onboarding where user_id = '$moved_id'")" = t ] || fail "the moved member isn't marked from_old_app"
+[ "$(q -c "select count(*) from public.buddy_family_members where user_id = '$moved_id'")" = 1 ] || fail "the moved member has no family"
+
+echo "== D-11: refuses an account that isn't a qa-proof address"
+real_id=$(account "someone@example.com")
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v user_id="$real_id" -v kind=new -f d11-member.sql 2>/dev/null; then fail "made a non-test account a member"; fi
+[ "$(q -c "select count(*) from public.memberships where user_id = '$real_id'")" = 0 ] || fail "the refused account got a membership"
+
+echo "== D-11: the check, and a sign-in address by first name"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=maryam -f d11-check.sql
+[ "$(q -v first_name=Maryam -f signin-email.sql)" = "$second" ] || fail "signin-email didn't find Maryam's address"
+if q -v first_name=Nobody -f d11-check.sql 2>/dev/null; then fail "picked a member who doesn't exist"; fi
+
+echo "== G-17: a prayer city by first name"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=London -f g17-city.sql
+[ "$(q -c "select prayer_city || '|' || prayer_country || '|' || prayer_method from public.profiles where id = '$moved_id'")" = "London|United Kingdom|3" ] || fail "London wasn't set"
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Abuja -f g17-city.sql >/dev/null
+[ "$(q -c "select prayer_city || '|' || prayer_country from public.profiles where id = '$moved_id'")" = "Abuja|Nigeria" ] || fail "Abuja wasn't set"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Paris -f g17-city.sql 2>/dev/null; then fail "accepted a city it doesn't know"; fi
+
+echo "== G-03: balances rebuilt from the ledgers"
+space=$(q -c "select id from public.spaces where slug = 'wmt'")
+q -c "insert into public.coin_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 20, 'rehearsal', 'rehearsal:c1')" >/dev/null
+q -c "insert into public.xp_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 50, 'rehearsal', 'rehearsal:x1')" >/dev/null
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql); echo "$out"
+grep -q '^MATCH:' <<< "$out" || fail "balances that follow the ledgers didn't match"
+q -c "update public.member_stats set coins = coins + 1 where user_id = '$moved_id'" >/dev/null
+grep -q '^MISMATCH:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql)" || fail "a stored balance off by one wasn't caught"
+q -c "update public.member_stats set coins = coins - 1 where user_id = '$moved_id'" >/dev/null
+
+echo "== G-04: the Green belt, then the backfill report"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql
+[ "$(q -c "select xp from public.member_stats where user_id = '$moved_id'")" = 4001 ] || fail "not moved to 4,001 XP"
+[ "$(q -c "select count(*) from public.member_belts where user_id = '$moved_id' and belt = 'green' and seen_at is null")" = 1 ] || fail "no Green belt waiting to be celebrated"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g04-green.sql 2>/dev/null; then fail "gave proof XP twice"; fi
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql); echo "$out"
+grep -q '^NOBODY LOST A BELT' <<< "$out" || fail "the report found someone below a belt"
+q -c "delete from public.member_belts where user_id = '$moved_id' and belt = 'green'" >/dev/null
+grep -q '^SOMEONE IS BELOW A BELT' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -f g04-belt-report.sql)" || fail "a missing Green belt wasn't caught"
+
+echo "== G-06: a test certificate that verifies"
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g06-certificate.sql); echo "$out"
+code=$(sed -n 's/^VERIFY CODE: //p' <<< "$out")
+[[ "$code" =~ ^WMT-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{2}$ ]] || fail "no certificate code came back ($code)"
+[ "$(q -c "set role anon; select (public.verify_certificate('$code') ->> 'valid') || '|' || (public.verify_certificate('$code') ->> 'first_name')")" = "true|Maryam" ] \
+  || fail "the code doesn't verify for anyone signed out"
+
+echo "Rehearsal passed."
