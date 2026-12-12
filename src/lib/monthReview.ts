@@ -51,3 +51,20 @@ export function reviewMonthFor(day: string): string | null {
   }
   return null;
 }
+
+/**
+ * A month review address as the first of its month ("2026-11-01"), from "2026-11", "2026-11-01" or
+ * any day in it; null when it isn't a real month (Reviewer, 12 Dec: a short link said "Check your
+ * connection" because the database was asked for the date "2026-11").
+ */
+export function monthFromParam(param: string): string | null {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(param.trim());
+  if (!m) return null;
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  if (m[3]) {
+    const d = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00Z`);
+    if (Number.isNaN(d.getTime()) || d.getUTCDate() !== Number(m[3])) return null;
+  }
+  return `${m[1]}-${m[2]}-01`;
+}

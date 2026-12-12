@@ -42,6 +42,12 @@ describe('season helpers (G-02)', () => {
     const x = { starts_on: '2027-01-01', ends_on: '2027-01-31' };
     expect([seasons.seasonPhase(x, '2026-12-31'), seasons.seasonPhase(x, '2027-01-31'), seasons.seasonPhase(x, '2027-02-01')]).toEqual(['coming', 'running', 'ended']);
   });
+
+  it('writes big season points with a thousands separator on the share card, like Wrapped (G-11)', () => {
+    const me = { ...standings().me!, points: 1240, finished: true };
+    expect(seasons.seasonCard(standings({ season: { ...ENDED, points_on_track: 10, points_finish: 200 }, me })).value).toBe('1,240');
+    expect(seasons.seasonCard(standings()).value).toBe('80');
+  });
 });
 
 describe('Community → Seasons (G-02 slice 2)', () => {
