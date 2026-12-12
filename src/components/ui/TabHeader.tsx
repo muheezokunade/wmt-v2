@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Bell } from './Bell';
+import { BuildBadge } from './BuildBadge';
 import { GearIcon, PlusIcon } from './icons';
 import s from './Header.module.css';
 
@@ -20,7 +21,10 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo }:
   return (
     <header className={s.tabHeader}>
       <div>
-        <h1 className={s.title}>{title}</h1>
+        <div className={s.titleRow}>
+          <h1 className={s.title}>{title}</h1>
+          <BuildBadge />
+        </div>
         {subline && <p className={s.sub}>{subline}</p>}
       </div>
       {/* UI audit finding 27: the same three 44px slots on every tab, so the bell never moves:

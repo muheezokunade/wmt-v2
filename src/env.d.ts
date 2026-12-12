@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
+  /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
+  readonly VITE_WMT_BUILD?: string;
   readonly VITE_SUPABASE_URL?: string;
   /** The project's public (anon or publishable) key. Safe in the browser: RLS protects the data. */
   readonly VITE_SUPABASE_ANON_KEY?: string;
