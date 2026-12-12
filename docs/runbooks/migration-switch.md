@@ -77,6 +77,11 @@ The switch above, with two changes:
   psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='' -v moved_before=2027-01-01 -f scripts/migration/move.sql
   ```
   This leaves out the members moved in the beta. Otherwise their history would be run again over the days they have lived in v2 since 20 Dec. A re-run on 1 Jan still finishes anyone that day's run left half done.
+- **The beta families' payments (Dec-58).** They kept paying in the old app until 1 Jan. The same run, because `moved_before` is given, also runs `migration.rerun_beta_payments`. For every member moved before that date it:
+  - adds each confirmed old-app payment not yet in v2 (once each);
+  - moves their paid-until on to the end of their latest paid month, when that's later. A past-due or blocked membership paid this way is active again.
+
+  Nothing else of theirs runs again. The log shows counts only: beta members, payments added, paid-until moved on. The rehearsal (**then_rest**) runs it too and should add 0, because nothing new has been paid. **Run the move before adding `payments` to `LIVE_WORKERS`**, so no renewal is claimed from an out-of-date paid-until.
 
 The rehearsal for both is Actions → Migration dry run, families `Falah, Himmah, Sabr`, with **then_rest** ticked. It moves the families, then everyone else as on 1 Jan, and compares everyone.
 
