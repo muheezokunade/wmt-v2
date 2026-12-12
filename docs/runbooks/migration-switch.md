@@ -42,6 +42,40 @@ For the staging Qur’an reader smoke check, open a page in Al-Fatihah or Al-Baq
 8. **Look at `migration.issues`** with an admin (`select kind, count(*) … group by kind`): no v2 account, pairs that break v2's rules, pardon days already taken, check-ins not moved, and so on. Each kind has its own fix; none blocks the switch.
 9. **Announce.** Only now does anyone hear about v2: Muheez's message, with the link. Members sign in with their old email (a code, or Google with the same address).
 
+## The beta (20 Dec): Falah, Himmah and Sabr only
+
+The same steps as the switch, for three families, one member at a time, with `scripts/migration/move.sql`. Muheez runs these from a trusted machine, never a builder.
+
+1. **Their old-app day ends.** Tell the three families that from the cutover date they check in on v2 only, and note the date. The old app isn't frozen for anyone else.
+2. **Export and load**: switch steps 2 and 3 above. The export is the whole old app; only the three families are moved.
+3. **Their emails**, written to a file on this machine only:
+   ```bash
+   psql "$PRODUCTION_DB_URL" -v step=emails -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql
+   ```
+   This writes `users_to_move.csv`. It stops if a name matches no old family or more than one, and lists the old family names.
+4. **Their accounts**: `create-accounts.mjs users_to_move.csv --confirm` (step 4 below). No email is sent.
+5. **The move**, with the cutover date:
+   ```bash
+   psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql
+   ```
+   It refuses to start while any of the families' members has no account. It prints the members moved and `migration.issues` by kind. Safe to run again.
+6. **Compare, media and issues**: switch steps 6 to 8 above. The last dry run (Actions → Migration dry run, families `Falah, Himmah, Sabr`) gives the numbers to expect.
+7. **Pair the unpaired** (Dec-57). In Admin → Members → **No buddy**, an admin pairs the unpaired members of each family by hand, Brother with Brother and Sister with Sister. The move isn't re-run for pairs.
+8. **Announce to the three families only.**
+
+### On 1 Jan: everyone else
+
+The switch above, with two changes:
+
+- Accounts: `old_users.csv` as usual. The beta members' accounts are counted as `existing`.
+- **Step 5 runs `move.sql` with `-v moved_before=2027-01-01`** instead of the four `select`s:
+  ```bash
+  psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='' -v moved_before=2027-01-01 -f scripts/migration/move.sql
+  ```
+  This leaves out the members moved in the beta. Otherwise their history would be run again over the days they have lived in v2 since 20 Dec. A re-run on 1 Jan still finishes anyone that day's run left half done.
+
+The rehearsal for both is Actions → Migration dry run, families `Falah, Himmah, Sabr`, with **then_rest** ticked. It moves the families, then everyone else as on 1 Jan, and compares everyone.
+
 ## Step 4: creating the accounts
 
 `migration.run` finds each member by email in Supabase Auth, so the accounts come first. They are made through the Auth admin API, never by writing `auth.users`:

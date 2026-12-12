@@ -1,0 +1,44 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+// D-11 (Reviewer, #27, 12 Dec): a member moved from the old app signs in for the first time.
+// e2e/setup-signup.mjs and e2e/setup-moved.sql make them as the move does: an account they never
+// made, a family, and a migration.id_map row. They see the short welcome: about me, the covenant,
+// the family consent and their family; no focus, blockers or starter plan.
+const file = 'e2e/.auth/signup.json';
+const moved = existsSync(file)
+  ? (JSON.parse(readFileSync(file, 'utf8')) as { moved?: { email: string; code: string; ready?: boolean } }).moved ?? null
+  : null;
+
+test('a member moved from the old app: code sign-in, about me, covenant, consent, their family', async ({ page }, testInfo) => {
+  test.skip(!moved, 'needs the staging moved member (CI only)');
+  test.skip(!moved?.ready, 'from_old_app is not on staging yet (its migration applies on merge)');
+  test.skip(testInfo.project.name !== '390', 'runs once');
+  const { email, code } = moved!;
+
+  await page.addInitScript((address) => {
+    sessionStorage.setItem('wmt.signin.email', address);
+    sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
+  }, email);
+  await page.goto('/signin/code');
+  await page.getByLabel('6-digit code', { exact: true }).fill(code);
+
+  // No invite: the move already made them a member, so they go straight to their welcome.
+  await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Welcome to the new WMT.' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Step 1 of 3' })).toBeVisible();
+  await expect(page.getByLabel('What should I call you?')).toHaveValue('Maryam');
+  await expect(page.getByRole('radio', { name: 'Sister' })).toBeDisabled();
+  await page.getByRole('checkbox', { name: /18 or over/ }).check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page).toHaveURL(/\/welcome\/5$/);
+  await expect(page.getByRole('img', { name: 'Step 2 of 3' })).toBeVisible();
+  await page.getByRole('checkbox', { name: /accept the WMT rules/ }).check();
+  await page.getByRole('button', { name: /I commit/ }).click();
+
+  await expect(page).toHaveURL(/\/welcome\/6$/);
+  await expect(page.getByRole('img', { name: 'Step 3 of 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your family will see your day.' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

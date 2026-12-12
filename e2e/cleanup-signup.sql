@@ -3,3 +3,8 @@
   delete from public.invites where code = :'code';
 \endif
 delete from public.invites where code like 'qa-signup-%' and created_at < now() - interval '1 day';
+-- D-11: the moved test member's family and id_map row (their account is removed by cleanup-signup.mjs).
+delete from public.buddy_families b where b.name like 'QA moved %'
+   and not exists (select 1 from public.buddy_family_members m join public.profiles p on p.id = m.user_id where m.family_id = b.id);
+delete from migration.id_map where old_table = 'users' and old_id like 'e2e-moved-%'
+   and not exists (select 1 from public.profiles p where p.id = new_id);
