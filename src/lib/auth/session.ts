@@ -52,8 +52,16 @@ export async function verifyCode(email: string, code: string, remember: boolean)
 }
 
 /** Leaves the app for Google; Google sends the member back to /auth/callback. */
+const GOOGLE_STARTED = 'wmt.google-sign-in-started';
+
 export async function signInWithGoogle(): Promise<void> {
   setRemember(true);
+  // So the callback can tell a Google sign-in from an email link (#27 item 7).
+  try {
+    window.sessionStorage.setItem(GOOGLE_STARTED, String(Date.now()));
+  } catch {
+    // Storage off: the callback falls back to the error itself.
+  }
   const { error } = await supabase().auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -97,4 +105,60 @@ export function callbackError(search: string, hash: string): string | null {
   const params = new URLSearchParams(search);
   const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
   return params.get('error_description') ?? hashParams.get('error_description');
+}
+
+/** Once the callback has shown its message, the next failure is judged afresh. */
+export function forgetGoogleStart(): void {
+  try {
+    window.sessionStorage.removeItem(GOOGLE_STARTED);
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+export type CallbackFailure = {
+  method: 'google' | 'email';
+  /** What went wrong, in the member's words. */
+  title: string;
+  lead: string;
+};
+
+/**
+ * Which sign-in came back with an error, and what to do next (#27 item 7, 6 Dec: every failure said
+ * "Google sign-in didn't finish", even an email link opened in another browser).
+ */
+export function callbackFailure(search: string, hash: string, now = Date.now()): CallbackFailure {
+  const params = new URLSearchParams(search);
+  const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+  const get = (key: string) => params.get(key) ?? hashParams.get(key) ?? '';
+  const description = get('error_description').toLowerCase();
+  const code = get('error_code').toLowerCase();
+  let started = 0;
+  try {
+    started = Number(window.sessionStorage.getItem(GOOGLE_STARTED) ?? 0);
+  } catch {
+    // No storage: decide from the error alone.
+  }
+  const google = (started > 0 && now - started < 30 * 60_000) || description.includes('external') || description.includes('provider');
+  if (google) {
+    return description.includes('exchange external code') || code === 'unexpected_failure'
+      ? {
+          method: 'google',
+          title: 'Google sign-in isn’t working right now',
+          lead: 'This is on our side, not your account. Sign in with a code sent to your email instead.',
+        }
+      : {
+          method: 'google',
+          title: 'Google sign-in didn’t finish',
+          lead: 'Nothing was changed. Try Google again, or sign in with a code sent to your email.',
+        };
+  }
+  if (code === 'otp_expired' || description.includes('expired')) {
+    return { method: 'email', title: 'That sign-in link has expired', lead: 'Ask for a new code on the sign-in page. Codes work for 10 minutes.' };
+  }
+  return {
+    method: 'email',
+    title: 'That email link didn’t sign you in',
+    lead: 'Links only work in the browser you asked from. Go back and sign in with the 6-digit code from your email instead.',
+  };
 }

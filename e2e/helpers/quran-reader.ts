@@ -27,7 +27,9 @@ export async function checkLargeReaderSettings(page: Page) {
   }
   await settings.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByText('Say: He is Allah, the One.')).toHaveCSS('font-size', rootSize * 1.5 + 'px');
-  await expect(page.locator('[dir="rtl"][translate="no"]').first()).toHaveCSS('font-size', rootSize * 2.6 + 'px');
+  // WebKit reports 2.6rem as 41.599998px, so compare within a tenth of a pixel.
+  await expect.poll(() => page.locator('[dir="rtl"][translate="no"]').first().evaluate((node) => parseFloat(getComputedStyle(node).fontSize)))
+    .toBeCloseTo(rootSize * 2.6, 1);
   await page.getByRole('button', { name: 'Continue to next page' }).click();
   await expect(page.getByRole('list', { name: 'Page 604 ayat' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Page 1 ayat' })).toBeVisible();

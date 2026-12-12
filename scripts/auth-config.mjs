@@ -3,6 +3,9 @@
 //
 //   node scripts/auth-config.mjs check   compare a project with the repo; print what differs
 //   node scripts/auth-config.mjs apply   write the repo's settings to the project, then re-check
+//   node scripts/auth-config.mjs health  fail when sign-in is broken: the email settings differ from
+//                                        the repo, sign-ups are off, or Google is off or has no
+//                                        client ID or secret (only yes/no is printed, never a value)
 //
 // Needs SUPABASE_ACCESS_TOKEN and PROJECT_REF. Only the keys in auth.json are read or written;
 // SMTP host, user and password stay in the dashboard and are never printed.
@@ -16,8 +19,8 @@ const mode = process.argv[2];
 const token = process.env.SUPABASE_ACCESS_TOKEN;
 const ref = process.env.PROJECT_REF;
 
-if (!['check', 'apply'].includes(mode ?? '')) {
-  console.error('Usage: node scripts/auth-config.mjs check|apply');
+if (!['check', 'apply', 'health'].includes(mode ?? '')) {
+  console.error('Usage: node scripts/auth-config.mjs check|apply|health');
   process.exit(2);
 }
 if (!token || !ref) {
@@ -66,6 +69,28 @@ console.log(`Project ${ref}: ${Object.keys(want).length} settings kept in the re
 for (const key of Object.keys(want)) {
   const same = !changed.includes(key);
   console.log(`  ${same ? 'same   ' : 'differs'} ${key}${same ? '' : `: ${short(before[key])} -> ${short(want[key])}`}`);
+}
+
+if (mode === 'health') {
+  // #27 item 6/7 (6 Dec): sign-in broke without any repo change. Say so loudly instead of waiting
+  // for a member to find it. Values are never printed: only whether each one is set.
+  const set = (value) => typeof value === 'string' && value.trim().length > 0;
+  const checks = [
+    ['the sign-in email settings match the repo', changed.length === 0],
+    ['new members can sign up', before.disable_signup === false],
+    ['email sign-in is on', before.external_email_enabled === true],
+    ['Google sign-in is on', before.external_google_enabled === true],
+    ['Google has a client ID', set(before.external_google_client_id)],
+    ['Google has a client secret', set(before.external_google_secret)],
+  ];
+  for (const [what, ok] of checks) console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`);
+  const failed = checks.filter(([, ok]) => !ok).map(([what]) => what);
+  if (failed.length) {
+    console.error(`::error::Sign-in on ${ref} is not healthy: ${failed.join('; ')}.`);
+    process.exit(1);
+  }
+  console.log(`Sign-in on ${ref} looks healthy.`);
+  process.exit(0);
 }
 
 if (mode === 'check') {
