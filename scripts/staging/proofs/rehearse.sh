@@ -47,4 +47,14 @@ psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Abuja -f g17-ci
 [ "$(q -c "select prayer_city || '|' || prayer_country from public.profiles where id = '$moved_id'")" = "Abuja|Nigeria" ] || fail "Abuja wasn't set"
 if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -v city=Paris -f g17-city.sql 2>/dev/null; then fail "accepted a city it doesn't know"; fi
 
+echo "== G-03: balances rebuilt from the ledgers"
+space=$(q -c "select id from public.spaces where slug = 'wmt'")
+q -c "insert into public.coin_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 20, 'rehearsal', 'rehearsal:c1')" >/dev/null
+q -c "insert into public.xp_ledger (space_id, user_id, amount, reason, key) values ('$space', '$moved_id', 50, 'rehearsal', 'rehearsal:x1')" >/dev/null
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql); echo "$out"
+grep -q '^MATCH:' <<< "$out" || fail "balances that follow the ledgers didn't match"
+q -c "update public.member_stats set coins = coins + 1 where user_id = '$moved_id'" >/dev/null
+grep -q '^MISMATCH:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f g03-balances.sql)" || fail "a stored balance off by one wasn't caught"
+q -c "update public.member_stats set coins = coins - 1 where user_id = '$moved_id'" >/dev/null
+
 echo "Rehearsal passed."
