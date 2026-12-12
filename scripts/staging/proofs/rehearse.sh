@@ -86,4 +86,27 @@ q -c "update public.space_settings set module_money = false where space_id = (se
 if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g19-donations.sql >/dev/null 2>&1; then fail "ran with Money switched off"; fi
 q -c "update public.space_settings set module_money = true where space_id = (select id from public.spaces where slug = 'wmt')" >/dev/null
 
+echo "== D-20: two extension requests, the owner's decisions, then the check"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-extensions.sql
+[ "$(q -c "select count(*) from public.extension_requests where user_id = '$moved_id' and status = 'pending'")" = 2 ] || fail "expected two pending requests"
+[ "$(q -c "select count(*) from public.notifications where url = '/admin/extensions'")" = 0 ] || fail "the owner was pushed"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-extensions.sql >/dev/null 2>&1; then fail "made a second membership"; fi
+grep -q '^WAITING:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql)" || fail "undecided requests weren't WAITING"
+# The owner decides, as Admin → Extensions does: approve the donation for 10 days on, decline the renewal.
+q -c "update public.memberships set role = 'owner' where user_id = '$new_id'" >/dev/null
+donation=$(q -c "select id from public.extension_requests where user_id = '$moved_id' and kind = 'donation'")
+renewal=$(q -c "select id from public.extension_requests where user_id = '$moved_id' and kind = 'renewal'")
+q >/dev/null <<SQL
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', '$new_id', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.decide_extension('$donation', true, current_date + 10, 'Staging proof');
+select public.decide_extension('$renewal', false, null, 'Staging proof');
+commit;
+SQL
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql); echo "$out"
+grep -q '^DONE:' <<< "$out" || fail "the decisions didn't check out"
+q -c "update public.miss_items set due_at = (select deadline from public.extension_requests where id = '$donation') where id = (select miss_item_id from public.extension_requests where id = '$donation')" >/dev/null
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql >/dev/null 2>&1; then fail "an approval that didn't move the deadline wasn't caught"; fi
+
 echo "Rehearsal passed."
