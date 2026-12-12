@@ -20,9 +20,10 @@ begin
     insert into scope_old select id, email from migration.old_users;
     return;
   end if;
-  -- Each name must match exactly one old family (case and spaces ignored), or the run stops.
+  -- Each name must match exactly one old family (case, spaces and a leading "Family" ignored), or the run stops.
   foreach v_name in array v_names loop
-    select count(*) into v_found from migration.old_families where lower(btrim(name)) = v_name;
+    select count(*) into v_found from migration.old_families
+     where lower(btrim(name)) in (v_name, 'family ' || v_name);   -- the old app says "Family Falah"
     if v_found <> 1 then
       raise exception 'Family "%" matches % old families (need exactly 1). The old families are: %', v_name, v_found,
         (select string_agg(name, ' | ' order by name) from migration.old_families);
@@ -32,7 +33,7 @@ begin
   select u.id, u.email from migration.old_users u
     join migration.old_family_members fm on fm.user_id = u.id
     join migration.old_families f on f.id = fm.family_id
-   where lower(btrim(f.name)) = any (v_names);
+   where lower(btrim(f.name)) = any (v_names) or lower(btrim(f.name)) = any (array(select 'family ' || n from unnest(v_names) n));
 end $$;
 select case when :'families' = '' then 'everyone' else :'families' end as moving, count(*) as members from scope_old;
 
