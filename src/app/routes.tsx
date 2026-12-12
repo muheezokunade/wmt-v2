@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
+import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './RouteFocus';
 
 import * as Today from '../routes/tabs/Today';
@@ -10,7 +11,7 @@ const growTitle: RouteTitle = ({ section }) =>
 
 // Today still starts with the app bundle. The other routes load their own chunks.
 export const routes: RouteObject[] = [
-  { path: '/', Component: Home, errorElement: <NotFound /> },
+  { path: '/', Component: Home, errorElement: <RouteError /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
     path, Component: WebsiteInfo,
   })),
@@ -21,7 +22,7 @@ export const routes: RouteObject[] = [
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
-    errorElement: <NotFound />,
+    errorElement: <RouteError />,
     children: [
       // Keep legacy member bookmarks behind the same gate as their destinations.
       { path: '/dashboard', element: <Navigate to="/today" replace /> },
@@ -53,6 +54,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
       { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
+      // G-02 slice 2: a season's standings.
+      { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { handle: { title: "Family" }, path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
       { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
@@ -62,6 +65,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
       // D-20: requests for more time (only the owner decides).
       { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
+      // Dec-58: what members reported from Settings.
+      { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
       { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
       { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
@@ -113,6 +118,8 @@ export const routes: RouteObject[] = [
   { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
+  // The error screen (Reviewer, 12 Dec): a screen that always crashes, to see it.
+  { path: '/dev/crash', Component: () => { throw new Error('A test crash (/dev/crash)'); }, errorElement: <RouteError /> },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
   {
@@ -160,6 +167,15 @@ export const routes: RouteObject[] = [
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+    ],
+  },
+  // G-02 slice 2: the Seasons tab and a season page with sample data.
+  {
+    path: '/dev/seasons',
+    lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsPreview })),
+    children: [
+      { index: true, lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsTabPreview })) },
+      { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
     ],
   },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },

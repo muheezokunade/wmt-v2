@@ -18,9 +18,10 @@ name: Staging tools
 
 ## QA proof: renewal_days — inspect Membership for blocked status and Today/History for the missed day.
 ## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
-## QA proof: reconcile_synthetic — compare the Actions report with Admin > Payments; the app's report stays unchanged.
-## QA proof: weekly_story — inspect the current-week metrics in Actions and use /dev/weekly-story to check the five cards.
-## QA proof: trial_day_eight — refresh Today, look for the free-trial Pay prompt, and open Membership without paying.
+## QA proof: reconcile_synthetic — see the Actions report; Admin > Payments remains unchanged.
+## QA proof: weekly_story — inspect this week’s metrics in Actions; check the five-card UI at /dev/weekly-story (sample data).
+## QA proof: trial_day_eight — refresh Today, check the free-trial Pay prompt, then open Membership without paying.
+
 on:
   workflow_dispatch:
     inputs:
@@ -55,17 +56,71 @@ on:
         options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight]
         default: none
 
+  pull_request:
+    paths:
+      - '.github/workflows/staging-tools.yml'
+      - 'scripts/staging/prove-*.sql'
+
 permissions:
   contents: read
 
 concurrency:
-  group: staging-tools
+  group: ${{ github.event_name == 'workflow_dispatch' && 'staging-tools' || format('staging-tools-rehearsal-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  rehearse:
+    name: Rehearse staging proofs on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start disposable local database and apply migrations
+        run: supabase db start
+      - name: Rehearse the synthetic reconciliation and verify its rollback
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          bash scripts/staging/fixtures/rehearse.sh "$db"
+          payments_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          reports_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')
+          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql
+          test "$payments_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          test "$reports_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')"
+          echo 'Synthetic reconciliation passed and left no payments or reports behind.'
+          story=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Storyfix -f scripts/staging/prove-weekly-story.sql 2>&1) || { printf '%s\n' "$story"; exit 1; }
+          printf '%s\n' "$story"
+          grep -Fq 'Current-week story (no journal text)' <<< "$story"
+          if psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=NoSuchFixture -f scripts/staging/prove-weekly-story.sql; then
+            echo 'Expected weekly story to refuse a missing synthetic fixture.'; exit 1
+          fi
+          psql "$db" -X -q -v ON_ERROR_STOP=1 <<'SQL'
+          update public.subscriptions s
+             set trial_ends_at = private.lock_at(s.space_id, s.user_id, private.member_date(s.space_id, s.user_id) + 5)
+            from auth.users u
+           where s.user_id = u.id and u.email = 'wmt-staging-trial@example.test' and s.status = 'trialing';
+          SQL
+          charges_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Trialfix -f scripts/staging/set-trial-day-eight.sql
+          test "$charges_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          result=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 <<'SQL'
+          select count(*) = 1 from public.subscriptions s join auth.users u on s.user_id=u.id
+            where u.email='wmt-staging-trial@example.test' and s.status='trialing' and s.next_charge_at is null
+              and s.trial_ends_at=private.lock_at(s.space_id,s.user_id,private.member_date(s.space_id,s.user_id)+2)
+              and s.trial_ends_at > now() and s.trial_ends_at - interval '72 hours' <= now();
+          SQL
+          )
+          test "$result" = t
+          echo 'Trial day 8 is within the pay-prompt window and created no payment.'
+
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
-    if: (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
+    if: github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -100,7 +155,7 @@ jobs:
     name: Drop a goal (staging)
     needs: owner-and-tasks-today
     # Runs after the other job when both are asked for, and alone when that one is skipped.
-    if: ${{ !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -131,7 +186,7 @@ jobs:
 
   undo-last-drop:
     name: Undo the last goal drop (staging)
-    if: ${{ (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -162,7 +217,7 @@ jobs:
   renewal:
     name: Membership renewal (staging)
     needs: owner-and-tasks-today
-    if: ${{ !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -193,7 +248,7 @@ jobs:
 
   proof:
     name: Run staging QA proof
-    if: inputs.proof != '' && inputs.proof != 'none'
+    if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none'
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -219,18 +274,8 @@ jobs:
       - name: Staging database address
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          set -euo pipefail
-          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
-            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
-            | jq -er --arg suffix ".${PROJECT_REF}" '[.[] | select(.pool_mode == "session" and (.db_user | endswith($suffix)))][0] | select(.db_host != null and .db_name != null) | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
-          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
-          echo "::add-mask::${DB_PASSWORD}"
-          echo "::add-mask::${password}"
-          url="postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require"
-          echo "::add-mask::${url}"
-          echo "DB_URL=${url}" >> "$GITHUB_ENV"
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
       - name: Run selected QA proof
         env:
           FIRST_NAME: ${{ inputs.first_name }}

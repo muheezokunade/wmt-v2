@@ -7,6 +7,7 @@
 //
 // Needs SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and PROJECT_REF. Refuses production.
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
 // One test member per pull request (E2E_EMAIL, set by deploy.yml), so two PRs' runs on staging
@@ -21,20 +22,18 @@ if (ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) throw new Error('Ref
 // New-style secret keys go in apikey only; legacy service_role JWTs in both headers.
 const auth = (key) => (key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` });
 
+// Staging can be slow while many previews run: e2e/helpers/staging-api.mjs retries a busy answer.
 async function call(path, { method = 'GET', body, key = service, prefer } = {}) {
-  const res = await fetch(`${url}${path}`, {
+  return stagingFetch(`${url}${path}`, {
     method,
     headers: { ...auth(key), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  return { ok: res.ok, status: res.status, data };
+  }, `${method} ${path.split('?')[0]}`);
 }
 
 async function must(path, opts) {
   const r = await call(path, opts);
-  if (!r.ok) throw new Error(`${opts?.method ?? 'GET'} ${path.split('?')[0]} failed with HTTP ${r.status}: ${JSON.stringify(r.data?.message ?? r.data?.msg ?? r.data?.code ?? '')}`);
+  if (!r.ok) throw callError(opts?.method ?? 'GET', path, r);
   return r.data;
 }
 
@@ -52,12 +51,16 @@ if (created.ok) {
 // 2. Profile, WMT membership and a goal: e2e/setup-member.sql over the staging database
 // connection (the API has no table grants for the service key; automatic API access is off).
 
-// 5. A session without email: an admin sign-in link, verified directly.
-const link = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: EMAIL } });
-const tokenHash = link.hashed_token ?? link.properties?.hashed_token;
-if (!tokenHash) throw new Error('No sign-in token came back');
-const session = await must('/auth/v1/verify', { method: 'POST', key: anon, body: { type: 'magiclink', token_hash: tokenHash } });
-if (!session?.access_token) throw new Error('Verifying the sign-in token gave no session');
+// 5. A session without email: an admin sign-in link, verified directly. The token is one-use, so a
+// busy answer starts the pair again with a fresh link.
+const session = await retryStep('Test member session', async () => {
+  const link = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: EMAIL } });
+  const tokenHash = link.hashed_token ?? link.properties?.hashed_token;
+  if (!tokenHash) throw new Error('No sign-in token came back');
+  const verified = await must('/auth/v1/verify', { method: 'POST', key: anon, body: { type: 'magiclink', token_hash: tokenHash } });
+  if (!verified?.access_token) throw new Error('Verifying the sign-in token gave no session');
+  return verified;
+});
 session.expires_at ??= Math.floor(Date.now() / 1000) + (session.expires_in ?? 3600);
 
 mkdirSync('e2e/.auth', { recursive: true });

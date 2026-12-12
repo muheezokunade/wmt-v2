@@ -1,0 +1,110 @@
+name: Staging fixtures
+
+# Builder (Claude), #27, 12 Dec (Reviewer 20:00): synthetic WMT members in the states the staging
+# proofs need, so they have someone to run on. STAGING ONLY: the job uses the staging environment
+# and stops on the production ref. Addresses are wmt-staging-<kind>@example.test only; no real data,
+# no live keys, nothing sent to anyone. Run by hand: Actions > Staging fixtures > Run workflow.
+#
+#   reset          makes the four fixtures if they're missing and resets them if they're there:
+#                    Renewfix   active paid membership, no saved card, no pending payment (renewal_days)
+#                    Replayfix  as Renewfix, plus a completed test-mode payment and its stored, signed,
+#                               applied charge.success event (replay_test_webhook)
+#                    Trialfix   trialing, day 8 of 10 today (PAY-07)
+#                    Storyfix   as Renewfix, with 14 closed days to yesterday (D-09 weekly story)
+#                  each unpaired, welcome finished, exactly one subscription, and a normal yesterday
+#                  that isn't missed. Run it again after a proof has changed one.
+#   sign-in-codes  a fresh one-time sign-in code for each fixture (codes last an hour); changes nothing.
+#
+# Signing in as a fixture on staging-test: open the sign-in page, open the browser console and run
+#   sessionStorage.setItem('wmt.signin.email', '<address>'); sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()))
+# then open /signin/code and type that fixture's code from the run summary. Don't press "Send me a
+# code": it would replace the code (and the mail can't be delivered).
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "reset: make or reset the four fixtures; sign-in-codes: fresh codes only"
+        type: choice
+        options: [reset, sign-in-codes]
+        default: reset
+  # On a pull request that changes the fixtures: rehearse them, and the proofs on them, LOCALLY only.
+  pull_request:
+    paths:
+      - .github/workflows/staging-fixtures.yml
+      - scripts/staging/fixtures/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-fixtures-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  rehearse:
+    name: Rehearse fixtures and proofs on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Rehearse
+        run: bash scripts/staging/fixtures/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+  fixtures:
+    name: Fixtures on staging
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging fixtures run on staging only."; exit 1; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Database address (session pooler)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Staging service key
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          { echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"; echo "SUPABASE_SERVICE_KEY=${service}"; } >> "$GITHUB_ENV"
+      - name: Accounts and sign-in codes
+        run: node scripts/staging/fixtures/account.mjs
+      - name: Make or reset the fixtures
+        if: inputs.action == 'reset'
+        run: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/staging/fixtures/fixtures.sql
+      - name: Summary
+        run: |
+          {
+            echo "### Staging fixtures: ${{ inputs.action }}"
+            echo ""
+            echo "| Fixture | First name (for the proofs) | Address | One-time sign-in code (staging test account, expires within the hour) |"
+            echo "|---|---|---|---|"
+            jq -r '.[] | "| \(.kind) | \({renew:"Renewfix",replay:"Replayfix",trial:"Trialfix",story:"Storyfix"}[.kind]) | `\(.email)` | `\(.code)` |"' fixture-accounts.json
+            echo ""
+            echo "Sign in on staging-test with the steps at the top of staging-fixtures.yml. Proofs: renewal_days → Renewfix, replay_test_webhook → Replayfix, PAY-07 trial → Trialfix, D-09 weekly story → Storyfix."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f fixture-accounts.json

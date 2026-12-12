@@ -43,6 +43,13 @@ select :'step' = 'emails' as step_emails, :'step' = 'move' as step_move \gset
   \endif
   \echo 'Steps 1-5, 5b-9, 10-11, one member at a time:'
   \ir move-steps.sql
+  -- Dec-58: on 1 Jan (moved_before given), the beta members' old-app payments since their move,
+  -- and their paid-until moved on to match. Nothing else of theirs runs again.
+  select :'moved_before' <> '' as beta_payments \gset
+  \if :beta_payments
+    \echo 'The beta members: old-app payments since their move (counts only):'
+    select migration.rerun_beta_payments(:'moved_before') as beta_payments;
+  \endif
   select count(*) as members_moved from scope_old s
     join migration.id_map m on m.old_table = 'users' and m.old_id = s.id::text;
   select kind, count(*) as items from migration.issues group by kind order by kind;

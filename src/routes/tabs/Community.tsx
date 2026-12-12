@@ -9,6 +9,7 @@ import { useMyInitials } from '../../lib/you';
 import { initials, useMyFamily } from '../../lib/families';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
+import { SeasonsTab } from '../seasons/SeasonsTab';
 import s from '../feed/Feed.module.css';
 
 const sections = [
@@ -105,7 +106,7 @@ export function Component() {
               Open your family
             </ButtonLink>
           ) : (
-            <p>Seasons will appear here.</p>
+            <SeasonsTab spaceId={space} userId={user} />
           )}
         </div>
       )}
