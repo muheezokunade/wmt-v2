@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Bell, BottomNav, GoalRing, PostCard, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
 
 const wrap = (ui: React.ReactNode, path = '/') => render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
@@ -108,5 +108,21 @@ describe('formatDuration', () => {
   it('formats seconds as m:ss', () => {
     expect(formatDuration(48)).toBe('0:48');
     expect(formatDuration(312)).toBe('5:12');
+  });
+});
+
+describe('BuildBadge (#27, 12 Dec)', () => {
+  it('shows Staging on any build that is not production', async () => {
+    const { BuildBadge } = await import('./BuildBadge');
+    wrap(<BuildBadge />);
+    expect(screen.getByText('Staging')).toBeTruthy();
+  });
+  it('shows nothing on the production build', async () => {
+    vi.stubEnv('VITE_WMT_BUILD', 'production');
+    vi.resetModules();
+    const { BuildBadge } = await import('./BuildBadge');
+    const { container } = wrap(<BuildBadge />);
+    expect(container.textContent).toBe('');
+    vi.unstubAllEnvs();
   });
 });

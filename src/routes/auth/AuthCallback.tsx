@@ -1,15 +1,19 @@
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { callbackError, useAuth } from '../../lib/auth';
+import { useEffect, useMemo } from 'react';
+import { callbackError, callbackFailure, forgetGoogleStart, useAuth } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { NotConfigured } from './Gate';
 import s from './AuthScreen.module.css';
 
-/** Google sends members back here. The Supabase client finishes sign-in from the address. */
+/** Google (and any old email link) sends members back here. The Supabase client finishes sign-in from the address. */
 export function Component() {
   const auth = useAuth();
   const location = useLocation();
   const error = callbackError(location.search, location.hash);
+  // #27 item 7: say which sign-in failed and what to do next.
+  const failure = useMemo(() => callbackFailure(location.search, location.hash), [location.search, location.hash]);
+  useEffect(() => () => forgetGoogleStart(), []);
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
@@ -19,13 +23,13 @@ export function Component() {
   return (
     <AuthScreen
       documentTitle="Sign in"
-      title="Google sign-in didn't finish"
+      title={failure.title}
       compactTitle
-      lead="Nothing was changed. Try again, or sign in with a code sent to your email."
+      lead={failure.lead}
     >
       <div className={s.actions}>
         <Link className={s.button} to="/signin" replace>
-          Back to sign in
+          {failure.method === 'google' ? 'Sign in with an email code' : 'Get a new code'}
         </Link>
       </div>
     </AuthScreen>

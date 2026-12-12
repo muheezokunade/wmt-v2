@@ -1,4 +1,5 @@
 export { Bell } from './Bell';
+export { BuildBadge } from './BuildBadge';
 export { BottomNav } from './BottomNav';
 export { Button, ButtonLink, TextButton, TextLink } from './Button';
 export { Chip, ChipGroup, type Pillar } from './Chip';
