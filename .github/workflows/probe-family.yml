@@ -1,0 +1,30 @@
+# TEMPORARY (removed before review): shapes and counts only, for the /community/family crash.
+name: Probe family (temporary)
+on:
+  pull_request:
+    paths: ['.github/workflows/probe-family.yml', 'scripts/staging/probe-family.sql']
+jobs:
+  probe:
+    if: github.head_ref == 'family-crash'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          echo "DB_URL=postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require" >> "$GITHUB_ENV"
+      - run: psql "$DB_URL" -f scripts/staging/probe-family.sql
