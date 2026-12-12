@@ -50,7 +50,7 @@ select results_eq(
   $$ values (2, 'active', '2027-02-01 00:00+00'::timestamptz, '2027-02-01 00:00+00'::timestamptz) $$,
   'b1: January''s old-app payment comes across and paid-until moves to 1 Feb');
 select results_eq(
-  $$ select status::text, failed_attempts, grace_ends_at, current_period_end from public.subscriptions where user_id = 'f7700000-0000-4000-8000-0000000000e2' $$,
+  $$ select status::text, failed_attempts::int, grace_ends_at, current_period_end from public.subscriptions where user_id = 'f7700000-0000-4000-8000-0000000000e2' $$,
   $$ values ('active', 0, null::timestamptz, '2027-02-01 00:00+00'::timestamptz) $$,
   'b2: past due in v2 but paid in the old app: active again, no grace');
 select results_eq(
