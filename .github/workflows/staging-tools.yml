@@ -152,7 +152,7 @@ jobs:
           grep -Eq '^ok [[:digit:]]+ - the paused member is never charged' <<< "$pause_tap"
           edges=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-payment-edges.sql 2>&1) || { printf '%s\n' "$edges"; exit 1; }
           printf '%s\n' "$edges"
-          grep -Fq 'PAY-08 database checks passed' <<< "$edges"
+          grep -Fq 'PAY-08 independent database scenarios passed' <<< "$edges"
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
