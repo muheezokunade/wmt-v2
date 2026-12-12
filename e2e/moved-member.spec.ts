@@ -14,6 +14,9 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   test.skip(!moved, 'needs the staging moved member (CI only)');
   test.skip(!moved?.ready, 'from_old_app is not on staging yet (its migration applies on merge)');
   test.skip(testInfo.project.name !== '390', 'runs once');
+  // Each welcome step saves to staging before the next screen, slow while many previews run:
+  // three times the usual test time (#27, 12 Dec).
+  test.slow();
   const { email, code } = moved!;
 
   await page.addInitScript((address) => {
@@ -24,20 +27,20 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   await page.getByLabel('6-digit code', { exact: true }).fill(code);
 
   // No invite: the move already made them a member, so they go straight to their welcome.
-  await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Welcome to the new WMT.' })).toBeVisible();
+  await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Welcome to the new WMT.' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 1 of 3' })).toBeVisible();
   await expect(page.getByLabel('What should I call you?')).toHaveValue('Maryam');
   await expect(page.getByRole('radio', { name: 'Sister' })).toBeDisabled();
   await page.getByRole('checkbox', { name: /18 or over/ }).check();
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await expect(page).toHaveURL(/\/welcome\/5$/);
+  await expect(page).toHaveURL(/\/welcome\/5$/, { timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 2 of 3' })).toBeVisible();
   await page.getByRole('checkbox', { name: /accept the WMT rules/ }).check();
   await page.getByRole('button', { name: /I commit/ }).click();
 
-  await expect(page).toHaveURL(/\/welcome\/6$/);
+  await expect(page).toHaveURL(/\/welcome\/6$/, { timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 3 of 3' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your family will see your day.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

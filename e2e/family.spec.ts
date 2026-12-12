@@ -13,6 +13,10 @@ const family = existsSync(file)
 test('family: a quiet member shows in the alert, one nudge goes (the next is refused), the thread keeps a post', async ({ page }, testInfo) => {
   test.skip(!family, 'needs the staging family pair (CI only)');
   test.skip(testInfo.project.name !== '390', 'runs once');
+  // Sign-in, the family's live data and each nudge wait on staging, slow while many previews run:
+  // three times the usual test time (#27, 12 Dec). A Playwright retry can't help here: the
+  // sign-in code is one-use, so the first try has to be given the time it needs.
+  test.slow();
   const { email, code } = family!.member;
 
   await page.addInitScript((address) => {
@@ -25,7 +29,7 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
 
   await page.goto('/community/family');
   const quiet = page.getByRole('region', { name: 'Quiet members' });
-  await expect(quiet).toContainText("Hafsa hasn't ticked anything for 3 days.");
+  await expect(quiet).toContainText("Hafsa hasn't ticked anything for 3 days.", { timeout: 30_000 });
 
   // A nudge reaches her once; a second within 2 hours is refused (D-13: 2 hours apart, 3 a day).
   await quiet.getByRole('button', { name: 'Nudge' }).click();

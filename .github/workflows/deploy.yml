@@ -191,6 +191,12 @@ jobs:
     if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
+    # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
+    # member, so a re-run of an old head racing a new push's run broke each other's setup
+    # (miss_items_one_each). A newer run of the same PR replaces the older one.
+    concurrency:
+      group: e2e-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: write
@@ -234,9 +240,11 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Staging test member
         run: |
+          # Both SQL files are safe to run again, so a busy staging database gets one more try.
+          again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
           node e2e/setup-member.mjs
-          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
-          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
+          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
         continue-on-error: true
