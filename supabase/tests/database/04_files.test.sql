@@ -113,7 +113,8 @@ insert into public.files (space_id, kind, mime, size_bytes)
 values ('00000000-0000-0000-0000-0000000000fa', 'donation_proof', 'image/jpeg', 240000);
 reset role;
 select is(
-  (select retention_until from public.files where kind = 'donation_proof'), null,
+  -- This test's own Space only: a restored staging dump holds the e2e's real donation proofs (D-05, #192).
+  (select retention_until from public.files where kind = 'donation_proof' and space_id = '00000000-0000-0000-0000-0000000000fa'), null,
   'a donation proof has no deletion date until an admin confirms it (A-01, F-14)');
 
 select * from finish();
