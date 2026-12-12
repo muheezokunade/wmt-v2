@@ -9,7 +9,10 @@ type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 export default {
   async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
-      run(env, sendPush).then((r) => console.log(`notify: ${r.mode}, ${r.claimed} claimed, ${r.sent} sent, ${r.failed} failed, ${r.gone} devices gone`)),
+      run(env, sendPush).then((r) => {
+        console.log(JSON.stringify({ job: 'notify', ...r }));
+        if (r.reportFailures) throw new Error('Notification report failures: ' + r.reportFailures);
+      }),
     );
   },
   async fetch(): Promise<Response> {

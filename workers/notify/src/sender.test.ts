@@ -18,7 +18,10 @@ describe('the notification sender (D-08)', () => {
   it('pushes each claimed notification to every device and reports back, removing devices that are gone', async () => {
     const calls: Array<{ url: string; body: unknown }> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: { body: string }) => {
-      calls.push({ url, body: JSON.parse(init.body) });
+      calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      if (url.includes('/rest/v1/notifications?')) {
+        return new Response('[]', { headers: { 'Content-Range': '*/0' } });
+      }
       if (url.endsWith('/claim_notifications')) {
         return new Response(JSON.stringify([
           { id: 'n1', user_id: 'u1', title: 'Last call', body: 'Lock in an hour', url: '/today', urgent: true,
@@ -31,14 +34,15 @@ describe('the notification sender (D-08)', () => {
     }));
     const push = vi.fn(async (device: { endpoint: string }) => (device.endpoint.endsWith('/old') ? 410 : device.endpoint.endsWith('/broken') ? 500 : 201));
     const result = await run(ENV, push);
-    expect(result).toEqual({ mode: 'sent', claimed: 2, sent: 1, failed: 1, gone: 1 });
+    expect(result).toMatchObject({ mode: 'sent', claimed: 2, sent: 1, failed: 1, gone: 1, queueDepth: 0, oldestDueAgeSeconds: 0, reportFailures: 0, stopped: 'drained' });
     expect(push).toHaveBeenCalledWith(expect.objectContaining({ endpoint: 'https://push.example.test/phone' }),
       JSON.stringify({ title: 'Last call', body: 'Lock in an hour', url: '/today', tag: 'n1' }), expect.anything(), true);
     const reports = calls.filter((c) => c.url.endsWith('/report_notification')).map((c) => c.body);
-    expect(reports).toEqual([
+    expect(reports).toEqual(expect.arrayContaining([
       { p_id: 'n1', p_sent: true, p_error: null, p_gone_endpoints: ['https://push.example.test/old'] },
       { p_id: 'n2', p_sent: false, p_error: 'HTTP 500', p_gone_endpoints: [] },
-    ]);
+    ]));
+    expect(reports).toHaveLength(2);
   });
 });
 
@@ -74,6 +78,7 @@ describe('F-02: reminder sender capacity', () => {
     expect(result.claimed).toBe(1000);
     expect(result.sent).toBe(1000);
     expect(result.failed).toBe(0);
+    expect(result).toMatchObject({ queueDepth: 0, oldestDueAgeSeconds: 0, stopped: 'drained', reportFailures: 0 });
     expect(remaining).toHaveLength(0);
     expect(push).toHaveBeenCalledTimes(1000);
     expect(reports).toHaveLength(1000);
