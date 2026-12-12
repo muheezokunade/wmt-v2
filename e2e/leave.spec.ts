@@ -25,7 +25,7 @@ test('leave: book a day ahead, then cancel it', async ({ page }, testInfo) => {
   // Three days from now on the member's clock (Lagos): always this month or next.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(Date.now() + 3 * 86_400_000));
   await page.getByRole('button', { name: 'Take a leave day' }).click();
-  await page.getByLabel('Leave day').fill(day);
+  await page.getByLabel('Leave day', { exact: true }).fill(day);
   await page.getByRole('button', { name: 'Book', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Leave booked for');
   await expect(page.getByText(/^Leave on /)).toBeVisible();
