@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
+import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './RouteFocus';
 
 import * as Today from '../routes/tabs/Today';
@@ -10,7 +11,7 @@ const growTitle: RouteTitle = ({ section }) =>
 
 // Today still starts with the app bundle. The other routes load their own chunks.
 export const routes: RouteObject[] = [
-  { path: '/', Component: Home, errorElement: <NotFound /> },
+  { path: '/', Component: Home, errorElement: <RouteError /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
     path, Component: WebsiteInfo,
   })),
@@ -21,7 +22,7 @@ export const routes: RouteObject[] = [
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
-    errorElement: <NotFound />,
+    errorElement: <RouteError />,
     children: [
       // Keep legacy member bookmarks behind the same gate as their destinations.
       { path: '/dashboard', element: <Navigate to="/today" replace /> },
@@ -113,6 +114,8 @@ export const routes: RouteObject[] = [
   { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
   { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
   { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
+  // The error screen (Reviewer, 12 Dec): a screen that always crashes, to see it.
+  { path: '/dev/crash', Component: () => { throw new Error('A test crash (/dev/crash)'); }, errorElement: <RouteError /> },
   { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
   { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
   {
