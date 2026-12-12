@@ -1,0 +1,33 @@
+import { deepEqual, match, throws } from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildReport } from './lighthouse-report.mjs';
+
+const urls = ['/', '/about', '/how-it-works', '/rules', '/join/2027'];
+function reports() {
+  return urls.map((url, index) => ({
+    finalDisplayedUrl: 'https://staging-test.wmt-v2.pages.dev' + url,
+    configSettings: { formFactor: 'mobile' },
+    categories: {
+      performance: { score: index ? 0.95 : 0.82, title: 'Performance', auditRefs: [{ id: 'lcp', weight: 25 }, { id: 'images', weight: 0 }] },
+      accessibility: { score: 1 }, 'best-practices': { score: 0.92 }, seo: { score: 0.96 },
+    },
+    audits: {
+      lcp: { score: 0.5, title: 'Largest Contentful Paint', displayValue: '4.0 s' },
+      images: { score: 0.5, title: 'Improve image delivery', metricSavings: { LCP: 320 } },
+    },
+  }));
+}
+test('reports all pages and identifies weighted failures plus observed savings', () => {
+  const report = buildReport(reports());
+  deepEqual(report.split('\n').filter((line) => line.startsWith('| /')).length, 5);
+  match(report, /\| \/ \| 82 \| 100 \| 92 \| 96 \|/);
+  match(report, /Largest Contentful Paint \(4.0 s\).*Improve image delivery.*320 ms/);
+});
+test('refuses a desktop audit or a different origin', () => {
+  const invalid = reports();
+  invalid[0].configSettings.formFactor = 'desktop';
+  throws(() => buildReport(invalid), /expected mobile staging page/);
+  invalid[0].configSettings.formFactor = 'mobile';
+  invalid[0].finalDisplayedUrl = 'https://example.test/';
+  throws(() => buildReport(invalid), /expected mobile staging page/);
+});
