@@ -59,7 +59,20 @@ const movedCode = movedLink?.properties?.email_otp ?? movedLink?.email_otp;
 const movedId = movedUser?.id ?? movedLink?.id ?? movedLink?.user?.id;
 if (!movedCode || !/^\d{6}$/.test(movedCode) || !movedId) throw new Error('No sign-in code for the moved test member');
 
+// D-13: a family of two for the family thread, nudge and quiet-alert test. Zaynab signs in (a code
+// like any member's); Hafsa never does, and is quiet. e2e/setup-family.sql sets them up.
+async function account(suffix, withCode) {
+  const address = `qa-signup+${tag}${suffix}-${Date.now().toString(36)}@example.test`;
+  const user = await must('/auth/v1/admin/users', { method: 'POST', body: { email: address, email_confirm: true } });
+  if (!withCode) return { email: address, userId: user.id };
+  const sent = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } });
+  const otp = sent?.properties?.email_otp ?? sent?.email_otp;
+  if (!otp || !/^\d{6}$/.test(otp)) throw new Error('No sign-in code for a family test member');
+  return { email: address, code: otp, userId: user.id };
+}
+const family = { member: await account('f', true), quiet: await account('q', false) };
+
 mkdirSync('e2e/.auth', { recursive: true });
 writeFileSync('e2e/.auth/signup.json', JSON.stringify({ email, code, invite, userId,
-  moved: { email: movedEmail, code: movedCode, userId: movedId } }));
+  moved: { email: movedEmail, code: movedCode, userId: movedId }, family }));
 console.log(`Fresh sign-up ready on staging (${email}); its code and invite are saved for Playwright.`);

@@ -139,6 +139,10 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
     expect(screen.getByText(/early-exit charge of ₦45,000 and 9 buddy voice notes/)).toBeTruthy();
     expect(await screen.findByText('MEMBERSHIP · CANCELLED')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Pay/ })).toBeNull();
+    // The card isn't charged again, and can't be changed (Muheez's live test, 12 Dec).
+    expect(await screen.findByText("Visa ending 4081. It won't be charged again.")).toBeTruthy();
+    expect(screen.queryByText(/renews on it each month/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change card' })).toBeNull();
   });
 
   it('in the trial there is no charge', async () => {
