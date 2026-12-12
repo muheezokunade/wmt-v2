@@ -10,6 +10,8 @@ test('leave: book a day ahead, then cancel it', async ({ page }, testInfo) => {
   await signIn(page);
   await page.goto('/you/grace');
   await expect(page.getByRole('region', { name: 'Leave days' })).toBeVisible();
+  // The hero shows 0 until the member's leave has loaded (first run: read too early).
+  await page.waitForLoadState('networkidle');
 
   // A day left over from an interrupted run is cancelled first.
   const leftover = page.getByRole('button', { name: 'Cancel', exact: true });
@@ -17,8 +19,8 @@ test('leave: book a day ahead, then cancel it', async ({ page }, testInfo) => {
     await leftover.first().click();
     await expect(page.getByRole('status')).toHaveText('Leave cancelled.');
   }
+  await expect.poll(() => leaveLeft(page), { message: 'the test member has a leave day to use' }).toBeGreaterThan(0);
   const before = await leaveLeft(page);
-  expect(before, 'the test member has a leave day to use').toBeGreaterThan(0);
 
   // Three days from now on the member's clock (Lagos): always this month or next.
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date(Date.now() + 3 * 86_400_000));
