@@ -39,10 +39,23 @@ describe('Admin missed-day queue (A-01)', () => {
     expect(await screen.findByText('Only the Space owner and admins can confirm missed-day items.')).toBeTruthy();
   });
 
+  it('opens on To confirm, grouped by member and missed day', async () => {
+    open();
+    const toConfirm = await screen.findByRole('button', { name: 'To confirm 1' });
+    expect(toConfirm.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Halimah, missed Tue 9 Mar' })).toBeTruthy();
+    expect(screen.getByText('Missed Tue 9 Mar · 52% · 1 item')).toBeTruthy();
+    expect(screen.queryByText('BAILED OUT')).toBeNull();
+  });
+
   it('shows the tiles and each item where it stands', async () => {
+    const user = userEvent.setup();
     open();
     expect(await screen.findByText('1 voice note · 0 buddy notes · 0 donations')).toBeTruthy();
     expect(screen.getByText('Zainab · contact them today')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'All 3' }));
+    expect(screen.getByText('Missed Tue 9 Mar · 52% · 3 items')).toBeTruthy();
+    expect(screen.getByText('Buddy voice note from Zainab')).toBeTruthy();
     expect(screen.getByText('LATE')).toBeTruthy();
     expect(screen.getAllByText('OVERDUE')).toHaveLength(2); // the tile and Zainab's buddy note
     expect(screen.getByText('BAILED OUT')).toBeTruthy();
@@ -60,6 +73,24 @@ describe('Admin missed-day queue (A-01)', () => {
     await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('i1', false, 'We could not hear the second half.'));
     await user.click(screen.getByRole('button', { name: /Confirm voice note/ }));
     await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('i1', true, undefined));
+  });
+
+  it('pages the groups, 20 at a time', async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 25 }, (_, n) => ({ ...ITEMS[1]!, id: `o${n}`, member_id: `x${n}`, owner_id: `x${n}` }));
+    const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items: many, blocked3: [] });
+    expect(await screen.findAllByRole('region', { name: /missed Tue 9 Mar/ })).toHaveLength(20);
+    await user.click(screen.getByRole('button', { name: 'Show 5 more of 5' }));
+    expect(screen.getAllByRole('region', { name: /missed Tue 9 Mar/ })).toHaveLength(25);
+  });
+
+  it('puts the most urgent group first and says a shared name once', () => {
+    const now = Date.parse('2027-03-10T09:00:00Z');
+    const groups = admin.groupQueue([ITEMS[2]!, ITEMS[1]!, { ...ITEMS[0]!, member_id: 'm9', member: { first_name: 'Bilal' } }], now);
+    expect(groups.map((g) => [g.name, g.items.length])).toEqual([['Bilal', 1], ['Halimah', 2]]);
+    expect(groups[1]!.items.map((i) => i.id)).toEqual(['i2', 'i3']); // overdue before bailed out
+    expect(admin.namesOnce(['Quinn', 'Aisha', 'Quinn', null])).toBe('Quinn ×2, Aisha, A member');
   });
 
   it('knows where an item stands', () => {
