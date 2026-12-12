@@ -70,7 +70,7 @@ async function queueMetrics(env: Env): Promise<{ queueDepth: number; oldestDueAg
   if (!count) throw new Error('notification queue count unavailable');
   const rows = await response.json() as Array<{ send_after: string }>;
   const depth = Number(count[1]);
-  const oldest = rows.length ? Date.parse(rows[0].send_after) : at;
+  const oldest = rows[0] ? Date.parse(rows[0].send_after) : at;
   if (!Number.isFinite(oldest) || (depth > 0 && !rows.length)) throw new Error('notification queue age unavailable');
   return { queueDepth: depth, oldestDueAgeSeconds: Math.max(0, Math.floor((at - oldest) / 1000)) };
 }
@@ -136,6 +136,7 @@ export async function run(env: Env, push: Push): Promise<RunResult> {
     await Promise.all(Array.from({ length: Math.min(concurrency, work.length) }, async () => {
       while (next < work.length) {
         const group = work[next++];
+        if (!group) break;
         for (const n of group) await deliver(n);
       }
     }));
