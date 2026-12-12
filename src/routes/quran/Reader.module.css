@@ -329,7 +329,7 @@
 
 /* UI audit findings 9, 10 and 24. */
 .navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
-.navigation > * { min-height: 48px; }
+.navigation > * { min-height: 48px; min-width: 0; white-space: normal; text-align: center; } /* wraps at 200% text on 360px */
 .audioNote { margin: 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
 .sheetStack { display: grid; gap: 16px; text-align: left; }
 .sheetStack .settings { margin: 0; }
