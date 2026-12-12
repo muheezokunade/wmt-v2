@@ -247,18 +247,8 @@ jobs:
       - name: Staging database address
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          set -euo pipefail
-          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
-            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
-            | jq -er --arg suffix ".${PROJECT_REF}" '[.[] | select(.pool_mode == "session" and (.db_user | endswith($suffix)))][0] | select(.db_host != null and .db_name != null) | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
-          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
-          echo "::add-mask::${DB_PASSWORD}"
-          echo "::add-mask::${password}"
-          url="postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require"
-          echo "::add-mask::${url}"
-          echo "DB_URL=${url}" >> "$GITHUB_ENV"
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
       - name: Run selected QA proof
         env:
           FIRST_NAME: ${{ inputs.first_name }}
