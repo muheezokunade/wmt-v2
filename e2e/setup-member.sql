@@ -6,7 +6,11 @@
 \else
   \set email 'qa-e2e@example.test'
 \endif
-select set_config('wmt.e2e_email', :'email', false);
+-- One transaction, so the setting and the block that reads it run on the same connection: DB_URL
+-- can be a transaction pooler, where each statement may land on another server connection
+-- (12 Dec: "unrecognized configuration parameter wmt.e2e_email").
+begin;
+select set_config('wmt.e2e_email', :'email', true);
 do $$
 declare
   v_email text := current_setting('wmt.e2e_email');
@@ -57,4 +61,5 @@ begin
               on conflict do nothing' using v_space, v_user;
   end if;
 end $$;
+commit;
 select 'Test member profile, membership and goal ready' as done;

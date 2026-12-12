@@ -16,6 +16,9 @@ name: Staging tools
 #                          renewal, as the Worker records it) or needs_member (the bank wants the
 #                          member there). Untick owner and tasks_today to run only this.
 
+## QA proof: renewal_days — inspect Membership for blocked status and Today/History for the missed day.
+## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
+## QA proof: reconcile_synthetic — see the Actions report; Admin > Payments remains unchanged.
 on:
   workflow_dispatch:
     inputs:
@@ -44,18 +47,53 @@ on:
         type: choice
         options: [none, due_now, refused, needs_member]
         default: none
+      proof:
+        description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
+        type: choice
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic]
+        default: none
+
+  pull_request:
+    paths:
+      - '.github/workflows/staging-tools.yml'
+      - 'scripts/staging/prove-*.sql'
 
 permissions:
   contents: read
 
 concurrency:
-  group: staging-tools
+  group: ${{ github.event_name == 'workflow_dispatch' && 'staging-tools' || format('staging-tools-rehearsal-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  rehearse:
+    name: Rehearse staging proofs on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start disposable local database and apply migrations
+        run: supabase db start
+      - name: Rehearse the synthetic reconciliation and verify its rollback
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          bash scripts/staging/fixtures/rehearse.sh "$db"
+          payments_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          reports_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')
+          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql
+          test "$payments_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          test "$reports_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')"
+          echo 'Synthetic reconciliation passed and left no payments or reports behind.'
+
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
-    if: inputs.owner || inputs.tasks_today
+    if: github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -65,7 +103,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Staging only
         run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -90,7 +128,7 @@ jobs:
     name: Drop a goal (staging)
     needs: owner-and-tasks-today
     # Runs after the other job when both are asked for, and alone when that one is skipped.
-    if: ${{ !cancelled() && !failure() && inputs.drop_goal_title != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -100,7 +138,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Staging only
         run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -121,7 +159,7 @@ jobs:
 
   undo-last-drop:
     name: Undo the last goal drop (staging)
-    if: ${{ inputs.undo_last_drop }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -131,7 +169,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Staging only
         run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -152,7 +190,7 @@ jobs:
   renewal:
     name: Membership renewal (staging)
     needs: owner-and-tasks-today
-    if: ${{ !cancelled() && !failure() && inputs.renewal != 'none' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -162,7 +200,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Staging only
         run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
           DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -180,3 +218,56 @@ jobs:
           RENEWAL: ${{ inputs.renewal }}
         run: |
           psql "$DB_URL" -v first_name="$FIRST_NAME" -v renewal="$RENEWAL" -f scripts/staging/renewal.sql
+
+  proof:
+    name: Run staging QA proof
+    if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Confirm staging and exclusive inputs
+        env:
+          OWNER: ${{ inputs.owner }}
+          TASKS: ${{ inputs.tasks_today }}
+          DROP_TITLE: ${{ inputs.drop_goal_title }}
+          UNDO: ${{ inputs.undo_last_drop }}
+          RENEWAL: ${{ inputs.renewal }}
+        run: |
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then
+            echo "::error::The QA proof requires the WMT staging project."; exit 1
+          fi
+          if [ "$OWNER" = true ] || [ "$TASKS" = true ] || [ -n "$DROP_TITLE" ] || [ "$UNDO" = true ] || [ "$RENEWAL" != none ]; then
+            echo "::error::Clear all legacy options before selecting a QA proof."; exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Staging database address
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -er --arg suffix ".${PROJECT_REF}" '[.[] | select(.pool_mode == "session" and (.db_user | endswith($suffix)))][0] | select(.db_host != null and .db_name != null) | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          url="postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require"
+          echo "::add-mask::${url}"
+          echo "DB_URL=${url}" >> "$GITHUB_ENV"
+      - name: Run selected QA proof
+        env:
+          FIRST_NAME: ${{ inputs.first_name }}
+          PROOF: ${{ inputs.proof }}
+        run: |
+          set -euo pipefail
+          case "$PROOF" in
+            renewal_days) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-days.sql ;;
+            replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
+            reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
+            *) echo "::error::Unknown QA proof."; exit 1 ;;
+          esac

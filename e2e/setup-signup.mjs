@@ -9,6 +9,7 @@
 // Needs SUPABASE_URL, SUPABASE_SERVICE_KEY and PROJECT_REF. Refuses production. Prints no code or key.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, PROJECT_REF: ref } = process.env;
@@ -19,24 +20,39 @@ const tag = (process.env.SIGNUP_TAG ?? 'local').replace(/[^a-z0-9]/gi, '').slice
 const email = `qa-signup+${tag}-${Date.now().toString(36)}@example.test`;
 const auth = service.startsWith('sb_') ? { apikey: service } : { apikey: service, Authorization: `Bearer ${service}` };
 
+// Staging can be slow while many previews run: e2e/helpers/staging-api.mjs retries a busy answer.
 async function must(path, { method = 'GET', body, prefer } = {}) {
-  const res = await fetch(`${url}${path}`, {
+  const answer = await stagingFetch(`${url}${path}`, {
     method,
     headers: { ...auth, 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new Error(`${method} ${path.split('?')[0]} failed with HTTP ${res.status}: ${JSON.stringify(data?.msg ?? data?.message ?? data?.code ?? '')}`);
-  return data;
+  }, `${method} ${path.split('?')[0]}`);
+  if (!answer.ok) throw callError(method, path, answer);
+  return answer.data;
+}
+
+// A confirmed test account that never gets an email. If a busy gateway gave up after staging had
+// already made it, the address is taken: an admin sign-in link for it (which sends nothing) gives
+// back the same account.
+async function confirmedAccount(address) {
+  try {
+    return await must('/auth/v1/admin/users', { method: 'POST', body: { email: address, email_confirm: true } });
+  } catch (error) {
+    if (error.status !== 422 && error.code !== 'email_exists') throw error;
+    const link = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } });
+    const user = link?.user ?? link;
+    if (!user?.id || user.email !== address) throw error;
+    return user;
+  }
 }
 
 // A sign-up, as the app's "Send me a code" would make it, but the code comes back to us instead of
 // going out by email. The password is random and thrown away: WMT has no passwords.
-const link = await must('/auth/v1/admin/generate_link', {
+// Asking again for an unconfirmed address gives a new code, so a busy answer just asks again.
+const link = await retryStep('Sign-up code', () => must('/auth/v1/admin/generate_link', {
   method: 'POST',
   body: { type: 'signup', email, password: randomBytes(24).toString('base64url') },
-});
+}));
 const code = link?.properties?.email_otp ?? link?.email_otp;
 const userId = link?.id ?? link?.user?.id;
 if (!code || !/^\d{6}$/.test(code)) throw new Error('The sign-up code is not 6 digits: the OTP length on staging is wrong');
@@ -50,11 +66,9 @@ const invite = `qa-signup-${tag}-${randomBytes(6).toString('hex')}`;
 // sign-in is an ordinary email code. e2e/setup-moved.sql then gives them a family and records them
 // in migration.id_map as the move does, which marks their welcome as from the old app.
 const movedEmail = `qa-signup+${tag}m-${Date.now().toString(36)}@example.test`;
-const movedUser = await must('/auth/v1/admin/users', {
-  method: 'POST',
-  body: { email: movedEmail, email_confirm: true },
-});
-const movedLink = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: movedEmail } });
+const movedUser = await retryStep('Moved test member', () => confirmedAccount(movedEmail));
+const movedLink = await retryStep('Moved member code', () =>
+  must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: movedEmail } }));
 const movedCode = movedLink?.properties?.email_otp ?? movedLink?.email_otp;
 const movedId = movedUser?.id ?? movedLink?.id ?? movedLink?.user?.id;
 if (!movedCode || !/^\d{6}$/.test(movedCode) || !movedId) throw new Error('No sign-in code for the moved test member');
@@ -63,9 +77,10 @@ if (!movedCode || !/^\d{6}$/.test(movedCode) || !movedId) throw new Error('No si
 // like any member's); Hafsa never does, and is quiet. e2e/setup-family.sql sets them up.
 async function account(suffix, withCode) {
   const address = `qa-signup+${tag}${suffix}-${Date.now().toString(36)}@example.test`;
-  const user = await must('/auth/v1/admin/users', { method: 'POST', body: { email: address, email_confirm: true } });
+  const user = await retryStep('Family test member', () => confirmedAccount(address));
   if (!withCode) return { email: address, userId: user.id };
-  const sent = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } });
+  const sent = await retryStep('Family member code', () =>
+    must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } }));
   const otp = sent?.properties?.email_otp ?? sent?.email_otp;
   if (!otp || !/^\d{6}$/.test(otp)) throw new Error('No sign-in code for a family test member');
   return { email: address, code: otp, userId: user.id };
