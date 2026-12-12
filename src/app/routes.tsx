@@ -3,13 +3,12 @@ import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './RouteFocus';
 
-import * as Today from '../routes/tabs/Today';
 import { Home, Info as WebsiteInfo } from '../routes/website/Website';
 
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
 
-// Today still starts with the app bundle. The other routes load their own chunks.
+// Member routes, including Today, load their own chunks; the public website does not need them.
 export const routes: RouteObject[] = [
   { path: '/', Component: Home, errorElement: <RouteError /> },
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
@@ -29,7 +28,7 @@ export const routes: RouteObject[] = [
       { path: '/checklist', element: <Navigate to="/today" replace /> },
       { path: '/finance/*', element: <Navigate to="/grow/money" replace /> },
       { path: '/more', element: <Navigate to="/you" replace /> },
-      { handle: { title: "Today" }, path: '/today', Component: Today.Component },
+      { handle: { title: "Today" }, path: '/today', lazy: () => import('../routes/tabs/Today') },
       { handle: { title: "Your week" }, path: '/today/week', lazy: () => import('../routes/story/Story') },
       // D-04: Close your day.
       { handle: { title: "Close your day" }, path: '/today/close', lazy: () => import('../routes/close/Close') },
