@@ -21,8 +21,9 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   return (
     <>
       <div className={s.hero}>
-        <Hero tint="quran" label="Your khatm" value={'Page ' + progress.page}
-          line={'of 604 · Juz ' + juzAt(progress.page)}
+        {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
+        <Hero tint="quran" label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
+          line="of 604 in your khatm"
           progress={progress.page / 604 * 100} progressLabel="Khatm progress">
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
           <div className={s.line}>
@@ -48,7 +49,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
       </section>}
       <section aria-label="Memorisation">
         <Row title={progress.focus ? 'Memorising ' + progress.focus : 'Memorisation'} value={progress.focus ? figure + '%' : undefined}
-          subline={progress.memorised + ' of ' + progress.target + ' ' + progress.unit + ' · ' + progress.streak + '-day practice streak'} />
+          subline={progress.memorised + ' of ' + progress.target + ' ' + progress.unit + ' · '
+            + (progress.streak > 0 ? progress.streak + '-day practice streak' : 'No practice streak yet.')} />
         <details className={s.details}>
           <summary>Log memorisation</summary>
           <QuranForm button="Save memorisation" save={async (data) => {
@@ -70,7 +72,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
             <Rating />
           </QuranForm>
         </details>
-        <TextLink to={revisionTo}>Revision bank</TextLink>
+        {/* Finding 15: a list row with a chevron, not an underlined link. */}
+        <Row title="Revision bank" subline="Portions you've memorised, due for review" to={revisionTo} />
         <details className={s.details}>
           <summary>Reading and memorisation goals</summary>
           <QuranForm button="Save goals" save={(data) => save('save_quran_profile', {

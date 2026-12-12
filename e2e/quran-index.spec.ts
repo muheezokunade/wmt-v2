@@ -25,7 +25,7 @@ test('finds a surah, juz, page and ayah without moving tracked reading', async (
   await expect(page.getByRole('alert')).toHaveText('Enter a page from 1 to 604.');
   await page.getByLabel('Page number', { exact: true }).fill('604');
   await page.getByRole('button', { name: 'Go to page' }).click();
-  await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
+  await expect(page.getByText(/^(Page 604 of 604 · Juz 30|Pages 603–604 of 604( · Juz 30)?)$/) /* 603|604 is the spread on wide screens */).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Index', exact: true }).click();
