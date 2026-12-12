@@ -29,8 +29,9 @@ async function time(path) {
   };
 }
 
-// Pages picked at random so the first request is usually a cache miss on this edge.
-const pages = Array.from({ length: 4 }, () => 2 + Math.floor(Math.random() * 600));
+// Pages the Quran Foundation pre-live API carries (most others are 404 there, and a 404 isn't cached).
+// "First" may already be a cache hit if another run asked for the page today; "Again" always should be.
+const pages = [1, 2, 3, 602, 603, 604];
 const rows = [];
 await time('/v1/reciters'); // opens the connection, so the page numbers below don't include TLS set-up
 for (const page of pages) {
@@ -42,11 +43,11 @@ for (const page of pages) {
 
 const median = (values) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const lines = [
-  '| Page | Cold | Warm | Server-Timing (cold) | Server-Timing (warm) |',
+  '| Page | First | Again | Server-Timing (first) | Server-Timing (again) |',
   '|---|---|---|---|---|',
   ...rows.map(({ page, cold, warm }) => `| ${page} | ${cold.status} · ${cold.ms} ms | ${warm.status} · ${warm.ms} ms | ${cold.server} | ${warm.server} |`),
   '',
-  `Median: cold ${median(rows.map((r) => r.cold.ms))} ms, warm ${median(rows.map((r) => r.warm.ms))} ms (from a GitHub runner, not a phone on 4G).`,
+  `Median: first ${median(rows.map((r) => r.cold.ms))} ms, again ${median(rows.map((r) => r.warm.ms))} ms (from a GitHub runner, not a phone on 4G).`,
 ];
 console.log(lines.join('\n'));
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '### Reader timing (staging)\n\n' + lines.join('\n') + '\n');
