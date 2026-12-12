@@ -51,14 +51,15 @@
 }
 
 .field input, .field select, .field textarea {
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-button);
   padding: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   color: var(--ink);
-  background: var(--paper, white);
+  /* background-color only, so a select keeps its chevron from base.css (UI audit finding 24/25). */
+  background-color: var(--paper, white);
   font: inherit;
 }
 
@@ -118,3 +119,5 @@
   font-size: var(--fs-meta);
   font-weight: var(--fw-row);
 }
+
+.field select { padding-right: 40px; }

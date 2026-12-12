@@ -53,7 +53,8 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   const textLines = settings.mode === 'mushaf' && !formattedPage && settings.script !== 'indopak' &&
     Boolean(data.lines?.length && data.lines.every((line) => line.every((word) => word.text)));
   const css = {
-    '--reader-arabic-size': [1.3, 1.55, 1.8, 2.1, 2.5][settings.arabic_size - 1] + 'rem',
+    // UI audit finding 10: the default (step 2) is 28px Arabic.
+    '--reader-arabic-size': [1.45, 1.75, 2, 2.3, 2.6][settings.arabic_size - 1] + 'rem',
     '--reader-translation-size': [1, 1.0625, 1.1875, 1.3125, 1.5][settings.translation_size - 1] + 'rem',
     ...(formattedPage ? { '--reader-qpc-font': 'WmtQpc' + data.page } : {}),
   } as CSSProperties;
@@ -74,10 +75,14 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   if (settings.mode === 'verse') return <ol className={s.verseList} style={css} aria-label={'Page ' + data.page + ' ayat'}>
     {verses.map((verse) => <li key={verse.key} className={s.verse}>
       {surahStart(verse.key)}
-      {onAyah
-        ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
-            onClick={() => onAyah(verse.key)}>{verse.key}</button>
-        : <span className={s.ayahNumber}>{verse.key}</span>}
+      {/* UI audit finding 39: the number sits at the start of the line in reading order (the right),
+          plain 13px, no pill; the whole ayah opens its sheet. */}
+      <div className={s.verseHead} dir="rtl">
+        {onAyah
+          ? <button type="button" className={s.ayahButton} aria-label={'Ayah ' + verse.key + ': translation and tafsir'}
+              onClick={() => onAyah(verse.key)}>{verse.key}</button>
+          : <span className={s.ayahNumber}>{verse.key}</span>}
+      </div>
       <p className={s.ayah} data-script={verse.script} data-preview={preview || undefined} lang="ar" dir="rtl"
         translate="no" data-playing={playing === verse.key || undefined}
         onClick={onAyah ? () => onAyah(verse.key) : undefined}>{verse.arabic}</p>

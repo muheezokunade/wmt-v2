@@ -35,7 +35,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   const quranPath = (suffix = '') => '/grow/quran' + suffix + (circle ? '?circle=' + circle.id : '');
   if (quran.isError) return <p className={s.body} role="alert">Could not load your Qur’an progress.</p>;
   if (quran.isPending) return <p className={s.body} role="status">Loading Qur’an progress…</p>;
-  if (!quran.data) return <p className={s.body}>Qur’an is unavailable in this Space.</p>;
+  if (!quran.data) return <p className={s.body}>Qur’an isn’t available here yet.</p>;
 
   if (screen === 'revision') return <>
     <SubHeader title="Revision" subline={circle?.name} backTo={quranPath()} />
