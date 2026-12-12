@@ -85,3 +85,31 @@ export function itemState(item: Pick<QueueItem, 'status' | 'due_at' | 'submitted
   if (item.status === 'submitted') return 'to_confirm';
   return Date.parse(item.due_at) <= now ? 'overdue' : 'due';
 }
+
+// #27, 12 Dec (Reviewer): at beta scale the item to act on sat at the bottom of 348 rows. The queue
+// is grouped by member and missed day, the most urgent group first (to confirm, then overdue).
+const RANK: Record<ItemState, number> = { to_confirm: 0, overdue: 1, due: 2, bailed: 3, confirmed: 4 };
+export type QueueGroup = { key: string; name: string; day: string; pct: number | null; items: QueueItem[]; rank: number; at: number };
+
+export function groupQueue(items: QueueItem[], now: number): QueueGroup[] {
+  const groups = new Map<string, QueueGroup>();
+  for (const i of items) {
+    const key = `${i.member_id}:${i.day}`;
+    const g = groups.get(key) ?? { key, name: i.member.first_name ?? 'A member', day: i.day, pct: i.pct, items: [], rank: 9, at: Infinity };
+    const rank = RANK[itemState(i, now)];
+    // Within the most urgent kind: the longest waiting first (sent earliest, or due earliest).
+    const at = Date.parse(rank === 0 ? (i.submitted_at ?? i.due_at) : i.due_at);
+    if (rank < g.rank || (rank === g.rank && at < g.at)) Object.assign(g, { rank, at });
+    g.items.push(i);
+    groups.set(key, g);
+  }
+  for (const g of groups.values()) g.items.sort((a, b) => RANK[itemState(a, now)] - RANK[itemState(b, now)] || a.due_at.localeCompare(b.due_at));
+  return [...groups.values()].sort((a, b) => a.rank - b.rank || a.at - b.at || a.name.localeCompare(b.name));
+}
+
+/** "Quinn ×24, Aisha": the same first name once, with how many members share it. */
+export function namesOnce(names: Array<string | null>): string {
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n ?? 'A member', (counts.get(n ?? 'A member') ?? 0) + 1);
+  return [...counts.entries()].map(([n, c]) => (c > 1 ? `${n} ×${c}` : n)).join(', ');
+}

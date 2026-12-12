@@ -1,0 +1,61 @@
+name: Staging cleanup
+
+# #27, 12 Dec (Reviewer): every pull request makes its own staging test member (QA-01), and their
+# missed-day items buried the admin queue for the beta. Daily, this removes the per-PR test members
+# nobody has signed in as for a day, and the shared test member's missed-day items older than
+# yesterday. It also reports the notification queue (D-08: nothing older than 3 hours is sent).
+# STAGING ONLY. On a pull request that changes these files it only reports (nothing removed).
+
+on:
+  schedule:
+    - cron: '30 3 * * *'   # 04:30 Lagos, before the morning
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/staging-cleanup.yml
+      - scripts/staging/cleanup-e2e.*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Remove old e2e test members; report the queues (staging)
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Staging keys and database address
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+            echo "::error::Staging only."; exit 1
+          fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          bash scripts/backup/db-url.sh
+          {
+            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
+            echo "SUPABASE_SERVICE_KEY=${service}"
+          } >> "$GITHUB_ENV"
+      - name: Old per-PR test members
+        run: node scripts/staging/cleanup-e2e.mjs
+      - name: Shared test member's old items; queue and notification report
+        run: psql "$DB_URL" -v dry_run="$DRY_RUN" -f scripts/staging/cleanup-e2e.sql
