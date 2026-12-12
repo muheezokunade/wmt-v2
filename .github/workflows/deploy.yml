@@ -73,6 +73,12 @@ jobs:
           echo "VITE_SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
           echo "VITE_SUPABASE_ANON_KEY=${key}" >> "$GITHUB_ENV"
           echo "Building against Supabase project ${PROJECT_REF}"
+      # #27 (12 Dec): every build that isn't production shows a "Staging" badge, so nobody tests on
+      # the wrong one. Pull request previews (and staging-test) talk to staging; main talks to production.
+      - name: Which build this is
+        env:
+          TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
+        run: echo "VITE_WMT_BUILD=${TARGET}" >> "$GITHUB_ENV"
       - name: Files Worker address for this build (F-07)
         if: env.HAS_CF == 'true'
         env:
