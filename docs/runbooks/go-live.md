@@ -14,6 +14,7 @@ Every step can be run twice safely.
 | `QF_PRODUCTION_CLIENT_ID`, `QF_PRODUCTION_CLIENT_SECRET` | secrets | quran | ✅ **Done (12 Dec).** Quran Foundation's production client for the "We Move Tomorrow" server app. Separate names, so the pre-live client can never stand in. |
 | `VAPID_PUBLIC_KEY` (variable), `VAPID_PRIVATE_KEY` (secret) | | notify, app build | A pair of its own for production, made with `node scripts/vapid-keys.mjs` in your browser, as for staging. |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` | secrets | payments | The **live** keys (B-15 is done: Paystack is Live, 12 Dec). Payments aren't in the beta (C-07). |
+| `OLD_APP_DB_URL` | secret | move | The old app's **read-only** role, the same value as in the staging environment (the dry run uses it). |
 | Required reviewers on the **production** environment | setting | every step | Settings → Environments → production → Required reviewers: Muheez. |
 
 ### Quran Foundation production client (done)
@@ -54,7 +55,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
    Then set the repository variable **`LIVE_WORKERS`** to `quran,registration`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name. The run summary shows that account's **email domain only** (for example `gmail.com`) and when it was created, so Muheez can confirm it picked his account.
-7. **The beta families.** Move Falah, Himmah and Sabr with docs/runbooks/migration-switch.md, for those families only. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
+7. **The beta families.** Go live → **`move`**, families `Falah, Himmah, Sabr`, cutover date (docs/runbooks/migration-switch.md, "The beta"). It needs `OLD_APP_DB_URL` in the production environment. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
    - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 12 Dec dry run had 9 such pairs: the old app had no gender for one of the two. The move isn't re-run for pairs.
 8. **Notifications.** Muheez turns notifications on in Settings on his phones. Then Go live → `notify` with *send* **ticked**. Anything queued more than 3 hours before it can be sent expires instead (#36), so nothing old fires.
 9. **Uptime.** The Go live summary lists the production Workers; their `/health` paths go into UptimeRobot (#27, F-08). Don't paste a Worker address on #27: the workers.dev name contains part of a private address.
