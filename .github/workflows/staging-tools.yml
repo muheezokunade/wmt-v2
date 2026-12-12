@@ -18,7 +18,7 @@ name: Staging tools
 
 ## QA proof: renewal_days — inspect Membership for blocked status and Today/History for the missed day.
 ## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
-## QA proof: reconcile_synthetic — compare the Actions report with Admin > Payments; the app's report stays unchanged.
+## QA proof: reconcile_synthetic — see the Actions report; Admin > Payments remains unchanged.
 on:
   workflow_dispatch:
     inputs:
@@ -53,17 +53,47 @@ on:
         options: [none, renewal_days, replay_test_webhook, reconcile_synthetic]
         default: none
 
+  pull_request:
+    paths:
+      - '.github/workflows/staging-tools.yml'
+      - 'scripts/staging/prove-*.sql'
+
 permissions:
   contents: read
 
 concurrency:
-  group: staging-tools
+  group: ${{ github.event_name == 'workflow_dispatch' && 'staging-tools' || format('staging-tools-rehearsal-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  rehearse:
+    name: Rehearse staging proofs on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start disposable local database and apply migrations
+        run: supabase db start
+      - name: Rehearse the synthetic reconciliation and verify its rollback
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          bash scripts/staging/fixtures/rehearse.sh "$db"
+          payments_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          reports_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')
+          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql
+          test "$payments_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          test "$reports_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')"
+          echo 'Synthetic reconciliation passed and left no payments or reports behind.'
+
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
-    if: (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
+    if: github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -98,7 +128,7 @@ jobs:
     name: Drop a goal (staging)
     needs: owner-and-tasks-today
     # Runs after the other job when both are asked for, and alone when that one is skipped.
-    if: ${{ !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -129,7 +159,7 @@ jobs:
 
   undo-last-drop:
     name: Undo the last goal drop (staging)
-    if: ${{ (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -160,7 +190,7 @@ jobs:
   renewal:
     name: Membership renewal (staging)
     needs: owner-and-tasks-today
-    if: ${{ !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -191,7 +221,7 @@ jobs:
 
   proof:
     name: Run staging QA proof
-    if: inputs.proof != '' && inputs.proof != 'none'
+    if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none'
     runs-on: ubuntu-latest
     environment: staging
     env:

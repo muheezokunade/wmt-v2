@@ -1,0 +1,221 @@
+name: Staging proofs
+
+# Builder (Claude 3), #27, 12 Dec: lets the Reviewer prove in-progress tasks (outside payments) on
+# STAGING. Run by hand: Actions > Staging proofs > Run workflow, pick the proof, fill in first_name
+# where it asks. STAGING ONLY: the job uses the staging environment and stops on the production ref.
+# Test members are picked by first name (exactly one active WMT member must have it). Every change is
+# audited (staging_proofs.*). Nothing here sends email, costs money or deletes anything.
+#
+# Each proof, and what to check in the app afterwards (on staging-test):
+#   d11-new-member    D-11: makes qa-proof+N@example.test, an active member with no welcome yet.
+#                     Check: sign in as it with the code in the run summary; you land on /welcome/1
+#                     and go through all six steps. Then run d11-check with the name you gave.
+#   d11-moved-member  D-11: makes a qa-proof+N member as the move makes one (first_name, gender, a
+#                     family, migration.id_map). Check: sign in with the code in the run summary;
+#                     /welcome/1 "Welcome to the new WMT.", Step 1 of 3, name filled in, Brother/
+#                     Sister locked, then the covenant (2 of 3) and consent and family (3 of 3).
+#   d11-check         D-11 Done when, read-only: welcome finished, covenant and consent rows, 18+,
+#                     and the day their actions start (a new member's: tomorrow).
+#   g17-city          G-17: sets a member's prayer city to Abuja, London or Lagos (their method and
+#                     time zone stay) and prints today's Aladhan times on their clock. Check: Today's
+#                     arc starts at Fajr and its five prayers match the times in the run summary.
+#   g03-balances      G-03, read-only: a member's XP and coins rebuilt from the ledgers against the
+#                     stored balances, plus the daily cap, keys used twice and the Space's drift.
+#                     Check: the summary says MATCH; the coins and XP on You / Today equal the stored values.
+#   g04-belt-report   G-04, read-only: the belt backfill report for the whole WMT Space (nobody below
+#                     their old-app belt or their XP's belt). Check: it ends NOBODY LOST A BELT.
+#   g04-green         G-04: moves a qa-proof test member just past 4,000 XP (one ledger row, through
+#                     the usual gate). Check: sign in as them; Today shows the Green belt celebration
+#                     at once, and You shows Green. The summary also prints the Green certificate code.
+#   g06-certificate   G-06: issues a "Staging test certificate" to a member and prints its code.
+#                     Check: signed out, open /verify/<code> on staging-test: their first name, the
+#                     title, WMT, today's date, valid. Signed in as them: You → Certificates lists it
+#                     and Save as PDF / print works.
+#   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
+#
+# Signing in as a test member: on the staging-test sign-in page, open the browser console and run
+#   sessionStorage.setItem('wmt.signin.email', '<address>'); sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()))
+# then open /signin/code and type the 6-digit code from the run summary. Don't press "Send me a
+# code" for a qa-proof address: it would replace the code (and the mail can't be delivered).
+
+on:
+  workflow_dispatch:
+    inputs:
+      proof:
+        description: Which proof to run (see the runbook at the top of this file)
+        type: choice
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, signin-code]
+      first_name:
+        description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
+        required: false
+        default: ""
+      gender:
+        description: "d11-moved-member only: Brother or Sister from the old app"
+        type: choice
+        options: [sister, brother]
+        default: sister
+      city:
+        description: "g17-city only: the prayer city"
+        type: choice
+        options: [Abuja, London, Lagos]
+        default: Abuja
+  # On a pull request that changes the proofs: rehearse them on a fresh LOCAL database only.
+  pull_request:
+    paths:
+      - .github/workflows/staging-proofs.yml
+      - scripts/staging/proofs/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-proofs-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  rehearse:
+    name: Rehearse on a fresh local database
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Rehearse every proof
+        run: bash scripts/staging/proofs/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+  proof:
+    name: Proof on staging
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      FIRST_NAME: ${{ inputs.first_name }}
+      PROOF: ${{ inputs.proof }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging only
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging proofs run on staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: First name given
+        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report'
+        run: |
+          if [ -z "$(echo "$FIRST_NAME" | tr -d '[:space:]')" ]; then echo "::error::This proof needs first_name."; exit 1; fi
+
+      # Test accounts (D-11, signin-code): the Auth admin API with the staging service key, masked.
+      - uses: supabase/setup-cli@v1
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Staging service key
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          { echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"; echo "SUPABASE_SERVICE_KEY=${service}"; } >> "$GITHUB_ENV"
+
+      - name: "D-11: a fresh test member"
+        if: inputs.proof == 'd11-new-member' || inputs.proof == 'd11-moved-member'
+        env:
+          GENDER: ${{ inputs.gender }}
+        run: |
+          kind=new; [ "$PROOF" = d11-moved-member ] && kind=moved
+          name="${FIRST_NAME:-Maryam}"
+          email=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -f scripts/staging/proofs/next-address.sql)
+          PROOF_MODE=create PROOF_EMAIL="$email" node scripts/staging/proofs/account.mjs
+          user_id=$(jq -r .userId proof-account.json)
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v user_id="$user_id" -v kind="$kind" \
+            -v first_name="$name" -v gender="$GENDER" -f scripts/staging/proofs/d11-member.sql
+          {
+            echo "### D-11: $kind test member"
+            echo "- Address: \`$email\`"
+            if [ "$kind" = moved ]; then echo "- First name: $name ($GENDER), in a family of their own, moved from the old app"; fi
+            echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
+            if [ "$kind" = moved ]; then welcome='the short welcome: Step 1 of 3 with the name filled in and Brother/Sister locked, then the covenant, consent and their family'
+            else welcome='/welcome/1 and all six steps'; fi
+            echo "- Check: sign in (steps at the top of staging-proofs.yml) and you get $welcome. Then run **d11-check** with their first name."
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f proof-account.json
+      - name: "D-11: Done when check (read-only)"
+        if: inputs.proof == 'd11-check'
+        run: psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/d11-check.sql
+      - name: "G-17: prayer city"
+        if: inputs.proof == 'g17-city'
+        env:
+          CITY: ${{ inputs.city }}
+        run: |
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -v city="$CITY" -f scripts/staging/proofs/g17-city.sql
+          place=$(psql "$DB_URL" -X -qAt -F '|' -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" <<'SQL'
+          select p.prayer_country, p.prayer_method, p.time_zone from public.profiles p
+            join public.memberships m on m.user_id = p.id and m.status = 'active'
+            join public.spaces s on s.id = m.space_id and s.slug = 'wmt'
+           where lower(btrim(p.first_name)) = lower(btrim(:'first_name'));
+          SQL
+          )
+          IFS='|' read -r country method tz <<< "$place"
+          times=$(node scripts/staging/proofs/g17-times.mjs "$CITY" "$country" "$method" "$tz" || echo "Aladhan didn't answer: compare with a local timetable instead.")
+          echo "$times"
+          {
+            echo "### G-17: $FIRST_NAME's prayer city is now $CITY"
+            echo '```'; echo "$times"; echo '```'
+            echo "Check: sign in as $FIRST_NAME on staging-test and open Today (reload once). The arc starts at Fajr and its five prayers match the times on the member's clock above. Run again with the other city to check both."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: "G-03: balances rebuilt from the ledgers (read-only)"
+        if: inputs.proof == 'g03-balances'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/g03-balances.sql)
+          echo "$out"
+          { echo "### G-03: $FIRST_NAME's balances"; echo '```'; echo "$out"; echo '```'
+            echo "Check: the last line says MATCH, and the coins and XP $FIRST_NAME sees in the app equal the stored values."; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^MATCH:' <<< "$out"
+      - name: "G-04: belt backfill report (read-only)"
+        if: inputs.proof == 'g04-belt-report'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/staging/proofs/g04-belt-report.sql)
+          echo "$out"
+          { echo "### G-04: belt backfill report"; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^NOBODY LOST A BELT' <<< "$out"
+      - name: "G-04: a test member just past 4,000 XP"
+        if: inputs.proof == 'g04-green'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/g04-green.sql)
+          echo "$out"
+          { echo "### G-04: $FIRST_NAME is past 4,000 XP"; echo '```'; echo "$out"; echo '```'
+            echo "Check: sign in as $FIRST_NAME (signin-code for a fresh code) and open Today: the Green belt celebration shows at once; after closing it, You shows Green. The Green certificate's code opens at /verify/<code>."; } >> "$GITHUB_STEP_SUMMARY"
+      - name: "G-06: a test certificate and its /verify/ code"
+        if: inputs.proof == 'g06-certificate'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/g06-certificate.sql)
+          echo "$out"
+          code=$(sed -n 's/^VERIFY CODE: //p' <<< "$out")
+          { echo "### G-06: test certificate for $FIRST_NAME"; echo "- Code: \`$code\` → open \`/verify/$code\` on staging-test"
+            echo '```'; echo "$out"; echo '```'
+            echo "Check: signed out, /verify/$code shows $FIRST_NAME, Staging test certificate, WMT, today, valid. Signed in as $FIRST_NAME: You → Certificates lists it; Save as PDF / print."; } >> "$GITHUB_STEP_SUMMARY"
+          [ -n "$code" ]
+      - name: A fresh sign-in code (qa-proof test members only)
+        if: inputs.proof == 'signin-code'
+        run: |
+          email=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/signin-email.sql)
+          PROOF_MODE=code PROOF_EMAIL="$email" node scripts/staging/proofs/account.mjs
+          {
+            echo "### Sign-in code for $FIRST_NAME"
+            echo "- Address: \`$email\`"
+            echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f proof-account.json
