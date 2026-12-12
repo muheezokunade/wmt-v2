@@ -4,12 +4,25 @@ import { existsSync, readFileSync } from 'node:fs';
 const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, PROJECT_REF: ref } = process.env;
 if (!url || !service || !ref || ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) process.exit(0);
-if (!existsSync('e2e/.auth/signup.json')) process.exit(0);
-const { email, userId } = JSON.parse(readFileSync('e2e/.auth/signup.json', 'utf8'));
-if (!/^qa-signup\+[a-z0-9]+-[a-z0-9]+@example\.test$/i.test(email)) throw new Error('Not a sign-up test address');
-
 const auth = service.startsWith('sb_') ? { apikey: service } : { apikey: service, Authorization: `Bearer ${service}` };
 const call = (path, method) => fetch(`${url}${path}`, { method, headers: { ...auth, 'Content-Type': 'application/json' } });
+const TEST_ADDRESS = /^qa-signup\+[a-z0-9]+-[a-z0-9]+@example\.test$/i;
+
+// Anything a failed run left behind: sign-up test members older than a day.
+const listed = await call('/auth/v1/admin/users?page=1&per_page=1000', 'GET');
+const users = listed.ok ? ((await listed.json()).users ?? []) : [];
+let stale = 0;
+for (const user of users) {
+  if (TEST_ADDRESS.test(user.email ?? '') && Date.parse(user.created_at) < Date.now() - 86_400_000) {
+    await call(`/auth/v1/admin/users/${encodeURIComponent(user.id)}`, 'DELETE');
+    stale += 1;
+  }
+}
+if (stale) console.log(`Removed ${stale} sign-up test member(s) left by earlier runs.`);
+
+if (!existsSync('e2e/.auth/signup.json')) process.exit(0);
+const { email, userId } = JSON.parse(readFileSync('e2e/.auth/signup.json', 'utf8'));
+if (!TEST_ADDRESS.test(email)) throw new Error('Not a sign-up test address');
 
 if (userId) await call(`/auth/v1/admin/users/${encodeURIComponent(userId)}`, 'DELETE');
 console.log(`Removed the sign-up test member (${email}); e2e/cleanup-signup.sql removes the invite.`);
