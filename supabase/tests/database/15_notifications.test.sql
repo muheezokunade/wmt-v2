@@ -61,6 +61,10 @@ select is((select send_after from public.notifications where dedupe_key = 'test:
   'an urgent one goes now');
 
 -- Devices and the sender ----------------------------------------------------------------------------
+-- The staging dry run restores real queued notifications; the sender takes the oldest 100 first, so
+-- set everyone else's aside for this test (rolled back with it), or ours are never reached.
+update public.notifications set push_status = 'expired'
+ where push_status = 'queued' and user_id::text not like 'd8000000-%';
 select is((select count(*)::int from public.claim_notifications(100) c where c.user_id = 'd8000000-0000-4000-8000-0000000000e1'), 0,
   'with no device, nothing is sent');
 select is((pg_temp.mine('morning')).push_status, 'no_device', 'and it says why');

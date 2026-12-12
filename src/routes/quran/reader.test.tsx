@@ -34,7 +34,7 @@ function renderReader() {
   return { ...view, onSave, onLink };
 }
 
-it('highlights the ayah being played and advances through the page', async () => {
+it('highlights the ayah being played, advances through the page and turns to the next (G-15c c2)', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   const { container } = renderReader();
@@ -44,7 +44,43 @@ it('highlights the ayah being played and advances through the page', async () =>
   fireEvent.ended(container.querySelector('audio')!);
   expect(screen.getByText('Second ayah fixture').getAttribute('data-playing')).toBe('true');
   fireEvent.ended(container.querySelector('audio')!);
-  expect(container.querySelector('[data-playing]')).toBeNull();
+  // The page ends: it turns by itself and the recitation carries on from the new page's first ayah.
+  expect(await screen.findByText('Page 1 of 604 · Juz 1')).toBeTruthy();
+  await waitFor(() => expect(container.querySelector('[data-playing]')).not.toBeNull());
+});
+
+it('repeats each ayah N times, loops a range, and plays at the chosen speed (G-15c c2)', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  const { container } = renderReader();
+  const user = userEvent.setup();
+  await screen.findByText('First ayah fixture');
+  const audio = container.querySelector('audio')!;
+  await user.click(screen.getByRole('button', { name: 'Reading settings' }));
+  await user.selectOptions(screen.getByLabelText('Repeat each ayah'), '3');
+  await user.selectOptions(screen.getByLabelText('Speed'), '0.75');
+  await user.click(screen.getByRole('button', { name: 'Done' }));
+  await user.click(screen.getByRole('button', { name: 'Play recitation' }));
+  expect(audio.playbackRate).toBe(0.75);
+  fireEvent.ended(audio);
+  fireEvent.ended(audio);
+  expect(screen.getByText('First ayah fixture').getAttribute('data-playing')).toBe('true');
+  fireEvent.ended(audio);
+  expect(screen.getByText('Second ayah fixture').getAttribute('data-playing')).toBe('true');
+
+  await user.click(screen.getByRole('button', { name: 'Stop recitation' }));
+  await user.click(screen.getByRole('button', { name: 'Reading settings' }));
+  await user.selectOptions(screen.getByLabelText('Repeat each ayah'), '1');
+  await user.selectOptions(screen.getByLabelText('Repeat ayat from'), '0');
+  await user.selectOptions(screen.getByLabelText('Repeat ayat to'), '1');
+  await user.click(screen.getByRole('button', { name: 'Done' }));
+  await user.click(screen.getByRole('button', { name: 'Play recitation' }));
+  fireEvent.ended(audio);
+  expect(screen.getByText('Second ayah fixture').getAttribute('data-playing')).toBe('true');
+  fireEvent.ended(audio);
+  // The range loops: back to its first ayah, and the page doesn't turn.
+  expect(screen.getByText('First ayah fixture').getAttribute('data-playing')).toBe('true');
+  expect(screen.getByText('Page 604 of 604 · Juz 30')).toBeTruthy();
 });
 
 it('opens on the saved page, wraps to page one and saves two pages with one action', async () => {
