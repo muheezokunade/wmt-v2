@@ -1,3 +1,4 @@
+import { formatHHMM } from '../../lib/time';
 import s from './Today.module.css';
 
 /**
@@ -59,17 +60,14 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
           const avg = c.list.reduce((n, t) => n + t.hour, 0) / c.list.length;
           const p = pos(avg);
           const allDone = c.list.every((t) => t.done);
-          const big = c.list.length > 1;
+          // UI audit finding 21: no unexplained count in the dot; several actions close together
+          // show as one slightly larger dot (the list below names them).
+          const r = c.list.length > 1 ? 7 : 5;
           return (
             <g key={i}>
               {/* A ring in the panel's colour lifts the dot off the sun when they meet. */}
-              <circle cx={p.x} cy={p.y} r={(big ? 10 : 5) + 2.5} fill="var(--tint-today)" />
-              <circle cx={p.x} cy={p.y} r={big ? 10 : 5} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
-              {big && (
-                <text x={p.x} y={p.y + 3.5} textAnchor="middle" fontSize="10" fontWeight="600" fill={allDone ? 'var(--surface)' : 'var(--ink)'}>
-                  {c.list.length}
-                </text>
-              )}
+              <circle cx={p.x} cy={p.y} r={r + 2.5} fill="var(--tint-today)" />
+              <circle cx={p.x} cy={p.y} r={r} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
             </g>
           );
         })}
@@ -90,7 +88,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
               </text>
               {p.time && (
                 <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">
-                  {p.time}
+                  {formatHHMM(p.time)}
                 </text>
               )}
             </g>

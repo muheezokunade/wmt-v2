@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type { Anchor, Pillar } from './goals';
 import type { PrayerKey } from './prayer';
+import { formatClock, formatHHMM, formatHours } from './time';
 
 /** One action on the open day, from my_day (D-02). */
 export type DayTask = {
@@ -128,21 +129,14 @@ export function taskHour(task: Timed, prayers?: PrayerHours | null): number {
   return ANCHOR_HOUR[task.anchor];
 }
 
-/** "5:20", "Fajr", "Day" for the time column; a built-in prayer shows its time, or "Salah". */
+/** "5:20am", "Fajr", "Day" for the time column; a built-in prayer shows its time, or "Salah". */
 export function taskWhen(task: Timed, prayers?: PrayerHours | null): string {
   if (task.builtin === 'taraweeh') return 'Night';
   if (task.builtin) {
     if (!prayers) return 'Salah';
-    const hours = prayers[task.builtin];
-    const h = Math.floor(hours);
-    const m = Math.round((hours - h) * 60);
-    return `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+    return formatHours(prayers[task.builtin]);
   }
-  if (task.anchor === 'at_time' && task.at_time) {
-    const [h, m] = task.at_time.split(':').map(Number);
-    const hh = (h ?? 0) % 12 || 12;
-    return `${hh}:${String(m ?? 0).padStart(2, '0')}`;
-  }
+  if (task.anchor === 'at_time' && task.at_time) return formatHHMM(task.at_time);
   return ANCHOR_SHORT[task.anchor];
 }
 
@@ -166,12 +160,11 @@ export function hoursIn(timeZone: string, at: Date, day: string): number {
   return extra + Number(get('hour')) + Number(get('minute')) / 60;
 }
 
-/** "11pm", "11:30pm", "midnight" in the member's own time zone. */
+/** "11:00pm", "11:30pm", "midnight" in the member's own time zone. */
 export function clockIn(timeZone: string, at: Date): string {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
   const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   if (h === 0 && m === 0) return 'midnight';
-  const hh = h % 12 || 12;
-  return `${hh}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+  return formatClock(h, m);
 }

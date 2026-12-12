@@ -8,6 +8,7 @@ import {
   type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
 } from '../../lib/adminPayments';
 import s from './Payments.module.css';
+import { formatDateTimeIn } from '../../lib/time';
 
 type Actions = {
   mark: (member: string, reference: string) => Promise<void>;
@@ -100,7 +101,7 @@ function ExitFee({ exit, owner, actions }: { exit: MembershipExit; owner: boolea
 /** PAY-05: the latest nightly check with Paystack: everything matches, or what's missing on either side. */
 export function ReconciliationReport({ report }: { report: Reconciliation | null | undefined }) {
   if (report === undefined) return null;
-  const when = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Africa/Lagos' }).format(new Date(iso));
+  const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos', false);
   const list = (title: string, line: string, items: Reconciliation['missing_in_wmt'], amount: (item: Reconciliation['missing_in_wmt'][number]) => string) =>
     items.length > 0 && <>
       <h3>{title} ({items.length})</h3>

@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
 import { useProfile } from '../../lib/you';
 import s from './Notifications.module.css';
+import { formatTimeIn } from '../../lib/time';
 
 /**
  * Notifications (G-20; 07 C13; canvas Notifications): Today, Yesterday as one daily digest row,
@@ -30,8 +31,7 @@ function Icon({ badge }: { badge: Badge }) {
   );
 }
 
-const time = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso)).replace(' ', '').toLowerCase();
+const time = (iso: string) => formatTimeIn(new Date(iso));
 const weekday = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(iso));
 const weekdayLong = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(new Date(iso));
 

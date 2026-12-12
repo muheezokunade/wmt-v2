@@ -5,6 +5,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
+import { useMyInitials } from '../../lib/you';
 import { initials, useMyFamily } from '../../lib/families';
 import { FeedView } from '../feed/Feed';
 import s from '../feed/Feed.module.css';
@@ -21,6 +22,7 @@ const sections = [
 
 export function Component() {
   const unread = useUnreadCount();
+  const myInitials = useMyInitials();
   const { id: space } = useSpace();
   const user = useAuth().user?.id ?? null;
   const family = useMyFamily(space, user);
@@ -38,6 +40,7 @@ export function Component() {
         title="Community"
         subline={family.data?.name ?? 'Your family and all of WMT'}
         unread={unread}
+        initials={myInitials}
         add={{
           label: 'New post',
           onClick: () => navigate('/community/new?kind=' + tab),

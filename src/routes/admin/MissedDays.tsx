@@ -7,6 +7,7 @@ import { initials } from '../../lib/families';
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
 import s from './Admin.module.css';
+import { formatTimeIn } from '../../lib/time';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -20,8 +21,7 @@ type Filter = 'all' | 'reflection_note' | 'buddy_note' | 'donation' | 'overdue';
 const KIND: Record<QueueItem['kind'], string> = { reflection_note: 'Reflection voice note', buddy_note: 'Buddy voice note', donation: 'Donation' };
 const shortDay = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
-const clock = (at: string, tz: string) =>
-  new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: tz }).format(new Date(at)).replace(' ', '');
+const clock = (at: string, tz: string) => formatTimeIn(new Date(at), tz);
 const mmss = (sec: number | null) => (sec === null ? '' : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
 
 function badge(item: QueueItem, now: number): { text: string; tone: 'bad' | 'ok' | '' } {
