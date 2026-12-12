@@ -43,6 +43,8 @@ select :'families' = '' as everyone \gset
     \ir scope.sql
     select 'then everyone else, as on 1 Jan' as moving, count(*) as members from scope_old;
     \ir move-steps.sql
+    -- Dec-58: the beta members' old-app payments since their move (none new in a rehearsal: 0 added).
+    select migration.rerun_beta_payments(:'moved_before') as beta_payments;
     \set moved_before ''
     \ir scope.sql
   \endif

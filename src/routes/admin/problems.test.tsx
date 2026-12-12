@@ -1,0 +1,73 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as problems from '../../lib/problems';
+import { TEST_SPACE, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/problems', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/problems')>();
+  return { ...real, reportProblem: vi.fn().mockResolvedValue(undefined), handleProblem: vi.fn().mockResolvedValue(undefined) };
+});
+afterEach(() => {
+  vi.clearAllMocks();
+  sessionStorage.clear();
+});
+
+describe('Report a problem (Dec-58)', () => {
+  it('sends the message with the screen the member came from', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('wmt.lastScreen', '/today');
+    renderApp('/you/settings');
+    await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
+    const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
+    expect(within(sheet).getByText(/the screen you were on \(\/today\), the app version and the time/)).toBeTruthy();
+    const send = within(sheet).getByRole('button', { name: 'Send report' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    await user.type(within(sheet).getByLabelText('What happened?'), 'Fajr did not stay ticked.');
+    await user.click(send);
+    await waitFor(() => expect(problems.reportProblem).toHaveBeenCalledWith(TEST_SPACE.id, 'Fajr did not stay ticked.', '/today'));
+    expect(await screen.findByText('Thank you. An admin will look at it.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says so when it could not send, and keeps the words', async () => {
+    const user = userEvent.setup();
+    vi.mocked(problems.reportProblem).mockRejectedValueOnce(new Error('Failed to fetch'));
+    renderApp('/you/settings');
+    await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
+    const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
+    await user.type(within(sheet).getByLabelText('What happened?'), 'Close your day froze.');
+    await user.click(within(sheet).getByRole('button', { name: 'Send report' }));
+    expect(await within(sheet).findByText("Couldn't send that. Check your connection and try again.")).toBeTruthy();
+    expect((within(sheet).getByLabelText('What happened?') as HTMLTextAreaElement).value).toBe('Close your day froze.');
+  });
+});
+
+describe('Admin → Problems (Dec-58)', () => {
+  const report = (over: Partial<problems.ProblemReport>): problems.ProblemReport => ({
+    id: 'p1', user_id: 'u1', message: 'Fajr did not stay ticked.', screen: '/today', app_version: 'abc1234',
+    created_at: '2027-03-01T08:00:00Z', handled_at: null, member: { first_name: 'Hafsa' }, ...over,
+  });
+
+  it('is for owners and admins only', async () => {
+    renderApp('/admin/problems');
+    expect(await screen.findByText('Only the Space owner and admins can read problem reports.')).toBeTruthy();
+  });
+
+  it('lists what to look at, with the screen and version, and marks one handled', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/problems', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(problems.problemsKey(TEST_SPACE.id), [
+      report({}),
+      report({ id: 'p2', message: 'Old one', handled_at: '2027-03-02T08:00:00Z' }),
+    ]);
+    expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
+    expect(screen.getByText('Screen /today · Version abc1234')).toBeTruthy();
+    expect(screen.queryByText('Old one')).toBeNull();
+    expect(screen.getByRole('button', { name: 'To look at 1' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Mark handled' }));
+    await waitFor(() => expect(problems.handleProblem).toHaveBeenCalledWith('p1', true));
+    await user.click(screen.getByRole('button', { name: 'Handled' }));
+    expect(await screen.findByText('Old one')).toBeTruthy();
+  });
+});
