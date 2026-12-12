@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://wmt-v2.pages.dev/sitemap.xml
+Sitemap: https://wemovetomorrow.com/sitemap.xml

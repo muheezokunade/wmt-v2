@@ -4,14 +4,14 @@ test('public crawler files are served as files, not the SPA', async ({ request }
   const robots = await request.get('/robots.txt');
   expect(robots.ok()).toBe(true);
   expect(robots.headers()['content-type']).toContain('text/plain');
-  expect(await robots.text()).toContain('Sitemap: https://wmt-v2.pages.dev/sitemap.xml');
+  expect(await robots.text()).toContain('Sitemap: https://wemovetomorrow.com/sitemap.xml');
   expect(await robots.text()).not.toMatch(/Disallow:\s*\/\s*$/m);
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.ok()).toBe(true);
   expect(sitemap.headers()['content-type']).toMatch(/xml/);
   const xml = await sitemap.text();
   for (const path of ["/","/about","/how-it-works","/rules","/join/2027","/privacy","/terms","/contact"]) {
-    expect(xml).toContain('<loc>https://wmt-v2.pages.dev' + path + '</loc>');
+    expect(xml).toContain('<loc>https://wemovetomorrow.com' + path + '</loc>');
   }
   expect(xml).not.toContain('/dev/');
 });
