@@ -118,7 +118,9 @@ it('says which upstream step failed, without a secret, when the reader returns 5
   const refused = await call('/v1/mushaf/12');
   expect(refused.status).toBe(503);
   expect(refused.headers.get('X-Reader-Error')).toBe('oauth:401:invalid_client');
-  expect(refused.headers.get('Access-Control-Expose-Headers')).toBe('X-Reader-Error');
+  expect(refused.headers.get('Access-Control-Expose-Headers')).toBe('X-Reader-Error, Server-Timing');
+  // Errors say where the time went too (pre-live's missing pages were 0.5-2 s with no breakdown).
+  expect(refused.headers.get('Server-Timing')).toMatch(/qf;dur=\d+, total;dur=\d+$/);
   tokenStatus = 200;
   expect((await call('/v1/ayah/2:71/translation/en')).headers.get('X-Reader-Error')).toBe('content:429');
   const logged = log.mock.calls.map((args) => String(args[0])).join('\n');
@@ -153,4 +155,34 @@ it('distinguishes an unsupported pre-live page from a temporary provider error',
   } finally {
     log.mockRestore();
   }
+});
+
+it('says where the time went, and checks a member with Supabase once a minute, not on every page (queue item 5)', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    urls.push(url);
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture' }], pagination: { next_page: null } });
+  }));
+  const entries = new Map<string, Response>();
+  const cache = {
+    match: async (key: Request) => entries.get(key.url)?.clone(),
+    put: async (key: Request, value: Response) => { entries.set(key.url, value); },
+  } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = () => fresh(new Request('https://worker.example.test/v1/mushaf/1', {
+    headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer member-token' },
+  }), env, { waitUntil: (promise: Promise<unknown>) => void promise }, cache);
+
+  const first = await call();
+  expect(first.status).toBe(200);
+  expect(first.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, cache;desc="miss";dur=\d+, qf;dur=\d+, total;dur=\d+$/);
+  await Promise.resolve();
+  const second = await call();
+  expect(second.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, cache;desc="hit";dur=\d+, total;dur=\d+$/);
+  expect(second.headers.get('Timing-Allow-Origin')).toBe('https://wmt-v2.pages.dev');
+  expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(1);
 });

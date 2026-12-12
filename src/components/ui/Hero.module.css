@@ -20,15 +20,18 @@
 }
 .number {
   margin: 8px 0 0;
-  font-size: var(--fs-hero);
+  /* Display numbers stop growing at ~17vw (64px is unchanged at 390), so 200% text can't push them
+     off the screen; the unit wraps under the number if it must. */
+  font-size: min(var(--fs-hero), 17vw);
+  overflow-wrap: anywhere;
   line-height: 1.03;
   font-weight: var(--fw-hero);
   letter-spacing: var(--ls-hero);
   font-variant-numeric: lining-nums tabular-nums;
 }
-.large { font-size: 5rem; }
+.large { font-size: min(5rem, 21vw); }
 .unit {
-  font-size: 1.75rem;
+  font-size: min(1.75rem, 8vw);
   font-weight: 400;
   letter-spacing: 0;
 }

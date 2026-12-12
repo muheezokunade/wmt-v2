@@ -98,10 +98,10 @@
 
 /* UI audit finding 1: the way back to ticking, one slim alert right above the list. */
 .alert {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 16px; padding: 12px 16px; border-radius: 4px; background: var(--tint-money, var(--chip));
 }
-.alertText { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.alertText { flex: 1 1 12rem; margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 .alert > a { flex: none; white-space: nowrap; }
 
 /* Finding 21: the list under small headers instead of a time column. */

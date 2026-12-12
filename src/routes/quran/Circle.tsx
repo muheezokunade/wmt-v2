@@ -125,7 +125,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
 export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]; onSelect: (id: string) => void; save: QuranWrite }) {
   const [creating, setCreating] = useState(false);
   return <>
-    {circles.length === 0 && <p className={s.muted}>There aren’t any circles in this Space yet.</p>}
+    {circles.length === 0 && <p className={s.muted}>No circles yet.</p>}
     {circles.map((circle) => circle.status === 'active' ? (
       <Row key={circle.id} title={circle.name} subline={circle.goal} onClick={() => onSelect(circle.id)} />
     ) : (

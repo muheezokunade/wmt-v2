@@ -26,6 +26,7 @@ export function Component() {
   const profile = useProfile(auth.user?.id ?? null);
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const isAdmin = space.role === 'owner' || space.role === 'admin';
+  const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
   const xp = day.data?.stats.xp ?? 0;
@@ -115,6 +116,7 @@ export function Component() {
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
+          {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
         </div>
 
         <InstallCard alwaysOffer />

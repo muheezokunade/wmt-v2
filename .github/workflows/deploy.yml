@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
+      reader: ${{ steps.reader.outputs.url }}
     environment: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
     # Write access is asked for per job; the repo default stays read-only.
     permissions:
@@ -99,6 +100,10 @@ jobs:
           elif [[ "$REGISTRATION_URL" =~ ^https://[a-zA-Z0-9.-]+$ ]]; then
             echo "VITE_WEBSITE_REGISTRATION_URL=$REGISTRATION_URL" >> "$GITHUB_ENV"
           fi
+      # Queue item 5: the reader Worker's address, for the timing step after the e2e member is ready.
+      - name: Reader Worker address
+        id: reader
+        run: echo "url=${VITE_QURAN_READER_URL:-}" >> "$GITHUB_OUTPUT"
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build
@@ -220,12 +225,24 @@ jobs:
         run: |
           node e2e/setup-member.mjs
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+      # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
+      - name: Reader timing (staging)
+        continue-on-error: true
+        env:
+          READER_URL: ${{ needs.deploy.outputs.reader }}
+          ORIGIN: ${{ needs.deploy.outputs.url }}
+        run: node scripts/reader-timing.mjs
       # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
       # member must be able to sign up. The health check fails the run if the email is the default.
       - name: Staging sign-in email is our code template
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: node scripts/auth-config.mjs health
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A PR that changes the templates can't match staging until it merges (#185 follow-up).
+          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate -q '.[].filename' \
+               | grep -qE '^supabase/(templates/|auth\.json$)'; then export SKIP_TEMPLATE_MATCH=1; fi
+          node scripts/auth-config.mjs health
       - name: Fresh sign-up member (no email sent)
         env:
           SIGNUP_TAG: pr${{ github.event.pull_request.number }}

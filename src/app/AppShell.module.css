@@ -25,3 +25,30 @@
 .loading {
   min-height: 50vh;
 }
+
+/* UI audit finding 7: the admin console on a laptop. Below 1024px admin stays in the phone column. */
+.adminNav { display: none; }
+@media (min-width: 1024px) {
+  .adminShell {
+    max-width: none;
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    border: none;
+  }
+  .adminShell .main { min-width: 0; max-width: 1200px; padding: 8px 24px 48px; }
+  .adminShell .nav { display: none; }
+  .adminNav {
+    position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px; padding: 24px 16px;
+    border-right: 1px solid var(--line); background: var(--surface);
+  }
+  .adminTitle { margin: 0 0 12px 12px; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+  .adminLink {
+    display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 4px;
+    color: var(--ink); text-decoration: none; font-size: var(--fs-body); font-weight: 600;
+  }
+  .adminLink:hover { background: var(--chip); }
+  .adminLink[aria-current='page'] { background: var(--ink); color: var(--surface); }
+  .adminBack { margin-top: auto; font-weight: 400; color: var(--ink-muted); }
+}

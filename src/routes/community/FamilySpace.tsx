@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, SubHeader, VoiceNote } from '../../components/ui';
+import { Button, Hero, StoryCircle, storyStatus, SubHeader, VoiceNote } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -144,7 +144,7 @@ export function Component() {
             const name = isMe ? 'You' : (m.firstName ?? 'Member');
             const st = stats.get(m.userId);
             const pct = st?.pct ?? null;
-            const status = (st?.quiet_days ?? 0) >= QUIET_DAYS ? 'quiet' : pct !== null && pct >= FAMILY_TARGET ? 'onTrack' : 'family';
+            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS });
             return (
               <li key={m.userId} className={s.person}>
                 <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" />
@@ -205,9 +205,12 @@ export function Component() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
-            <Button type="submit" disabled={busy || !draft.trim()}>
-              Send
-            </Button>
+            {/* UI audit finding 40: a 44px send icon inside the field's right edge, like any chat. */}
+            <button type="submit" className={s.send} aria-label="Send" disabled={busy || !draft.trim()}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 12 20 4l-6 16-3-7-7-1z" />
+              </svg>
+            </button>
           </form>
           {recording ? (
             <div className={s.recorder}>
