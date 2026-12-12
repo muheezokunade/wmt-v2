@@ -77,6 +77,11 @@ if (mode === 'health') {
   const set = (value) => typeof value === 'string' && value.trim().length > 0;
   const checks = [
     ['the sign-in email settings match the repo', changed.length === 0],
+    // Queue item 7: our 6-digit code email, never Supabase's default "sign-in link".
+    ['the sign-in email sends the 6-digit code', typeof before.mailer_templates_magic_link_content === 'string'
+      && before.mailer_templates_magic_link_content.includes('{{ .Token }}')
+      && !before.mailer_templates_magic_link_content.includes('{{ .ConfirmationURL }}')],
+    ['codes are 6 digits', before.mailer_otp_length === 6],
     ['new members can sign up', before.disable_signup === false],
     ['email sign-in is on', before.external_email_enabled === true],
     ['Google sign-in is on', before.external_google_enabled === true],

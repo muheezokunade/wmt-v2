@@ -220,8 +220,21 @@ jobs:
         run: |
           node e2e/setup-member.mjs
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+      # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
+      # member must be able to sign up. The health check fails the run if the email is the default.
+      - name: Staging sign-in email is our code template
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: node scripts/auth-config.mjs health
+      - name: Fresh sign-up member (no email sent)
+        env:
+          SIGNUP_TAG: pr${{ github.event.pull_request.number }}
+        run: node e2e/setup-signup.mjs
       - name: Playwright
         run: npx playwright test
+      - name: Remove the sign-up member
+        if: always()
+        run: node e2e/cleanup-signup.mjs
       - name: Screens and report
         if: always()
         uses: actions/upload-artifact@v4
