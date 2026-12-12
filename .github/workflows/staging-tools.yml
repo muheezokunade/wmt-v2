@@ -22,6 +22,8 @@ name: Staging tools
 ## QA proof: weekly_story — inspect this week’s metrics in Actions; check the five-card UI at /dev/weekly-story (sample data).
 ## QA proof: trial_day_eight — refresh Today, check the free-trial Pay prompt, then open Membership without paying.
 
+## QA proof: refund_audit — verify the synthetic reversal, grace and audit assertions in the Actions log; all rows roll back.
+
 on:
   workflow_dispatch:
     inputs:
@@ -53,7 +55,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit]
         default: none
 
   pull_request:
@@ -82,7 +84,7 @@ jobs:
           version: 2.122.1
       - name: Start disposable local database and apply migrations
         run: supabase db start
-      - name: Rehearse the synthetic reconciliation and verify its rollback
+      - name: Rehearse synthetic payment and story proofs
         run: |
           set -euo pipefail
           db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -117,6 +119,17 @@ jobs:
           )
           test "$result" = t
           echo 'Trial day 8 is within the pay-prompt window and created no payment.'
+          refunds_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.refunds')
+          audit_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.audit_log')
+          refund=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-refund-audit.sql 2>&1) || { printf '%s\n' "$refund"; exit 1; }
+          printf '%s\n' "$refund"
+          grep -Fq 'Synthetic full refund proved' <<< "$refund"
+          test "$refunds_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.refunds')"
+          test "$audit_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.audit_log')"
+          test "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c "select status from public.payments where reference='wmt-staging-fixture-replay'")" = success
+          if psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Trialfix -f scripts/staging/prove-refund-audit.sql; then
+            echo 'Expected refund proof to refuse a non-Replayfix fixture.'; exit 1
+          fi
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
@@ -288,5 +301,6 @@ jobs:
             reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
             trial_day_eight) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/set-trial-day-eight.sql ;;
+            refund_audit) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-refund-audit.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
