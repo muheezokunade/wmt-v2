@@ -201,6 +201,17 @@ select to_regprocedure('migration.media_plan()') is not null as has_rants \gset
   select kind, count(*) from migration.issues where old_table = 'rants' group by kind order by kind;
   \echo 'Rant and journal media (copied at the switch only):'
   select migration.media_plan() as media;
+  -- The media of the members moved in this run only (the beta: Falah, Himmah and Sabr).
+  \echo 'Media of the moved members only (what a media step would copy for them):'
+  select
+    (select count(*) from migration.old_rants r where r.status = 'active' and r.user_id in (select old_id from moved)
+       and nullif(r.audio_path, '') is not null) as rant_voice_notes,
+    (select count(*) from migration.old_rants r where r.status = 'active' and r.user_id in (select old_id from moved)
+       and nullif(r.audio_path, '') is null and cardinality(r.image_paths) > 0) as rant_first_images,
+    (select count(*) from migration.old_journal_entries j where j.user_id in (select old_id from moved)
+       and nullif(j.audio_path, '') is not null) as journal_voice_notes,
+    (select count(*) from migration.old_journal_entries j where j.user_id in (select old_id from moved)
+       and cardinality(j.image_paths) > 0) as journal_entries_with_images;
 \endif
 
 -- Pardons and plans (MG-01, D-06): old outcome vs v2, by status; plans still running.
