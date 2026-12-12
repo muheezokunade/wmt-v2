@@ -112,12 +112,12 @@ jobs:
       cancel-in-progress: false
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      CHECK: ${{ github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }}
+      CHECK: ${{ github.head_ref == 'codex/d05-missed-day' && 'missed-day' || github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }}
     steps:
       - name: Require exact staging project
         run: |
           if [[ "$PROJECT_REF" != ymyijyrbcnudogecvacd ]]; then
-            echo '::error::Pardon proof requires WMT staging.'
+            echo '::error::Rollback proof requires WMT staging.'
             exit 1
           fi
       - uses: actions/checkout@v4
