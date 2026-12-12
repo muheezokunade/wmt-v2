@@ -3,6 +3,7 @@ import { checkScreen, watch } from './support';
 
 // Screens anyone can open, signed out.
 const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> = [
+  { name: 'home', path: '/' },
   { name: 'signin', path: '/signin' },
   { name: 'privacy', path: '/privacy', heading: /privacy/i },
   { name: 'terms', path: '/terms', heading: /terms/i },
