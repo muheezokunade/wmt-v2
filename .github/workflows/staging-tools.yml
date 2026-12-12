@@ -17,6 +17,7 @@ name: Staging tools
 #                          member there). Untick owner and tasks_today to run only this.
 
 ## QA proof: renewal_days — inspect Membership for blocked status and Today/History for the missed day.
+## QA proof: replay_test_webhook — read the same test invoice and membership end date before and after.
 on:
   workflow_dispatch:
     inputs:
@@ -48,7 +49,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days]
+        options: [none, renewal_days, replay_test_webhook]
         default: none
 
 permissions:
@@ -235,5 +236,6 @@ jobs:
           set -euo pipefail
           case "$PROOF" in
             renewal_days) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-days.sql ;;
+            replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
