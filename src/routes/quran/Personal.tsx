@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Hero, Row, TextLink } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
+import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { Field, QuranForm, Rating } from './QuranForms';
 import s from './Quran.module.css';
@@ -98,15 +99,20 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   );
 }
 
-export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [] }: {
+export function QuranRevision({ progress, logs, checks = [], user, save, savedAyahs = [], memoriseTo = "/grow/quran/memorise" }: {
   progress: QuranProgress; logs: HifdhLog[]; checks?: CircleDetails['checks']; user: string; save: QuranWrite;
   /** G-16: ayat the member added from the reader's ayah sheet. */
+  memoriseTo?: string;
   savedAyahs?: { ayah_key: string; page: number }[];
 }) {
   const [revisionId, setRevisionId] = useState(() => crypto.randomUUID());
   const bank = revisionBank(logs, progress.today);
   const start = quranDay(progress.today, -30);
   const myChecks = checks.filter((check) => check.member_id === user);
+  function practiceLink(portion: string) {
+    const range = practicePortion(portion);
+    return range ? memorisePath(memoriseTo, range, undefined, 'revision') : undefined;
+  }
   const latestChecks = new Map([...myChecks].reverse().map((check) => [check.portion.toLowerCase(), check]));
   const effectiveDue = (log: { portion: string; due: string; lastDay: string }) => {
     const assigned = latestChecks.get(log.portion.toLowerCase())?.revision_due_on;
@@ -121,13 +127,13 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
     </div>
     {latestChecks.size > 0 && <section>
       <h2>Recitation</h2>
-      {[...latestChecks.values()].map((check) => <Row key={check.id} title={check.portion}
+      {[...latestChecks.values()].map((check) => <Row key={check.id} title={check.portion} to={practiceLink(check.portion)}
         subline={check.rating === null ? 'Recitation due' : check.rating === 3 ? 'Passed recitation'
           : 'Revise from ' + check.revision_due_on} />)}
     </section>}
     {savedAyahs.length > 0 && <section className={s.block}>
       <h2>Saved ayat</h2>
-      {savedAyahs.map((item) => <Row key={item.ayah_key} title={'Ayah ' + item.ayah_key} subline={'Page ' + item.page} />)}
+      {savedAyahs.map((item) => <Row key={item.ayah_key} title={'Ayah ' + item.ayah_key} subline={'Page ' + item.page + ' · Practise this ayah'} to={practiceLink(item.ayah_key)} />)}
     </section>}
     <section className={s.block}>
       <h2>Revision bank</h2>
@@ -136,7 +142,7 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
         ['Recent revision', bank.recent], ['Older revision', bank.older],
       ] as const).map(([name, portions]) => <section key={name}>
         <h3>{name}</h3>
-        {portions.length ? portions.map((log) => <Row key={log.id} title={log.portion}
+        {portions.length ? portions.map((log) => <Row key={log.id} title={log.portion} to={practiceLink(log.portion)}
           subline={log.units + ' ' + log.unit + ' · Firmness ' + log.lastFirmness + '/5 · ' + (effectiveDue(log) <= progress.today ? 'Due' : 'Next ' + effectiveDue(log))} />) : <p className={s.muted}>No portions here yet.</p>}
       </section>)}
       {allPortions.length > 0 && <QuranForm button="Log revision" save={async (data) => {

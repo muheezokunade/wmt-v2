@@ -285,6 +285,11 @@ export function Component() {
   // with D-13 and D-11.
   const cards: Card[] = [];
   const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  // D-15: the Voice note quick action opens the next open voice-note item, or the recorder.
+  const nextVoice = (missItems.data ?? [])
+    .filter((i) => i.status === 'open' && i.kind !== 'donation')
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership.data?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -709,8 +714,16 @@ export function Component() {
           </Link>
         )}
 
-        {/* 07 C1 quick actions, now under the list; the voice note lives in the alert when it's due. */}
+        {/* 07 C1 / D-15: the four quick actions (Voice note, Muhasabah, Family, Qur'an), under the list. */}
         <nav className={s.quick} aria-label="Quick actions">
+          <Link to={voiceTo} className={s.quickItem}>
+            <span className={s.quickIcon}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </span>
+            Voice note
+          </Link>
           <Link to="/today/close" className={s.quickItem}>
             <span className={s.quickIcon}>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
