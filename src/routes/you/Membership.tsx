@@ -227,6 +227,7 @@ export function Component() {
   }, [phase, membership.data]);
 
   const sub = m?.subscription;
+  const renews = !exempt && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
   const notice =
     phase === 'starting'
       ? 'Opening Paystack…'
@@ -300,13 +301,16 @@ export function Component() {
 
         <section className={s.section} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
+          {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
+              again (Muheez's live test, 12 Dec), and Change card is hidden. */}
           <p className={s.help}>
             {m?.card?.last4
-              ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. Your membership renews on it each month.`
+              ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. ${
+                  renews ? 'Your membership renews on it each month.' : "It won't be charged again."}`
               : 'No card saved yet.'}
           </p>
           {/* PAY-06 part 2 (Dec-54): Change card with a ₦50 card payment, which saves the new card for renewals. */}
-          {!exempt && sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status) && <>
+          {renews && <>
             <p className={s.help}>Changing card takes a ₦50 card payment, which saves the new card.</p>
             <Button variant="secondary" disabled={cardBusy || !isPaymentsConfigured} onClick={() => void changeCard()}>
               {cardBusy ? 'Opening Paystack…' : m?.card?.last4 ? 'Change card' : 'Add a card'}
