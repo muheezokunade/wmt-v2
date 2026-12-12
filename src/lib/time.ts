@@ -37,3 +37,17 @@ export function formatDateTimeIn(at: Date, timeZone?: string, weekday = true): s
   const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: weekday ? 'short' : undefined, day: 'numeric', month: 'short' }).format(at);
   return `${day}, ${formatTimeIn(at, timeZone)}`;
 }
+
+/**
+ * A post's time in the member's own zone: "Sat 7:02pm" within the last 6 days, else with its date,
+ * "Thu 3 Dec, 8:14pm" (Reviewer, 12 Dec: weekday alone made posts from different weeks look out of
+ * order, and the browser's clock isn't the member's).
+ */
+export function formatRecentIn(at: Date, timeZone?: string, now: Date = new Date()): string {
+  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const days = Math.round((Date.parse(`${key(now)}T00:00:00Z`) - Date.parse(`${key(at)}T00:00:00Z`)) / 86_400_000);
+  if (days >= 0 && days < 7) {
+    return `${new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short' }).format(at)} ${formatTimeIn(at, timeZone)}`;
+  }
+  return formatDateTimeIn(at, timeZone);
+}
