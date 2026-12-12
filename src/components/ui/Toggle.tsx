@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { HelpButton } from './HelpButton';
 import s from './Controls.module.css';
 
 type ToggleProps = { title: string; subline?: string; checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; help?: ReactNode };
@@ -7,8 +8,6 @@ type ToggleProps = { title: string; subline?: string; checked: boolean; onChange
 export function Toggle({ title, subline, checked, onChange, disabled, help }: ToggleProps) {
   const id = useId();
   const subId = useId();
-  const helpId = useId();
-  const [open, setOpen] = useState(false);
   const row = (
     <div className={s.toggleRow}>
       <span className={s.toggleText}>
@@ -16,11 +15,7 @@ export function Toggle({ title, subline, checked, onChange, disabled, help }: To
           <span id={id} className={s.toggleTitle}>{title}</span>
           {subline && <span id={subId} className={s.toggleSub}>{subline}</span>}
         </span>
-        {help && (
-          <button type="button" className={s.helpButton} aria-expanded={open} aria-controls={helpId} onClick={() => setOpen((o) => !o)}>
-            What&apos;s this?
-          </button>
-        )}
+        {help && <HelpButton about={title}>{help}</HelpButton>}
       </span>
       <button
         type="button"
@@ -34,13 +29,5 @@ export function Toggle({ title, subline, checked, onChange, disabled, help }: To
       />
     </div>
   );
-  if (!help) return row;
-  return (
-    <div>
-      {row}
-      <p id={helpId} className={s.helpText} hidden={!open}>
-        {help}
-      </p>
-    </div>
-  );
+  return row;
 }

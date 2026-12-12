@@ -43,7 +43,7 @@ it('Close my day sends a recorded note that was not sent yet, and attaches it', 
   vi.mocked(files.uploadFile).mockResolvedValue({ id: 'voice-1', kind: 'journal_note', mime: 'audio/webm', size_bytes: 1, duration_seconds: 12, created_at: '' });
   vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 1, offline: false, refused: 0 });
   open();
-  await user.click(await screen.findByRole('button', { name: /Speak it|Record/ }));
+  await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect(files.uploadFile).toHaveBeenCalledWith(expect.objectContaining({ kind: 'journal_note', seconds: 12 }));
   expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
@@ -55,7 +55,7 @@ it('if that upload fails, the day is not closed and the screen says why', async 
   state.value = { recording: false, unsent: { blob: new Blob(['x'], { type: 'audio/webm' }), seconds: 12 } };
   vi.mocked(files.uploadFile).mockRejectedValue(new files.FileError('network'));
   open();
-  await user.click(await screen.findByRole('button', { name: /Speak it|Record/ }));
+  await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect((await screen.findByRole('alert')).textContent).toMatch(/couldn't upload your voice note, so your day isn't closed yet/);
   expect(journal.flushEntries).not.toHaveBeenCalled();
@@ -65,7 +65,7 @@ it('while still recording, it asks to stop first', async () => {
   const user = userEvent.setup();
   state.value = { recording: true, unsent: null };
   open();
-  await user.click(await screen.findByRole('button', { name: /Speak it|Record/ }));
+  await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect((await screen.findByRole('alert')).textContent).toBe('Stop your recording first, then close your day.');
 });

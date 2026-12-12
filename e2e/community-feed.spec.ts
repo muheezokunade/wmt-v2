@@ -12,7 +12,7 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   expect(await fits()).toBe(true);
   await page.getByRole('button',{name:'New post'}).click();
   await expect(page.getByRole('heading',{name:'New post'})).toBeVisible();
-  await expect(page.getByLabel('Post anonymously')).toBeChecked();
+  await expect(page.getByLabel('Post anonymously', { exact: true })).toBeChecked();
   expect(await fits()).toBe(true);
   await page.getByRole('button',{name:'Back'}).click();
   await page.getByRole('link',{name:'Moderation queue'}).click();
@@ -33,7 +33,7 @@ test('a sample Rant can attach and display a photo without uploading to staging'
     canvas.height = 1;
     return canvas.toDataURL('image/png').split(',')[1]!;
   });
-  await page.getByLabel('Add a photo').setInputFiles({
+  await page.getByLabel('Add a photo', { exact: true }).setInputFiles({
     name: 'sample.png',
     mimeType: 'image/png',
     buffer: Buffer.from(png, 'base64'),
@@ -62,11 +62,11 @@ test('Dec-54: a sample Rant can post 3 photos and show them as a gallery', async
     ctx.fillRect(0, 0, 40, 30);
     return canvas.toDataURL('image/png').split(',')[1]!;
   }));
-  await page.getByLabel('Add a photo').setInputFiles(pngs.slice(0, 2).map((png, n) => ({
+  await page.getByLabel('Add a photo', { exact: true }).setInputFiles(pngs.slice(0, 2).map((png, n) => ({
     name: `sample-${n}.png`, mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
   })));
   await expect(page.getByText('2 photos attached.')).toBeVisible();
-  await page.getByLabel('Add another photo').setInputFiles({
+  await page.getByLabel('Add another photo', { exact: true }).setInputFiles({
     name: 'sample-2.png', mimeType: 'image/png', buffer: Buffer.from(pngs[2]!, 'base64'),
   });
   await expect(page.getByText('3 photos attached.')).toBeVisible();

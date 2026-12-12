@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { decideExtension, extensionMessage, spaceExtensionsKey, useSpaceExtensions, type SpaceExtension } from '../../lib/extensions';
 import { initials } from '../../lib/families';
@@ -94,7 +94,7 @@ export function Component() {
       <div className={s.body}>
         {requests.isError && <p className={s.empty} role="alert">Couldn’t load the requests. Check your connection.</p>}
         <div className={s.sectionHead}><h2>Waiting for an answer</h2><span className={s.badge}>{open.length}</span></div>
-        {requests.isLoading ? <p className={s.empty}>Loading…</p>
+        {requests.isLoading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
           : open.length ? open.map((r) => <Request key={r.id} r={r} owner={space.role === 'owner'} />)
           : <p className={s.empty}>No requests waiting.</p>}
 

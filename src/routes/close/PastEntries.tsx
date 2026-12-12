@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VoiceNote } from '../../components/ui';
+import { ScreenSkeleton, VoiceNote } from '../../components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
 import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
@@ -60,7 +60,7 @@ export function PastEntries({ spaceId, userId, today }: { spaceId: string; userI
           We couldn&apos;t load your entries. Check your connection.
         </p>
       ) : entries.isLoading ? (
-        <p className={s.muted}>Loading…</p>
+        <ScreenSkeleton label="Loading past entries" hero={false} rows={3} />
       ) : entries.data?.length ? (
         <ul className={s.entries}>
           {entries.data.map((e) => (

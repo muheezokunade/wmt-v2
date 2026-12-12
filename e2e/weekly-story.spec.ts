@@ -31,13 +31,13 @@ test('the five weekly cards fit, share a public summary and retain answers while
   await expect(page.locator('html')).toHaveAttribute('data-shared-text', 'We Move Tomorrow');
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByLabel('What worked?').fill('Made time to walk.');
+  await page.getByLabel('What worked?', { exact: true }).fill('Made time to walk.');
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByLabel('What is one change you’ll make next week?')).toBeVisible();
+  await expect(page.getByLabel('What is one change you’ll make next week?', { exact: true })).toBeVisible();
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: /card 4:/i }).click();
-  await expect(page.getByLabel('What worked?')).toHaveValue('Made time to walk.');
+  await expect(page.getByLabel('What worked?', { exact: true })).toHaveValue('Made time to walk.');
   await page.getByRole('link', { name: 'Close weekly story' }).click();
   await expect(page).toHaveURL(/\/dev\/today$/);
   expect(errors).toEqual([]);

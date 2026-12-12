@@ -11,11 +11,11 @@
 .moodOn { background: var(--ink); color: var(--surface); }
 .input, .textarea { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background: var(--surface); color: var(--ink); }
 .input { height: 48px; }
-.textarea { min-height: 96px; resize: vertical; line-height: 1.375rem; }
+.textarea { min-height: 96px; resize: none; line-height: 1.375rem; }
 .prompt { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; font-style: italic; color: var(--ink-soft); }
 .promptRow { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; }
-.textBtn { border: none; background: none; padding: 0; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); text-decoration: underline; cursor: pointer; white-space: nowrap; }
-.modes { margin-bottom: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.textBtn { display: inline-flex; align-items: center; min-height: var(--tap); border: none; background: none; padding: 0; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.modes { margin-bottom: 10px; }
 .tomorrow { border-top: 1px solid var(--line); }
 .tRow { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
 .tWhen { width: 64px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); }

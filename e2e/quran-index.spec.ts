@@ -7,7 +7,7 @@ test('finds a surah, juz, page and ayah without moving tracked reading', async (
 
   await page.goto('/dev/quran/read');
   await page.getByRole('button', { name: 'Index', exact: true }).click();
-  await page.getByLabel('Find a surah').fill('1');
+  await page.getByLabel('Find a surah', { exact: true }).fill('1');
   await expect(page.getByRole('tabpanel', { name: 'Surahs' }).getByRole('link')).toHaveCount(1);
   await page.getByRole('link', { name: /1\. Al-Fati/ }).click();
   await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible();
@@ -20,17 +20,17 @@ test('finds a surah, juz, page and ayah without moving tracked reading', async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('tab', { name: 'Pages' }).click();
-  await page.getByLabel('Page number').fill('605');
+  await page.getByLabel('Page number', { exact: true }).fill('605');
   await page.getByRole('button', { name: 'Go to page' }).click();
   await expect(page.getByRole('alert')).toHaveText('Enter a page from 1 to 604.');
-  await page.getByLabel('Page number').fill('604');
+  await page.getByLabel('Page number', { exact: true }).fill('604');
   await page.getByRole('button', { name: 'Go to page' }).click();
   await expect(page.getByText('Page 604 of 604 · Juz 30')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
 
   await page.getByRole('button', { name: 'Index', exact: true }).click();
   await page.getByRole('tab', { name: 'Pages' }).click();
-  await page.getByLabel('Ayah reference').fill('1:2');
+  await page.getByLabel('Ayah reference', { exact: true }).fill('1:2');
   await page.getByRole('button', { name: 'Go to ayah' }).click();
   const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
   await expect(sheet).toBeVisible();

@@ -1,22 +1,26 @@
-import { useId, useState, type ReactNode } from 'react';
+import { isValidElement, type ReactNode } from 'react';
+import { HelpButton } from './HelpButton';
 import s from './Controls.module.css';
 
+/** The plain text of a label, for "About <label>". */
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return '';
+}
+
 /**
- * A field's label with a small "What's this?" that opens a plain-words explanation under it
- * (Dec-35). The explanation stays open until tapped again.
+ * A field's label with its explanation one tap away (Dec-35). Since the UI audit (6 Dec, finding 13)
+ * the "What's this?" is a 44px info button that opens the explanation in a sheet, so a form keeps
+ * its shape. `about` names it when the label isn't plain text.
  */
-export function FieldHelp({ label, help }: { label: ReactNode; help: ReactNode }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
+export function FieldHelp({ label, help, about }: { label: ReactNode; help: ReactNode; about?: string }) {
   return (
     <div className={s.help}>
       {label}
-      <button type="button" className={s.helpButton} aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
-        What&apos;s this?
-      </button>
-      <p id={id} className={s.helpText} hidden={!open}>
-        {help}
-      </p>
+      <HelpButton about={about ?? (textOf(label).trim() || 'this field')}>{help}</HelpButton>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { shareCard } from '../../lib/shareCard';
@@ -114,8 +114,8 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
               {storageError && <p className={s.detail}>Your browser couldn’t save these answers.</p>}
               {(card === 3 ? [0, 1] : [2, 3]).map((index) => (
                 <Fragment key={index}>
-                  <label htmlFor={`story-answer-${index}`}>{questions[index]}</label>
-                  <details><summary>What’s this?</summary><p>Write a short answer for yourself. You can leave it blank.</p></details>
+                  <FieldHelp label={<label htmlFor={`story-answer-${index}`}>{questions[index]}</label>}
+                    help="Write a short answer for yourself. You can leave it blank." />
                   <textarea id={`story-answer-${index}`} maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
                 </Fragment>
               ))}
@@ -141,7 +141,7 @@ export function Component() {
   const story = query.data;
   if (!story) {
     return <div className={s.status}><ButtonLink to="/today" variant="secondary">Back to Today</ButtonLink>
-      <p role={query.isError ? 'alert' : 'status'}>{query.isError ? 'Couldn’t load your week.' : 'Loading your week…'}</p>
+      {query.isError ? <p role="alert">Couldn’t load your week.</p> : <ScreenSkeleton label="Loading your week" rows={3} />}
       {query.isError && <Button onClick={() => void query.refetch()}>Retry</Button>}
     </div>;
   }

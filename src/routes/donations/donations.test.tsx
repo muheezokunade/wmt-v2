@@ -18,9 +18,9 @@ it('shows the three confirmed periods and gives an unpaid donation its own proof
   render(<MemoryRouter><DonationSectionView data={data} history="/grow/money/donations"
     upload={(id) => '/today/item/' + id + '?from=money'} /></MemoryRouter>);
   expect(screen.getByRole('status').textContent).toContain('₦10,000');
-  await user.click(screen.getByRole('button', { name: 'Today' }));
+  await user.click(screen.getByRole('radio', { name: 'Today' }));
   expect(screen.getByRole('status').textContent).toContain('₦0');
-  await user.click(screen.getByRole('button', { name: 'All time' }));
+  await user.click(screen.getByRole('radio', { name: 'All time' }));
   expect(screen.getByRole('status').textContent).toContain('₦20,000');
   expect(screen.getByRole('link', { name: 'Mark as paid' }).getAttribute('href')).toBe('/today/item/pending?from=money');
 });

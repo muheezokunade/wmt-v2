@@ -9,7 +9,7 @@ export async function checkFocusSession(page: Page) {
   await page.goto('/dev/quran/read');
   await page.getByRole('link', { name: 'Start focus session' }).click();
   await expect(page.getByRole('heading', { name: 'Set a reading goal' })).toBeVisible();
-  await expect(page.getByLabel('Verse goal')).toHaveValue('10');
+  await expect(page.getByLabel('Verse goal', { exact: true })).toHaveValue('10');
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Start reading' }).click();
   const firstAyah = page.getByRole('region', { name: 'Ayah 112:1' });
@@ -32,7 +32,7 @@ export async function checkFocusSession(page: Page) {
   await expect(page.getByText('2/10 verses · 20%')).toBeVisible();
 
   await page.getByRole('button', { name: 'Write a note' }).click();
-  await page.getByLabel('Qur’an journal note').fill('A synthetic private reflection.');
+  await page.getByLabel('Qur’an journal note', { exact: true }).fill('A synthetic private reflection.');
   await page.getByRole('button', { name: 'Save private note' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close note' }).click();
@@ -53,7 +53,7 @@ export async function checkFocusSession(page: Page) {
 export async function checkFocusTimer(page: Page) {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.goto('/dev/quran-focus');
-  await page.getByLabel('Goal type').selectOption('minutes');
+  await page.getByLabel('Goal type', { exact: true }).selectOption('minutes');
   await page.getByLabel('Minutes', { exact: true }).fill('1');
   await page.getByRole('button', { name: 'Start reading' }).click();
   await expect(page.getByRole('region', { name: 'Ayah 112:1' })).toBeVisible();
@@ -62,6 +62,6 @@ export async function checkFocusTimer(page: Page) {
   await expect(page.getByRole('heading', { name: 'Goal reached' })).toBeVisible();
   await expect(page.getByText(/^1:0[5-9]$/)).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('Goal type')).toHaveValue('minutes');
+  await expect(page.getByLabel('Goal type', { exact: true })).toHaveValue('minutes');
   await expect(page.getByLabel('Minutes', { exact: true })).toHaveValue('1');
 }

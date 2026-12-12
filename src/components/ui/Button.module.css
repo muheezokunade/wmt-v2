@@ -28,7 +28,12 @@
   line-height: 1.25rem;
   font-weight: 600;
   color: var(--ink);
-  text-decoration: underline;
   text-underline-offset: 2px;
+  cursor: pointer;
+  /* UI audit findings 13 and 43: a text action is a 44px target with no underline. */
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+  text-decoration: none;
   cursor: pointer;
 }

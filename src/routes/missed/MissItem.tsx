@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
@@ -58,7 +58,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Missed day" backTo={back} />
-        <p className={s.body}>{item.isLoading ? 'Loading…' : "This item wasn't found. It may have been dealt with already."}</p>
+        {item.isLoading ? <div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={3} /></div> : <p className={s.body}>This item wasn&apos;t found. It may have been dealt with already.</p>}
       </>
     );
   }

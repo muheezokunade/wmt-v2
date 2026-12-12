@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, TextLink } from '../../components/ui';
+import { SegmentedControl, TextLink } from '../../components/ui';
 import { donationNaira, useMissedDonations, type DonationData, type DonationPeriod } from '../../lib/missedDonations';
 import s from './Donations.module.css';
 import { formatDateTimeIn } from '../../lib/time';
@@ -20,10 +20,7 @@ export function DonationSectionView({ data, history, upload }: {
         <h2 id="donated-title">Donated for missed days</h2>
         <TextLink to={history}>History</TextLink>
       </div>
-      <div role="group" aria-label="Donation period" className={s.periods}>
-        {periods.map((item) => <Button key={item.id} variant={period === item.id ? 'primary' : 'soft'}
-          aria-pressed={period === item.id} onClick={() => setPeriod(item.id)}>{item.name}</Button>)}
-      </div>
+      <SegmentedControl label="Donation period" options={periods} value={period} onChange={setPeriod} />
       <div role="status">
         <p className={s.total}>{donationNaira(total.amount)}</p>
         <p className={s.muted}>{total.count} confirmed {total.count === 1 ? 'donation' : 'donations'} for missed commitments</p>

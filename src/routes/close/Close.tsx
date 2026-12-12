@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, SubHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -73,7 +73,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Close your day" backTo="/today" />
-        <p className={s.body}>{day.isError ? "We couldn't load your day. Check your connection." : 'Loading…'}</p>
+        {day.isError ? <p className={s.body} role="alert">We couldn&apos;t load your day. Check your connection.</p> : <div className={s.body}><ScreenSkeleton label="Loading your day" hero={false} rows={5} /></div>}
       </>
     );
   }
@@ -200,12 +200,8 @@ export function Component() {
           </button>
         </div>
         <div className={s.modes}>
-          <Button variant={mode === 'record' ? 'primary' : 'secondary'} onClick={() => setMode('record')}>
-            Record 60 seconds
-          </Button>
-          <Button variant={mode === 'write' ? 'primary' : 'secondary'} onClick={() => setMode('write')}>
-            Write it
-          </Button>
+          <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
+            options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
         </div>
         {mode === 'write' ? (
           <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
