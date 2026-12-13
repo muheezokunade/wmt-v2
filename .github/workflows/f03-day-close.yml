@@ -1,0 +1,27 @@
+name: F-03 disposable day close regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f03-day-close.yml'
+      - 'supabase/tests/database/f03_day_close.test.sql'
+      - 'supabase/migrations/20270221104000_f03_day_close.sql'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-03 synthetic day-close interruption and retry
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f03_day_close.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.6$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
