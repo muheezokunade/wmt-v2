@@ -25,11 +25,12 @@ insert into public.space_settings (space_id, default_time_zone, use_member_time_
   ('f2100000-0000-4000-8000-00000000000b', 'Africa/Cairo', false, '22:00', 60, false, false, false),
   ('f2100000-0000-4000-8000-00000000000c', 'America/Los_Angeles', false, '22:00', 100, false, false, false);
 insert into public.memberships (space_id, user_id, role, created_at)
-select ('f2100000-0000-4000-8000-00000000000' || s)::uuid, 'f2100000-0000-4000-8000-000000000001', 'member'::public.space_role,
-       '2027-03-01 12:00+00'
+select ('f2100000-0000-4000-8000-00000000000' || s)::uuid, 'f2100000-0000-4000-8000-000000000001'::uuid, 'member'::public.space_role,
+       '2027-03-01 12:00+00'::timestamptz
   from unnest(array['a', 'b', 'c']) s
 union all
-select 'f2100000-0000-4000-8000-00000000000a', 'f2100000-0000-4000-8000-000000000002', 'member'::public.space_role, '2027-03-01 12:00+00';
+select 'f2100000-0000-4000-8000-00000000000a'::uuid, 'f2100000-0000-4000-8000-000000000002'::uuid, 'member'::public.space_role,
+       '2027-03-01 12:00+00'::timestamptz;
 
 -- In each Space the multi-Space member has a goal with three daily actions named after the Space.
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit)
