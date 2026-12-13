@@ -34,7 +34,7 @@ describe('sign in (07 C20)', () => {
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
   });
 
-  it('emails a code, then signs in with the 6 digits and keeps the phone remembered by default', async () => {
+  it('emails a code, then signs in with the 8 digits and keeps the phone remembered by default', async () => {
     const user = userEvent.setup();
     renderApp('/signin', { auth: signedOut });
     await user.type(await screen.findByLabelText('Email'), ' Amina@Example.test ');
@@ -44,8 +44,8 @@ describe('sign in (07 C20)', () => {
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy();
     expect(screen.getByText(/a•••••@example\.test/)).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Remember this phone for 60 days' }).getAttribute('aria-checked')).toBe('true');
-    await user.type(screen.getByLabelText('6-digit code'), '123456');
-    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '123456', true));
+    await user.type(screen.getByLabelText('8-digit code'), '12345678');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true));
   });
 
   it('can sign in without remembering the phone', async () => {
@@ -53,26 +53,26 @@ describe('sign in (07 C20)', () => {
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
     await user.click(await screen.findByRole('switch', { name: 'Remember this phone for 60 days' }));
-    await user.type(screen.getByLabelText('6-digit code'), '654321');
-    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '654321', false));
+    await user.type(screen.getByLabelText('8-digit code'), '87654321');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '87654321', false));
   });
 
   it('takes a pasted code with spaces and words around it (iPhone)', async () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    await user.click(await screen.findByLabelText('6-digit code'));
-    await user.paste('Your code is 123 456');
-    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '123456', true));
+    await user.click(await screen.findByLabelText('8-digit code'));
+    await user.paste('Your code is 1234 5678');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true));
   });
 
   it('has a visible Paste code button that reads the clipboard', async () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    await navigator.clipboard.writeText('Your WMT code: 654 321');
+    await navigator.clipboard.writeText('Your WMT code: 6543 2109');
     await user.click(await screen.findByRole('button', { name: 'Paste code' }));
-    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '654321', true));
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '65432109', true));
   });
 
   it('says so when the clipboard has no code', async () => {
@@ -81,18 +81,18 @@ describe('sign in (07 C20)', () => {
     renderApp('/signin/code', { auth: signedOut });
     await navigator.clipboard.writeText('hello');
     await user.click(await screen.findByRole('button', { name: 'Paste code' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/no 6-digit code/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no 8-digit code/);
     expect(auth.verifyCode).not.toHaveBeenCalled();
   });
 
   it('is one plain, visible field (iPhone only offers Paste on a field it can see)', async () => {
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    const field = (await screen.findByLabelText('6-digit code')) as HTMLInputElement;
+    const field = (await screen.findByLabelText('8-digit code')) as HTMLInputElement;
     expect(field.tagName).toBe('INPUT');
     expect(field.getAttribute('autocomplete')).toBe('one-time-code');
     expect(field.getAttribute('inputmode')).toBe('numeric');
-    expect(field.placeholder).toBe('······');
+    expect(field.placeholder).toBe('········');
     expect(screen.queryByText('Tip: press and hold the box, then tap Paste.')).toBeNull(); // finding 41: one way to say it
   });
 
@@ -100,7 +100,7 @@ describe('sign in (07 C20)', () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    const field = await screen.findByLabelText('6-digit code');
+    const field = await screen.findByLabelText('8-digit code');
     const read = vi.spyOn(navigator.clipboard, 'readText').mockRejectedValue(new Error('NotAllowedError'));
     (document.activeElement as HTMLElement | null)?.blur();
     await user.click(screen.getByRole('button', { name: 'Paste code' }));
@@ -114,7 +114,7 @@ describe('sign in (07 C20)', () => {
     vi.mocked(auth.verifyCode).mockRejectedValue(new auth.SignInError('bad-code', 'Token has expired or is invalid'));
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    await user.type(await screen.findByLabelText('6-digit code'), '000000');
+    await user.type(await screen.findByLabelText('8-digit code'), '00000000');
     expect((await screen.findByRole('alert')).textContent).toMatch(/wrong or has expired/);
   });
 

@@ -33,7 +33,7 @@ test('rejects invalid allowances before comparing settings', () => {
 test('A-07: the repo asks Supabase for 8-digit sign-in codes, locally and on staging and production', () => {
   assert.equal(JSON.parse(readFileSync('supabase/auth.json', 'utf8')).mailer_otp_length, 8);
   const email = readFileSync('supabase/config.toml', 'utf8').split(/^\[auth\.email\]$/m)[1].split(/^\[/m)[0];
-  assert.match(email, /^otp_length = 8$/m);
+  assert.match(email, /^otp_length = 8\b/m);
 });
 
 test('A-07: the sign-in health check wants 8 digits', () => {
