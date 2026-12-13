@@ -233,3 +233,7 @@ These are places where the current code does something different from what 07 sa
 | Unpaid fee blocks ticking from the 5th | `src/constants/app.js:71`, `src/utils/membership.js:60` | Matches today; replaced in v2 (D8) | not checked |
 | Payments confirmed by hand | `src/utils/data/membershipPayments.js:27`, `src/utils/data/membershipPayments.js:49` | Matches today; replaced in v2 | not checked |
 | Paystack, renewal on own date, 5 days' grace, owner-only manual mark paid | none | New in v2 (DEC-20) | not checked |
+
+### Database rollout: expand before deployment, contract later
+
+Keep the previous app compatible through a verified rollback window. A PR preview is not eligible for promotion until its public smoke gate is green. See [deployment safety and rollback](../runbooks/deployment-safety.md) for ownership and evidence.
