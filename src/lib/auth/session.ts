@@ -58,10 +58,14 @@ export function toAuthUser(session: Session | null): AuthUser | null {
 /** Pauses before each automatic retry of a code email (F-06). */
 const SEND_RETRY_MS = [1000, 3000];
 
-/** A dropped connection or a server error: worth one more try. Never a limit, which a retry would only spend. */
+/**
+ * Worth one more try only when the request certainly never reached Auth: a dropped connection with no
+ * HTTP status. A 5xx (and the 502, 503 or 504 that supabase-js also calls AuthRetryableFetchError) may
+ * come after Auth already sent the email, so a retry would spend a second one or hit the resend limit.
+ */
 function retryable(error: SupabaseAuthError | Error): boolean {
   const status = 'status' in error ? Number(error.status) : 0;
-  return error.name === 'AuthRetryableFetchError' || status >= 500;
+  return error.name === 'AuthRetryableFetchError' && !status;
 }
 
 /** Emails a 6-digit code. Creates the account on first use. Retries a dropped connection or a 5xx twice. */

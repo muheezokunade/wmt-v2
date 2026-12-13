@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { JOIN_URL, pendingEmail, savePendingEmail, signInMessage } from './signInMessages';
+import { JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 
 /** Sign in, step 1: email, then a 6-digit code or Google (07 C20; canvas SignIn). */
@@ -27,6 +27,14 @@ export function Component() {
       savePendingEmail(address);
       navigate('/signin/code');
     } catch (err) {
+      // "Ask again in N seconds" means a code already went to this address, perhaps from a send that
+      // looked like it failed (a 504). Go to the code screen and hold the resend for that long.
+      if (err instanceof SignInError && err.kind === 'wait') {
+        savePendingEmail(address);
+        if (err.retryAfter) holdResendUntil(Date.now() + err.retryAfter * 1000);
+        navigate('/signin/code');
+        return;
+      }
       setError(signInMessage(err));
       setBusy(null);
     }
