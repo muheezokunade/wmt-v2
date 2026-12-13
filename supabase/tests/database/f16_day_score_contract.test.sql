@@ -39,7 +39,7 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
   ('f1600000-0000-4000-8000-0000000000b2', 'f1600000-0000-4000-8000-0000000000a2', 'f1600000-0000-4000-8000-0000000000e2', '2027-03-01', 'faith', 'Goal', 150, 'actions');
 -- Five daily actions each from 10 March; action 1 is the MUST. Task ids: …c<space><n>.
 insert into public.tasks (id, space_id, owner_id, goal_id, title, must, effective_from)
-select ('f1600000-0000-4000-8000-0000000000c' || s || n)::uuid, ('f1600000-0000-4000-8000-0000000000a' || s)::uuid,
+select ('f1600000-0000-4000-8000-000000000c' || s || n)::uuid, ('f1600000-0000-4000-8000-0000000000a' || s)::uuid,
        ('f1600000-0000-4000-8000-0000000000e' || s)::uuid, ('f1600000-0000-4000-8000-0000000000b' || s)::uuid,
        'Action ' || n, n = 1, '2027-03-10'
   from generate_series(1, 2) s, generate_series(1, 5) n;
@@ -64,7 +64,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', 'f1600000-0000-4000-8000-0000000000e' || s, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
   foreach n in array v_ticks loop
-    perform public.set_task_done(('f1600000-0000-4000-8000-0000000000c' || s || n)::uuid, p_day, true, gen_random_uuid(), null);
+    perform public.set_task_done(('f1600000-0000-4000-8000-000000000c' || s || n)::uuid, p_day, true, gen_random_uuid(), null);
   end loop;
   execute 'reset role';
   perform set_config('wmt.test_now', ((p_day + 1)::text || ' 12:00+00'), true);   -- after the 23:00 lock
