@@ -41,6 +41,39 @@ export function useOnboarding(spaceId: string, userId: string | null) {
   });
 }
 
+export type FamilyConsent = {
+  /** false: the database is older than A-02 and keeps one consent on the profile. */
+  perSpace: boolean;
+  /** When the member agreed that their Buddy Family in this Space sees their day; null: not yet. */
+  at: string | null;
+};
+export const familyConsentKey = (spaceId: string, userId: string) => ['family-consent', spaceId, userId] as const;
+
+/** A-02 (#332): the member's family consent in this Space, from their membership. */
+export function useFamilyConsent(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: familyConsentKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<FamilyConsent> => {
+      const { data, error } = await supabase()
+        .from('memberships')
+        // '*' and not a column list: family_visibility_at only exists once A-02 is on the database.
+        .select('*')
+        .eq('space_id', spaceId)
+        .eq('user_id', userId as string)
+        .maybeSingle();
+      if (error) throw error;
+      const row = data as Record<string, unknown> | null;
+      const perSpace = Boolean(row && 'family_visibility_at' in row);
+      return { perSpace, at: perSpace ? ((row?.family_visibility_at as string | null) ?? null) : null };
+    },
+  });
+}
+
+/** Whether the member has agreed in this Space; the profile's consent counts only on a database older than A-02. */
+export const hasFamilyConsent = (consent: FamilyConsent | undefined, profileConsentAt: string | null | undefined): boolean =>
+  consent?.perSpace ? Boolean(consent.at) : Boolean(profileConsentAt);
+
 async function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase().rpc(name, args);
   if (error) throw new Error(error.message);
@@ -49,7 +82,20 @@ async function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}
 export const saveOnboarding = (spaceId: string, step: number, focus?: string[], blockers?: string[]): Promise<void> =>
   rpc<void>('save_onboarding', { p_space: spaceId, p_step: step, p_focus: focus ?? null, p_blockers: blockers ?? null });
 export const acceptCovenant = (spaceId: string) => rpc<string>('accept_covenant', { p_space: spaceId });
-export const giveFamilyConsent = () => rpc<void>('give_family_consent');
+/**
+ * A-02 (#332): the family consent is for one Space. A database older than the A-02 migration has
+ * only the no-argument version (one consent for every Space), so a build a migration ahead still
+ * works there. Remove the fallback once A-02 is on every database.
+ */
+export async function giveFamilyConsent(spaceId: string): Promise<void> {
+  const { error } = await supabase().rpc('give_family_consent', { p_space: spaceId });
+  if (!error) return;
+  if (error.code === 'PGRST202') {
+    await rpc<void>('give_family_consent');
+    return;
+  }
+  throw new Error(error.message);
+}
 export const completeOnboarding = (spaceId: string) => rpc<string>('complete_onboarding', { p_space: spaceId });
 
 /** Step 1 (DEC-26, DEC-33): name, Brother/Sister once, 18+. */
