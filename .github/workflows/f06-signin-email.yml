@@ -1,0 +1,39 @@
+name: F-06 sign-in email (local)
+# F-06 regression tests (#259). Unit and screen tests only (vitest): nothing here reaches staging or
+# production, sends an email or needs a secret.
+#   unit   - sendCode tells the email limits apart, retries only dropped connections and 5xx, never a limit.
+#   screen - Continue with Google first, the "emails have run out" message, the exact wait, slower resends.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f06-signin-email.yml'
+      - 'src/lib/auth/session.ts'
+      - 'src/lib/auth/session.test.ts'
+      - 'src/routes/auth/**'
+  push:
+    branches: ['f-06-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f06-signin-email-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Sign-in email failures (unit)
+        if: always()
+        run: npx vitest run src/lib/auth/session.test.ts
+      - name: Sign-in screens (screen)
+        if: always()
+        run: npx vitest run src/routes/auth/signInEmail.test.tsx

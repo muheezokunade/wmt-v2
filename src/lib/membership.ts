@@ -103,7 +103,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -147,6 +147,8 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (body.error === 'already_paid') throw new CheckoutError('already_paid');
   if (body.error === 'exempt') throw new CheckoutError('exempt');
   if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
+  // F-13: the team has paused checkouts (public.feature_flags).
+  if (body.error === 'feature_paused') throw new CheckoutError('paused');
   throw new CheckoutError('server');
 }
 

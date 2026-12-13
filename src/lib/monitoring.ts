@@ -8,7 +8,7 @@
  * route stays small. Off when the build has no VITE_SENTRY_DSN (local development, tests).
  */
 
-type SentryModule = typeof import('@sentry/react');
+type SentryModule = typeof import('./monitoringSdk');
 
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 export const isMonitoringOn = Boolean(dsn);
@@ -23,7 +23,7 @@ export function withoutQuery(url: string | undefined): string | undefined {
 
 export function startMonitoring(): void {
   if (!dsn || loading) return;
-  loading = import('@sentry/react').then((Sentry) => {
+  loading = import('./monitoringSdk').then((Sentry) => {
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? 'development',

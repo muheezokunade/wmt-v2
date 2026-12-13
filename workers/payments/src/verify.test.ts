@@ -9,7 +9,7 @@ const ENV: Env = {
 const REF = 'wmt_0123456789abcdef0123456789abcdef';
 afterEach(() => vi.unstubAllGlobals());
 
-type Opts = { owner?: string; status?: string; paystack?: string | null; apply?: string };
+type Opts = { owner?: string; status?: string; paystack?: string | null; apply?: string; limit?: 'ok' | 'over' | 'missing' };
 function fakes(o: Opts = {}) {
   const calls: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -20,6 +20,11 @@ function fakes(o: Opts = {}) {
       return o.paystack === null
         ? new Response('down', { status: 503 })
         : new Response(JSON.stringify({ status: true, data: { status: o.paystack ?? 'success', amount: 500000, currency: 'NGN', reference: REF } }));
+    }
+    if (url.endsWith('/rpc/payment_verify_hit')) {
+      if (o.limit === 'over') return new Response(JSON.stringify({ code: 'PT429', message: 'slow_down' }), { status: 429 });
+      if (o.limit === 'missing') return new Response(JSON.stringify({ code: 'PGRST202' }), { status: 404 });
+      return new Response(null, { status: 204 });
     }
     if (url.endsWith('/rpc/apply_payment_success')) return new Response(JSON.stringify(o.apply ?? 'applied'));
     return new Response(null, { status: 204 });
@@ -37,7 +42,7 @@ describe('verify on return (PAY-08)', () => {
     const response = await post();
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: 'applied' });
-    expect(calls).toEqual(['v1/user', 'v1/payments', 'verify/' + REF, 'rpc/apply_payment_success']);
+    expect(calls).toEqual(['v1/user', 'rpc/payment_verify_hit', 'v1/payments', 'verify/' + REF, 'rpc/apply_payment_success']);
   });
 
   it('says "already" when the webhook got there first (nothing applied twice)', async () => {
@@ -63,5 +68,18 @@ describe('verify on return (PAY-08)', () => {
       method: 'POST', headers: { Origin: 'https://evil.example', Authorization: 'Bearer user-token' },
     }), ENV, { later: () => undefined });
     expect(other.status).toBe(403);
+  });
+
+  it('F-11: refuses a verify past the member\'s hourly limit with 429, without asking Paystack', async () => {
+    const calls = fakes({ limit: 'over' });
+    const response = await post();
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: 'slow_down' });
+    expect(calls).toEqual(['v1/user', 'rpc/payment_verify_hit']);
+  });
+
+  it('F-11: still verifies when the limit can\'t be counted (a database a migration behind)', async () => {
+    fakes({ limit: 'missing' });
+    expect(await (await post()).json()).toEqual({ status: 'applied' });
   });
 });
