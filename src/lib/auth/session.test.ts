@@ -10,6 +10,8 @@ vi.mock('../supabase', () => ({ supabase: () => ({ auth: { signInWithOtp } }) })
 const authError = (status: number, code: string, message: string) =>
   Object.assign(new Error(message), { name: 'AuthApiError', status, code });
 const fetchError = () => Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError', status: 0 });
+// supabase-js also raises AuthRetryableFetchError for a 502, 503 or 504 from the gateway.
+const gatewayError = (status: number) => Object.assign(new Error('Gateway Timeout'), { name: 'AuthRetryableFetchError', status });
 
 afterEach(() => {
   vi.useRealTimers();
@@ -44,11 +46,11 @@ describe('sign-in email failures (F-06)', () => {
     expect((await failure(sendCode('amina@example.test'))).kind).toBe('rate-limited');
   });
 
-  it('tries again by itself after a dropped connection or a server hiccup, with a growing pause', async () => {
+  it('tries again by itself after a dropped connection, with a growing pause', async () => {
     vi.useFakeTimers();
     signInWithOtp
       .mockResolvedValueOnce({ error: fetchError() })
-      .mockResolvedValueOnce({ error: authError(503, 'unexpected_failure', 'Service Unavailable') })
+      .mockResolvedValueOnce({ error: fetchError() })
       .mockResolvedValueOnce({ error: null });
     const sent = sendCode('amina@example.test');
     await vi.advanceTimersByTimeAsync(999);
@@ -72,5 +74,19 @@ describe('sign-in email failures (F-06)', () => {
     signInWithOtp.mockResolvedValue({ error: authError(429, 'over_email_send_rate_limit', 'email rate limit exceeded') });
     await failure(sendCode('amina@example.test'));
     expect(signInWithOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it('F-06: never retries a reply from the server, which may already have sent the email', async () => {
+    vi.useFakeTimers();
+    for (const error of [gatewayError(504), gatewayError(502), gatewayError(503), authError(500, 'unexpected_failure', 'Internal')]) {
+      signInWithOtp.mockReset();
+      signInWithOtp
+        .mockResolvedValueOnce({ error })
+        .mockResolvedValueOnce({ error: authError(429, 'over_email_send_rate_limit', 'you can only request this after 52 seconds') });
+      const sent = failure(sendCode('amina@example.test'));
+      await vi.advanceTimersByTimeAsync(5000);
+      expect((await sent).kind).not.toBe('wait');
+      expect(signInWithOtp).toHaveBeenCalledTimes(1);
+    }
   });
 });

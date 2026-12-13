@@ -72,4 +72,20 @@ describe('sign-in email (F-06)', () => {
     await user.click(await screen.findByRole('button', { name: 'Send it again' }));
     expect(await screen.findByText(/in 5:00/)).toBeTruthy();
   });
+
+  it('F-06: after a 504, asking again and hearing "wait" goes to the code screen, since a code was sent', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode)
+      .mockRejectedValueOnce(failure('unknown', 'Gateway Timeout'))
+      .mockRejectedValueOnce(failure('wait', 'you can only request this after 52 seconds', 52));
+    renderApp('/signin', { auth: signedOut });
+    await user.type(await screen.findByLabelText('Email'), 'amina@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    const resend = (await screen.findByRole('button', { name: 'Send it again' })) as HTMLButtonElement;
+    expect(window.sessionStorage.getItem('wmt.signin.email')).toBe('amina@example.test');
+    expect(resend.disabled).toBe(true);
+    expect(screen.getByText(/in 0:5[12]/)).toBeTruthy();
+  });
 });
