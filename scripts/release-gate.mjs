@@ -69,7 +69,8 @@ export async function guard({ newUrl, previousId, project, api, fetcher = fetch,
     await smokeWithRetries(production, { fetcher, ...retry });
     return { ok: true };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'smoke failed';
+    const code = error instanceof Error && error.cause && typeof error.cause === 'object' ? error.cause.code : undefined;
+    const reason = (error instanceof Error ? error.message : 'smoke failed') + (code ? ` (${code})` : '');
     if (!previousId) return { ok: false, reason, rolledBackTo: null, rollbackSeconds: null, restored: false };
     const started = now();
     await api.rollback(previousId);

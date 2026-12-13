@@ -53,18 +53,26 @@ jobs:
           echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
       - name: 2. Broken release candidate is stopped; production untouched
         run: |
-          set -uo pipefail
+          set -euo pipefail
           out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=release-candidate --commit-dirty=true 2>&1); echo "$out"
           url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
-          if node scripts/release-gate.mjs smoke "$url/"; then echo "::error::the broken candidate passed the smoke"; exit 1; fi
+          # A brand-new project's per-deployment addresses can take minutes to get a certificate,
+          # so wait until this one answers; the smoke must then fail on content, not on the network.
+          for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && break; [ "$i" = 60 ] && { echo "::error::$url never answered"; exit 1; }; sleep 10; done
+          if smoke=$(node scripts/release-gate.mjs smoke "$url/" 2>&1); then echo "::error::the broken candidate passed the smoke"; exit 1; fi
+          echo "$smoke"; grep -q "app shell" <<<"$smoke" || { echo "::error::the smoke failed for another reason"; exit 1; }
           [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production changed"; exit 1; }
           echo "Broken candidate stopped; production still serves ${{ steps.good.outputs.id }}."
       - name: 3. Broken build in production is rolled back, timed
         run: |
-          set -uo pipefail
+          set -euo pipefail
           out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true 2>&1); echo "$out"
           url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
-          node scripts/release-gate.mjs guard "$url/" "${{ steps.good.outputs.id }}"; rc=$?
+          # A brand-new project's per-deployment addresses can take minutes to get a certificate,
+          # so wait until this one answers; the smoke must then fail on content, not on the network.
+          for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && break; [ "$i" = 60 ] && { echo "::error::$url never answered"; exit 1; }; sleep 10; done
+          rc=0; gate=$(node scripts/release-gate.mjs guard "$url/" "${{ steps.good.outputs.id }}" 2>&1) || rc=$?
+          echo "$gate"; grep -q "app shell" <<<"$gate" || { echo "::error::the gate failed for another reason"; exit 1; }
           [ $rc -eq 1 ] || { echo "::error::the gate did not fail on a broken production build"; exit 1; }
           [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production was not rolled back"; exit 1; }
           node scripts/release-gate.mjs smoke "https://$PAGES_PROJECT.pages.dev/"
