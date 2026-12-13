@@ -1,7 +1,7 @@
 name: MG-02 compare gate (local)
 # MG-02: the migration dry run's compare must fail on a mismatch. The pgTAP file runs on a fresh LOCAL
 # database twice in one run: "before" without this PR's migration (main's schema: must fail) and
-# "after" with it (must pass, 1..16, no "not ok"). Synthetic rows only. No staging, production, old-app
+# "after" with it (must pass, 1..23, no "not ok"). Synthetic rows only. No staging, production, old-app
 # connection or secret.
 on:
   pull_request:
@@ -45,7 +45,7 @@ jobs:
                 -f supabase/tests/database/mg02_compare_totals.test.sql 2>&1); rc=$?
           echo "$out"
           pass=false
-          [ $rc -eq 0 ] && grep -qx '1\.\.16' <<<"$out" && ! grep -q '^not ok' <<<"$out" && pass=true
+          [ $rc -eq 0 ] && grep -qx '1\.\.23' <<<"$out" && ! grep -q '^not ok' <<<"$out" && pass=true
           echo "### MG-02 compare gate, $SCHEMA: $([ "$pass" = true ] && echo pass || echo fail)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$SCHEMA" = before ]; then
             [ "$pass" = false ] && echo "Before: fails, as it must on main's schema." && exit 0
