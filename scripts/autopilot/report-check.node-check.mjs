@@ -46,8 +46,13 @@ test('AP-06: unrelated issue with same title is never modified',async()=>{
   assert.equal(api.issues.length,2);
 });
 
-test('AP-06: Job health is registered and its completed failure routes to jobs', async t => {
-  const { readFileSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+for (const [conclusion, name] of [
+  ['failure', 'completed job failure routes to jobs'],
+  ['startup_failure', 'startup failure with no completed jobs routes to jobs'],
+  ['success', 'successful rerun closes an earlier startup incident'],
+  ['cancelled', 'cancelled run with no completed jobs creates no incident'],
+]) test('AP-06: ' + name, async t => {
+  const { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
@@ -63,20 +68,30 @@ test('AP-06: Job health is registered and its completed failure routes to jobs',
   writeFileSync(payload, JSON.stringify({
     repository: { full_name: repo },
     workflow_run: { name:'Job health', id:123, run_attempt:1, event:'schedule',
-      head_branch:'main', head_repository:{ full_name:repo } },
+      head_branch:'main', head_repository:{ full_name:repo }, conclusion,
+      updated_at:'2026-12-13T12:00:00Z', html_url:'https://github.com/' + repo + '/actions/runs/123' },
   }));
+  const jobs = conclusion !== 'failure' ? [] : [{
+    id:124, name:'Retry and stability', completed_at:'2026-12-13T12:00:00Z',
+    html_url:jobUrl, conclusion:'failure',
+    steps:[{name:'Read job expectations',number:3,conclusion:'failure'}],
+  }];
   writeFileSync(preload, `
     import { writeFileSync } from 'node:fs';
     globalThis.fetch = async (url, options) => {
       if (!url.startsWith(${JSON.stringify('https://api.github.com/repos/' + repo + '/')})) {
         throw new Error('Unexpected mocked destination');
       }
-      if (url.includes('/attempts/1/jobs?')) return Response.json({jobs:[{
-        id:124, name:'Retry and stability', completed_at:'2026-12-13T12:00:00Z',
-        html_url:${JSON.stringify(jobUrl)}, conclusion:'failure',
-        steps:[{name:'Read job expectations',number:3,conclusion:'failure'}],
-      }]});
-      if (url.includes('/issues?')) return Response.json([]);
+      if (url.includes('/attempts/1/jobs?')) return Response.json({jobs:${JSON.stringify(jobs)}});
+      if (url.includes('/issues?')) return Response.json(${JSON.stringify(conclusion === 'success' ? [{
+        title:'[check] Job health / Workflow startup', body:'<!-- ap06-managed -->', number:1, state:'open',
+      }] : [])});
+      if (url.includes('/issues/1/comments?')) return Response.json([]);
+      if (url.endsWith('/issues/1/comments') && options.method === 'POST') return Response.json({});
+      if (url.endsWith('/issues/1') && options.method === 'PATCH') {
+        writeFileSync(${JSON.stringify(log)}, options.body);
+        return Response.json({});
+      }
       if (url.endsWith('/issues') && options.method === 'POST') {
         writeFileSync(${JSON.stringify(log)}, options.body);
         return Response.json({ number:1 },{status:201});
@@ -89,8 +104,11 @@ test('AP-06: Job health is registered and its completed failure routes to jobs',
     { env:{GITHUB_TOKEN:'local-fixture',GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:payload},encoding:'utf8',timeout:5000 });
   assert.equal(result.status,0,result.stderr);
   assert.match(workflow, /workflows:\s*\[[^\n]*\bJob health(?=,|\])/);
+  if (conclusion === 'cancelled') return assert.equal(existsSync(log),false);
   const issue=JSON.parse(readFileSync(log,'utf8'));
+  if (conclusion === 'success') return assert.deepEqual(issue,{state:'closed',state_reason:'completed'});
+  const startup = conclusion === 'startup_failure';
   assert.deepEqual(issue.labels,['check-failure','domain:jobs']);
-  assert.equal(issue.title,'[check] Job health / Retry and stability');
-  assert.match(issue.body,/First failing step: Step 3: Read job expectations/);
+  assert.equal(issue.title,startup?'[check] Job health / Workflow startup':'[check] Job health / Retry and stability');
+  assert.match(issue.body,startup?/No completed jobs reported/:/First failing step: Step 3: Read job expectations/);
 });

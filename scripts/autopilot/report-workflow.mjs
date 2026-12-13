@@ -46,6 +46,19 @@ const owners = {
 };
 if (!Object.hasOwn(owners, run.name)) throw new Error('AP-06 unregistered workflow');
 const jobs = await pages('/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs', 'jobs');
+// Some workflow-level failures have no completed job to route. Keep this
+// incident separate from per-job failures and let a successful rerun close it.
+const hasCompletedJob = jobs.some(job => job.completed_at && job.conclusion);
+if (run.conclusion === 'success' || (!hasCompletedJob && ['startup_failure', 'failure', 'timed_out', 'action_required', 'stale'].includes(run.conclusion))) {
+  const outcome = await reportCheck(api, {
+    branch: run.head_branch, event: run.event, domain: owners[run.name],
+    workflow: run.name, job: 'Workflow startup', runId: run.id,
+    attempt: run.run_attempt, jobId: 0, completedAt: run.updated_at,
+    url: run.html_url, conclusion: run.conclusion,
+    firstFailure: 'No completed jobs reported',
+  });
+  console.log('AP-06: workflow startup: ' + outcome);
+}
 for (const job of jobs) {
   if (!job.completed_at || !job.conclusion) continue;
   // Workers has explicitly separate payment and file/notification paths.
