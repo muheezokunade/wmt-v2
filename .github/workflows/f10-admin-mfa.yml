@@ -1,0 +1,92 @@
+name: F-10 admin two-step sign-in (local)
+# F-10 regression tests. Nothing here reaches staging or production, and there are no secrets:
+#   database - pgTAP on a fresh LOCAL database: owners and admins at aal1 count as members only.
+#   api      - a LOCAL Supabase stack: a synthetic owner signs in, is refused an admin action, enrolls
+#              a TOTP factor, passes it and is then allowed (scripts/security/mfa-api.mjs).
+#   app      - the admin pages' two-step gate (vitest).
+#   suite    - on branch pushes, the whole pgTAP suite, so a clash with an older test shows early.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f10-admin-mfa.yml'
+      - 'supabase/tests/database/f10_admin_mfa.test.sql'
+      - 'supabase/migrations/20270221113000_f10_admin_mfa.sql'
+      - 'scripts/security/mfa-api.mjs'
+      - 'src/app/AdminMfaGate.tsx'
+      - 'src/app/adminMfaGate.test.tsx'
+      - 'src/lib/adminMfa.ts'
+  push:
+    branches: ['f-10-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f10-admin-mfa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-10 database checks
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f10_admin_mfa.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.10' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API and Auth only)
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: F-10 through the real API
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+          SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" DB_URL="$DB_URL" \
+            node scripts/security/mfa-api.mjs
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Admin pages ask for the second step
+        run: npx vitest run src/app/adminMfaGate.test.tsx
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
