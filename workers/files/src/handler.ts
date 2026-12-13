@@ -62,6 +62,7 @@ function cors(origin: string | null): Record<string, string> {
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Authorization, Content-Type',
         'Access-Control-Max-Age': '86400',
+        'Access-Control-Expose-Headers': 'Retry-After',
         Vary: 'Origin',
       }
     : { Vary: 'Origin' };
@@ -94,10 +95,17 @@ function rest(env: Env, token: string, path: string, init: RequestInit = {}): Pr
   });
 }
 
-/** Maps a PostgREST refusal to our answer. 401: not signed in; RLS or grants: 403; checks: 400. */
+/** Maps a PostgREST refusal to our answer. 401: not signed in; RLS or grants: 403; checks: 400; rate limit: 429. */
 async function restFailure(response: Response, origin: string | null): Promise<Response> {
   if (response.status === 401) return fail(401, 'not_signed_in', origin);
-  const body = (await response.json().catch(() => ({}))) as { code?: string };
+  const body = (await response.json().catch(() => ({}))) as { code?: string; hint?: string };
+  // F-11: the database's rate limit (PT429). Pass it on, with how long to wait.
+  if (response.status === 429 || body.code === 'PT429') {
+    const seconds = /(\d+) seconds/.exec(body.hint ?? '')?.[1] ?? '60';
+    const res = fail(429, 'slow_down', origin);
+    res.headers.set('Retry-After', seconds);
+    return res;
+  }
   if (response.status === 403 || body.code === '42501') return fail(403, 'not_allowed', origin);
   if (body.code === '23514' || body.code === '22P02' || response.status === 400) return fail(400, 'invalid_file', origin);
   return fail(502, 'database_error', origin);
