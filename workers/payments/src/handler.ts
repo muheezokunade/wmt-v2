@@ -256,9 +256,12 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
  * PAY-08 (audit, 6 Dec): every minute, pending payments started 2 to 30 minutes ago are verified with
  * Paystack and the paid ones applied, so a lost webhook or a closed tab doesn't leave a paid member
  * without access. Returns how many were applied.
+ *
+ * AP-08 (#297): claim_pending_payments hands out the oldest first and leases each for 2 minutes, so
+ * overlapping runs never verify the same payment, and one whose run died is claimed again later.
  */
 export async function sweepPending(env: Env): Promise<number> {
-  const due = await rpc<Array<{ reference: string }>>(env, 'pending_payments_to_verify', { p_limit: 20 });
+  const due = await rpc<Array<{ reference: string }>>(env, 'claim_pending_payments', { p_limit: 20 });
   let applied = 0;
   for (const { reference } of due ?? []) {
     const verified = await verify(env, reference).catch(() => null);
