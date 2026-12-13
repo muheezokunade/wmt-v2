@@ -2,7 +2,7 @@
 // (`supabase start` in CI; it refuses any URL that isn't 127.0.0.1 or localhost). Each sign-in code
 // costs an email from a small shared allowance (F-06), and a 6-digit code must not be guessable.
 //   1. One address can't ask for a new code again within 60 seconds.
-//   2. One caller can't check more than 30 codes in 5 minutes.
+//   2. One caller can't check more than 30 codes in 5 minutes (hosted only; see below).
 //   3. supabase/auth.json, which CI applies to staging, pins the same limits, so staging and
 //      production don't run on whatever their dashboards happen to hold.
 //
@@ -44,23 +44,17 @@ check(second.status === 429 && /after \d+ seconds?/.test(second.text),
 const wait = Number(/after (\d+) seconds?/.exec(second.text)?.[1] ?? 0);
 check(wait >= 55, 'and the wait is about a minute, matching the app\'s first resend step', `wait ${wait} seconds`);
 
-// 2. Guessing the code: 31 wrong codes from this caller.
+// 2. Guessing the code. The local Auth server never limits code checks by caller: a trial on
+// 13 Dec sent 31 wrong codes plainly and with X-Forwarded-For, CF-Connecting-IP and X-Real-IP, and
+// none was refused. Hosted Auth keys that limit on the caller's address, so it is pinned in
+// auth.json (check 6) and the auth-config pull request check shows staging's value. Here we only
+// record what the local server does, so a change in a later CLI version shows up.
 let firstRefusal = 0;
 for (let i = 1; i <= 31 && !firstRefusal; i += 1) {
   const r = await post('/auth/v1/verify', { type: 'email', email, token: String(100000 + i) });
   if (r.status === 429) firstRefusal = i;
 }
-check(firstRefusal > 0 && firstRefusal <= 31, 'checking more than 30 codes in 5 minutes is refused',
-  firstRefusal ? `refused at try ${firstRefusal}` : 'never refused in 31 tries');
-// Trial: does local Auth key its limit on a forwarded address header?
-for (const [name, ip] of [['X-Forwarded-For', '203.0.113.7'], ['CF-Connecting-IP', '203.0.113.8'], ['X-Real-IP', '203.0.113.9']]) {
-  let refusedAt = 0;
-  for (let i = 1; i <= 31 && !refusedAt; i += 1) {
-    const r = await post('/auth/v1/verify', { type: 'email', email, token: String(200000 + i) }, { [name]: ip });
-    if (r.status === 429) refusedAt = i;
-  }
-  console.log(`# trial ${name}: ${refusedAt ? `refused at try ${refusedAt}` : 'never refused in 31 tries'}`);
-}
+console.log(`# local Auth, 31 wrong codes from one caller: ${firstRefusal ? `refused at try ${firstRefusal}` : 'none refused (hosted limit is in auth.json)'}`);
 
 // 3. The hosted settings kept in the repo pin the same limits.
 const hosted = JSON.parse(readFileSync(new URL('../../supabase/auth.json', import.meta.url), 'utf8'));
