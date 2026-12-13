@@ -9,4 +9,23 @@ Run `npm exec -- vitest run scripts/resilience/f17-scenarios.test.mjs --reporter
 | Payment provider unavailable | No application write; fixture remains pending. | Mock provider recovery permits one application; an immediate replay does nothing. | No independent gateway/real browser timing; no actual payment or charge. |
 | Unexpected request | Local router refuses immediately without making a request. | No external changes. | This is a harness isolation check, not a claim about deployment security. |
 
-**Existing evidence to reuse, not regressed here:** F-03 disposable tests cover a transaction interruption, failed batch, retry and duplicate prevention; F-05 checks real SQL period reversal and idempotency; F-13 checks failed preview responses. Hosted job termination, expired sessions, out-of-order provider events, managed email failure, DB pool saturation, real notification backlog, migration incompatibility and timed recovery are not covered by this slice. Record member UI, data integrity, detection, automatic vs manual recovery and timing per case when those are safely scoped. Never point this harness at staging or production.
+## Interrupted work
+
+The F-17 workflow also runs the existing email, webhook and preview smoke regressions.
+The Postgres job uses a fresh Supabase CLI database on a disposable runner with no hosted credentials.
+Read elapsed times from the job. These measure local recovery, excluding scheduler delay and operator response.
+
+| Fault | Member and data impact | Detection and recovery |
+|---|---|---|
+| Expired file session | No download link on HTTP 401. No storage access. | Renew credentials and retry. The second request succeeds in the fixture. |
+| Email failure | Sign-in code unavailable or delivery uncertain. | The sign-in alert advises checking mail, Google or waiting. Manual retry. |
+| Failed preview | Redirect, unavailable route or missing bundle can make navigation unusable. | Smoke exits unsuccessfully. Inspect and redeploy. No hosted deployment occurs in the test. |
+| Report lost on push 101 of 401 | In the queue model one delivery is ambiguous and 99 claimed notifications are unsent. | The Worker rejects. Two further ticks process the 201 unclaimed rows. Investigate the 100 left sending before any replay to avoid duplicates. |
+| Connection exhaustion | The limited fixture role cannot start a second transaction. | Connection refusal then a successful probe after releasing the first connection. |
+| Mid-migration error | A partial test table must never appear. | Transaction aborts on division by zero. Correct the migration before retrying. |
+| Job disconnect before commit | The day and coin entry must both be absent. | Retry the transaction once and verify one of each. This simulates a client disconnect, not hosted job termination. |
+| Duplicate or delayed payment event | A duplicate must not credit another period. A reversed payment must remain reversed when an earlier success arrives late. | Check RPC results and the stored status. Escalate any reopened payment to the payments owner for reconciliation. |
+
+The queue fixture models the claim protocol. Its stranded count documents an unresolved risk.
+It does not establish actual delivery or database retry timing. End-user recovery times,
+external alerts and hosted provider recovery remain unmeasured.

@@ -31,3 +31,15 @@ describe('F-17 local deterministic resilience harness', () => {
     await expect(cases.denyUnknownFakeRequest()).rejects.toThrow('F-17 blocked unexpected fake request');
   });
 });
+
+describe('F-17 recovery after interruption', () => {
+  it('refuses a stale session before storage access and recovers on renewed credentials', async () => {
+    expect(await cases.expiredSession()).toEqual({ statuses: [401, 200], signedFor: ['renewed'] });
+  });
+
+  it('halts after a lost report and drains the unclaimed backlog on subsequent ticks', async () => {
+    expect(await cases.interruptedSender()).toEqual({
+      claimed: [200, 200, 1, 0], acknowledged: 301, stranded: 100, pushed: 302,
+    });
+  });
+});

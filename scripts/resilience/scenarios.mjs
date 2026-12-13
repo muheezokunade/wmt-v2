@@ -14,7 +14,7 @@ const dropTransport = () => { throw new TypeError('F-17 fake connection dropped'
 // no environment credentials, and no outward request even if a handler uses its normal provider URL.
 async function withFakeFetch(router, testFunction) {
   const original = globalThis.fetch;
-  globalThis.fetch = async input => router(readUrl(input));
+  globalThis.fetch = async (input, init) => router(readUrl(input), init);
   try { return await testFunction(); }
   finally { globalThis.fetch = original; }
 }
@@ -88,4 +88,66 @@ export async function paymentSweepOutageScenario() {
 
 export function denyUnknownFakeRequest() {
   return withFakeFetch(neverForward, () => fetch('https://unexpected.example.test/never-connect'));
+}
+
+export async function expiredSession() {
+  const signedFor = [];
+  const statuses = [];
+  let session;
+  return withFakeFetch((url, init) => {
+    if (url.origin !== DB || url.pathname !== '/rest/v1/files') return neverForward(url);
+    const auth = new Headers(init.headers).get('authorization');
+    if (auth === 'Bearer expired') return new Response(null, { status: 401 });
+    if (auth !== 'Bearer renewed') return neverForward(url);
+    return Response.json([{ id: 'fixture', r2_key: 'fixture' }]);
+  }, async () => {
+    for (session of ['expired', 'renewed']) {
+      const req = new Request('https://files.example.test/v1/files/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/link',
+        { headers: { Authorization: 'Bearer '+session } });
+      const response = await files(req, {
+        SUPABASE_URL: DB, SUPABASE_ANON_KEY: 'fixture-only', ALLOWED_ORIGINS: 'https://app.example.test',
+      }, { signedGetUrl: async () => { signedFor.push(session); return 'https://files.example.test/fixture'; } });
+      statuses.push(response.status);
+    }
+    return { statuses, signedFor };
+  });
+}
+
+// Model queued -> sending -> sent. A lost report has an ambiguous delivery outcome.
+export async function interruptedSender() {
+  const queued = Array.from({ length: 401 }, (_, i) => ({ id: String(i), devices: [{}] }));
+  const sending = new Set();
+  const pushed = new Set();
+  const claimed = [];
+  let acknowledged = 0;
+  let dropped = false;
+  return withFakeFetch((url, init) => {
+    if (url.origin !== DB) return neverForward(url);
+    const args = JSON.parse(init.body);
+    if (url.pathname === '/rest/v1/rpc/claim_notifications') {
+      const batch = queued.splice(0, args.p_limit);
+      claimed.push(batch.length);
+      for (const row of batch) sending.add(row.id);
+      return Response.json(batch);
+    }
+    if (url.pathname !== '/rest/v1/rpc/report_notification') return neverForward(url);
+    if (acknowledged === 100 && !dropped) { dropped = true; return dropTransport(); }
+    if (!args.p_sent || !sending.delete(args.p_id)) throw new Error('Incorrect delivery report');
+    acknowledged++;
+    return Response.json(null);
+  }, async () => {
+    const tick = () => notifications({ SUPABASE_URL: DB, SUPABASE_SERVICE_KEY: 'fixture-only',
+      SEND_ENABLED: 'true', VAPID_PUBLIC_KEY: 'fixture-only', VAPID_PRIVATE_KEY: 'fixture-only' },
+    async (_, payload) => {
+      const { tag } = JSON.parse(payload);
+      if (pushed.has(tag)) throw new Error('Duplicate push');
+      pushed.add(tag);
+      return 201;
+    });
+    await tick().then(() => { throw new Error('Lost report silently ignored'); }, error => {
+      if (error.message !== 'F-17 fake connection dropped') throw error;
+    });
+    for (let i = 0; i < 3; i++) await tick();
+    return { claimed, acknowledged, stranded: sending.size, pushed: pushed.size };
+  });
 }
