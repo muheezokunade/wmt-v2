@@ -31,6 +31,22 @@ jobs:
             then 'ok - F-04 balance lock contract' else 'not ok - F-04 balance lock contract' end;
           SQL
           grep -Fx 'not ok - F-04 balance lock contract' f04-before.txt
+      # The race test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f04_coin_lock_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F-04 race on the base schema (expect the overdraft, -100 and -10)
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/f04_coin_lock_local.sh --race-only 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-04 race on the base schema (main)'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && grep -q 'bail-out + bail-out: balance after both: -100$' <<<"$out" \
+            && grep -q 'bail-out + pardon: balance after both: -10$' <<<"$out"
   database:
     name: PR schema passes coin guard and forgiveness
     runs-on: ubuntu-latest
@@ -49,5 +65,10 @@ jobs:
           printf '%s\n' "$result"
           grep -q '^1\.\.20$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
-      - name: F-04 two-session guarded debit
-        run: bash supabase/tests/f04_coin_lock_local.sh
+      - name: F-04 two-session guarded debit, then the race through the real spend functions (expect 0 and not_enough_coins)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/f04_coin_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-04 race with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.2' <<<"$out" && [ "$(grep -c '^ok - ' <<<"$out")" -eq 2 ] && ! grep -q '^not ok' <<<"$out"
