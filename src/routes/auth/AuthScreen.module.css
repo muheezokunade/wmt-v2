@@ -158,6 +158,21 @@
   color: #ffffff;
   backdrop-filter: blur(8px);
 }
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0 4px;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.8125rem;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.3);
+}
 .button:disabled {
   opacity: 0.6;
   cursor: progress;

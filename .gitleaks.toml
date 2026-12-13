@@ -1,0 +1,24 @@
+# F-19 (#272): secret scan rules. gitleaks' default rules (cloud keys, JWTs, private keys and so
+# on) plus the credentials this project holds. Used by .github/workflows/secret-scan.yml.
+title = "WMT v2 secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "paystack-secret-key"
+description = "Paystack secret key, live or test (test keys are secrets too)"
+regex = '''\bsk_(?:live|test)_[0-9a-zA-Z]{20,}\b'''
+keywords = ["sk_live_", "sk_test_"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key"
+regex = '''\bsb_secret_[0-9A-Za-z_-]{20,}\b'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-db-url-with-password"
+description = "Postgres connection string with a password for a hosted Supabase database"
+regex = '''postgres(?:ql)?://[^:\s/@]+:[^@\s'"]{8,}@[^\s'"]*supabase\.(?:co|com)'''
+keywords = ["supabase.co", "supabase.com"]

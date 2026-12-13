@@ -1,0 +1,31 @@
+name: F-19 upload content check (local)
+# F-19 file upload security (#272). Unit tests of the files Worker (vitest) with stand-ins for
+# Supabase and R2: nothing here reaches staging, production or a bucket, and there are no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-file-content.yml'
+      - 'workers/files/src/**'
+  push:
+    branches: ['f-19-file-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f19-file-content-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Files Worker, including the content check
+        run: npx vitest run workers/files/src/handler.test.ts

@@ -94,3 +94,28 @@ grep -F 'PASS: transaction rolled back' <<<"$pardon"
 [ "$(q -c "select count(*) from auth.users where id::text like 'd0600000-%'")" = 0 ]
 [ "$(q -c "select count(*) from public.spaces where slug='staging-d06-pardon-proof'")" = 0 ]
 bash run.sh | grep -F 'PASS: transaction rolled back'
+
+export CHECK=leave-carry FIRST_NAME=
+leave=$(bash run.sh)
+grep -F 'PASS: one unused credit carries into next month' <<<"$leave"
+grep -F 'PASS: multiple unused months are capped at two credits' <<<"$leave"
+grep -F 'PASS: book_ahead denied' <<<"$leave"
+grep -F 'PASS: too_far denied' <<<"$leave"
+grep -F 'PASS: no_leave_left denied' <<<"$leave"
+grep -F 'PASS: transaction rolled back' <<<"$leave"
+[ "$(q -c "select count(*) from auth.users where id::text like 'd0610000-%'")" = 0 ]
+[ "$(q -c "select count(*) from public.spaces where slug='staging-d06-leave-proof'")" = 0 ]
+bash run.sh | grep -F 'PASS: transaction rolled back'
+
+export CHECK=missed-day FIRST_NAME=
+missed=$(bash run.sh)
+grep -F 'PASS: exactly three items from WMT settings' <<<"$missed"
+grep -F 'PASS: disabled buddy and donation settings create no extra items' <<<"$missed"
+grep -F 'PASS: ticking_blocked denied' <<<"$missed"
+grep -F 'PASS: reflection charged exactly once' <<<"$missed"
+grep -F 'PASS: donation charged exactly once' <<<"$missed"
+grep -F 'PASS: no buddy bailout ledger entry' <<<"$missed"
+grep -F 'PASS: transaction rolled back' <<<"$missed"
+[ "$(q -c "select count(*) from auth.users where id::text like 'd0500000-%'")" = 0 ]
+[ "$(q -c "select count(*) from public.spaces where slug like 'staging-d05-%-proof'")" = 0 ]
+bash run.sh | grep -F 'PASS: transaction rolled back'

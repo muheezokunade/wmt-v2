@@ -32,6 +32,14 @@ if (!token || !ref) {
 export function desiredSettings() {
   const raw = JSON.parse(readFileSync(join(root, 'supabase', 'auth.json'), 'utf8'));
   delete raw._comment;
+  // F-12. Keep the repo default until the staging allowance is approved under F-06.
+  const hourly = process.env.STAGING_EMAILS_PER_HOUR;
+  if (hourly) {
+    if (!/^[1-9][0-9]*$/.test(hourly) || !Number.isSafeInteger(Number(hourly))) {
+      throw new Error('STAGING_EMAILS_PER_HOUR must be a positive whole number');
+    }
+    raw.rate_limit_email_sent = Number(hourly);
+  }
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value === 'string' && value.startsWith('@')) {
       raw[key] = readFileSync(join(root, 'supabase', value.slice(1)), 'utf8');

@@ -1,0 +1,31 @@
+name: F-19 after-sign-in path (unit)
+# F-19 (#304) regression test: the after-sign-in path refuses tabs, newlines and backslashes that a
+# browser would turn into a link to another site. Unit tests only; nothing reaches staging.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-safe-path.yml'
+      - 'src/app/next.ts'
+      - 'src/app/next.test.ts'
+  push:
+    branches: ['f-19-safe-path']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f19-safe-path-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run src/app/next.test.ts
