@@ -30,7 +30,7 @@ jobs:
       - run: supabase db start
       - name: F-11 database limits
         run: |
-          set -uo pipefail
+          set +e -uo pipefail
           out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
                 -f supabase/tests/database/f11_rate_limits.test.sql 2>&1); rc=$?
           echo "$out"
