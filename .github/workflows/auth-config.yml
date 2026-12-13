@@ -14,6 +14,7 @@ name: Auth email settings
 on:
   pull_request:
     paths:
+      - "scripts/auth-config.test.mjs"
       - "supabase/auth.json"
       - "supabase/templates/**"
       - "scripts/auth-config.mjs"
@@ -49,9 +50,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - run: node --test scripts/auth-config.test.mjs
       - run: node scripts/auth-config.mjs check
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAGING_EMAILS_PER_HOUR: ${{ vars.STAGING_EMAILS_PER_HOUR }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
 
   health:
@@ -67,6 +70,7 @@ jobs:
       - run: node scripts/auth-config.mjs health
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAGING_EMAILS_PER_HOUR: ${{ vars.STAGING_EMAILS_PER_HOUR }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
           # This job runs on PRs that change the auth settings: they can't match staging until merged.
           SKIP_TEMPLATE_MATCH: ${{ github.event_name == 'pull_request' && '1' || '' }}
@@ -90,4 +94,5 @@ jobs:
       - run: node scripts/auth-config.mjs apply
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          STAGING_EMAILS_PER_HOUR: ${{ (github.event_name == 'push' || inputs.target == 'staging') && vars.STAGING_EMAILS_PER_HOUR || '' }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
