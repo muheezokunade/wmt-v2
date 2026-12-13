@@ -24,6 +24,8 @@ insert into public.memberships (space_id, user_id) values
   ('d2000000-0000-4000-8000-0000000000a1', 'd2000000-0000-4000-8000-0000000000e1'),
   ('d2000000-0000-4000-8000-0000000000a1', 'd2000000-0000-4000-8000-0000000000e2'),
   ('d2000000-0000-4000-8000-0000000000a1', 'd2000000-0000-4000-8000-0000000000e3');
+update public.memberships set family_visibility_at = now()   -- A-02: Halimah's consent is per Space
+ where user_id = 'd2000000-0000-4000-8000-0000000000e2';
 insert into public.buddy_families (id, space_id, name) values
   ('d2000000-0000-4000-8000-0000000000f1', 'd2000000-0000-4000-8000-0000000000a1', 'Ihsan');
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)

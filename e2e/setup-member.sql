@@ -33,6 +33,12 @@ begin
   insert into public.memberships (space_id, user_id, role, status)
   values (v_space, v_user, 'member', 'active')
   on conflict (user_id, space_id) do update set status = 'active';
+  -- A-02: the family consent is per Space. Guarded so this also runs on a database without A-02 yet.
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'memberships' and column_name = 'family_visibility_at') then
+    execute 'update public.memberships set family_visibility_at = coalesce(family_visibility_at, now())
+              where space_id = $1 and user_id = $2' using v_space, v_user;
+  end if;
 
   -- One goal this month with three daily actions from today (one MUST).
   if not exists (select 1 from public.goals where owner_id = v_user and month = v_month and dropped_from is null) then
