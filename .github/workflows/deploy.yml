@@ -331,7 +331,7 @@ jobs:
   lighthouse-preview:
     name: G-14 mobile Lighthouse (PR preview)
     needs: deploy
-    if: github.event_name == 'pull_request' && github.head_ref == 'codex/g14-home-performance' && needs.deploy.outputs.url != ''
+    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home') && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

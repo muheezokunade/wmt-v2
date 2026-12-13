@@ -56,7 +56,8 @@ test('projects 100 for a Lighthouse robots meta node as the sole SEO failure', (
     ] };
     report.audits.title = { score: 1 };
     report.audits['is-crawlable'] = { score: 0, title: 'Blocked', details: { items: [
-      { source: { type: 'node', snippet: '<meta name="robots" content="noindex, nofollow">' } },
+      { source: { type: 'node', snippet: '<meta name="robots" content="noindex" />' } },
+      { source: "x-robots-tag: noindex" },
     ] } };
   }
   match(buildReport(sample), /expected production SEO 100\/100 — staging-only noindex/);
