@@ -191,12 +191,12 @@ jobs:
     if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
-    # One e2e run per pull request at a time (#27, 12 Dec). A newer run supersedes an older preview. Previously shared
-    # members caused races during setup
-    # (miss_items_one_each). A newer run of the same PR replaces the older one.
+    # Serialize signed-in preview E2E across PRs sharing staging.
+    # Preserve queued work at this gate; the workflow still supersedes older runs of the same ref.
     concurrency:
-      group: e2e-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
+      group: staging-e2e
+      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       pull-requests: write
