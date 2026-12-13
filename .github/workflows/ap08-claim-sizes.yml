@@ -1,0 +1,66 @@
+name: AP-08 payments claim sizes (local)
+# AP-08 (#296): the payments Worker's claim sizes are bounded config inside Workers Free's 50
+# subrequests per run, and payment_queue_age reports each queue's oldest wait. pgTAP on a fresh LOCAL
+# database and the Worker's tests with faked Supabase and Paystack. No staging, no secrets, no load.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ap08-claim-sizes.yml'
+      - 'supabase/tests/database/ap08_payment_queue_age.test.sql'
+      - 'supabase/migrations/20270221142000_ap08_payment_queue_age.sql'
+      - 'workers/payments/**'
+  push:
+    branches: ['ap-08-claim-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ap08-claim-sizes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: AP-08 queue age in the database
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/ap08_payment_queue_age.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Claim sizes bounded, budget counted, run logged
+        run: npx vitest run workers/payments/src/limits.test.ts workers/payments/src/claim-budget.test.ts
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
