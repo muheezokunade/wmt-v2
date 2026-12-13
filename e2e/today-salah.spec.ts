@@ -24,18 +24,22 @@ test.describe('Today: built-in salah', () => {
     test.skip(await asr.getAttribute('aria-disabled') === 'true', 'the day has locked (after 11pm Lagos time)');
 
     const hero = page.getByLabel(/Your day from 5am/);
+    // The ring's number only. Its element also holds the arc's labels and the line under the number, so
+    // take the first "N%" in it (the labels and times have no %; the number comes before the line under it).
     const ring = hero.locator('div', { hasText: '%' }).first();
+    const pct = async () => ((await ring.innerText()).match(/\d+\s*%/)?.[0] ?? '').replace(/\s+/g, '');
     // A done action's dot on the arc is filled with the ink colour (DayArc); the sun is the accent.
     const doneDots = hero.locator('svg circle[fill="var(--ink)"]');
     const before = await asr.getAttribute('aria-checked');
-    const pctBefore = await ring.innerText();
+    const pctBefore = await pct();
+    expect(pctBefore).toMatch(/^\d+%$/);
     const dotsBefore = await doneDots.count();
 
     await asr.click();
     await page.getByRole('dialog').getByRole('button', { name: before === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     const after = before === 'true' ? 'false' : 'true';
     await expect(asr).toHaveAttribute('aria-checked', after);
-    await expect(ring).not.toHaveText(pctBefore);
+    await expect.poll(pct).not.toBe(pctBefore);
     // Asr's dot changes with it (Asr sits on its own on the arc, more than an hour from Dhuhr and Maghrib).
     await expect(doneDots).toHaveCount(after === 'true' ? dotsBefore + 1 : dotsBefore - 1);
 
@@ -43,7 +47,7 @@ test.describe('Today: built-in salah', () => {
     await asr.click();
     await page.getByRole('dialog').getByRole('button', { name: after === 'true' ? 'Yes, uncheck it' : 'Yes, Alhamdulillah' }).click();
     await expect(asr).toHaveAttribute('aria-checked', before ?? 'false');
-    await expect(ring).toHaveText(pctBefore);
+    await expect.poll(pct).toBe(pctBefore);
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem('wmt.pending-ticks.v1'))).toBeNull();
   });
 });
