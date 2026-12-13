@@ -112,4 +112,12 @@ fi
 # The repo's database tests, run against the restored copy.
 mkdir -p supabase/tests
 cp -R "${TEST_REPO:-$repo}/supabase/tests/database" supabase/tests/
+# Older cancellation tests count unrelated restored subscriptions. Backport
+# only the reviewed fixture isolation change for that exact test file.
+legacy=supabase/tests/database/44_cancel_membership.test.sql
+if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
+   [ "$(sha256sum "$legacy" | cut -d' ' -f1)" = 7d0663174794a735b64bb7f6d7426eb1091d3fe514863a5559c33b7cd70cb961 ]; then
+  echo "Backporting fixture-only cancellation assertions for legacy test 44"
+  patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
+fi
 supabase test db

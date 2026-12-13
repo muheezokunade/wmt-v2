@@ -84,3 +84,19 @@ provide another copy. Point-in-time recovery is outside this drill.
 
 - **Voice notes and proofs.** They live in R2 (`wmt-v2-files`, `wmt-v2-files-staging`), not in the database.
 - **Supabase dashboard settings:** auth providers, SMTP and API keys. The code email settings are in `supabase/auth.json` and re-applied by CI.
+
+## Staging drill on 13 December 2026
+
+[Staging archive at 11f043c](https://github.com/muheezokunade/wmt-v2/actions/runs/49109535029/job/151065881242)
+took **55 seconds** from starting the R2 lookup through a successful loopback QA login.
+The disposable stack contained 56 users, 57 identities, 56 profiles, one Space,
+53 memberships, 31 file metadata rows and 10 cron jobs. This excludes traffic
+cutover, external file recovery and the subsequent test suite. It measures neither
+production recovery nor the age of the last committed transaction.
+
+The archived suite initially failed 1 of 1,071 checks. Legacy test 44 counted
+unrelated subscription cancellations. For the exact affected file digest only,
+the drill applies the fixture-scoped assertions from main (3e125f3) to the local
+test copy. No tests are skipped. Managed Auth and Storage COPY sections that have
+no rows or only NULL in an unavailable field can be adapted. Any unsupported
+populated field stops the restore. Use a compatible stack before retrying.
