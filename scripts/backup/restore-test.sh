@@ -23,6 +23,7 @@ supabase db start
 # supabase_admin is the local superuser: the roles dump sets role parameters (for example
 # log_min_messages) and the data load needs session_replication_role, which postgres may not set.
 DB_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+MIGRATION_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 # Like the projects, the scratch database must not hand new tables to anon automatically (the
 # dashboard's "automatic API access" is off on staging and production). Otherwise the restore
 # would add grants the backed-up project never had, and the guard tests would rightly fail.
@@ -39,9 +40,10 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --command 'SET session_replication_role = replica' \
   --file "$dump/app-data.sql"
 
-# The pg_cron jobs (older backups have none).
+# Replay named pg_cron jobs as the same owner that applies migrations.
+# Older backups have no cron dump.
 if [ -s "$dump/cron-jobs.sql" ]; then
-  psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
+  psql "$MIGRATION_DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
   echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
 fi
 
@@ -62,7 +64,7 @@ if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
     version="$(basename "$f")"; version="${version%%_*}"
     if ! grep -qx "$version" "$APPLIED_MIGRATIONS_FILE"; then
       echo "Applying new migration $(basename "$f")"
-      psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+      psql "$MIGRATION_DB_URL" \
         --single-transaction --variable ON_ERROR_STOP=1 --quiet --file "$f"
       pending=$((pending + 1))
     fi
