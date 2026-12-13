@@ -1,7 +1,7 @@
 -- D-13: the family pair (e2e/setup-signup.mjs) for e2e/family.spec.ts. STAGING ONLY.
 -- Zaynab: a member who finished her welcome (name, Sister, 18+, covenant, consent). Hafsa: in the
 -- same family, consented, a member for 3 days with no tick, so she shows as quiet. Their own family.
--- psql -v member=<id> -v quiet=<id> -v tag=<pr tag> -f e2e/setup-family.sql
+-- psql -v member=<id> -v quiet=<id> -v tag=<run tag> -f e2e/setup-family.sql
 \set ON_ERROR_STOP on
 \if :{?member}
 \else
@@ -31,7 +31,7 @@ select id, :'member', 6, now() from public.spaces where slug = 'wmt'
 on conflict (space_id, user_id) do update set step = 6, completed_at = now();
 with f as (
   insert into public.buddy_families (space_id, name)
-  select id, left('QA family ' || :'tag' || ' ' || to_char(now(), 'HH24MISS'), 40) from public.spaces where slug = 'wmt'
+  select id, 'QA family ' || :'tag' from public.spaces where slug = 'wmt'
   returning id, space_id
 )
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)

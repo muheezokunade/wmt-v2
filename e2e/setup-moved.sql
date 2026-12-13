@@ -1,7 +1,7 @@
 -- D-11: the moved test member (e2e/setup-signup.mjs) made as the move makes a member: their name and
 -- Brother/Sister from the old app, an active WMT membership, a family (their own, named for this
 -- run), and a migration.id_map row, whose trigger marks their welcome as from the old app.
--- psql -v moved=<user id> -v tag=<pr tag> -f e2e/setup-moved.sql. STAGING ONLY (the workflow refuses production).
+-- psql -v moved=<user id> -v tag=<run tag> -f e2e/setup-moved.sql. STAGING ONLY (the workflow refuses production).
 \set ON_ERROR_STOP on
 \if :{?moved}
 \else
@@ -27,7 +27,7 @@ select id, :'moved', 'member', 'active' from public.spaces where slug = 'wmt'
 on conflict (user_id, space_id) do nothing;
 with f as (
   insert into public.buddy_families (space_id, name)
-  select id, left('QA moved ' || :'tag' || ' ' || to_char(now(), 'HH24MISS'), 40) from public.spaces where slug = 'wmt'
+  select id, 'QA moved ' || :'tag' from public.spaces where slug = 'wmt'
   returning id, space_id
 )
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)

@@ -1,10 +1,18 @@
--- Removes the sign-up test member's invite (and anything left of a test sign-up older than a day).
-\if :{?code}
-  delete from public.invites where code = :'code';
+-- The workflow passes an exact, validated current-run manifest. Never sweep other runs.
+\set ON_ERROR_STOP on
+begin;
+select :'tag' ~ '^r[0-9]{1,20}a[0-9]{1,7}$'
+   and :'code' ~ ('^qa-signup-' || :'tag' || '-[a-f0-9]{12}$') as owned \gset
+\if :owned
+  delete from public.invites i using public.spaces s
+   where i.space_id = s.id and s.slug = 'wmt' and i.code = :'code';
+  delete from public.buddy_families b using public.spaces s
+   where b.space_id = s.id and s.slug = 'wmt'
+     and b.name in ('QA moved ' || :'tag', 'QA family ' || :'tag')
+     and not exists (select 1 from public.buddy_family_members m where m.family_id = b.id);
+  delete from migration.id_map
+   where old_table = 'users' and old_id = 'e2e-moved-' || :'moved'
+     and new_id = :'moved'::uuid
+     and not exists (select 1 from public.profiles p where p.id = new_id);
 \endif
-delete from public.invites where code like 'qa-signup-%' and created_at < now() - interval '1 day';
--- D-11 and D-13: the test families (once their members are gone) and the moved member's id_map row (their account is removed by cleanup-signup.mjs).
-delete from public.buddy_families b where (b.name like 'QA moved %' or b.name like 'QA family %')
-   and not exists (select 1 from public.buddy_family_members m join public.profiles p on p.id = m.user_id where m.family_id = b.id);
-delete from migration.id_map where old_table = 'users' and old_id like 'e2e-moved-%'
-   and not exists (select 1 from public.profiles p where p.id = new_id);
+commit;

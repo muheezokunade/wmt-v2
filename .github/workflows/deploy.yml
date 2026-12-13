@@ -272,7 +272,7 @@ jobs:
           node scripts/auth-config.mjs health
       - name: Fresh sign-up member (no email sent)
         env:
-          SIGNUP_TAG: pr${{ github.event.pull_request.number }}
+          SIGNUP_TAG: r${{ github.run_id }}a${{ github.run_attempt }}
         run: |
           node e2e/setup-signup.mjs
           psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
@@ -283,13 +283,16 @@ jobs:
             -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
       - name: Playwright
         run: npx playwright test
-      - name: Remove the sign-up member
+      - name: Remove this run’s signup fixtures
         if: always()
+        env:
+          SIGNUP_TAG: r${{ github.run_id }}a${{ github.run_attempt }}
         run: |
+          if [ ! -f e2e/.auth/signup.json ]; then exit 0; fi
           node e2e/cleanup-signup.mjs
-          if [ -f e2e/.auth/signup.json ]; then
-            psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/cleanup-signup.sql
-          fi
+          psql "$DB_URL" -q -v tag="$SIGNUP_TAG" \
+            -v code="$(jq -r .invite e2e/.auth/signup.json)" \
+            -v moved="$(jq -r .moved.userId e2e/.auth/signup.json)" -f e2e/cleanup-signup.sql
       - name: Screens and report
         if: always()
         uses: actions/upload-artifact@v4

@@ -11,12 +11,13 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 
-const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
+const STAGING_REF = 'ymyijyrbcnudogecvacd';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, PROJECT_REF: ref } = process.env;
 if (!url || !service || !ref) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY and PROJECT_REF are needed');
-if (ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) throw new Error('Refusing to run against production');
+if (ref !== STAGING_REF || url !== `https://${STAGING_REF}.supabase.co`) throw new Error('Refusing to run outside WMT staging');
 
-const tag = (process.env.SIGNUP_TAG ?? 'local').replace(/[^a-z0-9]/gi, '').slice(0, 20) || 'local';
+const tag = process.env.SIGNUP_TAG;
+if (!/^r[0-9]{1,20}a[0-9]{1,7}$/.test(tag ?? '')) throw new Error('Missing current signup run marker');
 const email = `qa-signup+${tag}-${Date.now().toString(36)}@example.test`;
 const auth = service.startsWith('sb_') ? { apikey: service } : { apikey: service, Authorization: `Bearer ${service}` };
 
