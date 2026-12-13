@@ -1,0 +1,138 @@
+name: F-11 Turnstile on sign-in (local)
+# F-11 (Muheez, 13 Dec): Cloudflare Turnstile in front of "send me a code".
+#   app-*   src/lib/auth/turnstile.test.ts: the app sends a fresh token with each code request when the
+#           build has a site key, and none when it hasn't. On main's app it fails (red); on the PR it passes.
+#   auth-*  scripts/security/f11-turnstile.mjs on a LOCAL Supabase stack: a burst of 20 code requests
+#           with no token. With main's settings (no captcha, as staging is today) the 20 emails go out
+#           (red). With [auth.captcha] on, using Cloudflare's PUBLISHED test secret and dummy token, 0
+#           emails go out and a normal request with a token still works (green).
+# No staging or production connection, no secrets, no real Turnstile key.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f11-turnstile.yml'
+      - 'scripts/security/f11-turnstile.mjs'
+      - 'src/lib/auth/turnstile.ts'
+      - 'src/lib/auth/turnstile.test.ts'
+      - 'src/lib/auth/session.ts'
+      - 'supabase/config.toml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f11-turnstile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app-before:
+    name: F-11 Turnstile, app on main (expect no token sent)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: src/lib/auth/turnstile.test.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The F-11 test against main's app
+        run: |
+          set +e -uo pipefail
+          cp pr/src/lib/auth/turnstile.test.ts src/lib/auth/turnstile.test.ts
+          out=$(npx vitest run src/lib/auth/turnstile.test.ts 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-11 Turnstile, app on main'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -ne 0 ] && grep -q 'F-11: sends a Turnstile token with the code request when the build has a site key' <<<"$out" \
+            && grep -Eq 'Tests +4 failed \| 1 passed' <<<"$out"
+  app-after:
+    name: F-11 Turnstile, app on this PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The F-11 test on this PR
+        run: |
+          set -euo pipefail
+          out=$(npx vitest run src/lib/auth/turnstile.test.ts 2>&1)
+          printf '%s\n' "$out"
+          { echo '### F-11 Turnstile, app on this PR'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -Eq 'Tests +5 passed' <<<"$out"
+  auth-before:
+    name: F-11 Turnstile, Auth without captcha (expect the burst to send emails)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: scripts/security/f11-turnstile.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API, Auth and the local mail catcher)
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Burst of code requests, main's settings
+        run: |
+          set +e -uo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          out=$(SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" node pr/scripts/security/f11-turnstile.mjs 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-11 Turnstile, Auth without captcha'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -ne 0 ] && grep -qx 'not ok 1 - F-11: a burst of 20 code requests with no Turnstile token sends 0 emails' <<<"$out"
+  auth-after:
+    name: F-11 Turnstile, Auth with captcha on (Cloudflare test keys)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      # Cloudflare's published always-pass test secret (developers.cloudflare.com/turnstile/troubleshooting/testing/).
+      # Not a credential: it only accepts Cloudflare's dummy token. Only this job turns captcha on, so
+      # the other local jobs that sign in with a password keep working.
+      - name: Turn on captcha for this job only
+        run: printf '\n[auth.captcha]\nenabled = true\nprovider = "turnstile"\nsecret = "1x0000000000000000000000000000000AA"\n' >> supabase/config.toml
+      - name: Start the local stack (database, API, Auth and the local mail catcher)
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Burst of code requests, captcha on
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY)=')"
+          out=$(SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" node scripts/security/f11-turnstile.mjs 2>&1)
+          printf '%s\n' "$out"
+          { echo '### F-11 Turnstile, Auth with captcha on'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.3' <<<"$out" && ! grep -q '^not ok' <<<"$out"

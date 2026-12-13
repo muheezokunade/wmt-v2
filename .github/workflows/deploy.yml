@@ -8,6 +8,7 @@ name: Deploy to Cloudflare Pages
 #   vars.SUPABASE_PROJECT_REF     - per environment: pull requests build against staging,
 #                                   main against production (F-06)
 #   vars.VITE_PAYSTACK_PUBLIC_KEY - per environment (PAY-02); test keys only on staging
+#   vars.VITE_TURNSTILE_SITE_KEY  - per environment (F-11); optional, docs/runbooks/turnstile.md
 # Until both are set, this workflow skips the deploy and says so.
 # The first run creates the Pages project if it does not exist yet.
 
@@ -149,6 +150,10 @@ jobs:
           VITE_WMT_2027_WHATSAPP_GROUP: ${{ vars.VITE_WMT_2027_WHATSAPP_GROUP }}
           # D-08: web push. The public half of the VAPID key pair (a variable, not a secret).
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          # F-11: the Cloudflare Turnstile SITE key (public, a variable, never the secret key).
+          # Empty means sign-in sends no token; set it before captcha is turned on in Supabase.
+          # docs/runbooks/turnstile.md.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist
         if: env.HAS_CF == 'true'
