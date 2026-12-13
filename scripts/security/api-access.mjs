@@ -126,8 +126,8 @@ begin
     end if;
     v := case
       when c.name = 'space_id' then quote_literal('${B}') || '::uuid'
-      when c.fk_pick is not null and c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer|author)'
-           and c.fk_pick ~ 'profiles' then quote_literal('${BP}') || '::uuid'
+      -- Any person in a Space B row is Space B's member, never someone picked from all profiles.
+      when c.fk_pick ~ 'public\\.profiles|auth\\.users' then quote_literal('${BP}') || '::uuid'
       when c.fk_pick is not null then c.fk_pick
       when c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer|author)' then quote_literal('${BP}') || '::uuid'
       when c.typtype = 'e' then format('(enum_range(null::%s))[1]', c.typ)
