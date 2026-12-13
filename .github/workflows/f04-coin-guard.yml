@@ -4,7 +4,7 @@ on:
     paths:
       - '.github/workflows/f04-coin-guard.yml'
       - 'supabase/tests/database/f04_coin_guard.test.sql'
-      - 'supabase/migrations/20270221100000_f04_coin_guard.sql'
+      - 'supabase/migrations/20270221103500_f04_coin_guard.sql'
 permissions:
   contents: read
 jobs:

@@ -1,33 +1,4 @@
--- F-04: serialize voluntary debits. Never repair historical balances silently.
-do $$
-declare v_negative bigint;
-begin
-  select count(*) into v_negative from public.member_stats where coins < 0;
-  if v_negative > 0 then
-    raise exception 'F-04 preflight: % negative coin balances; reconcile their source ledger before validating the guard', v_negative;
-  end if;
-end;
-$$;
-
--- ON CONFLICT would check a negative inserted amount before reaching its update.
--- Seed the key with zero and apply the signed amount through the update instead.
-create or replace function private.ledger_to_stats()
-returns trigger language plpgsql security definer set search_path = ''
-as $$
-begin
-  insert into public.member_stats (space_id,user_id) values (new.space_id,new.user_id)
-  on conflict (space_id,user_id) do nothing;
-  update public.member_stats
-     set coins = coins + case when tg_table_name = 'coin_ledger' then new.amount else 0 end,
-         xp = xp + case when tg_table_name = 'xp_ledger' then new.amount else 0 end,
-         updated_at = now()
-   where space_id = new.space_id and user_id = new.user_id;
-  return new;
-end;
-$$;
-
-alter table public.member_stats add constraint member_stats_coins_nonnegative check (coins >= 0);
-
+-- F-04: serialize guarded user spending without changing the system ledger path.
 create function private.lock_coin_balance(p_space uuid,p_user uuid)
 returns integer language plpgsql volatile security definer set search_path = ''
 as $$

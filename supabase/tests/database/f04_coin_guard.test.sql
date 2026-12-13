@@ -3,10 +3,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions,public;
 select plan(4);
-select ok(exists(select from pg_constraint where conrelid='public.member_stats'::regclass
-    and conname='member_stats_coins_nonnegative' and contype='c' and convalidated
-    and pg_get_constraintdef(oid) ~ 'coins\s*>=\s*0'),
-  'F-04: validated database backstop prevents a negative coin balance');
+select ok(not exists(select from pg_constraint where conrelid='public.member_stats'::regclass
+    and conname='member_stats_coins_nonnegative'),
+  'F-04: guard does not impose a global constraint on legitimate system corrections');
 select ok(exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='private' and p.proname='lock_coin_balance'
       and position('for update' in lower(pg_get_functiondef(p.oid)))>0),
