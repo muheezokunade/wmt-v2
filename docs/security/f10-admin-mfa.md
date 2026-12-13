@@ -10,7 +10,7 @@ Authenticator, 1Password, Authy or any app that reads the QR code. Phone and SMS
   claim is `aal2`. Every admin function and admin RLS policy goes through `has_role`, so one check
   covers them. The Paystack reconciliation policy checks roles directly and has the same check.
   Tokens with no `aal` claim (the service role, SQL tests) are unchanged. Real Auth tokens always
-  carry it. Migration `20270221113000_f10_admin_mfa.sql`.
+  carry it. Migration `20270221121000_f10_admin_mfa.sql`.
 - **App.** The `/admin/*` pages sit behind `src/app/AdminMfaGate.tsx`. An owner or admin sets up the
   app once (QR code or key), then enters a code once per session. Members and moderators see no change.
 - **Auth settings.** TOTP is on in `supabase/config.toml` (local) and `supabase/auth.json`, which

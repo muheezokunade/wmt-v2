@@ -5,7 +5,7 @@
 //
 // Usage: SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... DB_URL=postgresql://... \
 //          node scripts/security/mfa-api.mjs
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 
 const { SUPABASE_URL: url, ANON_KEY: anonKey, SERVICE_KEY: serviceKey, DB_URL: dbUrl } = process.env;
@@ -50,7 +50,7 @@ function totp(secret, at = Date.now()) {
 
 const run = Date.now().toString(36);
 const email = `qa-f10-owner-${run}@example.test`;
-const password = `f10-${run}-local`;
+const password = randomBytes(24).toString('base64url'); // made fresh each run, never stored
 const made = await call('/auth/v1/admin/users', { method: 'POST', key: serviceKey, body: { email, password, email_confirm: true } });
 if (made.status >= 300) throw new Error(`Making the owner failed: HTTP ${made.status}`);
 const owner = made.data.id;

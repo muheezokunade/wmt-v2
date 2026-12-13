@@ -10,7 +10,7 @@ on:
     paths:
       - '.github/workflows/f10-admin-mfa.yml'
       - 'supabase/tests/database/f10_admin_mfa.test.sql'
-      - 'supabase/migrations/20270221113000_f10_admin_mfa.sql'
+      - 'supabase/migrations/20270221121000_f10_admin_mfa.sql'
       - 'scripts/security/mfa-api.mjs'
       - 'src/app/AdminMfaGate.tsx'
       - 'src/app/adminMfaGate.test.tsx'
