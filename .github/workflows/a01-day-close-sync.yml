@@ -4,7 +4,7 @@ on:
     paths:
       - '.github/workflows/a01-day-close-sync.yml'
       - 'supabase/tests/database/a01_day_close_sync.test.sql'
-      - 'supabase/migrations/20270221134000_a01_day_close_sync.sql'
+      - 'supabase/migrations/20270221144000_a01_day_close_sync.sql'
 permissions:
   contents: read
 jobs:
