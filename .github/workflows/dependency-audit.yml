@@ -1,0 +1,30 @@
+name: Dependency audit
+# F-19 (#272, #304): fails when an installed package has a known high or critical advisory, so the
+# react-router and vitest findings can't come back unnoticed. Reads the public advisory database
+# only; no secrets, nothing reaches staging. Runs on every pull request, on main and weekly, since a
+# new advisory can appear without any change here.
+on:
+  pull_request:
+  push:
+    branches: [main, 'f-19-dependency-*']
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: No high or critical advisories (app and tooling)
+        run: npm audit --audit-level=high

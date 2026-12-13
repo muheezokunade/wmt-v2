@@ -1,20 +1,20 @@
 # Capacity plan for 1,000 members
 
-**13 December 2026 · L-02 · Planning only · Baseline 46b6075**
+**13 December 2026 · L-02 · $0 path first. No hosted run without budget.**
 
-Hold the 1,000-member launch until the busiest hour passes on an approved, isolated environment. The observed staging timeouts during overlapping CI jobs show contention. They do not tell us how many members the system supports. All demand, capacity and cost figures below are projections. No hosted load run, purchase or settings change is authorized by this document.
+## What we can prove for $0
 
-## Decision for Muheez by 16 December
+Run [F-01](https://github.com/muheezokunade/wmt-v2/issues/254) on a fresh GitHub Actions runner in the public repository. The [workflow](../../.github/workflows/f01-local.yml) starts a local Supabase database. The [harness](../../scripts/load/README.md) replays a compressed Lagos hour with 1,000 synthetic members. Its report measures local database paths, locks, claims and ledger integrity. It cannot establish hosted capacity or delivery time.
 
-Start with a disposable local stack, synthetic data and local mail, push and payment sinks for **$0 incremental vendor spend**. Use it to validate the scripts and invariants. For provider performance, request a separate project and billing approval under [F-01](https://github.com/muheezokunade/wmt-v2/issues/254). Never direct the harness at shared staging, production or a paid endpoint under current instructions.
+Stay on existing free allowances. Prefer Google sign-in, stagger onboarding and keep email requests within the remaining daily and monthly quotas. On Resend Free, even 1,000 first attempts would need at least ten days at 100/day with zero retries or other sends. Do not promise 1,000 email sign-ins in an hour. If the required capacity is unavailable, hold expansion. Do not raise an hourly limit to compensate for a daily cap.
 
-An illustrative 48-hour window on an existing Pro organization costs about **$0.99 Small** or **$3.95 Medium** for compute alone (48 × $0.0206 or $0.0822). Budget time for setup, baseline, repeat, a 24-hour soak and recovery. This assumes an available generator and existing organization, no additional subscription, no external delivery and no overages. A separate Pro organization starts at $25/month. Confirm project billing lifetime, generator, storage and egress charges and a total spend ceiling before authorizing any hosted work. Stop on unexpected billing or loss of isolation. Project disposal needs separate approval.
+No load on shared staging, production or a paid service. No live messages, charges, purchases or new infrastructure. The candidate tiers below are deferred comparisons only if a future budget is approved.
 
 ## What will fail first
 
 | Path | Current constraint | Launch check |
 | --- | --- | --- |
-| Sign-in | [Auth settings](../../supabase/auth.json) allow 100 emails/hour. A 1,000-code hour needs 10 times that even before retries. Resend Free allows only 100/day. | Muheez confirms the plan under F-06. For 20% retry headroom, verify at least 1,200 sends/hour and sufficient daily, monthly and burst allowance. Leave STAGING_EMAILS_PER_HOUR unset until approved. Separately verify delivery to approved test inboxes. A provider acceptance response cannot prove arrival. |
+| Sign-in | [Auth settings](../../supabase/auth.json) allow 100 emails/hour. A 1,000-code hour needs 10 times that even before retries. Resend Free allows only 100/day. | If funded later, for 20% retry headroom verify at least 1,200 sends/hour and sufficient daily, monthly and burst allowance. Leave STAGING_EMAILS_PER_HOUR unset until approved. Separately verify delivery to approved test inboxes. A provider acceptance response cannot prove arrival. |
 | Daily close | [Heartbeat schedule](../../supabase/migrations/20270221101000_f07_heartbeat.sql) runs every 15 minutes. A missed invocation consumes the entire deadline. | Measure from the actual Lagos cutoff to the last committed close. About 1.12 completed members/s sustained over 900 seconds, more with startup delay. Validate bounded batches and catch-up under F-03 before relying on them. |
 | Reminders | [Sender](../../workers/notify/src/sender.ts) claims 200 every five minutes. A burst of 1,000 needs five full claims with no retries. | Require the oldest due item to drain within one interval. Check F-02, Worker CPU, wall time, subrequests, push subscriptions per member and retries before raising concurrency. |
 | Renewals | [Payments](../../workers/payments/src/renewals.ts) claims 20 every five minutes. At most 240 claims/hour, so a simultaneous 1,000 needs 50 full runs. | Measure age of oldest due renewal, retries and duplicate protection. Model actual due-time distribution. Use local synthetic responses and never charge a card. |
@@ -27,9 +27,9 @@ An illustrative 48-hour window on an existing Pro organization costs about **$0.
 3. Pass only with **zero unexpected errors**, **p95 below 1,000 ms separately for Today and ticks**, all due days closed exactly once by 23:15, no post-lock ticks accepted, no duplicate debits or messages and every requested code accounted for. Require a distinct approved delivery proof for actual inbox arrival. Retain counts and latency only, never codes or addresses.
 4. Report p50/p95/p99 by operation, throughput, business rejections, infrastructure failures, queue age, CPU, memory, storage growth, IO, pool use and time to recover. Compare the same seed and arrival schedule before and after changes. Reject results if the generator saturates. Link anonymized results and recommended settings on [#27](https://github.com/muheezokunade/wmt-v2/issues/27) for independent review.
 
-Before launch, verify Sentry error capture and UptimeRobot alert delivery to approved operators, plus F-07 late-job alerts. Test recovery from an encrypted backup in isolation under the [backup runbook](../runbooks/backups.md). Record actual recovery time and data gap. If a daily recovery point is inadequate, obtain approval for point-in-time recovery and a restore drill. Supabase lists PITR from $100/month, additional to the table.
+Before launch, verify Sentry error capture and UptimeRobot alert delivery to approved operators, plus F-07 late-job alerts. Test recovery from an encrypted backup in isolation under the [backup runbook](../runbooks/backups.md). Record actual recovery time and data gap. If a daily recovery point is inadequate, hold launch for a recovery decision. Supabase lists PITR from $100/month, additional to the table.
 
-## Growth decisions
+## If money becomes available
 
 The following are candidate configurations for comparison, **not measured limits**. Size up only when measurements justify it. Proposed review triggers at every stage are CPU or pool utilization above 70% for 15 minutes, RPC p95 above 500 ms for 15 minutes, a job consuming half its interval, or backlog age above one interval. Check query plans, lock contention, overlapping backups and batching before buying compute. Repeat the same workload after a change. Hold expansion on any failed acceptance check.
 
