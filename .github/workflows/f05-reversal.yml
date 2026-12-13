@@ -1,0 +1,27 @@
+name: F-05 disposable paid-period reversal regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f05-reversal.yml'
+      - 'supabase/tests/database/f05_reversal.test.sql'
+      - 'supabase/migrations/20270221102000_f05_reversal.sql'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-05 synthetic paid-period reversal case
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f05_reversal.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.6$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
