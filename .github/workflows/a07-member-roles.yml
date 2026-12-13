@@ -1,0 +1,51 @@
+name: A-07 role changes are owner-only (local)
+# A-07 (#336) regression test for roles. Nothing here reaches staging or production, and there are no secrets:
+#   database - pgTAP on a fresh LOCAL database: only the Space's owner, signed in with the second factor,
+#              changes a member's role, through an audited function.
+#   suite    - on branch pushes, the whole pgTAP suite, so a clash with an older test shows early.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a07-member-roles.yml'
+      - 'supabase/tests/database/a07_member_roles.test.sql'
+      - 'supabase/migrations/20270221126000_a07_member_roles.sql'
+  push:
+    branches: ['a-07-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a07-member-roles-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A-07 database checks
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/a07_member_roles.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.13' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
