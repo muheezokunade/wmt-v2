@@ -28,15 +28,6 @@ begin
      limit greatest(0, least(coalesce(p_limit,15),15))
      for update skip locked
   loop
-    if n.send_after < v_now - interval '3 hours' then
-      update public.notifications x set push_status = 'expired', push_claimed_at = null where x.id = n.id;
-      continue;
-    end if;
-    if n.push_attempts >= 3 then
-      update public.notifications x set push_status = 'failed', push_claimed_at = null, error = 'delivery attempt limit reached'
-       where x.id = n.id;
-      continue;
-    end if;
     if not n.urgent and (select count(*) from public.notifications s
                           where s.user_id = n.user_id and s.push_status = 'sent' and not s.urgent
                             and s.sent_at > v_now - interval '24 hours') >= 4 then
@@ -47,6 +38,15 @@ begin
       into v_devices from public.push_subscriptions p where p.user_id = n.user_id;
     if jsonb_array_length(v_devices) = 0 then
       update public.notifications set push_status = 'no_device' where public.notifications.id = n.id;
+      continue;
+    end if;
+    if n.send_after < v_now - interval '3 hours' then
+      update public.notifications x set push_status = 'expired', push_claimed_at = null where x.id = n.id;
+      continue;
+    end if;
+    if n.push_attempts >= 3 then
+      update public.notifications x set push_status = 'failed', push_claimed_at = null, error = 'delivery attempt limit reached'
+       where x.id = n.id;
       continue;
     end if;
     -- A report and one provider request per device. The existing sender invokes
