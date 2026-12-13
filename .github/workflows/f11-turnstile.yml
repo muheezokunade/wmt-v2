@@ -49,7 +49,8 @@ jobs:
         run: |
           set +e -uo pipefail
           cp pr/src/lib/auth/turnstile.test.ts src/lib/auth/turnstile.test.ts
-          out=$(npx vitest run src/lib/auth/turnstile.test.ts 2>&1); rc=$?
+          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts 2>&1); rc=$?
+          out=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")  # vitest colours output on Actions
           printf '%s\n' "$out"
           { echo '### F-11 Turnstile, app on main'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           [ $rc -ne 0 ] && grep -q 'F-11: sends a Turnstile token with the code request when the build has a site key' <<<"$out" \
@@ -70,7 +71,8 @@ jobs:
       - name: The F-11 test on this PR
         run: |
           set -euo pipefail
-          out=$(npx vitest run src/lib/auth/turnstile.test.ts 2>&1)
+          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts 2>&1)
+          out=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")  # vitest colours output on Actions
           printf '%s\n' "$out"
           { echo '### F-11 Turnstile, app on this PR'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           grep -Eq 'Tests +5 passed' <<<"$out"
