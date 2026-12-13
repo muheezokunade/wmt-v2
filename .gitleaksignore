@@ -1,0 +1,5 @@
+# Checked by hand (F-19, #272). Fingerprints only, never values.
+# RFC 8291 Appendix A worked example (a published push subscription test vector), since removed.
+1d7d40fe6950fce8c4473fd9f8cf6ce0662934f7:workers/notify/src/webpush.test.ts:generic-api-key:51
+# A localStorage key name, not a credential.
+bf3b1a8aa9aaf595fe949f76c79a994fb8d91d8b:src/lib/ticks.ts:generic-api-key:11

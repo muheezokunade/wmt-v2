@@ -233,3 +233,12 @@ These are places where the current code does something different from what 07 sa
 | Unpaid fee blocks ticking from the 5th | `src/constants/app.js:71`, `src/utils/membership.js:60` | Matches today; replaced in v2 (D8) | not checked |
 | Payments confirmed by hand | `src/utils/data/membershipPayments.js:27`, `src/utils/data/membershipPayments.js:49` | Matches today; replaced in v2 | not checked |
 | Paystack, renewal on own date, 5 days' grace, owner-only manual mark paid | none | New in v2 (DEC-20) | not checked |
+
+### Database rollout: expand before deployment, contract later
+
+Keep the previous app compatible through a verified rollback window. A PR preview is not eligible for promotion until its public smoke gate is green. See [deployment safety and rollback](../runbooks/deployment-safety.md) for ownership and evidence.
+
+**Checked on every PR that touches a migration (F-13):** the "F-13 old app against the new schema" workflow applies the PR's migrations to a fresh local database and holds **main's** app against them (`scripts/schema-compat/check.mjs`). It fails when anything main's app uses is gone or no longer accepts what the app sends: an RPC dropped, an argument removed or newly required, execute revoked, or a table, column or column grant gone. Main's app is the one a Pages rollback would put back.
+
+- **Expand:** add the new function, argument (with a default) or column, and keep the old one working. The check passes.
+- **Contract:** only after a release in which no live app uses the old piece. List each deliberate break in `docs/engineering/contract-steps.json` as `{ "kind": "rpc" | "table", "name": "...", "problem": "optional words from the failure", "reason": "...", "pr": 123 }`. The check reports it, the Reviewer approves it, and the entry is removed once the contract PR has merged.

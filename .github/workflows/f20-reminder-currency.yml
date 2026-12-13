@@ -1,0 +1,52 @@
+name: F-20 reminders in the plan currency (local)
+# F-20 / F-12 regression test: trial and renewal reminders name the plan's own currency, and the
+# renewal reminder is keyed by the member's own date. The pgTAP file on a fresh LOCAL database. No staging, no
+# Paystack call, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f20-reminder-currency.yml'
+      - 'supabase/tests/database/f20_reminder_currency.test.sql'
+      - 'supabase/migrations/20270221124000_f20_reminder_currency.sql'
+  push:
+    branches: ['f-20-reminder-currency']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f20-reminder-currency-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-20 reminders in the plan currency
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f20_reminder_currency.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.7' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database, so a
+  # clash with an older test shows up before the PR's staging checks run.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db

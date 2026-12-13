@@ -16,10 +16,11 @@ insert into auth.users (id, email) values
   ('f7000000-0000-4000-8000-0000000000e2', 'p7-u2@example.test'),
   ('f7000000-0000-4000-8000-0000000000e3', 'p7-u3@example.test');
 insert into public.spaces (id, slug, name) values ('f7000000-0000-4000-8000-0000000000a1', 'p7-trial', 'Trial');
-insert into public.space_settings (space_id, salah_built_in, membership_fee_kobo, trial_days)
-values ('f7000000-0000-4000-8000-0000000000a1', true, 500000, 10);
+-- The plan first: since F-20 (#273) settings with a fee make a plan for a Space that has none.
 insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) values
   ('f7000000-0000-4000-8000-0000000000b1', 'f7000000-0000-4000-8000-0000000000a1', 'Monthly', 500000, 10);
+insert into public.space_settings (space_id, salah_built_in, membership_fee_kobo, trial_days)
+values ('f7000000-0000-4000-8000-0000000000a1', true, 500000, 10);
 insert into public.memberships (space_id, user_id, role) values
   ('f7000000-0000-4000-8000-0000000000a1', 'f7000000-0000-4000-8000-0000000000e0', 'owner'),
   ('f7000000-0000-4000-8000-0000000000a1', 'f7000000-0000-4000-8000-0000000000e1', 'member'),
