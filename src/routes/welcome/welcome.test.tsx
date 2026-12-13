@@ -48,7 +48,9 @@ describe('First 10 days (D-11)', () => {
       stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: true, plan_month: null,
     } satisfies MyDay);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/3'));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Save and finish later' }));
+    // The step's page loads after the redirect; under the full suite's load that can take longer than
+    // a synchronous lookup allows (failed once on main and on #38, 13 Dec), so wait for the button.
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Save and finish later' }, { timeout: 5_000 }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(await screen.findByText('Finish setting up: 2 of 6 steps done. It takes a few minutes.')).toBeTruthy();
   });
