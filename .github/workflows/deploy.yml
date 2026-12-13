@@ -89,6 +89,7 @@ jobs:
           # Go-live (docs/runbooks/go-live.md): production Workers the main build may use, once the Go live
           # workflow has deployed them, e.g. "quran,registration" (payments once its webhook is set).
           LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+          STAGING_DISABLED_CAPABILITIES: ${{ vars.STAGING_DISABLED_CAPABILITIES }}
         run: |
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
@@ -97,9 +98,16 @@ jobs:
           # PAY-02: the payments Worker runs on staging only until go-live (B-15), so only builds that
           # talk to staging (pull request previews) can start a payment.
           if [ "$TARGET" = "staging" ]; then
-            echo "VITE_PAYMENTS_URL=https://wmt-payments-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
-            echo "VITE_QURAN_READER_URL=https://wmt-quran-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
-            echo "VITE_WEBSITE_REGISTRATION_URL=https://wmt-registration-staging.${sub}.workers.dev" >> "$GITHUB_ENV"
+            enabled=$(node scripts/preview-smoke.mjs --capabilities "$STAGING_DISABLED_CAPABILITIES")
+            active=",${enabled},"
+            stage_url() {
+              if [[ "$active" == *",$1,"* ]]; then echo "$2=$3" >> "$GITHUB_ENV";
+              else echo "$2=" >> "$GITHUB_ENV"; fi
+            }
+            stage_url files VITE_FILES_URL "https://wmt-files-staging.${sub}.workers.dev"
+            stage_url payments VITE_PAYMENTS_URL "https://wmt-payments-staging.${sub}.workers.dev"
+            stage_url reader VITE_QURAN_READER_URL "https://wmt-quran-staging.${sub}.workers.dev"
+            stage_url registration VITE_WEBSITE_REGISTRATION_URL "https://wmt-registration-staging.${sub}.workers.dev"
           else
             live=",${LIVE_WORKERS// /},"
             if [[ "$live" == *",payments,"* ]]; then echo "VITE_PAYMENTS_URL=https://wmt-payments-production.${sub}.workers.dev" >> "$GITHUB_ENV"; fi
@@ -162,6 +170,12 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
+      # F-13: fail before publishing the preview as reviewable or starting downstream QA.
+      - name: Staging preview smoke gate
+        if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
+        env:
+          PREVIEW_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
       - name: Comment the preview link on the pull request
         if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
         uses: actions/github-script@v7
