@@ -4,7 +4,7 @@
 //
 // Three Spaces with different rules (F-20, #273): A (Lagos, lock 23:00, 80%), B (Los Angeles, lock
 // 22:00, 60%, a pledge, no stand-in pardons) and C (Karachi, lock 01:00, 100%, community and money
-// off). Each has an owner, an admin and a member, and content in every table with a space_id. Every
+// off). Each has an owner and an admin (both with the TOTP second step, F-10) and a member, and content in every table with a space_id. Every
 // user signs in for a real JWT, and every call goes through PostgREST, the way the app makes it. Each
 // Space attacks the next one (A to B, B to C, C to A), so every Space is tried both ways. For each pair:
 //   1. Reads: the attacking Space's people (and anon) get no row of the target Space from any table.
@@ -19,7 +19,7 @@
 // Usage: SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... DB_URL=postgresql://... \
 //          node scripts/security/api-access.mjs
 import { execFileSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 const { SUPABASE_URL: url, ANON_KEY: anonKey, SERVICE_KEY: serviceKey, DB_URL: dbUrl } = process.env;
 if (!url || !anonKey || !serviceKey || !dbUrl) throw new Error('SUPABASE_URL, ANON_KEY, SERVICE_KEY and DB_URL are needed');
@@ -58,14 +58,43 @@ async function rest(path, { method = 'GET', token, key = anonKey, body, prefer }
 
 // ---- People and Spaces -------------------------------------------------------------------------
 const run = Date.now().toString(36);
-async function makeUser(label) {
+// RFC 6238 TOTP, 30-second steps, 6 digits, SHA-1 (what Supabase Auth uses), as in mfa-api.mjs.
+function totp(secret, at = Date.now()) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const ch of secret.replace(/=+$/, '').toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30000)));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const o = h[h.length - 1] & 0xf;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0');
+}
+
+// F-10 (#307): an owner or admin counts as a member until their token says aal2. Owners and admins
+// here enroll a TOTP factor and pass a challenge, the way they sign in to the admin pages, so the
+// suite tests what a real owner or admin can reach. Members keep their password (aal1) token.
+async function secondStep(label, token) {
+  const enrolled = await rest('/auth/v1/factors', { method: 'POST', token, body: { factor_type: 'totp', friendly_name: `f19-${label}-${run}` } });
+  const factor = enrolled.data?.id;
+  const secret = enrolled.data?.totp?.secret;
+  if (!factor || !secret) throw new Error(`Enrolling TOTP for ${label} failed: HTTP ${enrolled.status}`);
+  const challenge = await rest(`/auth/v1/factors/${factor}/challenge`, { method: 'POST', token, body: {} });
+  const verified = await rest(`/auth/v1/factors/${factor}/verify`, { method: 'POST', token,
+    body: { challenge_id: challenge.data?.id, code: totp(secret) } });
+  if (!verified.data?.access_token) throw new Error(`The TOTP step for ${label} failed: HTTP ${verified.status}`);
+  return verified.data.access_token;
+}
+
+async function makeUser(label, { aal2 = false } = {}) {
   const email = `qa-f19-${label}-${run}@example.test`;
   const password = randomBytes(24).toString('base64url'); // made fresh each run, never stored
   const made = await rest('/auth/v1/admin/users', { method: 'POST', key: serviceKey, body: { email, password, email_confirm: true } });
   if (made.status >= 300) throw new Error(`Making ${label} failed: HTTP ${made.status} ${JSON.stringify(made.data)}`);
   const signedIn = await rest('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } });
   if (!signedIn.data?.access_token) throw new Error(`Signing in ${label} failed: HTTP ${signedIn.status}`);
-  return { label, id: made.data.id, token: signedIn.data.access_token };
+  const token = aal2 ? await secondStep(label, signedIn.data.access_token) : signedIn.data.access_token;
+  return { label, id: made.data.id, token };
 }
 
 const SPACES = {
@@ -76,8 +105,8 @@ const SPACES = {
 const spaces = {};
 for (const [key, rules] of Object.entries(SPACES)) {
   const k = key.toLowerCase();
-  const owner = await makeUser(`${k}Owner`);
-  const admin = await makeUser(`${k}Admin`);
+  const owner = await makeUser(`${k}Owner`, { aal2: true });
+  const admin = await makeUser(`${k}Admin`, { aal2: true });
   const member = await makeUser(`${k}Member`);
   const id = sql(`insert into public.spaces (slug, name, created_by) values ('f20-${k}-${run}', 'F20 ${key}', '${owner.id}') returning id`);
   sql(`insert into public.space_settings (space_id) values ('${id}') on conflict (space_id) do nothing`);
