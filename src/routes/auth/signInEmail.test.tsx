@@ -11,6 +11,7 @@ vi.mock('../../lib/auth', async (importOriginal) => {
   return { ...real, sendCode: vi.fn(), verifyCode: vi.fn(), signInWithGoogle: vi.fn(), signOut: vi.fn() };
 });
 
+const SEND_FAILED = 'We couldn’t confirm a code was sent. Check your email, continue with Google, or try again in a minute.';
 const signedOut: auth.AuthState = { status: 'signed-out', user: null };
 const failure = (kind: string, message: string, retryAfter?: number) =>
   Object.assign(new auth.SignInError(kind as auth.AuthFailure, message), retryAfter ? { retryAfter } : {});
@@ -87,5 +88,32 @@ describe('sign-in email (F-06)', () => {
     expect(window.sessionStorage.getItem('wmt.signin.email')).toBe('amina@example.test');
     expect(resend.disabled).toBe(true);
     expect(screen.getByText(/in 0:5[12]/)).toBeTruthy();
+  });
+  it('F-06: when too many codes were asked for, offers Google or a short wait', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('rate-limited', 'too many requests'));
+    renderApp('/signin', { auth: signedOut });
+    await user.type(await screen.findByLabelText('Email'), 'amina@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Too many codes asked for. Continue with Google, or wait a minute and try again.',
+    );
+  });
+
+  it('F-06: when the server fails while sending a code, says to check email, use Google or wait', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('unknown', 'Gateway Timeout'));
+    renderApp('/signin', { auth: signedOut });
+    await user.type(await screen.findByLabelText('Email'), 'amina@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send me a code' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(SEND_FAILED);
+  });
+
+  it('F-06: says the same when "Send it again" hits a server failure', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.sendCode).mockRejectedValue(failure('unknown', 'Gateway Timeout'));
+    codeScreenAfter(1);
+    await user.click(await screen.findByRole('button', { name: 'Send it again' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(SEND_FAILED);
   });
 });
