@@ -1,0 +1,79 @@
+name: F-13 timed rollback drill (throwaway Pages project)
+# F-13 (#266): proves the release gate on a THROWAWAY Pages project, never wmt-v2:
+#   1. deploy a healthy build to the drill project's production and note it
+#   2. a broken build as release candidate: the smoke fails, so production is never touched
+#   3. a broken build straight to production: the gate rolls back to step 1, timed, and re-checks
+# Runs only on a push to the f-13-rollback-drill branch
+# (Muheez approved it on 13 Dec: one free Pages project, wmt-rollback-drill, left in place afterwards). Staging environment token.
+on:
+  push:
+    branches: ['f-13-rollback-drill']
+permissions:
+  contents: read
+concurrency:
+  group: f13-rollback-drill
+  cancel-in-progress: false
+env:
+  PAGES_PROJECT: wmt-rollback-drill
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Refuse anything but the drill project
+        run: '[ "$PAGES_PROJECT" = "wmt-rollback-drill" ]'
+      - name: Two tiny sites, one healthy and one broken (no app shell)
+        run: |
+          set -euo pipefail
+          mkdir -p good/assets broken/assets
+          printf '<!doctype html><title>drill</title><div id="root"></div><script type="module" src="/assets/app-1.js"></script>\n' > good/index.html
+          printf 'export {}\n' > good/assets/app-1.js
+          printf '<!doctype html><title>drill</title><p>broken</p>\n' > broken/index.html
+      - name: Create the drill project if needed
+        run: |
+          npx --yes wrangler@4.170.0 pages project list 2>/dev/null | grep -qw "$PAGES_PROJECT" \
+            || npx --yes wrangler@4.170.0 pages project create "$PAGES_PROJECT" --production-branch=main
+      - name: 1. Healthy build to production, noted
+        id: good
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.170.0 pages deploy good --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
+          # A new project's address can take a few minutes to start answering.
+          for i in $(seq 1 30); do node scripts/release-gate.mjs smoke "https://$PAGES_PROJECT.pages.dev/" && break; [ "$i" = 30 ] && exit 1; sleep 10; done
+          echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
+      - name: 2. Broken release candidate is stopped; production untouched
+        run: |
+          set -euo pipefail
+          out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=release-candidate --commit-dirty=true 2>&1); echo "$out"
+          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
+          # A brand-new project's per-deployment addresses can take minutes to get a certificate,
+          # so wait until this one answers; the smoke must then fail on content, not on the network.
+          for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && break; [ "$i" = 60 ] && { echo "::error::$url never answered"; exit 1; }; sleep 10; done
+          if smoke=$(node scripts/release-gate.mjs smoke "$url/" 2>&1); then echo "::error::the broken candidate passed the smoke"; exit 1; fi
+          echo "$smoke"; grep -q "app shell" <<<"$smoke" || { echo "::error::the smoke failed for another reason"; exit 1; }
+          [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production changed"; exit 1; }
+          echo "Broken candidate stopped; production still serves ${{ steps.good.outputs.id }}."
+      - name: 3. Broken build in production is rolled back, timed
+        run: |
+          set -euo pipefail
+          out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true 2>&1); echo "$out"
+          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
+          # A brand-new project's per-deployment addresses can take minutes to get a certificate,
+          # so wait until this one answers; the smoke must then fail on content, not on the network.
+          for i in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$url/")" = 200 ] && break; [ "$i" = 60 ] && { echo "::error::$url never answered"; exit 1; }; sleep 10; done
+          rc=0; gate=$(node scripts/release-gate.mjs guard "$url/" "${{ steps.good.outputs.id }}" 2>&1) || rc=$?
+          echo "$gate"; grep -q "app shell" <<<"$gate" || { echo "::error::the gate failed for another reason"; exit 1; }
+          [ $rc -eq 1 ] || { echo "::error::the gate did not fail on a broken production build"; exit 1; }
+          [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production was not rolled back"; exit 1; }
+          node scripts/release-gate.mjs smoke "https://$PAGES_PROJECT.pages.dev/"
+          echo "Rolled back to ${{ steps.good.outputs.id }} and production passes the smoke again (time in the summary)."

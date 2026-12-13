@@ -1,5 +1,6 @@
 # Capacity plan for 1,000 members
 
+See the [F-15 monthly budget and alert thresholds](f15-cost.md) for the $0 and $10 cases and modeled usage charges.
 **13 December 2026 · A-06 / L-02 · Staging remains on Free.** Muheez plans to transfer production to the existing paid organisation for 19 December before go-live. Confirm the transfer in the go-live review. Until confirmed, retain the Free limits in launch decisions. No load tests on either hosted project.
 
 ## Storage and traffic thresholds
@@ -19,7 +20,7 @@ Each job checks the database threshold on its first run. It compares two network
 
 **Billing check.** Database network traffic includes internal transfers and omits some hosted services. Check [organisation Usage](https://supabase.com/dashboard/org/_/usage) daily during beta for actual cached and uncached egress, each with its own allowance. [Supabase gateway logs](https://supabase.com/docs/guides/platform/manage-your-usage/egress) omit response bytes. Record the period and totals on #27 without identifiers. At 70% investigate large downloads, retries and overlapping backups. Avoid more CI reruns until usage stabilizes.
 
-The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. No data is removed. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
+The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. This inventory removes no data. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
 
 Workers Free allows 100,000 requests/day and 10 ms CPU per HTTP invocation. At 1,000 active members that is at most 100 dynamic requests per member per day before background activity and other account traffic. Check CPU and subrequests per invocation separately from request counts. Static assets are excluded.
 
