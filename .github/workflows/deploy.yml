@@ -324,6 +324,7 @@ jobs:
     timeout-minutes: 10
     concurrency:
       group: e2e-screens-branch
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: write
@@ -345,7 +346,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ ! -d artifact/test-results/screens ]; then echo "No screenshots in this run."; exit 0; fi
+          if ! compgen -G "artifact/test-results/screens/*/*.png" >/dev/null; then echo "No screenshots in this run."; exit 0; fi
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
@@ -368,12 +369,12 @@ jobs:
             } > "pr-$PR/README.md"
             git add -A
             git commit -q -m "Screenshots for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
-            if git push -q origin e2e-screens; then echo "Pushed to e2e-screens/pr-$PR."; exit 0; fi
+            if git push -q origin e2e-screens; then echo "published=true" >> "$GITHUB_OUTPUT"; echo "Pushed to e2e-screens/pr-$PR."; exit 0; fi
             cd .. && echo "Another run pushed first; trying again." && sleep $((attempt * 5))
           done
           echo "::error::Couldn't push the screenshots to the e2e-screens branch."; exit 1
       - name: Link them in the e2e comment
-        if: steps.push.outcome == 'success'
+        if: steps.push.outputs.published == 'true'
         uses: actions/github-script@v7
         with:
           script: |
