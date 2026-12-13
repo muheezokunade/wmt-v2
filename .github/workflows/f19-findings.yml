@@ -37,7 +37,7 @@ jobs:
           status=0
           for f in supabase/tests/database/f19_*.test.sql; do
             echo "::group::$f"
-            out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -v ON_ERROR_STOP=1 -f "$f" 2>&1); rc=$?
+            out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 -f "$f" 2>&1); rc=$?
             echo "$out"
             echo "::endgroup::"
             if [ $rc -ne 0 ] || grep -q '^not ok' <<<"$out" || ! grep -qE '^1\.\.[0-9]+' <<<"$out"; then
