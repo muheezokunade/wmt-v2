@@ -79,6 +79,7 @@ The join form’s 13 px field-help links measured between 2.50:1 and 2.64:1 agai
 
 - [x] Public home pricing says 10 days free from the first check-in and ₦5,000 monthly thereafter. Today, membership and the covenant distinguish that fee from the charity pledge. [App Spec C5, C19 and C20](https://docs.google.com/document/d/1qhjnXFex5P3T-jKKS4O0rFyQtLpC6JN0oXDRYIMj0CU/edit).
 - [ ] Walk through join, sign-in and the welcome steps for their supported empty, error and confirmation states. Confirm the launch WhatsApp link, reminders and delivery from three Nigerian networks with test participants. C20 calls for email codes and Google sign-in.
+- [ ] **Sign-in capacity at $0 (F-06, #27 Reviewer 13 Dec).** Email codes alone can't carry 1,000 sign-ins in an hour on the free plan. Resend Free sends 100 emails a day, and `supabase/auth.json` caps sign-in emails at 100 an hour. So **Continue with Google is the main way in**: it sends no email. Email codes are the fallback. When email can't go, or a send fails, the sign-in screen says to continue with Google or wait. The beta note tells members to use Google first. A paid email plan is an option only if money becomes available.
 - [x] Privacy, Terms, contact and the fallback 404 rendered in the public build at all three widths.
 - [ ] Restore the old member and sign-in entry points. The tested aliases showed the 404 page. [Member links #101](https://github.com/muheezokunade/wmt-v2/issues/101), [Sign-in links #102](https://github.com/muheezokunade/wmt-v2/issues/102).
 
