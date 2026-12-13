@@ -1,0 +1,37 @@
+name: F-13 deploy queue drill
+# F-13 (#266) follow-up: two quick pushes both finish their production gate; the second waits for the
+# first instead of cancelling it. This drill copies deploy.yml's concurrency rule (a test checks they
+# match) and stands in for the smoke-and-rollback step with a 90-second wait. Nothing is deployed;
+# no secrets. Push twice to an f-13-deploy-queue* branch within a few seconds to run it.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f13-deploy-queue.yml'
+      - '.github/workflows/deploy.yml'
+      - 'scripts/testing/f13-deploy-queue.node.mjs'
+  push:
+    branches: ['f-13-deploy-queue*']
+permissions:
+  contents: read
+concurrency:
+  group: f13-deploy-queue-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: deploy.yml queues on main
+        run: node --test scripts/testing/f13-deploy-queue.node.mjs
+      - name: Stand-in for the production smoke and rollback (90 s)
+        if: ${{ !cancelled() && github.event_name == 'push' }}
+        run: |
+          echo "gate started $(date -u +%H:%M:%S) for ${GITHUB_SHA::7}"
+          sleep 90
+          echo "gate finished $(date -u +%H:%M:%S) for ${GITHUB_SHA::7}" | tee -a "$GITHUB_STEP_SUMMARY"
