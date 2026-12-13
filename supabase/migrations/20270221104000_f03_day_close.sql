@@ -47,6 +47,7 @@ begin
     limit 1
   ) p
   where m.status='active' and (p_space is null or m.space_id=p_space)
+    and not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.status<>'done')
   order by p.lock_due,m.space_id,m.user_id limit p_limit
   on conflict(space_id,user_id,day) do nothing;
   get diagnostics v_count=row_count;
@@ -113,6 +114,7 @@ declare
   v_report jsonb;
   v_seen integer;
   v_budget integer:=200;
+  v_discovery_budget integer:=200;
   v_closed integer:=0;
   v_round integer:=0;
 begin
@@ -121,7 +123,9 @@ begin
   -- Each inner batch remains per-Space, and processing always consumes the remaining budget.
   while v_budget>0 and v_round<60 loop
     v_round:=v_round+1;
-    perform private.enqueue_day_closes(v_now,p_max_days,v_budget);
+    if v_discovery_budget>0 then
+      v_discovery_budget:=v_discovery_budget-private.enqueue_day_closes(v_now,p_max_days,v_discovery_budget);
+    end if;
     v_report:=private.process_day_close_batch(v_now,v_budget);
     v_seen:=(v_report->>'closed')::integer+(v_report->>'failed')::integer+(v_report->>'skipped')::integer;
     v_closed:=v_closed+(v_report->>'closed')::integer;
