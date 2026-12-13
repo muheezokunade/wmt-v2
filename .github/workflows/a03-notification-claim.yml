@@ -4,7 +4,7 @@ on:
     paths:
       - '.github/workflows/a03-notification-claim.yml'
       - 'supabase/tests/database/a03_notification_claim.test.sql'
-      - 'supabase/migrations/20270221135000_a03_notification_claim.sql'
+      - 'supabase/migrations/20270221145000_a03_notification_claim.sql'
       - 'workers/notify/src/sender*'
 permissions:
   contents: read
