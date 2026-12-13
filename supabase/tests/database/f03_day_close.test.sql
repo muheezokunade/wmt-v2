@@ -76,14 +76,14 @@ insert into private.day_close_queue(space_id,user_id,day,lock_due,status,attempt
 values ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000002','2027-03-15','2027-03-16 22:00+00','retry',4),
        ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000002','2027-03-17','2027-03-17 22:00+00','pending',0);
 select is(private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003',clock_timestamp()-interval '1 second')->>'closed','0','F-03: expired soft deadline starts no item');
-do $
+do $$
 begin
   perform set_config('wmt.test_now','2027-03-18 00:00+00',true);
   perform set_config('wmt.f03_fixture_fault','on',true);
   perform private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003');
   perform set_config('wmt.f03_fixture_fault','off',true);
   perform private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003');
-end $;
+end $$;
 select is((select string_agg(status||':'||attempts,',' order by day) from private.day_close_queue
   where space_id='f0300000-0000-4000-8000-000000000003' and day in ('2027-03-15','2027-03-17')),
   'dead:5,done:1','F-03: fifth failure is dead and the later day can close');
