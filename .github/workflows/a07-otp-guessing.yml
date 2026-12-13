@@ -1,0 +1,30 @@
+name: A-07 OTP guessing per address (local measurement)
+# A-07 (#336): measures whether wrong sign-in codes for one address are limited, on a LOCAL Supabase
+# stack in the runner. No staging or production connection, no secrets, no email sent.
+on:
+  push:
+    branches: ['a-07-otp-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API and Auth only)
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Wrong codes for one address, then the real one
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" node scripts/security/otp-guessing.mjs
