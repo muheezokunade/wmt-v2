@@ -1,0 +1,244 @@
+# WMT v2 architecture (F-16)
+
+**Current as of 13 Dec 2026 (Builder (Claude), #269).** One page to start from: how the system is put
+together, where each rule lives, and what we know is weak. It points at code and decisions instead of
+copying them. The rules themselves are in **07 App Spec Part C** and the **Decisions tab** of the tracker;
+a decision overrides this page. `scripts/engineering/architecture-check.mjs` fails CI when a Worker,
+a workflow or an app area exists that this page doesn't name, or when a section below is missing.
+
+## System
+
+WMT v2 is a mobile-first web app (installable PWA) for accountability groups called **Spaces**; WMT itself
+is the first Space. It has four parts, all on free or near-free tiers (Dec-01; production moves to the paid
+Supabase organisation before go-live, #27 13 Dec):
+
+| Part | What | Where |
+|---|---|---|
+| App | React 18 + Vite + TypeScript, React Router 7, TanStack Query; service worker for offline and push | `src/`, `public/push-sw.js`, Cloudflare Pages (`wmt-v2.pages.dev`, `app.wemovetomorrow.com`) |
+| Database and auth | Supabase Postgres (RLS on every table), Supabase Auth, pg_cron | `supabase/migrations` (111 files), `supabase/tests/database` (pgTAP) |
+| Workers | Cloudflare Workers for anything that needs a secret or an outside service | `workers/` |
+| Automation | GitHub Actions: CI, deploys, migrations, backups, staging proofs, checks | `.github/workflows` |
+
+The **database is the source of truth for every rule that changes points, money or obligations** (day
+scoring, coins, XP, belts, missed-day items, payments). The app shows and asks; the database decides. The
+app repeats a few rules only to answer instantly (see Known debt).
+
+**App areas** (`src/routes`): Today and the tick sheet (`src/routes/today`), Close your day
+(`src/routes/close`), Goals and Plan the month (`src/routes/goals`), Community, the feed and Buddy Family
+(`src/routes/community`, `src/routes/feed`, `src/routes/tabs`), Seasons (`src/routes/seasons`), the weekly
+story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`, `src/routes/learn`,
+`src/routes/money`, `src/routes/donations`), missed days and grace (`src/routes/missed`,
+`src/routes/grace`), certificates (`src/routes/certificates`), the inbox (`src/routes/notifications`),
+You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), sign-in (`src/routes/auth`),
+admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
+`/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
+first bundle (first route ≤ 200 KB compressed, checked in CI).
+
+## Database
+
+- **Tenancy: one Postgres, every member table carries `space_id`.** RLS policies check membership through
+  `private.is_member(space)`, `private.has_role(space, roles)` and `private.current_user_id()`.
+  `supabase/tests/database/01_space_isolation.test.sql` proves one Space can't read or write another's rows,
+  and covers every new table. A member in two Spaces is tested by `api-access.mjs` (F-19, #315) and A-02.
+- **Two schemas besides `public`:** `private` (helpers, triggers, rate limits, job state; no grants to
+  `anon` or `authenticated`) and `migration` (the move from the old app; only the database owner).
+- **Ledgers, then balances.** `coin_ledger` and `xp_ledger` are append-only (corrections are reversing
+  rows); `member_stats` (coins, XP, streak) is maintained from them by triggers and checked by
+  `private.stats_drift()` and `read_ledger_integrity()` (F-18). Belts are rows in `member_belts`, reached
+  once and never removed (DEC-13).
+- **The day engine** (`20261209090000_day_engine.sql` and later): `task_days` hold ticks (each with a
+  `mutation_id`, so a retry never counts twice); `private.close_member_day` scores a day into `day_results`
+  (perfect, met at the Space standard, missed, or leave/free/no tasks), pays day coins and XP, and raises
+  missed-day items (`miss_items`). A late tick (synced within 14 days, DEC-22) re-scores with reversing rows.
+- **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
+  `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
+  in `public` is executable by `anon`).
+- **Migrations** are forward-only, named `YYYYMMDDHHMMSS_name.sql`, applied by CI only (staging on merge,
+  production through `migrations.yml`/`go-live.yml` with Muheez). Staging refuses one older than main's
+  newest; numbers are claimed on #27.
+
+## Data flows
+
+- **A tick:** Today → confirm sheet (Dec-39) → the app updates the ring at once and queues the tick in
+  `localStorage` (`wmt.pending-ticks.v1`, `src/lib/ticks.ts`) → RPC writes `task_days` → when the day locks
+  (11pm member time, DEC-19), `close_due_days` (pg_cron, every 15 minutes) scores it. Offline ticks sync later.
+- **Close your day:** `save_journal_entry` → `journal_entries` (private by default, shared per entry, D-18)
+  → `close_day` XP once per day.
+- **Missed day:** the engine raises the member's voice note, the buddy's note and the donation
+  (`miss_items`, DEC-14); bail-outs, pardons (panel, DEC-18), extensions (owner only, Dec-52) and grace
+  (`src/routes/grace`) change them; overdue items pause ticking (DEC-21).
+- **Notifications:** `private.queue_due_notifications` (pg_cron) writes the outbox (`notifications`, one
+  row per dedupe key; quiet hours; 4 a day except urgent) → the notify Worker claims, pushes (VAPID web
+  push) and reports. The inbox reads the same rows.
+- **Files** (voice notes, images): the app asks the files Worker for a signed upload to R2; rows in
+  `files`; 90-day retention unless starred (Dec-54).
+- **Payments:** see Payments.
+- **The move from the old app:** `docs/migration-map.md` (MG-01/MG-02).
+
+## Service dependencies
+
+| Service | Used for | Called from | If it's down |
+|---|---|---|---|
+| Supabase (Postgres, Auth, PostgREST) | everything | app, Workers, Actions | the app shows cached data and queues ticks |
+| Cloudflare Pages / Workers / R2 | app hosting, Workers, files | — | Workers fail closed (no payment starts, no upload) |
+| Paystack (test mode until B-15) | membership payments, renewals, refunds | payments Worker | checkout says so; the sweep and nightly reconcile catch up |
+| Web push services (Apple, Google, Mozilla) | notifications | notify Worker | the inbox still has every notification |
+| Aladhan | prayer times (G-17) | app | cached times or a clear "couldn't load" note |
+| Quran Foundation API | the Mushaf reader (G-15/G-16) | quran Worker | the reader says so |
+| Sentry (EU) | errors from the app and Workers | app, `workers/shared/sentry.ts` | nothing user-facing |
+| UptimeRobot / Actions uptime | uptime alerts | outside / `uptime.yml` | — |
+| Email (Supabase Auth's sender) | sign-in codes | Supabase | sign-in by Google still works (F-06) |
+
+## Authentication and authorisation
+
+- **Sign-in:** Supabase Auth, email one-time code (8 digits planned under A-07) and Google (DEC-06). No
+  passwords. Sessions in `localStorage` (`wmt-auth`) with "remember this phone"; signing out revokes the session on
+  the server too (F-19, #317).
+- **Roles per Space:** owner, admin, member (`memberships.role`). **Owners and admins must pass TOTP
+  (`aal2`)** for admin rights; at `aal1` they count as members (F-10, #307); the payments Worker checks `aal2`
+  before a refund (#328). Role changes go only through `set_member_role`, owner at aal2, audited (A-07, #345).
+- **Authorisation lives in the database:** RLS on every table, and checks inside each function. The app's
+  `AdminMfaGate` only hides screens. Workers check the member's token with `/auth/v1/user` and then pass
+  that user id to service-role functions; they never trust a user id from the browser.
+- **Rate limits:** `private.rate_limit_rules` (uploads, checkouts, data export, payment verify, test pushes,
+  certificate checks) and Supabase Auth's own limits (`supabase/auth.json`).
+
+## Payments
+
+- **One Paystack account (WMT's), test keys only until go-live (B-15); WMT pays Space owners outside the
+  app** (Dec-55). Fees per Space plan (`plans`, `subscriptions`); WMT absorbs the Paystack fee (Dec-02);
+  owners and admins pay nothing (Dec-46).
+- **Start:** the app asks the payments Worker (`/v1/checkout`, `/v1/card/update`) → the Worker checks the
+  token, opens an invoice and a pending payment, initialises Paystack → Paystack Popup in the app.
+  **Nothing is granted until the verified webhook** (`/v1/paystack/webhook`, signature-checked, idempotent)
+  applies the payment.
+- **Renewals and retries** charge the saved authorisation from the Worker's cron; trials end on day 10 with
+  5 days' grace (Dec-20, Dec-47); `block_lapsed_memberships` (pg_cron) pauses ticking after grace.
+- **Safety nets:** `verifyReturn` on the return page, the PAY-08 pending sweep, nightly reconciliation
+  against Paystack (PAY-05), refunds by an owner/admin at aal2 (A-03, F-10), webhook replay protection
+  (PAY-03). Payment records outlive a deleted account without personal data for 6 years (Dec-32).
+
+## Background jobs
+
+| Where | Job | When |
+|---|---|---|
+| pg_cron | `close_due_days` (score locked days) | every 15 minutes |
+| pg_cron | `queue_due_notifications` | 5, 20, 35, 50 past each hour |
+| pg_cron | `trial_payments`, `block_lapsed_memberships`, `renewal_reminders`, `expire_pardons`, `queue_learn_milestones` | hourly |
+| pg_cron | `expire_extension_requests` | every 10 minutes |
+| pg_cron | `end_cancelled_memberships`; `post_family_prompts` | daily; Mon and Thu 07:00 |
+| Worker cron (production only, A-03) | notify: claim and push; payments: one job per minute (retries, renewals, sweep, reconcile at 00:32 UTC) | every minute |
+| Staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
+| Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes |
+| Actions | `backups.yml` (encrypted to R2), `accounts.yml`, `retention.yml`, `auth-config.yml`, `a06-usage.yml`, `staging-cleanup.yml` | daily |
+| Actions | `migration-dry-run.yml` (Mondays), `dependency-audit.yml` (Mondays) | weekly |
+
+Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health is read from
+`private.job_expectations` and `read_job_health()` (F-07).
+
+## Deployment
+
+- **Every change is a pull request**; the Reviewer merges; nobody else does. CI (`ci.yml`): type check,
+  lint, unit tests, build, bundle budget; `migrations.yml`: every migration on a fresh database, the whole
+  pgTAP suite, a dry run against staging; `deploy.yml`: a Pages preview per PR, e2e against staging at 390,
+  820 and 1440 px with a per-PR synthetic member; `workers.yml`: Worker tests (deploy from main only).
+- **Staging** gets every merge: migrations, Workers (`workers.yml`, `quran-worker.yml`,
+  `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
+  `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
+  (`f13-release-gate.yml`, smoke and rollback) and `LIVE_WORKERS` control.
+- **Feature switches without a deploy:** `LIVE_WORKERS` (which production Workers the app uses),
+  `STAGING_DISABLED_CAPABILITIES`, and per-Space pauses for checkouts and uploads (F-13, #350).
+- Runbooks: `docs/runbooks/go-live.md`, `migration-switch.md`, `backups.md`, `deployment-safety.md`,
+  `credential-rotation.md`.
+
+## Security boundaries
+
+- **The browser holds only the public anon key and the member's own token.** Anything with a secret
+  (service key, Paystack secret, VAPID private key, R2 keys, Quran Foundation client) lives in a Worker or
+  in GitHub environment secrets. `gitleaks` and GitGuardian scan every PR (`secret-scan.yml`).
+- **Staging and production are separate projects and environments.** Workflows refuse the production
+  project ref unless they are production workflows; pull request code runs only against staging.
+- **Service-role functions** (`claim_notifications`, `start_test_push`, `begin_membership_payment`, ...)
+  are executable by `service_role` only; Workers pass the user id they got from Auth.
+- **Old app:** read-only role `wmt_migration_ro`; never written (Dec-49).
+- **Personal data:** Sentry gets no headers, bodies, cookies, query strings or user; logs print counts,
+  not names or emails; staging uses synthetic members only.
+- **CORS:** each Worker allows the app's origins and, on staging only, pull request previews.
+
+## Decisions and trade-offs
+
+- **Postgres does the rules (RLS, triggers, definer functions) instead of an API server.** One place to
+  enforce, testable with pgTAP, no server to run. Cost: SQL that is long and harder to review; migrations
+  that redefine functions (see Known debt).
+- **Free tiers until go-live** (Dec-01, Workers Free, Supabase Free on staging): 5 crons per account and
+  50 subrequests per Worker run shape the jobs (A-03, AP-08); production moves to Supabase Pro.
+- **Ledgers, not balances** (G-03): exact rebuilds and audits; costs more rows (retention, A-06).
+- **Offline-first ticks with a 14-day sync window** (DEC-22): members in poor signal don't lose a day; a
+  late tick re-scores with reversing rows. Went against the review's advice; watched in the beta.
+- **Web push, not native apps:** one codebase; iPhone needs the Home Screen install (iOS 16.4+).
+- **One Paystack account, owners paid outside the app** (Dec-55): no subaccounts to manage; manual payouts.
+- **Synthetic e2e members per PR and per run** instead of shared fixtures: no races between PRs; costs
+  setup time and cleanup rules.
+
+## Known debt
+
+From the codebase review for F-16 (13 Dec). Each has a file reference; the first two have a guard in CI.
+
+1. **Import cycle in the payments Worker:** `handler.ts` imports `checkout.ts` and `adminRefund.ts`, which
+   import `rpc`, `serviceHeaders` and `verify` back from `handler.ts`. It works (ES modules resolve it) but
+   makes the order of initialisation fragile. Fix: move those helpers into their own module. Left for the
+   payments owner (open PRs touch these files); `scripts/engineering/import-cycles.mjs` carries it as the
+   only known cycle and fails on any new one.
+2. **Belt thresholds in two places:** `src/lib/beltDefinitions.ts` and `private.belt_lines()`. Guarded by
+   `src/lib/belts.contract.test.ts`, which fails when they differ.
+3. **The day score is computed twice:** `score()` in `src/lib/today.ts` for the instant ring and
+   `private.close_member_day` for the real result. Same rule (perfect, the Space standard, a missed MUST),
+   two languages. A contract test like the belts one would guard it.
+4. **Worker HTTP helpers copied per Worker:** the preview-origin check (in `workers/registration`,
+   `workers/files`, `workers/payments`, `workers/quran`, `scripts/preview-smoke.mjs`), CORS replies and
+   the Supabase service-key headers (`workers/payments/src/handler.ts`, `reconcile.ts`,
+   `workers/notify/src/sender.ts`). `workers/shared/` (Sentry, #370) is the place for them.
+5. **Script helpers copied:** about 15 scripts build the same service-key headers, and four
+   (`e2e/setup-member.mjs`, `e2e/setup-signup.mjs`, `scripts/staging/proofs/account.mjs`,
+   `scripts/staging/fixtures/account.mjs`) repeat the admin sign-in-link session. One helper in
+   `e2e/helpers/` would do.
+6. **Functions redefined across migrations:** `private.queue_due_notifications` is defined in three
+   migrations, and `migration.run_history` is renamed and wrapped seven times. Correct, but the current
+   body of a function is only found by reading the latest migration that touches it. Mitigation: the
+   F-19 inventory (`docs/security/f19-definer-inventory.md`, `definer-catalog.sql`) lists the definer
+   functions; reading the live definition is `select pg_get_functiondef('schema.name'::regproc)`.
+7. **Two rate-limit styles:** counters (`private.rate_limit_hit`) and row counts
+   (`private.rate_limit_rows`). Both are in `private.rate_limit_rules`; fine, but pick one for new limits
+   (counters).
+8. **Many per-finding workflows** (`f*.yml`, `a*.yml`) that each start a local Supabase: good evidence
+   while hardening, but slow and repetitive. Fold the lasting ones into `migrations.yml`/`ci.yml` after
+   launch.
+
+No needless abstraction stood out: the app has thin `src/lib/*` data modules over Supabase and plain
+components; Workers are small handlers.
+
+## Index: Workers, workflows and app areas
+
+Every Worker, every workflow and every app area must be named on this page (checked in CI).
+
+**Workers:** `workers/files` (signed R2 uploads and downloads), `workers/payments` (Paystack: checkout,
+webhook, renewals, retries, sweep, reconcile, refunds), `workers/notify` (web push sender, Send a test),
+`workers/quran` (Mushaf reader proxy to the Quran Foundation API), `workers/registration` (website sign-ups
+for 2027 seasons), and from #370 `workers/shared` (code shared by the Workers: Sentry).
+
+**App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
+`src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
+`src/routes/grace`, `src/routes/learn`, `src/routes/missed`, `src/routes/money`,
+`src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`,
+`src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
+`src/routes/you`.
+
+**Workflows** (`.github/workflows`):
+
+| Group | Workflows |
+|---|---|
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `migrations.yml`, `go-live.yml` |
+| Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml` |
+| Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml` |
+| Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml` |
+| Hardening evidence (one per finding) | `a02-family-space.yml`, `a03-cron-count.yml`, `a07-member-roles.yml`, `ap08-producers.yml`, `f01-local.yml`, `f04-coin-guard.yml`, `f05-reversal.yml`, `f06-signin-email.yml`, `f07-heartbeat.yml`, `f07-job-health.yml`, `f10-admin-mfa.yml`, `f10-refund-aal2.yml`, `f11-export-limit.yml`, `f11-rate-limits.yml`, `f11-sign-in-limits.yml`, `f11-verify-limit.yml`, `f12-wmt-assumptions.yml`, `f13-feature-flags.yml`, `f13-old-app-compat.yml`, `f13-release-gate.yml`, `f13-rollback-drill.yml`, `f13-smoke-regression.yml`, `f15-budget.yml`, `f17-local-resilience.yml`, `f18-ledger-integrity.yml`, `f19-anon-execute.yml`, `f19-api-access.yml`, `f19-file-content.yml`, `f19-findings.yml`, `f19-key-rotation-drill.yml`, `f19-safe-path.yml`, `f19-session.yml`, `f20-notifications.yml`, `f20-quiet-hours.yml`, `f20-reminder-currency.yml`, `f20-space-plan.yml`, `f20-three-spaces.yml` |
