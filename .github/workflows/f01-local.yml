@@ -38,8 +38,10 @@ jobs:
         run: |
           set -euo pipefail
           export NODE_PATH="$RUNNER_TEMP/load/node_modules"
-          # Default disposable CLI database only. No repository or environment secrets.
-          export PGPASSWORD=postgres
+          # Read only the disposable CLI container's local setting, never a repository secret.
+          PGPASSWORD=$(docker exec supabase_db_wmt-v2 printenv POSTGRES_PASSWORD)
+          test -n "$PGPASSWORD"
+          export PGPASSWORD
           node scripts/load/run.cjs | tee "$RUNNER_TEMP/launch.log"
       - name: Report local results
         if: always()

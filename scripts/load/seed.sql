@@ -6,7 +6,8 @@ begin
   end if;
 end $$;
 -- Keep the real wall-clock scheduler out of the simulated hour.
-update cron.job set active = false;
+select cron.alter_job(jobid, active := false)
+from cron.job where username = current_user and active;
 select set_config('wmt.test_now', '2027-03-10 22:30+01', true);
 create temp table cohort on commit drop as
 select n, md5('member-'||n)::uuid as member, md5('goal-'||n)::uuid as goal,
