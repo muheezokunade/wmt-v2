@@ -1,0 +1,51 @@
+name: A-02 Buddy Family stays in its Space (local)
+# A-02 (#332) regression test. Nothing here reaches staging or production, and there are no secrets:
+#   database - pgTAP on a fresh LOCAL database: a family member in one Space sees nothing of the
+#              member's other Spaces, and family consent belongs to one membership.
+#   suite    - on branch pushes, the whole pgTAP suite, so a clash with an older test shows early.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a02-family-space.yml'
+      - 'supabase/tests/database/a02_family_space.test.sql'
+      - 'supabase/migrations/20270221125000_a02_family_space.sql'
+  push:
+    branches: ['a-02-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a02-family-space-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A-02 database checks
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/a02_family_space.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.16' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db

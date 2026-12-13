@@ -1,0 +1,70 @@
+name: F-13 feature flags (local)
+# F-13 (#266) regression tests for the switches that pause checkouts or uploads without a deploy:
+# the pgTAP file on a fresh LOCAL database, the files and payments Workers' unit tests (database
+# faked), and the app's messages. No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f13-feature-flags.yml'
+      - 'supabase/tests/database/f13_feature_flags.test.sql'
+      - 'supabase/migrations/20270221128000_f13_feature_flags.sql'
+      - 'workers/files/src/handler*.ts'
+      - 'workers/payments/src/checkout*.ts'
+      - 'src/lib/feature-paused.test.ts'
+      - 'src/lib/files.ts'
+      - 'src/lib/membership.ts'
+  push:
+    branches: ['f-13-feature-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f13-feature-flags-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-13 switches in the database
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f13_feature_flags.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.15' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  workers-and-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Workers answer 503 feature_paused, and the app says paused
+        run: npx vitest run workers/files/src/handler.test.ts workers/payments/src/checkout.test.ts src/lib/feature-paused.test.ts
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
