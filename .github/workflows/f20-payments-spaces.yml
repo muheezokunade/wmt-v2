@@ -1,0 +1,51 @@
+name: F-20 payments for every Space (local)
+# F-20 / F-12 regression test for the payments jobs in a Space that isn't WMT: a plan for a Space
+# created with a fee, the plan's currency kept, and reminders in the plan's currency and the Space's
+# date. The pgTAP file on a fresh LOCAL database. No staging, no Paystack call, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f20-payments-spaces.yml'
+      - 'supabase/tests/database/f20_payments_spaces.test.sql'
+      - 'supabase/migrations/20270221123000_f20_payments_spaces.sql'
+  push:
+    branches: ['f-20-payments-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f20-payments-spaces-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-20 payments in two Spaces
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f20_payments_spaces.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
