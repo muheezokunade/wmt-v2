@@ -141,6 +141,16 @@ describe('Settings (G-10)', () => {
     expect(click).toHaveBeenCalled();
     click.mockRestore();
   });
+
+  it('F-11: says when the hourly download limit is reached, not "check your connection"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(you.buildMyDataZip).mockRejectedValue({ code: 'PT429', message: 'slow_down', hint: 'Try again in 3600 seconds' });
+    open('/you/settings');
+    await user.click(await screen.findByRole('button', { name: 'Download my data' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You’ve downloaded your data several times this hour. Please try again in an hour.',
+    );
+  });
 });
 
 describe('Delete my account (G-10)', () => {
