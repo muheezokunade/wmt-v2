@@ -7,6 +7,7 @@
 // Usage: SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... DB_URL=postgresql://... \
 //          node scripts/security/session-revocation.mjs
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 const { SUPABASE_URL: url, ANON_KEY: anonKey, SERVICE_KEY: serviceKey, DB_URL: dbUrl } = process.env;
 if (!url || !anonKey || !serviceKey || !dbUrl) throw new Error('SUPABASE_URL, ANON_KEY, SERVICE_KEY and DB_URL are needed');
@@ -37,7 +38,7 @@ const brief = (r) => `HTTP ${r.status} ${JSON.stringify(r.data)?.slice(0, 160)}`
 
 const run = Date.now().toString(36);
 const email = `qa-f19-session-${run}@example.test`;
-const password = `f19-${run}-local`;
+const password = randomBytes(24).toString('base64url'); // made fresh each run, never stored
 const made = await call('/auth/v1/admin/users', { method: 'POST', key: serviceKey, body: { email, password, email_confirm: true } });
 if (made.status >= 300) throw new Error(`Making the member failed: HTTP ${made.status}`);
 const me = made.data.id;
