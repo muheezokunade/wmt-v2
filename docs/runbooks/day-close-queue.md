@@ -1,0 +1,7 @@
+# F-03 day-close operator handoff (staging review)
+
+The periodic call still runs on the existing 15-minute database schedule via F-07. One call discovers at most 200 due member-days and processes at most 200 rows in a single Space ordered by lock time, with per-member day order and unique queue identity. Each item uses its own rollback boundary inside the batch. A failed item records its SQLSTATE and becomes eligible to retry after 15 minutes; successfully processed siblings are retained. A process abort before transaction commit leaves no durable penalties from that attempt, and a repeat recomputes candidates or resumes previously committed queue rows.
+
+The day closer records one F-07 receipt per batch, with processed rows and a non-OK status for partial failures. A heartbeat alone is not a backlog-capacity signal. No external alert is enabled by this PR. Reviewer should inspect ready/retry counts and the oldest due age as aggregate values; never dump raw member records to an issue. Queue retention, worker cadence and any backfill policy need separate review before rollout.
+
+The exact disposable test exercises a deliberately interrupted attempt, a controlled failure of one synthetic day, resume after the retry boundary, two unique reflection penalties, and a failed batch receipt. It does not prove process-level host recovery, wall-clock service timing, 10,000-member throughput or an external alert. Do not run a shared-staging or production load test to close these gaps; F-01 owns separately scoped performance evidence.
