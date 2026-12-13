@@ -25,3 +25,18 @@ jobs:
           printf '%s\n' "$result"
           grep -q '^1\.\.6$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: Read the exact prior PAY-08 proof
+        uses: actions/checkout@v4
+        with:
+          ref: 6b749ba8a25612aaecd93166e06ddd22bd13b192
+          path: prior-proof
+          persist-credentials: false
+      - name: F-05 prior PAY-08 proof no longer reports OPEN
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          bash scripts/staging/fixtures/rehearse.sh "$db"
+          result=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -v first_name=Replayfix -f prior-proof/scripts/staging/prove-payment-edges.sql 2>&1)
+          printf '%s\n' "$result"
+          grep -Fq 'Consecutive paid-period reversal blocked: f' <<< "$result"
+          if grep -Fq 'OPEN PAY-08' <<< "$result"; then exit 1; fi
