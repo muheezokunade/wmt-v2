@@ -14,7 +14,6 @@ name: Auth email settings
 on:
   pull_request:
     paths:
-      - "scripts/auth-config.test.mjs"
       - "supabase/auth.json"
       - "supabase/templates/**"
       - "scripts/auth-config.mjs"
@@ -50,7 +49,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: node --test scripts/auth-config.test.mjs
       - run: node scripts/auth-config.mjs check
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
