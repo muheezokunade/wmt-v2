@@ -1,0 +1,21 @@
+name: F-17 local-only resilience harness
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f17-local-resilience.yml'
+      - 'scripts/resilience/**'
+permissions:
+  contents: read
+jobs:
+  local-resilience:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm exec -- vitest run scripts/resilience/f17-scenarios.test.mjs --reporter=verbose
