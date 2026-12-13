@@ -68,6 +68,10 @@ begin
   execute 'set local role authenticated';
 end $$;
 
+-- F-11: this file checks what the export holds, not how often it may run (f11_export_limit does),
+-- so it lifts the 5-an-hour limit inside its own transaction.
+update private.rate_limit_rules set max_hits = 1000 where name = 'data_export_member';
+
 -- Download my data ---------------------------------------------------------------------------
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa11');
 select is(public.export_my_data() -> 'profiles' -> 0 ->> 'first_name', 'Amina', 'the export holds my profile');

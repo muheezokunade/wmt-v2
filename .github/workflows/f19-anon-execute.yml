@@ -1,0 +1,28 @@
+name: F-19 disposable anon-execute guard
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-anon-execute.yml'
+      - 'supabase/tests/database/f19_anon_execute.test.sql'
+      - 'supabase/migrations/20270221108000_f19_anon_execute.sql'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      # A fresh local database only; nothing here connects to staging.
+      - run: supabase db start
+      - name: F-19 no SECURITY DEFINER function executable by anon
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f19_anon_execute.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.6$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi

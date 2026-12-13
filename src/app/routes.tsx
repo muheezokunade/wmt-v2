@@ -57,17 +57,23 @@ export const routes: RouteObject[] = [
       { handle: { title: "Season · Community" }, path: '/community/seasons/:id', lazy: () => import('../routes/seasons/SeasonPage') },
       // D-07: the family space (07 Part B) and, for owners and admins, building families.
       { handle: { title: "Family" }, path: '/community/family', lazy: () => import('../routes/community/FamilySpace') },
-      { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
-      // D-12: free days (DEC-17).
-      { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
-      // A-01: the missed-day queue.
-      { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
-      // D-20: requests for more time (only the owner decides).
-      { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
-      // Dec-58: what members reported from Settings.
-      { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
-      { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
-      { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
+      // F-10 (#263): owners and admins pass a second sign-in step (authenticator app) first.
+      {
+        lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
+        children: [
+          { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
+          // D-12: free days (DEC-17).
+          { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
+          // A-01: the missed-day queue.
+          { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+          // D-20: requests for more time (only the owner decides).
+          { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
+          // Dec-58: what members reported from Settings.
+          { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
+          { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
+          { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
+        ],
+      },
       { path: '/grow', element: <Navigate to="/grow/quran" replace /> },
       { handle: { title: 'Memorise · Grow' }, path: '/grow/quran/memorise', lazy: () => import('../routes/quran/Memorise') },
       { handle: { title: "Focus · Qur'an · Grow" }, path: '/grow/quran/focus', lazy: () => import('../routes/quran/Focus') },

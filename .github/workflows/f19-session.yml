@@ -1,0 +1,75 @@
+name: F-19 session revocation (local)
+# F-19 session revocation regression tests. Nothing here reaches staging or production, and there
+# are no secrets:
+#   database - pgTAP on a fresh LOCAL database: the pre-request check refuses a token whose session ended.
+#   api      - a LOCAL Supabase stack: a synthetic member signs in on two devices, signs out on one, then
+#              everywhere; each old access token must stop working at once (scripts/security/session-revocation.mjs).
+#   suite    - on branch pushes, the whole pgTAP suite, so a clash with an older test shows early.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-session.yml'
+      - 'supabase/tests/database/f19_session_revocation.test.sql'
+      - 'supabase/migrations/20270221120000_f19_session_revocation.sql'
+      - 'scripts/security/session-revocation.mjs'
+  push:
+    branches: ['f-19-session-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f19-session-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-19 session database checks
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f19_session_revocation.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.7' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API and Auth only)
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Signing out ends the session, through the real API
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+          SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" DB_URL="$DB_URL" \
+            node scripts/security/session-revocation.mjs
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db

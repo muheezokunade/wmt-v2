@@ -5,6 +5,7 @@ import { Button, FieldHelp, SubHeader, Toggle } from '../../components/ui';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
+import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
 import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
@@ -26,6 +27,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const profile = useProfile(userId);
+  const familyConsent = useFamilyConsent(space.id, userId);
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
@@ -103,8 +105,14 @@ export function Component() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       setDataDone(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded. Check your downloads folder.');
-    } catch {
-      setError("We couldn't build your download. Check your connection and try again.");
+    } catch (err) {
+      // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
+      const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
+      setError(
+        limited
+          ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
+          : "We couldn't build your download. Check your connection and try again.",
+      );
     } finally {
       setBusy(null);
       setProgress(null);
@@ -112,7 +120,8 @@ export function Component() {
   }
 
 
-  const sharing = Boolean(profile.data?.family_visibility_at);
+  // A-02: what this Space's Buddy Family sees follows the consent on this Space's membership.
+  const sharing = hasFamilyConsent(familyConsent.data, profile.data?.family_visibility_at);
   const zoneNow = profile.data?.time_zone ?? 'Africa/Lagos';
   const zonePending = profile.data?.time_zone_next ?? null;
   const zoneShown = zone || zonePending || zoneNow;

@@ -30,7 +30,7 @@ describe('Learn', () => {
   });
 
   it('shows a ring for the course and links to the next unfinished lesson', () => {
-    render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    render(<MemoryRouter>
       <LearnView base="/grow/learn" courses={[course]} today="2026-12-08" />
     </MemoryRouter>);
     expect(screen.getByRole('img', { name: 'Data skills progress: 33%' })).toBeTruthy();
@@ -38,13 +38,13 @@ describe('Learn', () => {
   });
 
   it('shows current-week lessons, the next lesson and the completion state', () => {
-    const { rerender } = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    const { rerender } = render(<MemoryRouter>
       <CourseView base="/grow/learn" course={course} plan={[]} today="2026-12-08" />
     </MemoryRouter>);
     expect(screen.getByRole('heading', { name: 'Week 1 lessons' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue: Clean the data' })).toBeTruthy();
     const completed = { ...course, learn_lessons: course.learn_lessons.map((lesson) => ({ ...lesson, completed_at: '2026-12-08' })) };
-    rerender(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    rerender(<MemoryRouter>
       <CourseView base="/grow/learn" course={completed} plan={[]} today="2026-12-08" />
     </MemoryRouter>);
     expect(screen.getByRole('progressbar', { name: 'Course completion' }).getAttribute('aria-valuenow')).toBe('100');

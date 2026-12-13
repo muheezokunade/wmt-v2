@@ -5,9 +5,8 @@
 #   scripts/backup/restore-test.sh <dump-dir>
 #
 # The scratch project is a fresh `supabase init` in a temporary folder, so none of this repo's
-# migrations are applied: everything in it comes from the backup. It loads app-data.sql (public
-# and private schemas). data.sql also holds Supabase Auth's tables, which only restore into a
-# project on the same Auth version, so they are for real restores into a hosted project.
+# migrations are applied: everything in it comes from the backup.
+# PRs load application data. Archive drills load the full dump in an isolated local stack.
 set -euo pipefail
 dump="$(cd "${1:?usage: restore-test.sh <dump-dir>}" && pwd)"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -18,12 +17,26 @@ cd "$scratch"
 supabase init --force >/dev/null
 # The same Postgres major version as the projects (supabase/config.toml).
 sed -i.bak 's/^major_version = .*/major_version = 17/' supabase/config.toml
-supabase db start
+data=app-data
+input="$dump/app-data.sql"
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  data=data
+  input="$scratch/data.sql"
+  supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
+    { echo 'Local Supabase startup failed'; exit 1; }
+else
+  supabase db start
+fi
 
 # supabase_admin is the local superuser: the roles dump sets role parameters (for example
 # log_min_messages) and the data load needs session_replication_role, which postgres may not set.
 DB_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
-MIGRATION_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+if [ "$data" = data ]; then
+  psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "
+    select table_schema || '.' || table_name || '.' || column_name
+    from information_schema.columns where table_schema in ('auth','storage')" > "$scratch/catalog"
+  python3 "$repo/scripts/backup/archive.py" "$scratch/catalog" < "$dump/data.sql" > "$input"
+fi
 # Like the projects, the scratch database must not hand new tables to anon automatically (the
 # dashboard's "automatic API access" is off on staging and production). Otherwise the restore
 # would add grants the backed-up project never had, and the guard tests would rightly fail.
@@ -38,13 +51,43 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/schema.sql" \
   --file "$dump/auth-triggers.sql" \
   --command 'SET session_replication_role = replica' \
-  --file "$dump/app-data.sql"
+  --variable VERBOSITY=verbose --file "$input" >"$scratch/import.log" 2>&1 || {
+    # COPY diagnostics can include private data. Only expose the failing file/line.
+    grep -Eo '[a-z-]+[.]sql:[0-9]+:' "$scratch/import.log" | tail -1 || true
+    grep -Eo 'ERROR: +[A-Z0-9]{5}:' "$scratch/import.log" | tail -1 || true
+    line=$(grep -Eo "/$data.sql:[0-9]+:" "$scratch/import.log" | tail -1 | cut -d: -f2 || true)
+    if [[ "$line" =~ ^[0-9]+$ ]]; then
+      head -n "$line" "$input" | tr -d '"' | grep -Eo '^COPY (auth|storage|public|private)[.][a-z_]+ ' | tail -1 || true
+    fi
+    echo "Restore failed in $data import"
+    exit 1
+  }
 
-# Replay named pg_cron jobs as the same owner that applies migrations.
-# Older backups have no cron dump.
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  source "$repo/scripts/backup/restore-policy.sh"
+  present=$(psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "select to_regclass('public.spaces') is not null")
+  mode=$(restore_mode "$ARCHIVE_TARGET" "$present") || { echo 'Missing application schema'; exit 1; }
+  if [ "$mode" = empty ]; then
+    echo "::warning::empty project (pre-go-live). No application recovery verified."
+    exit 0
+  fi
+fi
+
+# The pg_cron jobs (older backups have none).
 if [ -s "$dump/cron-jobs.sql" ]; then
-  psql "$MIGRATION_DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
+  CRON_DB_URL="$DB_URL"
+  # A PR dry run applies pending migrations as postgres; restore named jobs
+  # under that same owner so rescheduling replaces, rather than duplicates, them.
+  if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
+    CRON_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+  fi
+  psql "$CRON_DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
   echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
+fi
+
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  bash "$repo/scripts/backup/check-auth.sh" "$ARCHIVE_TARGET"
+  echo "Seconds from download start to restored database and Auth checks: $(( $(date +%s) - DRILL_START ))"
 fi
 
 echo "Restored. Rows now in the scratch database:"
@@ -64,7 +107,7 @@ if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
     version="$(basename "$f")"; version="${version%%_*}"
     if ! grep -qx "$version" "$APPLIED_MIGRATIONS_FILE"; then
       echo "Applying new migration $(basename "$f")"
-      psql "$MIGRATION_DB_URL" \
+      psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
         --single-transaction --variable ON_ERROR_STOP=1 --quiet --file "$f"
       pending=$((pending + 1))
     fi
@@ -74,5 +117,13 @@ fi
 
 # The repo's database tests, run against the restored copy.
 mkdir -p supabase/tests
-cp -R "$repo/supabase/tests/database" supabase/tests/
+cp -R "${TEST_REPO:-$repo}/supabase/tests/database" supabase/tests/
+# Older cancellation tests count unrelated restored subscriptions. Backport
+# only the reviewed fixture isolation change for that exact test file.
+legacy=supabase/tests/database/44_cancel_membership.test.sql
+if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
+   [ "$(sha256sum "$legacy" | cut -d' ' -f1)" = 7d0663174794a735b64bb7f6d7426eb1091d3fe514863a5559c33b7cd70cb961 ]; then
+  echo "Backporting fixture-only cancellation assertions for legacy test 44"
+  patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
+fi
 supabase test db
