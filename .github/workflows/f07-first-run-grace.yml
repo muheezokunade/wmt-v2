@@ -1,0 +1,52 @@
+name: F-07 first-run grace (local)
+# F-07 (#260): job_health calls a job missing only once a run has been due since it was set up, so
+# the 10-minute health check doesn't go red for a daily job that hasn't had its first run yet.
+# pgTAP on a fresh LOCAL database with an injected clock. No staging, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f07-first-run-grace.yml'
+      - 'supabase/tests/database/f07_first_run_grace.test.sql'
+      - 'supabase/migrations/20270221170000_f07_first_run_grace.sql'
+  push:
+    branches: ['f-07-not-due-yet*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f07-first-run-grace-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-07 first-run grace
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f07_first_run_grace.test.sql 2>&1); rc=$?
+          echo "$out"
+          { echo '### F-07 first-run grace'; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.7' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
