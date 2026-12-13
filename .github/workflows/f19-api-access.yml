@@ -1,0 +1,46 @@
+name: F-19 API access tests (local stack)
+# Signs in synthetic owners, admins and members of two Spaces on a LOCAL Supabase stack in the
+# runner and calls the real API with each token. Nothing here reaches staging or production, and
+# the keys are the local demo keys the CLI prints.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-api-access.yml'
+      - 'scripts/security/api-access.mjs'
+      - 'supabase/migrations/**'
+  push:
+    branches: ['f-19-api-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f19-api-access-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API and Auth only)
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: F-19 access tests through the API
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"
+          SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" DB_URL="$DB_URL" \
+            node scripts/security/api-access.mjs | tee api-access.tap
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: f19-api-access
+          path: api-access.tap
+          if-no-files-found: ignore
