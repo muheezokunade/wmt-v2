@@ -15,7 +15,7 @@ permissions:
   contents: read
 concurrency:
   group: f13-deploy-queue-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   gate:
     runs-on: ubuntu-latest

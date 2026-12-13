@@ -19,9 +19,13 @@ on:
 permissions:
   contents: read
 
+# Previews cancel an older run of the same pull request. On main, a newer push waits for the running
+# deploy to finish its production smoke and any rollback, and never cancels it (F-13): a cancelled
+# gate could leave production on a build nobody checked. GitHub keeps one waiting run per group, the
+# newest, which deploys the newest commit.
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PAGES_PROJECT: wmt-v2
