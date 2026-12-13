@@ -45,3 +45,52 @@ test('AP-06: unrelated issue with same title is never modified',async()=>{
   assert.equal(api.issues[0].body,'human');
   assert.equal(api.issues.length,2);
 });
+
+test('AP-06: Job health is registered and its completed failure routes to jobs', async t => {
+  const { readFileSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { spawnSync } = await import('node:child_process');
+  const workflow = readFileSync(new URL('../../.github/workflows/ap06-report.yml', import.meta.url), 'utf8');
+  const dir = mkdtempSync(join(tmpdir(), 'ap06-job-health-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const payload = join(dir, 'event.json');
+  const preload = join(dir, 'mock-api.mjs');
+  const log = join(dir, 'incident.json');
+  const repo = 'muheezokunade/wmt-v2';
+  const jobUrl = 'https://github.com/' + repo + '/actions/runs/123/job/124';
+  writeFileSync(payload, JSON.stringify({
+    repository: { full_name: repo },
+    workflow_run: { name:'Job health', id:123, run_attempt:1, event:'schedule',
+      head_branch:'main', head_repository:{ full_name:repo } },
+  }));
+  writeFileSync(preload, `
+    import { writeFileSync } from 'node:fs';
+    globalThis.fetch = async (url, options) => {
+      if (!url.startsWith(${JSON.stringify('https://api.github.com/repos/' + repo + '/')})) {
+        throw new Error('Unexpected mocked destination');
+      }
+      if (url.includes('/attempts/1/jobs?')) return Response.json({jobs:[{
+        id:124, name:'Retry and stability', completed_at:'2026-12-13T12:00:00Z',
+        html_url:${JSON.stringify(jobUrl)}, conclusion:'failure',
+        steps:[{name:'Read job expectations',number:3,conclusion:'failure'}],
+      }]});
+      if (url.includes('/issues?')) return Response.json([]);
+      if (url.endsWith('/issues') && options.method === 'POST') {
+        writeFileSync(${JSON.stringify(log)}, options.body);
+        return Response.json({ number:1 },{status:201});
+      }
+      throw new Error('Unexpected mocked API operation');
+    };
+  `);
+  const result = spawnSync(process.execPath,
+    ['--import',preload,fileURLToPath(new URL('./report-workflow.mjs',import.meta.url))],
+    { env:{GITHUB_TOKEN:'local-fixture',GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:payload},encoding:'utf8',timeout:5000 });
+  assert.equal(result.status,0,result.stderr);
+  assert.match(workflow, /workflows:\s*\[[^\n]*\bJob health(?=,|\])/);
+  const issue=JSON.parse(readFileSync(log,'utf8'));
+  assert.deepEqual(issue.labels,['check-failure','domain:jobs']);
+  assert.equal(issue.title,'[check] Job health / Retry and stability');
+  assert.match(issue.body,/First failing step: Step 3: Read job expectations/);
+});
