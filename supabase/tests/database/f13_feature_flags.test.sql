@@ -72,17 +72,21 @@ select pg_temp.act_as('a1', 'aal2');
 select throws_ok($$ select public.set_feature_flag('f1300000-0000-4000-8000-0000000000aa', 'payments_checkout', true, 'admin try') $$,
   '42501', null, 'F-13: an admin cannot switch, only the owner');
 select pg_temp.act_as('a0', 'aal2');
-select lives_ok($$ select public.set_feature_flag('f1300000-0000-4000-8000-0000000000aa', 'payments_checkout', true, 'Space A takes payments again') $$,
-  'F-13: Space A''s owner at aal2 turns checkouts back on for Space A');
+-- F19-R5 (20270221185000): during an all-Spaces pause an owner can only turn things off for their Space.
+select lives_ok($$ select public.set_feature_flag('f1300000-0000-4000-8000-0000000000aa', 'payments_checkout', false, 'Space A keeps checkouts off') $$,
+  'F-13: Space A''s owner at aal2 sets Space A''s own checkout switch');
+reset role;
+set local role service_role;
+update public.platform_flags set enabled = true, reason = 'Drill over' where key = 'payments_checkout';
 reset role;
 select is(
   array[public.feature_enabled('payments_checkout', 'f1300000-0000-4000-8000-0000000000aa'),
         public.feature_enabled('payments_checkout', 'f1300000-0000-4000-8000-0000000000bb')],
-  array[true, false],
-  'F-13: the Space''s own switch wins for Space A; Space B still follows the all-Spaces switch');
+  array[false, true],
+  'F-13: once the all-Spaces pause ends, Space A''s own switch keeps it off; Space B is back on');
 select is((select count(*)::int from public.audit_log where action = 'feature_flag.set'
              and space_id = 'f1300000-0000-4000-8000-0000000000aa' and details ->> 'key' = 'payments_checkout'
-             and (details ->> 'to')::boolean),
+             and not (details ->> 'to')::boolean),
   1, 'F-13: the owner''s switch is in audit_log with the key and the new value');
 
 -- Who sees which switches --------------------------------------------------------------------------

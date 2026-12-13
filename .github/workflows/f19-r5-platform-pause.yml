@@ -1,0 +1,62 @@
+name: F19-R5 platform pause
+# F19-R5 (F-19 review, #381): the platform pause always wins; an owner can only turn things off while it is set.
+# Runs supabase/tests/database/f19_r5_platform_pause.test.sql on a LOCAL disposable database: on main's
+# schema an owner switches checkouts back on during the pause (red); with the migration they can't (green).
+# No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-r5-platform-pause.yml'
+      - 'supabase/tests/database/f19_r5_platform_pause.test.sql'
+      - 'supabase/migrations/20270221185000_f19_r5_platform_pause.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: F19-R5 on main's schema (expect the owner to beat the pause)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that file from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/database/f19_r5_platform_pause.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F19-R5 test on main
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f pr/supabase/tests/database/f19_r5_platform_pause.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R5 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx "not ok 1 - F19-R5: the owner's re-enable is refused while the platform pause is on" <<<"$out"
+          grep -qx 'not ok 3 - F19-R5: a Space row that says on does not beat the platform pause' <<<"$out"
+  after:
+    name: F19-R5 with the migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F19-R5 test with the migration
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f19_r5_platform_pause.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R5 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.8' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 8 ] && ! grep -q '^not ok' <<<"$out"
