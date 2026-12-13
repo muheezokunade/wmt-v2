@@ -1,7 +1,7 @@
 # Backups and restore (F-09)
 
 01 Engineering Design 11 asks for these:
-- a nightly `pg_dump`, encrypted, kept in R2 for 30 days
+- a scheduled `pg_dump`, encrypted, kept in R2 for 30 days
 - a restore test on the first Sunday of every month
 
 Supabase Free has no automatic backups, so this is the only copy. It must work before any real member uses v2.
@@ -11,7 +11,7 @@ Supabase Free has no automatic backups, so this is the only copy. It must work b
 | When | What | Where |
 | --- | --- | --- |
 | Every night, 02:30 UTC | Dump staging, encrypt with age, upload | `wmt-v2-backups/staging/<time>.tar.gz.age` |
-| Every night, 02:30 UTC | The same for production, **only when** the repo variable `BACKUPS_PRODUCTION_ENABLED` is `true` (off for now) | `wmt-v2-backups/production/…` |
+| 02:30, 08:30, 14:30 and 20:30 UTC | The same for production, **only when** the repo variable `BACKUPS_PRODUCTION_ENABLED` is `true` | `wmt-v2-backups/production/…` |
 | First Sunday, 04:00 UTC | Download the newest staging backup, decrypt it, restore it into a scratch database, run the pgTAP tests | GitHub Actions, "Backups" |
 | Every pull request that touches migrations or backups | Dump staging, restore it, run the tests. **Nothing is uploaded.** | GitHub Actions, "Dry run" |
 
@@ -19,7 +19,7 @@ Each backup is a `tar.gz` made with Supabase's own CLI. It holds:
 - `roles.sql`
 - `schema.sql`
 - `data.sql` (with `COPY`)
-- `app-data.sql`: the app's own tables, which the restore test loads
+- `app-data.sql`: the app's own tables, for PR dry runs
 - `auth-triggers.sql`: our triggers on Supabase Auth's tables, such as the profile made at sign-up. The schema dump leaves the auth schema out, so without this a restored project would stop making profiles.
 - `cron-jobs.sql`: the pg_cron schedules, such as the day engine closing due days every 15 minutes (D-03). The schema dump has the extension but not its jobs, so without this a restored project would stop closing days.
 - `manifest.txt`: the time, the project, the git commit and the migrations
@@ -62,11 +62,23 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
 6. **Point the app at it:** set the new project ref in the GitHub environment (`SUPABASE_PROJECT_REF`), then re-run the deploys.
 7. **Practise first:** try it on a scratch project with `scripts/backup/restore-test.sh <folder>`. It does steps 4–5 on a local scratch database and runs the tests.
 
-## What the monthly test checks, and what it doesn't
+## Recovery drill
 
-- **What it checks:** the restore test loads `roles.sql`, `schema.sql` and `app-data.sql` (the app's own tables) into a scratch database, then runs every pgTAP test.
-- **What it doesn't:** Supabase Auth's tables (`auth.users` and others) are only in `data.sql`. They restore only into a project on the same Auth version as the one backed up, so the scratch test can't load them.
-- **For a real restore:** use `data.sql` into a fresh hosted project, as in step 4 above.
+Run Backups with `restore-test` and `staging`. The monthly job uses the same path.
+The timer starts before R2 lookup and includes download, decryption, checkout, stack
+startup, full `data.sql` import, cron replay and local sign-in. Read the elapsed
+seconds in the log. Record the run link, backup age and elapsed time after success.
+The pgTAP suite runs separately from the manifest's commit. If that commit is
+missing, stop and investigate. A PR dry run instead loads app data and applies pending migrations.
+
+The drill requires a compatible local Auth schema. It rotates a synthetic QA
+password only in the disposable copy and checks the local Auth token belongs to
+the restored profile. Missing staging schema or QA identity fails the drill.
+An empty pre-launch production project produces a warning and proves no recovery.
+
+A six-hour schedule cannot guarantee a 15-minute recovery point. Check the time
+of the last successful snapshot. After the planned Pro transfer, daily snapshots
+provide another copy. Point-in-time recovery is outside this drill.
 
 ## What a backup does not hold
 

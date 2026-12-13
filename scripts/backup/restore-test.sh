@@ -5,9 +5,8 @@
 #   scripts/backup/restore-test.sh <dump-dir>
 #
 # The scratch project is a fresh `supabase init` in a temporary folder, so none of this repo's
-# migrations are applied: everything in it comes from the backup. It loads app-data.sql (public
-# and private schemas). data.sql also holds Supabase Auth's tables, which only restore into a
-# project on the same Auth version, so they are for real restores into a hosted project.
+# migrations are applied: everything in it comes from the backup.
+# PRs load application data. Archive drills load the full dump in an isolated local stack.
 set -euo pipefail
 dump="$(cd "${1:?usage: restore-test.sh <dump-dir>}" && pwd)"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -18,7 +17,14 @@ cd "$scratch"
 supabase init --force >/dev/null
 # The same Postgres major version as the projects (supabase/config.toml).
 sed -i.bak 's/^major_version = .*/major_version = 17/' supabase/config.toml
-supabase db start
+data=app-data
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  data=data
+  supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
+    { echo 'Local Supabase startup failed'; exit 1; }
+else
+  supabase db start
+fi
 
 # supabase_admin is the local superuser: the roles dump sets role parameters (for example
 # log_min_messages) and the data load needs session_replication_role, which postgres may not set.
@@ -37,12 +43,32 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/schema.sql" \
   --file "$dump/auth-triggers.sql" \
   --command 'SET session_replication_role = replica' \
-  --file "$dump/app-data.sql"
+  --file "$dump/$data.sql" >"$scratch/import.log" 2>&1 || {
+    # COPY diagnostics can include private data. Only expose the failing file/line.
+    grep -Eo '[a-z-]+[.]sql:[0-9]+:' "$scratch/import.log" | tail -1 || true
+    echo "Restore failed in $data import"
+    exit 1
+  }
+
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  source "$repo/scripts/backup/restore-policy.sh"
+  present=$(psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "select to_regclass('public.spaces') is not null")
+  mode=$(restore_mode "$ARCHIVE_TARGET" "$present") || { echo 'Missing application schema'; exit 1; }
+  if [ "$mode" = empty ]; then
+    echo "::warning::empty project (pre-go-live). No application recovery verified."
+    exit 0
+  fi
+fi
 
 # The pg_cron jobs (older backups have none).
 if [ -s "$dump/cron-jobs.sql" ]; then
   psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
   echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
+fi
+
+if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  bash "$repo/scripts/backup/check-auth.sh" "$ARCHIVE_TARGET"
+  echo "Seconds from download start to restored database and Auth checks: $(( $(date +%s) - DRILL_START ))"
 fi
 
 echo "Restored. Rows now in the scratch database:"
@@ -72,5 +98,5 @@ fi
 
 # The repo's database tests, run against the restored copy.
 mkdir -p supabase/tests
-cp -R "$repo/supabase/tests/database" supabase/tests/
+cp -R "${TEST_REPO:-$repo}/supabase/tests/database" supabase/tests/
 supabase test db
