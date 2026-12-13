@@ -89,6 +89,14 @@ describe('join and pay (PAY-02)', () => {
     expect((await post({}, 'not-a-space')).status).toBe(400);
   });
 
+  it('F-13: when checkouts are paused, says so with 503 and never asks Paystack', async () => {
+    const calls = fakes({ begin: () => new Response(JSON.stringify({ code: 'PT503', message: 'feature_paused', details: 'payments_checkout' }), { status: 503 }) });
+    const paused = await post();
+    expect(paused.status).toBe(503);
+    expect(await paused.json()).toEqual({ error: 'feature_paused' });
+    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['user', 'begin_membership_payment']);
+  });
+
   it('if Paystack won\'t start it, the payment is abandoned and nothing is granted', async () => {
     const calls = fakes({ init: () => new Response(JSON.stringify({ status: false, message: 'Invalid key' }), { status: 401 }) });
     const response = await post();
