@@ -43,7 +43,14 @@ function storage(): Storage & { put: ReturnType<typeof vi.fn>; signedGetUrl: Ret
   };
 }
 
-const fiveMinuteNote = new Uint8Array(912_000);
+/** Real files start with their format's signature; the rest of the bytes don't matter here. */
+function withHeader(header: number[] | string, size = 64): Uint8Array {
+  const bytes = new Uint8Array(size);
+  bytes.set(typeof header === 'string' ? [...header].map((c) => c.charCodeAt(0)) : header);
+  return bytes;
+}
+const WEBM = [0x1a, 0x45, 0xdf, 0xa3];
+const fiveMinuteNote = withHeader(WEBM, 912_000);
 
 function uploadRequest(token: string | null, { body = fiveMinuteNote, seconds = '300', type = 'audio/webm;codecs=opus' } = {}) {
   return new Request(`https://files.example.test/v1/files?space=${SPACE}&kind=reflection_note&seconds=${seconds}`, {
@@ -101,10 +108,57 @@ describe('upload', () => {
   it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
     const r2 = storage();
     expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
-    expect((await handle(uploadRequest('member', { body: new Uint8Array(10 * 1024 * 1024 + 1) }), env, r2)).status).toBe(413);
+    expect((await handle(uploadRequest('member', { body: withHeader(WEBM, 10 * 1024 * 1024 + 1) }), env, r2)).status).toBe(413);
     expect((await handle(uploadRequest('member', { type: 'text/html' }), env, r2)).status).toBe(415);
     expect((await handle(uploadRequest('member', { type: 'image/png' }), env, r2)).status).toBe(415);
     expect(r2.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('F-19: an upload must be the kind of file it says it is', () => {
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+  const WEBP = [...'RIFF'].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 0], [...'WEBP'].map((c) => c.charCodeAt(0)));
+  const MP4 = [0, 0, 0, 0x20, ...[...'ftyp'].map((c) => c.charCodeAt(0))];
+  const send = (kind: string, type: string, body: Uint8Array, seconds = '30') =>
+    new Request(`https://files.example.test/v1/files?space=${SPACE}&kind=${kind}&seconds=${seconds}`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer member', 'Content-Type': type },
+      body,
+    });
+  const html = withHeader('<!doctype html><script>alert(1)</script>');
+
+  it('refuses a web page labelled as a photo, a proof or a voice note, and stores nothing', async () => {
+    const r2 = storage();
+    for (const [kind, type] of [['post_image', 'image/png'], ['donation_proof', 'image/jpeg'], ['donation_proof', 'application/pdf'], ['reflection_note', 'audio/webm']]) {
+      const response = await handle(send(kind!, type!, html), env, r2);
+      expect(response.status, `${kind} as ${type}`).toBe(415);
+      expect(await response.json()).toEqual({ error: 'content_mismatch' });
+    }
+    expect(r2.put).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses one real format labelled as another', async () => {
+    const r2 = storage();
+    expect((await handle(send('post_image', 'image/png', withHeader(JPEG)), env, r2)).status).toBe(415);
+    expect((await handle(send('reflection_note', 'audio/ogg', withHeader(WEBM)), env, r2)).status).toBe(415);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+
+  it('takes every real format the app sends', async () => {
+    const r2 = storage();
+    const real: Array<[string, string, Uint8Array]> = [
+      ['post_image', 'image/png', withHeader(PNG)],
+      ['post_image', 'image/jpeg', withHeader(JPEG)],
+      ['post_image', 'image/webp', withHeader(WEBP)],
+      ['donation_proof', 'application/pdf', withHeader('%PDF-1.7')],
+      ['reflection_note', 'audio/webm', withHeader(WEBM)],
+      ['buddy_note', 'audio/ogg', withHeader('OggS')],
+      ['journal_note', 'audio/mp4', withHeader(MP4)],
+    ];
+    for (const [kind, type, body] of real) expect((await handle(send(kind, type, body), env, r2)).status, `${kind} as ${type}`).toBe(201);
+    expect(r2.put).toHaveBeenCalledTimes(real.length);
   });
 });
 
