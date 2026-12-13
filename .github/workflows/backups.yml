@@ -69,6 +69,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash scripts/backup/restore-policy.test.sh
+      - run: python3 scripts/backup/archive.test.py
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}

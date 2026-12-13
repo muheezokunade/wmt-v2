@@ -18,9 +18,12 @@ supabase init --force >/dev/null
 # The same Postgres major version as the projects (supabase/config.toml).
 sed -i.bak 's/^major_version = .*/major_version = 17/' supabase/config.toml
 data=app-data
+input="$dump/app-data.sql"
 if [ -n "${ARCHIVE_TARGET:-}" ]; then
   data=data
-  supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
+  input="$scratch/data.sql"
+  python3 "$repo/scripts/backup/archive.py" < "$dump/data.sql" > "$input"
+  supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
     { echo 'Local Supabase startup failed'; exit 1; }
 else
   supabase db start
@@ -43,9 +46,14 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
   --file "$dump/schema.sql" \
   --file "$dump/auth-triggers.sql" \
   --command 'SET session_replication_role = replica' \
-  --file "$dump/$data.sql" >"$scratch/import.log" 2>&1 || {
+  --variable VERBOSITY=verbose --file "$input" >"$scratch/import.log" 2>&1 || {
     # COPY diagnostics can include private data. Only expose the failing file/line.
     grep -Eo '[a-z-]+[.]sql:[0-9]+:' "$scratch/import.log" | tail -1 || true
+    grep -Eo 'ERROR: +[A-Z0-9]{5}:' "$scratch/import.log" | tail -1 || true
+    line=$(grep -Eo "/$data.sql:[0-9]+:" "$scratch/import.log" | tail -1 | cut -d: -f2 || true)
+    if [[ "$line" =~ ^[0-9]+$ ]]; then
+      head -n "$line" "$input" | grep -Eo '^COPY (auth|storage|public|private)[.][a-z_]+ ' | tail -1 || true
+    fi
     echo "Restore failed in $data import"
     exit 1
   }
