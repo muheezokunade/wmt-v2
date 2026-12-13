@@ -5,6 +5,13 @@ on:
       - '.github/workflows/f03-day-close.yml'
       - 'supabase/tests/database/f03_day_close.test.sql'
       - 'supabase/migrations/20270221146000_f03_day_close.sql'
+  # The PR event has not queued Actions for this branch; this fallback is disposable only.
+  push:
+    branches: [f03-batched-day-close]
+    paths:
+      - '.github/workflows/f03-day-close.yml'
+      - 'supabase/tests/database/f03_day_close.test.sql'
+      - 'supabase/migrations/20270221146000_f03_day_close.sql'
 permissions:
   contents: read
 jobs:
@@ -14,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || 'refs/heads/main' }}
           persist-credentials: false
       - uses: supabase/setup-cli@v1
         with:
