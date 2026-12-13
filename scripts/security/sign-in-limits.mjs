@@ -24,8 +24,8 @@ function check(ok, name, detail = '') {
 const headers = anonKey.startsWith('sb_')
   ? { apikey: anonKey, 'Content-Type': 'application/json' }
   : { apikey: anonKey, Authorization: `Bearer ${anonKey}`, 'Content-Type': 'application/json' };
-async function post(path, body) {
-  const res = await fetch(`${url}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+async function post(path, body, extra = {}) {
+  const res = await fetch(`${url}${path}`, { method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify(body) });
   const text = await res.text();
   return { status: res.status, text: text.slice(0, 200) };
 }
@@ -52,6 +52,15 @@ for (let i = 1; i <= 31 && !firstRefusal; i += 1) {
 }
 check(firstRefusal > 0 && firstRefusal <= 31, 'checking more than 30 codes in 5 minutes is refused',
   firstRefusal ? `refused at try ${firstRefusal}` : 'never refused in 31 tries');
+// Trial: does local Auth key its limit on a forwarded address header?
+for (const [name, ip] of [['X-Forwarded-For', '203.0.113.7'], ['CF-Connecting-IP', '203.0.113.8'], ['X-Real-IP', '203.0.113.9']]) {
+  let refusedAt = 0;
+  for (let i = 1; i <= 31 && !refusedAt; i += 1) {
+    const r = await post('/auth/v1/verify', { type: 'email', email, token: String(200000 + i) }, { [name]: ip });
+    if (r.status === 429) refusedAt = i;
+  }
+  console.log(`# trial ${name}: ${refusedAt ? `refused at try ${refusedAt}` : 'never refused in 31 tries'}`);
+}
 
 // 3. The hosted settings kept in the repo pin the same limits.
 const hosted = JSON.parse(readFileSync(new URL('../../supabase/auth.json', import.meta.url), 'utf8'));
