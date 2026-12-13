@@ -8,7 +8,10 @@ vi.mock('../../lib/missed', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/missed')>();
   return { ...real, bailOutMissItem: vi.fn().mockResolvedValue(50), submitMissItem: vi.fn().mockResolvedValue(undefined) };
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
+});
 
 const NOW = Date.parse('2027-03-11T06:00:00Z'); // 7am in Lagos
 function item(overrides: Partial<missed.MissItem> = {}): missed.MissItem {
@@ -83,6 +86,42 @@ describe('the missed-day item screen (D-05)', () => {
     expect(screen.getByText(/WMT never collects or holds this money/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Send proof' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Use 50 coins instead' })).toBeTruthy();
+  });
+
+  it.each([
+    ['donation', 'bailed_out', 'Cleared with coins.'],
+    ['reflection_note', 'bailed_out', 'Cleared with coins.'],
+    ['donation', 'confirmed', 'Confirmed.'],
+    ['buddy_note', 'void', 'Waived.'],
+  ] as const)('reopening a %s marked %s shows the outcome without submission controls', async (kind, status, outcome) => {
+    const buddy = kind === 'buddy_note';
+    const view = open(item({ kind, status, member_id: buddy ? 'u2' : TEST_USER.id }));
+    await screen.findByText(buddy ? 'Amina missed a day' : 'You missed a day');
+    expect(screen.queryByText('Upload the proof')).toBeNull();
+    expect(screen.queryByText('Five things to cover')).toBeNull();
+    expect(screen.queryByText('What to say')).toBeNull();
+    expect(view.container.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole('button', { name: /coins instead/ })).toBeNull();
+    expect(screen.getByText(outcome)).toBeTruthy();
+  });
+
+  it('keeps the donation open on cancel or insufficient funds, then returns after one successful retry', async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
+    const bail = vi.mocked(missed.bailOutMissItem);
+    bail.mockRejectedValueOnce(new Error('not_enough_coins')).mockResolvedValueOnce(50);
+    const view = open(item({ kind: 'donation', amount_kobo: 500000, min_seconds: null }));
+    const button = await screen.findByRole('button', { name: 'Use 50 coins instead' });
+    await user.click(button);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Use 50 coins instead?'));
+    expect(bail).not.toHaveBeenCalled();
+    await user.click(button);
+    expect(await screen.findByText("You don't have enough coins for that bail-out.")).toBeTruthy();
+    expect(view.router.state.location.pathname).toBe('/today/item/i1');
+    await user.click(button);
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(bail.mock.calls).toEqual([['i1'], ['i1']]);
+    expect(missed.submitMissItem).not.toHaveBeenCalled();
   });
 
   it('once sent, it waits for an admin', async () => {
