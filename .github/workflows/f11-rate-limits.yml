@@ -1,0 +1,51 @@
+name: F-11 rate limits (local)
+# The F-11 regression tests: the pgTAP file on a fresh LOCAL database in the runner, and the files
+# Worker's unit tests with a mocked Supabase. No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f11-rate-limits.yml'
+      - 'supabase/tests/database/f11_rate_limits.test.sql'
+      - 'supabase/migrations/20270221112000_f11_rate_limits.sql'
+      - 'workers/files/**'
+  push:
+    branches: ['f-11-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f11-rate-limits-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-11 database limits
+        run: |
+          set -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f11_rate_limits.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  files-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Files Worker passes 429 on
+        run: npx vitest run workers/files/src/handler.test.ts
