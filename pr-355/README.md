@@ -1,6 +1,6 @@
 # Pull request #355
 
-Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49116685426
+Commit `8d442ce1564e7303244095ff2a9b79600953490f`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49121969573
 
 ## 390 px
 
@@ -14,7 +14,6 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 - [app-grow-learn](390/app-grow-learn.png)
 - [app-grow-money](390/app-grow-money.png)
 - [app-grow](390/app-grow.png)
-- [app-notifications](390/app-notifications.png)
 - [app-today-close](390/app-today-close.png)
 - [app-today-week](390/app-today-week.png)
 - [app-today](390/app-today.png)
@@ -22,7 +21,6 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 - [app-welcome-2](390/app-welcome-2.png)
 - [app-welcome-3](390/app-welcome-3.png)
 - [app-welcome-4](390/app-welcome-4.png)
-- [app-welcome-5](390/app-welcome-5.png)
 - [app-welcome-6](390/app-welcome-6.png)
 - [app-you-certificates](390/app-you-certificates.png)
 - [app-you-grace-comeback](390/app-you-grace-comeback.png)
@@ -58,11 +56,8 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 
 ## 820 px
 
-- [app-admin-members](820/app-admin-members.png)
 - [app-community-family](820/app-community-family.png)
 - [app-community](820/app-community.png)
-- [app-goals-new](820/app-goals-new.png)
-- [app-goals-plan](820/app-goals-plan.png)
 - [app-goals-year](820/app-goals-year.png)
 - [app-goals](820/app-goals.png)
 - [app-grow-learn](820/app-grow-learn.png)
@@ -83,7 +78,6 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 - [app-you-grace-pause](820/app-you-grace-pause.png)
 - [app-you-grace](820/app-you-grace.png)
 - [app-you-settings](820/app-you-settings.png)
-- [app-you](820/app-you.png)
 - [close-your-day-history](820/close-your-day-history.png)
 - [extensions](820/extensions.png)
 - [membership-more-time](820/membership-more-time.png)
@@ -100,16 +94,13 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 - [today-friday](820/today-friday.png)
 - [today-ramadan-night](820/today-ramadan-night.png)
 - [today-tick-sheet](820/today-tick-sheet.png)
-- [verify-certificate](820/verify-certificate.png)
 
 ## 1440 px
 
 - [app-admin-members](1440/app-admin-members.png)
-- [app-community-family](1440/app-community-family.png)
 - [app-community](1440/app-community.png)
 - [app-goals-new](1440/app-goals-new.png)
 - [app-goals-plan](1440/app-goals-plan.png)
-- [app-goals-year](1440/app-goals-year.png)
 - [app-goals](1440/app-goals.png)
 - [app-grow-learn](1440/app-grow-learn.png)
 - [app-grow-money](1440/app-grow-money.png)
@@ -117,7 +108,6 @@ Commit `eed6ed7ac1ee4115bd7ca8e762d0b3835444b71d`, run https://github.com/muheez
 - [app-notifications](1440/app-notifications.png)
 - [app-today-close](1440/app-today-close.png)
 - [app-today-week](1440/app-today-week.png)
-- [app-today](1440/app-today.png)
 - [app-welcome-1](1440/app-welcome-1.png)
 - [app-welcome-2](1440/app-welcome-2.png)
 - [app-welcome-3](1440/app-welcome-3.png)
