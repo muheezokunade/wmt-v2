@@ -120,7 +120,11 @@ REGISTRATION="https://wmt-registration-staging.${SUB}.workers.dev/v1/health"
 NOTIFY="https://wmt-notify-staging.${SUB}.workers.dev/"
 
 payments_ok() {
-  curl -fsS --max-time 20 "$PAYMENTS" 2>/dev/null | jq -e '.key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1
+  curl -fsS --max-time 45 "$PAYMENTS" 2>/dev/null | jq -e '.key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1
+}
+payments_detail() { # the route answers booleans only, so its body is safe to show
+  curl -sS -o "$TMP/health" -w 'HTTP %{http_code} in %{time_total}s' --max-time 45 "$PAYMENTS" 2>/dev/null || true
+  printf ': %s' "$(jq -c '{key_set, service_key, auth_key}' "$TMP/health" 2>/dev/null || head -c 120 "$TMP/health" | tr -dc '[:alnum:] .,:_-')"
 }
 health_once() {
   payments_ok || { echo payments; return 1; }
@@ -137,6 +141,7 @@ health_all() { # label
     sleep 5
   done
   log "$1: the ${failed} Worker failed its health check."
+  [ "$failed" = payments ] && log "Payments health route: $(payments_detail)."
   return 1
 }
 
