@@ -172,6 +172,11 @@ insert into public.support_plans (space_id, user_id) values
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
 select set_config('wmt.test_now', '', true);
 
+-- F-13: each Space has its own switch.
+insert into public.feature_flags (space_id, key, enabled, reason) values
+  ('0000000a-0000-0000-0000-000000000000', 'file_uploads', true, 'test fixture'),
+  ('0000000b-0000-0000-0000-000000000000', 'file_uploads', true, 'test fixture');
+
 insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');

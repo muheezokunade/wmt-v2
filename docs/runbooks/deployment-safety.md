@@ -26,3 +26,16 @@ Comma-separated names compose; unknown names fail the staging build. This is bui
 3. **Hold on failure:** record the failed preview, keep the last known-good Pages artifact, and do not promote. Reviewer owns the staging selection; Muheez explicitly approves any production change.
 4. **Rollback:** if the old app still passed against the expanded schema, select the previous known-good Pages build in an approved staging drill; keep the expanded schema active. If it is incompatible, do not run a destructive migration or restore over live data. Stop and review a forward-compatible fix or the separately approved recovery runbook. Record elapsed time and repeat public smoke.
 5. **Contract later:** only after the rollback window and independent review remove obsolete schema pieces in a separate reviewed PR. A timed Pages rollback and old-build compatibility proof remain open here.
+
+## Pausing a capability without a deploy (F-13 feature flags)
+
+`LIVE_WORKERS` decides which production Workers a build talks to, and it changes only with a new production build. To stop a risky capability at once, use the database switches instead. The database enforces them, so no app build or Worker can go round them.
+
+| Key | What it pauses | What members see |
+|---|---|---|
+| `payments_checkout` | A member starting a checkout or a card update (no Paystack checkout opens). Renewals on a saved card and payments an admin records by hand carry on. | "Payments are paused for a little while. Nothing was charged." |
+| `file_uploads` | New uploads (voice notes, reflections, proofs). Existing files still play. | "Uploads are paused for a little while. Your recording is still here." |
+
+- **One Space:** that Space's owner (signed in with a second factor) calls `set_feature_flag(space, key, enabled, reason)`. It writes a `feature_flag.set` row to `audit_log`. The Space's own switch wins over the all-Spaces one.
+- **Every Space:** the service role only, with Muheez's approval for production. For example: `insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident') on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason, updated_at = now();`. To turn it back on, set `enabled = true` or delete the row. A missing row means on.
+- **Adding a key:** add it to both tables' `check (key in (...))` in a new migration, enforce it in the database (a trigger or the function that starts the work), map `feature_paused` in the Worker and the app, and add a row to this table.

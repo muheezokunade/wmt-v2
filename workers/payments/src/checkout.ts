@@ -101,8 +101,9 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
     started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership'].find((k) => message.includes(k));
-    return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused'].find((k) => message.includes(k));
+    // F-13: feature_paused means a switch in public.feature_flags has paused checkouts.
+    return reply(known === 'not_allowed' ? 403 : known === 'feature_paused' ? 503 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }
 
   const init = await fetch('https://api.paystack.co/transaction/initialize', {
