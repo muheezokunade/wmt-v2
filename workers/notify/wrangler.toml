@@ -8,9 +8,11 @@ compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
 
+# A-03 (#333): Workers Free allows 5 crons per account, shared by staging and production. Staging has
+# none (.github/workflows/staging-jobs.yml sends on demand); production sends every minute.
 [env.staging]
-triggers = { crons = ["*/5 * * * *"] }
+triggers = { crons = [] }
 
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
-triggers = { crons = ["*/5 * * * *"] }
+triggers = { crons = ["* * * * *"] }

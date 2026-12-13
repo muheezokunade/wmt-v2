@@ -22,7 +22,7 @@ Comma-separated names compose; unknown names fail the staging build. This is bui
 ## Expand, deploy, verify, contract
 
 1. **Expand:** additive and compatible migration first; keep old RPC names/contracts and both reads valid through the rollback window. Backfill separately, idempotently, with a reviewed dry run.
-2. **Verify before promotion:** build the previous app revision against the new schema on a disposable database; exercise critical read/write paths on synthetic fixtures. Author and Reviewer record both SHAs and evidence. That whole cross-version job is not wired by this preview-only slice.
+2. **Verify before promotion:** build the previous app revision against the new schema on a disposable database; exercise critical read/write paths on synthetic fixtures. Author and Reviewer record both SHAs and evidence. Wired since F-13 part 2: `.github/workflows/f13-old-app-compat.yml` holds main's app (every RPC, argument, table and column it uses) against the PR's schema on a local database, on every PR that touches a migration. A break fails the PR unless it is listed in `docs/engineering/contract-steps.json` (see rules.md, "Database rollout").
 3. **Hold on failure:** record the failed preview, keep the last known-good Pages artifact, and do not promote. Reviewer owns the staging selection; Muheez explicitly approves any production change.
 4. **Rollback:** if the old app still passed against the expanded schema, select the previous known-good Pages build in an approved staging drill; keep the expanded schema active. If it is incompatible, do not run a destructive migration or restore over live data. Stop and review a forward-compatible fix or the separately approved recovery runbook. Record elapsed time and repeat public smoke.
 5. **Contract later:** only after the rollback window and independent review remove obsolete schema pieces in a separate reviewed PR. A timed Pages rollback and old-build compatibility proof remain open here.
@@ -41,3 +41,16 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 **After a rollback:** the database stays as it is. The old-app check (rules.md, "Database rollout") is what makes the previous build safe on the current schema. Fix forward in a new PR. If the summary says the smoke failed after the rollback too, the problem isn't the build (DNS, Pages or the database). Tell Muheez at once.
 
 **Drill:** `.github/workflows/f13-rollback-drill.yml` runs all of this, including a timed rollback, on the throwaway Pages project `wmt-rollback-drill`, never `wmt-v2`. It runs only on a push to the `f-13-rollback-drill` branch.
+
+## Pausing a capability without a deploy (F-13 feature flags)
+
+`LIVE_WORKERS` decides which production Workers a build talks to, and it changes only with a new production build. To stop a risky capability at once, use the database switches instead. The database enforces them, so no app build or Worker can go round them.
+
+| Key | What it pauses | What members see |
+|---|---|---|
+| `payments_checkout` | A member starting a checkout or a card update (no Paystack checkout opens). Renewals on a saved card and payments an admin records by hand carry on. | "Payments are paused for a little while. Nothing was charged." |
+| `file_uploads` | New uploads (voice notes, reflections, proofs). Existing files still play. | "Uploads are paused for a little while. Your recording is still here." |
+
+- **One Space:** that Space's owner (signed in with a second factor) calls `set_feature_flag(space, key, enabled, reason)`. It writes a `feature_flag.set` row to `audit_log`. The Space's own switch wins over the all-Spaces one.
+- **Every Space:** the service role only, with Muheez's approval for production. For example: `insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident') on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason, updated_at = now();`. To turn it back on, set `enabled = true` or delete the row. A missing row means on.
+- **Adding a key:** add it to both tables' `check (key in (...))` in a new migration, enforce it in the database (a trigger or the function that starts the work), map `feature_paused` in the Worker and the app, and add a row to this table.

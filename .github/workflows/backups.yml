@@ -1,11 +1,11 @@
 name: Backups
 
-# F-09 (01 Engineering Design 11): nightly pg_dump of each project, encrypted with age, to the
+# F-09 (01 Engineering Design 11): scheduled pg_dump of each project, encrypted with age, to the
 # private R2 bucket wmt-v2-backups; a monthly restore test. Runbook: docs/runbooks/backups.md.
 #
 #   Pull request   -> dry run on staging: dump, restore into a scratch database, run the tests.
 #                     Nothing is encrypted, uploaded or kept.
-#   Nightly 02:30  -> staging backup. Production too, but only when the repository variable
+#   Nightly 02:30  -> staging backup. Production every six hours when the repository variable
 #   (UTC)             BACKUPS_PRODUCTION_ENABLED is "true" (off until Muheez turns it on).
 #   Sundays 04:00  -> in the first week of the month: restore the newest staging backup and test.
 #   Run workflow   -> backup or restore test, staging or production (production only from main).
@@ -27,6 +27,7 @@ on:
       - "supabase/migrations/**"
   schedule:
     - cron: "30 2 * * *"
+    - cron: "30 8,14,20 * * *"
     - cron: "0 4 * * 0"
   workflow_dispatch:
     inputs:
@@ -67,6 +68,8 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
+      - run: bash scripts/backup/restore-policy.test.sh
+      - run: python3 scripts/backup/archive.test.py
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
@@ -106,13 +109,14 @@ jobs:
   backup:
     name: Backup ${{ matrix.target }}
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '30 2 * * *') ||
+      (github.event_name == 'schedule' && (github.event.schedule == '30 2 * * *' ||
+        (github.event.schedule == '30 8,14,20 * * *' && vars.BACKUPS_PRODUCTION_ENABLED == 'true'))) ||
       (github.event_name == 'workflow_dispatch' && inputs.action == 'backup')
     strategy:
       fail-fast: false
       matrix:
         # Production is only in the matrix once BACKUPS_PRODUCTION_ENABLED is "true".
-        target: ${{ fromJSON(vars.BACKUPS_PRODUCTION_ENABLED == 'true' && '["staging","production"]' || '["staging"]') }}
+        target: ${{ fromJSON(github.event.schedule == '30 8,14,20 * * *' && '["production"]' || vars.BACKUPS_PRODUCTION_ENABLED == 'true' && '["staging","production"]' || '["staging"]') }}
     runs-on: ubuntu-latest
     environment: ${{ matrix.target }}
     concurrency:
@@ -208,6 +212,7 @@ jobs:
         if: steps.when.outputs.run == 'true'
         run: |
           if [ -z "$AGE_IDENTITY" ]; then echo "::error::secrets.BACKUP_AGE_IDENTITY is missing (see docs/runbooks/backups.md)"; exit 1; fi
+          echo "DRILL_START=$(date +%s)" >> "$GITHUB_ENV"
           key=$(bash scripts/backup/r2.sh latest "$TARGET/")
           if [ -z "$key" ]; then echo "::error::No backups under $TARGET/ yet"; exit 1; fi
           echo "Restoring $key"
@@ -216,7 +221,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dump"
           age -d -i "$RUNNER_TEMP/identity.txt" "$RUNNER_TEMP/backup.tar.gz.age" | tar -C "$RUNNER_TEMP/dump" -xzf -
           rm -f "$RUNNER_TEMP/identity.txt"
-          cat "$RUNNER_TEMP/dump/manifest.txt"
+          source scripts/backup/restore-policy.sh
+          sha=$(backup_tests "$(sed -n 's/^git_sha=//p' "$RUNNER_TEMP/dump/manifest.txt")")
+          echo "Archive tests at $sha"
+          echo "BACKUP_SHA=$sha" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        if: steps.when.outputs.run == 'true'
+        with:
+          ref: ${{ env.BACKUP_SHA }}
+          path: archive-tests
+          persist-credentials: false
+          sparse-checkout: supabase/tests/database
       - name: Restore into a scratch database and run the tests
         if: steps.when.outputs.run == 'true'
+        env:
+          ARCHIVE_TARGET: ${{ env.TARGET }}
+          TEST_REPO: ${{ github.workspace }}/archive-tests
         run: bash scripts/backup/restore-test.sh "$RUNNER_TEMP/dump"

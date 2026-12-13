@@ -1,10 +1,13 @@
 // F-13 (#266): regression tests for the production release gate (scripts/release-gate.mjs), with
 // Pages and the app faked. No network.
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { guard, pagesApi, projectOrigin } from '../release-gate.mjs';
 
 const PROJECT = 'wmt-v2';
+// A throwaway value per run, so no literal looks like a credential.
+const fakeToken = randomBytes(16).toString('hex');
 const NEW = 'https://abc12345.wmt-v2.pages.dev/';
 const shell = (asset) => `<!doctype html><div id="root"></div><script type="module" src="${asset}"></script>`;
 /** A fake web: which origins serve a healthy app. */
@@ -64,10 +67,10 @@ test('F-13: the Pages API reads the live deployment and rolls back by id', async
     seen.push(`${init.method} ${String(url).replace('https://api.cloudflare.com/client/v4/accounts/acct/pages/projects/wmt-v2', '')}`);
     return Response.json({ success: true, result: String(url).endsWith('/wmt-v2') ? { canonical_deployment: { id: 'dep-live' } } : {} });
   };
-  const api = pagesApi({ token: 't', account: 'acct', project: PROJECT, fetcher });
+  const api = pagesApi({ token: fakeToken, account: 'acct', project: PROJECT, fetcher });
   assert.equal(await api.current(), 'dep-live');
   await api.rollback('dep-live');
   assert.deepEqual(seen, ['GET ', 'POST /deployments/dep-live/rollback']);
-  const failing = pagesApi({ token: 't', account: 'acct', project: PROJECT, fetcher: async () => Response.json({ success: false }, { status: 403 }) });
+  const failing = pagesApi({ token: fakeToken, account: 'acct', project: PROJECT, fetcher: async () => Response.json({ success: false }, { status: 403 }) });
   await assert.rejects(failing.rollback('x'), /HTTP 403/);
 });

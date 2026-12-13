@@ -8,6 +8,7 @@ import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families'
 import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
   BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
+  familyConsentKey, hasFamilyConsent, useFamilyConsent,
   onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
 import { profileKey, useProfile } from '../../lib/you';
@@ -71,6 +72,7 @@ export function Component() {
   const profile = useProfile(userId);
   const onboarding = useOnboarding(space.id, userId);
   const family = useMyFamily(space.id, userId);
+  const consent = useFamilyConsent(space.id, userId);
 
   const [name, setName] = useState('');
   const [gender, setGender] = useState<'brother' | 'sister' | null>(null);
@@ -87,9 +89,12 @@ export function Component() {
     if (profile.data) {
       setName((n) => n || profile.data?.first_name || '');
       setGender((g) => g ?? profile.data?.gender ?? null);
-      setConsented(Boolean(profile.data.family_visibility_at));
     }
   }, [profile.data]);
+  useEffect(() => {
+    // A-02: the consent belongs to this Space's membership. Once given it stays given here.
+    if (consent.data && profile.data) setConsented((c) => c || hasFamilyConsent(consent.data, profile.data?.family_visibility_at));
+  }, [consent.data, profile.data]);
   useEffect(() => {
     if (onboarding.data) {
       setFocus((f) => (f.length ? f : onboarding.data?.focus ?? []));
@@ -367,8 +372,9 @@ export function Component() {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              await giveFamilyConsent();
+              await giveFamilyConsent(space.id);
               setConsented(true);
+              if (userId) void queryClient.invalidateQueries({ queryKey: familyConsentKey(space.id, userId) });
             })
           }
         >

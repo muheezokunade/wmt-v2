@@ -46,6 +46,23 @@ export async function refundProgress(env: Env, state: string, data: Refund): Pro
   return 'applied';
 }
 
+/**
+ * F-10 (#263): a refund moves money, so like every admin function in the database since #307 it needs
+ * the second step. Auth has already checked this token (checkUser), so its claims can be read here.
+ * A token that isn't the user Auth checked, or that hasn't passed an authenticator code (aal2), is refused.
+ */
+function passedSecondStep(token: string, userId: string): boolean {
+  const part = token.split('.')[1];
+  if (!part) return false;
+  try {
+    const bytes = Uint8Array.from(atob(part.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes)) as { sub?: unknown; aal?: unknown } | null;
+    return claims?.sub === userId && claims.aal === 'aal2';
+  } catch {
+    return false;
+  }
+}
+
 export async function adminRefund(request: Request, env: Env): Promise<Response> {
   const origin = allowedOrigin(request.headers.get('Origin'), env);
   if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
@@ -62,6 +79,7 @@ export async function adminRefund(request: Request, env: Env): Promise<Response>
   const check = await checkUser(env, token);
   if (!check.user) return notSignedIn(check, '/v1/admin/refunds', origin);
   const user = check.user;
+  if (!passedSecondStep(token, user.id)) return reply(403, { error: 'second_step_required' }, origin);
 
   let reservation: Reserved;
   try {
