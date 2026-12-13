@@ -17,6 +17,13 @@ import s from './MissItem.module.css';
  * (50 coins) can be bailed out with coins; a buddy note can't.
  */
 
+const ITEM_OUTCOME = {
+  submitted: 'Sent. An admin will confirm it.',
+  confirmed: 'Confirmed.',
+  bailed_out: 'Cleared with coins.',
+  void: 'Waived.',
+};
+
 const REFLECTION_PROMPTS = [
   'The facts: what happened yesterday.',
   'Why you fell short.',
@@ -129,7 +136,7 @@ export function Component() {
           <div>
             <div className={s.contextTitle}>{contextTitle}</div>
             <div className={s.contextLine}>
-              {contextLine}
+              {(it.status === 'open' || it.status === 'submitted') && contextLine}
               {overdue && it.status === 'open' ? ' · overdue' : ''}
             </div>
           </div>
@@ -141,9 +148,9 @@ export function Component() {
           </p>
         )}
 
-        {it.status === 'submitted' ? (
+        {it.status !== 'open' ? (
           <p className={s.sent} role="status">
-            Sent. An admin will confirm it.
+            {ITEM_OUTCOME[it.status]}
           </p>
         ) : it.kind === 'donation' ? (
           <section className={s.proof} aria-labelledby="proof-h">
@@ -177,7 +184,7 @@ export function Component() {
           </>
         )}
 
-        {error && it.kind === 'donation' && (
+        {error && it.status === 'open' && it.kind === 'donation' && (
           <p className={s.error} role="alert">
             {error}
           </p>
