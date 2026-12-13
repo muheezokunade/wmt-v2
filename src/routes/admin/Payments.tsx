@@ -39,7 +39,8 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
       const detail = code === 'payment_reference_in_use' ? 'That reference has already been recorded.'
         : code === 'provider_confirmation_unavailable' ? 'Paystack hasn’t confirmed the request. Retrying uses the same refund reference.'
           : code === 'membership_cancel_pending' ? 'This member is scheduled to leave.'
-            : 'Couldn’t save this change. Check the details and try again.';
+            : code === 'second_step_required' ? 'Refunds need your authenticator code. Sign out, sign back in with the code, then try again.'
+              : 'Couldn’t save this change. Check the details and try again.';
       setResult({ text: detail, error: true });
     } finally { setBusy(false); }
   }

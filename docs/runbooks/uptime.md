@@ -16,10 +16,20 @@
   - **Worker (staging only):** open `https://wmt-files-staging.<account>.workers.dev/v1/debug/sentry`. It answers 500 on purpose. In Sentry → `wmt-v2-workers` → Issues, find "WMT files Worker test error".
 - **Alerts:** Sentry emails new issues to the project's members by default. Check this under Alerts → the default "Notify on new issue" rule.
 
-## Uptime: a manual check
+## Uptime: a scheduled check (F-07)
 
-- **What:** `.github/workflows/uptime.yml` runs only by hand (Actions → Uptime → Run workflow). It checks `https://wmt-v2.pages.dev/today` and the production files Worker's `/v1/health`, three tries each.
-- **Why it isn't scheduled (DEC-31):** a GitHub check every 15 minutes would use about 2,900 of the free 2,000 Actions minutes a month on this private repo. Monitoring is UptimeRobot, below.
+- **What:** `.github/workflows/uptime.yml` runs every 10 minutes and by hand (Actions → Uptime → Run workflow). It checks `https://wmt-v2.pages.dev/today` and the production files Worker's `/v1/health`, three tries each.
+- **Why it's scheduled now:** DEC-31 kept it manual because Actions minutes on a private repository are limited. The repository is public, so scheduled minutes are free.
+- **Alert:** a failed run. GitHub marks it red, and AP-06 (#280) opens or updates one issue.
+
+## Job health: every scheduled job and the ledger (F-07)
+
+- **What:** `.github/workflows/job-health.yml` runs every 10 minutes and by hand. `scripts/ops/job-health.mjs` asks the database `read_job_health()` (each job's last good run against its `max_age` in `private.job_expectations`) and `read_ledger_integrity()` (coin and XP totals against the ledger). It prints job names and counts only.
+- **It fails when:** a job is late, missing or failing (its last two runs failed), the ledger is off, or the database doesn't answer.
+- **Alert:** the failed run. AP-06 (#280) opens or updates one issue. To see why, open the run: its summary lists each problem.
+- **Today it checks staging.** Staging Workers have no cron (A-03), so `notify_sender` and `payments_*` are left out there.
+- **Go-live switch (Muheez approves):** point the job at the `production` environment, set `ALLOW_PRODUCTION: 'true'` and remove `IGNORE_JOBS`. The script refuses production without that switch.
+- **Drill:** `.github/workflows/f07-job-health.yml` forces the close to fail on a local stack and checks the health check turns red.
 
 ## Uptime: UptimeRobot (needs Muheez: a new free account)
 
@@ -36,4 +46,4 @@ The tracker names UptimeRobot (free plan: 50 monitors, 5-minute checks, email al
    | Paystack webhook | Added when the webhook Worker exists (PAY tasks) | |
 
 4. **Check it works:** pause the app monitor's URL by changing it to `/nowhere-404`. Wait for the alert email, then put the URL back.
-5. **Then:** keep `.github/workflows/uptime.yml` as a manual check. It has no schedule.
+5. **Then:** `.github/workflows/uptime.yml` keeps checking every 10 minutes as a second check.

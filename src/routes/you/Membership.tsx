@@ -46,6 +46,7 @@ const FAILURE: Record<string, string> = {
   not_allowed: "You're not an active member of this Space, so there's nothing to pay here.",
   already_paid: "You're already paid up for more than a week. Nothing to pay now.",
   exempt: "Owners and admins of a Space don't pay a membership fee.",
+  paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",

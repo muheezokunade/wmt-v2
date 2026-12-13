@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
+import * as onb from '../../lib/onboarding';
 import * as you from '../../lib/you';
 import { crc32, makeZip } from '../../lib/zip';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -112,11 +113,18 @@ describe('Settings (G-10)', () => {
   });
 
   it('says what the Buddy Family sees, with no switch (DEC-34)', async () => {
-    open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
+    const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
+    view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: '2026-11-03T09:00:00Z' });
     expect(
       await screen.findByText(/Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
     ).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('A-02: consent given in another Space is not shown as given in this one', async () => {
+    const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
+    view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: null });
+    expect(await screen.findByText(/Your Buddy Family doesn't see your goals, daily actions or day results\./)).toBeTruthy();
   });
 
   it('only shows the Space switcher to members of more than one Space', async () => {
@@ -140,6 +148,16 @@ describe('Settings (G-10)', () => {
     expect(createObjectURL).toHaveBeenCalled();
     expect(click).toHaveBeenCalled();
     click.mockRestore();
+  });
+
+  it('F-11: says when the hourly download limit is reached, not "check your connection"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(you.buildMyDataZip).mockRejectedValue({ code: 'PT429', message: 'slow_down', hint: 'Try again in 3600 seconds' });
+    open('/you/settings');
+    await user.click(await screen.findByRole('button', { name: 'Download my data' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You’ve downloaded your data several times this hour. Please try again in an hour.',
+    );
   });
 });
 

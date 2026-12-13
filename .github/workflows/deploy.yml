@@ -160,6 +160,29 @@ jobs:
           else
             npx --yes wrangler@4 pages project create "${PAGES_PROJECT}" --production-branch=main
           fi
+      # F-13: on main, production is touched only after this build has passed the smoke as a
+      # release candidate (a non-production Pages branch). The live deployment's id is noted first,
+      # so the gate after the production deploy can roll back to it. docs/runbooks/deployment-safety.md.
+      - name: Release gate, note the live production deployment
+        id: live
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
+      - name: Release gate, deploy the release candidate (not production)
+        id: candidate
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4.170.0"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=release-candidate --commit-hash=${{ github.sha }}
+      - name: Release gate, smoke the release candidate (a failure stops the production deploy)
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CANDIDATE_URL: ${{ steps.candidate.outputs.deployment-url }}
+        run: node scripts/release-gate.mjs smoke "$CANDIDATE_URL"
       - name: Deploy
         id: deploy
         if: env.HAS_CF == 'true'
@@ -170,6 +193,14 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
+      # F-13: smoke production; if it fails, roll back to the deployment noted above, timed.
+      - name: Release gate, smoke production and roll back on failure
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NEW_URL: ${{ steps.deploy.outputs.deployment-url }}
+          PREVIOUS: ${{ steps.live.outputs.id }}
+        run: node scripts/release-gate.mjs guard "$NEW_URL" "$PREVIOUS"
       # F-13: fail before publishing the preview as reviewable or starting downstream QA.
       - name: Staging preview smoke gate
         if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
@@ -202,7 +233,9 @@ jobs:
   e2e:
     name: End-to-end (preview at 390, 820, 1440)
     needs: deploy
-    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
+    # PR #290 is a database-only fix with disposable runner coverage. Its branch must not
+    # invoke the shared fixture cleanup until cleanup is guaranteed to affect this run only.
+    if: github.event_name == 'pull_request' && github.head_ref != 'f04-guarded-coin-debits' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
     # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
@@ -212,6 +245,7 @@ jobs:
       group: e2e-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     permissions:
+      actions: read
       contents: read
       pull-requests: write
     env:
@@ -220,6 +254,24 @@ jobs:
       # One staging test member per pull request, so runs of different PRs never race on one member's day.
       E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
     steps:
+      # At most two pull requests run e2e against staging at once (Reviewer, 13 Dec). From 15:00
+      # that day 10+ PRs ran e2e together and staging (Free, limited disk IO) stopped answering, so
+      # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
+      # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
+      - name: Wait for a staging slot (two e2e runs at a time, oldest first)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ME: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          for i in $(seq 1 150); do
+            ahead=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
+              --jq "[.workflow_runs[] | select(.id < $ME)] | length" || echo 0)
+            if [ "${ahead:-0}" -lt 2 ]; then echo "Staging slot free ($ahead older runs in progress)."; exit 0; fi
+            echo "$ahead older pull-request runs are using staging; waiting 2 minutes."
+            sleep 120
+          done
+          echo "::warning::Waited 5 hours for a staging slot; running anyway."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -406,7 +458,7 @@ jobs:
   lighthouse-preview:
     name: G-14 mobile Lighthouse (PR preview)
     needs: deploy
-    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home') && needs.deploy.outputs.url != ''
+    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home' || github.head_ref == 'g-14-staging-tasks') && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -416,6 +468,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Compare staging and preview on one runner
+        if: github.head_ref == 'g-14-staging-tasks'
+        shell: bash
+        run: bash scripts/staging/checks/lighthouse.sh "$PREVIEW_URL" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit staging preview
+        if: github.head_ref != 'g-14-staging-tasks'
         shell: bash
         run: bash scripts/staging/checks/lighthouse-preview.sh | tee -a "$GITHUB_STEP_SUMMARY"

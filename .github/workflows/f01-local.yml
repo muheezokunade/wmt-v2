@@ -1,0 +1,56 @@
+name: F-01 local launch rehearsal
+on:
+  pull_request:
+    paths:
+      - 'scripts/load/**'
+      - '.github/workflows/f01-local.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local:
+    name: 1,000 synthetic members on disposable Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Install pinned k6
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/grafana/k6/releases/download/v1.4.2/k6-v1.4.2-linux-amd64.tar.gz -o k6.tar.gz
+          echo "c827501f510265db9c3313e4164d2585a97c7a3485ed440b93f7b1cfe6facd28  k6.tar.gz" | sha256sum -c -
+          tar -xzf k6.tar.gz
+          echo "$RUNNER_TEMP/k6-v1.4.2-linux-amd64" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Prepare the runner-local database and driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/load" --ignore-scripts --no-audit pg@8.16.3
+          supabase db start
+      - name: Replay the 22:30–23:30 Lagos checkpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/load/node_modules"
+          # Read only the disposable CLI container's local setting, never a repository secret.
+          PGPASSWORD=$(docker exec supabase_db_wmt-v2 printenv POSTGRES_PASSWORD)
+          test -n "$PGPASSWORD"
+          export PGPASSWORD
+          node scripts/load/run.cjs | tee "$RUNNER_TEMP/launch.log"
+      - name: Report local results
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### F-01 · 1,000 local synthetic members'
+            echo 'Compressed rule clock. Local database RPCs only. No hosted capacity, email delivery or real payments tested.'
+            echo '~~~'
+            grep -E 'today_ms|tick_ms|checks|iterations|http_req_failed|first batch|23:00|23:30|resources' "$RUNNER_TEMP/launch.log" || true
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
