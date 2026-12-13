@@ -21,14 +21,18 @@ only, so there is one place to change it.
 
 ## Turning it on (staging first)
 
-Order matters. If captcha is switched on in Supabase **before** a build with the site key is live,
-nobody can request a code (the app sends no token, Supabase refuses). Google sign-in keeps working.
+Order matters. Captcha in Supabase applies to every build that talks to staging: staging-test and
+every PR preview. A build without this change (or without the site key) sends no token, so once
+captcha is on it cannot request a code. Google sign-in keeps working.
+
+Done on 13 Dec: steps 1 and 2 (#27, Reviewer 19:50 Lagos).
 
 1. **Create the widget.** Cloudflare dashboard → **Turnstile** (left menu, under your account,
    not a zone) → **Add widget**.
    - Widget name: `WMT sign-in`.
-   - Hostnames: add `wmt-v2.pages.dev` (Cloudflare includes its subdomains, which covers
-     pull-request previews and release candidates). Add the real domain too once it exists.
+   - Hostnames: `wmt-v2.pages.dev` (Cloudflare includes its subdomains, which covers
+     pull-request previews and release candidates) and `app.wemovetomorrow.com`, so production
+     needs no second widget.
    - Widget mode: **Managed**.
    - Pre-clearance: **No**.
    - **Create**. Cloudflare shows a **Site key** and a **Secret key**. Leave the page open.
@@ -36,11 +40,13 @@ nobody can request a code (the app sends no token, Supabase refuses). Google sig
    **staging** → **Environment variables** → **Add environment variable**.
    - Name: `VITE_TURNSTILE_SITE_KEY`. Value: paste the **Site key**. **Add variable**.
    - It is a *variable*, not a secret: the site key is public. Never put the secret key here.
-3. **Let a staging build run.** Re-run the Deploy job on any open PR (Actions → Deploy to
-   Cloudflare Pages → the latest pull-request run → **Re-run all jobs**), or wait for the next push.
-   Open that preview's sign-in page: there is no visible change, and the browser's network tab shows
-   a request to `challenges.cloudflare.com` when you press **Send me a code**.
-4. **Switch captcha on in staging Supabase.** Supabase dashboard → the **staging** project →
+3. **Wait for the Reviewer's word.** Step 4 stays off until **#392 is merged into main AND
+   staging-test has been rebuilt on main**. Before that, turning captcha on refuses code requests
+   from staging-test and from every PR preview built without #392's token. The Reviewer tells
+   Muheez when it is safe. A quick check then: on staging-test's sign-in page there is no visible
+   change, and the browser's network tab shows a request to `challenges.cloudflare.com` when you
+   press **Send me a code**.
+4. **Switch captcha on in staging Supabase** (only after step 3). Supabase dashboard → the **staging** project →
    **Authentication** → **Attack Protection** → **Enable Captcha protection** on →
    provider **Turnstile by Cloudflare** → paste the **Secret key** → **Save**.
 5. **Check it.** On the preview, sign in with a code as normal: the code arrives. Then from any
@@ -56,9 +62,9 @@ To turn it off fast: step 4, switch **Enable Captcha protection** off. The site 
 
 ## Production (go-live, B-15)
 
-Same steps with the **production** GitHub environment and the production Supabase project, at
-go-live: step 2 and a production deploy first, then step 4. Same widget, or a second one if the
-real domain is added later.
+Same widget (it already lists `app.wemovetomorrow.com`). At go-live: step 2 with the
+**production** GitHub environment, a production deploy that includes #392, then step 4 on the
+production Supabase project.
 
 ## Things that change once captcha is on
 
