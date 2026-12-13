@@ -62,7 +62,7 @@ end $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
 -- Drain only the two synthetic Spaces. The production tick remains globally bounded.
 create function pg_temp.drain_fixture_day_closes() returns integer
-language plpgsql as $
+language plpgsql as $$
 declare
   v_at timestamptz := private.rules_now();
   v_space uuid;
@@ -95,7 +95,7 @@ begin
     end if;
   end loop;
   return v_closed;
-end $;
+end $$;
 -- u1 ticks action n on p_day (as herself), optionally with an offline tap time.
 create function pg_temp.tick(p_n int, p_day text, p_done boolean default true, p_at text default null) returns jsonb
 language sql as $$

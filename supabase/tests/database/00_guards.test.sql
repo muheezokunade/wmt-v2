@@ -53,11 +53,11 @@ select is_empty(
 );
 
 select is_empty(
-  $ select jobname::text
+  $$ select jobname::text
        from cron.job
       where jobname is not null
       group by jobname
-     having count(*) > 1 $,
+     having count(*) > 1 $$,
   'pg_cron job names are unique across owners'
 );
 
