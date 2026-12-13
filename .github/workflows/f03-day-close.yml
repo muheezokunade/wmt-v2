@@ -23,5 +23,5 @@ jobs:
           set -euo pipefail
           result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f03_day_close.test.sql)
           printf '%s\n' "$result"
-          grep -q '^1\.\.8$' <<< "$result"
+          grep -q '^1\.\.9$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi

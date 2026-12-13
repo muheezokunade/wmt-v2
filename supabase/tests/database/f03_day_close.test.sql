@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(8);
+select plan(9);
 insert into auth.users(id,email) values
  ('f0300000-0000-4000-8000-000000000001','f03-a@example.test'),
  ('f0300000-0000-4000-8000-000000000002','f03-b@example.test');
@@ -87,5 +87,6 @@ end $$;
 select is((select string_agg(status||':'||attempts,',' order by day) from private.day_close_queue
   where space_id='f0300000-0000-4000-8000-000000000003' and day in ('2027-03-15','2027-03-17')),
   'dead:5,done:1','F-03: fifth failure is dead and the later day can close');
+select ok(coalesce((select not ok and error_code='DEAD_PENDING_REVIEW' from private.job_runs where job='wmt-close-due-days' order by id desc limit 1),false),'F-03: dead rows keep the batch heartbeat unhealthy for review');
 select * from finish();
 rollback;

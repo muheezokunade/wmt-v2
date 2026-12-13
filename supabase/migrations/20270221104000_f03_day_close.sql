@@ -12,6 +12,7 @@ create table private.day_close_queue(
   primary key(space_id,user_id,day)
 );
 create index day_close_ready on private.day_close_queue(lock_due,space_id,user_id,day) where status in ('pending','retry');
+create index day_close_dead on private.day_close_queue(space_id) where status='dead';
 revoke all on private.day_close_queue from public,anon,authenticated;
 
 create function private.enqueue_day_closes(p_at timestamptz,p_max_days integer,p_limit integer,p_space uuid default null)
@@ -66,6 +67,7 @@ declare
   v_skipped integer := 0;
   r private.day_close_queue%rowtype;
   v_active boolean;
+  v_dead bigint;
 begin
   if p_at is null or p_limit not between 1 and 500 or p_limit is null then
     raise exception 'Invalid day close batch bounds' using errcode='22023';
@@ -104,9 +106,10 @@ begin
       v_failed:=v_failed+1;
     end;
   end loop;
-  perform public.record_job_run('wmt-close-due-days',v_started,v_failed=0,
-    case when v_failed>0 then 'BATCH_FAILED' end,v_done);
-  return jsonb_build_object('closed',v_done,'failed',v_failed,'skipped',v_skipped);
+  select count(*) into v_dead from private.day_close_queue q where q.status='dead';
+  perform public.record_job_run('wmt-close-due-days',v_started,v_failed=0 and v_dead=0,
+    case when v_failed>0 then 'BATCH_FAILED' when v_dead>0 then 'DEAD_PENDING_REVIEW' end,v_done);
+  return jsonb_build_object('closed',v_done,'failed',v_failed,'skipped',v_skipped,'dead',v_dead);
 end $$;
 
 create or replace function private.close_due_days(p_max_days integer default 60)
@@ -117,17 +120,22 @@ declare
   v_report jsonb;
   v_seen integer;
   v_deadline timestamptz:=clock_timestamp()+interval '45 seconds';
+  v_remaining integer:=200;
+  v_discover integer:=200;
   v_closed integer:=0;
 begin
   if not pg_try_advisory_xact_lock(hashtext('wmt.close_due_days')) then return 0; end if;
   -- A soft deadline: finish the current item, but stop admitting new work.
-  while clock_timestamp()<v_deadline loop
-    perform private.enqueue_day_closes(v_now,p_max_days,200);
+  while v_remaining>0 and clock_timestamp()<v_deadline loop
+    if v_discover>0 then
+      v_discover:=v_discover-private.enqueue_day_closes(v_now,p_max_days,v_discover);
+    end if;
     exit when clock_timestamp()>=v_deadline;
-    v_report:=private.process_day_close_batch(v_now,200,null,v_deadline);
+    v_report:=private.process_day_close_batch(v_now,v_remaining,null,v_deadline);
     v_seen:=(v_report->>'closed')::integer+(v_report->>'failed')::integer+(v_report->>'skipped')::integer;
     v_closed:=v_closed+(v_report->>'closed')::integer;
     exit when v_seen=0;
+    v_remaining:=v_remaining-v_seen;
   end loop;
   return v_closed;
 end $$;
