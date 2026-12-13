@@ -1,6 +1,6 @@
 # Pull request #351
 
-Commit `b51bdcde8b45b936c295329b6c3615dbd347255e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49115290709
+Commit `5cfd82ce1253ae544b0f1159ffbd6dc9f1c60f08`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49123499312
 
 ## 390 px
 
@@ -55,6 +55,7 @@ Commit `b51bdcde8b45b936c295329b6c3615dbd347255e`, run https://github.com/muheez
 - [today-ramadan-night](390/today-ramadan-night.png)
 - [today-tick-sheet](390/today-tick-sheet.png)
 - [verify-certificate](390/verify-certificate.png)
+- [weekly-story-member](390/weekly-story-member.png)
 
 ## 820 px
 
@@ -101,6 +102,7 @@ Commit `b51bdcde8b45b936c295329b6c3615dbd347255e`, run https://github.com/muheez
 - [today-ramadan-night](820/today-ramadan-night.png)
 - [today-tick-sheet](820/today-tick-sheet.png)
 - [verify-certificate](820/verify-certificate.png)
+- [weekly-story-member](820/weekly-story-member.png)
 
 ## 1440 px
 
@@ -147,4 +149,5 @@ Commit `b51bdcde8b45b936c295329b6c3615dbd347255e`, run https://github.com/muheez
 - [today-ramadan-night](1440/today-ramadan-night.png)
 - [today-tick-sheet](1440/today-tick-sheet.png)
 - [verify-certificate](1440/verify-certificate.png)
+- [weekly-story-member](1440/weekly-story-member.png)
 
