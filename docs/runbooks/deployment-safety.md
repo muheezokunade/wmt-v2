@@ -1,6 +1,6 @@
 # Deployment safety: staging preview gate and rollback decision
 
-**Scope:** current PRs only. Do not deploy to or roll back production from this workflow. A PR preview already exists before the smoke step can read it; failure stops the review-link update and downstream QA. It does not undo the Pages upload or make a production promotion.
+**Scope:** this first section covers PR previews only; the production release gate is the last section. Do not deploy to or roll back production by hand from these steps. A PR preview already exists before the smoke step can read it; failure stops the review-link update and downstream QA. It does not undo the Pages upload or make a production promotion.
 
 ## Read-only staging smoke
 
@@ -26,3 +26,31 @@ Comma-separated names compose; unknown names fail the staging build. This is bui
 3. **Hold on failure:** record the failed preview, keep the last known-good Pages artifact, and do not promote. Reviewer owns the staging selection; Muheez explicitly approves any production change.
 4. **Rollback:** if the old app still passed against the expanded schema, select the previous known-good Pages build in an approved staging drill; keep the expanded schema active. If it is incompatible, do not run a destructive migration or restore over live data. Stop and review a forward-compatible fix or the separately approved recovery runbook. Record elapsed time and repeat public smoke.
 5. **Contract later:** only after the rollback window and independent review remove obsolete schema pieces in a separate reviewed PR. A timed Pages rollback and old-build compatibility proof remain open here.
+
+## Production release gate (F-13, deploy.yml on main)
+
+**Production change: this gate runs only after Muheez approves the PR that adds it.** Each push to main then runs in this order:
+
+1. **Note the live deployment.** `release-gate.mjs current` reads the deployment production serves now, so there's something to roll back to.
+2. **Release candidate.** The same build goes to the Pages branch `release-candidate`, which isn't production, and `release-gate.mjs smoke` checks its immutable URL. **If the smoke fails, the job stops and production is not touched.**
+3. **Production deploy.** Unchanged: `--branch=main`.
+4. **Gate.** `release-gate.mjs guard` smokes the new production deployment and `https://wmt-v2.pages.dev`, retrying for about a minute while Pages moves the address over. If either fails, it rolls production back to step 1's deployment through the Pages API, times it, smokes again, writes the result to the job summary and fails the job.
+
+The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. It never signs in, submits a form, pays or messages anyone.
+
+**After a rollback:** the database stays as it is. The old-app check (rules.md, "Database rollout") is what makes the previous build safe on the current schema. Fix forward in a new PR. If the summary says the smoke failed after the rollback too, the problem isn't the build (DNS, Pages or the database). Tell Muheez at once.
+
+**Drill:** `.github/workflows/f13-rollback-drill.yml` runs all of this, including a timed rollback, on the throwaway Pages project `wmt-rollback-drill`, never `wmt-v2`. It runs only on a push to the `f-13-rollback-drill` branch.
+
+## Pausing a capability without a deploy (F-13 feature flags)
+
+`LIVE_WORKERS` decides which production Workers a build talks to, and it changes only with a new production build. To stop a risky capability at once, use the database switches instead. The database enforces them, so no app build or Worker can go round them.
+
+| Key | What it pauses | What members see |
+|---|---|---|
+| `payments_checkout` | A member starting a checkout or a card update (no Paystack checkout opens). Renewals on a saved card and payments an admin records by hand carry on. | "Payments are paused for a little while. Nothing was charged." |
+| `file_uploads` | New uploads (voice notes, reflections, proofs). Existing files still play. | "Uploads are paused for a little while. Your recording is still here." |
+
+- **One Space:** that Space's owner (signed in with a second factor) calls `set_feature_flag(space, key, enabled, reason)`. It writes a `feature_flag.set` row to `audit_log`. The Space's own switch wins over the all-Spaces one.
+- **Every Space:** the service role only, with Muheez's approval for production. For example: `insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident') on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason, updated_at = now();`. To turn it back on, set `enabled = true` or delete the row. A missing row means on.
+- **Adding a key:** add it to both tables' `check (key in (...))` in a new migration, enforce it in the database (a trigger or the function that starts the work), map `feature_paused` in the Worker and the app, and add a row to this table.
