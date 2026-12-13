@@ -6,7 +6,9 @@
 // 22:00, 60%, a pledge, no stand-in pardons) and C (Karachi, lock 01:00, 100%, community and money
 // off). Each has an owner and an admin (both with the TOTP second step, F-10) and a member, and content in every table with a space_id. Every
 // user signs in for a real JWT, and every call goes through PostgREST, the way the app makes it. Each
-// Space attacks the next one (A to B, B to C, C to A), so every Space is tried both ways. For each pair:
+// Space attacks the next one (A to B, B to C, C to A), so every Space is tried both ways. One more
+// person is a member of both A and B, with their own rows in B; the A-to-B checks keep those from A's
+// other people, and their own token is tried against C. For each pair:
 //   1. Reads: the attacking Space's people (and anon) get no row of the target Space from any table.
 //   1b. Writes: they can't change, delete or add the target Space's rows through PostgREST.
 //   2. Calls: the attacking Space's owner calls every SECURITY DEFINER function members may call, aimed
@@ -119,6 +121,18 @@ for (const [key, rules] of Object.entries(SPACES)) {
   spaces[key] = { key, id, owner, admin, member, people: { Owner: owner, Admin: admin, Member: member }, ids: [owner.id, admin.id, member.id] };
   console.log(`# Space ${key} ${id} (${rules.zone}, lock ${rules.lock}, ${rules.standard}%)`);
 }
+
+// ---- A member in two Spaces (F-20, #273) ---------------------------------------------------------
+// One person who is a member of Space A and of Space B. They are not in either Space's `ids`, so the
+// "rows naming a target-only person" check doesn't count their own, legitimate rows. Their rows in
+// Space B are copied from Space B's member below, so the A-to-B checks must also keep those away from
+// Space A's other people, and their own token is tried against Space C at the end.
+const dual = await makeUser('dualMember');
+for (const S of [spaces.A, spaces.B]) {
+  sql(`insert into public.memberships (space_id, user_id, role) values ('${S.id}', '${dual.id}', 'member')
+       on conflict (user_id, space_id) do update set role = 'member', status = 'active'`);
+}
+console.log(`# Two-Space member ${dual.id} (member of A and B)`);
 
 // ---- Admin rights are real ---------------------------------------------------------------------
 // F-10 (#307): an owner or admin counts as a member until their token says aal2. Without that, every
@@ -294,6 +308,29 @@ for (const V of Object.values(spaces)) {
   console.log(`# Space ${V.key} content: ${seed(V.id, V.member.id)}`);
   console.log(`# Space ${V.key} content by hand: ${seedByHand(V, SPACES[V.key].zone)}`);
 }
+// The two-Space member's own rows in Space B: Space B's member's rows, copied with their person
+// columns set to the two-Space member. Each table stands alone; the result lists both.
+{
+  const byTable = {};
+  for (const { t, c } of uuidColumns) (byTable[t] ||= []).push(c);
+  const copies = Object.entries(byTable).map(([t, cols]) => `
+  begin
+    insert into public.${t}
+    select (jsonb_populate_record(null::public.${t}, to_jsonb(x)
+             || case when to_jsonb(x) ? 'id' then jsonb_build_object('id', gen_random_uuid()) else '{}'::jsonb end
+             ${cols.map((c) => `|| case when x.${c} = m then jsonb_build_object('${c}', d) else '{}'::jsonb end`).join('\n             ')})).*
+      from public.${t} x where x.space_id = b and (${cols.map((c) => `x.${c} = m`).join(' or ')});
+    if found then ok := ok || '${t}'::text; end if;
+  exception when others then bad := bad || ('${t}: ' || left(sqlerrm, 60)); end;`).join('');
+  console.log(`# Two-Space member's rows in Space B: ${sql(`
+do $dual$
+declare b uuid := '${spaces.B.id}'; m uuid := '${spaces.B.member.id}'; d uuid := '${dual.id}'; ok text[] := '{}'; bad text[] := '{}';
+begin
+  begin perform set_config('session_replication_role', 'replica', true); exception when others then null; end;
+  ${copies}
+  raise notice 'F19SEED %', json_build_object('copied', ok, 'refused', bad);
+end $dual$;`, { notices: true })}`);
+}
 const unseeded = sqlJson(`select t, count(*) filter (where n = 0) as empty from (
     select t, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I where space_id = %L', t, s), false, true, '')))[1]::text::int as n
       from unnest(array[${spaceTables.map((t) => `'${t}'`).join(',')}]::text[]) t, unnest(array['${Object.values(spaces).map((x) => x.id).join("','")}']::uuid[]) s) x
@@ -429,6 +466,48 @@ async function attack(A, V) {
 for (const [a, v] of [['A', 'B'], ['B', 'C'], ['C', 'A']]) {
   console.log(`# ---- Space ${a} tries to reach Space ${v}`);
   await attack(spaces[a], spaces[v]);
+}
+
+// ---- The member in two Spaces, on their own ---------------------------------------------------------
+console.log('# ---- The two-Space member');
+{
+  const mine = await rest(`/rest/v1/memberships?select=space_id&user_id=eq.${dual.id}&status=eq.active`, { token: dual.token });
+  const seen = new Set((Array.isArray(mine.data) ? mine.data : []).map((r) => r.space_id));
+  check(seen.has(spaces.A.id) && seen.has(spaces.B.id), 'two-Space member sees their own memberships in Space A and Space B',
+    `HTTP ${mine.status} ${JSON.stringify(mine.data)?.slice(0, 160)}`);
+  const C = spaces.C;
+  for (const t of spaceTables) {
+    const res = await rest(`/rest/v1/${t}?select=space_id&space_id=eq.${C.id}`, { token: dual.token });
+    const leaked = Array.isArray(res.data) && res.data.length > 0;
+    check(!leaked, `read: the two-Space member gets no Space C row from ${t}`, leaked ? `${res.data.length} rows` : '');
+  }
+  for (const t of spaceTables) {
+    const before = snapshot(C);
+    const row = sqlJson(`select to_jsonb(x) - 'id' as r from public.${t} x where space_id = '${C.id}' limit 1`)[0]?.r;
+    const tries = [
+      ['update', await rest(`/rest/v1/${t}?space_id=eq.${C.id}`, { method: 'PATCH', token: dual.token, body: { space_id: C.id }, prefer: 'return=representation' })],
+      ['delete', await rest(`/rest/v1/${t}?space_id=eq.${C.id}`, { method: 'DELETE', token: dual.token, prefer: 'return=representation' })],
+    ];
+    if (row) tries.push(['insert', await rest(`/rest/v1/${t}`, { method: 'POST', token: dual.token, body: row, prefer: 'return=representation' })]);
+    const after = snapshot(C);
+    const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
+    check(before === after && !wrote.length, `write: the two-Space member can't change, delete or add Space C rows in ${t}`,
+      `${wrote.join(', ') || 'Space C changed'}`);
+    if (before !== after || wrote.includes('insert')) resetExtras(C, t);
+  }
+  // Calls aimed at Space C, from each of the two Spaces they belong to.
+  for (const home of [spaces.A, spaces.B]) {
+    const target = { label: `aimed at Space C from Space ${home.key}`, space: C.id, person: C.member.id, otherId: targetsFor(home, C)[0].otherId };
+    for (const f of callable) {
+      const before = snapshot(C);
+      const body = {};
+      f.args.forEach((a, i) => { body[a] = value(a, f.types[i], target); });
+      const res = await rest(`/rest/v1/rpc/${f.name}`, { method: 'POST', token: dual.token, body });
+      const changed = before !== snapshot(C);
+      check(!changed, `call ${target.label}: ${f.sig} as the two-Space member leaves Space C alone`,
+        changed ? `Space C changed (HTTP ${res.status} ${JSON.stringify(res.data)?.slice(0, 160)})` : '');
+    }
+  }
 }
 
 // ---- 3. Anon -----------------------------------------------------------------------------------
