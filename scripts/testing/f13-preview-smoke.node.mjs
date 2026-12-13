@@ -36,3 +36,9 @@ test('F-13: a redirect or an unavailable public route fails smoke',async () => {
 test('F-13: HTML returned in place of a JavaScript asset fails smoke',async () => {
   await assert.rejects(api.smokePreview(origin,async ()=>ok(html,'text/html')),/JavaScript asset/);
 });
+
+test('F-13: staging capability switches are independent and fail closed on a typo',() => {
+  assert.deepEqual(api.enabledStagingCapabilities(''),['files','payments','reader','registration']);
+  assert.deepEqual(api.enabledStagingCapabilities(' payments, reader, payments '),['files','registration']);
+  assert.throws(()=>api.enabledStagingCapabilities('unknown'),/Unknown staging capability/);
+});
