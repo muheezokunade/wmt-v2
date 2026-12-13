@@ -30,9 +30,10 @@ const PROFILE: you.Profile = {
   family_visibility_at: null, deletion_requested_at: null, created_at: '2027-03-10T09:00:00Z',
 };
 
-function open(path: string, progress: onb.Onboarding | null, profile: you.Profile = PROFILE) {
+function open(path: string, progress: onb.Onboarding | null, profile: you.Profile = PROFILE, consent: onb.FamilyConsent = { perSpace: true, at: null }) {
   const view = renderApp(path);
   view.queryClient.setQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id), progress);
+  view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), consent);
   view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
   return view;
@@ -127,12 +128,27 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
   });
 
+  it('A-02: consent given in another Space still asks here, and is given for this Space', async () => {
+    const user = userEvent.setup();
+    open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister', family_visibility_at: '2027-01-02T09:00:00Z' });
+    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'I agree' }));
+    await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
+  });
+
+  it('A-02: consent already given in this Space goes straight to the family', async () => {
+    open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
+  });
+
   it('step 6: a separate consent first, then the family, then done', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'I agree' }));
-    await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalled());
+    await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
     expect(screen.getByText('Tasks begin tomorrow. Nothing will be counted against you today.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Go to Today' }));

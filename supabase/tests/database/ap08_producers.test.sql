@@ -1,0 +1,12 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=extensions,public;
+select plan(6);
+select throws_ok($$select * from private.producer_page('recurring',501)$$,'22023','Invalid producer page size','cap is enforced');
+select throws_ok($$select * from private.producer_page('renewal',0)$$,'22023','Invalid producer page size','zero cannot stall progress');
+select throws_ok($$select * from private.producer_page('other',1)$$,'22023','Unknown producer','only two fixed producers');
+select ok(not has_function_privilege('authenticated','private.producer_page(text,integer)','execute'),'members cannot advance a checkpoint');
+select ok(not has_table_privilege('anon','private.producer_progress','select'),'no anonymous progress access');
+select ok(not has_table_privilege('authenticated','private.producer_progress','update'),'no member progress writes');
+select * from finish();
+rollback;

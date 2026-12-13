@@ -88,14 +88,16 @@ select pg_temp.act_as('00000000-0000-0000-0000-000000000104');
 select is((select count(*) from public.buddy_family_members), 10::bigint, 'a member sees all ten in their family');
 select results_eq($$ select name from public.buddy_families $$, $$ values ('Ihsan'::text) $$,
   'and only their own family');
-select is(private.shares_family('00000000-0000-0000-0000-000000000109'), true, 'a brother and a sister in one family share it');
-select is(private.shares_family('00000000-0000-0000-0000-000000000115'), false, 'other families are not shared');
-select is(private.family_can_see('00000000-0000-0000-0000-000000000109'), false,
+select is(private.shares_family('00000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-00000000f5a1'), true, 'a brother and a sister in one family share it');
+select is(private.shares_family('00000000-0000-0000-0000-000000000115', '00000000-0000-0000-0000-00000000f5a1'), false, 'other families are not shared');
+select is(private.family_can_see('00000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-00000000f5a1'), false,
   'goals and days stay hidden until the member consents (DEC-15)');
 reset role;
 update public.profiles set family_visibility_at = now() where id = '00000000-0000-0000-0000-000000000109';
+update public.memberships set family_visibility_at = now()   -- A-02: the consent is per Space
+ where user_id = '00000000-0000-0000-0000-000000000109' and space_id = '00000000-0000-0000-0000-00000000f5a1';
 select pg_temp.act_as('00000000-0000-0000-0000-000000000104');
-select is(private.family_can_see('00000000-0000-0000-0000-000000000109'), true, 'and are shared once they consent');
+select is(private.family_can_see('00000000-0000-0000-0000-000000000109', '00000000-0000-0000-0000-00000000f5a1'), true, 'and are shared once they consent');
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-000000000114');
