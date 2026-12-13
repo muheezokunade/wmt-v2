@@ -47,26 +47,25 @@ one at a time, and every Worker already sends them correctly (`apikey` header on
 **Gap to close first:** `deploy.yml` and `workers.yml` pick the key with
 `[.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")] | .[0]`. That prefers the
 legacy JWT whenever it still exists, and with two secret keys present it takes whichever comes first.
-To rotate without downtime, deploys must prefer `type == "secret"` and pick a named key
-(for example, the key named `workers`), so the new key can be added under that name before the old
-one is removed. Until that change lands, rotate with the legacy JWT secret only in an emergency,
-knowing it signs everyone out.
+To rotate without downtime, deploys must pick one secret key by name, for example the name held in a
+GitHub variable such as `SUPABASE_WORKER_KEY_NAME`. Until that change lands, rotate the legacy JWT
+secret only in an emergency, knowing it signs everyone out.
 
-Once deploys pick a named secret key:
-1. In the Supabase dashboard (Settings, API Keys), create a secret key named `workers-next`.
-2. Rename the old `workers` key to `workers-old`, and `workers-next` to `workers`.
-3. Redeploy `notify`, `payments` and `registration` (the `workers.yml` workflow). Check each Worker's
-   health route reports the database as reachable.
-4. Revoke `workers-old`. Check that a request with the old key gets 401, and that the Workers'
-   health routes still pass.
+Once deploys pick a secret key by name:
+1. In the Supabase dashboard (Settings, API Keys), create a new secret key with a new name.
+2. Set the GitHub variable to the new name, and redeploy `notify`, `payments` and `registration`
+   (`workers.yml`).
+3. Check each Worker still reaches the database: the `payments` health route, a reminder run on
+   staging for `notify`, and a test registration for `registration`.
+4. Delete the old key. Check that a request with the old key gets 401, and repeat step 3.
 5. When no reader uses the legacy JWTs, disable them in the dashboard.
 
 ## Paystack keys
 
 Owned by Builder (Claude 2) (payments lane); only the outline is here.
 - **Secret key:** roll it in the Paystack dashboard, update `PAYSTACK_SECRET_KEY` in the GitHub
-  Environment, and redeploy `payments`. Paystack keeps the old key valid only briefly, so do this in
-  one sitting and check a test-mode checkout afterwards.
+  Environment, and redeploy `payments`. Check a test-mode checkout afterwards,
+  and that the old key is refused.
 - **Webhook secret:** set the new secret on the Worker alongside the old one (the handler accepts
   either signature), switch it in Paystack, confirm a test event verifies, then remove the old one.
 
@@ -82,9 +81,9 @@ Owned by Builder (Claude 2) (payments lane); only the outline is here.
   `backups.yml`.
 - **`CLOUDFLARE_API_TOKEN`:** create the new token with the same permissions, update the secret,
   run a deploy, then roll the old token.
-- **`QF_CLIENT_SECRET`:** ask Quran Foundation for a new secret, update it, redeploy `quran`, and
+- **`QF_CLIENT_SECRET`:** get a new secret from Quran Foundation, update it, redeploy `quran`, and
   open a page of the reader.
-- **Google OAuth client secret:** add a second secret in Google Cloud, put it in Supabase Auth
+- **Google OAuth client secret:** create a new client secret in Google Cloud, put it in Supabase Auth
   settings, test Continue with Google with a synthetic account, then delete the old one.
 - **VAPID keys:** rotating them invalidates every existing push subscription, so members must
   allow notifications again. Rotate only when the private key is exposed, and then plan a message
