@@ -62,3 +62,26 @@ test('projects 100 for a Lighthouse robots meta node as the sole SEO failure', (
   }
   match(buildReport(sample), /expected production SEO 100\/100 — staging-only noindex/);
 });
+
+test('home samples include the first slow run, independent medians and safe task attribution', async () => {
+  const { homeSummary } = await import('./lighthouse-report.mjs');
+  const samples = [77, 98, 96].map((score, i) => {
+    const r = reports()[0];
+    r.categories.performance.score = score / 100;
+    r.audits['total-blocking-time'] = { numericValue: [1110, 60, 10][i] };
+    r.audits['long-tasks'] = { details: { items: [
+      { url: r.finalDisplayedUrl + 'assets/monitoringSdk-abcdefgh.js?private=hidden', duration: 110 },
+      { url: 'https://example.org/private', duration: 250 },
+    ] } };
+    return r;
+  });
+  const origin = 'https://staging-test.wmt-v2.pages.dev';
+  const summary = homeSummary(origin, samples);
+  match(summary, /77.*1110/);
+  match(summary, /Median.*96.*60/);
+  match(summary, /monitoringSdk.*110/);
+  deepEqual(summary.includes('private'), false);
+  throws(() => homeSummary(origin, samples.slice(1)), /three/);
+  samples[2].finalDisplayedUrl = 'https://example.org/';
+  throws(() => homeSummary(origin, samples), /mobile home/);
+});
