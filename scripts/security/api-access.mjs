@@ -93,70 +93,86 @@ const uuidColumns = sqlJson(`
 // below have something to leak. Triggers and foreign keys are skipped where the role allows it
 // (session_replication_role), because the row only has to exist. Tables that refuse a row anyway
 // (a check constraint, say) are listed, so the coverage is visible.
+const B = spaceB; const BP = people.bMember.id;
 const seedOut = sql(`
+create function pg_temp.f19_try(t text, fill_all boolean, last_lit boolean) returns text language plpgsql as $f$
+declare cols text := ''; vals text := ''; c record; v text; checks text; lits text[];
+begin
+  select string_agg(pg_get_constraintdef(oid), ' ') into checks from pg_constraint
+   where conrelid = ('public.' || quote_ident(t))::regclass and contype = 'c';
+  for c in
+    select a.attname as name, a.attnum, a.atttypid::regtype as typ, ty.typtype, ty.typcategory, a.attnotnull,
+           ad.adbin is not null as has_default, a.attidentity <> '' or a.attgenerated <> '' as auto,
+           (select format('(select r.%I from %s r %s limit 1)', fa.attname, fk.confrelid::regclass,
+                     case when exists (select 1 from pg_attribute s where s.attrelid = fk.confrelid and s.attname = 'space_id' and not s.attisdropped)
+                          then format('where r.space_id = %L', '${B}') else '' end)
+              from pg_constraint fk
+              join pg_attribute fa on fa.attrelid = fk.confrelid and fa.attnum = fk.confkey[array_position(fk.conkey, a.attnum)]
+             where fk.conrelid = a.attrelid and fk.contype = 'f' and a.attnum = any(fk.conkey)
+             order by array_length(fk.conkey, 1) desc limit 1) as fk_pick
+      from pg_attribute a join pg_type ty on ty.oid = a.atttypid
+      left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
+     where a.attrelid = ('public.' || quote_ident(t))::regclass and a.attnum > 0 and not a.attisdropped
+     order by a.attnum
+  loop
+    continue when c.auto or (c.name <> 'space_id' and c.has_default and not fill_all)
+               or (c.name <> 'space_id' and not c.attnotnull and not fill_all)
+               or (c.has_default and c.name in ('id', 'created_at', 'updated_at'));
+    select array_agg(m[1]) into lits
+      from regexp_matches(coalesce(checks, ''), '\\m' || c.name || '\\M[^'']{0,60}?ARRAY\\[([^\\]]*)\\]', 'g') r(m0)
+      cross join lateral regexp_matches(r.m0[1], '''([^'']*)''', 'g') m;
+    if lits is null then
+      select array_agg(m[1]) into lits from regexp_matches(coalesce(checks, ''), '\\m' || c.name || '\\M\\s*=\\s*''([^'']*)''', 'g') m;
+    end if;
+    v := case
+      when c.name = 'space_id' then quote_literal('${B}') || '::uuid'
+      when c.fk_pick is not null and c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer|author)'
+           and c.fk_pick ~ 'profiles' then quote_literal('${BP}') || '::uuid'
+      when c.fk_pick is not null then c.fk_pick
+      when c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer|author)' then quote_literal('${BP}') || '::uuid'
+      when c.typtype = 'e' then format('(enum_range(null::%s))[1]', c.typ)
+      when c.typ = 'uuid'::regtype then 'gen_random_uuid()'
+      when c.typcategory = 'A' then format('''{}''::%s', c.typ)
+      when c.typcategory = 'S' and lits is not null then quote_literal(case when last_lit then lits[cardinality(lits)] else lits[1] end)
+      when c.typcategory = 'S' then quote_literal('f19-' || substr(md5(random()::text), 1, 8))
+      when c.typcategory = 'N' then '1'
+      when c.typ = 'boolean'::regtype then 'false'
+      when c.typ = 'date'::regtype and c.name ~ 'month' then 'date_trunc(''month'', current_date)::date'
+      when c.typ = 'date'::regtype then format('current_date + %s', c.attnum)
+      when c.typcategory = 'D' then format('(now() + interval ''%s minutes'')::%s', c.attnum, c.typ)
+      when c.typ in ('time without time zone'::regtype, 'time with time zone'::regtype) then format('(time ''06:00'' + interval ''%s minutes'')', c.attnum)
+      when c.typ = 'interval'::regtype then quote_literal('1 day') || '::interval'
+      when c.typ in ('json'::regtype, 'jsonb'::regtype) then format('''{}''::%s', c.typ)
+      else format('null::%s', c.typ) end;
+    cols := cols || case when cols = '' then '' else ', ' end || quote_ident(c.name);
+    vals := vals || case when vals = '' then '' else ', ' end || v;
+  end loop;
+  execute format('insert into public.%I (%s) values (%s)', t, cols, vals);
+  return null;
+exception when others then return left(sqlerrm, 90);
+end $f$;
 do $seed$
 declare
-  t text; cols text; vals text; c record; v text; ok int := 0; missed text[]; replica boolean := true;
-  todo text[] := array[${spaceTables.map((x) => `'${x}'`).join(',')}]::text[]; left_over text[]; pass int; checks text; lit text;
+  t text; ok int := 0; missed text[]; replica boolean := true; err text; done boolean;
+  todo text[] := array[${spaceTables.map((x) => `'${x}'`).join(',')}]::text[]; left_over text[]; pass int; variant int;
 begin
   begin perform set_config('session_replication_role', 'replica', true);
   exception when others then replica := false; end;
   -- Defaults such as auth.uid() fill in as Space B's member.
-  perform set_config('request.jwt.claims', json_build_object('sub', '${people.bMember.id}', 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', '${people.bMember.id}', true);
-  for pass in 1..4 loop
+  perform set_config('request.jwt.claims', json_build_object('sub', '${BP}', 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', '${BP}', true);
+  for pass in 1..5 loop
     left_over := '{}'; missed := '{}';
     foreach t in array todo loop
-      if exists (select 1 from pg_class where oid = ('public.' || quote_ident(t))::regclass) then
-        execute format('select exists (select 1 from public.%I where space_id = %L)', t, '${spaceB}') into strict v;
-        if v::boolean then ok := ok + 1; continue; end if;
-      end if;
-      select string_agg(pg_get_constraintdef(oid), ' ') into checks from pg_constraint
-       where conrelid = ('public.' || quote_ident(t))::regclass and contype = 'c';
-      cols := ''; vals := '';
-      for c in
-        select a.attname as name, a.attnum, a.atttypid::regtype as typ, ty.typtype, ty.typcategory, a.attnotnull,
-               ad.adbin is not null as has_default, a.attidentity <> '' or a.attgenerated <> '' as auto,
-               (select format('(select %I from %s r %s limit 1)', fa.attname, fk.confrelid::regclass,
-                         case when exists (select 1 from pg_attribute s where s.attrelid = fk.confrelid and s.attname = 'space_id' and not s.attisdropped)
-                              then format('order by (r.space_id = %L) desc nulls last', '${spaceB}') else '' end)
-                  from pg_constraint fk join pg_attribute fa on fa.attrelid = fk.confrelid and fa.attnum = fk.confkey[1]
-                 where fk.conrelid = a.attrelid and fk.contype = 'f' and array_length(fk.conkey, 1) = 1 and fk.conkey[1] = a.attnum
-                 limit 1) as fk_pick
-          from pg_attribute a join pg_type ty on ty.oid = a.atttypid
-          left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
-         where a.attrelid = ('public.' || quote_ident(t))::regclass and a.attnum > 0 and not a.attisdropped
-         order by a.attnum
-      loop
-        continue when c.auto or (c.name <> 'space_id' and (c.has_default or not c.attnotnull));
-        lit := (regexp_match(coalesce(checks, ''), '\\m' || c.name || '\\M[^'']{0,40}?''([^'']*)''::'))[1];
-        v := case
-          when c.name = 'space_id' then quote_literal('${spaceB}') || '::uuid'
-          when c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer|author)' then quote_literal('${people.bMember.id}') || '::uuid'
-          when c.fk_pick is not null then c.fk_pick
-          when c.typtype = 'e' then format('(enum_range(null::%s))[1]', c.typ)
-          when c.typ = 'uuid'::regtype then 'gen_random_uuid()'
-          when c.typcategory = 'A' then format('''{}''::%s', c.typ)
-          when c.typcategory = 'S' and lit is not null then quote_literal(lit)
-          when c.typcategory = 'S' then quote_literal('f19-' || substr(md5(random()::text), 1, 8))
-          when c.typcategory = 'N' then '1'
-          when c.typ = 'boolean'::regtype then 'false'
-          when c.typ = 'date'::regtype then format('current_date + %s', c.attnum)
-          when c.typcategory = 'D' then format('(now() + interval ''%s minutes'')::%s', c.attnum, c.typ)
-          when c.typ in ('time without time zone'::regtype, 'time with time zone'::regtype) then format('(time ''06:00'' + interval ''%s minutes'')', c.attnum)
-          when c.typ = 'interval'::regtype then quote_literal('1 day') || '::interval'
-          when c.typ in ('json'::regtype, 'jsonb'::regtype) then format('''{}''::%s', c.typ)
-          else format('null::%s', c.typ) end;
-        cols := cols || case when cols = '' then '' else ', ' end || quote_ident(c.name);
-        vals := vals || case when vals = '' then '' else ', ' end || v;
+      execute format('select exists (select 1 from public.%I where space_id = %L)', t, '${B}') into done;
+      if done then ok := ok + 1; continue; end if;
+      err := null;
+      for variant in 0..3 loop
+        err := pg_temp.f19_try(t, variant in (1, 3), variant >= 2);
+        exit when err is null;
       end loop;
-      begin
-        execute format('insert into public.%I (%s) values (%s)', t, cols, vals);
-        ok := ok + 1;
-      exception when others then
-        left_over := left_over || t;
-        missed := missed || (t || ': ' || left(sqlerrm, 70));
-      end;
+      if err is null then ok := ok + 1;
+      else left_over := left_over || t; missed := missed || (t || ': ' || err); end if;
     end loop;
     todo := left_over;
     exit when cardinality(todo) = 0;
