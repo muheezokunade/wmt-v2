@@ -9,7 +9,30 @@ on:
 permissions:
   contents: read
 jobs:
+  before:
+    name: Base schema rejects the guard contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Verify the same lock contract is absent before the fix
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 <<'SQL' | tee f04-before.txt
+          select case when exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='private' and p.proname='lock_coin_balance'
+              and position('for update' in lower(pg_get_functiondef(p.oid)))>0)
+            then 'ok - F-04 balance lock contract' else 'not ok - F-04 balance lock contract' end;
+          SQL
+          grep -Fx 'not ok - F-04 balance lock contract' f04-before.txt
   database:
+    name: PR schema passes coin guard and forgiveness
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +47,7 @@ jobs:
           set -euo pipefail
           result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f04_coin_guard.test.sql)
           printf '%s\n' "$result"
-          grep -q '^1\.\.14$' <<< "$result"
+          grep -q '^1\.\.20$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
       - name: F-04 two-session guarded debit
         run: bash supabase/tests/f04_coin_lock_local.sh

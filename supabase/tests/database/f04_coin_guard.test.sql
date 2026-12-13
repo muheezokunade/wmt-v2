@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions,public;
-select plan(14);
+select plan(20);
 select ok(not exists(select from pg_constraint where conrelid='public.member_stats'::regclass
     and conname='member_stats_coins_nonnegative'),
   'F-04: no global constraint blocks legacy ledger imports');
@@ -91,6 +91,52 @@ values('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000
 select ok(pg_temp.f04_balance()=5 and
   (private.ledger_integrity('f0400000-0000-4000-8000-000000000012')->>'ok')::boolean,
   'F-04: debit-first legacy history remains importable and nets to five');
+
+-- Normal sequential application outcomes for two distinct obligations.
+-- Concurrency is checked at the private balance-lock boundary in the separate local harness.
+select pg_temp.f04_coin('f04-sequential-credit', 115);
+insert into public.miss_items(id,space_id,member_id,owner_id,day,kind,due_at,min_seconds)
+values('f0400000-0000-4000-8000-000000000014','f0400000-0000-4000-8000-000000000012',
+ 'f0400000-0000-4000-8000-000000000011','f0400000-0000-4000-8000-000000000011','2030-01-02',
+ 'reflection_note', now() + interval '1 day',300);
+select is(public.bail_out_miss_item('f0400000-0000-4000-8000-000000000013'),100,
+  'F-04: an eligible reflection item can still be paid with coins');
+select throws_ok($test$ select public.bail_out_miss_item('f0400000-0000-4000-8000-000000000014') $test$,
+  'P0001','not_enough_coins','F-04: another eligible item uses the remaining balance');
+select ok(pg_temp.f04_balance()=20 and
+  (select status='bailed_out' from public.miss_items where id='f0400000-0000-4000-8000-000000000013') and
+  (select status='open' from public.miss_items where id='f0400000-0000-4000-8000-000000000014'),
+  'F-04: the first item is settled, the second stays open, and the remaining balance matches');
+
+insert into auth.users (id,email)
+select ('f0400000-0000-4000-8000-0000000000'||x)::uuid,'f04-panel-'||x||'@example.test'
+from unnest(array['21','22','23','24']) x;
+update public.profiles set gender='sister' where id::text like 'f0400000-%';
+insert into public.space_settings (space_id,standin_pardon)
+values ('f0400000-0000-4000-8000-000000000012',true)
+on conflict (space_id) do update set standin_pardon=excluded.standin_pardon;
+insert into public.memberships (space_id,user_id)
+select 'f0400000-0000-4000-8000-000000000012',id
+from auth.users where id::text in (select 'f0400000-0000-4000-8000-0000000000'||x from unnest(array['21','22','23','24']) x);
+insert into public.buddy_families (id,space_id,name)
+values ('f0400000-0000-4000-8000-000000000025','f0400000-0000-4000-8000-000000000012','F04 fictional family');
+insert into public.buddy_pairs (space_id,family_id,member_a,member_b,kind,started_on)
+values ('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000025',
+ 'f0400000-0000-4000-8000-000000000011','f0400000-0000-4000-8000-000000000021','buddy','2030-01-01');
+insert into public.pardon_reviewers (space_id,user_id)
+select 'f0400000-0000-4000-8000-000000000012',('f0400000-0000-4000-8000-0000000000'||x)::uuid
+from unnest(array['22','23','24']) x;
+select set_config('wmt.test_now','2030-01-04 09:00+00',true);
+insert into public.day_results (space_id,user_id,day,status,tasks_total,tasks_done,pct)
+values ('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000021','2030-01-03','missed',4,1,25);
+select lives_ok($test$ select public.request_pardon('f0400000-0000-4000-8000-000000000012',
+  'f0400000-0000-4000-8000-000000000021','2030-01-03') $test$,
+  'F-04: an eligible sponsor can use the remaining coins to request a pardon');
+select ok(pg_temp.f04_balance()=10 and (select count(*)=1 from public.coin_ledger
+  where space_id='f0400000-0000-4000-8000-000000000012' and key like 'pardon:%' and amount=-10),
+  'F-04: a valid sponsorship records exactly one ten-coin expense');
+select ok((private.ledger_integrity('f0400000-0000-4000-8000-000000000012')->>'ok')::boolean,
+  'F-04: ordinary bail-out and pardon spending keep the ledger reconciled');
 
 select * from finish();
 rollback;

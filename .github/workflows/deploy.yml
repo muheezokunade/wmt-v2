@@ -202,7 +202,9 @@ jobs:
   e2e:
     name: End-to-end (preview at 390, 820, 1440)
     needs: deploy
-    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
+    # PR #290 is a database-only fix with disposable runner coverage. Its branch must not
+    # invoke the shared fixture cleanup until cleanup is guaranteed to affect this run only.
+    if: github.event_name == 'pull_request' && github.head_ref != 'f04-guarded-coin-debits' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
     # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
