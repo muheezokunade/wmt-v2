@@ -1,4 +1,5 @@
 // Synthetic app source for the F-13 contract reader's tests. Not part of the app.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- a stand-in client for the parser, never run
 declare const supabase: () => any;
 declare const x: unknown;
 export async function sample() {
