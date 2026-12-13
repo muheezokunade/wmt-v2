@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
-import { REMEMBER_DAYS, sendCode, useAuth, verifyCode } from '../../lib/auth';
+import { REMEMBER_DAYS, SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import {
   CODE_LENGTH,
   CODE_MINUTES,
-  RESEND_SECONDS,
   clearPendingEmail,
+  holdResendUntil,
   maskEmail,
   pendingEmail,
   savePendingEmail,
@@ -16,8 +16,8 @@ import {
 } from './signInMessages';
 import s from './AuthScreen.module.css';
 
-function secondsLeft(sentAt: number, now: number): number {
-  return Math.max(0, Math.ceil((sentAt + RESEND_SECONDS * 1000 - now) / 1000));
+function secondsLeft(resendAt: number, now: number): number {
+  return Math.max(0, Math.ceil((resendAt - now) / 1000));
 }
 
 /** The code's digits from whatever was typed or pasted. */
@@ -35,12 +35,12 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [sentAt, setSentAt] = useState(pending.current?.sentAt ?? 0);
+  const [resendAt, setResendAt] = useState(pending.current?.resendAt ?? 0);
   const [now, setNow] = useState(() => Date.now());
   const submitted = useRef('');
   const input = useRef<HTMLInputElement>(null);
 
-  const wait = secondsLeft(sentAt, now);
+  const wait = secondsLeft(resendAt, now);
   useEffect(() => {
     if (wait <= 0) return undefined;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -72,14 +72,21 @@ export function Component() {
     try {
       await sendCode(email);
       const at = Date.now();
-      savePendingEmail(email, at);
-      setSentAt(at);
+      setResendAt(savePendingEmail(email, at).resendAt);
       setNow(at);
       setCode('');
       submitted.current = '';
       setNotice('A new code is on its way.');
     } catch (err) {
       setError(signInMessage(err));
+      // F-06: Supabase says exactly how long this address must wait; hold the button that long.
+      if (err instanceof SignInError && err.kind === 'wait' && err.retryAfter) {
+        const at = Date.now();
+        const until = at + err.retryAfter * 1000;
+        holdResendUntil(until);
+        setResendAt(until);
+        setNow(at);
+      }
     }
   }
 

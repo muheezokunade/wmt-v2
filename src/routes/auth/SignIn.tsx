@@ -47,13 +47,21 @@ export function Component() {
     <AuthScreen
       documentTitle="Sign in"
       title="As salaamu alaykum"
-      lead="Welcome back. We'll send a 6-digit code to your email."
+      lead="Welcome back. Continue with Google, or we'll send a 6-digit code to your email."
       footer={
         <>
           New here? <a href={JOIN_URL}>Join WMT 2027</a>
         </>
       }
     >
+      {/* F-06 (#259): Google first. Every email code comes out of a small shared allowance (Resend Free),
+          and Google sign-in needs none. */}
+      <div className={s.actions}>
+        <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
+          {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
+        </button>
+      </div>
+      <p className={s.or}>or use your email</p>
       <form onSubmit={onSubmit} noValidate={false}>
         <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
@@ -75,11 +83,8 @@ export function Component() {
           </p>
         )}
         <div className={s.actions}>
-          <button type="submit" className={s.button} disabled={busy !== null}>
+          <button type="submit" className={`${s.button} ${s.glassButton}`} disabled={busy !== null}>
             {busy === 'code' ? 'Sending…' : 'Send me a code'}
-          </button>
-          <button type="button" className={`${s.button} ${s.glassButton}`} disabled={busy !== null} onClick={onGoogle}>
-            Continue with Google
           </button>
         </div>
       </form>
