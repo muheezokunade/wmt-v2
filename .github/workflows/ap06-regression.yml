@@ -23,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: node --test scripts/autopilot/report-check.test.mjs
+      - run: node --test scripts/autopilot/report-check.node-check.mjs
