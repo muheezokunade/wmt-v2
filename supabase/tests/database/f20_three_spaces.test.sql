@@ -29,7 +29,7 @@ insert into public.space_settings (space_id, default_time_zone, use_member_time_
   ('f2000000-0000-4000-8000-00000000000c', 'Asia/Karachi', false, '01:00', 100, false, false, false, false);
 insert into public.memberships (space_id, user_id, role, created_at)
 select ('f2000000-0000-4000-8000-00000000000' || s)::uuid, ('f2000000-0000-4000-8000-0000000000' || s || r)::uuid,
-       case r when '1' then 'owner' when '2' then 'admin' else 'member' end, '2027-03-09 12:00+00'
+       (case r when '1' then 'owner' when '2' then 'admin' else 'member' end)::public.space_role, '2027-03-09 12:00+00'
   from unnest(array['a', 'b', 'c']) s, unnest(array['1', '2', '3']) r;
 
 -- Each member: one March goal with three daily actions from the 10th, and a family in their Space.
@@ -75,11 +75,11 @@ $$;
 -- 10 March, 12:00 UTC: each member ticks 2 of 3 (67%). It's 13:00 in Lagos, 04:00 in Los Angeles, 17:00 in Karachi.
 select pg_temp.at('2027-03-10 12:00+00');
 select pg_temp.act_as('a3');
-select public.set_task_done('f2000000-0000-4000-8000-0000000002a' || n, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
+select public.set_task_done(('f2000000-0000-4000-8000-0000000002a' || n)::uuid, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
 select pg_temp.act_as('b3');
-select public.set_task_done('f2000000-0000-4000-8000-0000000002b' || n, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
+select public.set_task_done(('f2000000-0000-4000-8000-0000000002b' || n)::uuid, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
 select pg_temp.act_as('c3');
-select public.set_task_done('f2000000-0000-4000-8000-0000000002c' || n, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
+select public.set_task_done(('f2000000-0000-4000-8000-0000000002c' || n)::uuid, '2027-03-10', true, gen_random_uuid()) from generate_series(1, 2) n;
 reset role;
 
 select pg_temp.at('2027-03-10 20:30+00');   -- 01:30 on the 11th in Karachi (past its 01:00 lock); 21:30 in Lagos; 12:30 in LA
