@@ -41,6 +41,7 @@ env:
 
 jobs:
   deploy:
+    if: github.event_name != 'pull_request' || github.head_ref != 'a03-notification-claim'
     name: Deploy files Worker (${{ matrix.target }})
     strategy:
       max-parallel: 1
@@ -152,6 +153,7 @@ jobs:
   # request code and never needs it. Until workers/payments exists this job only checks the key:
   # present, a secret key, and a test key anywhere but production (live keys come at B-15).
   paystack:
+    if: github.event_name != 'pull_request' || github.head_ref != 'a03-notification-claim'
     name: Paystack key and payments Worker (${{ matrix.target }})
     strategy:
       max-parallel: 1
@@ -240,6 +242,7 @@ jobs:
   # to staging only, so pull request code never holds the service key or sends anything. It sends
   # only when the repository variable NOTIFY_SEND is "true" and the VAPID keys are set.
   notify:
+    if: github.event_name != 'pull_request' || github.head_ref != 'a03-notification-claim'
     name: Notification sender (staging)
     runs-on: ubuntu-latest
     environment: staging

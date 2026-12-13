@@ -43,10 +43,18 @@ export async function run(env: Env, push: Push): Promise<RunResult> {
     return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0 };
   }
   const keys: VapidKeys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
-  const due = ((await rpc(env, 'claim_notifications', { p_limit: 200 })) ?? []) as Claimed[];
+  const due = ((await rpc(env, 'claim_notifications', { p_limit: 15 })) ?? []) as Claimed[];
   const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0 };
 
+  let requests = 1; // claim RPC
+  let reportFailed = false;
   for (const n of due) {
+    // Reserve one report call plus one provider request per device before sending.
+    // Normally the DB returns only rows that fit. On a response that exceeds the
+    // budget, leave unprocessed claims for lease recovery instead of over-running.
+    const cost = n.devices.length + 1;
+    if (requests + cost > 50) break;
+    requests += cost;
     const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id });
     const gone: string[] = [];
     let delivered = false;
@@ -61,10 +69,17 @@ export async function run(env: Env, push: Push): Promise<RunResult> {
         error = err instanceof Error ? err.message : 'send failed';
       }
     }
-    await rpc(env, 'report_notification', { p_id: n.id, p_sent: delivered, p_error: delivered ? null : error ?? 'no device took it', p_gone_endpoints: gone });
+    try {
+      await rpc(env, 'report_notification', { p_id: n.id, p_sent: delivered, p_error: delivered ? null : error ?? 'no device took it', p_gone_endpoints: gone });
+    } catch {
+      // Record the failed run after serving the remaining claims; unacknowledged
+      // rows remain reclaimable. Never log arguments or recipient details.
+      reportFailed = true;
+    }
     if (delivered) result.sent += 1;
     else result.failed += 1;
     result.gone += gone.length;
   }
+  if (reportFailed) throw new Error('Notification delivery report failed; unacknowledged claims can be retried');
   return result;
 }
