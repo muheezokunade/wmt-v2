@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/a01-day-close-sync.yml'
       - 'supabase/tests/database/a01_day_close_sync.test.sql'
+      - 'supabase/tests/a01_day_close_race_local.sh'
       - 'supabase/migrations/20270221144000_a01_day_close_sync.sql'
 permissions:
   contents: read
@@ -32,6 +33,14 @@ jobs:
             -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-before.txt
           grep -q '^not ok 1 - A-01:' a01-before.txt
           grep -q '^ok 3 - A-01:' a01-before.txt
+      - name: A tick synced during the close, on the base schema (expect the tick lost, day missed)
+        run: |
+          set +e -uo pipefail
+          bash supabase/tests/a01_day_close_race_local.sh 2>&1 | tee a01-race-before.txt; rc=${PIPESTATUS[0]}
+          set -e
+          test "$rc" -ne 0
+          grep -q '^ok 1 - A-01: both sessions committed' a01-race-before.txt
+          grep -q '^not ok 2 - A-01: .*got missed 7/8' a01-race-before.txt
   after:
     name: PR schema scores normal task sync
     runs-on: ubuntu-latest
@@ -50,3 +59,9 @@ jobs:
             -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-after.txt
           grep -Fx '1..5' a01-after.txt
           ! grep -q '^not ok' a01-after.txt
+      - name: A tick synced during the close, on the PR schema (expect it scored, day perfect)
+        run: |
+          set -euo pipefail
+          bash supabase/tests/a01_day_close_race_local.sh | tee a01-race-after.txt
+          grep -Fx 'ok 2 - A-01: a tick synced during the close is scored (day ends perfect, 8/8)' a01-race-after.txt
+          grep -Fx 'ok 3 - A-01: exactly one day award' a01-race-after.txt
