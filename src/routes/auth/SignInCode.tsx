@@ -12,6 +12,7 @@ import {
   maskEmail,
   pendingEmail,
   savePendingEmail,
+  sendCodeMessage,
   signInMessage,
 } from './signInMessages';
 import s from './AuthScreen.module.css';
@@ -78,7 +79,7 @@ export function Component() {
       submitted.current = '';
       setNotice('A new code is on its way.');
     } catch (err) {
-      setError(signInMessage(err));
+      setError(sendCodeMessage(err));
       // F-06: Supabase says exactly how long this address must wait; hold the button that long.
       if (err instanceof SignInError && err.kind === 'wait' && err.retryAfter) {
         const at = Date.now();

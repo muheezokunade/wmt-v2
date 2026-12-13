@@ -31,7 +31,7 @@ export function signInMessage(error: unknown): string {
     case 'email-capacity':
       return 'We can’t send sign-in emails right now. Continue with Google, or try again in an hour.';
     case 'rate-limited':
-      return 'Too many codes asked for. Wait a minute, then try again.';
+      return 'Too many codes asked for. Continue with Google, or wait a minute and try again.';
     case 'bad-code':
       return 'That code is wrong or has expired. Check the email, or send a new code.';
     case 'network':
@@ -39,6 +39,18 @@ export function signInMessage(error: unknown): string {
     default:
       return 'Something went wrong. Please try again.';
   }
+}
+
+/**
+ * The message for a failed "send me a code". A server failure (often a 504) may still have sent the code,
+ * so it says to check email first, and offers Google, which needs no email (F-06, $0 plan).
+ */
+export function sendCodeMessage(error: unknown): string {
+  const kind = error instanceof SignInError ? error.kind : 'unknown';
+  if (kind === 'unknown') {
+    return 'We couldn’t confirm a code was sent. Check your email, continue with Google, or try again in a minute.';
+  }
+  return signInMessage(error);
 }
 
 /** m•••••@example.com, as on the canvas. */

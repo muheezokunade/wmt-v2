@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, signInMessage } from './signInMessages';
+import { JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 
 /** Sign in, step 1: email, then a 6-digit code or Google (07 C20; canvas SignIn). */
@@ -35,7 +35,7 @@ export function Component() {
         navigate('/signin/code');
         return;
       }
-      setError(signInMessage(err));
+      setError(sendCodeMessage(err));
       setBusy(null);
     }
   }
