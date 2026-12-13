@@ -86,6 +86,18 @@ describe('upload', () => {
     expect(r2.put).not.toHaveBeenCalled();
   });
 
+  it('F-11: passes the database rate limit on as 429 with Retry-After, and stores nothing', async () => {
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(JSON.stringify({ code: 'PT429', message: 'slow_down', details: 'file_upload_member', hint: 'Try again in 3600 seconds' }), { status: 429 }));
+    const store = storage();
+    const res = await handle(uploadRequest('member'), env, store);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'slow_down' });
+    expect(res.headers.get('Retry-After')).toBe('3600');
+    expect(res.headers.get('Access-Control-Expose-Headers')).toContain('Retry-After');
+    expect(store.put).not.toHaveBeenCalled();
+  });
+
   it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
     const r2 = storage();
     expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
