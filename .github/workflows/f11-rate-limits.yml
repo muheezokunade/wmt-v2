@@ -49,3 +49,18 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Files Worker passes 429 on
         run: npx vitest run workers/files/src/handler.test.ts
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database, so a
+  # clash with an older test shows up before the PR's staging checks run.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
