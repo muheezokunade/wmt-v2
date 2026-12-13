@@ -24,8 +24,8 @@ export function projectOrigin(raw, project) {
   let url;
   try { url = new URL(raw); } catch { throw new Error(`Expected a ${project}.pages.dev address`); }
   const host = new RegExp(`^(?:[0-9a-f]{8,32}\\.)?${project.replace(/-/g, '\\-')}\\.pages\\.dev$`);
-  if (url.protocol !== 'https:' || !host.test(url.hostname) || url.username || url.password || url.port ||
-      url.pathname !== '/' || url.search || url.hash) {
+  // Exactly https://<host>/: no sign-in part, port, path, query or fragment.
+  if (url.protocol !== 'https:' || !host.test(url.hostname) || url.href !== `https://${url.hostname}/`) {
     throw new Error(`Expected a ${project}.pages.dev address`);
   }
   return url.origin;

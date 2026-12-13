@@ -3,8 +3,8 @@ name: F-13 timed rollback drill (throwaway Pages project)
 #   1. deploy a healthy build to the drill project's production and note it
 #   2. a broken build as release candidate: the smoke fails, so production is never touched
 #   3. a broken build straight to production: the gate rolls back to step 1, timed, and re-checks
-# Runs only on a push to the f-13-rollback-drill branch, which waits for Muheez's yes on #27
-# (it creates the free Pages project wmt-v2-rollback-drill). Staging environment token.
+# Runs only on a push to the f-13-rollback-drill branch
+# (Muheez approved it on 13 Dec: one free Pages project, wmt-rollback-drill, left in place afterwards). Staging environment token.
 on:
   push:
     branches: ['f-13-rollback-drill']
@@ -14,7 +14,7 @@ concurrency:
   group: f13-rollback-drill
   cancel-in-progress: false
 env:
-  PAGES_PROJECT: wmt-v2-rollback-drill
+  PAGES_PROJECT: wmt-rollback-drill
 jobs:
   drill:
     runs-on: ubuntu-latest
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - name: Refuse anything but the drill project
-        run: '[ "$PAGES_PROJECT" = "wmt-v2-rollback-drill" ]'
+        run: '[ "$PAGES_PROJECT" = "wmt-rollback-drill" ]'
       - name: Two tiny sites, one healthy and one broken (no app shell)
         run: |
           set -euo pipefail
@@ -48,14 +48,14 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@4.170.0 pages deploy good --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true
-          sleep 15
-          node scripts/release-gate.mjs smoke "https://$PAGES_PROJECT.pages.dev/"
+          # A new project's address can take a few minutes to start answering.
+          for i in $(seq 1 30); do node scripts/release-gate.mjs smoke "https://$PAGES_PROJECT.pages.dev/" && break; [ "$i" = 30 ] && exit 1; sleep 10; done
           echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
       - name: 2. Broken release candidate is stopped; production untouched
         run: |
           set -uo pipefail
           out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=release-candidate --commit-dirty=true 2>&1); echo "$out"
-          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-v2-rollback-drill\.pages\.dev' <<<"$out" | head -1)
+          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
           if node scripts/release-gate.mjs smoke "$url/"; then echo "::error::the broken candidate passed the smoke"; exit 1; fi
           [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production changed"; exit 1; }
           echo "Broken candidate stopped; production still serves ${{ steps.good.outputs.id }}."
@@ -63,7 +63,7 @@ jobs:
         run: |
           set -uo pipefail
           out=$(npx --yes wrangler@4.170.0 pages deploy broken --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true 2>&1); echo "$out"
-          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-v2-rollback-drill\.pages\.dev' <<<"$out" | head -1)
+          url=$(grep -oE 'https://[0-9a-f]{8,32}\.wmt-rollback-drill\.pages\.dev' <<<"$out" | head -1)
           node scripts/release-gate.mjs guard "$url/" "${{ steps.good.outputs.id }}"; rc=$?
           [ $rc -eq 1 ] || { echo "::error::the gate did not fail on a broken production build"; exit 1; }
           [ "$(node scripts/release-gate.mjs current)" = "${{ steps.good.outputs.id }}" ] || { echo "::error::production was not rolled back"; exit 1; }
