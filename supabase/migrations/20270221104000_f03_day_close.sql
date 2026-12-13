@@ -108,12 +108,27 @@ end $$;
 create or replace function private.close_due_days(p_max_days integer default 60)
 returns integer language plpgsql security definer set search_path=''
 as $$
-declare v_now timestamptz:=private.rules_now(); v_report jsonb;
+declare
+  v_now timestamptz:=private.rules_now();
+  v_report jsonb;
+  v_seen integer;
+  v_budget integer:=200;
+  v_closed integer:=0;
+  v_round integer:=0;
 begin
   if not pg_try_advisory_xact_lock(hashtext('wmt.close_due_days')) then return 0; end if;
-  perform private.enqueue_day_closes(v_now,p_max_days,200);
-  v_report:=private.process_day_close_batch(v_now,200);
-  return (v_report->>'closed')::integer;
+  -- Preserve full coverage for small queues across Spaces and dates with one global cap.
+  -- Each inner batch remains per-Space, and processing always consumes the remaining budget.
+  while v_budget>0 and v_round<60 loop
+    v_round:=v_round+1;
+    perform private.enqueue_day_closes(v_now,p_max_days,v_budget);
+    v_report:=private.process_day_close_batch(v_now,v_budget);
+    v_seen:=(v_report->>'closed')::integer+(v_report->>'failed')::integer+(v_report->>'skipped')::integer;
+    v_closed:=v_closed+(v_report->>'closed')::integer;
+    exit when v_seen=0;
+    v_budget:=v_budget-v_seen;
+  end loop;
+  return v_closed;
 end $$;
 revoke execute on function private.enqueue_day_closes(timestamptz,integer,integer,uuid),
   private.process_day_close_batch(timestamptz,integer,uuid) from public,anon,authenticated;
