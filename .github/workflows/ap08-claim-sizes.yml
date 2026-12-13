@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/ap08-claim-sizes.yml'
       - 'supabase/tests/database/ap08_payment_queue_age.test.sql'
-      - 'supabase/migrations/20270221142000_ap08_payment_queue_age.sql'
+      - 'supabase/migrations/20270221142500_ap08_payment_queue_age.sql'
       - 'workers/payments/**'
   push:
     branches: ['ap-08-claim-*']
