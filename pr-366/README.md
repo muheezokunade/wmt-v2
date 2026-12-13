@@ -1,6 +1,6 @@
 # Pull request #366
 
-Commit `20593fc423b391503a5afe871579ad4c4edcbdea`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49121289276
+Commit `4ad21f01b08904207ba109e7360d06eb708fb2df`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49121984561
 
 ## 390 px
 
@@ -24,7 +24,6 @@ Commit `20593fc423b391503a5afe871579ad4c4edcbdea`, run https://github.com/muheez
 - [app-welcome-4](390/app-welcome-4.png)
 - [app-welcome-5](390/app-welcome-5.png)
 - [app-welcome-6](390/app-welcome-6.png)
-- [app-you-certificates](390/app-you-certificates.png)
 - [app-you-grace-comeback](390/app-you-grace-comeback.png)
 - [app-you-grace-pause](390/app-you-grace-pause.png)
 - [app-you-grace](390/app-you-grace.png)
@@ -36,7 +35,6 @@ Commit `20593fc423b391503a5afe871579ad4c4edcbdea`, run https://github.com/muheez
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
 - [membership](390/membership.png)
-- [missed-voice-note](390/missed-voice-note.png)
 - [public-contact](390/public-contact.png)
 - [public-home](390/public-home.png)
 - [public-not-found](390/public-not-found.png)
@@ -60,18 +58,15 @@ Commit `20593fc423b391503a5afe871579ad4c4edcbdea`, run https://github.com/muheez
 
 - [app-admin-members](820/app-admin-members.png)
 - [app-community-family](820/app-community-family.png)
-- [app-community](820/app-community.png)
 - [app-goals-new](820/app-goals-new.png)
 - [app-goals-plan](820/app-goals-plan.png)
 - [app-goals-year](820/app-goals-year.png)
-- [app-goals](820/app-goals.png)
 - [app-grow-learn](820/app-grow-learn.png)
 - [app-grow-money](820/app-grow-money.png)
 - [app-grow](820/app-grow.png)
 - [app-notifications](820/app-notifications.png)
 - [app-today-close](820/app-today-close.png)
 - [app-today-week](820/app-today-week.png)
-- [app-today](820/app-today.png)
 - [app-welcome-1](820/app-welcome-1.png)
 - [app-welcome-2](820/app-welcome-2.png)
 - [app-welcome-3](820/app-welcome-3.png)
@@ -117,7 +112,6 @@ Commit `20593fc423b391503a5afe871579ad4c4edcbdea`, run https://github.com/muheez
 - [app-notifications](1440/app-notifications.png)
 - [app-today-close](1440/app-today-close.png)
 - [app-today-week](1440/app-today-week.png)
-- [app-today](1440/app-today.png)
 - [app-welcome-1](1440/app-welcome-1.png)
 - [app-welcome-2](1440/app-welcome-2.png)
 - [app-welcome-3](1440/app-welcome-3.png)
