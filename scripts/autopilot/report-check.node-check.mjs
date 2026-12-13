@@ -46,9 +46,10 @@ test('AP-06: unrelated issue with same title is never modified',async()=>{
   assert.equal(api.issues.length,2);
 });
 
-for (const [conclusion, name] of [
+for (const [conclusion, name, withOnlySkipped] of [
   ['failure', 'completed job failure routes to jobs'],
   ['startup_failure', 'startup failure with no completed jobs routes to jobs'],
+  ['startup_failure', 'startup failure with only skipped jobs routes to jobs', true],
   ['success', 'successful rerun closes an earlier startup incident'],
   ['cancelled', 'cancelled run with no completed jobs creates no incident'],
 ]) test('AP-06: ' + name, async t => {
@@ -71,7 +72,8 @@ for (const [conclusion, name] of [
       head_branch:'main', head_repository:{ full_name:repo }, conclusion,
       updated_at:'2026-12-13T12:00:00Z', html_url:'https://github.com/' + repo + '/actions/runs/123' },
   }));
-  const jobs = conclusion !== 'failure' ? [] : [{
+  const jobs = withOnlySkipped ? [{id:124,name:'Skipped setup',completed_at:'2026-12-13T12:00:00Z',
+    html_url:jobUrl,conclusion:'skipped'}] : conclusion !== 'failure' ? [] : [{
     id:124, name:'Retry and stability', completed_at:'2026-12-13T12:00:00Z',
     html_url:jobUrl, conclusion:'failure',
     steps:[{name:'Read job expectations',number:3,conclusion:'failure'}],
@@ -110,5 +112,5 @@ for (const [conclusion, name] of [
   const startup = conclusion === 'startup_failure';
   assert.deepEqual(issue.labels,['check-failure','domain:jobs']);
   assert.equal(issue.title,startup?'[check] Job health / Workflow startup':'[check] Job health / Retry and stability');
-  assert.match(issue.body,startup?/No completed jobs reported/:/First failing step: Step 3: Read job expectations/);
+  assert.match(issue.body,startup?/No completed failing jobs reported/:/First failing step: Step 3: Read job expectations/);
 });
