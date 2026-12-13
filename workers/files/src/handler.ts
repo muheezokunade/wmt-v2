@@ -45,6 +45,31 @@ export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'post_image', 'donation_proof', 'journal_note']);
 const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'journal_note']);
 const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+/**
+ * F-19 (#272): the first bytes of each type the app sends. The browser's Content-Type is only a claim,
+ * and the file is later served with it, so a web page or a script must not get in labelled as a photo,
+ * a proof or a voice note.
+ */
+const SIGNATURES: Record<string, (b: Uint8Array) => boolean> = {
+  'image/png': (b) => starts(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  'image/jpeg': (b) => starts(b, [0xff, 0xd8, 0xff]),
+  'image/webp': (b) => starts(b, ascii('RIFF')) && starts(b, ascii('WEBP'), 8),
+  'application/pdf': (b) => starts(b, ascii('%PDF-')),
+  'audio/webm': (b) => starts(b, [0x1a, 0x45, 0xdf, 0xa3]),
+  'audio/ogg': (b) => starts(b, ascii('OggS')),
+  'audio/mp4': (b) => starts(b, ascii('ftyp'), 4),
+};
+function ascii(text: string): number[] {
+  return [...text].map((c) => c.charCodeAt(0));
+}
+function starts(bytes: Uint8Array, signature: number[], offset = 0): boolean {
+  return bytes.length >= offset + signature.length && signature.every((byte, i) => bytes[offset + i] === byte);
+}
+/** True when the file's first bytes are those of its declared type. */
+export function contentMatches(mime: string, body: ArrayBuffer): boolean {
+  const check = SIGNATURES[mime];
+  return check ? check(new Uint8Array(body, 0, Math.min(body.byteLength, 16))) : false;
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
 
@@ -125,6 +150,7 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   const body = await request.arrayBuffer();
   if (body.byteLength === 0) return fail(400, 'empty_file', origin);
   if (body.byteLength > MAX_BYTES) return fail(413, 'too_large', origin);
+  if (!contentMatches(mime, body)) return fail(415, 'content_mismatch', origin);
 
   // 1. The row, as the member: RLS checks they are in the Space; the database sets the key.
   const created = await rest(env, token, 'files?select=id,kind,mime,size_bytes,duration_seconds,r2_key,created_at', {
