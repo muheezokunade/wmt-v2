@@ -1,0 +1,53 @@
+name: D-08 test push (local)
+# D-08: "Send a test" in Settings. The pgTAP file for start_test_push runs on a fresh LOCAL database
+# twice in one run: "before" without this PR's migration (main's schema: must fail) and "after" with it
+# (must pass, 1..13, no "not ok"). Synthetic accounts only. No staging, production or secret.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/d08-test-push.yml'
+      - 'supabase/tests/database/d08_test_push.test.sql'
+      - 'supabase/migrations/20270221141000_d08_test_push.sql'
+      - 'workers/notify/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: d08-test-push-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    strategy:
+      fail-fast: false
+      matrix:
+        schema: [before, after]
+    name: Test push in the database (${{ matrix.schema }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Main's schema (before only)
+        if: matrix.schema == 'before'
+        run: rm supabase/migrations/20270221141000_d08_test_push.sql
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: D-08 test push test
+        env:
+          SCHEMA: ${{ matrix.schema }}
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/d08_test_push.test.sql 2>&1); rc=$?
+          echo "$out"
+          pass=false
+          [ $rc -eq 0 ] && grep -qx '1\.\.13' <<<"$out" && ! grep -q '^not ok' <<<"$out" && pass=true
+          echo "### D-08 test push, $SCHEMA: $([ "$pass" = true ] && echo pass || echo fail)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SCHEMA" = before ]; then
+            [ "$pass" = false ] && echo "Before: fails, as it must on main's schema." && exit 0
+            echo "::error::The test passed without the migration, so it proves nothing."; exit 1
+          fi
+          [ "$pass" = true ]

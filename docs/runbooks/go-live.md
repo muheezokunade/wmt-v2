@@ -52,12 +52,12 @@ If Go live → `quran` fails, the error names the step and status, for example `
    - **`registration`**;
    - **`notify`**, with *send* **off** first (it deploys dry).
 
-   Then set the repository variable **`LIVE_WORKERS`** to `quran,registration`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
+   Then set the repository variable **`LIVE_WORKERS`** to `quran,registration,notify`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name. The run summary shows that account's **email domain only** (for example `gmail.com`) and when it was created, so Muheez can confirm it picked his account.
 7. **The beta families.** Go live → **`move`**, families `Falah, Himmah, Sabr`, cutover date (docs/runbooks/migration-switch.md, "The beta"). It needs `OLD_APP_DB_URL` in the production environment. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
    - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 12 Dec dry run had 9 such pairs: the old app had no gender for one of the two. The move isn't re-run for pairs.
-8. **Notifications.** Muheez turns notifications on in Settings on his phones. Then Go live → `notify` with *send* **ticked**. Anything queued more than 3 hours before it can be sent expires instead (#36), so nothing old fires.
+8. **Notifications.** Muheez turns notifications on in Settings on his phones. Then Go live → `notify` with *send* **ticked**. Anything queued more than 3 hours before it can be sent expires instead (#36), so nothing old fires. Check it at once: Settings → Notifications → **Send a test** on each phone (D-08). It says how many devices took it, and the lock reminder should arrive within seconds.
 9. **Uptime.** The Go live summary lists the production Workers; their `/health` paths go into UptimeRobot (#27, F-08). Don't paste a Worker address on #27: the workers.dev name contains part of a private address.
 
 ## The launch (1 Jan)
