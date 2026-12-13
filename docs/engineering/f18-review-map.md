@@ -19,3 +19,7 @@ A missing member identifier alone is not an orphan: DEC-32 deliberately retains 
 ## Closure
 
 Review the current dependency heads and trace one authorized, synthetic normal-flow source-to-record chain for each operation; record evidence separately for authorization, locking, repeat handling, and reconstruction. Do not treat this inventory or an aggregate reconciliation result as proof of individual transactions. F-18 stays open.
+
+### Reviewed dependency update
+
+The Reviewer independently closed F-04 after #290. The coin guard was renumbered without SQL changes in #367 and applied in staging order as 20270221142000. That is evidence for the coin-overdraft gate, not for payment source reconstruction or recurring alert delivery. The six-case history-resume check in this PR still runs separately on a disposable database.
