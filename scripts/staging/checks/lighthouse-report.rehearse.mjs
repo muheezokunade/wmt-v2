@@ -47,3 +47,17 @@ test('projects production SEO only for confirmed staging noindex, not broken rob
   sample[0].audits['is-crawlable'].details.items.push({ source: 'unexplained blocking rule' });
   match(buildReport(sample), /\/\: expected production SEO 50\/100 — no staging-only adjustment/);
 });
+
+test('projects 100 for a Lighthouse robots meta node as the sole SEO failure', () => {
+  const sample = reports();
+  for (const report of sample) {
+    report.categories.seo = { score: 0.66, title: 'SEO', auditRefs: [
+      { id: 'is-crawlable', weight: 5 }, { id: 'title', weight: 10 },
+    ] };
+    report.audits.title = { score: 1 };
+    report.audits['is-crawlable'] = { score: 0, title: 'Blocked', details: { items: [
+      { source: { type: 'node', snippet: '<meta name="robots" content="noindex, nofollow">' } },
+    ] } };
+  }
+  match(buildReport(sample), /expected production SEO 100\/100 — staging-only noindex/);
+});
