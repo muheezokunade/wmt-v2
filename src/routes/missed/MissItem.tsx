@@ -36,6 +36,7 @@ const UPLOAD_FAILED: Record<string, string> = {
   too_large: 'That file is too big (10 MB at most).',
   invalid_file: "That file type can't be used. Use a photo or a PDF.",
   network: 'No connection. Your recording is still here; try again.',
+  paused: 'Uploads are paused for a little while. Your recording is still here; try again later.',
 };
 
 export function Component() {
