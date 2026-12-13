@@ -101,8 +101,9 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
     started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership'].find((k) => message.includes(k));
-    return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused'].find((k) => message.includes(k));
+    // F-13: feature_paused means a switch in public.feature_flags has paused checkouts.
+    return reply(known === 'not_allowed' ? 403 : known === 'feature_paused' ? 503 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }
 
   const init = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -147,6 +148,11 @@ export async function verifyReturn(request: Request, url: URL, env: Env): Promis
   const check = await checkUser(env, token);
   if (!check.user) return notSignedIn(check, '/v1/payments/verify', origin);
   const user = check.user;
+
+  // F-11: count this verify before asking Paystack; past the member's hourly limit answer 429. Any
+  // other failure here (say the limit isn't in the database yet) doesn't block a real payment.
+  const limited = await rpc(env, 'payment_verify_hit', { p_user: user.id }).then(() => false, (e: unknown) => String(e).includes('HTTP 429'));
+  if (limited) return reply(429, { error: 'slow_down' }, origin);
 
   // Only the member's own payment.
   const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {

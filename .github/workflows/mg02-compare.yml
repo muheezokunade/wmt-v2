@@ -1,0 +1,54 @@
+name: MG-02 compare gate (local)
+# MG-02: the migration dry run's compare must fail on a mismatch. The pgTAP file runs on a fresh LOCAL
+# database twice in one run: "before" without this PR's migration (main's schema: must fail) and
+# "after" with it (must pass, 1..23, no "not ok"). Synthetic rows only. No staging, production, old-app
+# connection or secret.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mg02-compare.yml'
+      - 'supabase/tests/database/mg02_compare_totals.test.sql'
+      - 'supabase/migrations/20270221140000_mg02_compare_totals.sql'
+      - 'scripts/migration/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mg02-compare-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    strategy:
+      fail-fast: false
+      matrix:
+        schema: [before, after]
+    name: Compare gate in the database (${{ matrix.schema }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Main's schema (before only)
+        if: matrix.schema == 'before'
+        run: rm supabase/migrations/20270221140000_mg02_compare_totals.sql
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: MG-02 compare gate test
+        env:
+          SCHEMA: ${{ matrix.schema }}
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/mg02_compare_totals.test.sql 2>&1); rc=$?
+          echo "$out"
+          pass=false
+          [ $rc -eq 0 ] && grep -qx '1\.\.23' <<<"$out" && ! grep -q '^not ok' <<<"$out" && pass=true
+          echo "### MG-02 compare gate, $SCHEMA: $([ "$pass" = true ] && echo pass || echo fail)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$SCHEMA" = before ]; then
+            [ "$pass" = false ] && echo "Before: fails, as it must on main's schema." && exit 0
+            echo "::error::The test passed without the migration, so it proves nothing."; exit 1
+          fi
+          [ "$pass" = true ]

@@ -1,0 +1,27 @@
+name: AP-08 producer parity
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ap08-producers.yml'
+      - 'supabase/migrations/*_ap08_producers.sql'
+      - 'scripts/testing/ap08-parity.sql'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Compare old and paged producers on identical local fixtures
+        run: |
+          set -euo pipefail
+          mv supabase/migrations/*_ap08_producers.sql "$RUNNER_TEMP/producer.sql"
+          supabase db start
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -XqAt -v ON_ERROR_STOP=1 \
+            -v migration="$RUNNER_TEMP/producer.sql" -f scripts/testing/ap08-parity.sql

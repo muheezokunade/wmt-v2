@@ -1,0 +1,51 @@
+name: F-12 WMT-only assumptions (local)
+# F-12 (#265): product paths that assumed the WMT Space, on a fresh LOCAL database in the runner.
+# No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f12-wmt-assumptions.yml'
+      - 'supabase/tests/database/f12_wmt_assumptions.test.sql'
+      - 'supabase/migrations/20270221115000_f12_wmt_assumptions.sql'
+  push:
+    branches: ['f-12-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f12-wmt-assumptions-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-12 WMT-only assumptions
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f12_wmt_assumptions.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database, so a
+  # clash with an older test shows up before the PR's staging checks run.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db

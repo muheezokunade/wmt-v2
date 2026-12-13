@@ -23,7 +23,7 @@ afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
 
 function renderFocus() {
   const onFinish = vi.fn(async () => ({ verses: 1, pages: 1, seconds: 20, khatm_page: 2, reached: false }));
-  const result = render(<MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+  const result = render(<MemoryRouter>
     <QueryClientProvider client={new QueryClient()}>
       <FocusSession draftKey="focus-test" preview start={{
         today: '2026-12-05', page: 1, start_page: 1, today_pages: 0, month_pages: 0, monthly_goal: 60,

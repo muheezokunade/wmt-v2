@@ -13,6 +13,32 @@ function failedAudits(report, category) {
     .sort((a, b) => b.weight * (1 - b.audit.score) - a.weight * (1 - a.audit.score));
 }
 
+// Only discount the known staging noindex audit when Lighthouse actually reports
+// noindex as the sole cause. Never discount robots.txt failures or other SEO issues.
+function stagingNoindex(report) {
+  const audit = report.audits['is-crawlable'];
+  const items = audit?.details?.items;
+  return audit?.score === 0 && Array.isArray(items) && items.length > 0 &&
+    items.every(({ source }) => {
+      if (typeof source === 'string') return /^x-robots-tag:.*\bnoindex\b/i.test(source);
+      return source?.type === 'node' &&
+        /^<meta name="(?:robots|googlebot)" content="[^"]*\bnoindex\b/i.test(source.snippet);
+    });
+}
+function productionSeo(report) {
+  const refs = report.categories.seo.auditRefs;
+  if (!Array.isArray(refs)) return null;
+  const adjusted = stagingNoindex(report);
+  let total = 0, earned = 0;
+  for (const { id, weight } of refs) {
+    const score = report.audits[id]?.score;
+    if (!(weight > 0) || typeof score !== 'number') continue;
+    total += weight;
+    earned += weight * (adjusted && id === 'is-crawlable' ? 1 : score);
+  }
+  return total ? Math.round(100 * earned / total) : null;
+}
+
 function describe(audit) {
   return esc(audit.title) + (audit.displayValue ? ' (' + esc(audit.displayValue) + ')' : '');
 }
@@ -23,6 +49,7 @@ export function buildReport(reports) {
     '| Page | Performance | Accessibility | Best practices | SEO |',
     '| --- | ---: | ---: | ---: | ---: |'];
   const findings = [];
+  const projections = [];
   for (const [index, route] of routes.entries()) {
     const report = reports[index];
     const expected = origin + route;
@@ -46,12 +73,56 @@ export function buildReport(reports) {
       }
       return score;
     });
+    const projected = productionSeo(report);
+    const onlyNoindex = stagingNoindex(report);
+    projections.push('- ' + route + ': expected production SEO ' +
+      (projected === null ? 'unavailable (no weighted audit detail)' : projected + '/100') +
+      (onlyNoindex ? ' — staging-only noindex (is-crawlable); all other audits unchanged.' :
+        ' — no staging-only adjustment supported by audit detail.'));
     lines.push('| ' + route + ' | ' + scores.join(' | ') + ' |');
   }
-  return [...lines, '', ...findings].join('\n');
+  return [...lines, '', ...findings, '', '**Expected production SEO (estimate, not a production audit):**', ...projections].join('\n');
+}
+
+// Raw Lighthouse URLs may carry private query strings. Only emit known bundle families.
+function taskSource(url, base) {
+  if (url === base + '/') return 'document';
+  if (typeof url !== 'string' || !url.startsWith(base + '/assets/')) return 'other/unattributed';
+  return /^\/assets\/(index|Landing|monitoringSdk|App)-[\w-]+\.js(?:[?#]|$)/.exec(url.slice(base.length))?.[1] ?? 'other bundle';
+}
+
+export function homeSummary(base, samples) {
+  if (samples.length !== 3) throw new Error('Expected three home reports');
+  const lines = ['### Home samples · ' + base, '',
+    '| Sample | Performance | TBT (ms) | CPU benchmark | Longest tasks (ms) |',
+    '| --- | ---: | ---: | ---: | --- |'];
+  const scores = [], times = [];
+  for (const [index, r] of samples.entries()) {
+    const score = r.categories?.performance?.score;
+    const tbt = r.audits?.['total-blocking-time']?.numericValue;
+    if (r.runtimeError || r.finalDisplayedUrl !== base + '/' || r.configSettings?.formFactor !== 'mobile' ||
+        !Number.isFinite(score) || !Number.isFinite(tbt)) throw new Error('Invalid mobile home report');
+    scores.push(Math.round(score * 100));
+    times.push(Math.round(tbt));
+    const tasks = (r.audits['long-tasks']?.details?.items ?? [])
+      .filter(task => Number.isFinite(task.duration))
+      .sort((a, b) => b.duration - a.duration).slice(0, 5)
+      .map(task => taskSource(task.url, base) + ' ' + Math.round(task.duration));
+    const cpu = r.environment?.benchmarkIndex;
+    lines.push(['', index + 1, scores[index], times[index], Number.isFinite(cpu) ? Math.round(cpu) : '—',
+      tasks.join(', ') || '—', ''].join(' | ').trim());
+  }
+  const median = values => values.sort((a, b) => a - b)[1];
+  lines.push('| Median | ' + median(scores) + ' | ' + median(times) + ' | | |');
+  return lines.join('\n');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reports = routes.map((_, index) => JSON.parse(readFileSync(process.argv[2] + '/' + index + '.json', 'utf8')));
   console.log(buildReport(reports));
+  for (const [label, base] of [['staging', origin], ['preview', process.argv[3]]]) {
+    if (!base) continue;
+    const samples = [0, 1, 2].map(i => JSON.parse(readFileSync(process.argv[2] + '/' + label + i + '.json', 'utf8')));
+    console.log('\n' + homeSummary(base, samples));
+  }
 }

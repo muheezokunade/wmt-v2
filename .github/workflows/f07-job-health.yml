@@ -1,0 +1,48 @@
+name: F-07 job health check (local stack)
+# F-07 regression test (part 3): on a LOCAL Supabase stack in the runner, a forced close failure turns
+# the job health check red and a healthy database keeps it green. Nothing reaches staging or
+# production; the keys are the local demo keys the CLI prints.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f07-job-health.yml'
+      - '.github/workflows/job-health.yml'
+      - 'scripts/ops/**'
+      - 'supabase/migrations/**'
+  push:
+    branches: ['f-07-health-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f07-job-health-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests
+        run: npx vitest run scripts/ops/job-health.test.mjs
+      # The drill runs even when the unit tests fail, so a red run shows both.
+      - uses: supabase/setup-cli@v1
+        if: ${{ !cancelled() }}
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database and API only)
+        if: ${{ !cancelled() }}
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Forced close failure drill
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY|DB_URL)=')"
+          SUPABASE_URL="$API_URL" SUPABASE_SERVICE_KEY="$SERVICE_ROLE_KEY" DB_URL="$DB_URL" bash scripts/ops/job-health-drill.sh

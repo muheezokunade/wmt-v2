@@ -49,6 +49,12 @@ select to_regclass('migration.old_coin_transactions') is not null as has_history
   truncate migration.old_rants;
   \copy migration.old_rants from 'old_rants.csv' csv header
 \endif
+-- MG-02: the old app's current streaks (export-old.sql), once migration.old_streaks exists.
+select to_regclass('migration.old_streaks') is not null as has_streaks \gset
+\if :has_streaks
+  truncate migration.old_streaks;
+  \copy migration.old_streaks from 'old_streaks.csv' csv header
+\endif
 commit;
 \echo 'Loaded. Members in the export:'
 select count(*) as old_members from migration.old_users;
