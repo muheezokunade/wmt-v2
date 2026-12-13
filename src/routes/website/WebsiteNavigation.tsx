@@ -1,14 +1,19 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { createContext, useContext, type ComponentType, type ReactNode, type ComponentProps } from 'react';
 
-const StandaloneLanding = createContext(false);
+export type Props = Omit<ComponentProps<'a'>, 'href' | 'ref'> & { to: string };
 
-// The light first-visit entry has no member router. Follow ordinary links;
-// other uses of Website keep their existing client-side router navigation.
-export function LandingNavigation({ children }: { children: ReactNode }) {
-  return <StandaloneLanding.Provider value>{children}</StandaloneLanding.Provider>;
+// First visits follow normal anchors without downloading the app router.
+function Anchor({ to, ...props }: Props) {
+  return <a {...props} href={to} />;
 }
-export function SiteLink(props: LinkProps) {
-  const standalone = useContext(StandaloneLanding);
-  return <Link {...props} reloadDocument={standalone || props.reloadDocument} />;
+
+const SiteNavigation = createContext<ComponentType<Props>>(Anchor);
+
+export function SiteLink(props: Props) {
+  const Link = useContext(SiteNavigation);
+  return <Link {...props} />;
+}
+
+export function RoutedLinks({ link, children }: { link: ComponentType<Props>; children: ReactNode }) {
+  return <SiteNavigation.Provider value={link}>{children}</SiteNavigation.Provider>;
 }
