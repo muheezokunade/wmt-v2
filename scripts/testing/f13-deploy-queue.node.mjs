@@ -1,3 +1,4 @@
+// Red drill: the second push.
 // F-13 (#266) follow-up: a newer push to main must never cancel a deploy that is still in its
 // production smoke or rollback step. deploy.yml's concurrency queues runs on main (cancel only
 // pull request previews), and the drill workflow that shows two quick pushes both finishing uses
