@@ -1,0 +1,62 @@
+name: F19-R4 gender change stays in its Space
+# F19-R4 (F-19 review, #381): one Space's admin can't end buddy pairs in another Space via set_member_gender.
+# Runs supabase/tests/database/f19_r4_gender_space.test.sql on a LOCAL disposable database: on main's
+# schema the other Space's pair is ended (red); with the migration the change is refused (green).
+# No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-r4-gender-space.yml'
+      - 'supabase/tests/database/f19_r4_gender_space.test.sql'
+      - 'supabase/migrations/20270221183000_f19_r4_gender_space.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: F19-R4 on main's schema (expect the other Space's pair to end)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that file from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/database/f19_r4_gender_space.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F19-R4 test on main
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f pr/supabase/tests/database/f19_r4_gender_space.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R4 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'not ok 1 - F19-R4: an admin of one Space cannot end buddy pairs in another' <<<"$out"
+          grep -qx 'not ok 2 - F19-R4: the pair in the other Space is untouched' <<<"$out"
+  after:
+    name: F19-R4 with the migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F19-R4 test with the migration
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f19_r4_gender_space.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R4 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.6' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 6 ] && ! grep -q '^not ok' <<<"$out"
