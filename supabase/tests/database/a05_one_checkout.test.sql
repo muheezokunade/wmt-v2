@@ -2,6 +2,8 @@
 -- this guards the rules one call at a time, so a later redefinition of begin_membership_payment that
 -- drops them fails here.
 begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = extensions, public;
 select plan(8);
 
 insert into auth.users (id, email) values ('a0500000-0000-4000-8000-0000000000e1', 'a05-u1@example.test');
