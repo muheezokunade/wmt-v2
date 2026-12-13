@@ -1,0 +1,34 @@
+name: A-03 cron count and payments schedule (local)
+# A-03 regression test: the Workers fit in Cloudflare Workers Free's 5 crons per account (staging none,
+# one per production Worker), and the payments Worker does exactly one job per run. Reads the
+# wrangler.toml files and runs the scheduled handler with mocked jobs: no staging, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a03-cron-count.yml'
+      - 'workers/*/wrangler.toml'
+      - 'workers/cron-budget.test.ts'
+      - 'workers/payments/src/index.ts'
+      - 'workers/payments/src/schedule.test.ts'
+  push:
+    branches: ['a-03-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a03-cron-count-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  cron-count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run workers/cron-budget.test.ts workers/payments/src/schedule.test.ts
