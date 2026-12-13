@@ -22,7 +22,6 @@ input="$dump/app-data.sql"
 if [ -n "${ARCHIVE_TARGET:-}" ]; then
   data=data
   input="$scratch/data.sql"
-  python3 "$repo/scripts/backup/archive.py" < "$dump/data.sql" > "$input"
   supabase start -x studio,realtime,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta >/dev/null 2>&1 ||
     { echo 'Local Supabase startup failed'; exit 1; }
 else
@@ -32,6 +31,12 @@ fi
 # supabase_admin is the local superuser: the roles dump sets role parameters (for example
 # log_min_messages) and the data load needs session_replication_role, which postgres may not set.
 DB_URL="postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres"
+if [ "$data" = data ]; then
+  psql "$DB_URL" -XAt -v ON_ERROR_STOP=1 -c "
+    select table_schema || '.' || table_name || '.' || column_name
+    from information_schema.columns where table_schema in ('auth','storage')" > "$scratch/catalog"
+  python3 "$repo/scripts/backup/archive.py" "$scratch/catalog" < "$dump/data.sql" > "$input"
+fi
 # Like the projects, the scratch database must not hand new tables to anon automatically (the
 # dashboard's "automatic API access" is off on staging and production). Otherwise the restore
 # would add grants the backed-up project never had, and the guard tests would rightly fail.
@@ -52,7 +57,7 @@ psql "$DB_URL" --single-transaction --variable ON_ERROR_STOP=1 \
     grep -Eo 'ERROR: +[A-Z0-9]{5}:' "$scratch/import.log" | tail -1 || true
     line=$(grep -Eo "/$data.sql:[0-9]+:" "$scratch/import.log" | tail -1 | cut -d: -f2 || true)
     if [[ "$line" =~ ^[0-9]+$ ]]; then
-      head -n "$line" "$input" | grep -Eo '^COPY (auth|storage|public|private)[.][a-z_]+ ' | tail -1 || true
+      head -n "$line" "$input" | tr -d '"' | grep -Eo '^COPY (auth|storage|public|private)[.][a-z_]+ ' | tail -1 || true
     fi
     echo "Restore failed in $data import"
     exit 1
