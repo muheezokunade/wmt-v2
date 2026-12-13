@@ -56,10 +56,18 @@ function open(data: MyDay) {
 
 describe('Today helpers', () => {
   it('scores like the day engine', () => {
-    expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0 });
-    expect(score(1, 3, 80)).toEqual({ pct: 33, perfect: false, met: false, need: 2 });
+    expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0, mustOpen: false });
+    expect(score(1, 3, 80)).toEqual({ pct: 33, perfect: false, met: false, need: 2, mustOpen: false });
     expect(score(3, 3, 80).perfect).toBe(true);
-    expect(score(0, 0, 80)).toEqual({ pct: 0, perfect: false, met: false, need: 0 });
+    expect(score(0, 0, 80)).toEqual({ pct: 0, perfect: false, met: false, need: 0, mustOpen: false });
+  });
+
+  it('an open MUST action means the day doesn\'t count yet, as the engine scores it (F-16 review)', () => {
+    // 4 of 5 is 80%, but the one left is a MUST: the day engine closes it as missed.
+    expect(score(4, 5, 80, 1)).toMatchObject({ pct: 80, met: false, mustOpen: true });
+    expect(score(4, 5, 80, 0)).toMatchObject({ met: true, mustOpen: false });
+    // A Space that switched the MUST rule off scores by the percentage alone.
+    expect(score(4, 5, 80, 1, false)).toMatchObject({ met: true, mustOpen: false });
   });
 
   it('tells the time in the member’s own zone', () => {
@@ -73,6 +81,19 @@ describe('Today helpers', () => {
 });
 
 describe('Today (D-02)', () => {
+  it('never says "on track" while a MUST action is open (F-16 review: the engine would score it missed)', async () => {
+    const five = [
+      { id: 'm1', title: 'Pray Fajr on time', anchor: 'at_time' as const, at_time: '05:20', must: true, goal_id: 'g1', pillar: 'faith' as const, done: false },
+      ...['a', 'b', 'c', 'd'].map((x) => ({ id: x, title: `Action ${x}`, anchor: 'evening' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: true })),
+    ];
+    open(day({ tasks: five }));
+    expect(await screen.findByText('80')).toBeTruthy();
+    expect(screen.queryByText('On track')).toBeNull();
+    expect(screen.queryByText(/The day counts/)).toBeNull();
+    expect(screen.getByText('MUST open')).toBeTruthy();
+    expect(screen.getByText('of today · tick your MUST action for the day to count')).toBeTruthy();
+  });
+
   it('shows the day: ring, stats, actions and family', async () => {
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
