@@ -212,7 +212,16 @@ export function Component() {
     {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
       : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
         : overview.data ? <>
-          <ReconciliationReport report={reconciliation.data} />
+          {reconciliation.isError
+            ? <section className={s.body} aria-label="Nightly check with Paystack">
+                <h2>Nightly check with Paystack</h2>
+                <p role="alert">Couldn’t load the reconciliation report.</p>
+                <Button type="button" variant="secondary" disabled={reconciliation.isFetching}
+                  onClick={() => { void reconciliation.refetch(); }}>
+                  Retry reconciliation
+                </Button>
+              </section>
+            : <ReconciliationReport report={reconciliation.data} />}
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
