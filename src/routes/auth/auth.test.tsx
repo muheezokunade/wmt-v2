@@ -133,6 +133,47 @@ describe('sign in (07 C20)', () => {
   });
 });
 
+describe('A-07: 8-digit sign-in codes', () => {
+  it('A-07: the code screen asks for an 8-digit code and signs in only once all 8 are in', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    const field = (await screen.findByLabelText('8-digit code')) as HTMLInputElement;
+    expect(field.placeholder).toBe('········');
+    await user.type(field, '123456');
+    expect(auth.verifyCode).not.toHaveBeenCalled();
+    await user.type(field, '78');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true));
+  });
+
+  it('A-07: a pasted 8-digit code with spaces and words around it signs in', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.click(await screen.findByLabelText('8-digit code'));
+    await user.paste('Your code is 1234 5678');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true));
+  });
+
+  it('A-07: until every project sends 8 digits, a whole 6-digit code arriving at once still signs in', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.click(await screen.findByLabelText('8-digit code'));
+    await user.paste('Your code is 123 456');
+    await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '123456', true));
+  });
+
+  it('A-07: the Paste code button says so when the clipboard has no code', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await navigator.clipboard.writeText('hello');
+    await user.click(await screen.findByRole('button', { name: 'Paste code' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/no 8-digit code/);
+  });
+});
+
 describe('the app gate (F-06)', () => {
   it('shows Today to a signed-in member of a Space', async () => {
     renderApp('/today');
