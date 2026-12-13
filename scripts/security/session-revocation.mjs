@@ -83,7 +83,8 @@ check(laptopCall.status === 401, 'nor call the API\'s functions', brief(laptopCa
 // 3. What must keep working.
 const again = await signIn();
 check(works(await readProfile(again.access)), 'a fresh sign-in works straight away');
-const anon = await call('/rest/v1/spaces?select=id&limit=1');
+// verify_certificate is the one public page anyone may call without signing in.
+const anon = await call('/rest/v1/rpc/verify_certificate', { method: 'POST', body: { p_code: 'NO-SUCH-CODE' } });
 check(anon.status === 200, 'signed-out visitors still reach the API as before', brief(anon));
 const service = await call(`/rest/v1/profiles?id=eq.${me}&select=id`, { key: serviceKey });
 check(works(service), 'the service role is unaffected', brief(service));
