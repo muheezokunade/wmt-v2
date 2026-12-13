@@ -19,6 +19,7 @@
 // Usage: SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... DB_URL=postgresql://... \
 //          node scripts/security/api-access.mjs
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 const { SUPABASE_URL: url, ANON_KEY: anonKey, SERVICE_KEY: serviceKey, DB_URL: dbUrl } = process.env;
 if (!url || !anonKey || !serviceKey || !dbUrl) throw new Error('SUPABASE_URL, ANON_KEY, SERVICE_KEY and DB_URL are needed');
@@ -59,7 +60,7 @@ async function rest(path, { method = 'GET', token, key = anonKey, body, prefer }
 const run = Date.now().toString(36);
 async function makeUser(label) {
   const email = `qa-f19-${label}-${run}@example.test`;
-  const password = `f19-${run}-${label}-local`;
+  const password = randomBytes(24).toString('base64url'); // made fresh each run, never stored
   const made = await rest('/auth/v1/admin/users', { method: 'POST', key: serviceKey, body: { email, password, email_confirm: true } });
   if (made.status >= 300) throw new Error(`Making ${label} failed: HTTP ${made.status} ${JSON.stringify(made.data)}`);
   const signedIn = await rest('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } });
