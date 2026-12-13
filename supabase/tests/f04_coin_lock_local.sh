@@ -48,3 +48,11 @@ test "$second" = 'F-04: insufficient coins'
 echo "$second"
 test "$(run -c "select m.coins=20 and (select count(*) from public.coin_ledger l where l.space_id=m.space_id and l.user_id=m.user_id and l.amount<0)=1 from public.member_stats m where m.space_id='f0400000-0000-4000-8000-000000000002' and m.user_id='f0400000-0000-4000-8000-000000000001'")" = t
 echo 'F-04: exactly one debit committed and 20 coins remain'
+
+# A system-generated correction is a signed ledger delta, not a voluntary spend.
+run <<'SQL'
+insert into public.coin_ledger(space_id,user_id,amount,reason,key)
+values ('f0400000-0000-4000-8000-000000000002','f0400000-0000-4000-8000-000000000001',-30,'F04 disposable system correction','f04-system-correction');
+SQL
+test "$(run -c "select coins=-10 from public.member_stats where space_id='f0400000-0000-4000-8000-000000000002' and user_id='f0400000-0000-4000-8000-000000000001'")" = t
+echo 'F-04: signed synthetic system correction remains independent of the voluntary spend guard'

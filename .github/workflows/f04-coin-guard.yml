@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/f04-coin-guard.yml'
       - 'supabase/tests/database/f04_coin_guard.test.sql'
+      - 'supabase/tests/f04_coin_lock_local.sh'
       - 'supabase/migrations/20270221103500_f04_coin_guard.sql'
 permissions:
   contents: read
