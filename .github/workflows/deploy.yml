@@ -406,7 +406,7 @@ jobs:
   lighthouse-preview:
     name: G-14 mobile Lighthouse (PR preview)
     needs: deploy
-    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home') && needs.deploy.outputs.url != ''
+    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/g14-home-performance' || github.head_ref == 'g-14-home' || github.head_ref == 'g-14-staging-tasks') && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -416,6 +416,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+      - name: Compare staging and preview on one runner
+        if: github.head_ref == 'g-14-staging-tasks'
+        shell: bash
+        run: bash scripts/staging/checks/lighthouse.sh "$PREVIEW_URL" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit staging preview
+        if: github.head_ref != 'g-14-staging-tasks'
         shell: bash
         run: bash scripts/staging/checks/lighthouse-preview.sh | tee -a "$GITHUB_STEP_SUMMARY"

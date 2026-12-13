@@ -1,0 +1,90 @@
+name: F-11 export limit (local)
+# F-11 (#264) regression tests for "Download my data": the pgTAP file on a fresh LOCAL database, the
+# real PostgREST API on a LOCAL stack (a synthetic member downloads six times), and the Settings
+# screen's message. No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f11-export-limit.yml'
+      - 'supabase/tests/database/f11_export_limit.test.sql'
+      - 'supabase/migrations/20270221122000_f11_export_limit.sql'
+      - 'scripts/security/export-limit.mjs'
+      - 'src/routes/you/**'
+  push:
+    branches: ['f-11-export-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f11-export-limit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-11 export limit in the database
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f11_export_limit.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.7' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API and Auth)
+        run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Export limit through the real API
+        run: |
+          set +e -uo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
+          out=$(SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" \
+                node scripts/security/export-limit.mjs 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.5' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Settings says when the download limit is reached
+        run: npx vitest run src/routes/you/you.test.tsx
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
