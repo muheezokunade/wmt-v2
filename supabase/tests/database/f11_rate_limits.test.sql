@@ -9,7 +9,7 @@ select plan(9);
 
 insert into auth.users (id, email)
 select ('f1100000-0000-4000-8000-0000000000' || x)::uuid, 'f11-' || x || '@example.test'
-  from unnest(array['m1', 'm2', 'm3']) x;
+  from unnest(array['c1', 'c2', 'c3']) x;
 insert into public.spaces (id, slug, name) values ('f1100000-0000-4000-8000-0000000000aa', 'f11-limits', 'F11');
 insert into public.memberships (space_id, user_id, role)
 select 'f1100000-0000-4000-8000-0000000000aa', id, 'member' from auth.users where id::text like 'f1100000-%';
@@ -30,16 +30,16 @@ create function pg_temp.start_checkout(p_user text) returns void language sql as
 $$;
 
 -- Uploads: 30 an hour per member ------------------------------------------------------------------
-select pg_temp.act_as('m1');
+select pg_temp.act_as('c1');
 select lives_ok($$ select pg_temp.upload() from generate_series(1, 30) $$, 'a member uploads 30 files in an hour');
 select throws_ok($$ select pg_temp.upload() $$, 'PT429', 'slow_down', 'the 31st upload in the hour is refused with 429');
-select pg_temp.act_as('m2');
+select pg_temp.act_as('c2');
 select lives_ok($$ select pg_temp.upload() $$, 'another member is not held back by the first');
 reset role;
 
 -- Checkout: 10 pending payments an hour per member --------------------------------------------
-select lives_ok($$ select pg_temp.start_checkout('m1') from generate_series(1, 10) $$, 'a member starts 10 checkouts in an hour');
-select throws_ok($$ select pg_temp.start_checkout('m1') $$, 'PT429', 'slow_down', 'the 11th checkout start in the hour is refused with 429');
+select lives_ok($$ select pg_temp.start_checkout('c1') from generate_series(1, 10) $$, 'a member starts 10 checkouts in an hour');
+select throws_ok($$ select pg_temp.start_checkout('c1') $$, 'PT429', 'slow_down', 'the 11th checkout start in the hour is refused with 429');
 
 -- Certificate checks: 20 a minute per address, as anon ----------------------------------------
 select set_config('request.headers', '{"x-forwarded-for": "203.0.113.9"}', true);
@@ -53,7 +53,7 @@ reset role;
 -- The limits are config: a lower limit applies at once ----------------------------------------
 select lives_ok($$ update private.rate_limit_rules set max_hits = 1 where name = 'file_upload_member' $$,
   'the upload limit is changed in private.rate_limit_rules');
-select pg_temp.act_as('m3');
+select pg_temp.act_as('c3');
 select throws_ok($$ select pg_temp.upload() from generate_series(1, 2) $$, 'PT429', 'slow_down',
   'with a limit of 1, a second upload is refused');
 reset role;
