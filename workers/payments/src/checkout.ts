@@ -148,6 +148,11 @@ export async function verifyReturn(request: Request, url: URL, env: Env): Promis
   if (!check.user) return notSignedIn(check, '/v1/payments/verify', origin);
   const user = check.user;
 
+  // F-11: count this verify before asking Paystack; past the member's hourly limit answer 429. Any
+  // other failure here (say the limit isn't in the database yet) doesn't block a real payment.
+  const limited = await rpc(env, 'payment_verify_hit', { p_user: user.id }).then(() => false, (e: unknown) => String(e).includes('HTTP 429'));
+  if (limited) return reply(429, { error: 'slow_down' }, origin);
+
   // Only the member's own payment.
   const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {
     headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),
