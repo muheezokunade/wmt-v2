@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(9);
+select plan(10);
 insert into auth.users(id,email) values
  ('f0300000-0000-4000-8000-000000000001','f03-a@example.test'),
  ('f0300000-0000-4000-8000-000000000002','f03-b@example.test');
@@ -88,5 +88,18 @@ select is((select string_agg(status||':'||attempts,',' order by day) from privat
   where space_id='f0300000-0000-4000-8000-000000000003' and day in ('2027-03-15','2027-03-17')),
   'dead:5,done:1','F-03: fifth failure is dead and the later day can close');
 select ok(coalesce((select not ok and error_code='DEAD_PENDING_REVIEW' from private.job_runs where job='wmt-close-due-days' order by id desc limit 1),false),'F-03: dead rows keep the batch heartbeat unhealthy for review');
+-- The scoped runner used in restored DB tests must not drain another Space's backlog.
+insert into public.spaces(id,slug,name)
+values ('f0300000-0000-4000-8000-000000000009','f03-unrelated','F03 unrelated fixture');
+insert into public.memberships(space_id,user_id,created_at)
+values ('f0300000-0000-4000-8000-000000000009','f0300000-0000-4000-8000-000000000001','2027-03-16 09:00+00');
+insert into private.day_close_queue(space_id,user_id,day,lock_due,status,attempts)
+values ('f0300000-0000-4000-8000-000000000009','f0300000-0000-4000-8000-000000000001',
+ '2027-03-16','2027-03-16 22:00+00','pending',0);
+select private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003');
+select ok((select status='pending' and attempts=0 from private.day_close_queue
+ where space_id='f0300000-0000-4000-8000-000000000009')
+ and not exists(select from public.day_results where space_id='f0300000-0000-4000-8000-000000000009'),
+ 'F-03: a scoped drain leaves unrelated due work untouched');
 select * from finish();
 rollback;
