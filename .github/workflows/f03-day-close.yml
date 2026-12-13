@@ -8,7 +8,28 @@ on:
 permissions:
   contents: read
 jobs:
+  before:
+    name: Base schema lacks the durable day-close queue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Verify the queue contract is absent before the fix
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 <<'SQL' | tee f03-before.txt
+          select case when to_regclass('private.day_close_queue') is not null
+            then 'ok - F-03 durable day-close queue' else 'not ok - F-03 durable day-close queue' end;
+          SQL
+          grep -Fx 'not ok - F-03 durable day-close queue' f03-before.txt
   database:
+    name: PR schema passes queue rollback and recovery checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

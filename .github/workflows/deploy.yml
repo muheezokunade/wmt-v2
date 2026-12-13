@@ -28,6 +28,8 @@ env:
 
 jobs:
   deploy:
+    # F-03 is a database-only branch; its disposable CI must not start shared browser fixture cleanup.
+    if: github.event_name != 'pull_request' || github.head_ref != 'f03-batched-day-close'
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
