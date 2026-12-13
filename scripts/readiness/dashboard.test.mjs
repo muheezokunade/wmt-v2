@@ -166,15 +166,18 @@ describe('AP-01: GitHub reads and the one write', () => {
     };
   }
 
-  test('AP-01: collect drops pull requests and reads CI and each scheduled workflow on main', async () => {
+  test('AP-01: collect drops pull requests, reads CI and each scheduled workflow on main, and a workflow not on main has no run', async () => {
     const api = fakeApi({
       all: () => [...ISSUES, { number: 355, title: 'PR', state: 'open', labels: [{ name: 'hardening' }], pull_request: {} }],
-      get: (path) => (path.includes('/jobs') ? { jobs: CI.jobs } : path.includes('ci.yml') ? { workflow_runs: [CI.run] } : { workflow_runs: [] }),
+      get: (path) => {
+        if (path.includes('new.yml')) throw new Error('GET /repos/o/r/actions/workflows/new.yml/runs: 404 Not Found');
+        return path.includes('/jobs') ? { jobs: CI.jobs } : path.includes('ci.yml') ? { workflow_runs: [CI.run] } : { workflow_runs: [] };
+      },
     });
-    const data = await collect(api, [{ name: 'Backups', file: 'backups.yml' }]);
+    const data = await collect(api, [{ name: 'Backups', file: 'backups.yml' }, { name: 'New', file: 'new.yml' }]);
     expect(data.summary.hardening.total).toBe(7);
     expect(data.ci.jobs).toHaveLength(2);
-    expect(data.scheduled).toEqual([{ name: 'Backups', file: 'backups.yml', run: null }]);
+    expect(data.scheduled).toEqual([{ name: 'Backups', file: 'backups.yml', run: null }, { name: 'New', file: 'new.yml', run: null }]);
     expect(api.calls.filter(([method]) => method !== 'GET' && method !== 'ALL')).toEqual([]);
     expect(api.calls.map(([, path]) => path)).toContain('/repos/o/r/actions/workflows/backups.yml/runs?branch=main&status=completed&per_page=1');
   });
@@ -217,6 +220,7 @@ describe('AP-01: GitHub reads and the one write', () => {
     writeFileSync(join(dir, 'b.yml'), "name: 'CI'\non:\n  push:\n");
     writeFileSync(join(dir, 'c.yaml'), 'on:\n  schedule:\n    - cron: "0 4 * * *"\n');
     writeFileSync(join(dir, 'notes.md'), 'schedule:\n');
+    writeFileSync(join(dir, 'readiness.yml'), 'name: Engineering readiness\non:\n  schedule:\n    - cron: "17 2 * * *"\n');
     expect(scheduledWorkflows(dir)).toEqual([{ file: 'a.yml', name: 'Backups' }, { file: 'c.yaml', name: 'c.yaml' }]);
   });
 });

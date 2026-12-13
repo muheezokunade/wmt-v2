@@ -182,12 +182,12 @@ export function changed(before, after) {
   return strip(before) !== strip(after);
 }
 
-/** Workflows with a `schedule:` trigger, read from the checkout so no API call is spent on it. */
+/** Workflows with a `schedule:` trigger (not this dashboard's own), read from the checkout, no API call. */
 export function scheduledWorkflows(dir = '.github/workflows') {
   return readdirSync(dir)
     .filter((file) => /\.ya?ml$/.test(file))
     .map((file) => ({ file, text: readFileSync(join(dir, file), 'utf8') }))
-    .filter(({ text }) => /^\s*schedule:\s*$/m.test(text))
+    .filter(({ file, text }) => file !== 'readiness.yml' && /^\s*schedule:\s*$/m.test(text))
     .map(({ file, text }) => ({ file, name: (text.match(/^name:\s*(.+)$/m)?.[1] ?? file).trim().replace(/^['"]|['"]$/g, '') }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -243,7 +243,10 @@ export async function collect(api, workflows) {
   const jobs = run ? (await api.get(`${r}/actions/runs/${run.id}/jobs?per_page=100`)).jobs ?? [] : [];
   const scheduled = [];
   for (const workflow of workflows) {
-    const runs = await api.get(`${r}/actions/workflows/${encodeURIComponent(workflow.file)}/runs?branch=main&status=completed&per_page=1`);
+    // A workflow that isn't on main yet (a new one in a PR) answers 404: it has no run to show.
+    const runs = await api
+      .get(`${r}/actions/workflows/${encodeURIComponent(workflow.file)}/runs?branch=main&status=completed&per_page=1`)
+      .catch((error) => (/: 404\b/.test(error.message) ? { workflow_runs: [] } : Promise.reject(error)));
     scheduled.push({ ...workflow, run: runs.workflow_runs?.[0] ?? null });
   }
   return { issues, summary: summarize(issues), ci: { run, jobs }, scheduled };
