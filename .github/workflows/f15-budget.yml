@@ -1,0 +1,21 @@
+name: F-15 cost model
+on:
+  pull_request:
+    paths:
+      - 'scripts/f15-budget.mjs'
+      - 'scripts/testing/f15-budget.node.mjs'
+      - 'docs/engineering/f15-cost.md'
+      - '.github/workflows/f15-budget.yml'
+permissions:
+  contents: read
+jobs:
+  budget:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/testing/f15-budget.node.mjs
