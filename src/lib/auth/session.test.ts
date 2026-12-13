@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SignInError, sendCode } from './session';
+
+// F-06 (#259): the sign-in email is the one thing WMT sends through a small shared allowance (Supabase
+// Auth's hourly budget and Resend Free's daily one). These checks are about telling its failures apart
+// and not spending the allowance on retries that can't help.
+const signInWithOtp = vi.fn();
+vi.mock('../supabase', () => ({ supabase: () => ({ auth: { signInWithOtp } }) }));
+
+const authError = (status: number, code: string, message: string) =>
+  Object.assign(new Error(message), { name: 'AuthApiError', status, code });
+const fetchError = () => Object.assign(new Error('Failed to fetch'), { name: 'AuthRetryableFetchError', status: 0 });
+
+afterEach(() => {
+  vi.useRealTimers();
+  signInWithOtp.mockReset();
+});
+
+async function failure(promise: Promise<unknown>): Promise<SignInError> {
+  try {
+    await promise;
+  } catch (error) {
+    return error as SignInError;
+  }
+  throw new Error('expected a failure');
+}
+
+describe('sign-in email failures (F-06)', () => {
+  it('tells the shared email allowance running out apart from a too-soon resend', async () => {
+    signInWithOtp.mockResolvedValue({ error: authError(429, 'over_email_send_rate_limit', 'email rate limit exceeded') });
+    const capacity = await failure(sendCode('amina@example.test'));
+    expect(capacity.kind).toBe('email-capacity');
+
+    signInWithOtp.mockResolvedValue({
+      error: authError(429, 'over_email_send_rate_limit', 'For security purposes, you can only request this after 37 seconds.'),
+    });
+    const tooSoon = await failure(sendCode('amina@example.test'));
+    expect(tooSoon.kind).toBe('wait');
+    expect(tooSoon.retryAfter).toBe(37);
+  });
+
+  it('calls a limit on this connection what it is', async () => {
+    signInWithOtp.mockResolvedValue({ error: authError(429, 'over_request_rate_limit', 'Request rate limit reached') });
+    expect((await failure(sendCode('amina@example.test'))).kind).toBe('rate-limited');
+  });
+
+  it('tries again by itself after a dropped connection or a server hiccup, with a growing pause', async () => {
+    vi.useFakeTimers();
+    signInWithOtp
+      .mockResolvedValueOnce({ error: fetchError() })
+      .mockResolvedValueOnce({ error: authError(503, 'unexpected_failure', 'Service Unavailable') })
+      .mockResolvedValueOnce({ error: null });
+    const sent = sendCode('amina@example.test');
+    await vi.advanceTimersByTimeAsync(999);
+    expect(signInWithOtp).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signInWithOtp).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    await expect(sent).resolves.toBeUndefined();
+    expect(signInWithOtp).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after three tries, and never retries a limit (that would spend the allowance)', async () => {
+    vi.useFakeTimers();
+    signInWithOtp.mockResolvedValue({ error: fetchError() });
+    const sent = failure(sendCode('amina@example.test'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect((await sent).kind).toBe('network');
+    expect(signInWithOtp).toHaveBeenCalledTimes(3);
+
+    signInWithOtp.mockReset();
+    signInWithOtp.mockResolvedValue({ error: authError(429, 'over_email_send_rate_limit', 'email rate limit exceeded') });
+    await failure(sendCode('amina@example.test'));
+    expect(signInWithOtp).toHaveBeenCalledTimes(1);
+  });
+});
