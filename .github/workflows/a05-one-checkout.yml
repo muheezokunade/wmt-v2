@@ -1,0 +1,70 @@
+name: A-05 one checkout at a time
+# A-05 (#334): two checkouts started at once must not open two payments. Two SQL sessions on a LOCAL
+# disposable database call the real begin_membership_payment at the same time: on main's schema both
+# get a pending payment (red); with the migration the second is refused and one remains (green).
+# No Paystack call, no staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a05-one-checkout.yml'
+      - 'supabase/tests/a05_two_checkouts_local.sh'
+      - 'supabase/tests/database/a05_one_checkout.test.sql'
+      - 'supabase/migrations/20270221180000_a05_one_checkout.sql'
+      - 'workers/payments/src/checkout.ts'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: A-05 race on main's schema (expect two pending payments)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The race test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/a05_two_checkouts_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Two checkouts at once on main
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/a05_two_checkouts_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### A-05 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -ne 0 ] && grep -q '^ok 1 ' <<<"$out" \
+            && grep -q '^not ok 2 - A-05: two checkouts at once leave one pending payment: got 2$' <<<"$out"
+  after:
+    name: A-05 race and rules with the migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A-05 rules, one call at a time (pgTAP)
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/a05_one_checkout.test.sql)
+          printf '%s\n' "$out"
+          grep -qx '1\.\.8' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+      - name: Two checkouts at once with the migration
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/a05_two_checkouts_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### A-05 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.6' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 6 ] && ! grep -q '^not ok' <<<"$out"
