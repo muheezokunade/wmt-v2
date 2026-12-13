@@ -5,9 +5,18 @@ Audit baseline is main at `eab29a5` on 5 December 2026. Browser checks used synt
 The separate pre-build review was unavailable in the connected sources. The Tracker’s references and the current App Spec supplied the recorded beta and launch decisions. The final App Spec governs the look and sign-in flow. Dec-44 governs the in-app Qur’an reader. The Tracker and issue #27 record subsequent decisions. [07 App Spec, Part A and C20](https://docs.google.com/document/d/1qhjnXFex5P3T-jKKS4O0rFyQtLpC6JN0oXDRYIMj0CU/edit), [02 Rebuild Prompts, Quality bar and launch checklist](https://docs.google.com/document/d/14UgHY6hjP5zfF2j3Gy87AhzT8VoTGeeF7vBLK40UOO8/edit), [Tracker and Decisions](https://docs.google.com/spreadsheets/d/1zqS9ZXKLctWmAKFEF-4XyDWuJxBvKbpbLjLHySZDjcE/edit), [Review notes and launch changes](https://github.com/muheezokunade/wmt-v2/issues/27).
 
 
-## L-01 evidence register — 12 December 2026
+## L-01 evidence register — 13 December 2026
 
 Source: [02 Rebuild Prompts, Quality bar and launch checklist](https://docs.google.com/document/d/14UgHY6hjP5zfF2j3Gy87AhzT8VoTGeeF7vBLK40UOO8/edit), read directly on 12 December. The document says it is reference-only after 30 November; where it conflicts, [07 App Spec](https://docs.google.com/document/d/1qhjnXFex5P3T-jKKS4O0rFyQtLpC6JN0oXDRYIMj0CU/edit) and the [Tracker / Decisions](https://docs.google.com/spreadsheets/d/1zqS9ZXKLctWmAKFEF-4XyDWuJxBvKbpbLjLHySZDjcE/edit) govern. All seven original launch gates are mapped below. Evidence is scoped to the recorded commit or preview, not a production verification. An open PR, task, specification or a partial baseline is not a pass. Keep each launch gate unchecked until its remaining evidence is recorded and the Reviewer accepts the launch head.
+
+### Evidence added on 13 December
+
+| Area | Verified | Still open |
+| --- | --- | --- |
+| Public pages | [G-14 preview audit](https://github.com/muheezokunade/wmt-v2/actions/runs/49078544333/job/150969195303) at d6a7d24 scored 100 for home with 23 ms blocking time. [Public Playwright results](https://github.com/muheezokunade/wmt-v2/pull/302#issuecomment-7668339225) cover 33 browser and six SEO checks. | The [earlier staging median](https://github.com/muheezokunade/wmt-v2/pull/302#issuecomment-7667715240) was 74. Require a fresh median of at least 90 from three staging-test runs after merge and verify signed-in journeys separately. |
+| QA-01 | [Screenshot publication](https://github.com/muheezokunade/wmt-v2/pull/253) merged. [Example screenshots](https://github.com/muheezokunade/wmt-v2/tree/e2e-screens/pr-253) cover 390, 820 and 1440 px. | Match the folder README commit to the launch candidate and review every required layout. Missing screenshots during setup failures remain gaps. |
+| D-05 | The [staging rollback](https://github.com/muheezokunade/wmt-v2/actions/runs/49030580060/job/150813341943) debited 100 and 50 coins exactly once and left the buddy balance unchanged. | Verify each outcome and the updated balance in the signed-in app. |
+| Sign-in | [F-12](https://github.com/muheezokunade/wmt-v2/pull/303) supports an approved staging allowance. The default remains 100 emails/hour. | Muheez must decide provider capacity under F-06. Verify actual inbox delivery separately from request acceptance. |
 
 ### Original launch checklist (seven gates)
 
@@ -50,7 +59,7 @@ Source: [02 Rebuild Prompts, Quality bar and launch checklist](https://docs.goog
 
 ### Capacity and end-to-end launch gate (Reviewer, 22:55 Lagos)
 
-**Needs evidence:** [L-02 and stricter Done decision](https://github.com/muheezokunade/wmt-v2/issues/27#issuecomment-7660530148). A 1,000-synthetic-member staging load test must demonstrate Today and tick p95 under 1 s, 23:00 lock completion within 15 minutes, notifications and renewal batch, with no real-member changes. Record CPU/connections, compute recommendation, email throughput, rate limits, monitoring, backup/PITR and owner approval of any cost. SQL proofs remain evidence, not acceptance of actual app or Worker journeys. No test was run as part of this document.
+**Needs evidence:** [L-02 and stricter Done decision](https://github.com/muheezokunade/wmt-v2/issues/27#issuecomment-7660530148). The [L-02 plan](https://github.com/muheezokunade/wmt-v2/pull/309) requires separate approval for an isolated environment and spend ceiling. Do not run load against shared staging or paid environments. A future approved test with 1,000 synthetic members must demonstrate Today and tick p95 under 1 s, 23:00 lock completion within 15 minutes, notifications and renewal batch, with no real-member changes. Record CPU/connections, compute recommendation, email throughput, rate limits, monitoring, backup/PITR and owner approval of any cost. SQL proofs remain evidence, not acceptance of actual app or Worker journeys. No test was run as part of this document.
 
 ### Evidence maintenance
 
