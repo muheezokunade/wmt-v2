@@ -51,6 +51,27 @@ jobs:
             code=$(curl -s -o /dev/null -m 60 -w '%{http_code} %{time_total}s' "${SUPABASE_URL}${path}" || echo "no answer")
             echo "GET ${path}: ${code}"
           done
+      - name: Is it the size of the list or the Auth service itself (read-only)
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          # One row, a hundred rows, and one member by id: all read-only. If even one row takes
+          # 90 s then the list size is not the problem and the fix is not in our scripts.
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          if [ "${service:0:3}" = "sb_" ]; then auth=(-H "apikey: $service"); else auth=(-H "apikey: $service" -H "Authorization: Bearer $service"); fi
+          for q in "page=1&per_page=1" "page=1&per_page=100" "page=1&per_page=1000"; do
+            out=$(curl -s -o /dev/null -m 120 -w '%{http_code} %{time_total}s' "${auth[@]}" \
+              "${SUPABASE_URL}/auth/v1/admin/users?${q}" || echo "no answer")
+            echo "GET /auth/v1/admin/users?${q}: ${out}"
+          done
+          out=$(curl -s -o /dev/null -m 120 -w '%{http_code} %{time_total}s' "${auth[@]}" \
+            "${SUPABASE_URL}/rest/v1/rpc/rules_now" -X POST -H 'Content-Type: application/json' -d '{}' || echo "no answer")
+          echo "POST /rest/v1/rpc (PostgREST, same gateway, reads the database): ${out}"
       - name: What the database is waiting on (read-only)
         timeout-minutes: 10
         continue-on-error: true
