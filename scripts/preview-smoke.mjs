@@ -23,7 +23,11 @@ export function immutableStagingPreview(raw) {
 }
 
 export async function smokePreview(raw, fetcher = fetch) {
-  const origin = immutableStagingPreview(raw);
+  return smokeOrigin(immutableStagingPreview(raw), fetcher);
+}
+
+/** F-13: the same read-only checks on an origin the caller has already vetted (release-gate.mjs). */
+export async function smokeOrigin(origin, fetcher = fetch) {
   const get = async path => {
     const response = await fetcher(new URL(path,origin),{redirect:'manual',signal:AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error('Preview '+path+' returned HTTP '+response.status);

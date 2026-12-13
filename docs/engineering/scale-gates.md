@@ -1,5 +1,6 @@
 # Capacity plan for 1,000 members
 
+See the [F-15 monthly budget and alert thresholds](f15-cost.md) for the $0 and $10 cases and modeled usage charges.
 **13 December 2026 · A-06 / L-02 · Staging remains on Free.** Muheez plans to transfer production to the existing paid organisation for 19 December before go-live. Confirm the transfer in the go-live review. Until confirmed, retain the Free limits in launch decisions. No load tests on either hosted project.
 
 ## Storage and traffic thresholds
@@ -13,11 +14,13 @@ The additional Micro project is about $10/month on an existing paid organisation
 
 **Projection.** At the audit assumption of 5,000 bytes per member per day, 1,000 active members add 5 MB/day before pruning. Starting empty on 1 January 2027, Free would reach 350 MB on 12 March and 500 MB on 11 April. With 100 MB already imported those dates move to 20 February and 22 March. Recalculate as current date plus rounded-up (threshold bytes minus measured size) / daily growth. Index growth, churn and actual imports can shift the dates. At the same rate an empty 8 GB allocation lasts about 1,600 days. Reassess at 70% before buying anything.
 
-The [daily staging check](../../.github/workflows/a06-usage.yml) at 05:41 UTC records database size and retention counts. It compares two network transmit counters over 12–48 hours and projects 30 days from the actual elapsed time. Missing metrics fail the check. First samples, resets and cache eviction require a fresh baseline. A threshold breach fails the Actions job. Only aggregate counters are cached.
+The [daily capacity check](../../.github/workflows/a06-usage.yml) runs on main at 05:41 UTC. Production reads only database size and aggregate network metrics. Staging also counts retention candidates. The jobs use separate caches. After the transfer is confirmed, set the production environment variable `A06_PRODUCTION_PLAN` to `pro` for the Pro thresholds. Until then the default is Free. This variable only selects alert thresholds. Run **A-06 capacity** manually on main for a spot check. Only scheduled runs save a baseline.
+
+Each job checks the database threshold on its first run. It compares two network transmit counters over 12–48 hours and projects 30 days from the actual elapsed time. Missing metrics fail the check. First samples, resets and cache eviction require a fresh baseline. A threshold breach fails the Actions job. Only aggregate counters are cached.
 
 **Billing check.** Database network traffic includes internal transfers and omits some hosted services. Check [organisation Usage](https://supabase.com/dashboard/org/_/usage) daily during beta for actual cached and uncached egress, each with its own allowance. [Supabase gateway logs](https://supabase.com/docs/guides/platform/manage-your-usage/egress) omit response bytes. Record the period and totals on #27 without identifiers. At 70% investigate large downloads, retries and overlapping backups. Avoid more CI reruns until usage stabilizes.
 
-The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. No data is removed. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
+The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. This inventory removes no data. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
 
 Workers Free allows 100,000 requests/day and 10 ms CPU per HTTP invocation. At 1,000 active members that is at most 100 dynamic requests per member per day before background activity and other account traffic. Check CPU and subrequests per invocation separately from request counts. Static assets are excluded.
 

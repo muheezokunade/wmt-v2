@@ -64,3 +64,16 @@ select has_table_privilege('public.rants', 'select') as can_rants \gset
   \echo 'rants: not readable by this role yet (empty file)'
   \copy (select null::uuid as id, null::uuid as user_id, null::text as text, null::boolean as is_anonymous, null::uuid as repost_of, null::text as status, null::timestamptz as created_at, null::text as audio_path, null::smallint as audio_duration_seconds, null::text as audio_mime_type, null::text[] as image_paths where false) to 'old_rants.csv' csv header
 \endif
+
+-- MG-02: each member's current streak as the old app's own scoreboard shows it, for the compare. The
+-- scoreboard is the old app's public.get_member_scoreboard (read-only, stable), as of yesterday (Lagos),
+-- so today's open day counts on neither side. Only active members appear; it is keyed by username, so
+-- the user id comes from public.users. Empty file if the role can't run it.
+select case when to_regprocedure('public.get_member_scoreboard(date)') is null then false
+            else has_function_privilege('public.get_member_scoreboard(date)', 'execute') end as can_scoreboard \gset
+\if :can_scoreboard
+  \copy (select distinct on (u.id) u.id as user_id, s.streak_days, (timezone('Africa/Lagos', now())::date - 1) as as_of from public.get_member_scoreboard(timezone('Africa/Lagos', now())::date - 1) s join public.users u on u.username = s.username order by u.id) to 'old_streaks.csv' csv header
+\else
+  \echo 'streaks: the old scoreboard is not readable by this role (empty file)'
+  \copy (select null::uuid as user_id, null::integer as streak_days, null::date as as_of where false) to 'old_streaks.csv' csv header
+\endif

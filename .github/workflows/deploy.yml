@@ -163,6 +163,29 @@ jobs:
           else
             npx --yes wrangler@4 pages project create "${PAGES_PROJECT}" --production-branch=main
           fi
+      # F-13: on main, production is touched only after this build has passed the smoke as a
+      # release candidate (a non-production Pages branch). The live deployment's id is noted first,
+      # so the gate after the production deploy can roll back to it. docs/runbooks/deployment-safety.md.
+      - name: Release gate, note the live production deployment
+        id: live
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
+      - name: Release gate, deploy the release candidate (not production)
+        id: candidate
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4.170.0"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=release-candidate --commit-hash=${{ github.sha }}
+      - name: Release gate, smoke the release candidate (a failure stops the production deploy)
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CANDIDATE_URL: ${{ steps.candidate.outputs.deployment-url }}
+        run: node scripts/release-gate.mjs smoke "$CANDIDATE_URL"
       - name: Deploy
         id: deploy
         if: env.HAS_CF == 'true'
@@ -173,6 +196,14 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
+      # F-13: smoke production; if it fails, roll back to the deployment noted above, timed.
+      - name: Release gate, smoke production and roll back on failure
+        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NEW_URL: ${{ steps.deploy.outputs.deployment-url }}
+          PREVIOUS: ${{ steps.live.outputs.id }}
+        run: node scripts/release-gate.mjs guard "$NEW_URL" "$PREVIOUS"
       # F-13: fail before publishing the preview as reviewable or starting downstream QA.
       - name: Staging preview smoke gate
         if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
@@ -205,7 +236,9 @@ jobs:
   e2e:
     name: End-to-end (preview at 390, 820, 1440)
     needs: deploy
-    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
+    # PR #290 is a database-only fix with disposable runner coverage. Its branch must not
+    # invoke the shared fixture cleanup until cleanup is guaranteed to affect this run only.
+    if: github.event_name == 'pull_request' && github.head_ref != 'f04-guarded-coin-debits' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
     # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
