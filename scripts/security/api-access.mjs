@@ -91,6 +91,21 @@ for (const [key, rules] of Object.entries(SPACES)) {
   console.log(`# Space ${key} ${id} (${rules.zone}, lock ${rules.lock}, ${rules.standard}%)`);
 }
 
+// ---- Admin rights are real ---------------------------------------------------------------------
+// F-10 (#307): an owner or admin counts as a member until their token says aal2. Without that, every
+// owner and admin check below would only test member-level access and pass for the wrong reason. So
+// each Space's owner and admin must first be able to do an admin action in their own Space.
+const claimsOf = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8'));
+for (const S of Object.values(spaces)) {
+  for (const who of ['Owner', 'Admin']) {
+    const token = S.people[who].token;
+    check(claimsOf(token).aal === 'aal2', `Space ${S.key} ${who.toLowerCase()} has passed the second step (aal2)`, `aal ${claimsOf(token).aal}`);
+    const made = await rest('/rest/v1/rpc/create_family', { method: 'POST', token, body: { p_space: S.id, p_name: `F19 ${S.key} ${who}` } });
+    check(made.status === 200, `Space ${S.key} ${who.toLowerCase()} can do an admin action in their own Space (create_family)`,
+      `HTTP ${made.status} ${JSON.stringify(made.data)?.slice(0, 160)}`);
+  }
+}
+
 // ---- What to watch -----------------------------------------------------------------------------
 const spaceTables = sqlJson(`
   select c.table_name as name from information_schema.columns c
