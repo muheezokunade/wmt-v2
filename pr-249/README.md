@@ -1,18 +1,9 @@
 # Pull request #249
 
-Commit `4001850bcde89baf0c62a569b2b6480bb3da896e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49121747731
+Commit `b8d25f131a4db55e0992b5569e4e8d84bd91710e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49133522687
 
 ## 390 px
 
-- [app-grow](390/app-grow.png)
-- [app-notifications](390/app-notifications.png)
-- [app-today-close](390/app-today-close.png)
-- [app-welcome-2](390/app-welcome-2.png)
-- [app-welcome-3](390/app-welcome-3.png)
-- [app-welcome-5](390/app-welcome-5.png)
-- [app-you-grace-comeback](390/app-you-grace-comeback.png)
-- [app-you-settings](390/app-you-settings.png)
-- [close-your-day-history](390/close-your-day-history.png)
 - [extensions](390/extensions.png)
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
@@ -30,24 +21,9 @@ Commit `4001850bcde89baf0c62a569b2b6480bb3da896e`, run https://github.com/muheez
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [signin-code](390/signin-code.png)
-- [today-first-day](390/today-first-day.png)
-- [today-friday](390/today-friday.png)
-- [today-ramadan-night](390/today-ramadan-night.png)
-- [today-tick-sheet](390/today-tick-sheet.png)
-- [verify-certificate](390/verify-certificate.png)
 
 ## 820 px
 
-- [app-goals-year](820/app-goals-year.png)
-- [app-goals](820/app-goals.png)
-- [app-grow-learn](820/app-grow-learn.png)
-- [app-notifications](820/app-notifications.png)
-- [app-today-close](820/app-today-close.png)
-- [app-welcome-1](820/app-welcome-1.png)
-- [app-welcome-3](820/app-welcome-3.png)
-- [app-you-grace-pause](820/app-you-grace-pause.png)
-- [app-you-grace](820/app-you-grace.png)
-- [close-your-day-history](820/close-your-day-history.png)
 - [extensions](820/extensions.png)
 - [membership-more-time](820/membership-more-time.png)
 - [membership-paid](820/membership-paid.png)
@@ -60,20 +36,9 @@ Commit `4001850bcde89baf0c62a569b2b6480bb3da896e`, run https://github.com/muheez
 - [public-terms](820/public-terms.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
-- [today-ramadan-night](820/today-ramadan-night.png)
-- [today-tick-sheet](820/today-tick-sheet.png)
 
 ## 1440 px
 
-- [app-community-family](1440/app-community-family.png)
-- [app-community](1440/app-community.png)
-- [app-goals-new](1440/app-goals-new.png)
-- [app-goals-plan](1440/app-goals-plan.png)
-- [app-goals](1440/app-goals.png)
-- [app-grow](1440/app-grow.png)
-- [app-today-close](1440/app-today-close.png)
-- [app-you-grace-comeback](1440/app-you-grace-comeback.png)
-- [close-your-day-history](1440/close-your-day-history.png)
 - [extensions](1440/extensions.png)
 - [membership-more-time](1440/membership-more-time.png)
 - [membership-paid](1440/membership-paid.png)
@@ -85,8 +50,4 @@ Commit `4001850bcde89baf0c62a569b2b6480bb3da896e`, run https://github.com/muheez
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
 - [signin-code](1440/signin-code.png)
-- [today-first-day](1440/today-first-day.png)
-- [today-friday](1440/today-friday.png)
-- [today-ramadan-night](1440/today-ramadan-night.png)
-- [today-tick-sheet](1440/today-tick-sheet.png)
 
