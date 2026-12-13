@@ -44,14 +44,13 @@ select ok(not has_function_privilege('anon', 'public.register_website_season(tex
 
 -- 2. The year Wrapped in the member's own zone ----------------------------------------------------
 -- 20:30 UTC on 31 Dec 2027 is 01:30 on 1 Jan 2028 in Karachi (but still 31 Dec in Lagos).
-insert into public.xp_ledger (space_id, user_id, amount, reason, key, created_at) values
-  ('f1200000-0000-4000-8000-0000000000a1', 'f1200000-0000-4000-8000-0000000000e1', 10, 'test', 'f12-june', '2027-06-01 12:00+00'),
-  ('f1200000-0000-4000-8000-0000000000a1', 'f1200000-0000-4000-8000-0000000000e1', 50, 'test', 'f12-newyear', '2027-12-31 20:30+00');
+insert into public.member_belts (space_id, user_id, belt, rank, xp_at, reached_at) values
+  ('f1200000-0000-4000-8000-0000000000a1', 'f1200000-0000-4000-8000-0000000000e1', 'yellow', 1, 100, '2027-12-31 20:30+00');
 select set_config('request.jwt.claims', json_build_object('sub', 'f1200000-0000-4000-8000-0000000000e1', 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(public.wrapped('f1200000-0000-4000-8000-0000000000a1', 2027) ->> 'xp', '10',
-  'a Karachi member''s 2027 Wrapped leaves out XP earned after midnight on New Year''s Eve, Karachi time');
-select is(public.wrapped('f1200000-0000-4000-8000-0000000000a1', 2028) ->> 'xp', '50', 'and counts it in 2028');
+select is(public.wrapped('f1200000-0000-4000-8000-0000000000a1', 2027) -> 'belts', '[]'::jsonb,
+  'a Karachi member''s 2027 Wrapped leaves out a belt reached after midnight on New Year''s Eve, Karachi time');
+select is(public.wrapped('f1200000-0000-4000-8000-0000000000a1', 2028) -> 'belts', '["yellow"]'::jsonb, 'and shows it in 2028');
 reset role;
 
 select * from finish();
