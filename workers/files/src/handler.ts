@@ -131,6 +131,8 @@ async function restFailure(response: Response, origin: string | null): Promise<R
     res.headers.set('Retry-After', seconds);
     return res;
   }
+  // F-13: a switch in public.feature_flags has paused uploads (PT503).
+  if (response.status === 503 || body.code === 'PT503') return fail(503, 'feature_paused', origin);
   if (response.status === 403 || body.code === '42501') return fail(403, 'not_allowed', origin);
   if (body.code === '23514' || body.code === '22P02' || response.status === 400) return fail(400, 'invalid_file', origin);
   return fail(502, 'database_error', origin);

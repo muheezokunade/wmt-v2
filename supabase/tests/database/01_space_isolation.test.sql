@@ -172,6 +172,11 @@ insert into public.support_plans (space_id, user_id) values
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
 select set_config('wmt.test_now', '', true);
 
+-- F-13: each Space has its own switch.
+insert into public.feature_flags (space_id, key, enabled, reason) values
+  ('0000000a-0000-0000-0000-000000000000', 'file_uploads', true, 'test fixture'),
+  ('0000000b-0000-0000-0000-000000000000', 'file_uploads', true, 'test fixture');
+
 insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
@@ -345,7 +350,7 @@ select is_empty(
       where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
   'A owner cannot change Space B settings');
 select is_empty(
-  $$ update public.memberships set role = 'admin'
+  $$ update public.memberships set status = 'removed'
       where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
   'A owner cannot change Space B memberships');
 select is_empty(
@@ -443,16 +448,15 @@ select results_eq(
   $$ values ('Amina'::text) $$,
   'a member can edit their own profile');
 
--- a3, admin of Space A: manages members but never ownership --------------------------
+-- a3, admin of Space A: never roles (A-07) or ownership -----------------------------
 reset role;
 select tests.act_as('00000000-0000-0000-0000-0000000000a3');
 
-select results_eq(
+select throws_ok(
   $$ update public.memberships set role = 'moderator'
       where user_id = '00000000-0000-0000-0000-0000000000a2'
-        and space_id = '0000000a-0000-0000-0000-000000000000' returning role::text $$,
-  $$ values ('moderator') $$,
-  'an admin can change a member''s role');
+        and space_id = '0000000a-0000-0000-0000-000000000000' $$,
+  '42501', null, 'an admin cannot change a member''s role (A-07: owner only, through set_member_role)');
 select throws_ok(
   $$ update public.memberships set role = 'owner'
       where user_id = '00000000-0000-0000-0000-0000000000a2'

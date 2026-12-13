@@ -33,6 +33,12 @@ begin
   insert into public.memberships (space_id, user_id, role, status)
   values (v_space, v_user, 'member', 'active')
   on conflict (user_id, space_id) do update set status = 'active';
+  -- A-02: the family consent is per Space. Guarded so this also runs on a database without A-02 yet.
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'memberships' and column_name = 'family_visibility_at') then
+    execute 'update public.memberships set family_visibility_at = coalesce(family_visibility_at, now())
+              where space_id = $1 and user_id = $2' using v_space, v_user;
+  end if;
 
   -- One goal this month with three daily actions from today (one MUST).
   if not exists (select 1 from public.goals where owner_id = v_user and month = v_month and dropped_from is null) then
@@ -45,6 +51,14 @@ begin
       (v_space, v_user, v_goal, 'Walk 6,000 steps', 'evening', null, false, v_today);
   end if;
 
+  -- D-14: the built-in five (Dec-36) start the day after joining (Dec-37); a new per-PR test member
+  -- gets them from today, like its own actions, so the salah e2e runs on its first day. Staging only.
+  if to_regprocedure('private.ensure_built_in_salah(uuid,uuid)') is not null then
+    execute 'select private.ensure_built_in_salah($1, $2)' using v_space, v_user;
+    execute 'update public.tasks set effective_from = $3
+              where space_id = $1 and owner_id = $2 and builtin is not null and effective_to is null and effective_from > $3'
+      using v_space, v_user, v_today;
+  end if;
   -- The engine closes the test member's untouched days as missed; settle anything they owe so
   -- ticking isn't blocked during the run (D-05). Staging only.
   if to_regclass('public.miss_items') is not null then
