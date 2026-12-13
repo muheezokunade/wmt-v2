@@ -1,6 +1,7 @@
-name: F-19 API access tests (local stack)
-# Signs in synthetic owners, admins and members of two Spaces on a LOCAL Supabase stack in the
-# runner and calls the real API with each token. Nothing here reaches staging or production, and
+name: F-19 and F-20 API access tests (local stack)
+# Signs in synthetic owners, admins and members of three Spaces with different rules on a LOCAL
+# Supabase stack in the runner and calls the real API with each token; each Space tries to reach the
+# next (F-19 #272, F-20 #273). Nothing here reaches staging or production, and
 # the keys are the local demo keys the CLI prints.
 on:
   pull_request:
@@ -9,7 +10,7 @@ on:
       - 'scripts/security/api-access.mjs'
       - 'supabase/migrations/**'
   push:
-    branches: ['f-19-api-*']
+    branches: ['f-19-api-*', 'f-20-api-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,7 +33,7 @@ jobs:
           version: 2.122.1
       - name: Start the local stack (database, API and Auth only)
         run: supabase start -x studio,imgproxy,inbucket,mailpit,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
-      - name: F-19 access tests through the API
+      - name: Access tests through the API, three Spaces
         run: |
           set -euo pipefail
           eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=')"

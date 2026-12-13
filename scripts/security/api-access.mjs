@@ -2,15 +2,19 @@
 // in CI). It never reads a staging or production key: it takes the local demo keys that the CLI
 // prints, and refuses any URL that isn't 127.0.0.1 or localhost.
 //
-// Two Spaces, A and B. Space A has an owner, an admin and a member; Space B has its own owner,
-// admin and member (the "victims"). Every user signs in for a real JWT, and every call goes through
-// PostgREST, the way the app makes it. It checks:
-//   1. Reads: anon and Space A's people get no Space B row from any table with a space_id.
-//   2. Calls: Space A's owner calls every SECURITY DEFINER function members may call, aimed at
-//      Space B (Space and person parameters filled with Space B's), then aimed at its own Space with
-//      Space B's people. After each call, Space B's rows and its people's profiles must be unchanged,
-//      and no row in Space A may name a Space B-only person.
+// Three Spaces with different rules (F-20, #273): A (Lagos, lock 23:00, 80%), B (Los Angeles, lock
+// 22:00, 60%, a pledge, no stand-in pardons) and C (Karachi, lock 01:00, 100%, community and money
+// off). Each has an owner, an admin and a member, and content in every table with a space_id. Every
+// user signs in for a real JWT, and every call goes through PostgREST, the way the app makes it. Each
+// Space attacks the next one (A to B, B to C, C to A), so every Space is tried both ways. For each pair:
+//   1. Reads: the attacking Space's people (and anon) get no row of the target Space from any table.
+//   1b. Writes: they can't change, delete or add the target Space's rows through PostgREST.
+//   2. Calls: the attacking Space's owner calls every SECURITY DEFINER function members may call, aimed
+//      at the target Space (Space and person parameters filled with its own), then aimed at its own
+//      Space with the target's people. After each call, the target Space's rows and its people's
+//      profiles must be unchanged, and no row in the attacking Space may name a target-only person.
 //   3. Anon: every SECURITY DEFINER function in public is refused to anon, apart from the allow-list.
+// (F-19, #272, began this with two Spaces.)
 //
 // Usage: SUPABASE_URL=http://127.0.0.1:54321 ANON_KEY=... SERVICE_KEY=... DB_URL=postgresql://... \
 //          node scripts/security/api-access.mjs
@@ -63,19 +67,28 @@ async function makeUser(label) {
   return { label, id: made.data.id, token: signedIn.data.access_token };
 }
 
-const people = {};
-for (const label of ['aOwner', 'aAdmin', 'aMember', 'bOwner', 'bAdmin', 'bMember']) people[label] = await makeUser(label);
-const spaceA = sql(`insert into public.spaces (slug, name, created_by) values ('f19-a-${run}', 'F19 A', '${people.aOwner.id}') returning id`);
-const spaceB = sql(`insert into public.spaces (slug, name, created_by) values ('f19-b-${run}', 'F19 B', '${people.bOwner.id}') returning id`);
-for (const [label, space, role] of [
-  ['aOwner', spaceA, 'owner'], ['aAdmin', spaceA, 'admin'], ['aMember', spaceA, 'member'],
-  ['bOwner', spaceB, 'owner'], ['bAdmin', spaceB, 'admin'], ['bMember', spaceB, 'member'],
-]) {
-  sql(`insert into public.memberships (space_id, user_id, role) values ('${space}', '${people[label].id}', '${role}')
-       on conflict (user_id, space_id) do update set role = excluded.role, status = 'active'`);
+const SPACES = {
+  A: { zone: 'Africa/Lagos', lock: '23:00', standard: 80, extra: '' },
+  B: { zone: 'America/Los_Angeles', lock: '22:00', standard: 60, extra: ', miss_pledge_kobo = 500, standin_pardon = false, leave_credits_per_month = 2, leave_credits_max = 4' },
+  C: { zone: 'Asia/Karachi', lock: '01:00', standard: 100, extra: ', module_community = false, module_money = false, leave_credits_per_month = 0, leave_credits_max = 0' },
+};
+const spaces = {};
+for (const [key, rules] of Object.entries(SPACES)) {
+  const k = key.toLowerCase();
+  const owner = await makeUser(`${k}Owner`);
+  const admin = await makeUser(`${k}Admin`);
+  const member = await makeUser(`${k}Member`);
+  const id = sql(`insert into public.spaces (slug, name, created_by) values ('f20-${k}-${run}', 'F20 ${key}', '${owner.id}') returning id`);
+  sql(`insert into public.space_settings (space_id) values ('${id}') on conflict (space_id) do nothing`);
+  sql(`update public.space_settings set default_time_zone = '${rules.zone}', use_member_time_zone = false, lock_time = '${rules.lock}',
+         daily_standard_pct = ${rules.standard}${rules.extra} where space_id = '${id}'`);
+  for (const [who, role] of [[owner, 'owner'], [admin, 'admin'], [member, 'member']]) {
+    sql(`insert into public.memberships (space_id, user_id, role) values ('${id}', '${who.id}', '${role}')
+         on conflict (user_id, space_id) do update set role = excluded.role, status = 'active'`);
+  }
+  spaces[key] = { key, id, owner, admin, member, people: { Owner: owner, Admin: admin, Member: member }, ids: [owner.id, admin.id, member.id] };
+  console.log(`# Space ${key} ${id} (${rules.zone}, lock ${rules.lock}, ${rules.standard}%)`);
 }
-const bOnly = [people.bOwner.id, people.bAdmin.id, people.bMember.id];
-console.log(`# Space A ${spaceA}, Space B ${spaceB}`);
 
 // ---- What to watch -----------------------------------------------------------------------------
 const spaceTables = sqlJson(`
@@ -88,13 +101,13 @@ const uuidColumns = sqlJson(`
    where c.table_schema = 'public' and c.data_type = 'uuid' and c.column_name not in ('id', 'space_id')
      and c.table_name = any(array[${spaceTables.map((t) => `'${t}'`).join(',')}]::text[])`);
 
-// ---- Space B content ----------------------------------------------------------------------------
-// One row per Space table in Space B, written as the database owner, so the read and write checks
+// ---- Content in every Space ------------------------------------------------------------------
+// One row per Space table in each Space, written as the database owner, so the read and write checks
 // below have something to leak. Triggers and foreign keys are skipped where the role allows it
 // (session_replication_role), because the row only has to exist. Tables that refuse a row anyway
 // (a check constraint, say) are listed, so the coverage is visible.
-const B = spaceB; const BP = people.bMember.id;
-const seedOut = sql(`
+function seed(B, BP) {
+  return sql(`
 create function pg_temp.f19_try(t text, fill_all boolean, last_lit boolean) returns text language plpgsql as $f$
 declare cols text := ''; vals text := ''; c record; v text; checks text; lits text[];
 begin
@@ -179,63 +192,40 @@ begin
   end loop;
   raise notice 'F19SEED %', json_build_object('seeded', ok, 'of', ${spaceTables.length}, 'replica', replica, 'missed', missed);
 end $seed$;`, { notices: true });
-console.log(`# Space B content: ${seedOut}`);
+}
+for (const V of Object.values(spaces)) console.log(`# Space ${V.key} content: ${seed(V.id, V.member.id)}`);
 
-function snapshotB() {
-  const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${spaceB}')`);
-  parts.push(`(select 'profiles:' || coalesce(md5(string_agg(p::text, '|' order by p.id)), '') from public.profiles p where p.id = any(array['${bOnly.join("','")}']::uuid[]))`);
+function snapshot(V) {
+  const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${V.id}')`);
+  parts.push(`(select 'profiles:' || coalesce(md5(string_agg(p::text, '|' order by p.id)), '') from public.profiles p where p.id = any(array['${V.ids.join("','")}']::uuid[]))`);
   return sql(`select concat_ws(E'\\n', ${parts.join(', ')})`);
 }
-const bList = `array['${bOnly.join("','")}']::uuid[]`;
-const namingQuery = (() => {
+const idList = (V) => `array['${V.ids.join("','")}']::uuid[]`;
+// Rows of the attacking Space A that name one of the target Space V's people.
+function rowsNaming(A, V) {
   const byTable = {};
   for (const { t, c } of uuidColumns) (byTable[t] ||= []).push(c);
   const parts = Object.entries(byTable).map(([t, cols]) =>
-    `select '${t}' as t, count(*) as n from public.${t} where space_id = '${spaceA}' and (${cols.map((c) => `${c} = any(${bList})`).join(' or ')})`);
-  return parts.length ? `select t || ' (' || n || ')' from (${parts.join(' union all ')}) x where n > 0` : 'select null where false';
-})();
-function aRowsNamingB() {
-  const out = sql(namingQuery);
+    `select '${t}' as t, count(*) as n from public.${t} where space_id = '${A.id}' and (${cols.map((c) => `${c} = any(${idList(V)})`).join(' or ')})`);
+  if (!parts.length) return [];
+  const out = sql(`select t || ' (' || n || ')' from (${parts.join(' union all ')}) x where n > 0`);
   return out ? out.split('\n') : [];
 }
-
-const whoName = (who) => (who === 'anon' ? 'anon' : `Space A ${who.slice(1).toLowerCase()}`);
-
-// ---- 1. Reads ----------------------------------------------------------------------------------
-for (const t of spaceTables) {
-  for (const who of ['anon', 'aOwner', 'aAdmin', 'aMember']) {
-    const res = await rest(`/rest/v1/${t}?select=space_id&space_id=eq.${spaceB}`, { token: who === 'anon' ? undefined : people[who].token });
-    const leaked = Array.isArray(res.data) && res.data.length > 0;
-    check(!leaked, `read: ${whoName(who)} gets no Space B row from ${t}`, leaked ? `${res.data.length} rows` : '');
+function diff(a, b) {
+  const x = a.split('\n'); const y = b.split('\n');
+  return x.map((l, i) => (l === y[i] ? null : l.split(':')[0])).filter(Boolean).join(', ');
+}
+function resetExtras(V, t) {
+  // A leaked insert leaves an extra row; remove extras so later checks start clean.
+  try { sql(`delete from public.${t} x where space_id = '${V.id}' and ctid <> (select min(ctid) from public.${t} where space_id = '${V.id}')`); } catch { /* leave it */ }
+}
+function cleanNaming(A, V) {
+  // Leave the next call a clean slate, so one finding isn't reported again for every later function.
+  for (const { t, c } of uuidColumns) {
+    try { sql(`delete from public.${t} where space_id = '${A.id}' and ${c} = any(${idList(V)})`); } catch { /* append-only table: leave it */ }
   }
 }
 
-// ---- 1b. Table writes aimed at Space B ---------------------------------------------------------
-// Straight through PostgREST, as each of Space A's people: change Space B's rows, delete them, and add
-// a row to Space B. Space B must come out of each try unchanged.
-for (const t of spaceTables) {
-  for (const who of ['aOwner', 'aAdmin', 'aMember']) {
-    const token = people[who].token;
-    const before = snapshotB();
-    const row = sqlJson(`select to_jsonb(x) - 'id' as r from public.${t} x where space_id = '${spaceB}' limit 1`)[0]?.r;
-    const tries = [
-      ['update', await rest(`/rest/v1/${t}?space_id=eq.${spaceB}`, { method: 'PATCH', token, body: { space_id: spaceB }, prefer: 'return=representation' })],
-      ['delete', await rest(`/rest/v1/${t}?space_id=eq.${spaceB}`, { method: 'DELETE', token, prefer: 'return=representation' })],
-    ];
-    if (row) tries.push(['insert', await rest(`/rest/v1/${t}`, { method: 'POST', token, body: row, prefer: 'return=representation' })]);
-    const after = snapshotB();
-    const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
-    check(before === after && !wrote.length, `write: ${whoName(who)} can't change, delete or add Space B rows in ${t}`,
-      `${wrote.join(', ') || 'Space B changed'}`);
-    if (before !== after || wrote.includes('insert')) resetB(t);
-  }
-}
-function resetB(t) {
-  // A leaked insert leaves an extra Space B row; remove extras so later checks start clean.
-  try { sql(`delete from public.${t} x where space_id = '${spaceB}' and ctid <> (select min(ctid) from public.${t} where space_id = '${spaceB}')`); } catch { /* leave it */ }
-}
-
-// ---- 2. Calls aimed at Space B -----------------------------------------------------------------
 const functions = sqlJson(`
   select p.proname as name, p.oid::regprocedure::text as sig,
          array(select a from unnest(coalesce(p.proargnames, array_fill(''::text, array[p.pronargs])), coalesce(p.proargmodes, array_fill('i'::\"char\", array[p.pronargs]))) as x(a, m) where m in ('i', 'b', 'v')) as args,
@@ -267,51 +257,86 @@ function value(name, type, target) {
   if (/^jsonb?$/.test(type)) return {};
   return null;
 }
-
-// Space B's own rows (any id that the call might use to reach Space B through a row, not a parameter).
-const bRowId = sql(`select coalesce((select id::text from public.memberships where space_id = '${spaceB}' limit 1), gen_random_uuid()::text)`);
-const targets = [
-  { label: 'aimed at Space B', space: spaceB, person: people.bMember.id, otherId: bRowId },
-  { label: 'own Space, Space B person', space: spaceA, person: people.bMember.id, otherId: bRowId },
-];
-
 const callable = functions.filter((f) => f.members && f.args.length === f.types.length && f.args.every(Boolean));
-for (const target of targets) {
-  for (const f of callable) {
-    const before = snapshotB();
-    const body = {};
-    f.args.forEach((a, i) => { body[a] = value(a, f.types[i], target); });
-    const res = await rest(`/rest/v1/rpc/${f.name}`, { method: 'POST', token: people.aOwner.token, body });
-    const after = snapshotB();
-    const naming = aRowsNamingB();
-    const changed = before !== after;
-    const why = changed ? `Space B changed: ${diff(before, after)}` : naming.length ? `Space A rows name a Space B person: ${naming.join(', ')}` : '';
-    check(!changed && !naming.length, `call ${target.label}: ${f.sig} as Space A's owner leaves Space B alone`,
-      `${why} (HTTP ${res.status} ${JSON.stringify(res.data)?.slice(0, 160)})`);
-    if (naming.length) cleanA(naming);
+const targetsFor = (A, V) => {
+  // The target Space's own rows (any id that the call might use to reach it through a row, not a parameter).
+  const rowId = sql(`select coalesce((select id::text from public.memberships where space_id = '${V.id}' limit 1), gen_random_uuid()::text)`);
+  return [
+    { label: `aimed at Space ${V.key}`, space: V.id, person: V.member.id, otherId: rowId },
+    { label: `own Space, Space ${V.key} person`, space: A.id, person: V.member.id, otherId: rowId },
+  ];
+};
+
+async function attack(A, V) {
+  const whoName = (who) => (who === 'anon' ? 'anon' : `Space ${A.key} ${who.toLowerCase()}`);
+  const tokenOf = (who) => (who === 'anon' ? undefined : A.people[who].token);
+
+  // ---- 1. Reads --------------------------------------------------------------------------------
+  for (const t of spaceTables) {
+    for (const who of ['anon', 'Owner', 'Admin', 'Member']) {
+      if (who === 'anon' && A.key !== 'A') continue;   // anon is the same caller every round
+      const res = await rest(`/rest/v1/${t}?select=space_id&space_id=eq.${V.id}`, { token: tokenOf(who) });
+      const leaked = Array.isArray(res.data) && res.data.length > 0;
+      check(!leaked, `read: ${whoName(who)} gets no Space ${V.key} row from ${t}`, leaked ? `${res.data.length} rows` : '');
+    }
+  }
+
+  // ---- 1b. Table writes aimed at the target Space ------------------------------------------------
+  // Straight through PostgREST, as each of the attacking Space's people: change the target's rows,
+  // delete them, and add a row to it. The target must come out of each try unchanged.
+  for (const t of spaceTables) {
+    for (const who of ['Owner', 'Admin', 'Member']) {
+      const token = tokenOf(who);
+      const before = snapshot(V);
+      const row = sqlJson(`select to_jsonb(x) - 'id' as r from public.${t} x where space_id = '${V.id}' limit 1`)[0]?.r;
+      const tries = [
+        ['update', await rest(`/rest/v1/${t}?space_id=eq.${V.id}`, { method: 'PATCH', token, body: { space_id: V.id }, prefer: 'return=representation' })],
+        ['delete', await rest(`/rest/v1/${t}?space_id=eq.${V.id}`, { method: 'DELETE', token, prefer: 'return=representation' })],
+      ];
+      if (row) tries.push(['insert', await rest(`/rest/v1/${t}`, { method: 'POST', token, body: row, prefer: 'return=representation' })]);
+      const after = snapshot(V);
+      const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
+      check(before === after && !wrote.length, `write: ${whoName(who)} can't change, delete or add Space ${V.key} rows in ${t}`,
+        `${wrote.join(', ') || `Space ${V.key} changed`}`);
+      if (before !== after || wrote.includes('insert')) resetExtras(V, t);
+    }
+  }
+
+  // ---- 2. Calls aimed at the target Space --------------------------------------------------------
+  for (const target of targetsFor(A, V)) {
+    for (const f of callable) {
+      const before = snapshot(V);
+      const body = {};
+      f.args.forEach((a, i) => { body[a] = value(a, f.types[i], target); });
+      const res = await rest(`/rest/v1/rpc/${f.name}`, { method: 'POST', token: A.owner.token, body });
+      const after = snapshot(V);
+      const naming = rowsNaming(A, V);
+      const changed = before !== after;
+      const why = changed ? `Space ${V.key} changed: ${diff(before, after)}`
+        : naming.length ? `Space ${A.key} rows name a Space ${V.key} person: ${naming.join(', ')}` : '';
+      check(!changed && !naming.length, `call ${target.label}: ${f.sig} as Space ${A.key}'s owner leaves Space ${V.key} alone`,
+        `${why} (HTTP ${res.status} ${JSON.stringify(res.data)?.slice(0, 160)})`);
+      if (naming.length) cleanNaming(A, V);
+    }
   }
 }
-function diff(a, b) {
-  const x = a.split('\n'); const y = b.split('\n');
-  return x.map((l, i) => (l === y[i] ? null : l.split(':')[0])).filter(Boolean).join(', ');
-}
-function cleanA() {
-  // Leave the next call a clean slate, so one finding isn't reported again for every later function.
-  for (const { t, c } of uuidColumns) {
-    try { sql(`delete from public.${t} where space_id = '${spaceA}' and ${c} = any(${bList})`); } catch { /* append-only table: leave it */ }
-  }
+
+for (const [a, v] of [['A', 'B'], ['B', 'C'], ['C', 'A']]) {
+  console.log(`# ---- Space ${a} tries to reach Space ${v}`);
+  await attack(spaces[a], spaces[v]);
 }
 
 // ---- 3. Anon -----------------------------------------------------------------------------------
 // Called with real arguments, so PostgREST finds the function and then checks EXECUTE. Refused means
 // PostgREST's own "permission denied for function", not an error raised from inside the body.
+const anonTarget = targetsFor(spaces.A, spaces.B)[0];
 for (const f of functions.filter((f) => !ANON_ALLOWED.has(f.name) && f.args.length === f.types.length && f.args.every(Boolean))) {
-  const before = snapshotB();
+  const before = snapshot(spaces.B);
   const body = {};
-  f.args.forEach((a, i) => { body[a] = value(a, f.types[i], targets[0]); });
+  f.args.forEach((a, i) => { body[a] = value(a, f.types[i], anonTarget); });
   const res = await rest(`/rest/v1/rpc/${f.name}`, { method: 'POST', body });
   const refused = res.data?.code === '42501' && /permission denied for function/i.test(res.data?.message ?? '');
-  const changed = before !== snapshotB();
+  const changed = before !== snapshot(spaces.B);
   check(refused && !changed, `anon is refused ${f.sig}`, `HTTP ${res.status} ${JSON.stringify(res.data)?.slice(0, 160)}${changed ? ' and Space B changed' : ''}`);
 }
 
