@@ -193,7 +193,67 @@ begin
   raise notice 'F19SEED %', json_build_object('seeded', ok, 'of', ${spaceTables.length}, 'replica', replica, 'missed', missed);
 end $seed$;`, { notices: true });
 }
-for (const V of Object.values(spaces)) console.log(`# Space ${V.key} content: ${seed(V.id, V.member.id)}`);
+// The tables the generic filler can't satisfy (check constraints, triggers, two-person rows), by hand.
+// Each insert stands alone, so one refusal doesn't stop the rest, and the result lists both.
+function seedByHand(V, zone) {
+  const one = (name, body) => `
+  if not exists (select 1 from public.${name} where space_id = b) then
+    begin ${body} ok := ok || '${name}'::text;
+    exception when others then bad := bad || ('${name}: ' || left(sqlerrm, 90)); end;
+  end if;`;
+  return sql(`
+do $hand$
+declare
+  b uuid := '${V.id}'; m uuid := '${V.member.id}'; o uuid := '${V.owner.id}'; tz text := '${zone}';
+  today date := (now() at time zone '${zone}')::date; ok text[] := '{}'; bad text[] := '{}';
+  v_task uuid; v_item uuid; v_circle uuid; abc text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
+  ${one('tasks', `insert into public.tasks (space_id, owner_id, goal_id, title, effective_from)
+      values (b, m, (select id from public.goals where space_id = b limit 1), 'F20 action', today - 1);`)}
+  select id into v_task from public.tasks where space_id = b limit 1;
+  ${one('task_days', `insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+      values (b, v_task, m, today, true, now(), gen_random_uuid());`)}
+  ${one('comeback_plans', `insert into public.comeback_plans (space_id, user_id, start_day, end_day, task_ids)
+      values (b, m, today + 10, today + 12, array[v_task]);`)}
+  ${one('pauses', `insert into public.pauses (space_id, user_id, start_day, end_day) values (b, m, today + 40, today + 46);`)}
+  ${one('miss_items', `insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, amount_kobo)
+      values (b, m, m, today - 3, 'donation', now() + interval '1 day', 500);`)}
+  select id into v_item from public.miss_items where space_id = b limit 1;
+  ${one('extension_requests', `insert into public.extension_requests (space_id, user_id, kind, miss_item_id, reason, deadline)
+      values (b, m, 'donation', v_item, 'F20 test', now() + interval '1 day');`)}
+  ${one('buddy_pairs', `insert into public.buddy_pairs (space_id, family_id, member_a, member_b, started_on)
+      values (b, (select id from public.buddy_families where space_id = b limit 1), least(o, m), greatest(o, m), today);`)}
+  ${one('certificates', `insert into public.certificates (space_id, user_id, kind, subject, title, code)
+      values (b, m, 'belt', 'f20', 'F20 certificate',
+              'WMT-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 4))
+              || '-' || (select string_agg(substr(abc, 1 + floor(random() * 32)::int, 1), '') from generate_series(1, 2)));`)}
+  ${one('quran_focus_notes', `insert into public.quran_focus_notes (space_id, user_id, ayah, body) values (b, m, '1:1', 'F20 note');`)}
+  ${one('quran_hifdh_logs', `insert into public.quran_hifdh_logs (id, space_id, user_id, day, portion, units, unit, firmness)
+      values (gen_random_uuid(), b, m, today, 'Al-Fatiha', 7, 'ayahs', 3);`)}
+  ${one('quran_revision_ayahs', `insert into public.quran_revision_ayahs (space_id, user_id, ayah_key, page) values (b, m, '1:2', 1);`)}
+  select id into v_circle from public.quran_circles where space_id = b limit 1;
+  begin
+    insert into public.quran_circle_members (circle_id, space_id, user_id, status, role, joined_on)
+    values (v_circle, b, m, 'active', 'member', today), (v_circle, b, o, 'active', 'checker', today)
+    on conflict (circle_id, user_id) do update set status = 'active';
+  exception when others then bad := bad || ('quran_circle_members: ' || left(sqlerrm, 90)); end;
+  ${one('quran_recitations', `insert into public.quran_recitations (circle_id, space_id, member_id, checker_id, portion)
+      values (v_circle, b, m, o, 'Al-Fatiha');`)}
+  ${one('quran_peer_notes', `insert into public.quran_peer_notes (circle_id, space_id, sender_id, recipient_id, kind, body)
+      values (v_circle, b, o, m, 'encouragement', 'F20 note');`)}
+  raise notice 'F19SEED %', json_build_object('by_hand', ok, 'refused', bad);
+end $hand$;`, { notices: true });
+}
+for (const V of Object.values(spaces)) {
+  console.log(`# Space ${V.key} content: ${seed(V.id, V.member.id)}`);
+  console.log(`# Space ${V.key} content by hand: ${seedByHand(V, SPACES[V.key].zone)}`);
+}
+const unseeded = sqlJson(`select t, count(*) filter (where n = 0) as empty from (
+    select t, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from public.%I where space_id = %L', t, s), false, true, '')))[1]::text::int as n
+      from unnest(array[${spaceTables.map((t) => `'${t}'`).join(',')}]::text[]) t, unnest(array['${Object.values(spaces).map((x) => x.id).join("','")}']::uuid[]) s) x
+  group by t having count(*) filter (where n = 0) > 0 order by t`);
+console.log(`# Tables with no content in some Space: ${unseeded.length ? unseeded.map((r) => `${r.t} (${r.empty})`).join(', ') : 'none'}`);
 
 function snapshot(V) {
   const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${V.id}')`);
