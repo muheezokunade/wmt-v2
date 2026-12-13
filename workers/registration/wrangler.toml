@@ -1,10 +1,14 @@
 name = "wmt-registration"
-main = "src/index.ts"
+main = "src/entry.ts"   # F-08: index.ts wrapped with Sentry (src/entry.ts)
 compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node\'s AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
 workers_dev = true
 preview_urls = false
 
 [env.staging.vars]
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
 ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
 
@@ -16,6 +20,7 @@ simple = { limit = 8, period = 60 }
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main. Its own
 # rate-limit namespace, so staging traffic never counts against production.
 [env.production.vars]
+SENTRY_ENVIRONMENT = "production"
 ALLOWED_ORIGINS = "https://wemovetomorrow.com,https://www.wemovetomorrow.com,https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
 
 [[env.production.ratelimits]]

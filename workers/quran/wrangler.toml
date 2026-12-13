@@ -1,6 +1,8 @@
 name = "wmt-quran"
-main = "src/index.ts"
+main = "src/entry.ts"   # F-08: index.ts wrapped with Sentry (src/entry.ts)
 compatibility_date = "2026-12-01"
+# @sentry/cloudflare needs Node\'s AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
 
 [env.staging]
 name = "wmt-quran-staging"
@@ -13,3 +15,10 @@ enabled = true
 # Quran Foundation's production client (QF_ENV=production is passed at deploy time).
 [env.production]
 name = "wmt-quran-production"
+
+[env.production.vars]
+SENTRY_ENVIRONMENT = "production"
+
+[env.staging.vars]
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
