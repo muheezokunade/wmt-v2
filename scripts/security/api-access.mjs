@@ -32,14 +32,17 @@ function check(ok, name, detail = '') {
   console.log(`${ok ? 'ok' : 'not ok'} ${results.length} - ${name}${!ok && detail ? `\n#   ${detail}` : ''}`);
 }
 
-function sql(query) {
-  return execFileSync('psql', [dbUrl, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', query], { encoding: 'utf8' }).trim();
+function sql(query, { notices = false } = {}) {
+  if (!notices) return execFileSync('psql', [dbUrl, '-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', query], { encoding: 'utf8' }).trim();
+  const out = execFileSync('sh', ['-c', 'psql "$1" -X -qAt -v ON_ERROR_STOP=1 -c "$2" 2>&1', 'psql', dbUrl, query], { encoding: 'utf8' });
+  return (out.match(/F19SEED (.*)/) || [null, out.trim()])[1];
 }
-const sqlJson = (query) => JSON.parse(sql(`select coalesce(json_agg(t), '[]') from (${query}) t`) || '[]');
+// The row alias must not clash with a column name, or json_agg picks the column instead of the row.
+const sqlJson = (query) => JSON.parse(sql(`select coalesce(json_agg(f19_row), '[]') from (${query}) f19_row`) || '[]');
 
 const keyHeaders = (key) => (key.startsWith('sb_') ? { apikey: key } : { apikey: key, Authorization: `Bearer ${key}` });
-async function rest(path, { method = 'GET', token, key = anonKey, body } = {}) {
-  const headers = { ...keyHeaders(key), 'Content-Type': 'application/json' };
+async function rest(path, { method = 'GET', token, key = anonKey, body, prefer } = {}) {
+  const headers = { ...keyHeaders(key), 'Content-Type': 'application/json', ...(prefer ? { Prefer: prefer } : {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(`${url}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await res.text();
@@ -85,6 +88,57 @@ const uuidColumns = sqlJson(`
    where c.table_schema = 'public' and c.data_type = 'uuid' and c.column_name not in ('id', 'space_id')
      and c.table_name = any(array[${spaceTables.map((t) => `'${t}'`).join(',')}]::text[])`);
 
+// ---- Space B content ----------------------------------------------------------------------------
+// One row per Space table in Space B, written as the database owner, so the read and write checks
+// below have something to leak. Triggers and foreign keys are skipped where the role allows it
+// (session_replication_role), because the row only has to exist. Tables that refuse a row anyway
+// (a check constraint, say) are listed, so the coverage is visible.
+const seedOut = sql(`
+do $seed$
+declare
+  t text; cols text; vals text; c record; v text; ok int := 0; missed text[] := '{}'; replica boolean := true;
+begin
+  begin perform set_config('session_replication_role', 'replica', true);
+  exception when others then replica := false; end;
+  for t in select unnest(array[${spaceTables.map((x) => `'${x}'`).join(',')}]::text[]) loop
+    cols := ''; vals := '';
+    for c in
+      select a.attname as name, a.atttypid::regtype as typ, ty.typtype, ty.typcategory, a.attnotnull, ad.adbin is not null as has_default,
+             a.attidentity <> '' or a.attgenerated <> '' as auto
+        from pg_attribute a join pg_type ty on ty.oid = a.atttypid
+        left join pg_attrdef ad on ad.adrelid = a.attrelid and ad.adnum = a.attnum
+       where a.attrelid = ('public.' || quote_ident(t))::regclass and a.attnum > 0 and not a.attisdropped
+       order by a.attnum
+    loop
+      continue when c.auto or (c.name <> 'space_id' and (c.has_default or not c.attnotnull));
+      v := case
+        when c.name = 'space_id' then quote_literal('${spaceB}') || '::uuid'
+        when c.typtype = 'e' then format('(enum_range(null::%s))[1]', c.typ)
+        when c.typ = 'uuid'::regtype and c.name ~ '(user|member|person|actor|owner|by|mentor|buddy|voter|reviewer)' then quote_literal('${people.bMember.id}') || '::uuid'
+        when c.typ = 'uuid'::regtype then 'gen_random_uuid()'
+        when c.typcategory = 'A' then format('''{}''::%s', c.typ)
+        when c.typcategory = 'S' then quote_literal('f19-' || substr(md5(random()::text), 1, 8))
+        when c.typcategory = 'N' then '1'
+        when c.typ = 'boolean'::regtype then 'false'
+        when c.typ = 'date'::regtype then 'current_date'
+        when c.typcategory = 'D' then format('now()::%s', c.typ)
+        when c.typ in ('time without time zone'::regtype, 'time with time zone'::regtype) then quote_literal('07:00')
+        when c.typ = 'interval'::regtype then quote_literal('1 day') || '::interval'
+        when c.typ in ('json'::regtype, 'jsonb'::regtype) then format('''{}''::%s', c.typ)
+        else format('null::%s', c.typ) end;
+      cols := cols || case when cols = '' then '' else ', ' end || quote_ident(c.name);
+      vals := vals || case when vals = '' then '' else ', ' end || v;
+    end loop;
+    begin
+      execute format('insert into public.%I (%s) values (%s)', t, cols, vals);
+      ok := ok + 1;
+    exception when others then missed := missed || (t || ': ' || left(sqlerrm, 60));
+    end;
+  end loop;
+  raise notice 'F19SEED %', json_build_object('seeded', ok, 'replica', replica, 'missed', missed);
+end $seed$;`, { notices: true });
+console.log(`# Space B content: ${seedOut}`);
+
 function snapshotB() {
   const parts = spaceTables.map((t) => `(select '${t}:' || count(*) || ':' || coalesce(md5(string_agg(x::text, '|' order by x::text)), '') from public.${t} x where x.space_id = '${spaceB}')`);
   parts.push(`(select 'profiles:' || coalesce(md5(string_agg(p::text, '|' order by p.id)), '') from public.profiles p where p.id = any(array['${bOnly.join("','")}']::uuid[]))`);
@@ -103,13 +157,40 @@ function aRowsNamingB() {
   return out ? out.split('\n') : [];
 }
 
+const whoName = (who) => (who === 'anon' ? 'anon' : `Space A ${who.slice(1).toLowerCase()}`);
+
 // ---- 1. Reads ----------------------------------------------------------------------------------
 for (const t of spaceTables) {
-  for (const who of ['anon', 'aOwner', 'aMember']) {
+  for (const who of ['anon', 'aOwner', 'aAdmin', 'aMember']) {
     const res = await rest(`/rest/v1/${t}?select=space_id&space_id=eq.${spaceB}`, { token: who === 'anon' ? undefined : people[who].token });
     const leaked = Array.isArray(res.data) && res.data.length > 0;
-    check(!leaked, `read: ${who === 'anon' ? 'anon' : `Space A ${who.slice(1).toLowerCase()}`} gets no Space B row from ${t}`, leaked ? `${res.data.length} rows` : '');
+    check(!leaked, `read: ${whoName(who)} gets no Space B row from ${t}`, leaked ? `${res.data.length} rows` : '');
   }
+}
+
+// ---- 1b. Table writes aimed at Space B ---------------------------------------------------------
+// Straight through PostgREST, as each of Space A's people: change Space B's rows, delete them, and add
+// a row to Space B. Space B must come out of each try unchanged.
+for (const t of spaceTables) {
+  for (const who of ['aOwner', 'aAdmin', 'aMember']) {
+    const token = people[who].token;
+    const before = snapshotB();
+    const row = sqlJson(`select to_jsonb(x) - 'id' as r from public.${t} x where space_id = '${spaceB}' limit 1`)[0]?.r;
+    const tries = [
+      ['update', await rest(`/rest/v1/${t}?space_id=eq.${spaceB}`, { method: 'PATCH', token, body: { space_id: spaceB }, prefer: 'return=representation' })],
+      ['delete', await rest(`/rest/v1/${t}?space_id=eq.${spaceB}`, { method: 'DELETE', token, prefer: 'return=representation' })],
+    ];
+    if (row) tries.push(['insert', await rest(`/rest/v1/${t}`, { method: 'POST', token, body: row, prefer: 'return=representation' })]);
+    const after = snapshotB();
+    const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
+    check(before === after && !wrote.length, `write: ${whoName(who)} can't change, delete or add Space B rows in ${t}`,
+      `${wrote.join(', ') || 'Space B changed'}`);
+    if (before !== after || wrote.includes('insert')) resetB(t);
+  }
+}
+function resetB(t) {
+  // A leaked insert leaves an extra Space B row; remove extras so later checks start clean.
+  try { sql(`delete from public.${t} x where space_id = '${spaceB}' and ctid <> (select min(ctid) from public.${t} where space_id = '${spaceB}')`); } catch { /* leave it */ }
 }
 
 // ---- 2. Calls aimed at Space B -----------------------------------------------------------------
