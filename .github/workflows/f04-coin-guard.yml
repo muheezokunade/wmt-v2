@@ -25,3 +25,5 @@ jobs:
           printf '%s\n' "$result"
           grep -q '^1\.\.4$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-04 two-session guarded debit
+        run: bash supabase/tests/f04_coin_lock_local.sh
