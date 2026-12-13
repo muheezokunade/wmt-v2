@@ -21,7 +21,9 @@ permissions:
 
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  # F-13: never cancel a main run. It may already be past the production deploy and still
+  # smoking or rolling back; the next run would then treat that unchecked build as "live".
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PAGES_PROJECT: wmt-v2
