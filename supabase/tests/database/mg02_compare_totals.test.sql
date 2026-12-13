@@ -41,12 +41,12 @@ select s.id, x.u, x.a, 'daily_80', 'legacy:' || x.k, '2026-11-01'
                ('a9200000-0000-4000-8000-000000000002'::uuid, 30, 'c9200000-0000-4000-8000-000000000002')) x(u, a, k)
  where s.slug = 'wmt';
 
--- Belts: Amina was Yellow in the old app and is Yellow in v2.
+-- Belts: Amina was Yellow in the old app and is Yellow in v2 (v2 gave her White itself with her stats row).
 insert into migration.old_belt_history (id, user_id, to_belt, evaluation_date) values
   ('d9200000-0000-4000-8000-000000000001', 'b9200000-0000-4000-8000-000000000001', 'Yellow Belt', '2026-11-30');
 insert into public.member_belts (space_id, user_id, belt, rank, xp_at, seen_at)
-select s.id, 'a9200000-0000-4000-8000-000000000001', b.belt, b.rank, 0, now()
-  from public.spaces s, (values ('white', 0), ('yellow', 1)) b(belt, rank) where s.slug = 'wmt';
+select s.id, 'a9200000-0000-4000-8000-000000000001', 'yellow', 1, 0, now() from public.spaces s where s.slug = 'wmt'
+on conflict do nothing;
 
 -- Streaks: the old app says Amina 5, Halimah 3; v2 has Amina 5, Halimah 4.
 insert into migration.old_streaks (user_id, streak_days, as_of) values
