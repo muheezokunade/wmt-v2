@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/f18-ledger-integrity.yml'
       - 'supabase/tests/database/f18_ledger_integrity.test.sql'
+      - 'supabase/tests/database/f18_history_resume.test.sql'
       - 'supabase/migrations/20270221103000_f18_ledger_integrity.sql'
 permissions:
   contents: read
@@ -25,3 +26,10 @@ jobs:
           printf '%s\n' "$result"
           grep -q '^1\.\.5$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-18 synthetic legacy history resume
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/f18_history_resume.test.sql | tee f18-resume.txt
+          grep -Fx '1..6' f18-resume.txt
+          ! grep -q '^not ok' f18-resume.txt
