@@ -7,10 +7,21 @@
  */
 
 const NEXT_KEY = 'wmt.next';
+const CHECK_ORIGIN = 'https://wmt.invalid';
+// Browsers drop tabs and newlines inside a URL and read a backslash as a slash, so "/\t/evil.example"
+// and "/\\evil.example" become "//evil.example". Refuse control characters and backslashes anywhere.
+// eslint-disable-next-line no-control-regex
+const UNSAFE = /[\u0000-\u001f\u007f\\]/;
 
 export function safePath(path: string | null | undefined): string | null {
-  if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) return null;
+  if (!path || !path.startsWith('/') || path.startsWith('//') || UNSAFE.test(path)) return null;
   if (path.startsWith('/signin') || path.startsWith('/auth/')) return null;
+  try {
+    // Whatever else a browser might do with it, it must resolve to this site.
+    if (new URL(path, CHECK_ORIGIN).origin !== CHECK_ORIGIN) return null;
+  } catch {
+    return null;
+  }
   return path;
 }
 
