@@ -4,7 +4,7 @@ on:
     paths:
       - '.github/workflows/f03-day-close.yml'
       - 'supabase/tests/database/f03_day_close.test.sql'
-      - 'supabase/migrations/20270221104000_f03_day_close.sql'
+      - 'supabase/migrations/20270221131000_f03_day_close.sql'
 permissions:
   contents: read
 jobs:
