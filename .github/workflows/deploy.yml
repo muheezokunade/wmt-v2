@@ -321,8 +321,21 @@ jobs:
           if [ "$marked" = "1" ]; then jq '.moved.ready = true' e2e/.auth/signup.json > e2e/.auth/s.json && mv e2e/.auth/s.json e2e/.auth/signup.json; fi
           psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
             -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
+      # G-04: a fresh member at 3,995 XP for e2e/belt.spec.ts (a belt is reached once, so one per run).
+      # Never blocks the run: without it the spec skips. Removed after the run (Remove the belt member).
+      - name: Belt test member (G-04)
+        continue-on-error: true
+        env:
+          SIGNUP_TAG: pr${{ github.event.pull_request.number }}
+        run: |
+          node e2e/setup-belt.mjs
+          psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/belt.json)" -f e2e/setup-belt.sql || rm -f e2e/.auth/fixture-belt.json
       - name: Playwright
         run: npx playwright test
+      - name: Remove the belt member (G-04)
+        if: always()
+        continue-on-error: true
+        run: node e2e/cleanup-belt.mjs
       - name: Remove the sign-up member
         if: always()
         run: |
