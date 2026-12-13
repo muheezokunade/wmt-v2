@@ -16,7 +16,7 @@ const actor = '00000000-0000-0000-0000-000000000003';
 // Made at run time; the signature part is a placeholder, never a real key.
 const tokenWith = (claims: Record<string, unknown>) =>
   ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({ sub: actor, role: 'authenticated', ...claims })]
-    .map((part) => Buffer.from(part).toString('base64url')).join('.') + '.placeholder';
+    .map((part) => btoa(part).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')).join('.') + '.placeholder';
 const request = (token = tokenWith({ aal: 'aal2' })) => new Request('https://worker.example.test/v1/admin/refunds', {
   method: 'POST',
   headers: { Authorization: 'Bearer ' + token, Origin: 'https://app.example.test', 'Content-Type': 'application/json' },
