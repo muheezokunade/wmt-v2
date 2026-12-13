@@ -4,14 +4,14 @@ create table private.day_close_queue(
   user_id uuid not null,
   day date not null,
   lock_due timestamptz not null,
-  status text not null default 'pending' check (status in ('pending','retry','done')),
+  status text not null default 'pending' check (status in ('pending','retry','done','dead')),
   retry_at timestamptz not null default '-infinity',
   attempts integer not null default 0 check (attempts>=0),
   last_error text,
   finished_at timestamptz,
   primary key(space_id,user_id,day)
 );
-create index day_close_ready on private.day_close_queue(lock_due,space_id,user_id,day) where status<>'done';
+create index day_close_ready on private.day_close_queue(lock_due,space_id,user_id,day) where status in ('pending','retry');
 revoke all on private.day_close_queue from public,anon,authenticated;
 
 create function private.enqueue_day_closes(p_at timestamptz,p_max_days integer,p_limit integer,p_space uuid default null)
@@ -47,14 +47,14 @@ begin
     limit 1
   ) p
   where m.status='active' and (p_space is null or m.space_id=p_space)
-    and not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.status<>'done')
+    and not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.status in ('pending','retry'))
   order by p.lock_due,m.space_id,m.user_id limit p_limit
   on conflict(space_id,user_id,day) do nothing;
   get diagnostics v_count=row_count;
   return v_count;
 end $$;
 
-create function private.process_day_close_batch(p_at timestamptz,p_limit integer,p_space uuid default null)
+create function private.process_day_close_batch(p_at timestamptz,p_limit integer,p_space uuid default null,p_deadline timestamptz default null)
 returns jsonb language plpgsql security definer set search_path=''
 as $$
 declare
@@ -72,18 +72,19 @@ begin
   end if;
   if v_space is null then
     select q.space_id into v_space from private.day_close_queue q
-    where q.status<>'done' and q.lock_due<=p_at and q.retry_at<=p_at
+    where q.status in ('pending','retry') and q.lock_due<=p_at and q.retry_at<=p_at
       and not exists (select from private.day_close_queue prev where prev.space_id=q.space_id
-        and prev.user_id=q.user_id and prev.day<q.day and prev.status<>'done')
+        and prev.user_id=q.user_id and prev.day<q.day and prev.status in ('pending','retry'))
     order by q.lock_due,q.space_id,q.user_id,q.day limit 1;
   end if;
   for r in
     select q.* from private.day_close_queue q
-    where q.space_id=v_space and q.status<>'done' and q.lock_due<=p_at and q.retry_at<=p_at
+    where q.space_id=v_space and q.status in ('pending','retry') and q.lock_due<=p_at and q.retry_at<=p_at
       and not exists (select from private.day_close_queue prev where prev.space_id=q.space_id
-        and prev.user_id=q.user_id and prev.day<q.day and prev.status<>'done')
+        and prev.user_id=q.user_id and prev.day<q.day and prev.status in ('pending','retry'))
     order by q.lock_due,q.user_id,q.day limit p_limit for update of q skip locked
   loop
+    exit when p_deadline is not null and clock_timestamp()>=p_deadline;
     begin
       select exists(select from public.memberships m join public.spaces s on s.id=m.space_id and s.status='active'
                     where m.space_id=r.space_id and m.user_id=r.user_id and m.status='active') into v_active;
@@ -96,7 +97,9 @@ begin
       if v_active then v_done:=v_done+1; else v_skipped:=v_skipped+1; end if;
     exception when others then
       get stacked diagnostics v_error=returned_sqlstate;
-      update private.day_close_queue set status='retry',attempts=attempts+1,last_error=v_error,retry_at=p_at+interval '15 minutes'
+      update private.day_close_queue set status=case when attempts+1>=5 then 'dead' else 'retry' end,
+        attempts=attempts+1,last_error=v_error,retry_at=p_at+interval '1 minute',
+        finished_at=case when attempts+1>=5 then clock_timestamp() end
       where space_id=r.space_id and user_id=r.user_id and day=r.day;
       v_failed:=v_failed+1;
     end;
@@ -113,29 +116,23 @@ declare
   v_now timestamptz:=private.rules_now();
   v_report jsonb;
   v_seen integer;
-  v_budget integer:=200;
-  v_discovery_budget integer:=200;
+  v_deadline timestamptz:=clock_timestamp()+interval '45 seconds';
   v_closed integer:=0;
-  v_round integer:=0;
 begin
   if not pg_try_advisory_xact_lock(hashtext('wmt.close_due_days')) then return 0; end if;
-  -- Preserve full coverage for small queues across Spaces and dates with one global cap.
-  -- Each inner batch remains per-Space, and processing always consumes the remaining budget.
-  while v_budget>0 and v_round<60 loop
-    v_round:=v_round+1;
-    if v_discovery_budget>0 then
-      v_discovery_budget:=v_discovery_budget-private.enqueue_day_closes(v_now,p_max_days,v_discovery_budget);
-    end if;
-    v_report:=private.process_day_close_batch(v_now,v_budget);
+  -- A soft deadline: finish the current item, but stop admitting new work.
+  while clock_timestamp()<v_deadline loop
+    perform private.enqueue_day_closes(v_now,p_max_days,200);
+    exit when clock_timestamp()>=v_deadline;
+    v_report:=private.process_day_close_batch(v_now,200,null,v_deadline);
     v_seen:=(v_report->>'closed')::integer+(v_report->>'failed')::integer+(v_report->>'skipped')::integer;
     v_closed:=v_closed+(v_report->>'closed')::integer;
     exit when v_seen=0;
-    v_budget:=v_budget-v_seen;
   end loop;
   return v_closed;
 end $$;
 revoke execute on function private.enqueue_day_closes(timestamptz,integer,integer,uuid),
-  private.process_day_close_batch(timestamptz,integer,uuid) from public,anon,authenticated;
+  private.process_day_close_batch(timestamptz,integer,uuid,timestamptz) from public,anon,authenticated;
 
 -- The batch already records a truthful receipt, including partial failures. Don't
 -- record a second optimistic receipt for the same batch in the heartbeat wrapper.
@@ -163,3 +160,7 @@ exception when others then
   perform public.record_job_run(p_job,v_started,false,v_error);
 end;
 $$;
+
+-- Name-preserving cadence change; this PR only applies it in disposable CI.
+update private.job_expectations set max_age=interval '2 minutes' where job='wmt-close-due-days';
+select cron.schedule('wmt-close-due-days','* * * * *', $$select private.run_job('wmt-close-due-days');$$);

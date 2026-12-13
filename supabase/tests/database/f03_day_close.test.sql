@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(6);
+select plan(8);
 insert into auth.users(id,email) values
  ('f0300000-0000-4000-8000-000000000001','f03-a@example.test'),
  ('f0300000-0000-4000-8000-000000000002','f03-b@example.test');
@@ -35,7 +35,7 @@ declare
   n_runs bigint;
 begin
   if to_regprocedure('private.enqueue_day_closes(timestamp with time zone,integer,integer,uuid)') is null
-     or to_regprocedure('private.process_day_close_batch(timestamp with time zone,integer,uuid)') is null then
+     or to_regprocedure('private.process_day_close_batch(timestamp with time zone,integer,uuid,timestamp with time zone)') is null then
     insert into f03_outputs values ('enqueued','missing'),('interrupted','missing'),('partial','missing'),
       ('retried','missing'),('deduped','missing'),('receipts','missing');
     return;
@@ -71,5 +71,21 @@ select is((select v from f03_outputs where k='partial'),'1:1','F-03: one failed 
 select is((select v from f03_outputs where k='retried'),'1:0','F-03: the retry closes only the failed fixture day');
 select is((select v from f03_outputs where k='deduped'),'0:2','F-03: repeat closes nothing and keeps exactly one penalty per day');
 select is((select v from f03_outputs where k='receipts'),'1','F-03: the partially failed batch has a durable unhealthy heartbeat');
+-- A fresh disposable overdue day for the same actor, immediately before its last attempt.
+insert into private.day_close_queue(space_id,user_id,day,lock_due,status,attempts)
+values ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000002','2027-03-15','2027-03-16 22:00+00','retry',4),
+       ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000002','2027-03-17','2027-03-17 22:00+00','pending',0);
+select is(private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003',clock_timestamp()-interval '1 second')->>'closed','0','F-03: expired soft deadline starts no item');
+do $
+begin
+  perform set_config('wmt.test_now','2027-03-18 00:00+00',true);
+  perform set_config('wmt.f03_fixture_fault','on',true);
+  perform private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003');
+  perform set_config('wmt.f03_fixture_fault','off',true);
+  perform private.process_day_close_batch('2027-03-18 00:00+00',5,'f0300000-0000-4000-8000-000000000003');
+end $;
+select is((select string_agg(status||':'||attempts,',' order by day) from private.day_close_queue
+  where space_id='f0300000-0000-4000-8000-000000000003' and day in ('2027-03-15','2027-03-17')),
+  'dead:5,done:1','F-03: fifth failure is dead and the later day can close');
 select * from finish();
 rollback;

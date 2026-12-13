@@ -237,8 +237,8 @@ select throws_ok($$ update public.coin_ledger set amount = 100 where user_id = '
 
 -- The schedule ------------------------------------------------------------------------------
 select results_eq($$ select schedule, command from cron.job where jobname = 'wmt-close-due-days' $$,
-  $$ values ('*/15 * * * *'::text, 'select private.run_job(''wmt-close-due-days'');'::text) $$,
-  'pg_cron closes due days every 15 minutes');
+  $$ values ('* * * * *'::text, 'select private.run_job(''wmt-close-due-days'');'::text) $$,
+  'pg_cron closes due days every minute');
 
 select * from finish();
 rollback;
