@@ -105,6 +105,16 @@ describe('upload', () => {
     expect(store.put).not.toHaveBeenCalled();
   });
 
+  it('F-13: when uploads are paused, says so with 503 and stores nothing', async () => {
+    fetchMock.mockImplementationOnce(async () =>
+      new Response(JSON.stringify({ code: 'PT503', message: 'feature_paused', details: 'file_uploads' }), { status: 503 }));
+    const store = storage();
+    const res = await handle(uploadRequest('member'), env, store);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: 'feature_paused' });
+    expect(store.put).not.toHaveBeenCalled();
+  });
+
   it('refuses notes over 5 minutes, files over 10 MB and other types', async () => {
     const r2 = storage();
     expect((await handle(uploadRequest('member', { seconds: '301' }), env, r2)).status).toBe(400);
