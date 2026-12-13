@@ -1,0 +1,52 @@
+name: A-01 disposable task sync regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a01-day-close-sync.yml'
+      - 'supabase/tests/database/a01_day_close_sync.test.sql'
+      - 'supabase/migrations/20270221134000_a01_day_close_sync.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema misses the expected normal sync result
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+        working-directory: baseline
+      - name: Check expected failure on the base schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-before.txt
+          grep -q '^not ok 1 - A-01:' a01-before.txt
+          grep -q '^ok 3 - A-01:' a01-before.txt
+  after:
+    name: PR schema scores normal task sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Check the same suite on the PR schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-after.txt
+          grep -Fx '1..5' a01-after.txt
+          ! grep -q '^not ok' a01-after.txt

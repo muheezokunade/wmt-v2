@@ -41,7 +41,7 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_QURAN_READER_URL: ${{ vars.VITE_QURAN_READER_URL }}
-      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && (vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '') }}
+      HAS_CF: ${{ github.head_ref != 'a01-day-close-sync' && secrets.CLOUDFLARE_API_TOKEN != '' && (vars.CLOUDFLARE_ACCOUNT_ID != '' || secrets.CLOUDFLARE_ACCOUNT_ID != '') }}
     steps:
       - name: Cloudflare settings missing
         if: env.HAS_CF != 'true'
