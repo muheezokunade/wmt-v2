@@ -17,10 +17,10 @@ on:
       check:
         description: Staging proof to prepare
         type: choice
-        options: [month-recap, end-season, report-post, notify-once, bell-count, lighthouse-report, pardon-panel, leave-carry]
+        options: [month-recap, end-season, report-post, notify-once, bell-count, lighthouse-report, pardon-panel, leave-carry, missed-day]
         required: true
       first_name:
-        description: Unique synthetic WMT first name (blank for Lighthouse, pardon-panel or leave-carry)
+        description: Unique synthetic WMT first name (blank for Lighthouse or isolated rollback checks)
         type: string
         required: false
       reporter_first_name:
@@ -101,10 +101,10 @@ jobs:
         shell: bash
         run: bash scripts/staging/checks/lighthouse.sh | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # D-06: these specific PRs can prove against staging before merge; transactions roll back.
+  # D-05/D-06: these specific PRs can prove against staging before merge; transactions roll back.
   pardon-preview:
-    name: D-06 ${{ github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }} (staging rollback proof)
-    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/d06-pardon-panel' || github.head_ref == 'codex/d06-leave-carry') && github.event.pull_request.head.repo.full_name == github.repository
+    name: Rollback proof ${{ github.head_ref == 'codex/d05-missed-day' && 'missed-day' || github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }} (staging rollback proof)
+    if: github.event_name == 'pull_request' && (github.head_ref == 'codex/d06-pardon-panel' || github.head_ref == 'codex/d06-leave-carry' || github.head_ref == 'codex/d05-missed-day') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: staging
     concurrency:
@@ -112,12 +112,12 @@ jobs:
       cancel-in-progress: false
     env:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      CHECK: ${{ github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }}
+      CHECK: ${{ github.head_ref == 'codex/d05-missed-day' && 'missed-day' || github.head_ref == 'codex/d06-leave-carry' && 'leave-carry' || 'pardon-panel' }}
     steps:
       - name: Require exact staging project
         run: |
           if [[ "$PROJECT_REF" != ymyijyrbcnudogecvacd ]]; then
-            echo '::error::Pardon proof requires WMT staging.'
+            echo '::error::Rollback proof requires WMT staging.'
             exit 1
           fi
       - uses: actions/checkout@v4

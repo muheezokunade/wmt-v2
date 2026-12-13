@@ -46,8 +46,17 @@ env:
   SUPABASE_CLI_VERSION: 2.122.1
   AGE_VERSION: 1.2.1
 
+# Supersede only older revisions of this PR. Other events keep independent runs.
+concurrency:
+  group: staging-dump-${{ github.event.pull_request.number || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   dry-run:
+    concurrency:
+      group: staging-dump
+      cancel-in-progress: false
+      queue: max
     name: Dry run (dump staging, restore, test)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

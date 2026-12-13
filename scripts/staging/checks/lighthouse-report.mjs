@@ -19,7 +19,11 @@ function stagingNoindex(report) {
   const audit = report.audits['is-crawlable'];
   const items = audit?.details?.items;
   return audit?.score === 0 && Array.isArray(items) && items.length > 0 &&
-    items.every((item) => typeof item.source === 'string' && /\bnoindex\b/i.test(item.source));
+    items.every(({ source }) => {
+      if (typeof source === 'string') return /^x-robots-tag:.*\bnoindex\b/i.test(source);
+      return source?.type === 'node' &&
+        /^<meta name="(?:robots|googlebot)" content="[^"]*\bnoindex\b/i.test(source.snippet);
+    });
 }
 function productionSeo(report) {
   const refs = report.categories.seo.auditRefs;
