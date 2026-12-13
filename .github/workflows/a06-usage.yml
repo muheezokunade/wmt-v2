@@ -1,4 +1,4 @@
-name: A-06 staging capacity
+name: A-06 capacity
 on:
   pull_request:
     paths: ['scripts/usage/**', '.github/workflows/a06-usage.yml']
@@ -20,14 +20,17 @@ jobs:
       - run: node --test scripts/usage/a06.rehearse.mjs
   sample:
     needs: regression
-    if: >-
-      github.ref == 'refs/heads/main' ||
-      (github.event_name == 'pull_request' && github.head_ref == 'a-06-staging-usage' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [staging, production]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: staging
+    environment: ${{ matrix.target }}
     env:
+      SAMPLE_TARGET: ${{ matrix.target }}
+      CAPACITY_PLAN: ${{ matrix.target == 'production' && vars.A06_PRODUCTION_PLAN || 'free' }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
@@ -36,21 +39,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Require WMT staging
-        run: node --input-type=module -e "import { stagingBase } from './scripts/usage/a06.mjs'; stagingBase(process.env.PROJECT_REF)"
-      - name: Resolve staging pooler
+      - name: Verify project and plan before credentials are used
+        run: node --input-type=module -e "import { sampleConfig } from './scripts/usage/a06.mjs'; sampleConfig(process.env.SAMPLE_TARGET, process.env.PROJECT_REF, process.env.CAPACITY_PLAN)"
+      - name: Resolve pooler
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
-      - name: Measure database and count eligible rows
-        run: psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -f scripts/usage/a06.sql > usage-db.json
+      - name: Measure database size and staging retention counts
+        run: |
+          case "$SAMPLE_TARGET" in
+            staging) query=a06.sql ;;
+            production) query=production.sql ;;
+            *) exit 1 ;;
+          esac
+          psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -f "scripts/usage/$query" > usage-db.json
       - uses: actions/cache/restore@v4
         with:
           path: a06-snapshot.json
-          key: a06-staging-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: a06-staging-v1-
-      - name: Check Free plan thresholds
+          key: a06-${{ matrix.target }}-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: a06-${{ matrix.target }}-v1-
+      - name: Check 70% thresholds
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         shell: bash
@@ -59,4 +68,4 @@ jobs:
         if: always() && github.event_name == 'schedule' && hashFiles('a06-snapshot.json') != ''
         with:
           path: a06-snapshot.json
-          key: a06-staging-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          key: a06-${{ matrix.target }}-v1-${{ github.run_id }}-${{ github.run_attempt }}
