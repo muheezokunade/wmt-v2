@@ -72,6 +72,39 @@ jobs:
           out=$(curl -s -o /dev/null -m 120 -w '%{http_code} %{time_total}s' "${auth[@]}" \
             "${SUPABASE_URL}/rest/v1/rpc/rules_now" -X POST -H 'Content-Type: application/json' -d '{}' || echo "no answer")
           echo "POST /rest/v1/rpc (PostgREST, same gateway, reads the database): ${out}"
+      - name: What Supabase says about its own services (read-only)
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          # Reviewer, 14 Dec 03:00 Lagos: after two hours with nothing touching staging, Auth and
+          # PostgREST still time out while the pooler signs in and queries run in milliseconds.
+          # Ask Supabase directly: project status, per-service health, which logins hold database
+          # connections, and the last hour's error lines from Auth, PostgREST and Postgres.
+          # Messages only, with e-mail addresses and IP addresses scrubbed; staging holds test
+          # members only.
+          api="https://api.supabase.com/v1/projects/${PROJECT_REF}"
+          hdr=(-H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")
+          scrub() { sed -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/<email>/g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<ip>/g' | cut -c1-220; }
+          echo "== project status =="
+          curl -s -m 60 "${hdr[@]}" "$api" | jq '{status, region, created_at}'
+          echo "== service health =="
+          curl -s -m 90 "${hdr[@]}" "$api/health?services=auth&services=rest&services=db&services=pooler&services=storage&services=realtime&timeout_ms=10000" \
+            | jq -c '.[]? | {name, healthy, status, error}' || true
+          echo "== database connections by login and app (counts only) =="
+          psql "$DB_URL" -X -P pager=off -v ON_ERROR_STOP=0 -c "select coalesce(usename,'?') as login, coalesce(application_name,'-') as app, count(*) from pg_stat_activity group by 1,2 order by 3 desc;"
+          end=$(date -u +%Y-%m-%dT%H:%M:%SZ); start=$(date -u -d '-60 min' +%Y-%m-%dT%H:%M:%SZ)
+          for src in auth_logs postgrest_logs postgres_logs; do
+            echo "== last hour, ${src}: the 25 newest lines that are not plain info =="
+            case $src in
+              postgres_logs) sql="select timestamp, event_message from postgres_logs cross join unnest(metadata) as m cross join unnest(m.parsed) as p where p.error_severity in ('ERROR','FATAL','PANIC','WARNING') order by timestamp desc limit 25" ;;
+              *) sql="select timestamp, event_message from ${src} where not regexp_contains(lower(event_message), '\"level\":\"info\"') order by timestamp desc limit 25" ;;
+            esac
+            curl -s -m 90 -G "${hdr[@]}" "$api/analytics/endpoints/logs.all" \
+              --data-urlencode "sql=$sql" --data-urlencode "iso_timestamp_start=$start" --data-urlencode "iso_timestamp_end=$end" \
+              | jq -r 'if .error then "query error: \(.error|tostring|.[0:300])" else (.result // [])[] | "\(.timestamp) \(.event_message)" end' | scrub || true
+          done
       - name: Can a new account be written at all (read-only)
         timeout-minutes: 10
         continue-on-error: true
