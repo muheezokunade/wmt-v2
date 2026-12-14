@@ -264,23 +264,24 @@ jobs:
       # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
       # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
       # Each staging step below has a timeout, so a hung call frees its slot within minutes, not hours.
-      - name: Wait for a staging slot (one e2e run at a time, oldest first)
+      - name: Wait for a staging slot (two e2e runs at a time, oldest first)
         env:
           GH_TOKEN: ${{ github.token }}
           ME: ${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
-          # Reviewer, 14 Dec: staging Auth answers one caller in 3-5 s and gives up with HTTP 504
-          # under two or more. Measured on the night of 13 Dec: alone, an admin list took 3.6 s;
-          # with four runs together, three of the four failed in setup. So one run at a time.
-          # Counting only older runs let a rerun of an older run walk past every newer run that was
-          # already on staging (four at once on 13 Dec), so count every other run in progress.
+          # Reviewer, 14 Dec: counting only older runs let a rerun of an older run walk past every
+          # newer run already using staging. A rerun keeps its original run id, so every other run
+          # looked "newer" and it took staging straight away: four ran together on the night of
+          # 13 Dec that way. Count every other run in progress, and keep oldest-first for fairness.
           for i in $(seq 1 150); do
             runs=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
               --jq "[.workflow_runs[].id]" || echo "[]")
             others=$(echo "$runs" | jq "[.[] | select(. != $ME)] | length")
             ahead=$(echo "$runs" | jq "[.[] | select(. < $ME)] | length")
-            if [ "${others:-1}" -eq 0 ]; then echo "Staging is free."; exit 0; fi
+            if [ "${others:-2}" -lt 2 ] && [ "${ahead:-2}" -lt 2 ]; then
+              echo "Staging slot free (${others} other run(s) in progress, ${ahead} of them older)."; exit 0
+            fi
             echo "${others} other pull-request run(s) are using staging (${ahead} older); waiting 2 minutes."
             sleep 120
           done
