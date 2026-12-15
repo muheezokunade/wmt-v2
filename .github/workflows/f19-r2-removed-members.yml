@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/f19-r2-removed-members.yml'
       - 'supabase/tests/database/f19_r2_removed_members.test.sql'
-      - 'supabase/migrations/20270221182000_f19_r2_removed_members.sql'
+      - 'supabase/migrations/20270221192500_f19_r2_removed_members.sql'
 permissions:
   contents: read
 jobs:
