@@ -19,9 +19,10 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
+# One run on staging at a time, whichever pull request (AP-04: staging's small database).
 concurrency:
-  group: reader-speed-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: reader-speed-staging
+  cancel-in-progress: false
 jobs:
   measure:
     name: Reader speed at 390 px over 4G (before and after)
