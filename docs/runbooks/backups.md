@@ -2,7 +2,7 @@
 
 01 Engineering Design 11 asks for these:
 - a scheduled `pg_dump`, encrypted, kept in R2 for 30 days
-- a restore test on the first Sunday of every month
+- a restore test every Sunday (weekly since AP-05)
 
 Supabase Free has no automatic backups, so this is the only copy. It must work before any real member uses v2.
 
@@ -36,7 +36,7 @@ The `tar.gz` is encrypted to one age public key, then uploaded.
 2. **Save `wmt-backups.key` in the password manager.** Without it, no backup can ever be read. Then delete the file from the computer.
 3. **In GitHub, add these at the repository level:**
    - **variable** `BACKUP_AGE_RECIPIENT`: the public key (`age1…`)
-   - **secret** `BACKUP_AGE_IDENTITY`: the whole content of `wmt-backups.key`. Only the monthly restore test uses it.
+   - **secret** `BACKUP_AGE_IDENTITY`: the whole content of `wmt-backups.key`. Only the weekly restore test uses it.
 4. **In Cloudflare R2, on `wmt-v2-backups`:** add a lifecycle rule, "Delete objects 30 days after upload". CI never deletes backups.
 5. **Production:** when production holds real members, set the repo variable `BACKUPS_PRODUCTION_ENABLED` to `true`.
 
