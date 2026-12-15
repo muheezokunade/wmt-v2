@@ -44,7 +44,7 @@ Each finding has its own PR with a regression test, titled with its ID, that fai
 | F18-05 | `book_leave` checks the allowance without a lock. | Two bookings at once both use the last leave day. | #402: a per-member lock before the checks. |
 | F18-06 | `run_history` re-closes and neutralises every day before the cutover that it hasn't closed itself. | A moved member reached again by a later run with a later cutover (1 Jan, with `moved_before` blank) loses her v2 day and buddy coins, and her open items are voided. | #404: leave days on or after her first move that v2 already closed. |
 
-**Status, 15 Dec:** #396, #398, #402, #403 and #404 are merged, and the Reviewer verified them (before/after jobs rerun, or main's pgTAP green); F18-02 waits on #294. Open fixes: #413 (F18-08), #414 (F18-09), #415 (F18-10), #416 (F18-11).
+**Status, 15 Dec (evening):** every coin finding is merged and verified: #396, #398, #402, #403 and #404 by the Reviewer (before/after jobs rerun, or main's pgTAP green), and F18-02 by #294 (F-03, merged). The payment findings are below.
 
 ### Noted, not counted as bugs
 
@@ -56,7 +56,7 @@ Each finding has its own PR with a regression test, titled with its ID, that fai
 **Scope:** the payment paths, due 22 Dec, run the same way as the coin paths: a disposable local Postgres with every migration from main, synthetic members only, and nothing on staging. Paystack is replaced by the verified payload the payments Worker passes on. **Claude 2** owns the staging end-to-end proofs in Paystack test mode (PAY-03, 04, 05, 08 and admin payments); these are the local integrity proofs.
 
 - Single session, in CI: `f18_p1_lifecycle.test.sql` (42 checks), `f18_p2_payments_refunds.test.sql` (37) and `f18_p3_drift_orphans.test.sql` (16).
-- Two real sessions, local only: `supabase/tests/f18_coin_paths_local.sh p` (7 races; 1 fails on main, F18-11, fixed by #416).
+- Two real sessions, local only: `supabase/tests/f18_coin_paths_local.sh p` (7 races). On main before #416 race 20 failed (F18-11); on main today all 20 races pass, coins and payments.
 
 | Operation | Authorisation | Locking (two sessions) | Repeats | Audit | Reconstruction |
 | --- | --- | --- | --- | --- | --- |
@@ -86,10 +86,27 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
 | ID | What | Effect | Fix |
 | --- | --- | --- | --- |
 | F18-07 | `trial_payments` notified a subscription with no member. | The job failed for everyone, so no trial ended. | Fixed by **#405** (`queue_notification` skips a missing member). |
-| F18-08 | `apply_payment_reversal` compared each refund with the whole payment. | Refunds in parts left the payment `success` and the member kept the month; a third part was accepted too (150% refunded). A partial refund delivered again errored. | #413 |
-| F18-09 | `apply_payment_success` wrote the invoice period only when the invoice had no subscription. | Checkout during a trial and card renewals left paid invoices without periods, so a paid-through date couldn't be rebuilt. | #414 |
-| F18-10 | `membership_exits` cascaded on member deletion, and `settled_by` had no delete rule. | A deleted member's exit charge record vanished, and an admin who had settled one couldn't delete her account. | #415 |
-| F18-11 | `cancel_membership` quotes without locking, and a payment after a cancel starts a new subscription. | A renewal landing as she cancels pays for a month she loses. A transfer clearing after the cancel leaves an active subscription for a member who has left. | **#416** (233000, stacked on #414). Muheez's decision (#27, 15 Dec 13:06): a cancel is refused while a membership payment is in progress (`payment_in_progress`); a payment that still arrives after a cancel never restarts the membership and is flagged to admins (`payment.after_cancel`, admin payments view) for a manual refund. No automatic refund, no member message. Tests titled F18-11: pgTAP 5 not ok → 9/9; two-session race 3/3 not ok → 3/3. |
+| F18-08 | `apply_payment_reversal` compared each refund with the whole payment. | Refunds in parts left the payment `success` and the member kept the month; a third part was accepted too (150% refunded). A partial refund delivered again errored. | **#413**, merged (230000). Red before: #425's job on `784bbe7^`, 2 of 9 ok (the repeat errors on a duplicate key); main 9/9. |
+| F18-09 | `apply_payment_success` wrote the invoice period only when the invoice had no subscription. | Checkout during a trial and card renewals left paid invoices without periods, so a paid-through date couldn't be rebuilt. | **#414**, merged (231000). Red before (#425): 1 of 5 ok; main 5/5. |
+| F18-10 | `membership_exits` cascaded on member deletion, and `settled_by` had no delete rule. | A deleted member's exit charge record vanished, and an admin who had settled one couldn't delete her account. | **#415**, merged (232000). Red before (#425): fails (locally 1 of 6 ok); main 6/6. |
+| F18-11 | `cancel_membership` quotes without locking, and a payment after a cancel starts a new subscription. | A renewal landing as she cancels pays for a month she loses. A transfer clearing after the cancel leaves an active subscription for a member who has left. | **#416**, merged (renumbered by the Reviewer to 245000), and **verified by the Reviewer**: the base job failed 3 of 3 runs, the fix passed 3 of 3. Muheez's decision (#27, 15 Dec 13:06): a cancel is refused while a membership payment is in progress (`payment_in_progress`); a payment that still arrives after a cancel never restarts the membership and is flagged to admins (`payment.after_cancel`, admin payments view) for a manual refund. No automatic refund, no member message. Tests titled F18-11: pgTAP 5 not ok → 9/9; two-session race 3/3 not ok → 3/3. |
+
+### Payment paths: the result
+
+- **12 operations** (5a–5e, 6a–6e, 7), each with the five proofs from a synthetic member's request to the rows: authorisation, locking with two real sessions, repeats, audit and reconstruction.
+- **5 real bugs** (F18-07 to F18-11). All 5 are fixed and merged, each with a regression test titled with its ID that fails before and passes after, shown in CI (F18-07 by #405; F18-08/09/10 by #425; F18-11 by #416's own jobs).
+- **On main today:** the three payment files pass (42 + 37 + 16 checks), and all 7 payment races and all 13 coin races pass.
+- **Not bugs, noted:**
+  - A dispute's audit row repeats when the same status arrives twice. No money moves.
+  - The drift summary (`read_ledger_integrity`) covers coins and XP only. The orphan query above is ready for AP-05 (#388); payments aren't watched by it yet.
+- **Covered elsewhere, not by these proofs:**
+  - The comparison with Paystack itself (provider side) is **F-09, #419**: status differences and open invoices, with a read-only test-mode run on staging.
+  - Two checkouts paid twice is **A-05, #378** (one open checkout per member). These proofs used one checkout at a time, and F18-11's in-progress refusal sits beside A-05's reuse window (checked on #378's branch: F18-11's 9 checks and these 95 pass).
+  - Paystack test-mode staging runs are **Claude 2's** (PAY-03/04/05/08, admin payments).
+- **What's left before F-18 can close:**
+  - The Reviewer verifies this map against main.
+  - #419 and #378 merge.
+  - AP-05 (#388) decides whether to adopt the orphan counts.
 
 ## Define an orphan before alerting on one
 
