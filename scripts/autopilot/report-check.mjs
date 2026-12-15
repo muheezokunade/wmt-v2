@@ -1,6 +1,8 @@
 // AP-06: only main-branch check results can create/update an incident.
 // Adapter intentionally separates the issue API from the policy for offline tests.
 export const DOMAINS = new Set(['scale','jobs','payments','security']);
+// F-07: every new incident is assigned to Muheez, so GitHub emails him the moment it opens.
+export const ASSIGNEES = ['muheezokunade'];
 const failures = new Set(['failure','timed_out','action_required','startup_failure','stale']);
 const safe = (value, max = 150) => String(value ?? '').replace(/[\r\n<>]/g, ' ').trim().slice(0, max);
 const stamp = (event) => '<!-- ap06-event:' + event.runId + ':' + event.attempt + ':' + event.jobId + ':' + event.conclusion + ' -->';
@@ -46,6 +48,6 @@ export async function reportCheck(api, e) {
     }
   }
   if (e.conclusion === 'success') return 'already-passing';
-  await api.create({ title, body, labels: ['check-failure', 'domain:' + e.domain] });
+  await api.create({ title, body, labels: ['check-failure', 'domain:' + e.domain], assignees: [...ASSIGNEES] });
   return 'opened';
 }

@@ -114,3 +114,61 @@ for (const [conclusion, name, withOnlySkipped] of [
   assert.equal(issue.title,startup?'[check] Job health / Workflow startup':'[check] Job health / Retry and stability');
   assert.match(issue.body,startup?/No completed failing jobs reported/:/First failing step: Step 3: Read job expectations/);
 });
+
+test('F-07: a new check-failure issue is assigned to Muheez, so GitHub emails him', async () => {
+  const api = fake();
+  assert.equal(await reportCheck(api, event(1)), 'opened');
+  assert.deepEqual(api.issues[0].assignees, ['muheezokunade']);
+});
+
+for (const outcome of ['failure', 'success']) test('F-07: the manual alert drill ' +
+  (outcome === 'failure' ? 'opens an issue assigned to Muheez' : 'passing closes its issue'), async t => {
+  const { readFileSync, writeFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { spawnSync } = await import('node:child_process');
+  const report = readFileSync(new URL('../../.github/workflows/ap06-report.yml', import.meta.url), 'utf8');
+  assert.match(report, /workflows:\s*\[[^\n]*\bAlert drill(?=,|\])/, 'ap06-report.yml watches the Alert drill');
+  const drill = readFileSync(new URL('../../.github/workflows/alert-drill.yml', import.meta.url), 'utf8');
+  assert.match(drill, /^name: Alert drill$/m);
+  assert.match(drill, /^on:\n  workflow_dispatch:\n/m, 'the drill runs only by hand');
+  assert.doesNotMatch(drill, /secrets\.|SUPABASE_|STAGING_/, 'the drill uses no secrets and no staging');
+  const dir = mkdtempSync(join(tmpdir(), 'f07-drill-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const payload = join(dir, 'event.json'), preload = join(dir, 'mock-api.mjs'), log = join(dir, 'issue.json');
+  const repo = 'muheezokunade/wmt-v2';
+  writeFileSync(payload, JSON.stringify({ repository: { full_name: repo }, workflow_run: {
+    name: 'Alert drill', id: 900, run_attempt: 1, event: 'workflow_dispatch', head_branch: 'main',
+    head_repository: { full_name: repo }, conclusion: outcome, updated_at: '2026-12-15T12:00:00Z',
+    html_url: 'https://github.com/' + repo + '/actions/runs/900' } }));
+  const job = { id: 901, name: 'Alert drill', completed_at: '2026-12-15T12:00:00Z', conclusion: outcome,
+    html_url: 'https://github.com/' + repo + '/actions/runs/900/job/901',
+    steps: outcome === 'failure' ? [{ name: 'Drill outcome', number: 2, conclusion: 'failure' }] : [] };
+  const open = outcome === 'success' ? [{ title: '[check] Alert drill / Alert drill', number: 1, state: 'open',
+    body: '<!-- ap06-managed -->\n<!-- ap06-at:2026-12-15T11:00:00.000Z -->' }] : [];
+  writeFileSync(preload, `
+    import { writeFileSync } from 'node:fs';
+    globalThis.fetch = async (url, options) => {
+      if (!url.startsWith(${JSON.stringify('https://api.github.com/repos/' + repo + '/')})) throw new Error('Unexpected destination');
+      if (url.includes('/attempts/1/jobs?')) return Response.json({ jobs: [${JSON.stringify(job)}] });
+      if (url.includes('/issues?')) return Response.json(${JSON.stringify(open)});
+      if (url.includes('/issues/1/comments?')) return Response.json([]);
+      if (url.endsWith('/issues/1/comments') && options.method === 'POST') return Response.json({});
+      if ((url.endsWith('/issues/1') && options.method === 'PATCH') || (url.endsWith('/issues') && options.method === 'POST')) {
+        writeFileSync(${JSON.stringify(log)}, options.body);
+        return Response.json({ number: 1 }, { status: 201 });
+      }
+      throw new Error('Unexpected mocked API operation');
+    };
+  `);
+  const result = spawnSync(process.execPath, ['--import', preload, fileURLToPath(new URL('./report-workflow.mjs', import.meta.url))],
+    { env: { GITHUB_TOKEN: 'local-fixture', GITHUB_REPOSITORY: repo, GITHUB_EVENT_PATH: payload }, encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 0, result.stderr);
+  const issue = JSON.parse(readFileSync(log, 'utf8'));
+  if (outcome === 'success') return assert.deepEqual(issue, { state: 'closed', state_reason: 'completed' });
+  assert.equal(issue.title, '[check] Alert drill / Alert drill');
+  assert.deepEqual(issue.labels, ['check-failure', 'domain:jobs']);
+  assert.deepEqual(issue.assignees, ['muheezokunade']);
+  assert.match(issue.body, /First failing step: Step 2: Drill outcome/);
+});

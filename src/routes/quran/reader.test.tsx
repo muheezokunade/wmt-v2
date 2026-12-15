@@ -144,10 +144,11 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   await user.click(await screen.findByRole('button', { name: 'Ayah 1:2: translation and tafsir' }));
   expect(paths.some((p) => p.startsWith('/v1/mushaf/604?lang=yo'))).toBe(true);
   expect(await screen.findByText('Ọpẹ́ ni fún Allāhu')).toBeTruthy();
-  // Muheez (6 Dec): sources are credited once in Settings, not under each translation or card.
+  expect(screen.getByText('Yoruba translation · QuranEnc.com')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'QuranEnc.com' })).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Ibn Kathir' }));
   expect(await screen.findByText('Praise belongs to Allah.')).toBeTruthy();
+  expect(screen.getByText('Ibn Kathir (Abridged) · Quran Foundation')).toBeTruthy();
   expect(document.querySelector('dialog script')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Add to revision bank' }));
   expect(onSaveAyah).toHaveBeenCalledWith('1:2', 604);
