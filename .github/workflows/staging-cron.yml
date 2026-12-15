@@ -92,6 +92,18 @@ jobs:
           got=$(psql "$DB" -X -At -c "select schedule from cron.job where jobname = 'wmt-close-due-days'")
           [ "$got" = "*/15 * * * *" ] || { echo "::error::undo left wmt-close-due-days at $got"; exit 1; }
           echo "Undo: wmt-close-due-days back to $got"
+      # The PR restore dry run (backups.yml) dumps staging, so its copy carries the lighter schedules;
+      # scripts/backup/restore-test.sh runs the undo on the copy. With the lighter schedules the
+      # database suite fails (10_day_engine test 48); after the undo all of it passes.
+      - name: "Staging jobs dry run: with the lighter schedules the suite fails, after undo it passes"
+        run: |
+          psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron.sql > /dev/null
+          if supabase test db > before.txt 2>&1; then
+            echo "::error::Expected the suite to fail on staging's lighter schedules"; exit 1
+          fi
+          grep -E '^# Failed test' before.txt
+          psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron-undo.sql > /dev/null
+          supabase test db
 
   staging:
     name: Staging (apply, watch an hour, prove)
