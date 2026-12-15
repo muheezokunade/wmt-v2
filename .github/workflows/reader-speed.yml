@@ -1,0 +1,117 @@
+name: Reader speed (G-15)
+# G-15 speed (#27, 15 Dec): Muheez's phone test found the Qur'an reader slow. This times the Mushaf
+# reader at 390 px over a slowed 4G link with a slowed CPU, on one runner, for two builds:
+#   - before: staging-test, the preview Muheez tests on;
+#   - after: this pull request's own preview.
+# Both talk to staging Supabase and the staging reader Worker, as the staging e2e member (synthetic).
+# Staging only: the production project is refused. Nothing is sent to anyone.
+on:
+  pull_request:
+    paths:
+      - 'src/routes/quran/**'
+      - 'src/lib/quranReader.ts'
+      - 'workers/quran/**'
+      - 'scripts/reader-speed.mjs'
+      - 'scripts/reader-lighthouse.mjs'
+      - '.github/workflows/reader-speed.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: reader-speed-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    name: Reader speed at 390 px over 4G (before and after)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number || '0' }}@example.test
+      PGCONNECT_TIMEOUT: "30"
+      PGOPTIONS: "-c lock_timeout=60s"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: This pull request's preview (waits for its deploy)
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for i in $(seq 1 50); do
+            run=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' || true)
+            case "$run" in
+              "completed success") break ;;
+              completed*) echo "::error::This commit's preview deploy didn't succeed ($run)."; exit 1 ;;
+            esac
+            echo "Preview deploy: ${run:-not started}; waiting 30s."; sleep 30
+          done
+          url=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | contains("<!-- wmt-pages-preview -->")) | .body' \
+            | grep -oE 'This commit: https://[a-z0-9-]+\.wmt-v2\.pages\.dev' | tail -1 | sed 's/This commit: //')
+          if [ -z "$url" ]; then echo "::error::No preview link on this pull request."; exit 1; fi
+          echo "AFTER_URL=$url" >> "$GITHUB_ENV"
+          echo "This commit's preview: $url"
+      - name: Staging keys for the test member
+        timeout-minutes: 5
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+            echo "::error::The reader speed check runs on staging only."; exit 1
+          fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          bash scripts/backup/db-url.sh
+          {
+            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
+            echo "SUPABASE_SERVICE_KEY=${service}"
+            echo "SUPABASE_ANON_KEY=${anon}"
+          } >> "$GITHUB_ENV"
+      - name: Staging test member (synthetic)
+        timeout-minutes: 10
+        run: |
+          again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
+          node e2e/setup-member.mjs
+          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+      - name: Time the reader (before, after)
+        timeout-minutes: 20
+        run: |
+          set -- before=https://staging-test.wmt-v2.pages.dev
+          if [ -n "${AFTER_URL:-}" ]; then set -- "$@" "after=$AFTER_URL"; fi
+          node scripts/reader-speed.mjs "$@"
+      - name: Mobile Lighthouse on the reader route (before, after)
+        if: always() && env.SUPABASE_URL != ''
+        timeout-minutes: 15
+        run: |
+          set -- before=https://staging-test.wmt-v2.pages.dev
+          if [ -n "${AFTER_URL:-}" ]; then set -- "$@" "after=$AFTER_URL"; fi
+          node scripts/reader-lighthouse.mjs "$@"
+      - name: Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-speed-${{ github.event.pull_request.head.sha || github.sha }}
+          path: test-results/reader-*.json
+          retention-days: 14
