@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(19);
+select plan(22);
 
 select set_config('wmt.test_now', '2027-01-25 09:00+00', true) is null;
 -- Two v2 accounts (signed up with their old-app emails) and one with no old account.
@@ -58,6 +58,15 @@ select ok(has_function_privilege('authenticated', 'public.request_move(uuid)', '
 select is((select count(*)::int from pg_class c where c.relname in ('move_requests', 'old_app_accounts') and c.relnamespace = 'public'::regnamespace
             and (not c.relrowsecurity or exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polcmd <> 'r'))), 0,
   'MG-04 auth: requests and the read-only flag are read-only to members (row security)');
+
+-- ---- The flag: off by default, so the tap is refused until Muheez starts moves.
+select is(public.feature_enabled('move_me', pg_temp.wmt()), false, 'MG-04: move_me is off by default');
+select pg_temp.as_user('f1840400-0000-4000-8000-0000000000a1');
+select throws_ok(format('select public.request_move(%L)', pg_temp.wmt()), 'P0001', 'not_open', 'MG-04: while it''s off, a tap is refused (not_open)');
+reset role;
+select is((select count(*)::int from public.move_requests where user_id::text like 'f1840400-%'), 0, 'MG-04: and nothing is queued');
+insert into public.feature_flags (space_id, key, enabled, reason)
+values (pg_temp.wmt(), 'move_me', true, 'MG-04 test: moves started') on conflict (space_id, key) do update set enabled = true;
 
 -- ---- The taps
 select pg_temp.as_user('f1840400-0000-4000-8000-0000000000a1');

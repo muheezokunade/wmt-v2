@@ -10,6 +10,14 @@ export interface MoveState {
 }
 
 export const moveKey = (spaceId: string, userId: string) => ['move-me', spaceId, userId] as const;
+export const moveOpenKey = (spaceId: string) => ['move-me-open', spaceId] as const;
+
+/** The button is behind the move_me flag (F-13), off until Muheez starts the moves. */
+export async function moveMeOpen(spaceId: string): Promise<boolean> {
+  const { data, error } = await supabase().rpc('feature_enabled', { p_key: 'move_me', p_space: spaceId });
+  if (error) throw error;
+  return data === true;
+}
 
 /** Her latest request and the read-only flag (both readable by her alone). */
 export async function moveState(spaceId: string, userId: string): Promise<MoveState> {

@@ -1,16 +1,17 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as move from '../../lib/move';
 import * as you from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/move', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/move')>();
-  return { ...real, moveState: vi.fn(), requestMove: vi.fn() };
+  return { ...real, moveMeOpen: vi.fn(), moveState: vi.fn(), requestMove: vi.fn() };
 });
 
 afterEach(() => vi.clearAllMocks());
+beforeEach(() => vi.mocked(move.moveMeOpen).mockResolvedValue(true));
 
 const PROFILE = {
   id: TEST_USER.id, first_name: 'Aisha', gender: 'sister', time_zone: 'Africa/Lagos', adult_confirmed_at: '2026-11-03T09:00:00Z',
@@ -47,6 +48,17 @@ describe('MG-04: Move me to the new app (You → Settings)', () => {
     vi.mocked(move.moveState).mockResolvedValue({ status: 'kept_on_old_app', readOnlyAt: null });
     open();
     expect(await screen.findByText(/We couldn't move you yet, so nothing has changed/)).toBeTruthy();
+  });
+
+  it('MG-04: no button while move_me is off', async () => {
+    vi.mocked(move.moveMeOpen).mockResolvedValue(false);
+    vi.mocked(move.moveState).mockResolvedValue({ status: 'none', readOnlyAt: null });
+    open();
+    await waitFor(() => expect(move.moveMeOpen).toHaveBeenCalledWith(TEST_SPACE.id));
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Something not working/ })).toBeTruthy());
+    expect(screen.queryByRole('heading', { name: /old app/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Move me to the new app' })).toBeNull();
+    expect(move.moveState).not.toHaveBeenCalled();
   });
 
   it('is not shown in a Space that never had an old app', async () => {

@@ -11,6 +11,16 @@
 -- Until #404 merges, a member moved before the cutover day is never run again (the moved_before
 -- rule): her request is closed as moved without re-running her history.
 
+-- The button is behind a per-Space flag (F-13), off by default: Muheez turns it on for WMT when
+-- he starts moves (set_feature_flag(space, 'move_me', true, reason)).
+alter table public.platform_flags drop constraint platform_flags_key_check,
+  add constraint platform_flags_key_check check (key in ('payments_checkout', 'file_uploads', 'move_me'));
+alter table public.feature_flags drop constraint feature_flags_key_check,
+  add constraint feature_flags_key_check check (key in ('payments_checkout', 'file_uploads', 'move_me'));
+insert into public.platform_flags (key, enabled, reason)
+values ('move_me', false, 'MG-04: off until Muheez starts the opt-in moves')
+on conflict (key) do nothing;
+
 create table public.old_app_accounts (
   user_id uuid primary key references public.profiles (id) on delete cascade,
   read_only_at timestamptz not null default now(),
@@ -58,6 +68,9 @@ begin
   -- The old app was WMT's alone.
   if not exists (select 1 from public.spaces where id = p_space and slug = 'wmt') then
     raise exception 'not_available' using errcode = 'P0001';
+  end if;
+  if not public.feature_enabled('move_me', p_space) then
+    raise exception 'not_open' using errcode = 'P0001';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('wmt.move_request:' || v_user, 0));
   if exists (select 1 from public.old_app_accounts where user_id = v_user)

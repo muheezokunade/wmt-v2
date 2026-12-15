@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/ui';
-import { moveKey, moveState, requestMove, type MoveStatus } from '../../lib/move';
+import { moveKey, moveMeOpen, moveOpenKey, moveState, requestMove, type MoveStatus } from '../../lib/move';
 import s from './You.module.css';
 
 const COPY: Record<Exclude<MoveStatus, 'none'>, string> = {
@@ -13,7 +13,8 @@ const COPY: Record<Exclude<MoveStatus, 'none'>, string> = {
 };
 
 /**
- * MG-04: "Move me to the new app", for WMT members still on the old app. One tap queues the move;
+ * MG-04: "Move me to the new app", for WMT members still on the old app, once the team turns on the
+ * move_me flag. One tap queues the move;
  * it goes through only if her totals match the old app's (MG-02), and then her old account is
  * read-only. Nothing here writes to the old app.
  */
@@ -21,13 +22,16 @@ export function MoveMe({ spaceId, userId }: { spaceId: string; userId: string })
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const open = useQuery({ queryKey: moveOpenKey(spaceId), queryFn: () => moveMeOpen(spaceId), staleTime: 5 * 60_000 });
   const state = useQuery({
     queryKey: moveKey(spaceId, userId),
     queryFn: () => moveState(spaceId, userId),
+    enabled: open.data === true,
     refetchInterval: (q) => (q.state.data?.status === 'queued' || q.state.data?.status === 'moving' ? 15_000 : false),
   });
   const status = state.data?.status;
-  if (!status) return null;
+  // Nothing at all until the team opens moves (the move_me flag), so no one waits on a tap.
+  if (open.data !== true || !status) return null;
 
   async function move() {
     setBusy(true);
