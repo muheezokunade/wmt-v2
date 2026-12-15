@@ -11,7 +11,17 @@ set -euo pipefail
 dump="$(cd "${1:?usage: restore-test.sh <dump-dir>}" && pwd)"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 scratch="$(mktemp -d)"
-trap 'cd "$scratch" && supabase stop --no-backup >/dev/null 2>&1 || true; rm -rf "$scratch"' EXIT
+cleanup() {
+  cd "$scratch" || exit 1
+  if ! supabase stop --no-backup >/dev/null 2>&1; then
+    echo 'Scratch teardown failed'
+    exit 1
+  fi
+  cd "$repo"
+  rm -rf "$scratch"
+  echo 'Scratch stack and volumes removed.'
+}
+trap cleanup EXIT
 
 cd "$scratch"
 supabase init --force >/dev/null
@@ -74,6 +84,12 @@ if [ -n "${ARCHIVE_TARGET:-}" ]; then
 fi
 
 # The pg_cron jobs (older backups have none).
+if [ "${FULL_DRILL:-}" = 1 ]; then
+  # Keep the restored schedules intact but prevent a scheduled write during comparison.
+  if [ "$(psql "$DB_URL" -XAtc "select current_setting('cron.launch_active_jobs',true)")" = on ]; then
+    psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -c 'alter system set cron.launch_active_jobs = off' -c 'select pg_reload_conf()' >/dev/null
+  fi
+fi
 if [ -s "$dump/cron-jobs.sql" ]; then
   CRON_DB_URL="$DB_URL"
   # A PR dry run applies pending migrations as postgres; restore named jobs
@@ -95,6 +111,10 @@ if [ -s "$dump/cron-jobs.sql" ]; then
 fi
 
 if [ -n "${ARCHIVE_TARGET:-}" ]; then
+  if [ "${FULL_DRILL:-}" = 1 ]; then
+    [ "$ARCHIVE_TARGET" = staging ]
+    python3 "$repo/scripts/backup/drill.py" "$dump"
+  fi
   bash "$repo/scripts/backup/check-auth.sh" "$ARCHIVE_TARGET"
   echo "Seconds from download start to restored database and Auth checks: $(( $(date +%s) - DRILL_START ))"
 fi
@@ -134,5 +154,19 @@ if [ -n "${ARCHIVE_TARGET:-}" ] && [ -f "$legacy" ] &&
    [ "$(sha256sum "$legacy" | cut -d' ' -f1)" = 7d0663174794a735b64bb7f6d7426eb1091d3fe514863a5559c33b7cd70cb961 ]; then
   echo "Backporting fixture-only cancellation assertions for legacy test 44"
   patch --batch --fuzz=0 "$legacy" < "$repo/scripts/backup/legacy-cancellation.patch"
+fi
+if [ "${FULL_DRILL:-}" = 1 ]; then
+  # Compare the untouched copy first. Only the test phase uses migration schedules.
+  if [ -f "$repo/scripts/staging/light-cron-undo.sql" ]; then
+    psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
+    echo 'Applied migration schedules to the local pgTAP copy.'
+  fi
+  # TAP diagnostics can include fixture data. Keep only counts and failed test numbers.
+  status=0
+  supabase test db >"$scratch/tap.log" 2>&1 || status=$?
+  grep -E '^(Files=|Result:|[[:space:]]*Failed tests?:)' "$scratch/tap.log" || true
+  grep -Eo '[a-zA-Z0-9_]+[.]test[.]sql:[0-9]+: ERROR:' "$scratch/tap.log" || true
+  echo "Recovery through pgTAP seconds: $(( $(date +%s) - DRILL_START ))"
+  exit "$status"
 fi
 supabase test db
