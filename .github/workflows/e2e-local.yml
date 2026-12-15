@@ -56,6 +56,7 @@ jobs:
             echo "VITE_SUPABASE_ANON_KEY=$anon"
             echo "VITE_WMT_BUILD=staging"
             echo "VITE_FILES_URL=http://127.0.0.1:8789"
+            echo "VITE_QURAN_READER_URL=/__reader"
           } >> "$GITHUB_ENV"
           echo "Local Supabase at $url"
       - name: Build the app against it
