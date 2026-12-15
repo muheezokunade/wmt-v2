@@ -1,0 +1,199 @@
+name: Staging background jobs
+
+# Reviewer, #27, 14 Dec 06:35 Lagos: staging's scheduled jobs ran very slowly on tiny data and
+# most failed, because the Free Nano instance was CPU-throttled and every job piled onto the next.
+# This makes STAGING's scheduled work lighter (scripts/staging/light-cron.sql: hourly day closer and
+# extension expiry, notification queue twice an hour, and a quick `exists` skip for the jobs that are
+# one simple query), then watches staging for an hour and proves it: every pg_cron run under
+# 2 seconds and none failed (scripts/staging/cron-report.sql, read-only), with the CPU taken from
+# Supabase's own metrics every 5 minutes. Production's schedules are never touched.
+#
+#   local   applies the change to a fresh local database and runs scripts/staging/light-cron.test.sql
+#           (before: the same checks on the unchanged schedules, which must fail).
+#   staging report (read-only) -> apply -> watch 60 minutes -> report with the pass/fail check.
+#           Runs on a pull request that changes these files, on main, and by hand
+#           (Actions > Staging background jobs > Run workflow: apply-and-watch, report or undo).
+#
+# The day's migrations can put a job back on its production schedule, so migrations.yml applies
+# scripts/staging/light-cron.sql again after every staging migration run.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/staging-cron.yml"
+      - "scripts/staging/light-cron*.sql"
+      - "scripts/staging/cron-report.sql"
+      - "scripts/staging/job-error.sql"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/staging-cron.yml"
+      - "scripts/staging/light-cron*.sql"
+      - "scripts/staging/cron-report.sql"
+      - "scripts/staging/job-error.sql"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "apply-and-watch (an hour), report (read-only, last 2 hours) or undo"
+        type: choice
+        options: [apply-and-watch, report, undo]
+        default: apply-and-watch
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-cron
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+
+jobs:
+  local:
+    name: Local database (before and after)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DB: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Before (the production schedules) the checks must fail
+        run: |
+          out=$(psql "$DB" -X -At -f scripts/staging/light-cron.test.sql 2>&1 | grep -E '^(ok|not ok) ' || true)
+          echo "$out"
+          fails=$(printf '%s\n' "$out" | grep -c '^not ok' || true)
+          echo "Before: $fails failing."
+          if [ "$fails" -lt 5 ]; then echo "::error::Expected the unchanged schedules to fail at least 5 checks"; exit 1; fi
+      - name: Apply the staging change
+        run: psql "$DB" -X -v target=staging -f scripts/staging/light-cron.sql
+      - name: The script refuses anything but staging
+        run: |
+          if psql "$DB" -X -v target=production -f scripts/staging/light-cron.sql; then
+            echo "::error::light-cron.sql ran without target=staging"; exit 1
+          fi
+      - name: After, every check passes
+        run: |
+          out=$(psql "$DB" -X -At -f scripts/staging/light-cron.test.sql 2>&1 | grep -E '^(ok|not ok) ' || true)
+          echo "$out"
+          if printf '%s\n' "$out" | grep -q '^not ok' || [ "$(printf '%s\n' "$out" | grep -c '^ok')" -ne 9 ]; then
+            echo "::error::Expected 9 of 9"; exit 1
+          fi
+      - name: Undo puts the production schedules back
+        run: |
+          psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron-undo.sql > /dev/null
+          got=$(psql "$DB" -X -At -c "select schedule from cron.job where jobname = 'wmt-close-due-days'")
+          [ "$got" = "*/15 * * * *" ] || { echo "::error::undo left wmt-close-due-days at $got"; exit 1; }
+          echo "Undo: wmt-close-due-days back to $got"
+      # The PR restore dry run (backups.yml) dumps staging, so its copy carries the lighter schedules;
+      # scripts/backup/restore-test.sh runs the undo on the copy. With the lighter schedules the
+      # database suite fails (10_day_engine test 48); after the undo all of it passes.
+      - name: "Staging jobs dry run: with the lighter schedules the suite fails, after undo it passes"
+        run: |
+          psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron.sql > /dev/null
+          if supabase test db > before.txt 2>&1; then
+            echo "::error::Expected the suite to fail on staging's lighter schedules"; exit 1
+          fi
+          grep -E '^# Failed test' before.txt
+          psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron-undo.sql > /dev/null
+          supabase test db
+
+  staging:
+    name: Staging (apply, watch an hour, prove)
+    needs: local
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 85
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'apply-and-watch' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Staging only
+        run: |
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
+      - name: Database address (session pooler) and service key
+        env:
+          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${DB_PASSWORD}"
+          echo "::add-mask::${password}"
+          echo "DB_URL=postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require&connect_timeout=30" >> "$GITHUB_ENV"
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -n "$service" ]; then echo "::add-mask::$service"; echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"; fi
+      - name: Pooled connections are writable
+        run: |
+          # The first run of this workflow (15 Dec) used a session SET through the transaction pooler,
+          # which stayed on a pooled server connection. Turn it back off wherever it is, and check.
+          for i in $(seq 1 30); do psql "$DB_URL" -X -q -c "set default_transaction_read_only = off" || true; done
+          on=0; for i in $(seq 1 30); do
+            v=$(psql "$DB_URL" -X -At -c "show default_transaction_read_only" || echo err)
+            [ "$v" = "off" ] || on=$((on + 1))
+          done
+          echo "Pooled connections read-only (or no answer) in 30 tries: $on"
+      - name: CPU sampler
+        run: |
+          # Supabase's Prometheus endpoint for the project (service key). Prints the CPU busy share
+          # since the previous sample; "n/a" if the endpoint doesn't answer. Nothing else is read.
+          cat > "$RUNNER_TEMP/cpu.sh" <<'SH'
+          #!/usr/bin/env bash
+          now=$(date -u +%H:%M)
+          m=$(curl -fsS --max-time 20 -u "service_role:${SERVICE_KEY}" \
+            "https://${PROJECT_REF}.supabase.co/customer/v1/privileged/metrics" 2>/dev/null \
+            | awk '/^node_cpu_seconds_total\{/ { t+=$NF; if ($0 ~ /mode="idle"/ || $0 ~ /mode="iowait"/) i+=$NF } END { if (t>0) printf "%.2f %.2f", t, i }')
+          state="$RUNNER_TEMP/cpu.last"
+          if [ -z "$m" ]; then echo "$now CPU n/a"; exit 0; fi
+          if [ -f "$state" ]; then
+            read -r t0 i0 < "$state"; read -r t1 i1 <<< "$m"
+            awk -v n="$now" -v a="$t0" -v b="$i0" -v c="$t1" -v d="$i1" \
+              'BEGIN { dt=c-a; if (dt>0) printf "%s CPU busy %.0f%%\n", n, 100*(1-(d-b)/dt); else print n " CPU n/a" }'
+          else
+            echo "$now CPU (first sample)"
+          fi
+          echo "$m" > "$state"
+          SH
+          chmod +x "$RUNNER_TEMP/cpu.sh"
+      - name: Before (read-only, last 2 hours)
+        run: |
+          since=$(date -u -d '2 hours ago' '+%Y-%m-%d %H:%M:%S+00')
+          psql "$DB_URL" -X -v since="$since" -v check=0 -f scripts/staging/cron-report.sql
+          "$RUNNER_TEMP/cpu.sh"; sleep 60; "$RUNNER_TEMP/cpu.sh"
+      - name: Why failing jobs fail (each run once, rolled back)
+        run: |
+          since=$(date -u -d '2 hours ago' '+%Y-%m-%d %H:%M:%S+00')
+          for job in $(psql "$DB_URL" -X -At -q -c "begin transaction read only" -c "select distinct job from private.job_runs where not ok and started_at >= '$since'" -c "rollback" | grep -E '^[a-z0-9-]+$' || true); do
+            psql "$DB_URL" -X -v target=staging -v job="$job" -f scripts/staging/job-error.sql || true
+          done
+      - name: Undo (by hand only)
+        if: env.MODE == 'undo'
+        run: psql "$DB_URL" -X -v target=staging -f scripts/staging/light-cron-undo.sql
+      - name: Apply the lighter schedules
+        if: env.MODE == 'apply-and-watch'
+        run: |
+          psql "$DB_URL" -X -v target=staging -f scripts/staging/light-cron.sql
+          echo "SINCE=$(psql "$DB_URL" -X -At -c "select to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS+00')")" >> "$GITHUB_ENV"
+      - name: Watch an hour (CPU every 5 minutes)
+        if: env.MODE == 'apply-and-watch'
+        run: |
+          for i in $(seq 1 12); do sleep 300; "$RUNNER_TEMP/cpu.sh"; done
+      - name: The hour since the change (every run under 2 s, none failed)
+        if: env.MODE == 'apply-and-watch'
+        run: psql "$DB_URL" -X -v since="$SINCE" -v check=1 -f scripts/staging/cron-report.sql

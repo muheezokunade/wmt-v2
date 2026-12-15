@@ -8,6 +8,7 @@ name: Deploy to Cloudflare Pages
 #   vars.SUPABASE_PROJECT_REF     - per environment: pull requests build against staging,
 #                                   main against production (F-06)
 #   vars.VITE_PAYSTACK_PUBLIC_KEY - per environment (PAY-02); test keys only on staging
+#   vars.VITE_TURNSTILE_SITE_KEY  - per environment (F-11); optional, docs/runbooks/turnstile.md
 # Until both are set, this workflow skips the deploy and says so.
 # The first run creates the Pages project if it does not exist yet.
 
@@ -21,7 +22,9 @@ permissions:
 
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  # F-13: never cancel a main run. It may already be past the production deploy and still
+  # smoking or rolling back; the next run would then treat that unchecked build as "live".
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   PAGES_PROJECT: wmt-v2
@@ -149,6 +152,10 @@ jobs:
           VITE_WMT_2027_WHATSAPP_GROUP: ${{ vars.VITE_WMT_2027_WHATSAPP_GROUP }}
           # D-08: web push. The public half of the VAPID key pair (a variable, not a secret).
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          # F-11: the Cloudflare Turnstile SITE key (public, a variable, never the secret key).
+          # Empty means sign-in sends no token; set it before captcha is turned on in Supabase.
+          # docs/runbooks/turnstile.md.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist
         if: env.HAS_CF == 'true'
@@ -233,9 +240,7 @@ jobs:
   e2e:
     name: End-to-end (preview at 390, 820, 1440)
     needs: deploy
-    # PR #290 is a database-only fix with disposable runner coverage. Its branch must not
-    # invoke the shared fixture cleanup until cleanup is guaranteed to affect this run only.
-    if: github.event_name == 'pull_request' && github.head_ref != 'f04-guarded-coin-debits' && needs.deploy.outputs.url != ''
+    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
     runs-on: ubuntu-latest
     environment: staging
     # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
@@ -253,26 +258,40 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       # One staging test member per pull request, so runs of different PRs never race on one member's day.
       E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
+      # Reviewer, 13 Dec: a psql call waiting on a staging lock or a dead connection hung for 2-4 hours
+      # and held one of the two staging slots, so the whole queue stopped. Give up instead: a connection
+      # after 30s, a lock wait after 60s; the step timeouts above each staging step do the rest.
+      PGCONNECT_TIMEOUT: "30"
+      PGOPTIONS: "-c lock_timeout=60s"
     steps:
       # At most two pull requests run e2e against staging at once (Reviewer, 13 Dec). From 15:00
       # that day 10+ PRs ran e2e together and staging (Free, limited disk IO) stopped answering, so
       # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
       # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
-      - name: Wait for a staging slot (two e2e runs at a time, oldest first)
+      # Each staging step below has a timeout, so a hung call frees its slot within minutes, not hours.
+      # The gate needs this run's own checkout, so the checkout comes first.
+      - uses: actions/checkout@v4
+      - name: Wait for a staging slot (two e2e runs at a time, in the order they started)
         env:
           GH_TOKEN: ${{ github.token }}
           ME: ${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
+          # AP-04 (15 Dec): the gate is scripts/ci/staging-slot.sh, tested by staging-slot.test.sh in CI.
+          # Counting every other run in progress (14 Dec) locked the queue once three runs waited: on
+          # 15 Dec six PRs waited on each other. A run now goes when fewer than two others started
+          # before it; a rerun's start time is its rerun, so it still can't walk past runs on staging.
           for i in $(seq 1 150); do
-            ahead=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
-              --jq "[.workflow_runs[] | select(.id < $ME)] | length" || echo 0)
-            if [ "${ahead:-0}" -lt 2 ]; then echo "Staging slot free ($ahead older runs in progress)."; exit 0; fi
-            echo "$ahead older pull-request runs are using staging; waiting 2 minutes."
+            runs=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
+              --jq "[.workflow_runs[] | {id, run_started_at}]" || echo "[]")
+            read -r verdict others ahead < <(echo "$runs" | bash scripts/ci/staging-slot.sh)
+            if [ "$verdict" = go ]; then
+              echo "Staging slot free (${others} other run(s) in progress, ${ahead} started before this one)."; exit 0
+            fi
+            echo "${others} other pull-request run(s) in progress, ${ahead} started before this one; waiting 2 minutes."
             sleep 120
           done
           echo "::warning::Waited 5 hours for a staging slot; running anyway."
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -285,6 +304,7 @@ jobs:
           version: 2.122.1
       # Staging only: refuse the production project outright. Keys are masked before use.
       - name: Staging keys for the test member
+        timeout-minutes: 5
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -305,6 +325,7 @@ jobs:
             echo "SUPABASE_ANON_KEY=${anon}"
           } >> "$GITHUB_ENV"
       - name: Staging test member
+        timeout-minutes: 10
         run: |
           # Both SQL files are safe to run again, so a busy staging database gets one more try.
           again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
@@ -320,6 +341,7 @@ jobs:
           node e2e/setup-fixture-session.mjs story
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
+        timeout-minutes: 5
         continue-on-error: true
         env:
           READER_URL: ${{ needs.deploy.outputs.reader }}
@@ -328,6 +350,7 @@ jobs:
       # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
       # member must be able to sign up. The health check fails the run if the email is the default.
       - name: Staging sign-in email is our code template
+        timeout-minutes: 10
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           GH_TOKEN: ${{ github.token }}
@@ -337,6 +360,7 @@ jobs:
                | grep -qE '^supabase/(templates/|auth\.json$)'; then export SKIP_TEMPLATE_MATCH=1; fi
           node scripts/auth-config.mjs health
       - name: Fresh sign-up member (no email sent)
+        timeout-minutes: 10
         env:
           SIGNUP_TAG: pr${{ github.event.pull_request.number }}
         run: |
@@ -348,8 +372,10 @@ jobs:
           psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
             -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
       - name: Playwright
+        timeout-minutes: 30
         run: npx playwright test
       - name: Remove the sign-up member
+        timeout-minutes: 10
         if: always()
         run: |
           node e2e/cleanup-signup.mjs
