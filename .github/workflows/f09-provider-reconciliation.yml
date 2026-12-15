@@ -1,0 +1,60 @@
+name: F-09 provider reconciliation regression
+# F-09 (#27, 15 Dec): the nightly comparison with Paystack reports a status difference (either side, or
+# our invoice) as its own list. Before: this PR's F-09 test on the base schema must fail. After: on this
+# PR's schema it must pass. Local databases inside the runner only: no staging, no Paystack, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f09-provider-reconciliation.yml'
+      - 'supabase/tests/database/f09_provider_reconciliation.test.sql'
+      - 'supabase/migrations/20270221260000_f09_provider_reconciliation.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema misses the status differences (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      # The test is in the PR, so take only that file from the PR's head; the schema stays the base's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/database/f09_provider_reconciliation.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-09 test on the base schema (expect not ok)
+        run: |
+          set +e -uo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt \
+                -f pr/supabase/tests/database/f09_provider_reconciliation.test.sql 2>&1)
+          printf '%s\n' "$out"
+          { echo '### F-09 on the base schema'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^not ok 4 - F-09: status different' <<<"$out" && grep -q '^not ok 8 - F-09: an open invoice' <<<"$out"
+  after:
+    name: PR schema reports each mismatch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-09 test with the migration (expect 12/12)
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f09_provider_reconciliation.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F-09 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.12' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 12 ] && ! grep -q '^not ok' <<<"$out"
