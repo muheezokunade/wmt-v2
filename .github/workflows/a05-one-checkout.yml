@@ -9,7 +9,7 @@ on:
       - '.github/workflows/a05-one-checkout.yml'
       - 'supabase/tests/a05_two_checkouts_local.sh'
       - 'supabase/tests/database/a05_one_checkout.test.sql'
-      - 'supabase/migrations/20270221180000_a05_one_checkout.sql'
+      - 'supabase/migrations/20270221280000_a05_one_checkout.sql'
       - 'workers/payments/src/checkout.ts'
 permissions:
   contents: read
