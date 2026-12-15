@@ -1,0 +1,60 @@
+name: F-17 success after reversal (before/after)
+# F-17 (#344, Codex: "Late success reopened a reversed payment"): a charge.success after a chargeback or full refund
+# must not reopen the payment or add a period. Before: this PR's F-17 test on the base schema must fail.
+# After: on this PR's schema it must pass. Local databases inside the runner only: no staging, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f17-success-after-reversal.yml'
+      - 'supabase/tests/database/f17_success_after_reversal.test.sql'
+      - 'supabase/migrations/20270221310000_f17_success_after_reversal.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema reopens a reversed payment (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      # The test is in the PR, so take only that file from the PR's head; the schema stays the base's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/database/f17_success_after_reversal.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-17 test on the base schema (expect not ok)
+        run: |
+          set +e -uo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt \
+                -f pr/supabase/tests/database/f17_success_after_reversal.test.sql 2>&1)
+          printf '%s\n' "$out"
+          { echo '### F-17 on the base schema'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '^not ok 2 - F-17: the charged-back payment stays reversed' <<<"$out" && grep -q '^not ok 7 - F-17: the refunded payment stays reversed' <<<"$out"
+  after:
+    name: PR schema keeps reversed payments reversed
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-17 test with the migration (expect 9/9)
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f17_success_after_reversal.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F-17 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.9' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 9 ] && ! grep -q '^not ok' <<<"$out"
