@@ -193,3 +193,13 @@ it('the production Worker uses Quran Foundation production; anything else pre-li
   expect(qfContent({})).toBe('https://apis-prelive.quran.foundation/content/api/v4');
   expect(qfOauth({ QF_ENV: 'staging' })).toBe('https://prelive-oauth2.quran.foundation/oauth2/token');
 });
+
+it('G-15 speed: the browser keeps the CORS answer for 2 hours, so a page is one round trip, not two', async () => {
+  const preflight = await handle(new Request('https://worker.example.test/v1/mushaf/3', {
+    method: 'OPTIONS', headers: { Origin: 'https://staging-test.wmt-v2.pages.dev', 'Access-Control-Request-Headers': 'authorization' },
+  }), { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: 'https://db.example.test', SUPABASE_ANON_KEY: 'mock-anon' },
+  { waitUntil: vi.fn() }, {} as Cache);
+  expect(preflight.status).toBe(204);
+  expect(preflight.headers.get('Access-Control-Allow-Headers')).toBe('Authorization');
+  expect(preflight.headers.get('Access-Control-Max-Age')).toBe('7200');
+});

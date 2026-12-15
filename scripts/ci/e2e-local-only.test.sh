@@ -11,7 +11,11 @@ ok() { if eval "$2"; then echo "ok - $1"; else echo "not ok - $1"; fail=1; fi; }
 # Job blocks of a workflow: the lines from "  <job>:" to the next job (two-space keys under jobs:).
 job() { awk -v j="$2" '/^jobs:/{in_jobs=1; next} in_jobs && /^  [A-Za-z0-9_-]+:/{on=($0=="  " j ":")} in_jobs && on' "$1"; }
 
-others=$(grep -l -E 'npx playwright test|e2e/setup-member\.(mjs|sql)' .github/workflows/*.yml | grep -v -x "$local_wf" | tr '\n' ' ')
+# The one exception, G-15 speed (#27, 15 Dec): reader-speed.yml times the Qur'an reader on staging (the
+# Reviewer asked for staging timings) with one synthetic member and one browser, no test suite, and only
+# one run on staging at a time. It is held to that below.
+speed_wf=.github/workflows/reader-speed.yml
+others=$(grep -l -E 'npx playwright test|e2e/setup-member\.(mjs|sql)' .github/workflows/*.yml | grep -v -x -e "$local_wf" -e "$speed_wf" | tr '\n' ' ')
 ok "AP-04: no workflow but e2e-local.yml runs the browser tests or makes the e2e member (found: ${others:-none})" '[ -z "$others" ]'
 ok "AP-04: the local e2e job holds no secret and no environment" \
   '! job "$local_wf" e2e | grep -q -E "secrets\.|^    environment:"'
@@ -23,4 +27,6 @@ ok "AP-04: the job holding the write token checks out and runs none of the pull 
   'job "$local_wf" report | grep -q "contents: write" && ! job "$local_wf" report | grep -q -E "actions/checkout|npm |npx "'
 ok "AP-04: the local e2e job can only read the repository" \
   '! job "$local_wf" e2e | grep -q -E "contents: write|pull-requests: write"'
+ok "AP-04: the reader speed check runs no test suite, and one run at a time on staging" \
+  '[ ! -f "$speed_wf" ] || { ! grep -q "playwright test" "$speed_wf" && grep -q "^  group: reader-speed-staging$" "$speed_wf" && grep -q "^  cancel-in-progress: false$" "$speed_wf"; }'
 exit $fail
