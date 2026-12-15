@@ -22,10 +22,7 @@ begin
       and lower(profile.first_name)=lower(btrim(current_setting('wmt.pay03_name')))
       and u.email ~ '^wmt-staging-[a-z0-9-]+@example\.test$'
       and p.reference=old_ref and p.kind='membership' and p.status='pending'
-      and p.verified_at is null and p.paystack_id is null and i.status='open'
-      -- Reviewer 15 Dec: a reservation whose initialize was refused (HTTP 400) may be reused,
-      -- because verify-old proves Paystack never created this reference.
-      and (p.gateway_response is null or p.gateway_response='PAY-03 hosted synthetic checkout reserved')
+      and p.verified_at is null and p.paystack_id is null and p.gateway_response is null and i.status='open'
       and p.currency='NGN' and p.amount_kobo between 1 and 1000000
       and not exists (select 1 from public.webhook_events e
         where e.provider='paystack' and e.payload #>> '{data,reference}'=old_ref)
@@ -40,7 +37,7 @@ end $$;
   -- Keep the immutable reference. A second dispatch cannot reserve this row,
   -- even if the provider response was lost.
   update public.payments set gateway_response='PAY-03 hosted synthetic checkout reserved'
-    where id=current_setting('wmt.pay03_id')::uuid;
+    where id=current_setting('wmt.pay03_id')::uuid and gateway_response is null;
 \endif
 select current_setting('wmt.pay03_fixture');
 commit;
