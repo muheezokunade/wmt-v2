@@ -50,10 +50,14 @@ on:
         type: choice
         options: [none, due_now, refused, needs_member]
         default: none
+      payment_reference:
+        description: "Synthetic Paystack test reference (webhook_worker_snapshot only)"
+        required: false
+        default: ""
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, webhook_worker_snapshot]
         default: none
 
   pull_request:
@@ -280,10 +284,14 @@ jobs:
         env:
           FIRST_NAME: ${{ inputs.first_name }}
           PROOF: ${{ inputs.proof }}
+          PAYMENT_REFERENCE: ${{ inputs.payment_reference }}
         run: |
           set -euo pipefail
           case "$PROOF" in
             renewal_days) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-days.sql ;;
+            webhook_worker_snapshot)
+              [ -n "$PAYMENT_REFERENCE" ] || { echo "::error::Use the matching synthetic test reference."; exit 1; }
+              psql "$DB_URL" -X -v first_name="$FIRST_NAME" -v payment_reference="$PAYMENT_REFERENCE" -f scripts/staging/prove-webhook-worker-snapshot.sql ;;
             replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
             reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
