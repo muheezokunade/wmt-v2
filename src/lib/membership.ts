@@ -103,7 +103,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -146,6 +146,9 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (response.status === 403) throw new CheckoutError('not_allowed');
   if (body.error === 'already_paid') throw new CheckoutError('already_paid');
   if (body.error === 'exempt') throw new CheckoutError('exempt');
+  // A-05: a checkout is still opening (a double tap or a second tab), or a card renewal is being charged.
+  if (body.error === 'checkout_open') throw new CheckoutError('checkout_open');
+  if (body.error === 'renewal_pending') throw new CheckoutError('renewal_pending');
   if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
   // F-13: the team has paused checkouts (public.feature_flags).
   if (body.error === 'feature_paused') throw new CheckoutError('paused');

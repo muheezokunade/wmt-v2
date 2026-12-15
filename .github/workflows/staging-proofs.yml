@@ -46,6 +46,11 @@ name: Staging proofs
 #   d20-check         D-20, read-only: what each decision did. Check: it ends DONE (approved: the new
 #                     deadline, no longer blocks ticking; declined: the old deadline stands).
 #   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
+#   f09-paystack      F-09, read-only: lists Paystack TEST-mode transactions for the last `hours` (key must be
+#                     sk_test_) and compares them with payments and invoices: paid at Paystack but missing
+#                     here, here but not at Paystack, amount or status different. Rolled back: no report or
+#                     audit row is kept, and nobody is messaged. No first_name needed.
+
 #   mg04-move-me      MG-04 rehearsal: makes a fresh qa-proof member, writes a synthetic old-app copy of her into
 #                     migration.old_* (never the real old app), shows her tap refused while move_me is off, then
 #                     with it on: tap, the real mover (move-me.sql), MG-02 before and after, and a second tap,
@@ -63,7 +68,7 @@ on:
       proof:
         description: Which proof to run (see the runbook at the top of this file)
         type: choice
-        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, d20-extensions, d20-check, signin-code, mg04-move-me]
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, d20-extensions, d20-check, signin-code, f09-paystack, mg04-move-me]
       first_name:
         description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
         required: false
@@ -78,6 +83,10 @@ on:
         type: choice
         options: [Abuja, London, Lagos]
         default: Abuja
+      hours:
+        description: "f09-paystack only: how many hours back to list Paystack test-mode transactions"
+        required: false
+        default: "168"
   # On a pull request that changes the proofs: rehearse them on a fresh LOCAL database only.
   pull_request:
     paths:
@@ -129,7 +138,7 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
       - name: First name given
-        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report' && inputs.proof != 'mg04-move-me'
+        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report' && inputs.proof != 'f09-paystack' && inputs.proof != 'mg04-move-me'
         run: |
           if [ -z "$(echo "$FIRST_NAME" | tr -d '[:space:]')" ]; then echo "::error::This proof needs first_name."; exit 1; fi
 
@@ -267,6 +276,28 @@ jobs:
             echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f proof-account.json
+
+      # F-09 (Builder (Claude 1), #27 15 Dec): Paystack TEST mode only, read-only, no member messages.
+      - name: "F-09: Paystack test mode against our payments and invoices (read-only)"
+        if: inputs.proof == 'f09-paystack'
+        env:
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          HOURS: ${{ inputs.hours }}
+        run: |
+          case "$PAYSTACK_SECRET_KEY" in
+            sk_test_*) ;;
+            *) echo "::error::F-09 runs on Paystack test mode only: the staging PAYSTACK_SECRET_KEY is missing or isn't a test secret key."; exit 1 ;;
+          esac
+          node scripts/staging/proofs/f09-paystack-list.mjs > f09-paystack.json
+          out=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v listing="$(cat f09-paystack.json)" -f scripts/staging/proofs/f09-reconcile.sql)
+          rm -f f09-paystack.json
+          printf '%s\n' "$out"
+          {
+            echo "### F-09: Paystack test mode against our payments and invoices (read-only)"
+            echo '```'; printf '%s\n' "$out"; echo '```'
+            echo "SUMMARY counts each list; each ITEM is a reference with its statuses. KEPT must be 0: the comparison ran in a transaction that was rolled back."
+          } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'KEPT|reports=0|audit=0' <<< "$out"
 
       # MG-04 (Builder (Claude 1), #27 15 Dec): synthetic old-app copy, one transaction, rolled back.
       - name: "MG-04: Move me, rehearsed end to end (rolled back)"
