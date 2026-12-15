@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/d08-test-push.yml'
       - 'supabase/tests/database/d08_test_push.test.sql'
-      - 'supabase/migrations/20270221150000_d08_test_push.sql'
+      - 'supabase/migrations/20270221320000_d08_test_push.sql'
       - 'workers/notify/**'
   workflow_dispatch:
 permissions:
@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - name: Main's schema (before only)
         if: matrix.schema == 'before'
-        run: rm supabase/migrations/20270221150000_d08_test_push.sql
+        run: rm supabase/migrations/20270221320000_d08_test_push.sql
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
