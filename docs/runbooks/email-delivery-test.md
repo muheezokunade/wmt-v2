@@ -38,9 +38,9 @@ The script writes `inbox-results.csv` next to your list, with one row per addres
 | arrived | Did an email from WMT arrive? |
 | minutes to arrive | How long after the time on the line? |
 | inbox or spam | Inbox, Promotions, Spam or Junk? |
-| logo and 6-digit code | Does it show the WMT logo, "As salaamu alaykum" and a 6-digit code, with no "Sign in" link? |
+| logo and 8-digit code | Does it show the WMT logo, "As salaamu alaykum" and an 8-digit code, with no "Sign in" link? |
 
-**Pass:** all 20 arrived within 10 minutes, each with the logo and a 6-digit code. Spam doesn't count as a pass. Note the provider, so the sender's DNS records (SPF, DKIM, DMARC on `send.wemovetomorrow.com`) can be fixed in Resend.
+**Pass:** all 20 arrived within 10 minutes, each with the logo and an 8-digit code. Spam doesn't count as a pass. Note the provider, so the sender's DNS records (SPF, DKIM, DMARC on `send.wemovetomorrow.com`) can be fixed in Resend.
 
 ## 4. After: remove the test accounts
 

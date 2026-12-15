@@ -3,7 +3,7 @@ import { supabase } from '../supabase';
 import { setRemember } from './storage';
 
 /**
- * Sign-in for the whole app (F-06): a 6-digit email code or Google (07 C20, DEC-06).
+ * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
  * Every call to Supabase Auth is in this folder, so sign-in can be swapped without
  * touching screens (F-11, 01 Engineering Design 5.5 and DEC-07).
  */
@@ -68,7 +68,7 @@ function retryable(error: SupabaseAuthError | Error): boolean {
   return error.name === 'AuthRetryableFetchError' && !status;
 }
 
-/** Emails a 6-digit code. Creates the account on first use. Retries a dropped connection or a 5xx twice. */
+/** Emails an 8-digit code (A-07). Creates the account on first use. Retries a dropped connection or a 5xx twice. */
 export async function sendCode(email: string): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     const { error } = await supabase().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
@@ -192,6 +192,6 @@ export function callbackFailure(search: string, hash: string, now = Date.now()):
   return {
     method: 'email',
     title: 'That email link didn’t sign you in',
-    lead: 'Links only work in the browser you asked from. Go back and sign in with the 6-digit code from your email instead.',
+    lead: 'Links only work in the browser you asked from. Go back and sign in with the 8-digit code from your email instead.',
   };
 }

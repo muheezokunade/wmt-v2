@@ -1,0 +1,66 @@
+name: F18-01 buddy day-close lock order
+# F-18 finding F18-01 (#271): two buddies' days closing at the same moment deadlocked.
+# Before: main's schema with this PR's two-session test must deadlock. After: this PR's schema
+# must pass it, and the pgTAP contract. Disposable local databases only.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-01-buddy-lock.yml'
+      - 'supabase/tests/f18_01_buddy_lock_local.sh'
+      - 'supabase/tests/database/f18_01_buddy_lock_order.test.sql'
+      - 'supabase/migrations/20270221190000_f18_01_buddy_lock_order.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema deadlocks (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f18_01_buddy_lock_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F18-01 on the base schema (expect at least one deadlock in 10 runs)
+        run: |
+          set +e -uo pipefail
+          out=$(F18_TRIES=10 bash pr/supabase/tests/f18_01_buddy_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-01 on the base schema (main)'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && grep -q '^not ok 1 - F18-01: [1-9][0-9]* of 10 runs deadlocked' <<<"$out"
+  after:
+    name: PR schema closes both days
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F18-01 pgTAP contract
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f18_01_buddy_lock_order.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.5$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F18-01 two sessions, 20 runs (expect no deadlock)
+        run: |
+          set +e -uo pipefail
+          out=$(F18_TRIES=20 bash supabase/tests/f18_01_buddy_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-01 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -q '^ok 1 - F18-01:' <<<"$out"

@@ -10,7 +10,7 @@ From **[cutover date]**, your family is moving to the **new WMT app**. You're on
 
 **Getting in (2 minutes)**
 1. Open **[app address]** on your phone.
-2. Tap **Continue with Google** and pick **the Google account with the email you use for WMT now**. No Google account with that email? Type the email instead and we'll send you a 6-digit code.
+2. Tap **Continue with Google** and pick **the Google account with the email you use for WMT now**. No Google account with that email? Type the email instead and we'll send you an 8-digit code.
 3. Add it to your home screen. On iPhone, tap Share, then *Add to Home Screen*. On Android, tap *Install*.
 4. A short welcome follows: a little about you, the covenant, and whether your family can see your progress. Then you meet your family.
 
