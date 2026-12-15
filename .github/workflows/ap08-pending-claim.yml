@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/ap08-pending-claim.yml'
       - 'supabase/tests/database/ap08_pending_claim.test.sql'
-      - 'supabase/migrations/20270221143000_ap08_pending_claim.sql'
+      - 'supabase/migrations/20270221300000_ap08_pending_claim.sql'
       - 'scripts/testing/ap08-overlap.sh'
       - 'scripts/resilience/**'
       - 'workers/payments/**'
