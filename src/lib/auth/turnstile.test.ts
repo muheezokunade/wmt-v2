@@ -96,3 +96,80 @@ describe('F-11 Turnstile on the code request', () => {
     expect(signInWithOtp).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('P1 (15 Dec): the Turnstile token is ready before the tap', () => {
+  const reset = vi.fn();
+  beforeEach(() => {
+    window.turnstile = { render: render as never, remove, reset };
+  });
+  afterEach(() => reset.mockReset());
+
+  it('P1: the sign-in screen starts the check; the tap sends at once with that token, with no second check', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '1x00000000000000000000AA');
+    const { prepareCaptcha } = await import('./turnstile');
+    tokens('tok-ready');
+    signInWithOtp.mockResolvedValue({ error: null });
+    const leave = prepareCaptcha();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(render).toHaveBeenCalledTimes(1);
+    await sendCode('member@example.test');
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(signInWithOtp).toHaveBeenCalledWith({
+      email: 'member@example.test',
+      options: { shouldCreateUser: true, captchaToken: 'tok-ready' },
+    });
+    expect(reset).toHaveBeenCalledWith('w1'); // a fresh token for a resend (tokens are one-use)
+    leave();
+    expect(remove).toHaveBeenCalledWith('w1');
+    expect(document.querySelector('[data-turnstile-slot]')).toBeNull();
+  });
+
+  it('P1: a tap before the check has finished waits for it, instead of starting another', async () => {
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '1x00000000000000000000AA');
+    const { prepareCaptcha } = await import('./turnstile');
+    let answer: ((t: string) => void) | undefined;
+    render.mockImplementation((_el, o) => {
+      answer = o.callback;
+      return 'w1';
+    });
+    signInWithOtp.mockResolvedValue({ error: null });
+    const leave = prepareCaptcha();
+    await new Promise((r) => setTimeout(r, 0));
+    const sent = sendCode('member@example.test');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(signInWithOtp).not.toHaveBeenCalled();
+    answer?.('tok-late');
+    await sent;
+    expect(render).toHaveBeenCalledTimes(1);
+    expect(signInWithOtp.mock.calls[0]?.[0].options.captchaToken).toBe('tok-late');
+    leave();
+  });
+
+  it('P1: a token kept past its life is never sent; the tap gets a fresh one', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.stubEnv('VITE_TURNSTILE_SITE_KEY', '1x00000000000000000000AA');
+    const { prepareCaptcha, FRESH_MS } = await import('./turnstile');
+    let answer: ((t: string) => void) | undefined;
+    render.mockImplementation((_el, o) => {
+      answer = o.callback;
+      queueMicrotask(() => o.callback('tok-old'));
+      return 'w1';
+    });
+    reset.mockImplementation(() => queueMicrotask(() => answer?.('tok-fresh')));
+    signInWithOtp.mockResolvedValue({ error: null });
+    const leave = prepareCaptcha();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.setSystemTime(Date.now() + FRESH_MS + 1);
+    await sendCode('member@example.test');
+    expect(signInWithOtp.mock.calls[0]?.[0].options.captchaToken).toBe('tok-fresh');
+    leave();
+  });
+
+  it('P1: with no site key the screen starts nothing', async () => {
+    const { prepareCaptcha } = await import('./turnstile');
+    const leave = prepareCaptcha();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(render).not.toHaveBeenCalled();
+    leave();
+  });
+});

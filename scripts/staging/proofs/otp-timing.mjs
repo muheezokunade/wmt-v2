@@ -31,8 +31,8 @@ const address = (n) => `delivered+wmt-otp-${RUN}-${n}@resend.dev`;
 const results = { site: SITE, run: RUN, direct: [], browser: [], logs: [] };
 const started = new Date();
 
-// 1. Direct.
-for (let n = 1; n <= 3; n += 1) {
+// 1. Direct (SKIP_DIRECT=1 skips it).
+for (let n = 1; n <= (process.env.SKIP_DIRECT === '1' ? 0 : 3); n += 1) {
   const t0 = performance.now();
   const res = await fetch(`${SUPABASE_URL}/auth/v1/otp`, {
     method: 'POST',
@@ -104,15 +104,18 @@ async function tap(n, throttled) {
     totalMs: doneMs, otpCalls: events.filter((e) => e.what === 'start' && e.url.endsWith('/auth/v1/otp')).length, outcome,
   };
   results.browser.push(row);
-  console.log(`BROWSER|${throttled ? 'slow-4G' : 'unthrottled'}|load=${loadMs}|turnstile_script_loaded=${row.tsScriptLoadedMs}|cloudflare_requests=${tsRequests}|tap_to_otp_start=${otpStart}|otp=${row.otpMs}|otp_to_code_screen=${row.afterOtpMs}|tap_to_code_screen=${doneMs}|otp_calls=${row.otpCalls}|${outcome}`);
+  console.log(`BROWSER|${process.env.LABEL ? `${process.env.LABEL}|` : ''}${throttled ? 'slow-4G' : 'unthrottled'}|load=${loadMs}|turnstile_script_loaded=${row.tsScriptLoadedMs}|cloudflare_requests=${tsRequests}|tap_to_otp_start=${otpStart}|otp=${row.otpMs}|otp_to_code_screen=${row.afterOtpMs}|tap_to_code_screen=${doneMs}|otp_calls=${row.otpCalls}|${outcome}`);
   await browser.close();
 }
-if (process.env.SKIP_BROWSER !== '1') {
+if (process.env.ONLY_SLOW === '1') {
+  await tap(4, true);
+} else if (process.env.SKIP_BROWSER !== '1') {
   await tap(4, true);
   await tap(5, false);
 }
 
 // 3. Supabase's auth logs for this run.
+if (process.env.SKIP_LOGS !== '1') {
 await new Promise((r) => setTimeout(r, 20_000));
 const sql = `select timestamp, event_message from auth_logs where event_message like '%${RUN}%' or (event_message like '%/otp%' and event_message like '%duration%') order by timestamp limit 60`;
 const url = new URL(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs`);
@@ -135,6 +138,7 @@ try {
   if (!res.ok) console.log(`LOG|management API ${res.status}|${JSON.stringify(body).slice(0, 200)}`);
 } catch (error) {
   console.log(`LOG|could not read auth logs: ${error.message}`);
+}
 }
 writeFileSync('otp-timing.json', JSON.stringify(results, null, 2));
 console.log(`SENT|${results.direct.length + results.browser.length} code requests to Resend's test inbox (delivered@resend.dev)`);
