@@ -65,8 +65,8 @@ select pg_temp.as_user('f1840400-0000-4000-8000-0000000000a1');
 select throws_ok(format('select public.request_move(%L)', pg_temp.wmt()), 'P0001', 'not_open', 'MG-04: while it''s off, a tap is refused (not_open)');
 reset role;
 select is((select count(*)::int from public.move_requests where user_id::text like 'f1840400-%'), 0, 'MG-04: and nothing is queued');
-insert into public.feature_flags (space_id, key, enabled, reason)
-values (pg_temp.wmt(), 'move_me', true, 'MG-04 test: moves started') on conflict (space_id, key) do update set enabled = true;
+-- Starting the moves turns the platform switch on (a platform row that is off pauses the flag everywhere, F19-R5).
+update public.platform_flags set enabled = true, reason = 'MG-04 test: moves started' where key = 'move_me';
 
 -- ---- The taps
 select pg_temp.as_user('f1840400-0000-4000-8000-0000000000a1');

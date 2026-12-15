@@ -106,6 +106,8 @@ own tables.
 For the opt-in phase (late Jan to early Feb, 01 Engineering Design 14.5). Members move one at a time,
 on their own request; the beta and the switch still use `move.sql`.
 
+0. **Off until Muheez starts it.** The button is hidden and `request_move` refuses (`not_open`) while the
+   `move_me` platform flag is off, which it is by default. Starting the moves turns that platform row on.
 1. **The tap.** You → Settings → "Move me to the new app" (WMT members only) calls `public.request_move`.
    It queues one request; tapping again returns the same one. A member already moved is told so.
 2. **The run.** Muheez says yes on #27, then runs **Move me (MG-04, production)** in GitHub Actions,
