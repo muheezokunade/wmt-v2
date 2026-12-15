@@ -1,4 +1,9 @@
--- A-01: serialize scheduled scoring and legitimate check-in sync per member-day.
+-- A-01: serialize scheduled scoring and legitimate check-in sync for a member's days.
+-- The lock is per member, not per member-day (p_day is kept for the callers and ignored): the
+-- scheduled close scores a whole backlog in one transaction and holds every lock it takes until it
+-- commits. One lock per day ran out of lock memory on staging's restored copy (235 members, about
+-- 90 open days each). Per member, a backlog costs one lock per member, and a tick only waits for a
+-- close of the same member.
 create function private.lock_member_day(p_space uuid, p_user uuid, p_day date)
 returns void
 language sql
@@ -6,9 +11,7 @@ volatile
 security definer
 set search_path = ''
 as $$
-  select pg_advisory_xact_lock(hashtextextended(
-    p_space::text || ':' || p_user::text || ':' || (p_day - date '2000-01-01')::text,
-    911350731));
+  select pg_advisory_xact_lock(hashtextextended(p_space::text || ':' || p_user::text, 911350731));
 $$;
 revoke execute on function private.lock_member_day(uuid, uuid, date) from public, anon, authenticated;
 

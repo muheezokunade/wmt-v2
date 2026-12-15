@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(5);
+select plan(6);
 insert into auth.users(id,email)
 values ('a0100000-0000-4000-8000-000000000001','a01-sync@example.test');
 insert into public.spaces(id,slug,name)
@@ -41,5 +41,20 @@ select ok(not coalesce(has_function_privilege('authenticated',
 select ok(position('private.lock_member_day(' in pg_get_functiondef('private.close_member_day(uuid,uuid,date)'::regprocedure))>0
  and position('private.lock_member_day(' in pg_get_functiondef('public.set_task_done(uuid,date,boolean,uuid,timestamptz)'::regprocedure))>0,
  'A-01: scheduled scoring and normal sync use the same lock');
+-- Closing a backlog takes one lock per call in one transaction. A lock per member-day ran out of
+-- lock memory on staging's restored copy (235 members, about 90 open days each). Count the advisory
+-- locks this transaction gains when one new member's 60 days are locked: one per member, not 60.
+create function pg_temp.a01_new_locks() returns int language plpgsql as $f$
+declare v_before int; v_after int;
+begin
+  if to_regprocedure('private.lock_member_day(uuid,uuid,date)') is null then return null; end if;
+  select count(*) into v_before from pg_locks where locktype='advisory' and pid=pg_backend_pid();
+  perform private.lock_member_day('a0100000-0000-4000-8000-000000000007','a0100000-0000-4000-8000-000000000008',d::date)
+  from generate_series(date '2027-01-01', date '2027-03-01', interval '1 day') d;
+  select count(*) into v_after from pg_locks where locktype='advisory' and pid=pg_backend_pid();
+  return v_after - v_before;
+end $f$;
+select is(pg_temp.a01_new_locks(),1,
+ 'A-01: closing a member''s backlog in one transaction holds one lock for the member, not one per day');
 select * from finish();
 rollback;

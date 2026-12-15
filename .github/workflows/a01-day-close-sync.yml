@@ -57,7 +57,7 @@ jobs:
           set -euo pipefail
           psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
             -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-after.txt
-          grep -Fx '1..5' a01-after.txt
+          grep -Fx '1..6' a01-after.txt
           ! grep -q '^not ok' a01-after.txt
       - name: A tick synced during the close, on the PR schema (expect it scored, day perfect)
         run: |
