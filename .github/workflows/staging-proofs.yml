@@ -325,6 +325,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SITE_URL: https://staging-test.wmt-v2.pages.dev
+          SKIP_BROWSER: ${{ inputs.first_name == 'direct-only' && '1' || '0' }}
         run: |
           set -euo pipefail
           keys=$(npx --yes supabase@${{ env.SUPABASE_CLI_VERSION }} projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)

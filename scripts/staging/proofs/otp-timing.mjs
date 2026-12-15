@@ -25,7 +25,9 @@ const ANON = env('SUPABASE_ANON_KEY');
 const PROJECT_REF = env('PROJECT_REF');
 if (PROJECT_REF === 'hnrqxljywcecfucvtyrh') throw new Error('Staging only.');
 const RUN = Date.now().toString(36);
-const address = (n) => `qa-otp-${RUN}-${n}@example.com`;
+// Resend's own test inbox: accepted and "delivered" without a real mailbox (resend.com/docs, test emails).
+// @example.com can't be used: the provider refuses it, so Auth answers 500 (first run, 15 Dec).
+const address = (n) => `delivered+wmt-otp-${RUN}-${n}@resend.dev`;
 const results = { site: SITE, run: RUN, direct: [], browser: [], logs: [] };
 const started = new Date();
 
@@ -104,13 +106,15 @@ async function tap(n, throttled) {
   console.log(`BROWSER|${throttled ? 'slow-4G' : 'unthrottled'}|load=${loadMs}|turnstile_script_loaded=${row.tsScriptLoadedMs}|cloudflare_requests=${tsRequests}|tap_to_otp_start=${otpStart}|otp=${row.otpMs}|otp_to_code_screen=${row.afterOtpMs}|tap_to_code_screen=${doneMs}|otp_calls=${row.otpCalls}|${outcome}`);
   await browser.close();
 }
-await tap(4, true);
-await tap(5, false);
+if (process.env.SKIP_BROWSER !== '1') {
+  await tap(4, true);
+  await tap(5, false);
+}
 
 // 3. Supabase's auth logs for this run.
 await new Promise((r) => setTimeout(r, 20_000));
 const sql = `select timestamp, event_message from auth_logs where event_message like '%${RUN}%' or (event_message like '%/otp%' and event_message like '%duration%') order by timestamp limit 60`;
-const url = new URL(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs.all`);
+const url = new URL(`https://api.supabase.com/v1/projects/${PROJECT_REF}/analytics/endpoints/logs`);
 url.searchParams.set('sql', sql);
 url.searchParams.set('iso_timestamp_start', new Date(started.getTime() - 60_000).toISOString());
 url.searchParams.set('iso_timestamp_end', new Date().toISOString());
@@ -123,7 +127,7 @@ try {
       const j = JSON.parse(m);
       m = JSON.stringify({ msg: j.msg, path: j.path, status: j.status, duration: j.duration, mail_type: j.mail_type, error: j.error, component: j.component });
     } catch { /* plain text */ }
-    const line = String(m).replace(/qa-otp-[a-z0-9]+-(\d)@example\.com/g, 'qa-otp-…-$1@example.com').slice(0, 300);
+    const line = String(m).slice(0, 300);
     results.logs.push({ at: new Date(Number(r.timestamp) / 1000).toISOString(), line });
     console.log(`LOG|${new Date(Number(r.timestamp) / 1000).toISOString()}|${line}`);
   }
@@ -132,4 +136,4 @@ try {
   console.log(`LOG|could not read auth logs: ${error.message}`);
 }
 writeFileSync('otp-timing.json', JSON.stringify(results, null, 2));
-console.log(`SENT|${results.direct.length + results.browser.length} code emails to synthetic @example.com addresses`);
+console.log(`SENT|${results.direct.length + results.browser.length} code requests to Resend's test inbox (delivered@resend.dev)`);
