@@ -58,6 +58,10 @@ on:
         description: "Exact URL verified in Paystack Test Mode dashboard (paystack_test_payment only)"
         required: false
         default: ""
+      checkout_recipient_public_key:
+        description: "RSA public key (base64 SPKI) to keep the Test checkout out of public logs"
+        required: false
+        default: ""
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
@@ -378,6 +382,7 @@ jobs:
       - name: Confirm provider URL and Test Mode key
         env:
           CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
+          CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
           PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
         run: node scripts/staging/paystack-test-payment.mjs preflight
       - name: Staging database address
@@ -390,6 +395,7 @@ jobs:
           FIRST_NAME: ${{ inputs.first_name }}
           PREVIOUS_PAYMENT_REFERENCE: ${{ inputs.payment_reference }}
           CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
+          CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
           PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
         run: |
           set -euo pipefail
@@ -402,5 +408,5 @@ jobs:
           reserved=$(reuse true)
           test "$fixture" = "$reserved"
           result=$(PAYMENT_FIXTURE="$reserved" node scripts/staging/paystack-test-payment.mjs initialize)
-          printf 'PAY-03 hosted Test Mode checkout: %s\n' "$result"
+          printf 'PAY-03 sealed Test Mode checkout: %s\n' "$result"
           echo 'Do not initialize again. Confirm the user completed the hosted Test Mode checkout, then run the read-only webhook_worker_snapshot.'

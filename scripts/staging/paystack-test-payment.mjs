@@ -1,3 +1,4 @@
+import { createPublicKey, publicEncrypt } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 export function preflight(env) {
@@ -8,6 +9,26 @@ export function preflight(env) {
   const expected = `https://wmt-payments-staging.${subdomain}.workers.dev/v1/paystack/webhook`;
   if (env.CONFIRMED_TEST_WEBHOOK_URL !== expected) throw new Error('Paystack dashboard Test Mode URL must exactly match the deployed staging Worker');
   return expected;
+}
+
+function checkoutRecipient(env) {
+  const b64 = env.CHECKOUT_RECIPIENT_PUBLIC_KEY ?? '';
+  if (!/^[a-zA-Z0-9+/]{350,850}={0,2}$/.test(b64)) throw new Error('A checkout recipient public key is required');
+  try {
+    const key = createPublicKey({ key: Buffer.from(b64, 'base64'), format: 'der', type: 'spki' });
+    if (key.asymmetricKeyType !== 'rsa' || ![2048, 3072, 4096].includes(key.asymmetricKeyDetails?.modulusLength)) {
+      throw new Error('Unexpected recipient key');
+    }
+    return key;
+  } catch {
+    throw new Error('Expected a valid RSA checkout recipient public key');
+  }
+}
+
+export function sealCheckout(env, checkout) {
+  // The repository and its Actions logs are public. Never print an open session URL.
+  return publicEncrypt({ key: checkoutRecipient(env), oaepHash: 'sha256' },
+    Buffer.from(checkout.authorization_url)).toString('base64');
 }
 
 function fixtureFor(env) {
@@ -65,9 +86,13 @@ export async function initialize(env, request = fetch) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv[2] === 'preflight') preflight(process.env);
+    if (process.argv[2] === 'preflight') { preflight(process.env); checkoutRecipient(process.env); }
     else if (process.argv[2] === 'verify-old') await proveOldReferenceAbsent(process.env);
-    else if (process.argv[2] === 'initialize') console.log(JSON.stringify(await initialize(process.env)));
+    else if (process.argv[2] === 'initialize') {
+      checkoutRecipient(process.env);
+      const checkout = await initialize(process.env);
+      console.log(JSON.stringify({ sealed_checkout: sealCheckout(process.env, checkout), reference: checkout.reference }));
+    }
     else throw new Error('Choose preflight, verify-old, or initialize');
   } catch (error) {
     console.error(error.message);

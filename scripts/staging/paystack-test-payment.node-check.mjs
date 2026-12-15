@@ -1,6 +1,7 @@
+import { generateKeyPairSync, privateDecrypt } from 'node:crypto';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { initialize, preflight, proveOldReferenceAbsent } from './paystack-test-payment.mjs';
+import { initialize, preflight, proveOldReferenceAbsent, sealCheckout } from './paystack-test-payment.mjs';
 
 const url = 'https://wmt-payments-staging.example.workers.dev/v1/paystack/webhook';
 const fixture = {
@@ -87,4 +88,14 @@ test('never retries a declined, unexpected or uncertain response', async () => {
     await assert.rejects(initialize(env, async () => { calls++; return respond(); }), /do not rerun/i);
     assert.equal(calls, 1);
   }
+});
+
+test('only the checkout recipient can open what is printed in public Actions logs', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const key = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  const url = 'https://checkout.paystack.com/examplefixture';
+  assert.throws(() => sealCheckout({}, { authorization_url: url }), /public key/);
+  const sealed = sealCheckout({ CHECKOUT_RECIPIENT_PUBLIC_KEY: key }, { authorization_url: url });
+  assert.ok(!sealed.includes(url));
+  assert.equal(privateDecrypt({ key: privateKey, oaepHash: 'sha256' }, Buffer.from(sealed, 'base64')).toString(), url);
 });
