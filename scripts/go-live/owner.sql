@@ -28,6 +28,17 @@ select sp.id, g.user_id
    and not exists (select 1 from target)
    and (select count(*) from google_match) = 1;
 
+-- Last fallback, before launch only: production has no members yet, so if exactly one profile has
+-- no first name (signed in with an email code, so no Google name), that is the owner's account.
+-- The run prints its email domain and creation date for Muheez to confirm.
+insert into target (space_id, user_id)
+select sp.id, p.id
+  from public.profiles p cross join public.spaces sp
+ where sp.slug = 'wmt' and p.first_name is null
+   and not exists (select 1 from target)
+   and (select count(*) from public.profiles where first_name is null) = 1
+   and not exists (select 1 from public.memberships m where m.space_id = sp.id and m.status = 'active');
+
 update public.profiles p set first_name = btrim(:'first_name'), updated_at = now()
   from target t where p.id = t.user_id and p.first_name is null;
 
