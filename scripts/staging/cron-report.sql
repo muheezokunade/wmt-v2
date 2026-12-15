@@ -8,7 +8,9 @@
 
 \set ON_ERROR_STOP on
 \pset footer off
-set default_transaction_read_only = on;
+-- One read-only transaction. Never a session setting: through the transaction pooler a SET outlives
+-- this connection and stays on the pooled server connection for whoever gets it next.
+begin transaction read only;
 
 \echo
 \echo '== Runs per job since' :'since'
@@ -49,6 +51,8 @@ select (select count(*) from public.memberships m join public.spaces s on s.id =
 \echo '== Database sessions by state'
 select coalesce(usename, '(system)') as login, coalesce(state, '-') as state, count(*) as sessions
   from pg_stat_activity group by 1, 2 order by 1, 2;
+
+rollback;
 
 select (:check)::int = 1 as checking \gset
 \if :checking

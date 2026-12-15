@@ -23,12 +23,14 @@ on:
       - ".github/workflows/staging-cron.yml"
       - "scripts/staging/light-cron*.sql"
       - "scripts/staging/cron-report.sql"
+      - "scripts/staging/job-error.sql"
   push:
     branches: [main]
     paths:
       - ".github/workflows/staging-cron.yml"
       - "scripts/staging/light-cron*.sql"
       - "scripts/staging/cron-report.sql"
+      - "scripts/staging/job-error.sql"
   workflow_dispatch:
     inputs:
       mode:
@@ -125,6 +127,16 @@ jobs:
           service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
           if [ -n "$service" ]; then echo "::add-mask::$service"; echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"; fi
+      - name: Pooled connections are writable
+        run: |
+          # The first run of this workflow (15 Dec) used a session SET through the transaction pooler,
+          # which stayed on a pooled server connection. Turn it back off wherever it is, and check.
+          for i in $(seq 1 30); do psql "$DB_URL" -X -q -c "set default_transaction_read_only = off" || true; done
+          on=0; for i in $(seq 1 30); do
+            v=$(psql "$DB_URL" -X -At -c "show default_transaction_read_only" || echo err)
+            [ "$v" = "off" ] || on=$((on + 1))
+          done
+          echo "Pooled connections read-only (or no answer) in 30 tries: $on"
       - name: CPU sampler
         run: |
           # Supabase's Prometheus endpoint for the project (service key). Prints the CPU busy share
@@ -152,6 +164,12 @@ jobs:
           since=$(date -u -d '2 hours ago' '+%Y-%m-%d %H:%M:%S+00')
           psql "$DB_URL" -X -v since="$since" -v check=0 -f scripts/staging/cron-report.sql
           "$RUNNER_TEMP/cpu.sh"; sleep 60; "$RUNNER_TEMP/cpu.sh"
+      - name: Why failing jobs fail (each run once, rolled back)
+        run: |
+          since=$(date -u -d '2 hours ago' '+%Y-%m-%d %H:%M:%S+00')
+          for job in $(psql "$DB_URL" -X -At -q -c "begin transaction read only" -c "select distinct job from private.job_runs where not ok and started_at >= '$since'" -c "rollback" | grep -E '^[a-z0-9-]+$' || true); do
+            psql "$DB_URL" -X -v target=staging -v job="$job" -f scripts/staging/job-error.sql || true
+          done
       - name: Undo (by hand only)
         if: env.MODE == 'undo'
         run: psql "$DB_URL" -X -v target=staging -f scripts/staging/light-cron-undo.sql
