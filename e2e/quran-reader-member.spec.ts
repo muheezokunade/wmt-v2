@@ -91,11 +91,13 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       if (mode === 'mushaf') {
         await expect(page.getByRole('region', { name: 'Mushaf page 11' })).toBeVisible();
         await page.getByRole('button', { name: 'Next page' }).click();
+        await expect(page.getByRole('region', { name: 'Mushaf page 12' })).toBeVisible();
         await page.getByRole('button', { name: 'Next page' }).click();
         await expect(page.getByRole('region', { name: 'Mushaf page 13' })).toBeVisible();
       } else {
         await expect(page.getByRole('list', { name: 'Page 11 ayat' })).toBeVisible();
         await page.getByRole('button', { name: 'Continue to next page' }).click();
+        await expect(page.getByRole('list', { name: 'Page 12 ayat' })).toBeVisible();
         await page.getByRole('button', { name: 'Continue to next page' }).click();
         await expect(page.getByRole('list', { name: 'Page 13 ayat' })).toBeVisible();
       }
@@ -107,6 +109,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       const after = await progress(page);
       expect(after.page, `${mode}: the khatm moves on 3 pages`).toBe(14);
       expect(after.month, `${mode}: this month's pages go up by 3`).toBe(before.month + 3);
+      await page.screenshot({ path: `test-results/screens/390/reading-goal-${mode}.png` });
       if (canTick) {
         await page.goto('/today');
         await expect(page.getByRole('checkbox', { name: READING_ACTION }), `${mode}: Done reading ticks the linked action`)
@@ -165,7 +168,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
 
     // Yoruba (QuranEnc) first; if staging can't serve it, Quran Foundation's English, as agreed on #27.
     await choose('yo');
-    // The sources are credited once, under the language setting in You (Muheez, 6 Dec).
+    // Full credits remain in Settings alongside the edition credits on the sheet.
     const credit = page.getByText(/^Quran data provided by Quran Foundation/);
     await expect(credit).toContainText('Quran Foundation');
     await expect(credit).toContainText('QuranEnc.com');
@@ -185,6 +188,9 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
     await expect(translation).not.toHaveText(/^\s*$/);
     expect(await fits(page)).toBe(true);
 
+    const source = await translation.locator('[lang="yo"]').count() ? 'QuranEnc.com' : 'Quran Foundation';
+    await expect(translation).toContainText('· ' + source);
+
     // Tafsir, under the name of its source.
     await sheet.getByRole('button', { name: 'Ibn Kathir' }).click();
     await expect(sheet.getByRole('button', { name: 'Ibn Kathir' })).toHaveAttribute('aria-expanded', 'true');
@@ -192,6 +198,8 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
     await expect(sheet.getByText(/Tafsir is unavailable/)).toBeHidden();
     const tafsir = sheet.locator('[aria-labelledby$="-tafsir"] div[lang]');
     await expect(tafsir).toBeVisible();
+    await expect(sheet.getByRole('region', { name: 'Tafsir' })).toContainText('· Quran Foundation');
+    await sheet.screenshot({ path: 'test-results/screens/390/ayah-sources.png' });
     expect((await tafsir.innerText()).trim().length).toBeGreaterThan(20);
     expect(await fits(page)).toBe(true);
     await sheet.getByRole('button', { name: 'Close' }).click();
