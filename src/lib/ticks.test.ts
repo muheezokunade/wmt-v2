@@ -45,4 +45,40 @@ describe('the tick queue (D-02)', () => {
     expect(rpc).not.toHaveBeenCalled();
     expect(result.refused).toHaveLength(2);
   });
+
+  // G-03 rapid taps (A-01, #27 15 Dec): every tap starts a send. A send that started before the next
+  // tap wrote its old copy of the queue back when it finished, which dropped the newer tap: offline it
+  // was lost, and online the screen fell back to the server's old copy, so the action flicked back.
+  it('G-03 rapid taps: a send that started earlier never drops a newer tap that is still waiting', async () => {
+    let release = () => {};
+    let held = false;
+    rpc.mockImplementation((_fn: string, args: { p_done: boolean }) => {
+      if (!args.p_done) return Promise.resolve({ error: { message: 'TypeError: Failed to fetch' } }); // the untick: offline
+      if (!held) {
+        held = true;
+        return new Promise((resolve) => { release = () => resolve({ error: null }); }); // the tick: slow
+      }
+      return Promise.resolve({ error: null });
+    });
+    const at = Date.now();
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true }, new Date(at));
+    const first = flushTicks('u');
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: false }, new Date(at + 1000));
+    const second = flushTicks('u');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    release();
+    await Promise.all([first, second]);
+    expect(pendingFor('u', '2027-03-10').get('a'), 'the untick still waits for the connection').toBe(false);
+  });
+
+  it('G-03 rapid taps: tells the screen about each tick the server took, before it leaves the queue', async () => {
+    rpc.mockResolvedValue({ error: null });
+    queueTick({ userId: 'u', taskId: 'a', day: '2027-03-10', done: true });
+    const seen: Array<[string, boolean, number]> = [];
+    await flushTicks('u', Date.now(), (tick) => {
+      seen.push([tick.taskId, tick.done, pendingFor('u', '2027-03-10').size]);
+    });
+    expect(seen).toEqual([['a', true, 1]]);
+    expect(pendingFor('u', '2027-03-10').size).toBe(0);
+  });
 });

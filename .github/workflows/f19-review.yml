@@ -1,0 +1,29 @@
+name: F-19 definer review
+# F-19: docs/security/f19-review.md covers every Tier 1 and 2 SECURITY DEFINER function a member can call,
+# as scripts/security/definer-inventory.py finds them now. No database, no secrets, no network.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-review.yml'
+      - 'docs/security/**'
+      - 'scripts/security/definer-inventory.py'
+      - 'scripts/security/f19-review.test.mjs'
+      - 'supabase/migrations/**'
+  push:
+    branches: ['f-19-review-*']
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run scripts/security/f19-review.test.mjs

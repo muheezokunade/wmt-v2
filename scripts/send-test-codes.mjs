@@ -121,7 +121,7 @@ async function main() {
   }
 
   const started = Date.now();
-  const rows = [['n', 'address', 'sent_at', 'accepted', 'arrived (yes/no)', 'minutes to arrive', 'inbox or spam', 'logo and 6-digit code (yes/no)']];
+  const rows = [['n', 'address', 'sent_at', 'accepted', 'arrived (yes/no)', 'minutes to arrive', 'inbox or spam', 'logo and 8-digit code (yes/no)']];
   let accepted = 0;
   for (const [i, email] of addresses.entries()) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, GAP_MS));

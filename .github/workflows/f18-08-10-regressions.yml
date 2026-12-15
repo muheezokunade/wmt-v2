@@ -1,0 +1,77 @@
+name: F18-08/09/10 regressions (before/after)
+# Reviewer, #27 15 Dec 15:00: #413 (F18-08), #414 (F18-09) and #415 (F18-10) merged before their
+# failing-before runs showed in CI. This shows both sides. Before: the three tests (from this commit)
+# on the schema just before #413 (0a3c9bbd0e7198ae40e25671ad3289017935f449 = 784bbe7^) must fail. After: on this commit's schema (main)
+# they must pass. Local databases inside the runner only: no staging, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-08-10-regressions.yml'
+      - 'supabase/tests/database/f18_08_partial_refunds.test.sql'
+      - 'supabase/tests/database/f18_09_invoice_periods.test.sql'
+      - 'supabase/tests/database/f18_10_exit_records.test.sql'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  TESTS: f18_08_partial_refunds f18_09_invoice_periods f18_10_exit_records
+jobs:
+  before:
+    name: Pre-#413 schema fails F18-08, F18-09 and F18-10 (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a3c9bbd0e7198ae40e25671ad3289017935f449
+          persist-credentials: false
+      # The tests came with #413-#415, so take only them from this commit; the schema stays pre-#413.
+      - uses: actions/checkout@v4
+        with:
+          path: pr
+          sparse-checkout: |
+            supabase/tests/database/f18_08_partial_refunds.test.sql
+            supabase/tests/database/f18_09_invoice_periods.test.sql
+            supabase/tests/database/f18_10_exit_records.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Each test on the pre-#413 schema (expect fewer oks than planned)
+        run: |
+          set +e -uo pipefail
+          { echo '### F18-08/09/10 on the pre-#413 schema (784bbe7^)'; } >> "$GITHUB_STEP_SUMMARY"
+          bad=0
+          for t in $TESTS; do
+            out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -f "pr/supabase/tests/database/$t.test.sql" 2>&1)
+            plan=$(grep -oE '^1\.\.[0-9]+' <<<"$out" | cut -d. -f3); oks=$(grep -c '^ok ' <<<"$out")
+            printf '== %s: %s of %s ok\n%s\n' "$t" "$oks" "$plan" "$out"
+            { echo "**$t: $oks of $plan ok**"; echo '```'; grep -E '^(not ok|ok|1\.\.)|ERROR' <<<"$out" | head -12; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            if [ -z "$plan" ] || [ "$oks" -ge "$plan" ]; then echo "::error::$t passed on the pre-#413 schema"; bad=1; fi
+          done
+          exit $bad
+  after:
+    name: Main's schema passes F18-08, F18-09 and F18-10
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Each test with the fixes (expect every planned check ok)
+        run: |
+          set +e -uo pipefail
+          { echo '### F18-08/09/10 with the fixes'; } >> "$GITHUB_STEP_SUMMARY"
+          bad=0
+          for t in $TESTS; do
+            out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -f "supabase/tests/database/$t.test.sql" 2>&1)
+            plan=$(grep -oE '^1\.\.[0-9]+' <<<"$out" | cut -d. -f3); oks=$(grep -c '^ok ' <<<"$out")
+            printf '== %s: %s of %s ok\n%s\n' "$t" "$oks" "$plan" "$out"
+            { echo "**$t: $oks of $plan ok**"; echo '```'; grep -E '^(not ok|ok|1\.\.)|ERROR' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            if [ -z "$plan" ] || [ "$oks" -ne "$plan" ] || grep -qE '^not ok|ERROR' <<<"$out"; then echo "::error::$t did not pass on main"; bad=1; fi
+          done
+          exit $bad

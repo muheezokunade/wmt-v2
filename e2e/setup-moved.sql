@@ -32,6 +32,11 @@ with f as (
 )
 insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
 select space_id, id, :'moved', current_date - 30 from f;
-insert into migration.id_map (old_table, old_id, new_id) values ('users', 'e2e-moved-' || :'moved', :'moved');
+-- A staging dump can capture this mapping mid-test. Real old Auth IDs are UUIDs.
+-- Use a deterministic synthetic UUID so cleanup can recognise only our mapping.
+-- Exercise the same cast as rerun_beta_payments without printing the identifier.
+insert into migration.id_map (old_table, old_id, new_id)
+values ('users', md5('e2e-moved-' || :'moved'::uuid::text)::uuid::text, :'moved')
+returning old_id::uuid is not null as valid_old_uuid \gset
 select count(*) as moved_member_marked from public.onboarding where user_id = :'moved' and from_old_app;
 commit;

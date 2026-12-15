@@ -440,6 +440,43 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
   });
 });
 
+// G-03 rapid taps (A-01, #27 15 Dec): on staging at 390 the confirm sheet opened as "Are you sure?" for an
+// action that showed as ticked. Once the server took a tick it left the queue, and until the next day
+// read came back the screen showed the server's copy from before the tick: the action flicked back.
+describe('Ticks and day reads (G-03 rapid taps)', () => {
+  it("G-03 rapid taps: a tick the server took doesn't flick back before the next day read", async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    const key = myDayKey(TEST_SPACE.id, TEST_USER.id);
+    let land: (d: MyDay) => void = () => {};
+    vi.mocked(ticks.flushTicks).mockImplementation(async (_userId, _now, onSent) => {
+      const queued = JSON.parse(window.localStorage.getItem('wmt.pending-ticks.v1') ?? '[]') as ticks.PendingTick[];
+      if (!queued.length) return { sent: 0, refused: [], offline: false };
+      // A day read already on its way (the minute refresh) carries the server's copy from before the tick...
+      void view.queryClient
+        .fetchQuery({ queryKey: key, staleTime: 0, queryFn: () => new Promise<MyDay>((resolve) => { land = resolve; }) })
+        .catch(() => undefined);
+      // ...then the server takes the tick, and it leaves the queue...
+      for (const tick of queued) await onSent?.(tick);
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      // ...and the old read lands.
+      land(day());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { sent: queued.length, refused: [], offline: false };
+    });
+    try {
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+      expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText('66')).toBeTruthy();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
+  });
+});
+
 describe('A missed renewal (PAY-04)', () => {
   const membershipKey = ['membership', TEST_SPACE.id, TEST_USER.id];
   const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
