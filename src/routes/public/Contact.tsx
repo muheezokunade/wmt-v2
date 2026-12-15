@@ -1,9 +1,9 @@
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
 
-// Replace these two values with the public WMT support contacts before launch.
-const whatsapp = '[WMT WhatsApp link]';
-const email = '[WMT email]';
+// Public WMT support contacts (Muheez, 15 Dec).
+const whatsapp = 'https://wa.me/2348108114407';
+const email = 'info@wemovetomorrow.com';
 
 export function Component() {
   return (
