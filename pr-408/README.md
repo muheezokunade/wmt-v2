@@ -1,6 +1,6 @@
 # Pull request #408
 
-Commit `85ab96280319b851faa4ab439fc52d69cb5c153e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49570696186
+Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49579461381
 
 ## 390 px
 
@@ -17,7 +17,6 @@ Commit `85ab96280319b851faa4ab439fc52d69cb5c153e`, run https://github.com/muheez
 - [app-notifications](390/app-notifications.png)
 - [app-today-close](390/app-today-close.png)
 - [app-today-week](390/app-today-week.png)
-- [app-today](390/app-today.png)
 - [app-welcome-1](390/app-welcome-1.png)
 - [app-welcome-2](390/app-welcome-2.png)
 - [app-welcome-3](390/app-welcome-3.png)
@@ -32,7 +31,6 @@ Commit `85ab96280319b851faa4ab439fc52d69cb5c153e`, run https://github.com/muheez
 - [app-you](390/app-you.png)
 - [ayah-sources](390/ayah-sources.png)
 - [close-your-day-history](390/close-your-day-history.png)
-- [extensions](390/extensions.png)
 - [ivory-cards](390/ivory-cards.png)
 - [leave-booked](390/leave-booked.png)
 - [membership-more-time](390/membership-more-time.png)
