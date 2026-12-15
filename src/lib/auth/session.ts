@@ -4,7 +4,7 @@ import { setRemember } from './storage';
 import { captchaToken } from './turnstile';
 
 /**
- * Sign-in for the whole app (F-06): an email code or Google (07 C20, DEC-06).
+ * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
  * Every call to Supabase Auth is in this folder, so sign-in can be swapped without
  * touching screens (F-11, 01 Engineering Design 5.5 and DEC-07).
  */
@@ -74,7 +74,7 @@ function retryable(error: SupabaseAuthError | Error): boolean {
 }
 
 /**
- * Emails a sign-in code. Creates the account on first use. Retries a dropped connection twice.
+ * Emails an 8-digit code (A-07). Creates the account on first use. Retries a dropped connection twice.
  * F-11: each request carries a fresh Turnstile token when this build has a site key (tokens are one-use).
  */
 export async function sendCode(email: string): Promise<void> {
@@ -207,6 +207,6 @@ export function callbackFailure(search: string, hash: string, now = Date.now()):
   return {
     method: 'email',
     title: 'That email link didn’t sign you in',
-    lead: 'Links only work in the browser you asked from. Go back and sign in with the code from your email instead.',
+    lead: 'Links only work in the browser you asked from. Go back and sign in with the 8-digit code from your email instead.',
   };
 }

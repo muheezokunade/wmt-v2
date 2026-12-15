@@ -24,7 +24,7 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
     sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
   }, email);
   await page.goto('/signin/code');
-  await page.getByLabel('6-digit code', { exact: true }).fill(code);
+  await page.getByLabel('8-digit code', { exact: true }).fill(code);
 
   // No invite: the move already made them a member, so they go straight to their welcome.
   await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 60_000 });

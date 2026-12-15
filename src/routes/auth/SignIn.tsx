@@ -6,7 +6,7 @@ import { AuthScreen } from './AuthScreen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 
-/** Sign in, step 1: email, then an email code or Google (07 C20; canvas SignIn). */
+/** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
