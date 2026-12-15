@@ -1,8 +1,35 @@
 import { handle, retryDue, sweepPending, type Env } from './handler';
-import { RECONCILE_CRON, reconcile } from './reconcile';
+import { reconcile } from './reconcile';
 import { chargeRenewals } from './renewals';
 
-export const SWEEP_CRON = '* * * * *';
+/**
+ * A-03 (#333): the one production cron (wrangler.toml). Workers Free allows 5 crons per account and 50
+ * subrequests per run, so the Worker has a single every-minute cron and does one job per run:
+ *   00:32 UTC            reconcile with Paystack (PAY-05), in a sweep slot so no retry run is lost
+ *   minutes 0, 5, 10…    retry webhook events whose verify failed for a passing reason (PAY-03)
+ *   minutes 1, 6, 11…    charge the renewals that are due (PAY-04)
+ *   every other minute   apply payments Paystack has that we missed (PAY-08)
+ * Staging has no cron: .github/workflows/staging-jobs.yml runs a job there on demand.
+ */
+export const PAYMENTS_CRON = '* * * * *';
+export type PaymentsJob = 'reconcile' | 'retries' | 'renewals' | 'sweep';
+
+export function jobAt(scheduledTime: number): PaymentsJob {
+  const at = new Date(scheduledTime);
+  if (at.getUTCHours() === 0 && at.getUTCMinutes() === 32) return 'reconcile';
+  const slot = at.getUTCMinutes() % 5;
+  return slot === 0 ? 'retries' : slot === 1 ? 'renewals' : 'sweep';
+}
+
+/** Runs one job; resolves false (and logs cron_failed) when it fails, never rejects. */
+export function runJob(job: PaymentsJob, env: Env): Promise<boolean> {
+  const work: Promise<unknown> = job === 'reconcile' ? reconcile(env) : job === 'retries' ? retryDue(env) : job === 'renewals' ? chargeRenewals(env) : sweepPending(env);
+  return work.then(() => true, (error: unknown) => {
+    // Audit (6 Dec): a failing run was dropped silently; log it.
+    console.error(JSON.stringify({ event: 'cron_failed', job, message: error instanceof Error ? error.message.slice(0, 200) : 'error' }));
+    return false;
+  });
+}
 
 // The one Workers runtime type this file uses (no @cloudflare/workers-types in this repo).
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
@@ -22,24 +49,8 @@ export default {
       });
     }
   },
-  // Every 5 minutes (wrangler.toml): retry events whose verify failed for a passing reason, and
-  // charge the renewals that are due (PAY-04). Nightly at 00:30 UTC: reconcile with Paystack (PAY-05).
-  scheduled(event: { cron?: string }, env: Env, ctx: ExecutionContext): void {
-    // PAY-08 (audit, 6 Dec): every minute, apply payments Paystack has that we missed.
-    if (event.cron === SWEEP_CRON) {
-      ctx.waitUntil(sweepPending(env).catch((error: unknown) => {
-        console.error(JSON.stringify({ event: 'cron_failed', job: 'pending_sweep', message: error instanceof Error ? error.message.slice(0, 200) : 'error' }));
-      }));
-      return;
-    }
-    ctx.waitUntil(event.cron === RECONCILE_CRON ? reconcile(env) : Promise.allSettled([retryDue(env), chargeRenewals(env)]).then((results) => {
-      // Audit (6 Dec): a failing sweep or renewal run was dropped silently; log it.
-      results.forEach((result, i) => {
-        if (result.status === 'rejected') {
-          console.error(JSON.stringify({ event: 'cron_failed', job: i === 0 ? 'webhook_retries' : 'renewals',
-            message: result.reason instanceof Error ? result.reason.message.slice(0, 200) : 'error' }));
-        }
-      });
-    }));
+  // A-03: one job per run, chosen by the minute (see jobAt above).
+  scheduled(event: { cron?: string; scheduledTime?: number }, env: Env, ctx: ExecutionContext): void {
+    ctx.waitUntil(runJob(jobAt(event.scheduledTime ?? Date.now()), env));
   },
 };

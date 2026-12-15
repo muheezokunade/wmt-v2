@@ -37,6 +37,14 @@ name: Staging proofs
 #                     Grow → Money → Donated for missed days: Today, This month and All time equal the
 #                     SHOWS line in the run summary (the ₦7,000 gift is in none of them), the unpaid
 #                     ₦3,000 shows as a card with Mark as paid, and History lists the new ones.
+#   d20-extensions    D-20: a qa-proof member (d11-new-member) with no paid membership yet asks for more
+#                     time on an open ₦5,000 donation (due in 3 days) and on a renewal in grace (a
+#                     synthetic membership with no card, grace to 4 days on), each with a reason. The
+#                     owner's push is not sent. Check: as the owner on staging-test, Admin → Extensions
+#                     lists both with their reasons and deadlines; approve one (pick a later date) and
+#                     decline the other, then run d20-check.
+#   d20-check         D-20, read-only: what each decision did. Check: it ends DONE (approved: the new
+#                     deadline, no longer blocks ticking; declined: the old deadline stands).
 #   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
 #
 # Signing in as a test member: on the staging-test sign-in page, open the browser console and run
@@ -50,7 +58,7 @@ on:
       proof:
         description: Which proof to run (see the runbook at the top of this file)
         type: choice
-        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, signin-code]
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, d20-extensions, d20-check, signin-code]
       first_name:
         description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
         required: false
@@ -224,6 +232,24 @@ jobs:
           echo "$out"
           { echo "### G-19: donations for $FIRST_NAME"; echo '```'; echo "$out"; echo '```'
             echo "Check: sign in as $FIRST_NAME (signin-code for a fresh code), Grow → Money → Donated for missed days: Today, This month and All time equal the SHOWS line above; the ₦7,000 personal gift is in none of them; the unpaid ₦3,000 shows as a card with Mark as paid; History lists the new donations."; } >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: "D-20: two extension requests for the owner"
+        if: inputs.proof == 'd20-extensions'
+        run: |
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/d20-extensions.sql)
+          echo "$out"
+          { echo "### D-20: $FIRST_NAME asked for more time twice"; echo '```'; echo "$out"; echo '```'
+            echo "Check: as the owner on staging-test, Admin → Extensions lists both requests with these reasons and deadlines. Approve one with a later date and decline the other, then run d20-check for $FIRST_NAME."; } >> "$GITHUB_STEP_SUMMARY"
+      - name: "D-20: what the owner's decisions did"
+        if: inputs.proof == 'd20-check'
+        run: |
+          set +e
+          out=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v first_name="$FIRST_NAME" -f scripts/staging/proofs/d20-check.sql 2>&1)
+          status=$?
+          set -e
+          echo "$out"
+          { echo "### D-20 check for $FIRST_NAME"; echo '```'; echo "$out"; echo '```'
+            echo "Check: it ends DONE. Signed in as $FIRST_NAME: the approved item shows its new date (Today's card or You → Membership), and the declined one its old deadline."; } >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: A fresh sign-in code (qa-proof test members only)
         if: inputs.proof == 'signin-code'

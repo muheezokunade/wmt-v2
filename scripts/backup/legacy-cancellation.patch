@@ -1,0 +1,26 @@
+diff --git a/supabase/tests/database/44_cancel_membership.test.sql b/supabase/tests/database/44_cancel_membership.test.sql
+index 9ac8ce8..94cd5a0 100644
+--- a/supabase/tests/database/44_cancel_membership.test.sql
++++ b/supabase/tests/database/44_cancel_membership.test.sql
+@@ -91 +91,5 @@ select set_config('wmt.test_now', '2027-03-06 09:00+00', true);
+-select is(private.end_cancelled_memberships(), 1, 'the trial member''s access ends with the trial');
++-- Checked on this test's own rows: on a restored copy of staging (F-09), other cancelled memberships
++-- end too (Muheez's PAY-06 live test, 12 Dec), so the function's count isn't ours alone.
++select private.end_cancelled_memberships();
++select is((select status::text from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f2'), 'ended',
++  'the trial member''s access ends with the trial');
+@@ -93 +97,3 @@ select set_config('wmt.test_now', '2027-03-10 10:30+00', true);
+-select is(private.end_cancelled_memberships(), 1, 'the paid member''s at the end of the paid month');
++select private.end_cancelled_memberships();
++select is((select status::text from public.subscriptions where id = 'f6000000-0000-4000-8000-0000000000f1'), 'ended',
++  'the paid member''s at the end of the paid month');
+@@ -98 +104,8 @@ select results_eq(
+-select is(private.end_cancelled_memberships(), 0, 'safe to run twice');
++create temp table before_rerun as
++select (select count(*) from public.membership_exits where space_id = 'f6000000-0000-4000-8000-0000000000a1') as exits,
++       (select count(*) from public.audit_log where space_id = 'f6000000-0000-4000-8000-0000000000a1') as audits;
++select private.end_cancelled_memberships();
++select results_eq(
++  $$ select (select count(*) from public.membership_exits where space_id = 'f6000000-0000-4000-8000-0000000000a1'),
++            (select count(*) from public.audit_log where space_id = 'f6000000-0000-4000-8000-0000000000a1') $$,
++  $$ select exits, audits from before_rerun $$, 'safe to run twice');

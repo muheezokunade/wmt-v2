@@ -19,7 +19,7 @@ export type StoredFile = {
   created_at: string;
 };
 
-export type FileFailure = 'not_signed_in' | 'not_allowed' | 'too_large' | 'invalid_file' | 'network' | 'unavailable' | 'server';
+export type FileFailure = 'not_signed_in' | 'not_allowed' | 'too_large' | 'invalid_file' | 'paused' | 'network' | 'unavailable' | 'server';
 
 export class FileError extends Error {
   readonly reason: FileFailure;
@@ -59,6 +59,8 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   if (response.status === 403 || response.status === 404) throw new FileError('not_allowed');
   if (response.status === 413) throw new FileError('too_large');
   if (response.status === 400 || response.status === 415) throw new FileError('invalid_file');
+  // F-13: the team has paused uploads (public.feature_flags).
+  if (response.status === 503 && ((await response.json().catch(() => ({}))) as { error?: string }).error === 'feature_paused') throw new FileError('paused');
   throw new FileError('server');
 }
 

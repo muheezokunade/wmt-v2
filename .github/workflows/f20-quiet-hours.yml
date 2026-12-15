@@ -1,0 +1,51 @@
+name: F-20 quiet hours per Space (local)
+# F-20 part 3 regression test (#273). pgTAP on a fresh LOCAL database only: nothing reaches staging or
+# production, no reminders are sent and there are no secrets.
+#   database - each Space holds reminders in its own quiet hours, and only its owner changes them.
+#   suite    - on branch pushes, the whole pgTAP suite, so a clash with an older test shows early.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f20-notifications.yml'
+      - 'supabase/tests/database/f20_quiet_hours.test.sql'
+      - 'supabase/migrations/20270221119000_f20_quiet_hours.sql'
+  push:
+    branches: ['f-20-quiet-hours']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f20-quiet-hours-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Quiet hours per Space
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f20_quiet_hours.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
