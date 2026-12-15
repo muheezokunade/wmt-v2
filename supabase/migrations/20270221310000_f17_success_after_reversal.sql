@@ -1,0 +1,135 @@
+-- F-17 (Codex's resilience run on #344, "Late success reopened a reversed payment"; Reviewer, #27 15 Dec):
+-- apply_payment_success stopped only on 'success', so a charge.success arriving after a chargeback or a
+-- full refund had reversed the payment set it back to paid and added another period. It now returns
+-- 'already' for a reversed payment (the webhook stops retrying) and records it once. Body otherwise as
+-- 20270221245000 (F18-11).
+
+create or replace function public.apply_payment_success(p_reference text, p_verified jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  p public.payments;
+  v_plan public.member_plans;
+  v_sub public.subscriptions;
+  v_customer uuid;
+  v_method uuid;
+  v_paid_at timestamptz := coalesce(nullif(p_verified ->> 'paid_at', '')::timestamptz, now());
+  v_auth jsonb := p_verified -> 'authorization';
+  v_start timestamptz;
+  v_channel public.payment_channel;
+  v_cancelled public.subscriptions;
+begin
+  select * into p from public.payments where reference = p_reference for update;
+  if p.id is null then return 'unknown'; end if;
+  if p.status = 'success' then return 'already'; end if;
+  -- F-17: a chargeback or a full refund reversed it. A success that still arrives (a late webhook,
+  -- a retry, the pending sweep) never reopens it or adds a period; one audit row says it came.
+  if p.status = 'reversed' then
+    if not exists (select 1 from public.audit_log a where a.target_id = p.id and a.action = 'payment.success_after_reversal') then
+      insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+      values (p.space_id, null, 'payment.success_after_reversal', 'payments', p.id,
+              jsonb_build_object('reference', p.reference, 'amount_kobo', p.amount_kobo));
+    end if;
+    return 'already';
+  end if;
+  if coalesce(p_verified ->> 'status', '') <> 'success'
+     or (p_verified ->> 'amount')::bigint is distinct from p.amount_kobo
+     or upper(coalesce(p_verified ->> 'currency', '')) <> p.currency then
+    update public.payments set gateway_response = left('mismatch: ' || coalesce(p_verified ->> 'status', '?') || ' '
+           || coalesce(p_verified ->> 'amount', '?') || ' ' || coalesce(p_verified ->> 'currency', '?'), 200)
+     where id = p.id;
+    insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+    values (p.space_id, null, 'payment.mismatch', 'payments', p.id, jsonb_build_object('reference', p_reference));
+    return 'mismatch';
+  end if;
+
+  v_channel := case p_verified ->> 'channel'
+    when 'card' then 'card' when 'bank_transfer' then 'bank_transfer' when 'ussd' then 'ussd' when 'bank' then 'bank'
+    when 'mobile_money' then 'mobile_money' when 'qr' then 'qr' else 'other' end;
+
+  -- The member's Paystack customer.
+  if p.user_id is not null then
+    insert into public.billing_customers as c (space_id, user_id, paystack_customer_code, email)
+    values (p.space_id, p.user_id, p_verified #>> '{customer,customer_code}', coalesce(p_verified #>> '{customer,email}', ''))
+    on conflict (space_id, user_id) do update
+      set paystack_customer_code = coalesce(excluded.paystack_customer_code, c.paystack_customer_code),
+          email = case when excluded.email <> '' then excluded.email else c.email end
+    returning c.id into v_customer;
+  end if;
+
+  -- A reusable card authorization, for renewals (PAY-04). Never the card number.
+  if v_customer is not null and coalesce((v_auth ->> 'reusable')::boolean, false) and v_auth ->> 'authorization_code' is not null then
+    update public.payment_methods set is_default = false where customer_id = v_customer and is_default;
+    insert into public.payment_methods as m (space_id, customer_id, authorization_code, signature, channel, card_brand, last4,
+                                             exp_month, exp_year, bank, reusable, is_default)
+    values (p.space_id, v_customer, v_auth ->> 'authorization_code', v_auth ->> 'signature', v_channel, v_auth ->> 'brand',
+            v_auth ->> 'last4', nullif(v_auth ->> 'exp_month', '')::smallint, nullif(v_auth ->> 'exp_year', '')::smallint,
+            v_auth ->> 'bank', true, true)
+    on conflict (authorization_code) do update set is_default = true, disabled_at = null
+    returning m.id into v_method;
+  end if;
+
+  update public.payments
+     set status = 'success', paystack_id = nullif(p_verified ->> 'id', '')::bigint, channel = v_channel,
+         fees_kobo = nullif(p_verified ->> 'fees', '')::bigint, paid_at = v_paid_at, verified_at = now(),
+         gateway_response = left(p_verified ->> 'gateway_response', 200), payment_method_id = coalesce(v_method, payment_method_id)
+   where id = p.id;
+  if p.invoice_id is not null then
+    update public.invoices set status = 'paid', paid_at = v_paid_at where id = p.invoice_id;
+  end if;
+
+  -- Membership: one more period, from the later of now-paid and the current period's end.
+  if p.kind = 'membership' and p.user_id is not null then
+    select * into v_sub from public.subscriptions
+     where space_id = p.space_id and user_id = p.user_id and status not in ('cancelled', 'ended')
+     order by created_at desc limit 1 for update;
+    if v_sub.id is null then
+      -- F18-11: a payment begun before she cancelled that arrives after it never restarts the
+      -- membership. It stays paid, and admins see it flagged for a refund by hand.
+      select s.* into v_cancelled from public.subscriptions s
+       where s.space_id = p.space_id and s.user_id = p.user_id and s.status in ('cancelled', 'ended')
+         and s.cancelled_at is not null and s.cancelled_at >= p.created_at
+       order by s.cancelled_at desc limit 1;
+    end if;
+    if v_sub.id is null and v_cancelled.id is not null then
+      insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+      values (p.space_id, null, 'payment.after_cancel', 'payments', p.id,
+              jsonb_build_object('reference', p_reference, 'amount_kobo', p.amount_kobo, 'cancelled_at', v_cancelled.cancelled_at));
+    elsif v_sub.id is null then
+      select * into v_plan from public.member_plans where space_id = p.space_id and active order by created_at limit 1;
+      if v_plan.id is not null then
+        insert into public.subscriptions (space_id, user_id, plan_id, status) values (p.space_id, p.user_id, v_plan.id, 'active')
+        returning * into v_sub;
+      end if;
+    else
+      select * into v_plan from public.member_plans where id = v_sub.plan_id;
+    end if;
+    if v_sub.id is not null then
+      v_start := greatest(v_paid_at, coalesce(v_sub.current_period_end, v_paid_at));
+      update public.subscriptions
+         set status = 'active', current_period_start = v_start,
+             current_period_end = v_start + make_interval(months => coalesce(v_plan.interval_months, 1)),
+             next_charge_at = v_start + make_interval(months => coalesce(v_plan.interval_months, 1)),
+             failed_attempts = 0, grace_ends_at = null, trial_ends_at = null,
+             payment_method_id = coalesce(v_method, payment_method_id)
+       where id = v_sub.id;
+      if p.invoice_id is not null then
+        -- F18-09: record the period this payment bought on its invoice, whether or not the invoice
+        -- already named the subscription (checkout during a trial, card renewals).
+        update public.invoices set subscription_id = v_sub.id, period_start = v_start,
+               period_end = v_start + make_interval(months => coalesce(v_plan.interval_months, 1))
+         where id = p.invoice_id and period_start is null;
+      end if;
+    end if;
+  end if;
+
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values (p.space_id, null, 'payment.succeeded', 'payments', p.id,
+          jsonb_build_object('reference', p_reference, 'amount_kobo', p.amount_kobo, 'channel', v_channel));
+  return 'applied';
+end;
+$function$;
+
