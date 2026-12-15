@@ -1,0 +1,44 @@
+name: AP-01 readiness dashboard (tests)
+# AP-01 (#277): the dashboard's tests on fake data, then a read-only dry run against this repo that
+# prints the body it would publish. Writes nothing: no issue is created or edited here.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ap01-readiness.yml'
+      - '.github/workflows/readiness.yml'
+      - 'scripts/readiness/**'
+      - 'docs/engineering/readiness.json'
+  push:
+    branches: ['ap-01-readiness*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+  actions: read
+concurrency:
+  group: ap01-readiness-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: AP-01 tests (fake data, no network)
+        run: npx vitest run scripts/readiness
+      - name: Dry run against this repo (read-only)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/readiness/dashboard.mjs --dry-run > body.md
+          grep -q '^<!-- wmt-readiness:v1 -->$' body.md
+          grep -q '^| \*\*64.5\*\* | 90 | CONDITIONAL GO | NO-GO |$' body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
