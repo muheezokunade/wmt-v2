@@ -100,7 +100,9 @@ select private.trial_payments(); select private.trial_payments();
 select is((select count(*)::int from public.notifications where user_id = 'f1891000-0000-4000-8000-0000000000a1' and dedupe_key like 'trial-pay:%'), 1,
   'F18-P1 trial: one "trial ends" reminder, however often the job runs');
 select set_config('wmt.test_now', '2027-03-11 09:00+00', true) is null;
-select is(private.trial_payments(), 1, 'F18-P1 trial: at its end the trial is ended');
+-- The job counts every Space's trials (a restored staging copy has others), so check hers.
+create temp table f18_trial_run as select private.trial_payments() as n;
+select is((select n from f18_trial_run) >= 1 and (pg_temp.sub()).status::text = 'past_due', true, 'F18-P1 trial: at its end the trial is ended');
 select is(private.trial_payments(), 0, 'F18-P1 repeats: running the job again ends nothing more');
 select is((pg_temp.sub()).status::text || ', grace to ' || to_char((pg_temp.sub()).grace_ends_at at time zone 'UTC', 'DD Mon HH24:MI'),
   'past_due, grace to 15 Mar 23:00', 'F18-P1 trial: past due, with 5 days'' grace from the trial''s end');
@@ -180,7 +182,11 @@ select is((select amount_kobo || ' kobo for ' || days_remaining || ' days, acces
              from public.membership_exits where user_id = 'f1891000-0000-4000-8000-0000000000a1'),
   '5000000 kobo for 10 days, access to 16 May', 'F18-P1 exit: one exit row with the quoted charge and access to the paid end');
 select set_config('wmt.test_now', '2027-05-17 10:00+00', true) is null;
-select is(private.end_cancelled_memberships(), 1, 'F18-P1 exit: after the paid end, the membership ends');
+-- The job ends every Space's cancelled memberships (a restored staging copy has others), so check hers.
+create temp table f18_end_run as select private.end_cancelled_memberships() as n;
+select is((select n from f18_end_run) >= 1
+          and exists (select 1 from public.subscriptions where user_id = 'f1891000-0000-4000-8000-0000000000a1' and status = 'ended'),
+  true, 'F18-P1 exit: after the paid end, the membership ends');
 select is(private.end_cancelled_memberships(), 0, 'F18-P1 repeats: ending again does nothing');
 
 -- ---- Reconstruction
