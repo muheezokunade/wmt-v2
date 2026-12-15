@@ -26,7 +26,7 @@ function busy(available = 500) {
     if (name === 'payment_queue_age') return new Response('42');
     if (name === 'due_webhook_retries') return new Response(JSON.stringify(take(100).map((i) => ({ id: `e${i}`, event: 'charge.success', payload: { data: { reference: `wmt-${i}` } } }))));
     if (name === 'claim_renewals') return new Response(JSON.stringify(take(1000).map((i) => ({ subscription_id: `s${i}`, reference: `wmt_r${i}`, amount_kobo: 500000, currency: 'NGN', email: 'm@example.test', authorization_code: 'AUTH_x' }))));
-    if (name === 'pending_payments_to_verify') return new Response(JSON.stringify(take(50).map((i) => ({ reference: `wmt-${i}` }))));
+    if (name === 'claim_pending_payments') return new Response(JSON.stringify(take(50).map((i) => ({ reference: `wmt-${i}`, attempts: 1 }))));
     if (url.includes('/transaction/verify/')) return new Response(JSON.stringify({ status: true, data: { status: 'success', amount: 500000, currency: 'NGN' } }));
     if (url.endsWith('/transaction/charge_authorization')) return new Response(JSON.stringify({ status: true, data: { status: 'failed', gateway_response: 'Declined' } }));
     if (name === 'apply_payment_success') return new Response(JSON.stringify('applied'));
