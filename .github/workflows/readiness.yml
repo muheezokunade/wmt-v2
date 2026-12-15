@@ -1,0 +1,47 @@
+name: Engineering readiness
+# AP-01 (#277): rewrites the pinned issue "WMT Engineering Readiness" from the hardening issues'
+# labels, open check-failure issues, the latest CI run on main and each scheduled check, plus the
+# Reviewer's judgement in docs/engineering/readiness.json. It writes to that one issue only, with
+# this run's own GITHUB_TOKEN. No other secrets, no staging, no production.
+on:
+  issues:
+    types: [opened, closed, reopened, labeled, unlabeled]
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  actions: read
+concurrency:
+  # One at a time; a newer pending run replaces an older pending one, so the latest state wins.
+  group: readiness
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/readiness
+            docs/engineering
+            .github/workflows
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Rewrite the readiness issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/readiness/dashboard.mjs --publish > body.md 2> result.txt || { cat result.txt; exit 1; }
+          cat result.txt
+          { echo "### $(cat result.txt)"; echo; cat body.md; } >> "$GITHUB_STEP_SUMMARY"
