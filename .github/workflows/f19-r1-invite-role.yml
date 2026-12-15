@@ -1,0 +1,63 @@
+name: F19-R1 invite roles
+# F19-R1 (F-19 review, #381): only an owner's invite can make someone an admin, mentor or moderator.
+# Runs supabase/tests/database/f19_r1_invite_role.test.sql on a LOCAL disposable database: on main's
+# schema an admin's invite still makes admins (red); with the migration it can't (green).
+# No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-r1-invite-role.yml'
+      - 'supabase/tests/database/f19_r1_invite_role.test.sql'
+      - 'supabase/migrations/20270221194000_f19_r1_invite_role.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: F19-R1 on main's schema (expect admins to make admins)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that file from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/database/f19_r1_invite_role.test.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F19-R1 test on main
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f pr/supabase/tests/database/f19_r1_invite_role.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R1 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'not ok 2 - F19-R1: an admin cannot make an admin invite' <<<"$out"
+          grep -qx "not ok 4 - F19-R1: an admin's old admin invite joins you as a member" <<<"$out"
+          grep -qx 'ok 6 - F19-R1: the owner'"'"'s admin invite still makes an admin' <<<"$out"
+  after:
+    name: F19-R1 with the migration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F19-R1 test with the migration
+        run: |
+          set -euo pipefail
+          out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f19_r1_invite_role.test.sql)
+          printf '%s\n' "$out"
+          { echo '### F19-R1 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -qx '1\.\.7' <<<"$out" && [ "$(grep -c '^ok ' <<<"$out")" -eq 7 ] && ! grep -q '^not ok' <<<"$out"

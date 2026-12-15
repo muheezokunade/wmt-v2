@@ -230,7 +230,7 @@ secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
 max_frequency = "60s"  # F-11: one sign-in code a minute per address (F-06's first resend step); smtp_max_frequency in auth.json
 # Number of characters used in the email OTP.
-otp_length = 6
+otp_length = 8  # A-07: 8-digit sign-in codes (staging and production: supabase/auth.json)
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 600  # F-12: "It works for 10 minutes" (07 C20)
 
