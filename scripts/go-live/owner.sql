@@ -4,6 +4,9 @@
 -- admin (one owner per Space). Audited. Run by .github/workflows/go-live.yml with -v first_name=...
 \set ON_ERROR_STOP on
 begin;
+-- Accounts made before the migrations ran on production have no profile: the new-user trigger
+-- didn't exist yet (15 Dec: 1 account, 0 profiles). Give them the empty profile it would have made.
+insert into public.profiles (id) select u.id from auth.users u on conflict (id) do nothing;
 create temp table target on commit drop as
 select sp.id as space_id, p.id as user_id
   from public.profiles p cross join public.spaces sp
