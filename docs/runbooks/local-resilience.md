@@ -20,12 +20,12 @@ Read elapsed times from the job. These measure local recovery, excluding schedul
 | Expired file session | No download link on HTTP 401. No storage access. | Renew credentials and retry. The second request succeeds in the fixture. |
 | Email failure | Sign-in code unavailable or delivery uncertain. | The sign-in alert advises checking mail, Google or waiting. Manual retry. |
 | Failed preview | Redirect, unavailable route or missing bundle can make navigation unusable. | Smoke exits unsuccessfully. Inspect and redeploy. No hosted deployment occurs in the test. |
-| Report lost on push 101 of 401 | In the queue model one delivery is ambiguous and 99 claimed notifications are unsent. | The Worker rejects. Two further ticks process the 201 unclaimed rows. Investigate the 100 left sending before any replay to avoid duplicates. |
+| Report lost on push 101 of 401 | The Worker reports a failed tick but finishes the rest of its batch. One recipient may see a repeat. | With 15 per minute and a ten-minute lease, the model reclaims only the ambiguous row on minute 16. All 401 are acknowledged after 27 ticks, with 402 delivery attempts. |
 | Connection exhaustion | The limited fixture role cannot start a second transaction. | Connection refusal then a successful probe after releasing the first connection. |
 | Mid-migration error | A partial test table must never appear. | Transaction aborts on division by zero. Correct the migration before retrying. |
 | Job disconnect before commit | The day and coin entry must both be absent. | Retry the transaction once and verify one of each. This simulates a client disconnect, not hosted job termination. |
 | Duplicate or delayed payment event | A duplicate must not credit another period. A reversed payment must remain reversed when an earlier success arrives late. | Check RPC results and the stored status. Escalate any reopened payment to the payments owner for reconciliation. |
 
-The queue fixture models the claim protocol. Its stranded count documents an unresolved risk.
+The Worker test models the claim clock. The Postgres job separately tests the real A-03 lease, claim limits and exhausted attempts.
 It does not establish actual delivery or database retry timing. End-user recovery times,
 external alerts and hosted provider recovery remain unmeasured.

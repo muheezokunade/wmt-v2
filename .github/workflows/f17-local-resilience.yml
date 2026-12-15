@@ -31,4 +31,5 @@ jobs:
         with:
           version: 2.122.1
       - run: supabase db start
+      - run: supabase test db supabase/tests/database/a03_notification_claim.test.sql
       - run: python3 scripts/resilience/postgres.py

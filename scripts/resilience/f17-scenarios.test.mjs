@@ -37,9 +37,10 @@ describe('F-17 recovery after interruption', () => {
     expect(await cases.expiredSession()).toEqual({ statuses: [401, 200], signedFor: ['renewed'] });
   });
 
-  it('halts after a lost report and drains the unclaimed backlog on subsequent ticks', async () => {
+  it('reports one failed tick and retries only the ambiguous delivery after the ten-minute lease', async () => {
     expect(await cases.interruptedSender()).toEqual({
-      claimed: [200, 200, 1, 0], acknowledged: 301, stranded: 100, pushed: 302,
+      claimed: [...Array(26).fill(15), 12], acknowledged: 401, stranded: 0, pushed: 401,
+      rejectedAt: 6, repeats: [{ tag: '100', minute: 16 }],
     });
   });
 });

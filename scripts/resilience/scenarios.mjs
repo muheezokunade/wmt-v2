@@ -116,7 +116,9 @@ export async function expiredSession() {
 // Model queued -> sending -> sent. A lost report has an ambiguous delivery outcome.
 export async function interruptedSender() {
   const queued = Array.from({ length: 401 }, (_, i) => ({ id: String(i), devices: [{}] }));
-  const sending = new Set();
+  const sending = new Map();
+  let minute = 0;
+  const repeats = [];
   const pushed = new Set();
   const claimed = [];
   let acknowledged = 0;
@@ -125,9 +127,16 @@ export async function interruptedSender() {
     if (url.origin !== DB) return neverForward(url);
     const args = JSON.parse(init.body);
     if (url.pathname === '/rest/v1/rpc/claim_notifications') {
+      // Each clock tick represents a minute. The SQL lease is separately checked by pgTAP.
+      for (const [id, claim] of sending) {
+        if (minute - claim.minute >= 10) {
+          sending.delete(id);
+          queued.unshift(claim.row);
+        }
+      }
       const batch = queued.splice(0, args.p_limit);
       claimed.push(batch.length);
-      for (const row of batch) sending.add(row.id);
+      for (const row of batch) sending.set(row.id, { row, minute });
       return Response.json(batch);
     }
     if (url.pathname !== '/rest/v1/rpc/report_notification') return neverForward(url);
@@ -140,14 +149,20 @@ export async function interruptedSender() {
       SEND_ENABLED: 'true', VAPID_PUBLIC_KEY: 'fixture-only', VAPID_PRIVATE_KEY: 'fixture-only' },
     async (_, payload) => {
       const { tag } = JSON.parse(payload);
-      if (pushed.has(tag)) throw new Error('Duplicate push');
+      if (pushed.has(tag)) repeats.push({ tag, minute });
       pushed.add(tag);
       return 201;
     });
-    await tick().then(() => { throw new Error('Lost report silently ignored'); }, error => {
-      if (error.message !== 'F-17 fake connection dropped') throw error;
-    });
-    for (let i = 0; i < 3; i++) await tick();
-    return { claimed, acknowledged, stranded: sending.size, pushed: pushed.size };
+    let rejectedAt;
+    for (; minute < 30; minute++) {
+      try {
+        await tick();
+      } catch (error) {
+        if (rejectedAt !== undefined || !error.message.startsWith('Notification delivery report failed')) throw error;
+        rejectedAt = minute;
+      }
+      if (!queued.length && !sending.size) break;
+    }
+    return { claimed, acknowledged, stranded: sending.size, pushed: pushed.size, repeats, rejectedAt };
   });
 }
