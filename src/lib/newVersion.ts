@@ -4,7 +4,12 @@
  * won't run as code). Chrome, Firefox and Safari word it differently.
  */
 export function isChunkError(error: unknown): boolean {
-  return error instanceof Error && /dynamically imported module|Importing a module script failed|module script/i.test(error.message);
+  return error instanceof Error && isChunkErrorMessage(error.message);
+}
+
+/** The same check on a message alone, for an error report that carries only its text. */
+export function isChunkErrorMessage(message: string | undefined): boolean {
+  return typeof message === 'string' && /dynamically imported module|Importing a module script failed|module script/i.test(message);
 }
 
 const RELOADED = 'wmt.reloadedForNewVersion';

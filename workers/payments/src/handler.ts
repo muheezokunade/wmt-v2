@@ -17,6 +17,7 @@
  */
 import { checkout, verifyReturn } from './checkout';
 import { adminRefund, refundProgress } from './adminRefund';
+import { batchSize, logJob, type PaymentsJobName } from './limits';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -28,6 +29,10 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
   /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
   ALLOW_PREVIEW_ORIGINS?: string;
+  /** AP-08 (#296): claim sizes per run, bounded by limits.ts (unset: the default). */
+  RETRIES_BATCH_SIZE?: string;
+  RENEWALS_BATCH_SIZE?: string;
+  SWEEP_BATCH_SIZE?: string;
 }
 
 export type Deps = {
@@ -217,10 +222,19 @@ async function webhook(request: Request, env: Env, deps: Deps): Promise<Response
 
 /** The sweep: re-verifies charge.success events whose last attempt didn't finish. */
 export async function retryDue(env: Env): Promise<string[]> {
-  const due = await rpc<Array<{ id: string; event: string; payload: { data?: Record<string, unknown> } }>>(env, 'due_webhook_retries', { p_limit: 20 });
+  const started = Date.now();
+  const limit = batchSize('retries', env);
+  const queueAge = await queueAgeOf(env, 'retries');
+  const due = await rpc<Array<{ id: string; event: string; payload: { data?: Record<string, unknown> } }>>(env, 'due_webhook_retries', { p_limit: limit });
   const results: string[] = [];
   for (const item of due ?? []) results.push(await process(env, item.id, item.event, item.payload?.data ?? {}));
+  logJob({ job: 'retries', limit, claimed: due?.length ?? 0, queue_age_s: queueAge, ms: Date.now() - started });
   return results;
+}
+
+/** AP-08: seconds the oldest due item of a job has waited (null when none, or if the read fails). */
+export function queueAgeOf(env: Env, job: PaymentsJobName): Promise<number | null> {
+  return rpc<number | null>(env, 'payment_queue_age', { p_job: job }).then((age) => (typeof age === 'number' ? age : null), () => null);
 }
 
 /**
@@ -256,9 +270,15 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
  * PAY-08 (audit, 6 Dec): every minute, pending payments started 2 to 30 minutes ago are verified with
  * Paystack and the paid ones applied, so a lost webhook or a closed tab doesn't leave a paid member
  * without access. Returns how many were applied.
+ *
+ * AP-08 (#297): claim_pending_payments hands out the oldest first and leases each for 2 minutes, so
+ * overlapping runs never verify the same payment, and one whose run died is claimed again later.
  */
 export async function sweepPending(env: Env): Promise<number> {
-  const due = await rpc<Array<{ reference: string }>>(env, 'pending_payments_to_verify', { p_limit: 20 });
+  const started = Date.now();
+  const limit = batchSize('sweep', env);
+  const queueAge = await queueAgeOf(env, 'sweep');
+  const due = await rpc<Array<{ reference: string }>>(env, 'claim_pending_payments', { p_limit: limit });
   let applied = 0;
   for (const { reference } of due ?? []) {
     const verified = await verify(env, reference).catch(() => null);
@@ -266,5 +286,6 @@ export async function sweepPending(env: Env): Promise<number> {
     const result = await rpc<string>(env, 'apply_payment_success', { p_reference: reference, p_verified: verified }).catch(() => null);
     if (result) applied += 1;
   }
+  logJob({ job: 'sweep', limit, claimed: due?.length ?? 0, queue_age_s: queueAge, ms: Date.now() - started });
   return applied;
 }

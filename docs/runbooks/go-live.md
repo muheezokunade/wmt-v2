@@ -40,8 +40,8 @@ If Go live → `quran` fails, the error names the step and status, for example `
 2. **Migrations.** Actions → **Database migrations** → Run workflow → target `production`. This also seeds the WMT Space and its settings (F-10; migration `20261201170000_wmt_space.sql` and the settings migrations).
    - Then `check`: migrations not yet applied 0, `wmt_space` 1, `wmt_settings` 1, owners 0.
 3. **Sign-in emails.** Actions → **Auth email settings** → Run workflow → target `production`. This sets:
-   - the 6-digit code template;
-   - OTP length 6, expiry 600 s;
+   - the sign-in code template;
+   - OTP length 8 (A-07), expiry 600 s;
    - 100 emails an hour.
    It re-reads the settings and fails if anything still differs.
    - Then `check`: sign-in health OK. Google is already on (12 Dec).

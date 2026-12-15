@@ -11,6 +11,7 @@ import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, ty
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { MoveMe } from './MoveMe';
 import { ReportProblem } from './ReportProblem';
 import s from './You.module.css';
 
@@ -372,6 +373,8 @@ export function Component() {
             </p>
           )}
         </section>
+
+        {space.slug === 'wmt' && userId && <MoveMe spaceId={space.id} userId={userId} />}
 
         <ReportProblem spaceId={space.id} />
 

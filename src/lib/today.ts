@@ -140,13 +140,31 @@ export function taskWhen(task: Timed, prayers?: PrayerHours | null): string {
   return ANCHOR_SHORT[task.anchor];
 }
 
-/** The day's score as the engine counts it (D-03): perfect, on track at the Space standard, or not yet. */
-export function score(done: number, total: number, standard: number) {
+/**
+ * The day's score as the engine counts it (D-03, private.close_member_day): perfect, on track at the
+ * Space standard, or not yet. An open MUST action fails the day when the Space's rule says so (default
+ * on, non_negotiable_miss_is_missed_day), whatever the percentage (F-16 review, 13 Dec).
+ */
+export function score(done: number, total: number, standard: number, mustLeft = 0, mustRule = true) {
   const pct = total ? Math.floor((done * 100) / total) : 0;
+  const mustOpen = mustRule && mustLeft > 0;
   const perfect = total > 0 && done === total;
-  const met = total > 0 && done * 100 >= standard * total;
+  const met = total > 0 && !mustOpen && done * 100 >= standard * total;
   const need = Math.max(0, Math.ceil((standard * total) / 100) - done);
-  return { pct, perfect, met, need };
+  return { pct, perfect, met, need, mustOpen };
+}
+
+/** Whether an open MUST action fails the day in this Space (space_settings; on unless an owner turned it off). */
+export function useMustRule(spaceId: string) {
+  return useQuery({
+    queryKey: ['must-rule', spaceId],
+    staleTime: 10 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().from('space_settings').select('non_negotiable_miss_is_missed_day').eq('space_id', spaceId).single();
+      if (error) throw error;
+      return (data as { non_negotiable_miss_is_missed_day: boolean | null }).non_negotiable_miss_is_missed_day !== false;
+    },
+  });
 }
 
 /** Hours since local midnight in a time zone (24.5 = 00:30 the next day, relative to p_day). */

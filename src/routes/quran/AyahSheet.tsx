@@ -201,6 +201,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       {translation.isError && <p role="status">Translation is unavailable. <button type="button" onClick={() => void translation.refetch()}>Try again</button></p>}
       {translation.data && <>
         <TranslationText item={translation.data} footnotes />
+        <p className={s.credit}>{translation.data.name} · {translation.data.source}</p>
       </>}
     </section>}
     <section className={s.tafsir} aria-labelledby={heading + '-tafsir'}>
@@ -211,9 +212,12 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
         {expanded === option.id && <>
           {tafsir.isPending && <p role="status">Loading tafsir…</p>}
           {tafsir.isError && <p role="status">Tafsir is unavailable. <button type="button" onClick={() => void tafsir.refetch()}>Try again</button></p>}
-          {tafsir.data && <div lang={tafsir.data.language} dir={tafsir.data.language === 'ar' ? 'rtl' : 'ltr'}>
-            <SourceText markup={tafsir.data.text} />
-          </div>}
+          {tafsir.data && <>
+            <p className={s.credit}>{tafsir.data.name} · Quran Foundation</p>
+            <div lang={tafsir.data.language} dir={tafsir.data.language === 'ar' ? 'rtl' : 'ltr'}>
+              <SourceText markup={tafsir.data.text} />
+            </div>
+          </>}
         </>}
       </div>)}
     </section>
