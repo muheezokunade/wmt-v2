@@ -3,20 +3,7 @@ import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
 import { surahName } from '../../lib/surahNames';
 import { MushafLines } from './MushafLines';
 import s from './Reader.module.css';
-
-const fontLoads = new Map<number, Promise<FontFace>>();
-
-function qpcFont(page: number) {
-  let loading = fontLoads.get(page);
-  if (!loading) {
-    loading = new FontFace('WmtQpc' + page,
-      'url(https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p' + page + '.woff2)').load()
-      .then((font) => { document.fonts.add(font); return font; })
-      .catch((error: unknown) => { fontLoads.delete(page); throw error; });
-    fontLoads.set(page, loading);
-  }
-  return loading;
-}
+import { qpcFont } from './qpcFont';
 
 function decodeGlyph(code: string) {
   return code.replace(/&#(x[0-9a-f]+|\d+);/gi, (_, value: string) =>

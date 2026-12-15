@@ -3,8 +3,10 @@
 # VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are Worker secrets. Sending stays off until the
 # repository variable NOTIFY_SEND is "true".
 name = "wmt-notify"
-main = "src/index.ts"
+main = "src/entry.ts"   # F-08: index.ts wrapped with Sentry (src/entry.ts)
 compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node\'s AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
 workers_dev = true
 preview_urls = false
 
@@ -17,6 +19,8 @@ triggers = { crons = [] }
 [env.staging.vars]
 ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
 
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
@@ -24,3 +28,4 @@ triggers = { crons = ["* * * * *"] }
 
 [env.production.vars]
 ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
+SENTRY_ENVIRONMENT = "production"

@@ -103,6 +103,13 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
   - The comparison with Paystack itself (provider side) is **F-09, #419** (merged): status differences and open invoices, with a read-only test-mode run on staging.
   - Two checkouts paid twice is **A-05, #378** (merged; one open checkout per member). These proofs used one checkout at a time, and F18-11's in-progress refusal sits beside A-05's reuse window (checked on #378's branch: F18-11's 9 checks and these 95 pass).
   - Paystack test-mode staging runs are **Claude 2's** (PAY-03/04/05/08, admin payments).
+- **A-05 follow-up (Reviewer, #27 16:50): a checkout A-05 abandons can still be paid.** Shown on a local database with today's main. A checkout's access code fails to save, and she taps Pay again 3 minutes later. A-05 abandons the first and opens a second. She pays both, and `apply_payment_success` applies both: **2 payments, paid 62 days ahead instead of 31.** It accepts an abandoned payment like a pending one, marks its voided invoice paid, and stacks a period.
+  - **When it can happen:** three cases, each needing her to complete card entry in two Paystack windows.
+    1. Saving Paystack's access code failed (a Worker write after a successful initialise), and she taps again after 2 minutes.
+    2. The plan's price changed while her first window was open.
+    3. Not in the Reviewer's list: a checkout older than 30 minutes is neither reused nor abandoned, so a window left open that long stays payable next to a new one.
+  - **Size:** low frequency, real money: one month's fee charged twice. Cases 1 and 2 are rare. Case 3 needs a forgotten tab, and paying it means entering a card a second time. There are no member payments on production yet to count.
+  - **Recommendation: yes, flag it the way F18-11 does.** In `apply_payment_success`: when the payment being applied is not her newest membership checkout and a newer one already succeeded, record the money (status success, invoice paid), add **no** second period, and write `payment.duplicate_checkout`. That shows in the admin payments view for a manual refund, with no automatic refund and no member message. It's a small migration with the same shape as #416. **It's Muheez's call, as F18-11 was.** #356 has merged, so it can go straight onto main.
 - **What's left before F-18 can close:**
   - The Reviewer verifies this map against main.
   - AP-05 (#388) decides whether to adopt the orphan counts.

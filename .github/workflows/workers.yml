@@ -215,7 +215,7 @@ jobs:
           chmod 600 "$secrets"
           PK="$PAYSTACK_SECRET_KEY" SK="$service" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
           echo "::notice::Payments Worker on staging. Paystack test webhook URL: https://wmt-payments-staging.${sub}.workers.dev/v1/paystack/webhook"
@@ -286,5 +286,5 @@ jobs:
           chmod 600 "$secrets"
           S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
