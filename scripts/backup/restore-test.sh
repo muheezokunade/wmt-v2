@@ -75,7 +75,13 @@ fi
 
 # The pg_cron jobs (older backups have none).
 if [ -s "$dump/cron-jobs.sql" ]; then
-  psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
+  CRON_DB_URL="$DB_URL"
+  # A PR dry run applies pending migrations as postgres; restore named jobs
+  # under that same owner so rescheduling replaces, rather than duplicates, them.
+  if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
+    CRON_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+  fi
+  psql "$CRON_DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
   echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
   # Pull request dry run only: the dump comes from STAGING, whose jobs run on lighter schedules
   # (scripts/staging/light-cron.sql). Put the migrations' schedules and Job health ages back on
