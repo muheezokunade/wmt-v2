@@ -1,8 +1,8 @@
 import { PublicPage } from './PublicPage';
 import s from './PublicPage.module.css';
 
-// Public WMT support contacts (Muheez, 15 Dec).
-const whatsapp = 'https://wa.me/2348108114407';
+// Public WMT support contacts (Muheez, 15 Dec): WhatsApp is the Muheez AI (Moon) line.
+const whatsapp = 'https://wa.me/2348060811164';
 const email = 'info@wemovetomorrow.com';
 
 export function Component() {
