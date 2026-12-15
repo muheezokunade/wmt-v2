@@ -1,0 +1,42 @@
+name: A-07 8-digit sign-in codes (local)
+# A-07 regression tests. Unit and screen tests only (vitest): nothing here reaches staging or
+# production, sends an email or needs a secret.
+#   settings - supabase/auth.json and config.toml ask for 8-digit email codes; the health check wants 8.
+#   screen   - the code screen asks for 8 digits, signs in at 8, and (until every project sends 8)
+#              still takes a whole 6-digit code that arrives at once.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a07-eight-digit-codes.yml'
+      - 'supabase/auth.json'
+      - 'supabase/config.toml'
+      - 'scripts/auth-config.mjs'
+      - 'scripts/auth-config.test.mjs'
+      - 'src/routes/auth/**'
+  push:
+    branches: ['a-07-eight-digit-codes*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a07-eight-digit-codes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Sign-in code settings
+        if: always()
+        run: npx vitest run scripts/auth-config.test.mjs
+      - name: Sign-in code screen
+        if: always()
+        run: npx vitest run src/routes/auth/auth.test.tsx

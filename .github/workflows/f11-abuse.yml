@@ -1,0 +1,43 @@
+name: F-11 abuse test (local)
+# F-11 (#264): hammer sign-in codes, "Download my data" and the public certificate check on a LOCAL
+# Supabase stack (database, API, Auth and its local mail catcher) in the runner, and show each is
+# limited before it costs anything. Synthetic @example.test addresses only; no email leaves the
+# runner. No staging or production connection, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f11-abuse.yml'
+      - 'scripts/security/f11-abuse.mjs'
+      - 'supabase/config.toml'
+      - 'supabase/auth.json'
+      - 'supabase/migrations/**'
+  push:
+    branches: ['f-11-abuse-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f11-abuse-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start the local stack (database, API, Auth and the local mail catcher)
+        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+      - name: Abuse test through the real APIs
+        run: |
+          set -euo pipefail
+          eval "$(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|MAILPIT_URL|DB_URL)=')"
+          SUPABASE_URL="$API_URL" ANON_KEY="$ANON_KEY" SERVICE_KEY="$SERVICE_ROLE_KEY" MAILPIT_URL="$MAILPIT_URL" \
+            DB_URL="$DB_URL" node scripts/security/f11-abuse.mjs
