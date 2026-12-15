@@ -24,3 +24,29 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node --test scripts/autopilot/report-check.node-check.mjs
+
+  before:
+    name: F-07 tests fail on the base branch
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: The PR's tests on the base scripts (expect the F-07 tests to fail)
+        run: |
+          set +e
+          cp scripts/autopilot/report-check.node-check.mjs baseline/scripts/autopilot/
+          node --test baseline/scripts/autopilot/report-check.node-check.mjs 2>&1 | tee before.txt
+          set -e
+          grep -E '^not ok [0-9]+ - F-07: a new check-failure issue is assigned to Muheez' before.txt
+          grep -E '^not ok [0-9]+ - F-07: the manual alert drill opens an issue' before.txt
+          ! grep -E '^not ok [0-9]+ - AP-06:' before.txt

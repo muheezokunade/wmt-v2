@@ -133,4 +133,11 @@ if grep -q 'f9r-clean' <<< "$out"; then fail "F-09 flagged a payment that matche
 grep -qx 'KEPT|reports=0|audit=0' <<< "$out" || fail "F-09 kept a report or audit row"
 [ "$(q -c "select count(*) from public.payment_reconciliations")" = "$reports_before" ] || fail "F-09 left a report behind"
 
+echo "== MG-04: Move me, end to end on a synthetic old-app copy, rolled back"
+mg04_id=$(account "qa-proof+904@example.test")
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -v kind=new -f d11-member.sql >/dev/null
+out=$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -f mg04-rehearsal.sql); echo "$out"
+bash mg04-check.sh <<< "$out" || fail "MG-04 rehearsal"
+if psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$real_id" -f mg04-rehearsal.sql >/dev/null 2>&1; then fail "MG-04 rehearsed a non-test account"; fi
+
 echo "Rehearsal passed."

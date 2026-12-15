@@ -62,3 +62,15 @@ describe('F-09: status differences in the nightly check with Paystack', () => {
     expect(screen.getByText(/Paystack paid, WMT paid, invoice open$/)).toBeTruthy();
   });
 });
+
+describe('F18-11: a payment that arrived after the member cancelled', () => {
+  it('is flagged on Admin Payments for a refund by hand, and can be refunded', async () => {
+    const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
+    const data = { ...samplePayments, payments: samplePayments.payments.map((p) => ({ ...p, after_cancel: true })) };
+    render(<PaymentsScreen data={data} owner={false} actions={actions} onExport={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toContain('1 payment arrived after the member cancelled');
+    await userEvent.setup().click(screen.getByRole('button', { name: /Mariam/ }));
+    expect(screen.getByText(/Paid after the member cancelled\. It didn't restart her membership: refund it by hand\./)).toBeTruthy();
+    expect(screen.getByText('Refund payment')).toBeTruthy();
+  });
+});

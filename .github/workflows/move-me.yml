@@ -1,0 +1,77 @@
+name: Move me (MG-04, production)
+
+# MG-04: moves members who tapped "Move me to the new app", one member per run at first.
+# Run by hand only, from main only, in the "production" GitHub Environment: Muheez approves each
+# run there. The builder never runs it, and no run happens without Muheez's yes on #27.
+# Inside this runner: export the old app with its read-only role (nothing is ever written to the
+# old app), load it, then scripts/migration/move-me.sql: claim the oldest request, move that member
+# alone, all or nothing, with MG-02's totals check scoped to her (a mismatch keeps her on the old
+# app), then MG-02 again for everyone moved this way. Counts and check names only reach the log.
+
+on:
+  workflow_dispatch:
+    inputs:
+      members:
+        description: "How many waiting members to move in this run (1 at first)"
+        type: choice
+        options: ['1']
+        default: '1'
+      confirm:
+        description: 'Type "move" to confirm Muheez said yes on #27'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: move-me-production
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+  PRODUCTION_REF: hnrqxljywcecfucvtyrh
+
+jobs:
+  move:
+    name: Move me (one member)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirmed, and this is the production project
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != "move" ]; then echo '::error::Type "move" in confirm (after Muheez says yes on #27).'; exit 1; fi
+          if [ "$PROJECT_REF" != "$PRODUCTION_REF" ]; then
+            echo "::error::The production environment's SUPABASE_PROJECT_REF is not the production project."; exit 1
+          fi
+      - name: Database address (masked)
+        env:
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Export the old app (read-only), load it, move
+        env:
+          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          MEMBERS: ${{ inputs.members }}
+        run: |
+          set -euo pipefail
+          if [ -z "$OLD_APP_DB_URL" ]; then echo "::error::OLD_APP_DB_URL (the old app's read-only role) is missing."; exit 1; fi
+          work=$(mktemp -d); chmod 700 "$work"
+          # The export holds members' data: it stays in this folder and is deleted.
+          trap 'rm -rf "$work"' EXIT
+          cp scripts/migration/*.sql "$work"/
+          cd "$work"
+          echo "::group::1. Export the old app (read-only) and load it"
+          psql "$OLD_APP_DB_URL" -q -f export-old.sql
+          psql "$DB_URL" -q -f load-export.sql
+          echo "::endgroup::"
+          echo "::group::2. Move ${MEMBERS} waiting member(s), each alone, with MG-02's check"
+          psql "$DB_URL" -v limit="$MEMBERS" -f move-me.sql
+          echo "::endgroup::"

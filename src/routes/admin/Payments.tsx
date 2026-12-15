@@ -58,6 +58,7 @@ function PaymentHistory({ payment, actions }: { payment: AdminPayment; actions: 
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
     {payment.possible_duplicate && <p>Possible duplicate payment.</p>}
+    {payment.after_cancel && <p>Paid after the member cancelled. It didn't restart her membership: refund it by hand.</p>}
     {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
     {payment.refund && <p>Refund · {paymentLabel(payment.refund)}</p>}
     {canRefund && <details>
@@ -139,6 +140,8 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
   const members = data.members.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
   const exits = data.exits.filter((exit) => exit.user === member?.id);
+  // F18-11: payments that arrived after the member cancelled, waiting for a refund by hand.
+  const afterCancel = data.payments.filter((payment) => payment.after_cancel && payment.refundable && !payment.refund);
 
   return <div className={s.body}>
     <div className={s.toolbar}>
@@ -148,6 +151,9 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
       </div>
       <Button variant="secondary" onClick={onExport}>Download CSV</Button>
     </div>
+    {afterCancel.length > 0 && <p role="status">
+      {afterCancel.length === 1 ? '1 payment' : `${afterCancel.length} payments`} arrived after the member cancelled. Refund {afterCancel.length === 1 ? 'it' : 'them'} by hand from the member's payments.
+    </p>}
     <div className={s.grid}>
       <section aria-label="Members">
         <h2>Members</h2>
