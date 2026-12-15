@@ -36,11 +36,11 @@ jobs:
         run: |
           git checkout "$BASE" -- src/lib/ticks.ts src/routes/today/Today.tsx
           set +e
-          npx vitest run src/lib/ticks.test.ts src/routes/today/today.test.tsx -t 'G-03 rapid taps' > out.txt 2>&1
+          npx vitest run src/lib/ticks.test.ts src/routes/today/today.test.tsx -t 'G-03 rapid taps' \
+            --reporter=default --reporter=json --outputFile.json=g03.json
           code=$?
           set -e
-          cat out.txt
-          failed=$(grep -c '× .*G-03 rapid taps' out.txt || true)
+          failed=$(node -e "const r=require('./g03.json');console.log(r.testResults.flatMap(f=>f.assertionResults).filter(t=>t.status==='failed'&&t.title.startsWith('G-03 rapid taps')).length)")
           if [ "$code" -eq 0 ] || [ "$failed" -ne 3 ]; then
             echo "::error::expected the 3 G-03 tests to fail without the fix (exit $code, $failed failed)"
             exit 1
