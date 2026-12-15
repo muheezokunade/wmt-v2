@@ -109,4 +109,11 @@ grep -q '^DONE:' <<< "$out" || fail "the decisions didn't check out"
 q -c "update public.miss_items set due_at = (select deadline from public.extension_requests where id = '$donation') where id = (select miss_item_id from public.extension_requests where id = '$donation')" >/dev/null
 if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql >/dev/null 2>&1; then fail "an approval that didn't move the deadline wasn't caught"; fi
 
+echo "== MG-04: Move me, end to end on a synthetic old-app copy, rolled back"
+mg04_id=$(account "qa-proof+904@example.test")
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -v kind=new -f d11-member.sql >/dev/null
+out=$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -f mg04-rehearsal.sql); echo "$out"
+bash mg04-check.sh <<< "$out" || fail "MG-04 rehearsal"
+if psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$real_id" -f mg04-rehearsal.sql >/dev/null 2>&1; then fail "MG-04 rehearsed a non-test account"; fi
+
 echo "Rehearsal passed."
