@@ -91,7 +91,8 @@ select is((select count(*)::int from public.audit_log where action = 'feature_fl
 
 -- Who sees which switches --------------------------------------------------------------------------
 select pg_temp.act_as('b1');
-select is(array[(select count(*)::int from public.platform_flags), (select count(*)::int from public.feature_flags)], array[1, 0],
+-- (MG-04's migration seeds a move_me default row for everyone; this counts the switch set above.)
+select is(array[(select count(*)::int from public.platform_flags where key = 'payments_checkout'), (select count(*)::int from public.feature_flags)], array[1, 0],
   'F-13: a Space B member sees the all-Spaces switch but not Space A''s');
 
 -- Uploads, paused for one Space --------------------------------------------------------------------
