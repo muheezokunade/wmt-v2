@@ -108,7 +108,7 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
     1. Saving Paystack's access code failed (a Worker write after a successful initialise), and she taps again after 2 minutes.
     2. The plan's price changed while her first window was open.
     3. Not in the Reviewer's list: a checkout older than 30 minutes is neither reused nor abandoned, so a window left open that long stays payable next to a new one.
-  - **Size:** low frequency, real money: one plan amount (NGN 5,000 a month at today's price) charged twice. Cases 1 and 2 are rare. Case 3 needs a forgotten tab, and paying it means entering a card a second time. There are no member payments on production yet to count.
+  - **Size:** low frequency, real money: one month's fee charged twice. Cases 1 and 2 are rare. Case 3 needs a forgotten tab, and paying it means entering a card a second time. There are no member payments on production yet to count.
   - **Recommendation: yes, flag it the way F18-11 does.** In `apply_payment_success`: when the payment being applied is not her newest membership checkout and a newer one already succeeded, record the money (status success, invoice paid), add **no** second period, and write `payment.duplicate_checkout`. That shows in the admin payments view for a manual refund, with no automatic refund and no member message. It's a small migration with the same shape as #416. **It's Muheez's call, as F18-11 was.** I'd stack it after #356.
 - **What's left before F-18 can close:**
   - The Reviewer verifies this map against main.
