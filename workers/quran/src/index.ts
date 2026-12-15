@@ -223,6 +223,10 @@ export async function handle(request: Request, env: Env, context: Context, cache
     'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization',
     'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Expose-Headers': 'X-Reader-Error, Server-Timing',
     'Timing-Allow-Origin': origin, Vary: 'Origin', 'Cache-Control': 'private, no-store',
+    // G-15 speed (#27, 15 Dec): every reader request carries the member's token, so the browser asks
+    // first (OPTIONS): each new page took an extra round trip (0.15 s on slow 4G). Browsers keep this
+    // answer up to 2 hours (Chromium's cap), so a page turn is one round trip.
+    'Access-Control-Max-Age': '7200',
   });
   // Queue item 5: where the time goes, readable in the browser's network panel and in CI.
   const started = Date.now();

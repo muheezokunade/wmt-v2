@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
@@ -13,6 +14,8 @@ export function Component() {
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
+  useEffect(() => prepareCaptcha(), []);
 
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
 
