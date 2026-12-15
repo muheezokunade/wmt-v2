@@ -144,7 +144,9 @@ export function Component() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
-    if (userId) void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
+    if (!userId) return;
+    void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
+    void queryClient.invalidateQueries({ queryKey: myBeltKey(space.id, userId) });
   }, [queryClient, space.id, userId]);
 
   const flush = useCallback(async () => {

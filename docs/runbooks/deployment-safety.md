@@ -40,6 +40,8 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 
 **After a rollback:** the database stays as it is. The old-app check (rules.md, "Database rollout") is what makes the previous build safe on the current schema. Fix forward in a new PR. If the summary says the smoke failed after the rollback too, the problem isn't the build (DNS, Pages or the database). Tell Muheez at once.
 
+**Two pushes close together:** the second deploy waits until the first has finished its gate and any rollback; it never cancels it. Only the newest waiting push deploys, and it carries every commit before it. `f13-deploy-queue.yml` shows two quick pushes both finishing.
+
 **Drill:** `.github/workflows/f13-rollback-drill.yml` runs all of this, including a timed rollback, on the throwaway Pages project `wmt-rollback-drill`, never `wmt-v2`. It runs only on a push to the `f-13-rollback-drill` branch.
 
 ## Pausing a capability without a deploy (F-13 feature flags)
@@ -51,6 +53,6 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 | `payments_checkout` | A member starting a checkout or a card update (no Paystack checkout opens). Renewals on a saved card and payments an admin records by hand carry on. | "Payments are paused for a little while. Nothing was charged." |
 | `file_uploads` | New uploads (voice notes, reflections, proofs). Existing files still play. | "Uploads are paused for a little while. Your recording is still here." |
 
-- **One Space:** that Space's owner (signed in with a second factor) calls `set_feature_flag(space, key, enabled, reason)`. It writes a `feature_flag.set` row to `audit_log`. The Space's own switch wins over the all-Spaces one.
+- **One Space:** that Space's owner (signed in with a second factor) calls `set_feature_flag(space, key, enabled, reason)`. It writes a `feature_flag.set` row to `audit_log`. The all-Spaces pause always wins (F19-R5): while it is set, every Space is paused whatever its own switch says, and an owner can turn a capability off for their Space but not back on (`platform_paused`). Once the all-Spaces pause ends, each Space's own switch decides again.
 - **Every Space:** the service role only, with Muheez's approval for production. For example: `insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident') on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason, updated_at = now();`. To turn it back on, set `enabled = true` or delete the row. A missing row means on.
 - **Adding a key:** add it to both tables' `check (key in (...))` in a new migration, enforce it in the database (a trigger or the function that starts the work), map `feature_paused` in the Worker and the app, and add a row to this table.
