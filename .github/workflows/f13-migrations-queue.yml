@@ -1,0 +1,43 @@
+name: F-13 migrations queue (a PR can't cancel main's apply)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f13-migrations-queue.yml'
+      - '.github/workflows/migrations.yml'
+      - 'scripts/testing/f13-migrations-queue.node.mjs'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Before (main's migrations.yml) the check fails
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: The PR dry run shares main's apply group on the base commit
+        run: |
+          base=${{ github.event.pull_request.base.sha }}
+          git show "$base:.github/workflows/migrations.yml" > /tmp/base-migrations.yml
+          if grep -q 'db-staging-dry-run' /tmp/base-migrations.yml; then
+            echo "Base already has the fix; nothing to show."; exit 0
+          fi
+          cp /tmp/base-migrations.yml .github/workflows/migrations.yml
+          if node --test scripts/testing/f13-migrations-queue.node.mjs; then
+            echo "::error::Expected the check to fail on the base commit"; exit 1
+          fi
+  after:
+    name: After, the check passes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/testing/f13-migrations-queue.node.mjs
