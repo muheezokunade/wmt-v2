@@ -111,7 +111,7 @@ function run(phase) {
 
 async function drain(name, limit) {
   const seen = new Set();
-  for (let batch = 1; batch <= 100; batch++) {
+  for (let batch = 1; batch <= 300; batch++) {
     const result = await transaction('23:00', db => db.query(
       'select ' + (name === 'notifications' ? 'user_id' : 'subscription_id') +
       ' as id from public.claim_' + name + '($1)', [limit]));
@@ -166,7 +166,7 @@ async function main() {
     await overlap(() => syncing > 0);
     console.log('23:00 offline calls started before commit', syncing);
   });
-  await Promise.all([devices, closing(), drain('renewals', 20), drain('notifications', 200)]);
+  await Promise.all([devices, closing(), drain('renewals', 20), drain('notifications', 15)]);
   const elapsed = Date.now() - start;
   const { rows } = await pool.query(`select count(*)::int as closed,
     count(*) filter(where status='met' and tasks_done=8)::int as met,
