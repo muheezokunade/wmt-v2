@@ -347,7 +347,7 @@ jobs:
               port=4170; [ $side = after ] && port=4171
               (cd "$dir" && npx vite preview --host 127.0.0.1 --port $port --strictPort >/dev/null 2>&1 &)
               npx --yes wait-on -t 60000 http://127.0.0.1:$port >/dev/null
-              SITE_URL=http://127.0.0.1:$port SKIP_DIRECT=1 ONLY_SLOW=1 SKIP_LOGS=1 LABEL=$side node scripts/staging/proofs/otp-timing.mjs | tee -a otp-timing.txt
+              SITE_URL=http://127.0.0.1:$port SKIP_DIRECT=1 ONLY_SLOW=1 SKIP_LOGS=1 TYPE_MS=5000 LABEL=$side node scripts/staging/proofs/otp-timing.mjs | tee -a otp-timing.txt
             done
           else
             run=(node); if [ "${{ inputs.first_name }}" = headed ]; then export HEADED=1; run=(xvfb-run -a node); fi

@@ -84,6 +84,8 @@ async function tap(n, throttled) {
   const loadMs = Math.round(performance.now() - t0);
   const turnstileKey = await page.evaluate(() => Boolean(document.querySelector('script[src*="challenges.cloudflare.com"]')));
   await field.fill(address(n));
+  // TYPE_MS: time a member spends typing her email before tapping (same for before and after).
+  await page.waitForTimeout(Number(process.env.TYPE_MS ?? '0'));
   tapAt = performance.now();
   await page.getByRole('button', { name: 'Send me a code' }).click();
   let doneMs = null;
