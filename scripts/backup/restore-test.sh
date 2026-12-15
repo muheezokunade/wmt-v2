@@ -75,8 +75,23 @@ fi
 
 # The pg_cron jobs (older backups have none).
 if [ -s "$dump/cron-jobs.sql" ]; then
-  psql "$DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
+  CRON_DB_URL="$DB_URL"
+  # A PR dry run applies pending migrations as postgres; restore named jobs
+  # under that same owner so rescheduling replaces, rather than duplicates, them.
+  if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ]; then
+    CRON_DB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+  fi
+  psql "$CRON_DB_URL" -q -v ON_ERROR_STOP=1 -f "$dump/cron-jobs.sql" >/dev/null
   echo "Restored $(grep -c . "$dump/cron-jobs.sql") pg_cron job(s)."
+  # Pull request dry run only: the dump comes from STAGING, whose jobs run on lighter schedules
+  # (scripts/staging/light-cron.sql). Put the migrations' schedules and Job health ages back on
+  # the copy, so the tests check the app and not staging's settings (15 Dec: #405's dry run
+  # failed 10_day_engine test 48 on staging's hourly day closer). The monthly drill restores a
+  # production backup exactly as it is.
+  if [ -n "${APPLIED_MIGRATIONS_FILE:-}" ] && [ -f "$repo/scripts/staging/light-cron-undo.sql" ]; then
+    psql "$DB_URL" -X -q -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
+    echo "Put the migrations' job schedules back on the copy (staging runs lighter ones)."
+  fi
 fi
 
 if [ -n "${ARCHIVE_TARGET:-}" ]; then

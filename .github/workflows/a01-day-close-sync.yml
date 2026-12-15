@@ -1,0 +1,67 @@
+name: A-01 disposable task sync regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a01-day-close-sync.yml'
+      - 'supabase/tests/database/a01_day_close_sync.test.sql'
+      - 'supabase/tests/a01_day_close_race_local.sh'
+      - 'supabase/migrations/20270221220000_a01_day_close_sync.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema misses the expected normal sync result
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+        working-directory: baseline
+      - name: Check expected failure on the base schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-before.txt
+          grep -q '^not ok 1 - A-01:' a01-before.txt
+          grep -q '^ok 3 - A-01:' a01-before.txt
+      - name: A tick synced during the close, on the base schema (expect the tick lost, day missed)
+        run: |
+          set +e -uo pipefail
+          bash supabase/tests/a01_day_close_race_local.sh 2>&1 | tee a01-race-before.txt; rc=${PIPESTATUS[0]}
+          set -e
+          test "$rc" -ne 0
+          grep -q '^ok 1 - A-01: both sessions committed' a01-race-before.txt
+          grep -q '^not ok 2 - A-01: .*got missed 7/8' a01-race-before.txt
+  after:
+    name: PR schema scores normal task sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Check the same suite on the PR schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a01_day_close_sync.test.sql | tee a01-after.txt
+          grep -Fx '1..6' a01-after.txt
+          ! grep -q '^not ok' a01-after.txt
+      - name: A tick synced during the close, on the PR schema (expect it scored, day perfect)
+        run: |
+          set -euo pipefail
+          bash supabase/tests/a01_day_close_race_local.sh | tee a01-race-after.txt
+          grep -Fx 'ok 2 - A-01: a tick synced during the close is scored (day ends perfect, 8/8)' a01-race-after.txt
+          grep -Fx 'ok 3 - A-01: exactly one day award' a01-race-after.txt
