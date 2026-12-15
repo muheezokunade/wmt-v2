@@ -40,6 +40,8 @@ The smoke is read-only: the app shell at `/` and `/today`, plus its JavaScript. 
 
 **After a rollback:** the database stays as it is. The old-app check (rules.md, "Database rollout") is what makes the previous build safe on the current schema. Fix forward in a new PR. If the summary says the smoke failed after the rollback too, the problem isn't the build (DNS, Pages or the database). Tell Muheez at once.
 
+**Two pushes close together:** the second deploy waits until the first has finished its gate and any rollback; it never cancels it. Only the newest waiting push deploys, and it carries every commit before it. `f13-deploy-queue.yml` shows two quick pushes both finishing.
+
 **Drill:** `.github/workflows/f13-rollback-drill.yml` runs all of this, including a timed rollback, on the throwaway Pages project `wmt-rollback-drill`, never `wmt-v2`. It runs only on a push to the `f-13-rollback-drill` branch.
 
 ## Pausing a capability without a deploy (F-13 feature flags)
