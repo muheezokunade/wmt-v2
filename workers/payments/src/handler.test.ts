@@ -209,7 +209,7 @@ describe('PAY-08 sweep (audit, 6 Dec): a paid payment we missed is applied withi
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       calls.push(url);
-      if (url.endsWith('/rpc/pending_payments_to_verify')) return Response.json([{ reference: 'wmt_paid' }, { reference: 'wmt_abandoned' }]);
+      if (url.endsWith('/rpc/claim_pending_payments')) return Response.json([{ reference: 'wmt_paid' }, { reference: 'wmt_abandoned' }]);
       if (url.endsWith('/transaction/verify/wmt_paid')) return Response.json({ status: true, data: { status: 'success', reference: 'wmt_paid', amount: 500000 } });
       if (url.endsWith('/transaction/verify/wmt_abandoned')) return Response.json({ status: true, data: { status: 'abandoned', reference: 'wmt_abandoned' } });
       if (url.endsWith('/rpc/apply_payment_success')) return Response.json('applied');
