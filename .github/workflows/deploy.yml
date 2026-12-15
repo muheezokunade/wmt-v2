@@ -264,29 +264,29 @@ jobs:
       # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
       # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
       # Each staging step below has a timeout, so a hung call frees its slot within minutes, not hours.
-      - name: Wait for a staging slot (two e2e runs at a time, oldest first)
+      # The gate needs this run's own checkout, so the checkout comes first.
+      - uses: actions/checkout@v4
+      - name: Wait for a staging slot (two e2e runs at a time, in the order they started)
         env:
           GH_TOKEN: ${{ github.token }}
           ME: ${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
-          # Reviewer, 14 Dec: counting only older runs let a rerun of an older run walk past every
-          # newer run already using staging. A rerun keeps its original run id, so every other run
-          # looked "newer" and it took staging straight away: four ran together on the night of
-          # 13 Dec that way. Count every other run in progress, and keep oldest-first for fairness.
+          # AP-04 (15 Dec): the gate is scripts/ci/staging-slot.sh, tested by staging-slot.test.sh in CI.
+          # Counting every other run in progress (14 Dec) locked the queue once three runs waited: on
+          # 15 Dec six PRs waited on each other. A run now goes when fewer than two others started
+          # before it; a rerun's start time is its rerun, so it still can't walk past runs on staging.
           for i in $(seq 1 150); do
             runs=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
-              --jq "[.workflow_runs[].id]" || echo "[]")
-            others=$(echo "$runs" | jq "[.[] | select(. != $ME)] | length")
-            ahead=$(echo "$runs" | jq "[.[] | select(. < $ME)] | length")
-            if [ "${others:-2}" -lt 2 ] && [ "${ahead:-2}" -lt 2 ]; then
-              echo "Staging slot free (${others} other run(s) in progress, ${ahead} of them older)."; exit 0
+              --jq "[.workflow_runs[] | {id, run_started_at}]" || echo "[]")
+            read -r verdict others ahead < <(echo "$runs" | bash scripts/ci/staging-slot.sh)
+            if [ "$verdict" = go ]; then
+              echo "Staging slot free (${others} other run(s) in progress, ${ahead} started before this one)."; exit 0
             fi
-            echo "${others} other pull-request run(s) are using staging (${ahead} older); waiting 2 minutes."
+            echo "${others} other pull-request run(s) in progress, ${ahead} started before this one; waiting 2 minutes."
             sleep 120
           done
           echo "::warning::Waited 5 hours for a staging slot; running anyway."
-      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
