@@ -15,13 +15,17 @@ preview_urls = false
 [env.staging]
 triggers = { crons = [] }
 
+# D-08: who may ask for "Send a test" (POST /v1/test): the app, and on staging its pull request previews.
+[env.staging.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
+
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
 triggers = { crons = ["* * * * *"] }
 
 [env.production.vars]
+ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
 SENTRY_ENVIRONMENT = "production"
-
-[env.staging.vars]
-SENTRY_ENVIRONMENT = "staging"
-SENTRY_TEST_ROUTE = "true"
