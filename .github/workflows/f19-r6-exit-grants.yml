@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/f19-r6-exit-grants.yml'
       - 'supabase/tests/database/f19_r6_table_grants.test.sql'
-      - 'supabase/migrations/20270221184000_f19_r6_exit_grants.sql'
+      - 'supabase/migrations/20270221196000_f19_r6_exit_grants.sql'
 permissions:
   contents: read
 jobs:
