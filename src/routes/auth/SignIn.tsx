@@ -3,10 +3,10 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
+import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 
-/** Sign in, step 1: email, then an 8-digit code or Google (07 C20; canvas SignIn). */
+/** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ export function Component() {
     <AuthScreen
       documentTitle="Sign in"
       title="As salaamu alaykum"
-      lead="Welcome back. Continue with Google, or we'll send an 8-digit code to your email."
+      lead={`Welcome back. Continue with Google or get your ${CODE_LENGTH}-digit code by email.`}
       footer={
         <>
           New here? <a href={JOIN_URL}>Join WMT 2027</a>
