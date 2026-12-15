@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 // Queue item 7 (#27, 12 Dec): a brand-new member signs up on staging and reaches the welcome screen,
-// the way a new member does: the invite link, the 6-digit code, joining the Space, the first days.
+// the way a new member does: the invite link, the 8-digit code, joining the Space, the first days.
 // e2e/setup-signup.mjs makes the address, its code (no email sent) and a one-use invite.
 const file = 'e2e/.auth/signup.json';
 const signup = existsSync(file)
@@ -27,7 +27,7 @@ test('a brand-new email user signs up from an invite and reaches the welcome scr
   await page.goto('/invite/' + encodeURIComponent(invite));
   await expect(page).toHaveURL(/\/signin$/);
   await page.goto('/signin/code');
-  await page.getByLabel('6-digit code', { exact: true }).fill(code);
+  await page.getByLabel('8-digit code', { exact: true }).fill(code);
 
   // Signed in: they join the Space from the invite, and a new member starts on the welcome screens.
   await expect(page).toHaveURL(/\/welcome\/\d+$/, { timeout: 60_000 });
