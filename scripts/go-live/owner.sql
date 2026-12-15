@@ -45,7 +45,11 @@ update public.profiles p set first_name = btrim(:'first_name'), updated_at = now
 do $$
 declare n integer := (select count(*) from target);
 begin
-  if n <> 1 then raise exception 'Expected exactly one profile with that first name, found %', n; end if;
+  if n <> 1 then raise exception 'Expected exactly one profile with that first name, found %. Profiles: % (no first name: %), sign-in accounts: %, Google-named accounts: %, active members: %',
+    n, (select count(*) from public.profiles), (select count(*) from public.profiles where first_name is null),
+    (select count(*) from auth.users),
+    (select count(*) from auth.users where coalesce(raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'name', '') <> ''),
+    (select count(*) from public.memberships where status = 'active'); end if;
 end $$;
 
 update public.memberships m set role = 'admin'
