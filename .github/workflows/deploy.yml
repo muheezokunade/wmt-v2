@@ -253,22 +253,36 @@ jobs:
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
       # One staging test member per pull request, so runs of different PRs never race on one member's day.
       E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
+      # Reviewer, 13 Dec: a psql call waiting on a staging lock or a dead connection hung for 2-4 hours
+      # and held one of the two staging slots, so the whole queue stopped. Give up instead: a connection
+      # after 30s, a lock wait after 60s; the step timeouts above each staging step do the rest.
+      PGCONNECT_TIMEOUT: "30"
+      PGOPTIONS: "-c lock_timeout=60s"
     steps:
       # At most two pull requests run e2e against staging at once (Reviewer, 13 Dec). From 15:00
       # that day 10+ PRs ran e2e together and staging (Free, limited disk IO) stopped answering, so
       # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
       # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
+      # Each staging step below has a timeout, so a hung call frees its slot within minutes, not hours.
       - name: Wait for a staging slot (two e2e runs at a time, oldest first)
         env:
           GH_TOKEN: ${{ github.token }}
           ME: ${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
+          # Reviewer, 14 Dec: counting only older runs let a rerun of an older run walk past every
+          # newer run already using staging. A rerun keeps its original run id, so every other run
+          # looked "newer" and it took staging straight away: four ran together on the night of
+          # 13 Dec that way. Count every other run in progress, and keep oldest-first for fairness.
           for i in $(seq 1 150); do
-            ahead=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
-              --jq "[.workflow_runs[] | select(.id < $ME)] | length" || echo 0)
-            if [ "${ahead:-0}" -lt 2 ]; then echo "Staging slot free ($ahead older runs in progress)."; exit 0; fi
-            echo "$ahead older pull-request runs are using staging; waiting 2 minutes."
+            runs=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
+              --jq "[.workflow_runs[].id]" || echo "[]")
+            others=$(echo "$runs" | jq "[.[] | select(. != $ME)] | length")
+            ahead=$(echo "$runs" | jq "[.[] | select(. < $ME)] | length")
+            if [ "${others:-2}" -lt 2 ] && [ "${ahead:-2}" -lt 2 ]; then
+              echo "Staging slot free (${others} other run(s) in progress, ${ahead} of them older)."; exit 0
+            fi
+            echo "${others} other pull-request run(s) are using staging (${ahead} older); waiting 2 minutes."
             sleep 120
           done
           echo "::warning::Waited 5 hours for a staging slot; running anyway."
@@ -285,6 +299,7 @@ jobs:
           version: 2.122.1
       # Staging only: refuse the production project outright. Keys are masked before use.
       - name: Staging keys for the test member
+        timeout-minutes: 5
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -305,6 +320,7 @@ jobs:
             echo "SUPABASE_ANON_KEY=${anon}"
           } >> "$GITHUB_ENV"
       - name: Staging test member
+        timeout-minutes: 10
         run: |
           # Both SQL files are safe to run again, so a busy staging database gets one more try.
           again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
@@ -313,6 +329,7 @@ jobs:
           again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
+        timeout-minutes: 5
         continue-on-error: true
         env:
           READER_URL: ${{ needs.deploy.outputs.reader }}
@@ -321,6 +338,7 @@ jobs:
       # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
       # member must be able to sign up. The health check fails the run if the email is the default.
       - name: Staging sign-in email is our code template
+        timeout-minutes: 10
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           GH_TOKEN: ${{ github.token }}
@@ -330,6 +348,7 @@ jobs:
                | grep -qE '^supabase/(templates/|auth\.json$)'; then export SKIP_TEMPLATE_MATCH=1; fi
           node scripts/auth-config.mjs health
       - name: Fresh sign-up member (no email sent)
+        timeout-minutes: 10
         env:
           SIGNUP_TAG: pr${{ github.event.pull_request.number }}
         run: |
@@ -341,8 +360,10 @@ jobs:
           psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
             -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
       - name: Playwright
+        timeout-minutes: 30
         run: npx playwright test
       - name: Remove the sign-up member
+        timeout-minutes: 10
         if: always()
         run: |
           node e2e/cleanup-signup.mjs
