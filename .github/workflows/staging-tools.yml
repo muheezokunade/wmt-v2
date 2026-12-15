@@ -128,6 +128,26 @@ jobs:
           )
           test "$result" = t
           echo 'Trial day 8 is within the pay-prompt window and created no payment.'
+      - name: Rehearse one pending Paystack fixture without contacting Paystack
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          prep=scripts/staging/prepare-paystack-test-payment.sql
+          result=$(psql "$db" -X -qAt -v first_name=Trialfix -f "$prep")
+          ref=$(jq -er '.reference | select(test("^wmt_[a-f0-9]{32}$"))' <<< "$result")
+          jq -e '.currency == "NGN" and .email == "wmt-staging-trial@example.test" and (.amount_kobo > 0 and .amount_kobo <= 1000000)' <<< "$result" >/dev/null
+          found=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -v ref="$ref" <<'SQL'
+          select count(*) = 1 from public.payments p join public.invoices i on i.id=p.invoice_id
+          join auth.users u on u.id=p.user_id where p.reference=:'ref' and p.status='pending'
+            and i.status='open' and u.email='wmt-staging-trial@example.test';
+          SQL
+          )
+          test "$found" = t
+          if psql "$db" -X -qAt -v first_name=Trialfix -f "$prep" >"$RUNNER_TEMP/pay03-duplicate.log" 2>&1; then
+            echo 'Expected the test payment preparation to refuse a duplicate.'; exit 1
+          fi
+          grep -Fq 'Select one unused synthetic WMT member; do not rerun the payment' "$RUNNER_TEMP/pay03-duplicate.log"
+          echo 'One pending synthetic payment and open invoice; second attempt refused; no provider calls.'
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
