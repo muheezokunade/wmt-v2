@@ -161,9 +161,10 @@ if [ "${FULL_DRILL:-}" = 1 ]; then
     psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -v target=staging -f "$repo/scripts/staging/light-cron-undo.sql" >/dev/null
     echo 'Applied migration schedules to the local pgTAP copy.'
   fi
-  # TAP diagnostics can include fixture data. Keep only counts and failed test numbers.
+  # TAP diagnostics can include fixture data. Keep only counts, SQL basenames and failed test numbers.
   status=0
   supabase test db >"$scratch/tap.log" 2>&1 || status=$?
+  grep -E "[(]Wstat:.*Failed: [1-9]" "$scratch/tap.log" | grep -Eo "[a-zA-Z0-9_]+[.]test[.]sql" || true
   grep -E '^(Files=|Result:|[[:space:]]*Failed tests?:)' "$scratch/tap.log" || true
   grep -Eo '[a-zA-Z0-9_]+[.]test[.]sql:[0-9]+: ERROR:' "$scratch/tap.log" || true
   echo "Recovery through pgTAP seconds: $(( $(date +%s) - DRILL_START ))"
