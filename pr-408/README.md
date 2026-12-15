@@ -1,6 +1,6 @@
 # Pull request #408
 
-Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49579461381
+Commit `efd671e1dd90959fed74ef7aa0102bc06834da4c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49597541938
 
 ## 390 px
 
@@ -17,6 +17,7 @@ Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheez
 - [app-notifications](390/app-notifications.png)
 - [app-today-close](390/app-today-close.png)
 - [app-today-week](390/app-today-week.png)
+- [app-today](390/app-today.png)
 - [app-welcome-1](390/app-welcome-1.png)
 - [app-welcome-2](390/app-welcome-2.png)
 - [app-welcome-3](390/app-welcome-3.png)
@@ -31,6 +32,7 @@ Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheez
 - [app-you](390/app-you.png)
 - [ayah-sources](390/ayah-sources.png)
 - [close-your-day-history](390/close-your-day-history.png)
+- [extensions](390/extensions.png)
 - [ivory-cards](390/ivory-cards.png)
 - [leave-booked](390/leave-booked.png)
 - [membership-more-time](390/membership-more-time.png)
@@ -51,8 +53,6 @@ Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheez
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
 - [reading-goal-verse](390/reading-goal-verse.png)
-- [season-card](390/season-card.png)
-- [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
@@ -101,8 +101,6 @@ Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
-- [season-card](820/season-card.png)
-- [season-ended](820/season-ended.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
@@ -151,8 +149,6 @@ Commit `99bee53edd1413878530e21f3baaa0f98d4d22c8`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
-- [season-card](1440/season-card.png)
-- [season-ended](1440/season-ended.png)
 - [signin-code](1440/signin-code.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
