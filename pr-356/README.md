@@ -10,6 +10,7 @@ Commit `4534e4ba3c09045958301a76dfc516a3026a95bd`, run https://github.com/muheez
 - [app-goals-new](390/app-goals-new.png)
 - [app-goals-plan](390/app-goals-plan.png)
 - [app-goals-year](390/app-goals-year.png)
+- [app-goals](390/app-goals.png)
 - [app-grow-learn](390/app-grow-learn.png)
 - [app-grow-money](390/app-grow-money.png)
 - [app-grow](390/app-grow.png)
