@@ -56,7 +56,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           for i in $(seq 1 50); do
-            run=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0] | "\(.status) \(.conclusion)"' || true)
+            # Only the deploy job: the rest of that run (its own tests) needn't finish first.
+            id=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+            run=$([ -n "$id" ] && gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name == "deploy") | "\(.status) \(.conclusion)"' || true)
             case "$run" in
               "completed success") break ;;
               completed*) echo "::error::This commit's preview deploy didn't succeed ($run)."; exit 1 ;;
