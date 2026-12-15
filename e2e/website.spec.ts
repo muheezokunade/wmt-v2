@@ -95,3 +95,51 @@ test('first visit uses the light landing entry and can navigate to the member ap
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole('heading', { name: 'As salaamu alaykum' })).toBeVisible();
 });
+
+test('every public website page uses the shared dark header and footer', async ({ page }) => {
+  for (const path of ['/', '/how-it-works', '/rules', '/about', '/contact', '/privacy', '/terms', '/missing-page', '/join/2027']) {
+    await test.step(path, async () => {
+      await page.goto(path);
+      await expect(page.locator('h1')).toBeVisible();
+      const header = page.locator('header');
+      await expect(header.getByRole('link', { name: 'We Move Tomorrow home' })).toHaveAttribute('href', '/');
+      const signIn = header.getByRole('link', { name: 'Sign in', exact: true });
+      await expect(signIn).toHaveAttribute('href', '/signin');
+      if (page.viewportSize()!.width < 720) {
+        const menu = header.getByRole('button', { name: 'Menu' });
+        await expect(menu).toBeVisible();
+        const sign = (await signIn.boundingBox())!;
+        expect((await menu.boundingBox())!.x - sign.x - sign.width).toBeLessThanOrEqual(16);
+      } else {
+        await expect(header.getByRole('navigation', { name: 'Website' })).toBeVisible();
+      }
+      const footer = page.locator('footer');
+      await expect(footer.getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/contact');
+      await expect(footer.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
+      await expect(footer.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+      expect(await footer.evaluate(el => el.getBoundingClientRect().bottom >= window.innerHeight - 1)).toBe(true);
+      await expect(page.locator('main')).toHaveCSS('font-family', /Manrope/);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  }
+});
+
+test('public audit: named belts, accessible terms, contact options and Join pricing', async ({ page }) => {
+  for (const url of ['/', '/how-it-works']) {
+    await page.goto(url);
+    const belts = page.getByRole('list', { name: 'Belt progression' });
+    await expect(belts.getByRole('listitem')).toHaveText(['White', 'Yellow', 'Green', 'Blue', 'Brown', 'Black']);
+    await expect(page.locator('img[src*="/website/belt-"]')).toHaveCount(0);
+  }
+  await page.goto('/rules');
+  const terms = page.getByRole('link', { name: 'Read the membership terms' });
+  await expect(terms).toBeVisible();
+  expect((await terms.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole('link', { name: 'Help', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Contact WMT' })).toBeVisible();
+  await expect(page.getByText('Message us on WhatsApp', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Email us/i)).toBeVisible();
+  await page.goto('/join/2027');
+  await expect(page.getByText(/10 days free, then ₦5,000 a month/)).toBeVisible();
+  await expect(page.getByText(/After you tap Continue/)).toBeVisible();
+});
