@@ -1,6 +1,6 @@
 # Pull request #38
 
-Commit `9dbc016b10435a4d2a1083d4089f8353b11819f0`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49122087853
+Commit `64a6a99a13932acb85222a91cefb45c272804309`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49529280303
 
 ## 390 px
 
@@ -16,6 +16,7 @@ Commit `9dbc016b10435a4d2a1083d4089f8353b11819f0`, run https://github.com/muheez
 - [app-grow](390/app-grow.png)
 - [app-notifications](390/app-notifications.png)
 - [app-today-close](390/app-today-close.png)
+- [app-today-week](390/app-today-week.png)
 - [app-today](390/app-today.png)
 - [app-welcome-1](390/app-welcome-1.png)
 - [app-welcome-2](390/app-welcome-2.png)
@@ -35,6 +36,7 @@ Commit `9dbc016b10435a4d2a1083d4089f8353b11819f0`, run https://github.com/muheez
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
 - [membership](390/membership.png)
+- [missed-voice-note](390/missed-voice-note.png)
 - [public-contact](390/public-contact.png)
 - [public-home](390/public-home.png)
 - [public-not-found](390/public-not-found.png)
@@ -53,12 +55,15 @@ Commit `9dbc016b10435a4d2a1083d4089f8353b11819f0`, run https://github.com/muheez
 - [today-ramadan-night](390/today-ramadan-night.png)
 - [today-tick-sheet](390/today-tick-sheet.png)
 - [verify-certificate](390/verify-certificate.png)
+- [weekly-story-member](390/weekly-story-member.png)
 
 ## 820 px
 
 - [app-admin-members](820/app-admin-members.png)
 - [app-community-family](820/app-community-family.png)
 - [app-community](820/app-community.png)
+- [app-goals-new](820/app-goals-new.png)
+- [app-goals-plan](820/app-goals-plan.png)
 - [app-goals-year](820/app-goals-year.png)
 - [app-goals](820/app-goals.png)
 - [app-grow-learn](820/app-grow-learn.png)
@@ -67,6 +72,8 @@ Commit `9dbc016b10435a4d2a1083d4089f8353b11819f0`, run https://github.com/muheez
 - [app-notifications](820/app-notifications.png)
 - [app-today-close](820/app-today-close.png)
 - [app-today-week](820/app-today-week.png)
+- [app-today](820/app-today.png)
+- [app-welcome-1](820/app-welcome-1.png)
 - [app-welcome-2](820/app-welcome-2.png)
 - [app-welcome-3](820/app-welcome-3.png)
 - [app-welcome-4](820/app-welcome-4.png)
