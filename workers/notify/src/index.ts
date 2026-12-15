@@ -1,6 +1,7 @@
 import { run, type Env } from './sender';
 import { runEmail, transportFor, type EmailEnv } from './email';
 import { sendPush } from './webpush';
+import { handleTestPush, type TestEnv } from './testPush';
 
 // The two Workers runtime types this file uses (no @cloudflare/workers-types in this repo).
 type ScheduledEvent = { cron: string; scheduledTime: number };
@@ -18,7 +19,9 @@ export default {
           .catch((err) => console.error(`notify email: ${err instanceof Error ? err.message : 'failed'}`))),
     );
   },
-  async fetch(): Promise<Response> {
+  // D-08: POST /v1/test sends the member a test lock reminder now (Settings → Notifications).
+  async fetch(request: Request, env: TestEnv): Promise<Response> {
+    if (new URL(request.url).pathname === '/v1/test') return handleTestPush(request, env, sendPush);
     return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
   },
 };

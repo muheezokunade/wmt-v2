@@ -5,7 +5,9 @@ import * as push from '../../lib/push';
 import * as you from '../../lib/you';
 import { TEST_USER, renderApp } from '../../test/renderApp';
 
-vi.mock('../../lib/push', () => ({ pushState: vi.fn(), turnOnPush: vi.fn(), turnOffPush: vi.fn() }));
+vi.mock('../../lib/push', () => ({
+  pushState: vi.fn(), turnOnPush: vi.fn(), turnOffPush: vi.fn(), sendTestPush: vi.fn(), testPushAvailable: vi.fn(() => true),
+}));
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -43,5 +45,41 @@ describe('Notifications in Settings (D-08)', () => {
     vi.mocked(push.pushState).mockResolvedValue('not-configured');
     open();
     expect(await screen.findByText("Notifications aren't switched on for this version of WMT yet.")).toBeTruthy();
+  });
+
+  it('sends a test notification to this member\'s devices and says how many took it', async () => {
+    const user = userEvent.setup();
+    vi.mocked(push.pushState).mockResolvedValue('on');
+    vi.mocked(push.sendTestPush).mockResolvedValue({ sent: 2, devices: 2 });
+    open();
+    const button = await screen.findByRole('button', { name: 'Send a test' }, { timeout: 3000 });
+    await user.click(button);
+    await waitFor(() => expect(push.sendTestPush).toHaveBeenCalledWith(expect.any(String)));
+    expect(await screen.findByText(/Sent to 2 devices\. It should arrive in a few seconds/)).toBeTruthy();
+  });
+
+  it('explains when no device took the test, or the hourly limit is reached', async () => {
+    const user = userEvent.setup();
+    vi.mocked(push.pushState).mockResolvedValue('on');
+    vi.mocked(push.sendTestPush).mockResolvedValueOnce({ error: 'no_device' }).mockResolvedValueOnce({ error: 'slow_down' });
+    open();
+    const button = await screen.findByRole('button', { name: 'Send a test' }, { timeout: 3000 });
+    await user.click(button);
+    expect(await screen.findByText(/No device has notifications on yet/)).toBeTruthy();
+    await user.click(button);
+    expect(await screen.findByText(/You've sent 3 tests this hour/)).toBeTruthy();
+  });
+
+  it('offers no test while notifications are off on this device, or when this version can\'t send one', async () => {
+    vi.mocked(push.pushState).mockResolvedValue('off');
+    const view = open();
+    await screen.findByRole('switch', { name: /Notifications on this device/ }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull();
+    view.unmount();
+    vi.mocked(push.pushState).mockResolvedValue('on');
+    vi.mocked(push.testPushAvailable).mockReturnValue(false);
+    open();
+    await screen.findByRole('switch', { name: /Notifications on this device/ }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: 'Send a test' })).toBeNull();
   });
 });

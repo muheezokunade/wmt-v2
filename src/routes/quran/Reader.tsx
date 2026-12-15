@@ -16,7 +16,24 @@ import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLangua
 import { facingPage, useFacingPages } from './facingPages';
 import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
+import { qpcFont } from './qpcFont';
 import { ReaderText } from './ReaderText';
+
+// G-15 speed: open the connections to the Mushaf fonts and the reader Worker as soon as the reader's
+// code arrives, while the member's Qur'an settings are still loading from Supabase.
+function preconnect(href: string | undefined) {
+  if (!href || typeof document === 'undefined') return;
+  let origin: string;
+  try { origin = new URL(href).origin; } catch { return; }
+  if (document.head.querySelector('link[rel="preconnect"][href="' + origin + '"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = origin;
+  link.crossOrigin = 'anonymous';
+  document.head.append(link);
+}
+preconnect('https://verses.quran.foundation');
+preconnect(import.meta.env.VITE_QURAN_READER_URL as string | undefined);
 import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
@@ -198,6 +215,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       void queryClient.prefetchQuery(mushafPageQuery(load, source, nextPage, language));
     }
   }, [hasPage, awaitFacing, face, nextPage, queryClient, load, source, language]);
+  // G-15 speed (#27, 15 Dec): each page's glyph font was asked for only once its text had come, so the
+  // Mushaf look came 1.4 to 1.8 s after the lines, on the first page and on every turn (4G at 390 px).
+  // Ask for the page's font with its text, and for the next page's once this one's is in.
+  const qpcFonts = source === 'member' && settings.mode === 'mushaf' && settings.script === 'qpc'
+    && typeof FontFace !== 'undefined';
+  useEffect(() => {
+    if (!qpcFonts) return;
+    const shown = [page, ...(face === null ? [] : [face])].map((number) => qpcFont(number).catch(() => undefined));
+    if (hasPage && !awaitFacing && nextPage !== null && nextPage !== face) {
+      void Promise.all(shown).then(() => qpcFont(nextPage)).catch(() => undefined);
+    }
+  }, [qpcFonts, page, face, hasPage, awaitFacing, nextPage]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
 
   function showAyah(key: string, page: MushafPage) {
