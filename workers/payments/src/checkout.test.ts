@@ -51,7 +51,7 @@ describe('join and pay (PAY-02)', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173');
     expect(await response.json()).toEqual({ access_code: 'ACCESS_test', reference: 'wmt_abc', amount_kobo: 500000, currency: 'NGN' });
-    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['user', 'begin_membership_payment', 'initialize']);
+    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['user', 'begin_membership_payment', 'initialize', 'save_checkout_access']);
     expect(calls[1]?.body).toEqual({ p_space: SPACE, p_user: 'user-1', p_email: 'member@example.test' });
     // Paystack gets our reference and amount; the user is the one Supabase Auth named.
     expect(calls[2]?.body).toMatchObject({ email: 'member@example.test', amount: '500000', currency: 'NGN', reference: 'wmt_abc' });
@@ -103,6 +103,32 @@ describe('join and pay (PAY-02)', () => {
     expect(response.status).toBe(502);
     const abandon = calls.find((c) => c.url.endsWith('/rpc/abandon_payment'));
     expect(abandon?.body).toEqual({ p_reference: 'wmt_abc', p_reason: 'initialize: HTTP 401' });
+  });
+});
+
+describe('A-05: two checkouts never open two Paystack transactions', () => {
+  it('A-05: saves Paystack\'s access code for the new checkout', async () => {
+    const calls = fakes();
+    expect((await post()).status).toBe(200);
+    expect(calls.find((c) => c.url.endsWith('/rpc/save_checkout_access'))?.body).toEqual({ p_reference: 'wmt_abc', p_access_code: 'ACCESS_test' });
+  });
+
+  it('A-05: a reused checkout reopens the same transaction and never asks Paystack for another', async () => {
+    const calls = fakes({ begin: () => new Response(JSON.stringify({ payment_id: 'pay-1', reference: 'wmt_abc', amount_kobo: 500000, currency: 'NGN', access_code: 'ACCESS_saved', reused: true })) });
+    const response = await post();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ access_code: 'ACCESS_saved', reference: 'wmt_abc', amount_kobo: 500000, currency: 'NGN' });
+    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['user', 'begin_membership_payment']);
+  });
+
+  it('A-05: one still opening, or a card renewal being charged, is a 409 and no Paystack call', async () => {
+    for (const reason of ['checkout_open', 'renewal_pending']) {
+      const calls = fakes({ begin: () => new Response(JSON.stringify({ code: 'P0001', message: reason }), { status: 400 }) });
+      const response = await post();
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: reason });
+      expect(calls.some((c) => c.url.endsWith('/transaction/initialize'))).toBe(false);
+    }
   });
 });
 

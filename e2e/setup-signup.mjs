@@ -1,7 +1,7 @@
 // Queue item 7 (#27, 12 Dec): a brand-new member signs up on every pull request. STAGING ONLY.
 //
 // Makes a fresh address (qa-signup+pr<N>-<time>@example.test) and asks the Auth admin API for its
-// 6-digit sign-up code (this sends no email). e2e/setup-signup.sql then makes a one-use, one-day
+// 8-digit sign-up code (6 until staging's auth settings show 8, A-07) (this sends no email). e2e/setup-signup.sql then makes a one-use, one-day
 // invite to the WMT Space with the code this writes.
 // Writes { email, code, invite, userId } to e2e/.auth/signup.json for e2e/signup.spec.ts, which
 // signs up in the browser exactly as a new member would. e2e/cleanup-signup.mjs removes both.
@@ -55,7 +55,8 @@ const link = await retryStep('Sign-up code', () => must('/auth/v1/admin/generate
 }));
 const code = link?.properties?.email_otp ?? link?.email_otp;
 const userId = link?.id ?? link?.user?.id;
-if (!code || !/^\d{6}$/.test(code)) throw new Error('The sign-up code is not 6 digits: the OTP length on staging is wrong');
+// A-07 changeover: 8 digits, or 6 until auth-config has moved staging to 8.
+if (!code || !/^(\d{8}|\d{6})$/.test(code)) throw new Error('The sign-up code is not 8 digits: the OTP length on staging is wrong');
 
 // The invite itself is written by e2e/setup-signup.sql (psql), like the test member's membership:
 // the service key has no table grants on staging.
@@ -71,7 +72,7 @@ const movedLink = await retryStep('Moved member code', () =>
   must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: movedEmail } }));
 const movedCode = movedLink?.properties?.email_otp ?? movedLink?.email_otp;
 const movedId = movedUser?.id ?? movedLink?.id ?? movedLink?.user?.id;
-if (!movedCode || !/^\d{6}$/.test(movedCode) || !movedId) throw new Error('No sign-in code for the moved test member');
+if (!movedCode || !/^(\d{8}|\d{6})$/.test(movedCode) || !movedId) throw new Error('No sign-in code for the moved test member');
 
 // D-13: a family of two for the family thread, nudge and quiet-alert test. Zaynab signs in (a code
 // like any member's); Hafsa never does, and is quiet. e2e/setup-family.sql sets them up.
@@ -82,7 +83,7 @@ async function account(suffix, withCode) {
   const sent = await retryStep('Family member code', () =>
     must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email: address } }));
   const otp = sent?.properties?.email_otp ?? sent?.email_otp;
-  if (!otp || !/^\d{6}$/.test(otp)) throw new Error('No sign-in code for a family test member');
+  if (!otp || !/^(\d{8}|\d{6})$/.test(otp)) throw new Error('No sign-in code for a family test member');
   return { email: address, code: otp, userId: user.id };
 }
 const family = { member: await account('f', true), quiet: await account('q', false) };

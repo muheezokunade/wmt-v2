@@ -31,6 +31,8 @@ insert into public.invites (space_id, code, role, max_uses, use_count, expires_a
   ('00000000-0000-0000-0000-00000000005a', 'used-up',   'member', 1,    1, null, null),
   ('00000000-0000-0000-0000-00000000005a', 'for-admin', 'admin',  1,    0, null, null),
   ('00000000-0000-0000-0000-00000000005b', 'suspended', 'member', null, 0, null, null);
+-- F19-R1: a role above member is granted only from an invite the Space's owner made.
+update public.invites set created_by = '00000000-0000-0000-0000-0000000000a0' where code = 'for-admin';
 
 create function pg_temp.act_as(p_user uuid) returns void language plpgsql as $$
 begin

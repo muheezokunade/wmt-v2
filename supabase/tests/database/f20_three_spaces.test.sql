@@ -60,6 +60,40 @@ begin
   execute 'set local role authenticated';
 end $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
+-- F-03 (#294): the day closer is a bounded queue, so one close_due_days() call may not reach these
+-- Spaces when other members have a backlog (on the restored staging copy every real member has
+-- months of days to close at these 2027 dates). Drain only the three synthetic Spaces, as
+-- 10_day_engine does; the scheduled job stays globally bounded.
+create function pg_temp.drain_f20_day_closes() returns integer
+language plpgsql as $$
+declare
+  v_at timestamptz := private.rules_now();
+  v_space uuid;
+  v_report jsonb;
+  v_closed integer := 0;
+  v_drained boolean;
+begin
+  foreach v_space in array array[pg_temp.sp('a'), pg_temp.sp('b'), pg_temp.sp('c')] loop
+    v_drained := false;
+    -- At most one day per member per pass: 60 candidate days plus an empty pass.
+    for v_pass in 1..61 loop
+      perform private.enqueue_day_closes(v_at, 60, 500, v_space);
+      v_report := private.process_day_close_batch(v_at, 500, v_space);
+      if (v_report->>'failed')::int <> 0 then
+        raise exception 'F-20 fixture Space % failed to close a day', v_space;
+      end if;
+      if (v_report->>'closed')::int = 0 and (v_report->>'skipped')::int = 0 then
+        v_drained := true;
+        exit;
+      end if;
+      v_closed := v_closed + (v_report->>'closed')::int;
+    end loop;
+    if not v_drained then
+      raise exception 'F-20 fixture Space % did not drain within the bounded test loop', v_space;
+    end if;
+  end loop;
+  return v_closed;
+end $$;
 create function pg_temp.result(p text, p_day text) returns text language sql security definer as $$
   select status::text from public.day_results where user_id = pg_temp.u(p) and day = p_day::date
 $$;
@@ -83,18 +117,18 @@ select public.set_task_done(('f2000000-0000-4000-8000-0000000002c' || n)::uuid, 
 reset role;
 
 select pg_temp.at('2027-03-10 20:30+00');   -- 01:30 on the 11th in Karachi (past its 01:00 lock); 21:30 in Lagos; 12:30 in LA
-select private.close_due_days();
+select pg_temp.drain_f20_day_closes();
 select results_eq($$ select pg_temp.result('a3', '2027-03-10'), pg_temp.result('b3', '2027-03-10'), pg_temp.result('c3', '2027-03-10') $$,
   $$ values (null::text, null::text, 'missed'::text) $$,
   'at 20:30 UTC only Karachi''s day has locked, and 67% misses its 100% standard');
 
 select pg_temp.at('2027-03-10 22:05+00');   -- 23:05 in Lagos
-select private.close_due_days();
+select pg_temp.drain_f20_day_closes();
 select results_eq($$ select pg_temp.result('a3', '2027-03-10'), pg_temp.result('b3', '2027-03-10') $$,
   $$ values ('missed'::text, null::text) $$, 'at 22:05 UTC Lagos locks (67% misses 80%); Los Angeles is still open');
 
 select pg_temp.at('2027-03-11 06:05+00');   -- 22:05 on the 10th in Los Angeles
-select private.close_due_days();
+select pg_temp.drain_f20_day_closes();
 select is(pg_temp.result('b3', '2027-03-10'), 'met', 'at 06:05 UTC on the 11th Los Angeles locks, and 67% meets its 60% standard');
 
 select is((select count(*)::int from public.day_results r join public.memberships m on m.user_id = r.user_id

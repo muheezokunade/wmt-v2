@@ -166,6 +166,19 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
   });
 });
 
+describe('F18-11: cancelling while a payment is in progress', () => {
+  it('asks her to finish or close her payment first, and cancels nothing', async () => {
+    const user = userEvent.setup();
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue({ in_trial: false, access_until: '2027-01-24T22:00:00Z', days_remaining: 9,
+      fee_kobo: 500000, amount_kobo: 4500000, voice_notes: 9 } as membership.ExitQuote);
+    vi.mocked(membership.cancelMembership).mockRejectedValue(Object.assign(new Error('payment_in_progress'), { reason: 'payment_in_progress' }));
+    open(ACTIVE);
+    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel and owe ₦45,000' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Finish or close your payment first');
+  });
+});
+
 describe('Owners and admins (Dec-46)', () => {
   it('never pay: exempt, with no Pay, next payment or Cancel', async () => {
     const view = renderApp('/you/membership', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
