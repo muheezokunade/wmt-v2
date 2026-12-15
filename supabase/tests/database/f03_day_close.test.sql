@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(15);
+select plan(17);
 insert into auth.users(id,email) values
  ('f0300000-0000-4000-8000-000000000001','f03-a@example.test'),
  ('f0300000-0000-4000-8000-000000000002','f03-b@example.test');
@@ -142,5 +142,48 @@ select is(private.enqueue_day_closes('2027-03-16 23:30+00',60,5,'f0300000-0000-4
 select is((select day::text||' '||(lock_due=private.lock_at(space_id,user_id,day))::text from private.day_close_queue
   where space_id='f0300000-0000-4000-8000-00000000000c'),'2027-01-16 true',
   'F-03 discovery: it is the oldest day of the 60 ending at the latest locked day, at lock_at''s time');
+-- Reviewer (#27, 14:25 Lagos 15 Dec): after #361, a member's day lock is one per member per
+-- transaction, so one close must stay bounded by its batch size. Closing a member's day takes two
+-- per-member locks (A-01's day lock and F18-01's day_balances lock) and, on a day that earns XP, one
+-- xp-cap lock for that member and day: at most 3 per item. A scheduled tick closes at most 200
+-- items, so it holds at most 3 x 200 + 1 (its single-run lock), against the 11,000+ that ran out of
+-- shared memory before #361.
+create function pg_temp.f03_my_advisory_locks() returns bigint language sql as $$
+  select count(*) from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted
+$$;
+insert into auth.users(id,email)
+select ('f0300000-0000-4000-8001-'||lpad(to_hex(n),12,'0'))::uuid,'f03-bound-'||n||'@example.test'
+  from generate_series(1,210) n;
+insert into public.spaces(id,slug,name) values
+ ('f0300000-0000-4000-8000-00000000000d','f03-batch-locks','F03 batch locks'),
+ ('f0300000-0000-4000-8000-00000000000e','f03-tick-locks','F03 tick locks');
+insert into public.memberships(space_id,user_id,created_at)
+select case when n<=5 then 'f0300000-0000-4000-8000-00000000000d'::uuid else 'f0300000-0000-4000-8000-00000000000e'::uuid end,
+       ('f0300000-0000-4000-8001-'||lpad(to_hex(n),12,'0'))::uuid,'2027-03-16 09:00+00'
+  from generate_series(1,210) n;
+create temporary table f03_locks(k text primary key,v text);
+do $$
+declare before_n bigint; held bigint; closed integer;
+begin
+  if to_regprocedure('private.process_day_close_batch(timestamp with time zone,integer,uuid,timestamp with time zone)') is null then
+    insert into f03_locks values ('batch','missing'),('tick','missing');
+    return;
+  end if;
+  perform set_config('wmt.test_now','2027-03-17 12:00+00',true);
+  perform private.enqueue_day_closes('2027-03-17 12:00+00',60,5,'f0300000-0000-4000-8000-00000000000d');
+  before_n:=pg_temp.f03_my_advisory_locks();
+  perform private.process_day_close_batch('2027-03-17 12:00+00',3,'f0300000-0000-4000-8000-00000000000d');
+  insert into f03_locks values ('batch',(pg_temp.f03_my_advisory_locks()-before_n)||' locks, '||
+    (select count(*) from public.day_results where space_id='f0300000-0000-4000-8000-00000000000d')||' closed');
+  before_n:=pg_temp.f03_my_advisory_locks();
+  closed:=private.close_due_days();
+  held:=pg_temp.f03_my_advisory_locks()-before_n;
+  insert into f03_locks values ('tick',case when closed between 1 and 200 and held<=3*closed+1 then 'bounded'
+    else held||' locks for '||closed||' closed' end);
+end $$;
+select is((select v from f03_locks where k='batch'),'6 locks, 3 closed',
+  'F-03 with A-01: a batch of 3 holds two per-member locks for each member it closes, 6 in all');
+select is((select v from f03_locks where k='tick'),'bounded',
+  'F-03 with A-01: a whole tick closes at most 200 items and holds at most 3 advisory locks per item plus one');
 select * from finish();
 rollback;
