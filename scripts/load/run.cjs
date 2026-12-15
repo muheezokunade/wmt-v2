@@ -24,11 +24,12 @@ const clock = { today: '22:30', tick: '22:59', locked: '23:00', sync: '23:00', d
 const items = new Map();
 let errors = 0;
 let syncing = 0;
-const spending = new Map();
+const contestedMember = 901;
+const contenders = new Map();
 const timings = { today: [], tick: [] };
 async function overlap(started) {
   const expires = Date.now() + 30000;
-  while (!started()) {
+  while (!(await started())) {
     if (Date.now() > expires) throw new Error('Race did not start');
     await sleep(20);
   }
@@ -62,7 +63,7 @@ async function member(op, id) {
       await db.query('set local role authenticated');
       const start = performance.now();
       if (op === 'reflection_note' || op === 'donation') {
-        spending.set(id, (spending.get(id) ?? 0) + 1);
+        if (id === contestedMember) contenders.set(op, db.processID);
         const result = await db.query(sql.bail, [items.get(id + ':' + op)]);
         assert.equal(result.rows[0].value, op === 'reflection_note' ? 100 : 50);
         return 'charged';
@@ -181,15 +182,26 @@ async function main() {
     where space_id=${space} and kind in ('reflection_note','donation') and status='open'`);
   for (const { id, n, kind } of missed.rows) items.set(n + ':' + kind, id);
   assert.equal(items.size, 200);
-  // Each balance can cover either item but not both. Hold the balances until
-  // at least one pair is racing, without locking either missed-day item.
+  // Holding all 100 balances can block all 23 other pool clients on different
+  // members. Hold only one row so both contenders can always obtain a client.
   await transaction('23:15', async db => {
     const balances = await db.query(`select coins from public.member_stats where space_id=${space}
-      and user_id in (select md5('member-'||n)::uuid from generate_series(901,1000) n) for update`);
+      and user_id in (select md5('member-'||n)::uuid from generate_series(901,1000) n)`);
     assert.equal(balances.rowCount, 100);
     assert.ok(balances.rows.every(row => row.coins === 120));
+    const held = await db.query(`select coins from public.member_stats where space_id=${space}
+      and user_id=md5('member-'||$1::text)::uuid for update`, [contestedMember]);
+    assert.equal(held.rowCount, 1);
     devices = run('after');
-    await overlap(() => [...spending.values()].includes(2));
+    await overlap(async () => {
+      if (contenders.size !== 2) return false;
+      // The second waiter may queue behind the first tuple lock. Both must
+      // be blocked by this transaction or the other contender in the pair.
+      const { rows } = await db.query(`select count(*)::int as waiting from unnest($1::int[]) as p(pid)
+        where pg_blocking_pids(pid) && array_append($1::int[], pg_backend_pid())`, [[...contenders.values()]]);
+      return rows[0].waiting === 2;
+    });
+    console.log('23:15 confirmed two blocked bail-out requests on one balance');
   });
   await devices;
   const proof = await pool.query(`select
