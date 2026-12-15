@@ -1,7 +1,7 @@
 name: G-03 rapid taps (local)
 # G-03 rapid taps / A-01 (#27, 15 Dec): the phone-size e2e timed out because a tick flicked back on Today.
 # Unit and screen tests only (vitest): nothing here reaches staging or production or needs a secret.
-#   before - the PR's tests against main's ticks.ts and Today.tsx: the three G-03 tests fail.
+#   before - the PR's tests against ticks.ts and Today.tsx from just before #407: the three G-03 tests fail.
 #   after  - the same tests with the fix pass, with the rest of both files.
 on:
   pull_request:
@@ -32,7 +32,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Without the fix, the G-03 tests fail
         env:
-          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          # Main just before #407 (G-03), so the red stays provable after G-03 merged: on later PRs the
+          # PR's base already has the fix (D-02 #385 hit this).
+          BASE: f24db16a397a2e98b5bd929009ca78ba885d8155
         run: |
           git checkout "$BASE" -- src/lib/ticks.ts src/routes/today/Today.tsx
           set +e
