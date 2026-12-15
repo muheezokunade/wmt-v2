@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { hasMember, signIn, watch } from './support';
+import { installReaderSamples } from './local/reader';
 
 // G-15 and G-16 acceptance on a PR preview, signed in as the staging e2e member (not /dev).
 // Once, at 390; one file runs its tests in order in one worker. Both change the member's own Qur'an progress,
@@ -59,6 +60,9 @@ async function openSettings(page: Page) {
 
 test.describe('Qur’an reader as a member (G-15, G-16)', () => {
   test.skip(!hasMember(), 'No staging test member (e2e/setup-member.mjs has not run)');
+  test.beforeEach(async ({ page, baseURL }) => {
+    if (baseURL === 'http://127.0.0.1:8788') await installReaderSamples(page);
+  });
 
   test('G-15: pages 11 to 13 log 3 pages and tick the reading action, in both modes; settings are kept', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'runs once: it changes the member’s Qur’an progress');

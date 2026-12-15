@@ -90,7 +90,9 @@ jobs:
         run: |
           psql "$DB" -X -q -v target=staging -f scripts/staging/light-cron-undo.sql > /dev/null
           got=$(psql "$DB" -X -At -c "select schedule from cron.job where jobname = 'wmt-close-due-days'")
-          [ "$got" = "*/15 * * * *" ] || { echo "::error::undo left wmt-close-due-days at $got"; exit 1; }
+          [ "$got" = "* * * * *" ] || { echo "::error::undo left wmt-close-due-days at $got"; exit 1; }
+          psql "$DB" -X -At -c "select max_age = interval '2 minutes' from private.job_expectations where job = 'wmt-close-due-days'" | grep -qx t
+          psql "$DB" -X -At -c "select max_age = interval '20 minutes' from private.job_expectations where job = 'wmt-queue-notifications'" | grep -qx t
           echo "Undo: wmt-close-due-days back to $got"
       # The PR restore dry run (backups.yml) dumps staging, so its copy carries the lighter schedules;
       # scripts/backup/restore-test.sh runs the undo on the copy. With the lighter schedules the
