@@ -66,4 +66,4 @@ jobs:
           chmod 600 "$secrets"
           SUPABASE_SERVICE_KEY="$service" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.SUPABASE_SERVICE_KEY }))' > "$secrets"
           npx --yes wrangler@4.170.0 deploy --config workers/registration/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
