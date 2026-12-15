@@ -20,8 +20,7 @@ declare
 begin
   if v_space is null then raise exception 'The WMT Space is missing'; end if;
   if v_story is null then
-    raise notice 'Storyfix is not on staging (run staging-fixtures.yml reset): no QA season set up.';
-    return;
+    raise exception 'Storyfix is not on staging (run staging-fixtures.yml reset): no QA season set up.';
   end if;
 
   -- Ended, so Share my season shows: the 14 days up to Storyfix's latest on-track day before today, or
@@ -29,8 +28,7 @@ begin
   select max(day) into v_end from public.day_results
    where space_id = v_space and user_id = v_story and day < v_today and status in ('met', 'perfect');
   if v_end is null then
-    raise notice 'Storyfix has no on-track day yet (run staging-fixtures.yml reset): no QA season set up.';
-    return;
+    raise exception 'Storyfix has no on-track day yet (run staging-fixtures.yml reset): no QA season set up.';
   end if;
   v_start := v_end - 13;
   select count(*) filter (where status in ('met', 'perfect')), count(*) filter (where status in ('met', 'perfect', 'missed'))

@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { checkScreen, fixtureSession, hasFixture, signIn, watch } from './support';
 
@@ -11,12 +12,26 @@ test.describe('Seasons, signed in', () => {
 
   test('an ended season: families with points, and Share my season makes the card', async ({ page }, testInfo) => {
     const seen = watch(page);
+    await page.exposeFunction('saveSeasonCard', (data: string) =>
+      writeFile(`test-results/screens/${testInfo.project.name}/season-card.png`, Buffer.from(data, 'base64')));
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'canShare', { value: () => true });
       Object.defineProperty(navigator, 'share', {
-        value: ({ files }: { files?: File[] }) => {
-          document.documentElement.dataset.sharedImage = files?.[0]?.size ? files[0].type : '';
-          return Promise.resolve();
+        value: async ({ files }: { files?: File[] }) => {
+          const file = files?.[0];
+          if (!file?.size) return;
+          const bitmap = await createImageBitmap(file);
+          const reader = new FileReader();
+          const loaded = new Promise<void>((resolve, reject) => {
+            reader.onload = () => resolve();
+            reader.onerror = reject;
+          });
+          reader.readAsDataURL(file);
+          await loaded;
+          const save = Reflect.get(window, 'saveSeasonCard');
+          await save(String(reader.result).split(',')[1]);
+          document.documentElement.dataset.sharedImage = `${file.type} ${bitmap.width}x${bitmap.height}`;
+          bitmap.close();
         },
       });
     });
@@ -32,11 +47,13 @@ test.describe('Seasons, signed in', () => {
     await expect(families.getByRole('listitem').first()).toBeVisible();
     // Each family row ends with its average points; at least one has more than 0.
     await expect(families).not.toContainText('No family has points yet.');
-    await expect(families.getByRole('listitem').filter({ hasText: /\d/ }).first()).toBeVisible();
+    // A rank or member count contains digits even if the actual score is zero.
+    const scores = families.getByRole('listitem').locator('div > span:last-child');
+    await expect.poll(async () => (await scores.allTextContents()).some(value => Number(value) > 0)).toBe(true);
     await checkScreen(page, testInfo, seen, 'season-ended');
 
     await page.getByRole('button', { name: 'Share my season' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-shared-image', 'image/png');
+    await expect(page.locator('html')).toHaveAttribute('data-shared-image', 'image/png 1080x1920');
     expect(seen.pageErrors, 'uncaught errors on the season page').toEqual([]);
   });
 });
