@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/f18-11-cancel-race.yml'
       - 'supabase/tests/f18_11_cancel_race_local.sh'
-      - 'supabase/migrations/20270221233000_f18_11_payment_after_cancel.sql'
+      - 'supabase/migrations/20270221245000_f18_11_payment_after_cancel.sql'
 permissions:
   contents: read
 jobs:
