@@ -1,0 +1,84 @@
+# F-19 review: who can write money, roles and membership
+
+Reviewed on 13 Dec 2026 against main at 79e1031. This goes beyond the inventory in [f19-definer-inventory.md](f19-definer-inventory.md), which only lists the functions. Here each one was read and checked.
+
+Two questions:
+
+1. Do the Tier 1 and Tier 2 SECURITY DEFINER functions that a signed-in member can call (money, coins, roles, membership) check the caller's Space and role before they write?
+2. For each Worker path that uses the service-role key, what does it trust from the request?
+
+Every issue below was reproduced on a throwaway local database inside `begin … rollback`, using made-up users only. Each one gets its own fix PR with a test titled after its ID.
+
+## Issues
+
+| ID | Function | What a member can do | Fix |
+|---|---|---|---|
+| F19-R1 | `join_space` | An admin creates an invite with `role = 'admin'`, and whoever joins with it becomes an admin. That gets around the owner-only rule in `set_member_role` (A-07). Promoting someone to admin also ends their fee. | Grant the invite's role only if an owner made the invite. Otherwise grant `member`. |
+| F19-R2 | `vote_pardon` | A reviewer who has left the Space, or was removed from it, can still vote. Their vote can grant a pardon, which pays the stand-in 15 coins and re-closes the missed day. The panel count includes them too. | Count and accept only reviewers who are still active members. |
+| F19-R3 | `nudge_family_member` | A member who has left the Space, or was removed from it, can still nudge their old family. That sends a notification and can earn them XP in that Space. | Require `is_member(p_space)`. |
+| F19-R4 | `set_member_gender` | An admin of Space A can end the target's buddy pairs in every other Space, and the audit rows written in those Spaces show the A admin. This needs a member who is in both Spaces. | End only the pairs in `p_space`. |
+| F19-R5 | `feature_enabled` / `set_feature_flag` | When the team pauses `payments_checkout` or `file_uploads` for all Spaces, an owner can switch it back on for their own Space. This was a deliberate choice in F-13 ([deployment-safety.md](../runbooks/deployment-safety.md)), but it weakens the kill switch in the incident plan (F-21, #380). | Waits on a decision: a platform pause wins, and a Space can only turn things off. |
+| F19-R6 | grants on `public.membership_exits` | The `authenticated` role can `TRUNCATE` this table, a grant left over from Supabase's defaults. Row-level security does not stop a TRUNCATE. PostgREST can't send one, so it isn't reachable today. | Revoke everything but `select` from `authenticated`. |
+
+Root cause of R2 and R3: when a membership becomes `left` or `removed`, nothing closes the rows that depend on it (`pardon_reviewers`, `buddy_family_members`, `buddy_pairs`). The fixes check membership where it matters rather than adding a cleanup trigger, because a trigger would also change what admins see.
+
+## 1. Member-callable functions in Tier 1 and Tier 2
+
+All 30 run with `search_path = ''`. Members can execute them and `anon` can't (checked live with `has_function_privilege`). None writes before its checks.
+
+When a function takes a row id, it reads the Space from the row. When it takes both a Space and a row id, it filters the row on `space_id = p_space`. So a mismatched pair can't steer any of them into another Space.
+
+| Function | Space check | Role check | Verdict |
+|---|---|---|---|
+| `admin_mark_membership_paid` | p_space; the target is active there, row locked | owner | OK |
+| `cancel_membership` | `is_member` | own subscription | OK |
+| `decide_extension` | from the row | owner | OK (an owner can decide their own request) |
+| `nudge_family_member` | `shares_family` only | none | R3 |
+| `save_money_entry`, `save_money_goal`, `save_money_month`, `set_money_budget_item` | `can_use_money`; own rows only | none | OK |
+| `add_free_day`, `remove_free_day`, `create_season` | p_space | owner or admin | OK |
+| `admin_settle_membership_exit` | p_space, and the update filters on it | admin; owner to waive | OK |
+| `book_pause`, `give_family_consent` | `is_member` | self | OK |
+| `end_support_plan` | from the row | owner or admin | OK |
+| `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
+| `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |
+| `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
+| `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
+| `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
+| `set_feature_flag` | p_space | owner | R5 |
+| `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
+| `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
+| `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
+| `vote_pardon` | from the request | an active panel row; no membership check | R2 |
+
+Helpers:
+
+- `private.is_member` and `private.has_role` require an `active` membership. An owner or admin who hasn't passed the second sign-in step (aal2) counts only as a member. Neither helper looks at the Space's own status.
+- `private.shares_family`, `current_buddy` and `current_family` don't check membership. That is why R2 and R3 exist.
+
+The 36 service-role-only functions in these tiers trust whatever their caller passes. That is safe only if the Workers check first, which is question 2.
+
+## 2. Worker paths that use the service-role key
+
+The key (`SUPABASE_SERVICE_KEY`) is used in three Workers: payments, notify and registration. The files and quran Workers use only the anon key with the member's own token, so row-level security applies to them.
+
+| Worker and path | Who the caller is | What it trusts from the request | Verdict |
+|---|---|---|---|
+| payments `POST /v1/paystack/webhook` | HMAC-SHA512 over the raw body, checked before parsing. Constant-time compare. 300-second window on the new header. Unsigned requests get 401. | The reference and event. Every success is re-checked with Paystack. Amount and currency are compared with the stored payment. Repeated events are recognised and skipped. | OK |
+| payments `POST /v1/checkout`, `/v1/card/update` | Allowed origin, and the Bearer token checked by Supabase Auth | `space` only. The user and email come from Auth. The amount comes from the plan in the database. The RPC requires an active membership. | OK |
+| payments `POST /v1/payments/verify` | Same | `reference`. The payment must belong to the caller. Limited to 20 an hour. | OK |
+| payments `POST /v1/admin/refunds` | Same, plus aal2. Test keys only. | `space`, `payment`, `reason`. The RPC requires an owner or admin of that Space, and the payment must be in that Space. The amount comes from the database. | OK |
+| payments `GET /v1/health` | Nobody | Nothing. It returns only true or false values. | OK (no rate limit) |
+| payments and notify crons | Scheduled, no request | Database rows. Payments re-checks with Paystack before applying. | OK |
+| registration `POST /v1/register` | Nobody, by design (public sign-up). Origin check, 8 a minute per IP, 4 KB cap. | Name, email and phone. The RPC validates them. A repeat sign-up for the same email does nothing. | OK (see notes) |
+
+No path takes a user id from the body or the query.
+
+Small points, none urgent:
+
+- The 500 handler copies any `Origin` into its CORS header. The body is generic and no credentials are allowed.
+- The old `x-paystack-signature` header has no timestamp, but a replayed event is skipped and still re-checked with Paystack. Drop it once Paystack sends only the new header.
+- On registration, anyone can sign up someone else's email first, and the real person's later sign-up is quietly ignored. The list is only used by hand today.
+
+## How to re-run
+
+The test scripts for R1 to R6 go into each fix PR. Each script shows the issue on main's schema and the fix with the migration. Regenerate the inventory with `python3 scripts/security/definer-inventory.py`.
