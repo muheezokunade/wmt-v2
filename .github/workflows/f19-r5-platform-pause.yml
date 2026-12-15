@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/f19-r5-platform-pause.yml'
       - 'supabase/tests/database/f19_r5_platform_pause.test.sql'
-      - 'supabase/migrations/20270221185000_f19_r5_platform_pause.sql'
+      - 'supabase/migrations/20270221197000_f19_r5_platform_pause.sql'
 permissions:
   contents: read
 jobs:

@@ -72,7 +72,7 @@ select pg_temp.act_as('a1', 'aal2');
 select throws_ok($$ select public.set_feature_flag('f1300000-0000-4000-8000-0000000000aa', 'payments_checkout', true, 'admin try') $$,
   '42501', null, 'F-13: an admin cannot switch, only the owner');
 select pg_temp.act_as('a0', 'aal2');
--- F19-R5 (20270221185000): during an all-Spaces pause an owner can only turn things off for their Space.
+-- F19-R5 (20270221197000): during an all-Spaces pause an owner can only turn things off for their Space.
 select lives_ok($$ select public.set_feature_flag('f1300000-0000-4000-8000-0000000000aa', 'payments_checkout', false, 'Space A keeps checkouts off') $$,
   'F-13: Space A''s owner at aal2 sets Space A''s own checkout switch');
 reset role;

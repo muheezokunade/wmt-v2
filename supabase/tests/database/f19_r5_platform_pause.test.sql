@@ -1,6 +1,6 @@
 -- F19-R5 (F-19 review, #381): the platform pause always wins. On main (F-13) a Space's own row beat
 -- the all-Spaces pause, so an owner could switch checkouts or uploads back on for their Space during
--- an incident. With 20270221185000 the owner can only turn things off while the pause is set.
+-- an incident. With 20270221197000 the owner can only turn things off while the pause is set.
 -- Synthetic users and Spaces only.
 begin;
 create extension if not exists pgtap with schema extensions;
