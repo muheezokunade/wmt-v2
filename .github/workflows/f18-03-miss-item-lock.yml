@@ -1,0 +1,58 @@
+name: F18-03 missed-day item row lock
+# F-18 finding F18-03 (#271): a review or submit at the moment of a bail-out overwrote it.
+# Before: main's schema with this PR's two-session test must fail all three races. After: this
+# PR's schema must pass them. Disposable local databases only.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-03-miss-item-lock.yml'
+      - 'supabase/tests/f18_03_miss_item_lock_local.sh'
+      - 'supabase/migrations/20270221191000_f18_03_miss_item_lock.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema overwrites the bail-out (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f18_03_miss_item_lock_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F18-03 on the base schema (expect all three races to fail)
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/f18_03_miss_item_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-03 on the base schema (main)'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && [ "$(grep -c '^not ok [0-9]* - F18-03' <<<"$out")" -eq 3 ]
+  after:
+    name: PR schema keeps the bail-out
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F18-03 two sessions (expect all three refused cleanly)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/f18_03_miss_item_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-03 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.3' <<<"$out" && [ "$(grep -c '^ok [0-9]* - F18-03' <<<"$out")" -eq 3 ]
