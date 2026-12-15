@@ -1,6 +1,6 @@
 # Pull request #435
 
-Commit `962479afeadd166010aaad163f6be04a7501c953`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49596095069
+Commit `084ab860e47a27643307331d833b677824935a12`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49600020871
 
 ## 390 px
 
@@ -53,8 +53,6 @@ Commit `962479afeadd166010aaad163f6be04a7501c953`, run https://github.com/muheez
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
 - [reading-goal-verse](390/reading-goal-verse.png)
-- [season-card](390/season-card.png)
-- [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
@@ -103,8 +101,6 @@ Commit `962479afeadd166010aaad163f6be04a7501c953`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
-- [season-card](820/season-card.png)
-- [season-ended](820/season-ended.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
@@ -153,8 +149,6 @@ Commit `962479afeadd166010aaad163f6be04a7501c953`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
-- [season-card](1440/season-card.png)
-- [season-ended](1440/season-ended.png)
 - [signin-code](1440/signin-code.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
