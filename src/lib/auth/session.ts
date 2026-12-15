@@ -1,6 +1,7 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
 import { setRemember } from './storage';
+import { captchaToken } from './turnstile';
 
 /**
  * Sign-in for the whole app (F-06): an 8-digit email code or Google (07 C20, DEC-06).
@@ -15,8 +16,9 @@ export type AuthUser = { id: string; email: string | null };
  * - 'email-capacity': the project's sign-in email allowance is used up for now (F-06: Supabase Auth's
  *   hourly budget, and Resend Free's daily one behind it). Google still works.
  * - 'rate-limited': too many requests from this connection.
+ * - 'captcha': the Turnstile check (F-11) failed or couldn't load, so no code was asked for.
  */
-export type AuthFailure = 'wait' | 'email-capacity' | 'rate-limited' | 'bad-code' | 'network' | 'unknown';
+export type AuthFailure = 'wait' | 'email-capacity' | 'rate-limited' | 'bad-code' | 'captcha' | 'network' | 'unknown';
 
 /** A sign-in failure the screens can word for members, without knowing about Supabase. */
 export class SignInError extends Error {
@@ -34,6 +36,9 @@ export class SignInError extends Error {
 function toSignInError(error: SupabaseAuthError | Error): SignInError {
   const code = 'code' in error ? String(error.code ?? '') : '';
   const status = 'status' in error ? Number(error.status) : 0;
+  if (code === 'captcha_failed' || /captcha/i.test(error.message)) {
+    return new SignInError('captcha', error.message);
+  }
   if (status === 429 || code.startsWith('over_')) {
     const after = /after (\d+) seconds?/i.exec(error.message);
     if (after) return new SignInError('wait', error.message, Number(after[1]));
@@ -68,10 +73,20 @@ function retryable(error: SupabaseAuthError | Error): boolean {
   return error.name === 'AuthRetryableFetchError' && !status;
 }
 
-/** Emails an 8-digit code (A-07). Creates the account on first use. Retries a dropped connection or a 5xx twice. */
+/**
+ * Emails an 8-digit code (A-07). Creates the account on first use. Retries a dropped connection twice.
+ * F-11: each request carries a fresh Turnstile token when this build has a site key (tokens are one-use).
+ */
 export async function sendCode(email: string): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
-    const { error } = await supabase().auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    let token: string | undefined;
+    try {
+      token = await captchaToken();
+    } catch (err) {
+      throw new SignInError('captcha', err instanceof Error ? err.message : 'turnstile failed');
+    }
+    const options = token ? { shouldCreateUser: true, captchaToken: token } : { shouldCreateUser: true };
+    const { error } = await supabase().auth.signInWithOtp({ email, options });
     if (!error) return;
     if (attempt >= SEND_RETRY_MS.length || !retryable(error)) throw toSignInError(error);
     await new Promise((resolve) => setTimeout(resolve, SEND_RETRY_MS[attempt]));

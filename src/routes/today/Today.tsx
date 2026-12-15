@@ -151,7 +151,16 @@ export function Component() {
 
   const flush = useCallback(async () => {
     if (!userId) return;
-    const result = await flushTicks(userId);
+    const key = myDayKey(space.id, userId);
+    const result = await flushTicks(userId, Date.now(), async (sent) => {
+      // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
+      // next day read, and stop a read that started before it, which would bring the old copy back.
+      await queryClient.cancelQueries({ queryKey: key });
+      const mark = (t: DayTask) => (t.id === sent.taskId ? { ...t, done: sent.done } : t);
+      queryClient.setQueryData<MyDay>(key, (d) =>
+        d && d.day === sent.day ? { ...d, tasks: d.tasks.map(mark), bonus: d.bonus?.map(mark) } : d,
+      );
+    });
     if (result.refused.length) {
       setNotice(
         result.refused.some((r) => r.reason === 'ticking_blocked')
@@ -165,7 +174,7 @@ export function Component() {
       refresh();
       setVersion((v) => v + 1);
     }
-  }, [refresh, userId]);
+  }, [queryClient, refresh, space.id, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
   useEffect(() => {
