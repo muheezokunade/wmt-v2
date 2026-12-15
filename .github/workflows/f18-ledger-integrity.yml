@@ -6,6 +6,7 @@ on:
       - 'supabase/tests/database/f18_ledger_integrity.test.sql'
       - 'supabase/tests/database/f18_history_resume.test.sql'
       - 'supabase/migrations/20270221103000_f18_ledger_integrity.sql'
+      - 'supabase/tests/f18_coin_paths_local.sh'
 permissions:
   contents: read
 jobs:
@@ -33,3 +34,11 @@ jobs:
             -f supabase/tests/database/f18_history_resume.test.sql | tee f18-resume.txt
           grep -Fx '1..6' f18-resume.txt
           ! grep -q '^not ok' f18-resume.txt
+      # Reviewer (15 Dec): the 20 two-session races (13 coin, 7 payment; "all" runs both) in CI too, not only on a
+      # builder's machine. Synthetic rows on this runner's disposable database only.
+      - name: F-18 two-session races (coins and payments)
+        run: |
+          set -uo pipefail
+          bash supabase/tests/f18_coin_paths_local.sh all 2>&1 | tee f18-races.txt
+          echo "ok: $(grep -c '^ok' f18-races.txt), not ok: $(grep -c '^not ok' f18-races.txt)"
+          ! grep -q '^not ok' f18-races.txt
