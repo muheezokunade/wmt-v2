@@ -95,10 +95,15 @@ export function adminPaymentsCsv(data: AdminPayments) {
 }
 
 // PAY-05 (audit, 6 Dec): the nightly check with Paystack was stored but shown nowhere.
-type ReportItem = { reference: string; amount_kobo?: number; paid_at?: string | null; paystack_kobo?: number; wmt_kobo?: number };
+type ReportItem = {
+  reference: string; amount_kobo?: number; paid_at?: string | null; paystack_kobo?: number; wmt_kobo?: number;
+  // F-09: a status difference (Paystack's status, ours, and our invoice's).
+  paystack_status?: string | null; wmt_status?: string; invoice_status?: string | null;
+};
 export type Reconciliation = {
   id: string; run_at: string; paystack_count: number; wmt_count: number; ok: boolean;
   missing_in_wmt: ReportItem[]; missing_in_paystack: ReportItem[]; amount_mismatch: ReportItem[];
+  status_mismatch?: ReportItem[];
 };
 export const reconciliationKey = ['payment-reconciliation-latest'] as const;
 
@@ -107,7 +112,7 @@ export function useLatestReconciliation(enabled: boolean) {
     queryKey: reconciliationKey, enabled,
     queryFn: async (): Promise<Reconciliation | null> => {
       const { data, error } = await supabase().from('payment_reconciliations')
-        .select('id, run_at, paystack_count, wmt_count, ok, missing_in_wmt, missing_in_paystack, amount_mismatch')
+        .select('id, run_at, paystack_count, wmt_count, ok, missing_in_wmt, missing_in_paystack, amount_mismatch, status_mismatch')
         .order('run_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       return (data as Reconciliation | null) ?? null;

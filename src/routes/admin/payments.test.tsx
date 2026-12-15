@@ -44,3 +44,21 @@ describe('PAY-05: the nightly check with Paystack on Admin Payments (audit, 6 De
     expect(screen.getByText(/No check has run yet/)).toBeTruthy();
   });
 });
+
+describe('F-09: status differences in the nightly check with Paystack', () => {
+  it('lists a payment whose status differs, and one whose invoice is still open, and counts them', async () => {
+    const { ReconciliationReport } = await import('./Payments');
+    render(<ReconciliationReport report={{
+      id: 'r2', run_at: '2027-04-11T00:32:00Z', paystack_count: 3, wmt_count: 3, ok: false,
+      missing_in_wmt: [], missing_in_paystack: [], amount_mismatch: [],
+      status_mismatch: [
+        { reference: 'wmt_rev1', paystack_status: 'reversed', wmt_status: 'success', invoice_status: 'paid' },
+        { reference: 'wmt_inv1', paystack_status: 'success', wmt_status: 'success', invoice_status: 'open' },
+      ],
+    }} />);
+    expect(screen.getByText('2 to look at.', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Different status (2)' })).toBeTruthy();
+    expect(screen.getByText(/Paystack reversed, WMT paid$/)).toBeTruthy();
+    expect(screen.getByText(/Paystack paid, WMT paid, invoice open$/)).toBeTruthy();
+  });
+});
