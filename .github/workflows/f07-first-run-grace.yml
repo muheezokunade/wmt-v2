@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/f07-first-run-grace.yml'
       - 'supabase/tests/database/f07_first_run_grace.test.sql'
-      - 'supabase/migrations/20270221222000_f07_first_run_grace.sql'
+      - 'supabase/migrations/20270221270000_f07_first_run_grace.sql'
   push:
     branches: ['f-07-not-due-yet*']
   workflow_dispatch:
