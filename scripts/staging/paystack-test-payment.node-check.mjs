@@ -65,7 +65,7 @@ test('one initialization sends no card details and returns only the validated ho
     assert.equal(options.method, 'POST');
     assert.equal(options.redirect, 'error');
     const payload = JSON.parse(options.body);
-    assert.deepEqual(payload, { email: fixture.email, reference: fixture.reference, amount: '500000',
+    assert.deepEqual(payload, { email: fixture.email.replace('@example.test', '@example.com'), reference: fixture.reference, amount: '500000',
       currency: 'NGN', channels: ['card'],
       callback_url: 'https://wmt-payments-staging.example.workers.dev/v1/paystack/test-checkout-return' });
     return Response.json({ status: true, data: { reference: fixture.reference, authorization_url: checkout,

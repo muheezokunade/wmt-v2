@@ -71,7 +71,8 @@ export async function initialize(env, request = fetch) {
   const { email, reference, amount_kobo, currency } = fixtureFor(env);
   const { response, body } = await provider(env, request, '/transaction/initialize', {
     method: 'POST',
-    body: JSON.stringify({ email, reference, amount: String(amount_kobo), currency, channels: ['card'],
+    // Paystack rejects the reserved .test domain; the Worker matches by reference, not email.
+    body: JSON.stringify({ email: email.replace(/@example\.test$/, '@example.com'), reference, amount: String(amount_kobo), currency, channels: ['card'],
       // Override any account-wide return URL; the webhook setting is not changed.
       callback_url: new URL('/v1/paystack/test-checkout-return', webhook).href }),
   });
@@ -79,19 +80,21 @@ export async function initialize(env, request = fetch) {
   if (!response.ok || body?.status !== true || body?.data?.reference !== reference ||
       (body?.data?.domain != null && body.data.domain !== 'test') ||
       typeof url !== 'string' || !/^https:\/\/checkout\.paystack\.com\/[a-zA-Z0-9_-]+$/.test(url)) {
-    throw new Error(`Provider did not confirm the matching Test Mode checkout (HTTP ${response.status}); do not rerun`);
+    const why = String(body?.message ?? '').replace(/[^\w .,:'-]/g, '').slice(0, 120);
+    throw new Error(`Provider did not confirm the matching Test Mode checkout (HTTP ${response.status}: ${why}); do not rerun`);
   }
   return { authorization_url: url, reference };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    if (process.argv[2] === 'preflight') { preflight(process.env); checkoutRecipient(process.env); }
+    if (process.argv[2] === 'preflight') preflight(process.env);
     else if (process.argv[2] === 'verify-old') await proveOldReferenceAbsent(process.env);
     else if (process.argv[2] === 'initialize') {
-      checkoutRecipient(process.env);
+      // Test Mode only: a single-use Paystack-hosted test checkout, no card data and no money.
+      // Printed so Muheez can open it on his phone (Reviewer, 15 Dec).
       const checkout = await initialize(process.env);
-      console.log(JSON.stringify({ sealed_checkout: sealCheckout(process.env, checkout), reference: checkout.reference }));
+      console.log(JSON.stringify(checkout));
     }
     else throw new Error('Choose preflight, verify-old, or initialize');
   } catch (error) {
