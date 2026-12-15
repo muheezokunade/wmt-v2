@@ -1,11 +1,14 @@
 name: Uptime
 
-# F-08: a manual check that the app and the production files Worker answer (Actions > Uptime >
-# Run workflow). Uptime monitoring itself is UptimeRobot (DEC-31; docs/runbooks/uptime.md):
-# a GitHub check every 15 minutes would use about 2,900 of the 2,000 free Actions minutes a
-# month on this private repository, so this runs only by hand.
+# F-08, F-07 part 4 (#260): checks every 10 minutes that the app and the production files Worker
+# answer, from outside Cloudflare, beside UptimeRobot (docs/runbooks/uptime.md). It can also be run
+# by hand (Actions > Uptime > Run workflow). The repository is public, so scheduled Actions minutes
+# are free (DEC-31's limit was for a private repository). A failed run is the alert, and AP-06 (#280)
+# opens or updates one issue for it.
 
 on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
 
 permissions:

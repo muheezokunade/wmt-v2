@@ -1,0 +1,83 @@
+name: F-04 disposable coin guard regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f04-coin-guard.yml'
+      - 'supabase/tests/database/f04_coin_guard.test.sql'
+      - 'supabase/tests/f04_coin_lock_local.sh'
+      - 'supabase/migrations/20270221142000_f04_coin_guard.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema rejects the guard contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Verify the same lock contract is absent before the fix
+        id: base
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 <<'SQL' | tee f04-before.txt
+          select case when exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='private' and p.proname='lock_coin_balance'
+              and position('for update' in lower(pg_get_functiondef(p.oid)))>0)
+            then 'ok - F-04 balance lock contract' else 'not ok - F-04 balance lock contract' end;
+          SQL
+          # Once F-04 is on main (#290), the base already has the guard: the before-proof is #290's own run.
+          if grep -Fxq 'ok - F-04 balance lock contract' f04-before.txt; then
+            echo 'Base already has F-04 (#290 merged); the failing-before run is on #290.' >> "$GITHUB_STEP_SUMMARY"
+            echo "has_fix=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          grep -Fx 'not ok - F-04 balance lock contract' f04-before.txt
+      # The race test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - if: steps.base.outputs.has_fix != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f04_coin_lock_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F-04 race on the base schema (expect the overdraft, -100 and -10)
+        if: steps.base.outputs.has_fix != 'true'
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/f04_coin_lock_local.sh --race-only 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-04 race on the base schema (main)'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && grep -q 'bail-out + bail-out: balance after both: -100$' <<<"$out" \
+            && grep -q 'bail-out + pardon: balance after both: -10$' <<<"$out"
+  database:
+    name: PR schema passes coin guard and forgiveness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-04 invariant check against disposable database
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f04_coin_guard.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.20$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-04 two-session guarded debit, then the race through the real spend functions (expect 0 and not_enough_coins)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/f04_coin_lock_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F-04 race with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.2' <<<"$out" && [ "$(grep -c '^ok - ' <<<"$out")" -eq 2 ] && ! grep -q '^not ok' <<<"$out"

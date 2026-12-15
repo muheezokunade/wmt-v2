@@ -39,7 +39,8 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
       const detail = code === 'payment_reference_in_use' ? 'That reference has already been recorded.'
         : code === 'provider_confirmation_unavailable' ? 'Paystack hasn’t confirmed the request. Retrying uses the same refund reference.'
           : code === 'membership_cancel_pending' ? 'This member is scheduled to leave.'
-            : 'Couldn’t save this change. Check the details and try again.';
+            : code === 'second_step_required' ? 'Refunds need your authenticator code. Sign out, sign back in with the code, then try again.'
+              : 'Couldn’t save this change. Check the details and try again.';
       setResult({ text: detail, error: true });
     } finally { setBusy(false); }
   }
@@ -212,7 +213,16 @@ export function Component() {
     {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
       : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
         : overview.data ? <>
-          <ReconciliationReport report={reconciliation.data} />
+          {reconciliation.isError
+            ? <section className={s.body} aria-label="Nightly check with Paystack">
+                <h2>Nightly check with Paystack</h2>
+                <p role="alert">Couldn’t load the reconciliation report.</p>
+                <Button type="button" variant="secondary" disabled={reconciliation.isFetching}
+                  onClick={() => { void reconciliation.refetch(); }}>
+                  Retry reconciliation
+                </Button>
+              </section>
+            : <ReconciliationReport report={reconciliation.data} />}
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}

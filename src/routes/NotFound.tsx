@@ -1,4 +1,5 @@
-import { ButtonLink } from '../components/ui';
+import { Link } from 'react-router-dom';
+import site from './website/Website.module.css';
 import { PublicPage } from './public/PublicPage';
 import s from './public/PublicPage.module.css';
 
@@ -12,10 +13,10 @@ export function NotFound() {
       lead="This page isn't here. The address may be mistyped, or the page may have moved."
     >
       <div className={s.actions}>
-        <ButtonLink to="/today">Open the app</ButtonLink>
-        <ButtonLink to="/contact" variant="secondary">
+        <Link className={site.button} to="/today">Open the app</Link>
+        <Link className={site.ghost} to="/contact">
           Contact WMT
-        </ButtonLink>
+        </Link>
       </div>
     </PublicPage>
   );

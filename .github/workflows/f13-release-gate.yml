@@ -1,0 +1,37 @@
+name: F-13 release gate (synthetic)
+# F-13 (#266) regression tests for scripts/release-gate.mjs (the production release gate in
+# deploy.yml), with Pages and the app faked. No network, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f13-release-gate.yml'
+      - '.github/workflows/deploy.yml'
+      - 'scripts/release-gate.mjs'
+      - 'scripts/preview-smoke.mjs'
+      - 'scripts/testing/f13-release-gate.node.mjs'
+      - 'scripts/testing/f13-preview-smoke.node.mjs'
+  push:
+    branches: ['f-13-release-*']
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: node --test scripts/testing/f13-release-gate.node.mjs scripts/testing/f13-preview-smoke.node.mjs
+      - name: deploy.yml runs the gate on main, in order, before and after the production deploy
+        run: |
+          set -euo pipefail
+          f=.github/workflows/deploy.yml
+          n() { grep -n -- "$1" "$f" | head -1 | cut -d: -f1; }
+          live=$(n 'release-gate.mjs current'); cand=$(n 'branch=release-candidate'); smoke=$(n 'release-gate.mjs smoke'); prod=$(n '^      - name: Deploy$'); guard=$(n 'release-gate.mjs guard')
+          echo "live=$live candidate=$cand smoke=$smoke production=$prod guard=$guard"
+          [ -n "$live" ] && [ -n "$cand" ] && [ -n "$smoke" ] && [ -n "$prod" ] && [ -n "$guard" ]
+          [ "$live" -lt "$cand" ] && [ "$cand" -lt "$smoke" ] && [ "$smoke" -lt "$prod" ] && [ "$prod" -lt "$guard" ]

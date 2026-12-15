@@ -86,11 +86,13 @@ if (mode === 'health') {
   const checks = [
     // A PR that changes the templates can't match staging until it merges (#185 follow-up).
     ['the sign-in email settings match the repo', process.env.SKIP_TEMPLATE_MATCH === '1' || changed.length === 0],
-    // Queue item 7: our 6-digit code email, never Supabase's default "sign-in link".
-    ['the sign-in email sends the 6-digit code', typeof before.mailer_templates_magic_link_content === 'string'
+    // Queue item 7: our sign-in code email, never Supabase's default "sign-in link".
+    ['the sign-in email sends the sign-in code', typeof before.mailer_templates_magic_link_content === 'string'
       && before.mailer_templates_magic_link_content.includes('{{ .Token }}')
       && !before.mailer_templates_magic_link_content.includes('{{ .ConfirmationURL }}')],
-    ['codes are 6 digits', before.mailer_otp_length === 6],
+    // A-07: 8-digit codes. A pull request that changes the length can't match staging until it merges.
+    [`codes are ${want.mailer_otp_length} digits`, before.mailer_otp_length === want.mailer_otp_length
+      || (process.env.SKIP_TEMPLATE_MATCH === '1' && changed.includes('mailer_otp_length'))],
     ['new members can sign up', before.disable_signup === false],
     ['email sign-in is on', before.external_email_enabled === true],
     ['Google sign-in is on', before.external_google_enabled === true],

@@ -59,10 +59,23 @@ const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allow
  * Sends the unsent ticks, oldest first. Stops at the first connection problem (they wait for the
  * next try); drops a tick the database refuses (locked day, action no longer on that day) and
  * reports it; drops ticks older than 14 days, which the database would refuse anyway.
+ *
+ * G-03 rapid taps (#27, 15 Dec): one send at a time, each reading the queue afresh, and a tick leaves
+ * the queue by its own id. Every tap starts a send; a send that started earlier used to write its old
+ * copy of the queue back, which dropped a newer tap. `onSent` runs once the server has taken a tick and
+ * before it leaves the queue, so the screen can keep it until the next day read.
  */
-export async function flushTicks(userId: string, now = Date.now()): Promise<FlushResult> {
+let sending: Promise<unknown> = Promise.resolve();
+
+export function flushTicks(userId: string, now = Date.now(), onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
+  const run = sending.then(() => send(userId, now, onSent));
+  sending = run.catch(() => undefined);
+  return run;
+}
+
+async function send(userId: string, now: number, onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const result: FlushResult = { sent: 0, refused: [], offline: false };
-  let list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
+  const list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
   for (const tick of list.filter((t) => t.userId === userId)) {
     if (now - Date.parse(tick.tickedAt) > FOURTEEN_DAYS) {
       result.refused.push({ tick, reason: 'day_locked' });
@@ -88,10 +101,14 @@ export async function flushTicks(userId: string, now = Date.now()): Promise<Flus
         result.refused.push({ tick, reason });
       } else {
         result.sent += 1;
+        try {
+          await onSent?.(tick);
+        } catch {
+          // The screen's copy is only a convenience: the next day read brings the server's.
+        }
       }
     }
-    list = list.filter((t) => t.id !== tick.id);
-    write(list);
+    write(read().filter((t) => t.id !== tick.id));
   }
   return result;
 }

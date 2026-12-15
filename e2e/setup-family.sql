@@ -23,6 +23,13 @@ on conflict (user_id, space_id) do nothing;
 insert into public.memberships (space_id, user_id, role, status, created_at)
 select id, :'quiet', 'member', 'active', now() - interval '3 days 2 hours' from public.spaces where slug = 'wmt'
 on conflict (user_id, space_id) do nothing;
+-- A-02: the family consent is per Space. Guarded so this also runs on a database without A-02 yet.
+select exists (select 1 from information_schema.columns
+                where table_schema = 'public' and table_name = 'memberships' and column_name = 'family_visibility_at') as a02 \gset
+\if :a02
+update public.memberships set family_visibility_at = coalesce(family_visibility_at, now())
+ where user_id in (:'member', :'quiet') and space_id = (select id from public.spaces where slug = 'wmt');
+\endif
 insert into public.covenant_acceptances (space_id, user_id, version)
 select id, :'member', private.covenant_version() from public.spaces where slug = 'wmt'
 on conflict do nothing;

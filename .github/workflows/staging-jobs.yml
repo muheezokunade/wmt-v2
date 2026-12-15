@@ -1,0 +1,62 @@
+name: Staging jobs
+
+# A-03 (#333): Cloudflare Workers Free allows 5 cron triggers per account, shared by staging and
+# production, so the staging Workers have none. This runs one Worker job once, on STAGING, with the
+# Worker's own code (scripts/workers/run-job.ts), by hand: Actions > Staging jobs > Run workflow.
+#   notify              send the notifications that are due (sends only when NOTIFY_SEND is "true")
+#   payments-sweep      apply payments Paystack has that we missed (PAY-08)
+#   payments-retries    retry webhook events whose verify failed for a passing reason (PAY-03)
+#   payments-renewals   charge the renewals that are due, with the Paystack TEST key (PAY-04)
+#   payments-reconcile  compare with Paystack and store a report (PAY-05)
+# Never production: the job uses the staging environment and stops on the production ref.
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'The job to run once on staging'
+        required: true
+        type: choice
+        options: [notify, payments-sweep, payments-retries, payments-renewals, payments-reconcile]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-jobs
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Run ${{ inputs.job }} once on staging
+        env:
+          JOB: ${{ inputs.job }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PAYSTACK_SECRET_KEY: ${{ startsWith(inputs.job, 'payments-') && secrets.PAYSTACK_SECRET_KEY || '' }}
+          VAPID_PUBLIC_KEY: ${{ inputs.job == 'notify' && vars.VAPID_PUBLIC_KEY || '' }}
+          VAPID_PRIVATE_KEY: ${{ inputs.job == 'notify' && secrets.VAPID_PRIVATE_KEY || '' }}
+          SEND_ENABLED: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_KEY="$service" \
+            npx --yes tsx@4.19.2 scripts/workers/run-job.ts "$JOB"
