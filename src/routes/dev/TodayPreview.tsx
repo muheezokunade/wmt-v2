@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { myExtensionKey } from '../../lib/extensions';
 import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { isFriday } from '../../lib/prayer';
 import { missItemsKey, type MissItem } from '../../lib/missed';
@@ -160,7 +161,12 @@ export function TodayPreview() {
       { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
     const items = missItems();
-    for (const item of items) qc.setQueryData(['miss-item', item.id], item);
+    for (const item of items) {
+      qc.setQueryData(['miss-item', item.id], item);
+      // AP-04: no request for more time yet. Without this the donation screen asks Supabase about
+      // "dev-donation" (not a uuid), gets a 400, and the console error fails e2e/donations.spec.ts.
+      qc.setQueryData(myExtensionKey(item.id), null);
+    }
     const params = new URLSearchParams(window.location.search);
     qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
