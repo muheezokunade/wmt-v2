@@ -9,7 +9,7 @@ import {
   normalizeWhatsapp,
   registerSeason,
 } from '../../lib/seasonJoin';
-import { SiteNav } from './Website';
+import { Footer, SiteNav } from './Website';
 import s from './Website.module.css';
 
 export function JoinSeason({ preview = false }: { preview?: boolean }) {
@@ -71,6 +71,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
     <div className={s.join}>
       <picture className={s.art} aria-hidden="true">
         <img
+          data-loaded=""
           src="/img/sign-in-1x.webp"
           srcSet="/img/sign-in-1x.webp 1x, /img/sign-in-2x.webp 2x"
           alt=""
@@ -111,6 +112,12 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             <h1>
               {step === 1 ? 'Save your place' : 'What do you want to work on?'}
             </h1>
+            {step === 1 && (
+              <div className={s.joinPrice}>
+                <strong>10 days free, then ₦5,000 a month.</strong>
+                <p>Your trial starts at your first check-in. After you tap Continue, you’ll choose what to work on and save your place.</p>
+              </div>
+            )}
             <form className={s.form} onSubmit={next} noValidate>
               {step === 1 ? (
                 <>
@@ -200,6 +207,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           </>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

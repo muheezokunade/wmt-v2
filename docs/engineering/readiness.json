@@ -1,0 +1,11 @@
+{
+  "_about": "AP-01 (#277). The Reviewer's judgement, shown on the WMT Engineering Readiness issue. Only the Reviewer changes this file, in a PR that links the evidence. The readiness workflow never computes these scores. domains holds the audit's 10 domain scores as {\"name\": \"...\", \"score\": number or null}.",
+  "score": 64.5,
+  "target": 90,
+  "verdicts": {
+    "beta": "CONDITIONAL GO",
+    "launch": "NO-GO"
+  },
+  "evidence": "https://github.com/muheezokunade/wmt-v2/issues/277",
+  "domains": []
+}
