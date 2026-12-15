@@ -1,0 +1,62 @@
+name: G-03 rapid taps (local)
+# G-03 rapid taps / A-01 (#27, 15 Dec): the phone-size e2e timed out because a tick flicked back on Today.
+# Unit and screen tests only (vitest): nothing here reaches staging or production or needs a secret.
+#   before - the PR's tests against main's ticks.ts and Today.tsx: the three G-03 tests fail.
+#   after  - the same tests with the fix pass, with the rest of both files.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/g03-rapid-taps.yml'
+      - 'src/lib/ticks.ts'
+      - 'src/lib/ticks.test.ts'
+      - 'src/routes/today/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: g03-rapid-taps-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  before:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Without the fix, the G-03 tests fail
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+        run: |
+          git checkout "$BASE" -- src/lib/ticks.ts src/routes/today/Today.tsx
+          set +e
+          npx vitest run src/lib/ticks.test.ts src/routes/today/today.test.tsx -t 'G-03 rapid taps' > out.txt 2>&1
+          code=$?
+          set -e
+          cat out.txt
+          failed=$(grep -c '× .*G-03 rapid taps' out.txt || true)
+          if [ "$code" -eq 0 ] || [ "$failed" -ne 3 ]; then
+            echo "::error::expected the 3 G-03 tests to fail without the fix (exit $code, $failed failed)"
+            exit 1
+          fi
+          echo "Without the fix: $failed G-03 tests fail, as expected."
+  after:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: With the fix, the tick queue and Today pass
+        run: npx vitest run src/lib/ticks.test.ts src/routes/today/today.test.tsx
