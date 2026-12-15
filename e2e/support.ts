@@ -4,10 +4,13 @@ import { expect, type Page, type TestInfo } from '@playwright/test';
 /** The staging test member's session, written by e2e/setup-member.mjs (never committed). */
 export const SESSION_FILE = 'e2e/.auth/session.json';
 export const hasMember = () => existsSync(SESSION_FILE);
+/** A synthetic staging fixture's session (e2e/setup-fixture-session.mjs), e.g. fixtureSession('story'). */
+export const fixtureSession = (kind: string) => `e2e/.auth/fixture-${kind}.json`;
+export const hasFixture = (kind: string) => existsSync(fixtureSession(kind));
 
-/** Signs the page in as the staging test member before the app loads ("remember this phone"). */
-export async function signIn(page: Page): Promise<void> {
-  const session = readFileSync(SESSION_FILE, 'utf8');
+/** Signs the page in as the staging test member (or a fixture's session file) before the app loads ("remember this phone"). */
+export async function signIn(page: Page, sessionFile: string = SESSION_FILE): Promise<void> {
+  const session = readFileSync(sessionFile, 'utf8');
   const until = String(Date.now() + 24 * 60 * 60 * 1000);
   await page.addInitScript(
     ([value, rememberUntil]) => {

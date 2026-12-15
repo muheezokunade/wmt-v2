@@ -41,6 +41,8 @@ export function signInMessage(error: unknown): string {
       return 'Too many codes asked for. Continue with Google, or wait a minute and try again.';
     case 'bad-code':
       return 'That code is wrong or has expired. Check the email, or send a new code.';
+    case 'captcha':
+      return 'We couldn’t check this browser just now. Try again, or continue with Google.';
     case 'network':
       return 'No connection. Check your internet and try again.';
     default:
