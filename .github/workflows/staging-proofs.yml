@@ -46,6 +46,11 @@ name: Staging proofs
 #   d20-check         D-20, read-only: what each decision did. Check: it ends DONE (approved: the new
 #                     deadline, no longer blocks ticking; declined: the old deadline stands).
 #   signin-code       a fresh sign-in code for a qa-proof test member, by first name (codes last an hour).
+#   mg04-move-me      MG-04 rehearsal: makes a fresh qa-proof member, writes a synthetic old-app copy of her into
+#                     migration.old_* (never the real old app), shows her tap refused while move_me is off, then
+#                     with it on: tap, the real mover (move-me.sql), MG-02 before and after, and a second tap,
+#                     mover run and forced reruns changing nothing. ONE transaction, rolled back: nothing is kept
+#                     except the qa-proof account, and move_me stays off. No first_name needed.
 #
 # Signing in as a test member: on the staging-test sign-in page, open the browser console and run
 #   sessionStorage.setItem('wmt.signin.email', '<address>'); sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()))
@@ -58,7 +63,7 @@ on:
       proof:
         description: Which proof to run (see the runbook at the top of this file)
         type: choice
-        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, d20-extensions, d20-check, signin-code]
+        options: [d11-new-member, d11-moved-member, d11-check, g17-city, g03-balances, g04-belt-report, g04-green, g06-certificate, g19-donations, d20-extensions, d20-check, signin-code, mg04-move-me]
       first_name:
         description: "The test member's first name (d11-moved-member: the name to give them; any other proof: who)"
         required: false
@@ -124,17 +129,17 @@ jobs:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
       - name: First name given
-        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report'
+        if: inputs.proof != 'd11-new-member' && inputs.proof != 'd11-moved-member' && inputs.proof != 'g04-belt-report' && inputs.proof != 'mg04-move-me'
         run: |
           if [ -z "$(echo "$FIRST_NAME" | tr -d '[:space:]')" ]; then echo "::error::This proof needs first_name."; exit 1; fi
 
       # Test accounts (D-11, signin-code): the Auth admin API with the staging service key, masked.
       - uses: supabase/setup-cli@v1
-        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code' || inputs.proof == 'mg04-move-me'
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Staging service key
-        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code'
+        if: startsWith(inputs.proof, 'd11-') && inputs.proof != 'd11-check' || inputs.proof == 'signin-code' || inputs.proof == 'mg04-move-me'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
@@ -262,3 +267,20 @@ jobs:
             echo "- One-time sign-in code for this staging test account (expires within the hour): \`$(jq -r .code proof-account.json)\`"
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f proof-account.json
+
+      # MG-04 (Builder (Claude 1), #27 15 Dec): synthetic old-app copy, one transaction, rolled back.
+      - name: "MG-04: Move me, rehearsed end to end (rolled back)"
+        if: inputs.proof == 'mg04-move-me'
+        run: |
+          set -euo pipefail
+          email=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -f scripts/staging/proofs/next-address.sql)
+          PROOF_MODE=create PROOF_EMAIL="$email" node scripts/staging/proofs/account.mjs
+          user_id=$(jq -r .userId proof-account.json); rm -f proof-account.json
+          psql "$DB_URL" -X -q -v ON_ERROR_STOP=1 -v user_id="$user_id" -v kind=new -f scripts/staging/proofs/d11-member.sql >/dev/null
+          out=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$user_id" -f scripts/staging/proofs/mg04-rehearsal.sql)
+          printf '%s\n' "$out"
+          {
+            echo "### MG-04: Move me, rehearsed on staging (rolled back)"
+            echo '```'; printf '%s\n' "$out"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/staging/proofs/mg04-check.sh <<< "$out" | tee -a "$GITHUB_STEP_SUMMARY"
