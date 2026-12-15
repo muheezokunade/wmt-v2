@@ -8,6 +8,8 @@ export type PaymentMember = {
 export type AdminPayment = {
   id: string; user: string | null; reference: string; amount: number; currency: string; kind: string; status: string;
   recorded_at: string; manual: boolean; refundable: boolean; refund: string | null; dispute: string | null; possible_duplicate: boolean;
+  /** F18-11: paid after the member cancelled; refund it by hand. */
+  after_cancel?: boolean;
 };
 export type MembershipExit = {
   id: string; user: string; amount: number; days: number; voice_notes: number; settled_at: string | null;

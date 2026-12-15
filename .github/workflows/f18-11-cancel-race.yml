@@ -1,0 +1,58 @@
+name: F18-11 cancel and payment
+# F-18 finding F18-11 (#271): a cancel at the moment her renewal is applied left her paid beyond her leaving date.
+# Before: main's schema with this PR's two-session test must lose her the month. After: this
+# PR's schema must pass them. Disposable local databases only.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-11-cancel-race.yml'
+      - 'supabase/tests/f18_11_cancel_race_local.sh'
+      - 'supabase/migrations/20270221233000_f18_11_payment_after_cancel.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema loses her the month (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f18_11_cancel_race_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F18-11 on the base schema (expect the cancel to go through on the old quote)
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/f18_11_cancel_race_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-11 on the base schema'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && grep -q '^not ok 1 - F18-11' <<<"$out"
+  after:
+    name: PR schema keeps her month
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F18-11 two sessions (expect the cancel refused)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/f18_11_cancel_race_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-11 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -q '^ok 1 - F18-11' <<<"$out"
