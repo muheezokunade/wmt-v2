@@ -1,0 +1,114 @@
+name: Nightly checks
+# AP-05 (#279): the nightly engineering checks, on free GitHub Actions only. Staging only: it reads
+# staging's migration list and the staging backups' names, and never writes anywhere.
+#   - Migration drift: staging's applied migrations match supabase/migrations on main.
+#   - Backup age: the newest staging backup in R2 is under 36 hours old.
+#   - Dependency audit: no high or critical advisory in the app's runtime dependencies.
+#   - Schedule freshness: Backups, File retention and Account deletion each succeeded in the last
+#     36 hours. GitHub delays scheduled runs by hours and drops some (#27, 13 Dec), so a dropped
+#     run shows here as a stale one.
+# A failed job is the alert: AP-06 (#280) opens or updates one issue for it. Pull requests run only the
+# checks' own tests. The 10-minute alarm is UptimeRobot plus /health/jobs, not a GitHub schedule.
+on:
+  schedule:
+    - cron: '23 1 * * *' # 02:23 Lagos
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/nightly-checks.yml'
+      - 'scripts/ops/scheduled-checks.mjs'
+      - 'scripts/ops/scheduled-checks.test.mjs'
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: Checks' own tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run scripts/ops/scheduled-checks.test.mjs
+
+  migration-drift:
+    name: Migration drift (staging)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Staging only
+        run: |
+          if [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::This check is for staging only."; exit 1; fi
+      - name: Database address (session pooler)
+        run: bash scripts/backup/db-url.sh
+      - name: Staging's applied migrations against the repository
+        run: |
+          psql "$DB_URL" -At -v ON_ERROR_STOP=1 -c "select version from supabase_migrations.schema_migrations order by 1" > "$RUNNER_TEMP/applied.txt"
+          node scripts/ops/scheduled-checks.mjs drift "$RUNNER_TEMP/applied.txt"
+
+  backup-age:
+    name: Backup age (staging)
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+      R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Newest staging backup
+        run: |
+          key=$(bash scripts/backup/r2.sh latest staging/)
+          echo "Newest: ${key:-none}"
+          node scripts/ops/scheduled-checks.mjs backup-age "$key"
+
+  dependency-audit:
+    name: Dependency audit
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+
+  freshness:
+    name: Schedule freshness
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/ops/scheduled-checks.mjs freshness
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
