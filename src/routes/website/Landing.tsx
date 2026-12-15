@@ -1,3 +1,4 @@
+import { BELTS } from '../../lib/beltDefinitions';
 import { imageSet } from './imageSet';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
@@ -99,6 +100,19 @@ export function Footer() {
     </footer>
   );
 }
+export function BeltProgression() {
+  return (
+    <ol className={s.belts} aria-label="Belt progression">
+      {BELTS.map(({ name, color }) => (
+        <li key={name}>
+          <span aria-hidden="true" style={{ backgroundColor: color }} />
+          {name}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const scenes = [
   {
     title: 'WMT 2027',
@@ -126,7 +140,7 @@ const scenes = [
   },
   {
     title: 'Earn your belt',
-    sub: 'XP for every day you show up. Medals for every season you finish.',
+    sub: 'Earn XP each day you show up. Move from White to Black.',
     art: 'belt',
     button: 'Join WMT 2027',
     other: 'See the belts',
@@ -174,12 +188,13 @@ export function Landing() {
               className={s.scene + ' ' + (i === 0 ? s.opening : '')}
               aria-labelledby={'scene-' + i}
             >
-              <SceneArt name={scene.art} opening={i === 0} />
+              {scene.art !== 'belt' && <SceneArt name={scene.art} opening={i === 0} />}
               {i === 0 && <SiteNav />}
               <div className={s.intro}>
                 <Heading id={'scene-' + i}>{scene.title}</Heading>
                 <p>{scene.sub}</p>
               </div>
+              {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
                 <div className={s.buttons}>
                   <Link

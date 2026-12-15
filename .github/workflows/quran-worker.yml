@@ -71,5 +71,5 @@ jobs:
           chmod 600 "$reader_bindings"
           node -e 'const e = process.env; process.stdout.write(JSON.stringify({QF_CLIENT_ID:e.QF_CLIENT_ID,QF_CLIENT_SECRET:e.QF_CLIENT_SECRET}))' > "$reader_bindings"
           npx --yes wrangler@"$WRANGLER_VERSION" deploy --config workers/quran/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SUPABASE_ANON_KEY:$QF_STAGING_SUPABASE_KEY" \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SUPABASE_ANON_KEY:$QF_STAGING_SUPABASE_KEY" \
             --var "QF_CONTENT_SCOPE:$QF_CONTENT_SCOPE" --secrets-file "$reader_bindings"
