@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/f19-r1-invite-role.yml'
       - 'supabase/tests/database/f19_r1_invite_role.test.sql'
-      - 'supabase/migrations/20270221181000_f19_r1_invite_role.sql'
+      - 'supabase/migrations/20270221194000_f19_r1_invite_role.sql'
 permissions:
   contents: read
 jobs:
