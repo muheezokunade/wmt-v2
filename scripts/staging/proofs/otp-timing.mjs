@@ -47,7 +47,8 @@ for (let n = 1; n <= 3; n += 1) {
 
 // 2. Browser.
 async function tap(n, throttled) {
-  const browser = await chromium.launch();
+  // HEADED=1 (run under xvfb): a real, windowed Chromium, which Cloudflare treats like a member's browser.
+  const browser = await chromium.launch({ headless: process.env.HEADED !== '1' });
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 3,

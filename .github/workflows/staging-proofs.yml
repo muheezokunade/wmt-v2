@@ -334,7 +334,8 @@ jobs:
           echo "::add-mask::$anon"
           npm ci --no-audit --no-fund >/dev/null
           npx playwright install --with-deps chromium >/dev/null
-          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_ANON_KEY="$anon" node scripts/staging/proofs/otp-timing.mjs | tee otp-timing.txt
+          run=(node); if [ "${{ inputs.first_name }}" = headed ]; then export HEADED=1; run=(xvfb-run -a node); fi
+          SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_ANON_KEY="$anon" "${run[@]}" scripts/staging/proofs/otp-timing.mjs | tee otp-timing.txt
           {
             echo "### P1: Send me a code, timed (staging-test, synthetic @example.com)"
             echo '```'; cat otp-timing.txt; echo '```'
