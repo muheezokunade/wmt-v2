@@ -8,7 +8,7 @@ on:
     paths:
       - '.github/workflows/f19-r4-gender-space.yml'
       - 'supabase/tests/database/f19_r4_gender_space.test.sql'
-      - 'supabase/migrations/20270221183000_f19_r4_gender_space.sql'
+      - 'supabase/migrations/20270221195000_f19_r4_gender_space.sql'
 permissions:
   contents: read
 jobs:
