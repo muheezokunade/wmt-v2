@@ -332,6 +332,13 @@ jobs:
           node e2e/setup-member.mjs
           again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
           again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
+      # G-02: the ended "QA season (staging only)" with Storyfix (a synthetic fixture) as a finisher, and a
+      # Storyfix session for e2e/season.spec.ts. Require the synthetic identity for the staging proof.
+      - name: QA season and the Storyfix session (G-02)
+        timeout-minutes: 5
+        run: |
+          psql "$DB_URL" -q -f e2e/setup-season.sql
+          node e2e/setup-fixture-session.mjs story
       # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
       - name: Reader timing (staging)
         timeout-minutes: 5
