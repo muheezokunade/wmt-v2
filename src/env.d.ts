@@ -22,6 +22,8 @@ interface ImportMetaEnv {
   readonly VITE_PAYSTACK_PUBLIC_KEY?: string;
   /** The VAPID public key for web push (D-08); a variable in each GitHub environment. */
   readonly VITE_VAPID_PUBLIC_KEY?: string;
+  /** D-08: the notify Worker, for "Send a test" in Settings (deploy.yml stages it like the other Workers). */
+  readonly VITE_NOTIFY_URL?: string;
   /** The git commit the build came from. */
   readonly VITE_RELEASE?: string;
 }
