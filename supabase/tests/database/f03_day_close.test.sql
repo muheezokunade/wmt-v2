@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(10);
+select plan(15);
 insert into auth.users(id,email) values
  ('f0300000-0000-4000-8000-000000000001','f03-a@example.test'),
  ('f0300000-0000-4000-8000-000000000002','f03-b@example.test');
@@ -101,5 +101,46 @@ select ok((select status='pending' and attempts=0 from private.day_close_queue
  where space_id='f0300000-0000-4000-8000-000000000009')
  and not exists(select from public.day_results where space_id='f0300000-0000-4000-8000-000000000009'),
  'F-03: a scoped drain leaves unrelated due work untouched');
+-- Reviewer item 2 (13 Dec): old done rows are pruned, a bounded number per call.
+insert into private.day_close_queue(space_id,user_id,day,lock_due,status,attempts,finished_at) values
+ ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000001','2026-01-01','2026-01-01 22:00+00','done',1,clock_timestamp()-interval '20 days'),
+ ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000001','2026-01-02','2026-01-02 22:00+00','done',1,clock_timestamp()-interval '15 days'),
+ ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000001','2026-01-03','2026-01-03 22:00+00','done',1,clock_timestamp()-interval '13 days'),
+ ('f0300000-0000-4000-8000-000000000003','f0300000-0000-4000-8000-000000000001','2026-01-04','2026-01-04 22:00+00','dead',5,clock_timestamp()-interval '20 days');
+create temporary table f03_prune(k text primary key,v text);
+do $$
+declare n integer;
+begin
+  if to_regprocedure('private.prune_day_close_queue(integer)') is null then
+    insert into f03_prune values ('capped','missing'),('aged','missing');
+    return;
+  end if;
+  execute 'select private.prune_day_close_queue(1)' into n;
+  insert into f03_prune values ('capped',n||':'||(select string_agg(day::text,',' order by day) from private.day_close_queue
+    where space_id='f0300000-0000-4000-8000-000000000003' and day<'2026-02-01'));
+  execute 'select private.prune_day_close_queue(1000)' into n;
+  insert into f03_prune values ('aged',n||':'||(select string_agg(day||'='||status,',' order by day) from private.day_close_queue
+    where space_id='f0300000-0000-4000-8000-000000000003' and day<'2026-02-01'));
+end $$;
+select is((select v from f03_prune where k='capped'),'1:2026-01-02,2026-01-03,2026-01-04',
+  'F-03 prune: one call deletes at most its cap, oldest done row first');
+select is((select v from f03_prune where k='aged'),'1:2026-01-03=done,2026-01-04=dead',
+  'F-03 prune: only done rows finished over 14 days ago go; recent and dead rows stay');
+select ok(coalesce((select prosrc like '%private.prune_day_close_queue(1000)%' from pg_proc
+  where oid=to_regprocedure('private.close_due_days(integer)')),false),
+  'F-03 prune: every tick prunes, capped at 1,000 rows');
+-- Reviewer item 3 (13 Dec): discovery was rewritten for speed (10,000 members: 36.8 s before, 0.8 s
+-- after). These pin what it returns for a member far behind: the oldest day in the 60-day window that
+-- ends at the latest locked day, with private.lock_at's own lock time.
+insert into auth.users(id,email) values ('f0300000-0000-4000-8000-00000000000b','f03-behind@example.test');
+insert into public.spaces(id,slug,name) values ('f0300000-0000-4000-8000-00000000000c','f03-behind','F03 far behind');
+insert into public.memberships(space_id,user_id,created_at)
+values ('f0300000-0000-4000-8000-00000000000c','f0300000-0000-4000-8000-00000000000b','2026-12-01 09:00+00');
+do $$ begin perform set_config('wmt.test_now','2027-03-16 23:30+00',true); end $$;
+select is(private.enqueue_day_closes('2027-03-16 23:30+00',60,5,'f0300000-0000-4000-8000-00000000000c'),1,
+  'F-03 discovery: a member 100 days behind gets one day queued');
+select is((select day::text||' '||(lock_due=private.lock_at(space_id,user_id,day))::text from private.day_close_queue
+  where space_id='f0300000-0000-4000-8000-00000000000c'),'2027-01-16 true',
+  'F-03 discovery: it is the oldest day of the 60 ending at the latest locked day, at lock_at''s time');
 select * from finish();
 rollback;

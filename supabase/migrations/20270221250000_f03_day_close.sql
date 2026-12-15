@@ -13,6 +13,7 @@ create table private.day_close_queue(
 );
 create index day_close_ready on private.day_close_queue(lock_due,space_id,user_id,day) where status in ('pending','retry');
 create index day_close_dead on private.day_close_queue(space_id) where status='dead';
+create index day_close_done on private.day_close_queue(finished_at) where status='done';
 revoke all on private.day_close_queue from public,anon,authenticated;
 
 create function private.enqueue_day_closes(p_at timestamptz,p_max_days integer,p_limit integer,p_space uuid default null)
@@ -24,32 +25,48 @@ begin
     or p_max_days is null or p_limit is null then
     raise exception 'Invalid day close discovery bounds' using errcode='22023';
   end if;
+  -- Reviewer item 3 (#294): lock_at was the costly part (a settings and time zone read per call, up to
+  -- 63 calls per member). Each member's time zone and lock time are now read once, and the lock time
+  -- rises with the day, so the oldest open day in the window is found first and only its lock is worked out.
   insert into private.day_close_queue(space_id,user_id,day,lock_due)
-  select m.space_id,m.user_id,p.day,p.lock_due
+  select m.space_id,m.user_id,c.day,c.lock_due
   from public.memberships m
   join public.spaces s on s.id=m.space_id and s.status='active'
-  cross join lateral (select private.member_time_zone(m.space_id,m.user_id) as tz) z
+  -- offset 0 keeps the planner from inlining this and reading the time zone again at every use.
+  cross join lateral (select private.member_time_zone(m.space_id,m.user_id) as tz offset 0) z
   cross join lateral (select (p_at at time zone z.tz)::date as today) local_day
+  -- private.lock_at's own formula, with the time zone already read above (one read per member, not per day).
+  cross join lateral (
+    select coalesce((select st.lock_time from public.space_settings st where st.space_id=m.space_id),time '23:00') as lock_time offset 0
+  ) lt
   left join lateral (
     select max(r.day) as last_day from public.day_results r where r.space_id=m.space_id and r.user_id=m.user_id
   ) last on true
   cross join lateral (
-    select local_day.today-g.n as day
-      from generate_series(0,2) g(n)
-     where private.lock_at(m.space_id,m.user_id,local_day.today-g.n)<=p_at
-     order by g.n limit 1
-  ) latest
+    select greatest((m.created_at at time zone z.tz)::date,coalesce(last.last_day+1,'-infinity'::date)) as from_day
+  ) base
+  -- The window starts p_max_days-1 days before the latest locked day (today, yesterday or the day
+  -- before). Only a member that far behind needs it worked out.
   cross join lateral (
-    select latest.day-days.n as day,private.lock_at(m.space_id,m.user_id,latest.day-days.n) as lock_due
-    from generate_series(0,p_max_days-1) days(n)
-    where latest.day-days.n>=greatest((m.created_at at time zone z.tz)::date,coalesce(last.last_day+1,'-infinity'::date))
-      and not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.day=latest.day-days.n)
-    order by days.n desc
-    limit 1
-  ) p
+    select case when base.from_day>=local_day.today-(p_max_days-1) then base.from_day
+      else greatest(base.from_day,
+        (case when (((local_day.today)+case when lt.lock_time<=time '02:00' then 1 else 0 end)+lt.lock_time) at time zone z.tz<=p_at then local_day.today
+              when (((local_day.today-1)+case when lt.lock_time<=time '02:00' then 1 else 0 end)+lt.lock_time) at time zone z.tz<=p_at then local_day.today-1
+              else local_day.today-2 end)-(p_max_days-1)) end as day
+  ) window_start
+  cross join lateral (
+    select d.day
+      from generate_series(window_start.day,local_day.today,interval '1 day') d0(at)
+      cross join lateral (select d0.at::date as day) d
+     where not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.day=d.day)
+     order by d.day limit 1
+  ) first_open
+  cross join lateral (select first_open.day,(((first_open.day)+case when lt.lock_time<=time '02:00' then 1 else 0 end)+lt.lock_time) at time zone z.tz as lock_due) c
   where m.status='active' and (p_space is null or m.space_id=p_space)
     and not exists (select from private.day_close_queue q where q.space_id=m.space_id and q.user_id=m.user_id and q.status in ('pending','retry'))
-  order by p.lock_due,m.space_id,m.user_id limit p_limit
+    -- Its lock has passed (lock_at rises with the day, so this means it is on or before the latest locked day).
+    and c.lock_due<=p_at
+  order by c.lock_due,m.space_id,m.user_id limit p_limit
   on conflict(space_id,user_id,day) do nothing;
   get diagnostics v_count=row_count;
   return v_count;
@@ -112,6 +129,25 @@ begin
   return jsonb_build_object('closed',v_done,'failed',v_failed,'skipped',v_skipped,'dead',v_dead);
 end $$;
 
+-- Reviewer (#294, 13 Dec): one done row per member per day would grow forever. Discovery reads
+-- day_results, not old queue rows, so done rows finished over 14 days ago can go, a bounded number per tick.
+create function private.prune_day_close_queue(p_limit integer default 1000)
+returns integer language plpgsql security definer set search_path=''
+as $$
+declare v_count integer;
+begin
+  if p_limit is null or p_limit not between 1 and 5000 then
+    raise exception 'Invalid day close prune bound' using errcode='22023';
+  end if;
+  delete from private.day_close_queue q
+  using (select space_id,user_id,day from private.day_close_queue
+          where status='done' and finished_at<clock_timestamp()-interval '14 days'
+          order by finished_at limit p_limit) old
+  where q.space_id=old.space_id and q.user_id=old.user_id and q.day=old.day;
+  get diagnostics v_count=row_count;
+  return v_count;
+end $$;
+
 create or replace function private.close_due_days(p_max_days integer default 60)
 returns integer language plpgsql security definer set search_path=''
 as $$
@@ -137,10 +173,12 @@ begin
     exit when v_seen=0;
     v_remaining:=v_remaining-v_seen;
   end loop;
+  perform private.prune_day_close_queue(1000);
   return v_closed;
 end $$;
 revoke execute on function private.enqueue_day_closes(timestamptz,integer,integer,uuid),
-  private.process_day_close_batch(timestamptz,integer,uuid,timestamptz) from public,anon,authenticated;
+  private.process_day_close_batch(timestamptz,integer,uuid,timestamptz),
+  private.prune_day_close_queue(integer) from public,anon,authenticated;
 
 -- The batch already records a truthful receipt, including partial failures. Don't
 -- record a second optimistic receipt for the same batch in the heartbeat wrapper.
