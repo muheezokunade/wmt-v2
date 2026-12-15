@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(17);
+select plan(20);
 
 select set_config('wmt.test_now', '2027-02-01 08:00+00', true);
 insert into auth.users (id, email) values
@@ -43,6 +43,12 @@ select is(pg_temp.title('d1900000-0000-4000-8000-0000000000e1', '2027-02-04', 'd
 select is((select id from private.tasks_on('d1900000-0000-4000-8000-0000000000a1', 'd1900000-0000-4000-8000-0000000000e1', '2027-02-05') where builtin = 'dhuhr'),
           (select id from private.tasks_on('d1900000-0000-4000-8000-0000000000a1', 'd1900000-0000-4000-8000-0000000000e1', '2027-02-04') where builtin = 'dhuhr'),
   'the same action on both days, so streaks and history don''t split');
+select results_eq(
+  $$ select anchor, at_time from private.tasks_on('d1900000-0000-4000-8000-0000000000a1',
+       'd1900000-0000-4000-8000-0000000000e1', '2027-02-05') where builtin = 'dhuhr' $$,
+  $$ select anchor, at_time from private.tasks_on('d1900000-0000-4000-8000-0000000000a1',
+       'd1900000-0000-4000-8000-0000000000e1', '2027-02-04') where builtin = 'dhuhr' $$,
+  'Friday changes the label without moving the Dhuhr task time');
 select is((select title from public.tasks where owner_id = 'd1900000-0000-4000-8000-0000000000e1' and builtin = 'dhuhr'), 'Dhuhr',
   'nothing stored changes');
 
@@ -64,8 +70,21 @@ select results_eq(
   $$ values ('Taraweeh', true, false, false) $$, 'the first night of Ramadan: Taraweeh as a bonus');
 select is((select count(*)::int from jsonb_array_elements(public.my_day('d1900000-0000-4000-8000-0000000000a1') -> 'tasks') t
             where t ->> 'builtin' = 'taraweeh'), 0, 'not among the day''s actions');
-select is((public.set_task_done(pg_temp.taraweeh('d1900000-0000-4000-8000-0000000000e1'), '2027-02-07', true, gen_random_uuid()) ->> 'total')::int, 5,
-  'ticking it is saved, and the day still counts five');
+select is((public.set_task_done((select id from public.tasks where owner_id =
+                'd1900000-0000-4000-8000-0000000000e1' and builtin = 'fajr'),
+                '2027-02-07', true, gen_random_uuid()) ->> 'pct')::int, 20,
+  'one required day task puts the Ramadan evening at 20 percent');
+select results_eq(
+  $$ select (result ->> 'total')::int, (result ->> 'done')::int, (result ->> 'pct')::int
+       from public.set_task_done(pg_temp.taraweeh('d1900000-0000-4000-8000-0000000000e1'),
+         '2027-02-07', true, gen_random_uuid()) result $$,
+  $$ values (5, 1, 20) $$, 'the bonus tick changes neither total, done count, nor percent');
+select results_eq(
+  $$ select (result ->> 'total')::int, (result ->> 'done')::int, (result ->> 'pct')::int
+       from public.set_task_done(pg_temp.taraweeh('d1900000-0000-4000-8000-0000000000e1'),
+         '2027-02-07', false, gen_random_uuid()) result $$,
+  $$ values (5, 1, 20) $$, 'undoing the bonus tick also leaves the day score unchanged');
+select public.set_task_done(pg_temp.taraweeh('d1900000-0000-4000-8000-0000000000e1'), '2027-02-07', true, gen_random_uuid());
 select is((select t ->> 'done' from jsonb_array_elements(public.my_day('d1900000-0000-4000-8000-0000000000a1') -> 'bonus') t), 'true',
   'Today shows it ticked');
 reset role;

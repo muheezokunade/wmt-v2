@@ -1,0 +1,52 @@
+name: F-20 plan for a Space added later (local)
+# F-20 / F-12 regression test: a Space created with a fee gets a membership plan at once, and a fee or
+# trial change keeps the Space's currency. The pgTAP file on a fresh LOCAL database. No staging, no
+# Paystack call, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f20-space-plan.yml'
+      - 'supabase/tests/database/f20_space_plan.test.sql'
+      - 'supabase/migrations/20270221123000_f20_space_plan.sql'
+  push:
+    branches: ['f-20-space-plan']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f20-space-plan-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-20 plan for a Space added later
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f20_space_plan.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.5' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database, so a
+  # clash with an older test shows up before the PR's staging checks run.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
