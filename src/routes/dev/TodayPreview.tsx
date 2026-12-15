@@ -3,10 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { beltFor, myBeltKey, type BeltKey, type MyBelt } from '../../lib/belts';
 import { myExtensionKey } from '../../lib/extensions';
+import { familySpaceKey } from '../../lib/familySpace';
 import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { isFriday } from '../../lib/prayer';
+import { membershipKey, type Membership } from '../../lib/membership';
 import { missItemsKey, type MissItem } from '../../lib/missed';
+import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
@@ -118,10 +122,18 @@ export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     const first = sample();
-    qc.setQueryData(
-      myDayKey(SPACE.id, USER.id),
-      isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first,
-    );
+    const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
+    // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
+    // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
+    // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
+    // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
+    qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
+    qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
+    qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
+    qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
+    qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
     if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
