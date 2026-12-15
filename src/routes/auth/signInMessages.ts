@@ -1,6 +1,13 @@
 import { SignInError } from '../../lib/auth';
 
-export const CODE_LENGTH = 6;
+/** A-07: Supabase sends 8-digit email sign-in codes (supabase/auth.json mailer_otp_length). */
+export const CODE_LENGTH = 8;
+/**
+ * A-07 changeover: auth-config moves staging to 8 digits when the change merges, and production only
+ * by a manual run from main. Until both send 8, a whole 6-digit code that arrives at once (paste,
+ * iPhone autofill) still signs in. Remove once production's auth settings show mailer_otp_length 8.
+ */
+export const OLD_CODE_LENGTH = 6;
 /** Supabase lets one email ask for a new code once a minute. */
 export const RESEND_SECONDS = 60;
 /**
@@ -34,6 +41,8 @@ export function signInMessage(error: unknown): string {
       return 'Too many codes asked for. Continue with Google, or wait a minute and try again.';
     case 'bad-code':
       return 'That code is wrong or has expired. Check the email, or send a new code.';
+    case 'captcha':
+      return 'We couldn’t check this browser just now. Try again, or continue with Google.';
     case 'network':
       return 'No connection. Check your internet and try again.';
     default:

@@ -1,0 +1,55 @@
+name: F-09 reconciliation report UI regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f09-reconciliation-ui.yml'
+      - 'src/routes/admin/Payments.tsx'
+      - 'src/routes/admin/payments-reconciliation.test.tsx'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base UI fails to expose a report-only read failure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: baseline/.nvmrc
+      - run: npm ci
+        working-directory: baseline
+      - name: Verify existing UI fails the same mocked check
+        run: |
+          set -euo pipefail
+          cp src/routes/admin/payments-reconciliation.test.tsx baseline/src/routes/admin/
+          cd baseline
+          # After the recovery control reaches main, there is no expected red baseline.
+          if grep -Fq 'Retry reconciliation' src/routes/admin/Payments.tsx; then
+            echo 'Base already includes the reconciliation retry; the positive job still runs.'
+            exit 0
+          fi
+          if npm test -- src/routes/admin/payments-reconciliation.test.tsx > f09-before.txt 2>&1; then
+            cat f09-before.txt; exit 1
+          fi
+          cat f09-before.txt
+          grep -F 'Unable to find role="alert"' f09-before.txt
+  after:
+    name: PR UI exposes the report failure and supports retry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test -- src/routes/admin/payments-reconciliation.test.tsx

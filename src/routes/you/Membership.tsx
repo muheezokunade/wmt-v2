@@ -142,6 +142,8 @@ export function Component() {
       setCancelError(
         reason === 'not_cancellable'
           ? 'Your last renewal is unpaid. Pay it, or speak to an admin, before you cancel.'
+          : reason === 'payment_in_progress'
+            ? 'You have a membership payment in progress. Finish or close your payment first, then cancel.'
           : reason === 'nothing_to_cancel'
             ? 'Your membership is already cancelled.'
             : "We couldn't cancel just now. Nothing has changed. Try again in a minute.",

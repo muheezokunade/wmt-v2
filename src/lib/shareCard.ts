@@ -1,8 +1,8 @@
 import logoOnLightUrl from '../assets/brand/wmt-coloured-on-light.svg';
 
 /**
- * G-11: share cards (9:16, 1080 by 1920) in the app's story style (canvas "Weekly story"): a tinted
- * panel, a CAPS label, a big light number, a bold line and a muted line, the official logo and
+ * G-11: share cards (9:16, 1080 by 1920) in the app's story style (canvas "Weekly story"): an ivory
+ * panel (Muheez, 12 Dec: #f8f4ea for every card, the belt included; no black-and-gold), a CAPS label, a big light number, a bold line and a muted line, the official logo and
  * "One day. One goal. One another." Drawn on a canvas in Manrope, then shared through the phone's
  * share sheet (WhatsApp status is in it) or saved on a computer. No data leaves the phone except
  * what the member chooses to share.
@@ -42,8 +42,6 @@ export function beltCard(belt: string, nextName?: string, nextXp?: number): Shar
     value: belt,
     line: `I reached the ${belt} belt.`,
     sub: nextName && nextXp ? `Next: ${nextName} at ${nextXp.toLocaleString('en-GB')} XP` : 'The highest belt there is.',
-    tint: '#fbf1d3',
-    accent: '#7a5a00',
   };
 }
 
@@ -74,10 +72,12 @@ export const STREAK_MILESTONES = [7, 30, 100, 365];
 
 const W = 1080;
 const H = 1920;
-const TINT = '#eef4f2';
-const LABEL = '#0b5a50';
-const INK = '#171a20';
-const SOFT = '#3d4146';
+/** The card colours: ivory behind, and text that passes WCAG AA on it (checked in the tests). */
+export const CARD_COLOURS = { ivory: '#f8f4ea', label: '#0b5a50', ink: '#171a20', soft: '#3d4146' } as const;
+const TINT = CARD_COLOURS.ivory;
+const LABEL = CARD_COLOURS.label;
+const INK = CARD_COLOURS.ink;
+const SOFT = CARD_COLOURS.soft;
 
 /** Wraps text into lines that fit a width. */
 function lines(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
