@@ -28,8 +28,9 @@ const session = readFileSync('e2e/.auth/session.json', 'utf8');
 const profiles = [
   { name: '4G (150 ms, 1.6 Mbps), CPU 4x', latency: 150, down: 1.6, up: 0.75, cpu: 4 },
 ];
-// A page away from the e2e member's khatm pages (11 to 13) and from the pages reader-timing.mjs asks for.
-const PAGE = Number(process.env.READER_PAGE || 50);
+// Pages 3 to 5: the reader e2e runs on staging use the first pages (page 50 didn't show in the first
+// run here), and these stay away from the e2e member's khatm pages (11 to 13).
+const PAGE = Number(process.env.READER_PAGE || 3);
 const TIMEOUT = 60_000;
 
 const host = (url) => { try { return new URL(url).host; } catch { return ''; } };
@@ -53,10 +54,20 @@ async function step(page, origin, name, action, pageNumber, navigates = false) {
   const started = Date.now();
   await action();
   const region = page.getByRole('region', { name: 'Mushaf page ' + pageNumber });
-  await region.waitFor({ state: 'visible', timeout: TIMEOUT });
-  const shown = Date.now() - started;
-  let glyphs = null;
+  let shown = null;
+  let failed = null;
   try {
+    await region.waitFor({ state: 'visible', timeout: TIMEOUT });
+    shown = Date.now() - started;
+  } catch {
+    // What the screen shows instead (a status line, an error, the sign-in page), without member data.
+    const said = await page.getByRole('status').allInnerTexts().catch(() => []);
+    const title = await page.getByRole('heading').first().innerText().catch(() => '');
+    failed = `page ${pageNumber} not shown after ${TIMEOUT / 1000} s on ${new URL(page.url()).pathname}`
+      + (title ? `; heading "${title.slice(0, 60)}"` : '') + (said.length ? `; status "${said.join(' / ').slice(0, 120)}"` : '');
+  }
+  let glyphs = null;
+  if (!failed) try {
     await page.locator(`[style*="WmtQpc${pageNumber}"]`).first().waitFor({ state: 'attached', timeout: TIMEOUT });
     glyphs = Date.now() - started;
   } catch { /* the glyph font never came: recorded as null */ }
@@ -65,11 +76,15 @@ async function step(page, origin, name, action, pageNumber, navigates = false) {
     .filter((entry) => entry.startTime >= since)
     .map((entry) => ({
       name: entry.name, start: Math.round(entry.startTime - since), duration: Math.round(entry.duration),
-      bytes: entry.transferSize, encoded: entry.encodedBodySize,
+      bytes: entry.transferSize, encoded: entry.encodedBodySize, status: entry.responseStatus ?? null,
       serverTiming: entry.serverTiming?.map((t) => t.name + (t.description ? '(' + t.description + ')' : '') + '=' + Math.round(t.duration)).join(' ') ?? '',
     })), mark);
   const requests = entries.map((entry) => ({ ...entry, kind: kind(entry, origin), path: short(entry) })).map(({ name: _name, ...rest }) => rest);
-  return { name, page: pageNumber, shownMs: shown, glyphsMs: glyphs, requests };
+  if (failed) {
+    console.log(`${name}: ${failed}. Requests so far:`);
+    for (const r of requests) console.log(`  ${r.start} ms +${r.duration} ms ${r.status ?? ''} ${r.kind}: ${r.path} ${r.serverTiming}`);
+  }
+  return { name, page: pageNumber, shownMs: shown, glyphsMs: glyphs, failed, requests };
 }
 
 async function measure(target, profile) {
@@ -94,14 +109,13 @@ async function measure(target, profile) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: profile.cpu });
     const url = `${target.origin}/grow/quran/read?page=${PAGE}`;
     const steps = [];
-    steps.push(await step(page, target.origin, 'cold open', () => page.goto(url, { waitUntil: 'commit' }), PAGE, true));
+    const run = async (...args) => { const s = await step(page, target.origin, ...args); steps.push(s); return !s.failed; };
     // Next page goes forward in the Mushaf (page + 1).
-    for (const n of [1, 2]) {
-      steps.push(await step(page, target.origin, 'page turn ' + n,
-        () => page.getByRole('button', { name: 'Next page' }).click(), PAGE + n));
-    }
-    steps.push(await step(page, target.origin, 'reopen', () => page.goto(url, { waitUntil: 'commit' }), PAGE, true));
-    return { target: target.label, origin: target.origin, profile: profile.name, steps };
+    const ok = await run('cold open', () => page.goto(url, { waitUntil: 'commit' }), PAGE, true)
+      && await run('page turn 1', () => page.getByRole('button', { name: 'Next page' }).click(), PAGE + 1)
+      && await run('page turn 2', () => page.getByRole('button', { name: 'Next page' }).click(), PAGE + 2)
+      && await run('reopen', () => page.goto(url, { waitUntil: 'commit' }), PAGE, true);
+    return { target: target.label, origin: target.origin, profile: profile.name, steps, ...(ok ? {} : { error: steps.at(-1).failed }) };
   } finally {
     await browser.close();
   }

@@ -21,30 +21,29 @@ if (!targets.length || targets.some((t) => !t.label || !/^https:\/\/[a-z0-9-]+\.
   throw new Error('Usage: reader-lighthouse.mjs label=https://<preview>.wmt-v2.pages.dev ...');
 }
 const session = readFileSync('e2e/.auth/session.json', 'utf8');
-const PAGE = Number(process.env.READER_PAGE || 50);
-const PORT = 9333;
+const PAGE = Number(process.env.READER_PAGE || 3);
 mkdirSync('test-results', { recursive: true });
 
 async function audit(origin, out) {
+  // A profile that already holds the session: Playwright's Chromium writes it, then Lighthouse opens
+  // the same Chromium on that profile (its own --user-data-dir comes after chrome-launcher's, so it wins).
   const profile = mkdtempSync(join(tmpdir(), 'wmt-lh-'));
-  const context = await chromium.launchPersistentContext(profile, {
-    headless: true,
-    args: [`--remote-debugging-port=${PORT}`],
-  });
   try {
+    const context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true });
     const page = context.pages()[0] || (await context.newPage());
     await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(([value, until]) => {
       localStorage.setItem('wmt.remember_until', until);
       localStorage.setItem('wmt-auth', value);
     }, [session, String(Date.now() + 86_400_000)]);
-    await page.goto('about:blank');
-    execFileSync('npm', ['exec', '--yes', '--package=lighthouse@13.7.0', '--', 'lighthouse',
-      `${origin}/grow/quran/read?page=${PAGE}`, `--port=${PORT}`, '--disable-storage-reset',
-      '--only-categories=performance', '--form-factor=mobile', '--throttling-method=simulate',
-      '--output=json', `--output-path=${out}`, '--quiet'], { stdio: 'inherit' });
-  } finally {
     await context.close();
+    execFileSync('npm', ['exec', '--yes', '--package=lighthouse@13.7.0', '--', 'lighthouse',
+      `${origin}/grow/quran/read?page=${PAGE}`, '--disable-storage-reset',
+      `--chrome-flags=--headless=new --no-sandbox --disable-dev-shm-usage --user-data-dir=${profile}`,
+      '--only-categories=performance', '--form-factor=mobile', '--throttling-method=simulate',
+      '--output=json', `--output-path=${out}`, '--quiet'],
+    { stdio: 'inherit', env: { ...process.env, CHROME_PATH: chromium.executablePath() } });
+  } finally {
     rmSync(profile, { recursive: true, force: true });
   }
   const lhr = JSON.parse(readFileSync(out, 'utf8'));
