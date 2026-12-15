@@ -1,6 +1,6 @@
 # Pull request #372
 
-Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49125696403
+Commit `8982f611a78893332618d9402bf2388540577280`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49535935704
 
 ## 390 px
 
@@ -49,12 +49,15 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 - [quran-2-255-story](390/quran-2-255-story.png)
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
+- [season-card](390/season-card.png)
 - [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
 - [today-ramadan-night](390/today-ramadan-night.png)
 - [today-tick-sheet](390/today-tick-sheet.png)
+- [verify-certificate](390/verify-certificate.png)
+- [weekly-story-member](390/weekly-story-member.png)
 
 ## 820 px
 
@@ -66,6 +69,7 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 - [app-goals-year](820/app-goals-year.png)
 - [app-goals](820/app-goals.png)
 - [app-grow-learn](820/app-grow-learn.png)
+- [app-grow-money](820/app-grow-money.png)
 - [app-grow](820/app-grow.png)
 - [app-notifications](820/app-notifications.png)
 - [app-today-close](820/app-today-close.png)
@@ -79,6 +83,7 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 - [app-welcome-6](820/app-welcome-6.png)
 - [app-you-certificates](820/app-you-certificates.png)
 - [app-you-grace-comeback](820/app-you-grace-comeback.png)
+- [app-you-grace-pause](820/app-you-grace-pause.png)
 - [app-you-grace](820/app-you-grace.png)
 - [app-you-settings](820/app-you-settings.png)
 - [app-you](820/app-you.png)
@@ -93,6 +98,8 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
+- [season-card](820/season-card.png)
+- [season-ended](820/season-ended.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
@@ -103,22 +110,32 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 
 ## 1440 px
 
+- [app-admin-members](1440/app-admin-members.png)
 - [app-community-family](1440/app-community-family.png)
 - [app-community](1440/app-community.png)
 - [app-goals-new](1440/app-goals-new.png)
 - [app-goals-plan](1440/app-goals-plan.png)
+- [app-goals-year](1440/app-goals-year.png)
 - [app-goals](1440/app-goals.png)
+- [app-grow-learn](1440/app-grow-learn.png)
 - [app-grow-money](1440/app-grow-money.png)
 - [app-grow](1440/app-grow.png)
+- [app-notifications](1440/app-notifications.png)
 - [app-today-close](1440/app-today-close.png)
+- [app-today-week](1440/app-today-week.png)
 - [app-today](1440/app-today.png)
 - [app-welcome-1](1440/app-welcome-1.png)
 - [app-welcome-2](1440/app-welcome-2.png)
+- [app-welcome-3](1440/app-welcome-3.png)
+- [app-welcome-4](1440/app-welcome-4.png)
+- [app-welcome-5](1440/app-welcome-5.png)
+- [app-welcome-6](1440/app-welcome-6.png)
 - [app-you-certificates](1440/app-you-certificates.png)
 - [app-you-grace-comeback](1440/app-you-grace-comeback.png)
 - [app-you-grace-pause](1440/app-you-grace-pause.png)
 - [app-you-grace](1440/app-you-grace.png)
 - [app-you-settings](1440/app-you-settings.png)
+- [app-you](1440/app-you.png)
 - [close-your-day-history](1440/close-your-day-history.png)
 - [extensions](1440/extensions.png)
 - [membership-more-time](1440/membership-more-time.png)
@@ -130,11 +147,13 @@ Commit `65945d38b90a5ab4f6e074af06117fae053a2d53`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
+- [season-card](1440/season-card.png)
 - [season-ended](1440/season-ended.png)
 - [signin-code](1440/signin-code.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
 - [today-ramadan-night](1440/today-ramadan-night.png)
 - [today-tick-sheet](1440/today-tick-sheet.png)
+- [verify-certificate](1440/verify-certificate.png)
 - [weekly-story-member](1440/weekly-story-member.png)
 
