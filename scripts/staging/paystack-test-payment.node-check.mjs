@@ -6,7 +6,7 @@ import { initialize, preflight, proveOldReferenceAbsent, sealCheckout } from './
 const url = 'https://wmt-payments-staging.example.workers.dev/v1/paystack/webhook';
 const fixture = {
   email: 'wmt-staging-pay03@example.test',
-  reference: 'wmt-' + 'a'.repeat(32),
+  reference: 'wmt_' + 'a'.repeat(32),
   amount_kobo: 500_000,
   currency: 'NGN',
 };
@@ -16,7 +16,7 @@ const env = {
   PAYSTACK_SECRET_KEY: 'sk_test_' + '0'.repeat(40),
   STAGING_WORKERS_SUBDOMAIN: 'example',
   CONFIRMED_TEST_WEBHOOK_URL: url,
-  PREVIOUS_PAYMENT_REFERENCE: fixture.reference.replace('-', '_'),
+  PREVIOUS_PAYMENT_REFERENCE: fixture.reference,
   PAYMENT_FIXTURE: JSON.stringify(fixture),
 };
 

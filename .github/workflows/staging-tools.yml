@@ -155,7 +155,7 @@ jobs:
           echo 'One pending synthetic payment and open invoice; second attempt refused; no provider calls.'
           reuse=scripts/staging/reuse-paystack-test-payment.sql
           candidate=$(psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=false -f "$reuse")
-          jq -e --arg r "wmt-${ref#wmt_}" '.reference == $r and .email == "wmt-staging-trial@example.test"' <<< "$candidate" >/dev/null
+          jq -e --arg r "$ref" '.reference == $r and .email == "wmt-staging-trial@example.test"' <<< "$candidate" >/dev/null
           saved=$(psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=true -f "$reuse")
           test "$candidate" = "$saved"
           if psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=true -f "$reuse"; then

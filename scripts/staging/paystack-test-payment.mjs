@@ -35,7 +35,7 @@ function fixtureFor(env) {
   const { email, reference, amount_kobo, currency } = JSON.parse(env.PAYMENT_FIXTURE ?? '{}');
   if (!/^wmt-staging-[a-z0-9-]+@example\.test$/.test(email ?? '') ||
       !/^wmt_[a-f0-9]{32}$/.test(env.PREVIOUS_PAYMENT_REFERENCE ?? '') ||
-      reference !== env.PREVIOUS_PAYMENT_REFERENCE.replace('_', '-') ||
+      reference !== env.PREVIOUS_PAYMENT_REFERENCE ||
       currency !== 'NGN' || !Number.isSafeInteger(amount_kobo) || amount_kobo < 1 || amount_kobo > 1_000_000) {
     throw new Error('Expected the one pending synthetic membership payment from run #30');
   }

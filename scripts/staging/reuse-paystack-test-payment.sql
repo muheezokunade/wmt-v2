@@ -22,22 +22,22 @@ begin
       and lower(profile.first_name)=lower(btrim(current_setting('wmt.pay03_name')))
       and u.email ~ '^wmt-staging-[a-z0-9-]+@example\.test$'
       and p.reference=old_ref and p.kind='membership' and p.status='pending'
-      and p.verified_at is null and i.status='open'
+      and p.verified_at is null and p.paystack_id is null and p.gateway_response is null and i.status='open'
       and p.currency='NGN' and p.amount_kobo between 1 and 1000000
       and not exists (select 1 from public.webhook_events e
         where e.provider='paystack' and e.payload #>> '{data,reference}'=old_ref)
     for update of p, i;
   perform set_config('wmt.pay03_id', f.id::text, true);
   perform set_config('wmt.pay03_fixture', jsonb_build_object('email',f.email,
-    'reference',replace(old_ref,'_','-'),'amount_kobo',f.amount_kobo,'currency',f.currency)::text,true);
+    'reference',old_ref,'amount_kobo',f.amount_kobo,'currency',f.currency)::text,true);
 exception when no_data_found or too_many_rows then
   raise exception 'No unique reusable pending synthetic payment. Do not create another automatically';
 end $$;
 \if :reserve_checkout
-  -- The reference change is the durable one-time reservation. A second dispatch
-  -- cannot match old_ref, even if the provider response was lost.
-  update public.payments set reference=replace(current_setting('wmt.pay03_old_ref'),'_','-')
-    where id=current_setting('wmt.pay03_id')::uuid and reference=current_setting('wmt.pay03_old_ref');
+  -- Keep the immutable reference. A second dispatch cannot reserve this row,
+  -- even if the provider response was lost.
+  update public.payments set gateway_response='PAY-03 hosted synthetic checkout reserved'
+    where id=current_setting('wmt.pay03_id')::uuid and gateway_response is null;
 \endif
 select current_setting('wmt.pay03_fixture');
 commit;
