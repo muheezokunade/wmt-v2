@@ -40,4 +40,45 @@ describe('the notification sender (D-08)', () => {
       { p_id: 'n2', p_sent: false, p_error: 'HTTP 500', p_gone_endpoints: [] },
     ]);
   });
+  it('A-03: bounds real sender fan-out below the simulated 50 calls', async () => {
+    let calls = 0;
+    const charge = () => {
+      calls++;
+      if (calls > 50) throw new Error('fixture request budget exceeded');
+    };
+    const devices = Array.from({length:4}, (_,i) =>
+      ({endpoint:`https://push.example.test/device-${i}`, p256dh:'fake', auth:'fake'}));
+    const queued = Array.from({length:15}, (_,i) =>
+      ({id:`n-${i}`, user_id:'synthetic', title:'Fixture', body:'Never sent', url:'/today', urgent:true, devices}));
+    let requested: unknown;
+    const fetchMock = vi.fn(async (url: string, init: {body:string}) => {
+      charge();
+      if (url.endsWith('/claim_notifications')) requested = JSON.parse(init.body);
+      return url.endsWith('/claim_notifications') ? Response.json(queued) : new Response(null,{status:204});
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const push = vi.fn(async () => { charge(); return 201; });
+    const result = await run(ENV, push);
+    expect(requested).toEqual({p_limit:15});
+    expect(result).toMatchObject({claimed:15,sent:9,failed:0});
+    expect(calls).toBe(46);
+    expect(push).toHaveBeenCalledTimes(36);
+  });
+
+  it('A-03: continues with the next claim when the first report fails', async () => {
+    const queued = ['synthetic-1','synthetic-2'].map(id => ({
+      id, user_id:'synthetic', title:'Fixture', body:'Never sent', url:'/today', urgent:true,
+      devices:[{endpoint:'https://push.example.test/one',p256dh:'fake',auth:'fake'}],
+    }));
+    let reports = 0;
+    vi.stubGlobal('fetch',vi.fn(async (url: string) => {
+      if (url.endsWith('/claim_notifications')) return Response.json(queued);
+      return new Response(null,{status:++reports===1?503:204});
+    }));
+    const push = vi.fn(async()=>201);
+    await expect(run(ENV,push)).rejects.toThrow('Notification delivery report failed');
+    expect(reports).toBe(2);
+    expect(push).toHaveBeenCalledTimes(2);
+  });
+
 });
