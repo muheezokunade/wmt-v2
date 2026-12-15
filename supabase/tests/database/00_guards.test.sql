@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(5);
+select plan(6);
 
 select is_empty(
   $$ select c.relname::text
@@ -50,6 +50,15 @@ select is_empty(
         and p.prosecdef
         and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%') $$,
   'every security definer function in public and private pins its search_path'
+);
+
+select is_empty(
+  $$ select jobname::text
+       from cron.job
+      where jobname is not null
+      group by jobname
+     having count(*) > 1 $$,
+  'pg_cron job names are unique across owners'
 );
 
 select * from finish();

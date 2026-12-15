@@ -1,0 +1,65 @@
+name: F-03 disposable day close regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f03-day-close.yml'
+      - 'supabase/tests/database/f03_day_close.test.sql'
+      - 'supabase/migrations/20270221250000_f03_day_close.sql'
+      - 'supabase/tests/f03_day_close_race_local.sh'
+  # The PR event has not queued Actions for this branch; this fallback is disposable only.
+  push:
+    branches: [f03-batched-day-close]
+    paths:
+      - '.github/workflows/f03-day-close.yml'
+      - 'supabase/tests/database/f03_day_close.test.sql'
+      - 'supabase/migrations/20270221250000_f03_day_close.sql'
+      - 'supabase/tests/f03_day_close_race_local.sh'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema lacks the durable day-close queue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'refs/heads/main' }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Verify the queue contract is absent before the fix
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 <<'SQL' | tee f03-before.txt
+          select case when to_regclass('private.day_close_queue') is not null
+            then 'ok - F-03 durable day-close queue' else 'not ok - F-03 durable day-close queue' end;
+          SQL
+          grep -Fx 'not ok - F-03 durable day-close queue' f03-before.txt
+  database:
+    name: PR schema passes queue rollback and recovery checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-03 synthetic day-close interruption and retry
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f03_day_close.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.17$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-03 keeps A-01, a tick synced while the queued close runs is scored (day ends perfect, 8/8)
+        run: |
+          set -euo pipefail
+          # Session one closes the day through the day-close queue and process_day_close_batch, not
+          # close_member_day directly. Before #361's lock this ends missed 7/8 with no award.
+          bash supabase/tests/f03_day_close_race_local.sh | tee f03-a01-race.txt
+          grep -Fx 'ok 2 - F-03 keeps A-01: a tick synced during the close is scored (day ends perfect, 8/8)' f03-a01-race.txt
+          grep -Fx 'ok 3 - F-03 keeps A-01: exactly one day award' f03-a01-race.txt
