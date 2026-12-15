@@ -8,6 +8,7 @@ name: Deploy to Cloudflare Pages
 #   vars.SUPABASE_PROJECT_REF     - per environment: pull requests build against staging,
 #                                   main against production (F-06)
 #   vars.VITE_PAYSTACK_PUBLIC_KEY - per environment (PAY-02); test keys only on staging
+#   vars.VITE_TURNSTILE_SITE_KEY  - per environment (F-11); optional, docs/runbooks/turnstile.md
 # Until both are set, this workflow skips the deploy and says so.
 # The first run creates the Pages project if it does not exist yet.
 
@@ -33,7 +34,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
-      reader: ${{ steps.reader.outputs.url }}
     environment: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
     # Write access is asked for per job; the repo default stays read-only.
     permissions:
@@ -121,10 +121,6 @@ jobs:
             fi
             echo "Production Workers this build uses: ${LIVE_WORKERS:-none yet (files only)}"
           fi
-      # Queue item 5: the reader Worker's address, for the timing step after the e2e member is ready.
-      - name: Reader Worker address
-        id: reader
-        run: echo "url=${VITE_QURAN_READER_URL:-}" >> "$GITHUB_OUTPUT"
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build
@@ -151,6 +147,10 @@ jobs:
           VITE_WMT_2027_WHATSAPP_GROUP: ${{ vars.VITE_WMT_2027_WHATSAPP_GROUP }}
           # D-08: web push. The public half of the VAPID key pair (a variable, not a secret).
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          # F-11: the Cloudflare Turnstile SITE key (public, a variable, never the secret key).
+          # Empty means sign-in sends no token; set it before captcha is turned on in Supabase.
+          # docs/runbooks/turnstile.md.
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.VITE_TURNSTILE_SITE_KEY }}
         run: npm ci && npm run build
       - name: Create the Pages project if it does not exist
         if: env.HAS_CF == 'true'
@@ -229,251 +229,9 @@ jobs:
               await github.rest.issues.createComment({ owner, repo, issue_number, body });
             }
 
-  # QA-01: end-to-end checks on this pull request's preview at 390, 820 and 1440 px, as a staging
-  # test member, with a screenshot of every main screen saved as an artifact for the reviewer.
-  # The test member lives on staging only; the service key is read at run time and never stored.
-  e2e:
-    name: End-to-end (preview at 390, 820, 1440)
-    needs: deploy
-    if: github.event_name == 'pull_request' && needs.deploy.outputs.url != ''
-    runs-on: ubuntu-latest
-    environment: staging
-    # One e2e run per pull request at a time (#27, 12 Dec). A PR's runs share one staging test
-    # member, so a re-run of an old head racing a new push's run broke each other's setup
-    # (miss_items_one_each). A newer run of the same PR replaces the older one.
-    concurrency:
-      group: e2e-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: write
-    env:
-      PREVIEW_URL: ${{ needs.deploy.outputs.url }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      # One staging test member per pull request, so runs of different PRs never race on one member's day.
-      E2E_EMAIL: qa-e2e+pr${{ github.event.pull_request.number }}@example.test
-      # Reviewer, 13 Dec: a psql call waiting on a staging lock or a dead connection hung for 2-4 hours
-      # and held one of the two staging slots, so the whole queue stopped. Give up instead: a connection
-      # after 30s, a lock wait after 60s; the step timeouts above each staging step do the rest.
-      PGCONNECT_TIMEOUT: "30"
-      PGOPTIONS: "-c lock_timeout=60s"
-    steps:
-      # At most two pull requests run e2e against staging at once (Reviewer, 13 Dec). From 15:00
-      # that day 10+ PRs ran e2e together and staging (Free, limited disk IO) stopped answering, so
-      # every run failed 80-95 specs at once. Older runs go first; this one waits for a slot. One API
-      # call every 2 minutes per waiting run keeps well inside the GITHUB_TOKEN rate limit.
-      # Each staging step below has a timeout, so a hung call frees its slot within minutes, not hours.
-      # The gate needs this run's own checkout, so the checkout comes first.
-      - uses: actions/checkout@v4
-      - name: Wait for a staging slot (two e2e runs at a time, in the order they started)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ME: ${{ github.run_id }}
-          REPO: ${{ github.repository }}
-        run: |
-          # AP-04 (15 Dec): the gate is scripts/ci/staging-slot.sh, tested by staging-slot.test.sh in CI.
-          # Counting every other run in progress (14 Dec) locked the queue once three runs waited: on
-          # 15 Dec six PRs waited on each other. A run now goes when fewer than two others started
-          # before it; a rerun's start time is its rerun, so it still can't walk past runs on staging.
-          for i in $(seq 1 150); do
-            runs=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?event=pull_request&status=in_progress&per_page=100" \
-              --jq "[.workflow_runs[] | {id, run_started_at}]" || echo "[]")
-            read -r verdict others ahead < <(echo "$runs" | bash scripts/ci/staging-slot.sh)
-            if [ "$verdict" = go ]; then
-              echo "Staging slot free (${others} other run(s) in progress, ${ahead} started before this one)."; exit 0
-            fi
-            echo "${others} other pull-request run(s) in progress, ${ahead} started before this one; waiting 2 minutes."
-            sleep 120
-          done
-          echo "::warning::Waited 5 hours for a staging slot; running anyway."
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Browser for Playwright
-        run: npx playwright install --with-deps chromium webkit
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.122.1
-      # Staging only: refuse the production project outright. Keys are masked before use.
-      - name: Staging keys for the test member
-        timeout-minutes: 5
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
-            echo "::error::The end-to-end test member runs on staging only."; exit 1
-          fi
-          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
-          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
-          anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
-          if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
-          echo "::add-mask::$service"
-          echo "::add-mask::$anon"
-          bash scripts/backup/db-url.sh   # DB_URL (session pooler), password masked
-          {
-            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
-            echo "SUPABASE_SERVICE_KEY=${service}"
-            echo "SUPABASE_ANON_KEY=${anon}"
-          } >> "$GITHUB_ENV"
-      - name: Staging test member
-        timeout-minutes: 10
-        run: |
-          # Both SQL files are safe to run again, so a busy staging database gets one more try.
-          again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
-          node e2e/setup-member.mjs
-          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
-          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql   # D-05: a missed day to work through
-      # Queue item 5: cold and warm Mushaf page times from the staging reader Worker (numbers only).
-      - name: Reader timing (staging)
-        timeout-minutes: 5
-        continue-on-error: true
-        env:
-          READER_URL: ${{ needs.deploy.outputs.reader }}
-          ORIGIN: ${{ needs.deploy.outputs.url }}
-        run: node scripts/reader-timing.mjs
-      # Queue item 7 (#27, 12 Dec): staging sign-in must send our 6-digit code email, and a brand-new
-      # member must be able to sign up. The health check fails the run if the email is the default.
-      - name: Staging sign-in email is our code template
-        timeout-minutes: 10
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # A PR that changes the templates can't match staging until it merges (#185 follow-up).
-          if gh api "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --paginate -q '.[].filename' \
-               | grep -qE '^supabase/(templates/|auth\.json$)'; then export SKIP_TEMPLATE_MATCH=1; fi
-          node scripts/auth-config.mjs health
-      - name: Fresh sign-up member (no email sent)
-        timeout-minutes: 10
-        env:
-          SIGNUP_TAG: pr${{ github.event.pull_request.number }}
-        run: |
-          node e2e/setup-signup.mjs
-          psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
-          marked=$(psql "$DB_URL" -qAt -v moved="$(jq -r .moved.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-moved.sql | tail -1)
-          echo "Moved test member marked from the old app: ${marked:-no}"
-          if [ "$marked" = "1" ]; then jq '.moved.ready = true' e2e/.auth/signup.json > e2e/.auth/s.json && mv e2e/.auth/s.json e2e/.auth/signup.json; fi
-          psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
-            -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
-      - name: Playwright
-        timeout-minutes: 30
-        run: npx playwright test
-      - name: Remove the sign-up member
-        timeout-minutes: 10
-        if: always()
-        run: |
-          node e2e/cleanup-signup.mjs
-          if [ -f e2e/.auth/signup.json ]; then
-            psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/cleanup-signup.sql
-          fi
-      - name: Screens and report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-screens-${{ github.event.pull_request.head.sha }}
-          path: |
-            test-results/screens
-            playwright-report
-          retention-days: 14
-      - name: Comment the result on the pull request
-        if: always()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            let stats = null;
-            try { stats = JSON.parse(fs.readFileSync('test-results/results.json', 'utf8')).stats; } catch {}
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const marker = '<!-- wmt-e2e -->';
-            const line = stats
-              ? `${stats.unexpected ? '❌' : '✅'} ${stats.expected} passed, ${stats.unexpected} failed, ${stats.flaky} flaky, ${stats.skipped} skipped`
-              : '❌ The end-to-end run stopped before Playwright finished';
-            const body = `${marker}\n**End-to-end (390, 820, 1440):** ${line}\n\nScreenshots of every main screen at each width: the \`e2e-screens-…\` artifact on [this run](${run}).`;
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const existing = comments.find((c) => c.body && c.body.includes(marker));
-            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
-
-  # QA-01 (#27, 12 Dec): the Reviewer can't download artifacts, so each run's screenshots are also
-  # pushed to the e2e-screens branch, one folder per pull request (the latest run replaces the last),
-  # browsable on GitHub. A separate job that runs none of the PR's code holds the write token.
-  e2e-screens:
-    name: Screenshots to the e2e-screens branch
-    needs: e2e
-    if: always() && github.event_name == 'pull_request' && needs.e2e.result != 'skipped' && needs.e2e.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: e2e-screens-branch
-      queue: max
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - name: This run's screenshots
-        id: screens
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: e2e-screens-${{ github.event.pull_request.head.sha }}
-          path: artifact
-      - name: Push them to the e2e-screens branch
-        id: push
-        if: steps.screens.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! compgen -G "artifact/test-results/screens/*/*.png" >/dev/null; then echo "No screenshots in this run."; exit 0; fi
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          for attempt in 1 2 3 4; do
-            rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
-            if git fetch -q --depth 1 origin e2e-screens 2>/dev/null; then git checkout -q -b e2e-screens FETCH_HEAD
-            else git checkout -q --orphan e2e-screens
-              printf '# e2e screenshots\n\nOne folder per pull request: the latest end-to-end run'"'"'s screenshot of every main screen at 390, 820 and 1440 px. Written by the deploy workflow; nothing here is app code.\n' > README.md
-            fi
-            rm -rf "pr-$PR" && mkdir -p "pr-$PR" && cp -R ../artifact/test-results/screens/. "pr-$PR/"
-            {
-              echo "# Pull request #$PR"; echo
-              echo "Commit \`$SHA\`, run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo
-              for width in 390 820 1440; do
-                [ -d "pr-$PR/$width" ] || continue
-                echo "## $width px"; echo
-                for f in $(cd "pr-$PR/$width" && ls *.png 2>/dev/null); do echo "- [${f%.png}]($width/$f)"; done
-                echo
-              done
-            } > "pr-$PR/README.md"
-            git add -A
-            git commit -q -m "Screenshots for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
-            if git push -q origin e2e-screens; then echo "published=true" >> "$GITHUB_OUTPUT"; echo "Pushed to e2e-screens/pr-$PR."; exit 0; fi
-            cd .. && echo "Another run pushed first; trying again." && sleep $((attempt * 5))
-          done
-          echo "::error::Couldn't push the screenshots to the e2e-screens branch."; exit 1
-      - name: Link them in the e2e comment
-        if: steps.push.outputs.published == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const link = `${context.serverUrl}/${owner}/${repo}/tree/e2e-screens/pr-${issue_number}`;
-            const line = `Open them on GitHub: [e2e-screens/pr-${issue_number}](${link}).`;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const existing = comments.find((c) => c.body && c.body.includes('<!-- wmt-e2e -->'));
-            if (existing && !existing.body.includes(line)) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: existing.body + '\n\n' + line });
-            }
+  # AP-04 (#27, 15 Dec): the browser tests no longer run against staging. They run in e2e-local.yml
+  # on a Supabase inside the runner, which also posts the <!-- wmt-e2e --> comment and publishes the
+  # screenshots to the e2e-screens branch. Staging stays for the preview, its smoke gate and the drills.
 
   # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
   lighthouse-preview:

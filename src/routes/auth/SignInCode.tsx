@@ -6,6 +6,7 @@ import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import {
   CODE_LENGTH,
+  OLD_CODE_LENGTH,
   CODE_MINUTES,
   clearPendingEmail,
   holdResendUntil,
@@ -23,10 +24,11 @@ function secondsLeft(resendAt: number, now: number): number {
 
 /** The code's digits from whatever was typed or pasted. */
 const codeFrom = (text: string) => text.replace(/\D/g, '').slice(0, CODE_LENGTH);
+const fullCode = (digits: string) => digits.length === CODE_LENGTH || digits.length === OLD_CODE_LENGTH;
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Sign in, step 2: the 6-digit code (07 C20; canvas SignInCode). */
+/** Sign in, step 2: the 8-digit code (07 C20, A-07; canvas SignInCode). */
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -51,7 +53,7 @@ export function Component() {
   const email = pending.current?.email;
 
   async function submit(value: string) {
-    if (!email || value.length !== CODE_LENGTH || busy || submitted.current === value) return;
+    if (!email || !fullCode(value) || busy || submitted.current === value) return;
     submitted.current = value;
     setBusy(true);
     setError(null);
@@ -94,10 +96,13 @@ export function Component() {
   if (auth.status === 'signed-in' && !busy) return <Navigate to={peekNext()} replace />;
   if (!email) return <Navigate to="/signin" replace />;
 
-  function onChange(value: string) {
+  // Signs in by itself at 8 digits. A-07 changeover: a 6-digit code signs in only when it arrives
+  // whole (pasted or autofilled into an empty field), so typing an 8-digit code never stops at 6.
+  function onChange(value: string, pasted = false) {
     const digits = codeFrom(value);
+    const whole = digits.length === OLD_CODE_LENGTH && (pasted || code.length === 0);
     setCode(digits);
-    if (digits.length === CODE_LENGTH) void submit(digits);
+    if (digits.length === CODE_LENGTH || whole) void submit(digits);
   }
 
   // iPhone: pasted text often has spaces or words ("Your code is 123 456"); keep just the digits.
@@ -105,14 +110,14 @@ export function Component() {
     const text = event.clipboardData.getData('text/plain') || event.clipboardData.getData('text');
     if (!text) return;
     event.preventDefault();
-    onChange(text);
+    onChange(text, true);
   }
 
   async function pasteCode() {
     setError(null);
     try {
       const text = await navigator.clipboard.readText();
-      if (codeFrom(text).length === CODE_LENGTH) onChange(text);
+      if (fullCode(codeFrom(text))) onChange(text, true);
       else setError(`There's no ${CODE_LENGTH}-digit code on your clipboard. Copy it from the email and try again.`);
     } catch {
       // iPhone: Safari asks with its own small Paste bubble; if that's missed, paste into the field instead.
@@ -188,14 +193,14 @@ export function Component() {
             {notice}
           </p>
         )}
-        {/* UI audit finding 41: the code signs in by itself at 6 digits, so the button is there for
+        {/* UI audit finding 41: the code signs in by itself at 8 digits, so the button is there for
             screen readers and keyboards only; a line says it's working. */}
         {busy && (
           <p className={s.lead} role="status">
             Signing in…
           </p>
         )}
-        <button type="submit" className={s.srOnly} disabled={busy || code.length !== CODE_LENGTH}>
+        <button type="submit" className={s.srOnly} disabled={busy || !fullCode(code)}>
           Sign in
         </button>
       </form>

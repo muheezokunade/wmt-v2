@@ -33,7 +33,7 @@ on:
     inputs:
       action:
         type: choice
-        options: [backup, restore-test]
+        options: [backup, restore-test, staging-drill]
         default: backup
       target:
         type: choice
@@ -59,7 +59,9 @@ jobs:
       cancel-in-progress: false
       queue: max
     name: Dry run (dump staging, restore, test)
-    if: github.event_name == 'pull_request'
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && inputs.action == 'staging-drill' && inputs.target == 'staging')
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -70,6 +72,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash scripts/backup/restore-policy.test.sh
       - run: python3 scripts/backup/archive.test.py
+      - run: python3 -B scripts/backup/drill.test.py
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
@@ -82,6 +85,7 @@ jobs:
       # and after the dump, and dump again if staging changed in between.
       - name: Dump staging, and the migrations already on it
         run: |
+          echo "BACKUP_START=$(date +%s)" >> "$GITHUB_ENV"
           applied() {
             psql "$DB_URL" -At -v ON_ERROR_STOP=1 \
               -c "select version from supabase_migrations.schema_migrations order by 1"
@@ -99,7 +103,27 @@ jobs:
           done
           echo "::error::Staging kept changing during the dump. Rerun this job." >&2
           exit 1
+      - name: Archive and verify full staging recovery on this disposable runner
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ARCHIVE_TARGET: staging
+          FULL_DRILL: '1'
+        run: |
+          set -euo pipefail
+          umask 077
+          cd "$RUNNER_TEMP"
+          tar -C dump -czf staging.tgz .
+          export DRILL_START=$(date +%s)
+          echo "Backup seconds: $((DRILL_START - BACKUP_START))"
+          mkdir recovered
+          tar -C recovered -xzf staging.tgz
+          diff -qr dump recovered
+          cd "$GITHUB_WORKSPACE"
+          unset SUPABASE_DB_PASSWORD SUPABASE_ACCESS_TOKEN DB_URL PROJECT_REF
+          trap 'echo "Backup through cleanup seconds: $(( $(date +%s) - BACKUP_START ))"' EXIT
+          bash scripts/backup/restore-test.sh "$RUNNER_TEMP/recovered"
       - name: Restore into a scratch database, apply this PR's new migrations, run the tests
+        if: github.event_name == 'pull_request'
         env:
           # A PR that adds migrations brings tests for tables staging doesn't have yet. Apply the
           # PR's migrations that staging hasn't run, on top of the restored copy, before testing.

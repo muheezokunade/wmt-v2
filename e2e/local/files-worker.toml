@@ -1,0 +1,5 @@
+# AP-04: the files Worker for e2e-local.yml only (wrangler dev in the runner, never deployed).
+# Its Supabase URL, key and allowed origin are passed with --var by the workflow.
+name = "wmt-files-local-e2e"
+main = "files-worker.ts"
+compatibility_date = "2026-11-01"

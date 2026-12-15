@@ -56,10 +56,18 @@ function open(data: MyDay) {
 
 describe('Today helpers', () => {
   it('scores like the day engine', () => {
-    expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0 });
-    expect(score(1, 3, 80)).toEqual({ pct: 33, perfect: false, met: false, need: 2 });
+    expect(score(4, 5, 80)).toEqual({ pct: 80, perfect: false, met: true, need: 0, mustOpen: false });
+    expect(score(1, 3, 80)).toEqual({ pct: 33, perfect: false, met: false, need: 2, mustOpen: false });
     expect(score(3, 3, 80).perfect).toBe(true);
-    expect(score(0, 0, 80)).toEqual({ pct: 0, perfect: false, met: false, need: 0 });
+    expect(score(0, 0, 80)).toEqual({ pct: 0, perfect: false, met: false, need: 0, mustOpen: false });
+  });
+
+  it('an open MUST action means the day doesn\'t count yet, as the engine scores it (F-16 review)', () => {
+    // 4 of 5 is 80%, but the one left is a MUST: the day engine closes it as missed.
+    expect(score(4, 5, 80, 1)).toMatchObject({ pct: 80, met: false, mustOpen: true });
+    expect(score(4, 5, 80, 0)).toMatchObject({ met: true, mustOpen: false });
+    // A Space that switched the MUST rule off scores by the percentage alone.
+    expect(score(4, 5, 80, 1, false)).toMatchObject({ met: true, mustOpen: false });
   });
 
   it('tells the time in the member’s own zone', () => {
@@ -73,6 +81,19 @@ describe('Today helpers', () => {
 });
 
 describe('Today (D-02)', () => {
+  it('never says "on track" while a MUST action is open (F-16 review: the engine would score it missed)', async () => {
+    const five = [
+      { id: 'm1', title: 'Pray Fajr on time', anchor: 'at_time' as const, at_time: '05:20', must: true, goal_id: 'g1', pillar: 'faith' as const, done: false },
+      ...['a', 'b', 'c', 'd'].map((x) => ({ id: x, title: `Action ${x}`, anchor: 'evening' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: true })),
+    ];
+    open(day({ tasks: five }));
+    expect(await screen.findByText('80')).toBeTruthy();
+    expect(screen.queryByText('On track')).toBeNull();
+    expect(screen.queryByText(/The day counts/)).toBeNull();
+    expect(screen.getByText('MUST open')).toBeTruthy();
+    expect(screen.getByText('of today · tick your MUST action for the day to count')).toBeTruthy();
+  });
+
   it('shows the day: ring, stats, actions and family', async () => {
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
@@ -416,6 +437,43 @@ describe('Confirm before a tick or untick (D-17, Dec-39)', () => {
     expect(document.activeElement?.textContent).toBe('Not yet');
     await user.tab();
     expect(document.activeElement?.textContent).toBe('Yes, Alhamdulillah');
+  });
+});
+
+// G-03 rapid taps (A-01, #27 15 Dec): on staging at 390 the confirm sheet opened as "Are you sure?" for an
+// action that showed as ticked. Once the server took a tick it left the queue, and until the next day
+// read came back the screen showed the server's copy from before the tick: the action flicked back.
+describe('Ticks and day reads (G-03 rapid taps)', () => {
+  it("G-03 rapid taps: a tick the server took doesn't flick back before the next day read", async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    const key = myDayKey(TEST_SPACE.id, TEST_USER.id);
+    let land: (d: MyDay) => void = () => {};
+    vi.mocked(ticks.flushTicks).mockImplementation(async (_userId, _now, onSent) => {
+      const queued = JSON.parse(window.localStorage.getItem('wmt.pending-ticks.v1') ?? '[]') as ticks.PendingTick[];
+      if (!queued.length) return { sent: 0, refused: [], offline: false };
+      // A day read already on its way (the minute refresh) carries the server's copy from before the tick...
+      void view.queryClient
+        .fetchQuery({ queryKey: key, staleTime: 0, queryFn: () => new Promise<MyDay>((resolve) => { land = resolve; }) })
+        .catch(() => undefined);
+      // ...then the server takes the tick, and it leaves the queue...
+      for (const tick of queued) await onSent?.(tick);
+      window.localStorage.removeItem('wmt.pending-ticks.v1');
+      // ...and the old read lands.
+      land(day());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return { sent: queued.length, refused: [], offline: false };
+    });
+    try {
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+      expect(window.localStorage.getItem('wmt.pending-ticks.v1'), 'the tick was sent').toBeNull();
+      expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText('66')).toBeTruthy();
+    } finally {
+      vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
+    }
   });
 });
 

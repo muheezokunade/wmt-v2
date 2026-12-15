@@ -4,7 +4,7 @@
 //                                                          email sent), as the move makes accounts
 //   PROOF_MODE=code   PROOF_EMAIL=qa-proof+N@example.test  an existing test account's sign-in code
 //
-// Either way it asks the Auth admin API for a 6-digit sign-in code (this sends no email) and writes
+// Either way it asks the Auth admin API for an 8-digit sign-in code (6 until staging moves, A-07) (this sends no email) and writes
 // { email, userId, code } to proof-account.json. It prints the address and id, never the code or a
 // key: the workflow puts the code in the run's summary only, so the Reviewer can sign in as the test
 // account. It refuses production and any address that isn't a qa-proof test address.
@@ -44,7 +44,7 @@ if (mode === 'create') {
 const link = await must('/auth/v1/admin/generate_link', { method: 'POST', body: { type: 'magiclink', email } });
 const code = link?.properties?.email_otp ?? link?.email_otp;
 userId ??= link?.id ?? link?.user?.id;
-if (!code || !/^\d{6}$/.test(code) || !userId) throw new Error('No sign-in code came back for the test account');
+if (!code || !/^(\d{8}|\d{6})$/.test(code) || !userId) throw new Error('No sign-in code came back for the test account');
 
 writeFileSync('proof-account.json', JSON.stringify({ email, userId, code }));
 console.log(`Staging test account ${mode === 'create' ? 'made' : 'found'}: ${email} (${userId}). Its sign-in code is in the run summary.`);
