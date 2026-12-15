@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { charge, preflight } from './paystack-test-payment.mjs';
+import { initialize, preflight, proveOldReferenceAbsent } from './paystack-test-payment.mjs';
 
 const url = 'https://wmt-payments-staging.example.workers.dev/v1/paystack/webhook';
 const fixture = {
   email: 'wmt-staging-pay03@example.test',
-  reference: 'wmt_' + 'a'.repeat(32),
+  reference: 'wmt-' + 'a'.repeat(32),
   amount_kobo: 500_000,
   currency: 'NGN',
 };
@@ -15,6 +15,7 @@ const env = {
   PAYSTACK_SECRET_KEY: 'sk_test_' + '0'.repeat(40),
   STAGING_WORKERS_SUBDOMAIN: 'example',
   CONFIRMED_TEST_WEBHOOK_URL: url,
+  PREVIOUS_PAYMENT_REFERENCE: fixture.reference.replace('-', '_'),
   PAYMENT_FIXTURE: JSON.stringify(fixture),
 };
 
@@ -33,34 +34,57 @@ test('refuses non-synthetic addresses, unknown references, wrong amounts and cur
     { amount_kobo: 1_000_001 }, { currency: 'USD' },
   ]) {
     let calls = 0;
-    await assert.rejects(charge({ ...env, PAYMENT_FIXTURE: JSON.stringify({ ...fixture, ...override }) }, () => { calls++; }));
+    await assert.rejects(initialize({ ...env, PAYMENT_FIXTURE: JSON.stringify({ ...fixture, ...override }) }, () => { calls++; }));
     assert.equal(calls, 0);
   }
 });
 
-test('one provider request returns only safe correlation fields', async () => {
+test('checks the prior reference with GET and fails closed except for explicit absence', async () => {
   let calls = 0;
-  const result = await charge(env, async (endpoint, options) => {
+  await proveOldReferenceAbsent(env, async (endpoint, options) => {
     calls++;
-    assert.equal(endpoint, 'https://api.paystack.co/charge');
-    assert.equal(options.method, 'POST');
-    assert.equal(options.redirect, 'error');
-    assert.equal(JSON.parse(options.body).reference, fixture.reference);
-    return Response.json({ status: true, data: { domain: 'test', status: 'success', id: 42,
-      reference: fixture.reference, amount: 500_000, authorization: 'not for logs' } });
+    assert.equal(endpoint, 'https://api.paystack.co/transaction/verify/' + env.PREVIOUS_PAYMENT_REFERENCE);
+    assert.equal(options.method, 'GET');
+    return Response.json({ status: false, message: 'Transaction reference not found' }, { status: 404 });
   });
   assert.equal(calls, 1);
-  assert.deepEqual(result, { transaction_id: 42, reference: fixture.reference, webhook: url });
+  for (const response of [
+    Response.json({ status: false, message: 'Invalid key' }, { status: 400 }),
+    Response.json({ status: true, data: { domain: 'test', status: 'abandoned' } }),
+    Response.json({ status: false, message: 'Transaction reference not found' }, { status: 429 }),
+  ]) await assert.rejects(proveOldReferenceAbsent(env, async () => response), /do not initialize/i);
+});
+
+test('one initialization sends no card details and returns only the validated hosted URL and reference', async () => {
+  let calls = 0;
+  const checkout = 'https://checkout.paystack.com/examplefixture';
+  const result = await initialize(env, async (endpoint, options) => {
+    calls++;
+    assert.equal(endpoint, 'https://api.paystack.co/transaction/initialize');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'error');
+    const payload = JSON.parse(options.body);
+    assert.deepEqual(payload, { email: fixture.email, reference: fixture.reference, amount: '500000',
+      currency: 'NGN', channels: ['card'],
+      callback_url: 'https://wmt-payments-staging.example.workers.dev/v1/paystack/test-checkout-return' });
+    return Response.json({ status: true, data: { reference: fixture.reference, authorization_url: checkout,
+      access_code: 'not for logs' } });
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(result, { authorization_url: checkout, reference: fixture.reference });
 });
 
 test('never retries a declined, unexpected or uncertain response', async () => {
   for (const respond of [
     () => Response.json({ status: false }, { status: 400 }),
-    () => Response.json({ status: true, data: { domain: 'live', status: 'success', reference: fixture.reference } }),
+    () => Response.json({ status: true, data: { domain: 'live', reference: fixture.reference,
+      authorization_url: 'https://checkout.paystack.com/examplefixture' } }),
+    () => Response.json({ status: true, data: { reference: fixture.reference,
+      authorization_url: 'https://checkout.paystack.com.example.org/fake' } }),
     () => { throw new Error('do not expose upstream error'); },
   ]) {
     let calls = 0;
-    await assert.rejects(charge(env, async () => { calls++; return respond(); }), /do not rerun/i);
+    await assert.rejects(initialize(env, async () => { calls++; return respond(); }), /do not rerun/i);
     assert.equal(calls, 1);
   }
 });
