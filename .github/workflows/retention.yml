@@ -4,8 +4,8 @@ name: File retention
 # donation proofs 90 days after an admin confirms them. Files go from R2 first, then their rows.
 #
 #   Nightly 03:15 UTC -> staging. A dry run (list only) until the repository variable
-#                        RETENTION_DELETE is "true". Production is not in this workflow yet:
-#                        add it once production holds real files and Muheez agrees.
+#                        RETENTION_DELETE is "true". Production has an independent
+#                        RETENTION_PRODUCTION_DELETE switch, disabled by default.
 #   Run workflow      -> staging, dry run or delete (delete only if RETENTION_DELETE is "true").
 #
 # Needs (staging environment): SUPABASE_PROJECT_REF, SUPABASE_DB_PASSWORD, R2_ACCESS_KEY_ID,
@@ -22,8 +22,12 @@ on:
     - cron: "15 3 * * *"
   workflow_dispatch:
     inputs:
+      target:
+        type: choice
+        options: [staging, production]
+        default: staging
       delete:
-        description: "Delete (only works when RETENTION_DELETE is true); otherwise list only"
+        description: "Delete only if the selected environment has approval. Otherwise count only."
         type: boolean
         default: false
 
@@ -31,6 +35,51 @@ permissions:
   contents: read
 
 jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -s scripts/retention
+
+  production:
+    needs: policy
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.target == 'production'))
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    concurrency:
+      group: retention-production
+      cancel-in-progress: false
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      APPROVED: ${{ vars.RETENTION_PRODUCTION_DELETE }}
+      REQUESTED: ${{ inputs.delete }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
+      - name: Verify production project
+        run: test "$PROJECT_REF" = hnrqxljywcecfucvtyrh
+      - name: Resolve database address
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Count eligible files or apply approved retention
+        env:
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python scripts/retention/production.py
+
   end-to-end:
     # The Done-when, on every pull request: a test file past its date is gone from R2 and from
     # the files table after the job runs. Local database; one test object in the staging bucket
@@ -85,9 +134,17 @@ jobs:
           echo "R2 object: HTTP ${status} · rows left: ${rows} · audit lines: ${logged}"
           [ "$status" = "404" ] && [ "$rows" = "0" ] && [ "$logged" = "1" ]
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise production path with local Postgres and fake R2
+        run: |
+          python -m pip install --only-binary=":all:" --no-deps psycopg2-binary==2.9.10
+          python scripts/retention/rehearse.py
+
   retention:
     name: Retention (staging)
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.target == 'staging')
     runs-on: ubuntu-latest
     environment: staging
     concurrency:

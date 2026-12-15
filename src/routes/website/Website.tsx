@@ -1,9 +1,8 @@
 import { imageSet } from './imageSet';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Landing, SiteNav as Navigation, Footer as SiteFooter } from './Landing';
+import { BeltProgression, Landing, SiteNav as Navigation, Footer as SiteFooter } from './Landing';
 import { RoutedLinks, type Props } from './WebsiteNavigation';
-import { BELTS } from '../../lib/beltDefinitions';
 import s from './Website.module.css';
 
 function RouterLink(props: Props) {
@@ -19,7 +18,7 @@ export function SiteNav() {
   return <RoutedLinks link={RouterLink}><Navigation key={pathname + hash} /></RoutedLinks>;
 }
 
-function Footer() {
+export function Footer() {
   return <RoutedLinks link={RouterLink}><SiteFooter /></RoutedLinks>;
 }
 
@@ -57,12 +56,11 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           Work on one goal with your family during a shared challenge, then
           look back at what helped.
         </InfoSection>
-        <InfoSection photo="belt" title="Belts" id="belts">
-          Earn XP for showing up and move from White to Black.
-          <span className={s.belts} role="img" aria-label="White, Yellow, Green, Blue, Brown and Black belts">
-            {BELTS.map((b) => <span key={b.name} style={{ background: b.color }} />)}
-          </span>
-        </InfoSection>
+        <section className={s.infoSection} aria-labelledby="belts">
+          <h2 id="belts">Belts</h2>
+          <p>Earn XP for showing up and move from White to Black.</p>
+          <BeltProgression />
+        </section>
       </>
     ),
   },
@@ -84,7 +82,7 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           missed day.
         </p>
         <p>
-          <Link to="/terms">Read the membership terms</Link>
+          <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
         </p>
       </>
     ),
@@ -100,25 +98,31 @@ function InfoSection({ photo, title, id, children }: { photo: string; title: str
   );
 }
 
+export function WebsitePage({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.site}>
+      <SiteNav />
+      <main id="main" className={s.info}>{children}</main>
+      <Footer />
+    </div>
+  );
+}
+
 export function Info() {
   const { pathname, hash } = useLocation();
-  const page = pathname.slice(1);
+  const page = pathname.slice(1).replace(/\/$/, '');
   const content = info[page ?? ''] ?? info.about!;
   useEffect(() => {
     document.title = content.title + ' · WMT';
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
   }, [content.title, hash]);
   return (
-    <div className={s.site}>
-      <SiteNav />
-      <main id="main" className={s.info}>
-        <h1>{content.title}</h1>
-        {content.body}
-        <Link className={s.button} to="/join/2027">
-          Join WMT 2027
-        </Link>
-      </main>
-      <Footer />
-    </div>
+    <WebsitePage>
+      <h1>{content.title}</h1>
+      {content.body}
+      <Link className={s.button} to="/join/2027">
+        Join WMT 2027
+      </Link>
+    </WebsitePage>
   );
 }
