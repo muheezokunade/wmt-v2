@@ -1,0 +1,36 @@
+name: A-07 gender lock (local)
+# A-07 (#336), gender: a member sets their gender once and can't change or clear it through the API.
+# pgTAP on a fresh LOCAL database. No staging, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a07-gender-lock.yml'
+      - 'supabase/tests/database/a07_gender_lock.test.sql'
+  push:
+    branches: ['a-07-gender-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a07-gender-lock-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: A-07 gender lock
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/a07_gender_lock.test.sql 2>&1); rc=$?
+          echo "$out"
+          { echo '### A-07 gender lock'; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -qx '1\.\.7' <<<"$out" && ! grep -q '^not ok' <<<"$out"
