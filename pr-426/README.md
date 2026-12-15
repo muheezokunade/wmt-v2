@@ -51,6 +51,8 @@ Commit `3182e2fc34414f94bc85f8b2264f93670cdb0046`, run https://github.com/muheez
 - [quran-2-255-story](390/quran-2-255-story.png)
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
+- [reading-goal-mushaf](390/reading-goal-mushaf.png)
+- [reading-goal-verse](390/reading-goal-verse.png)
 - [season-card](390/season-card.png)
 - [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
