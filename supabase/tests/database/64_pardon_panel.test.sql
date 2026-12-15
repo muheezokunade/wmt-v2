@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(4);
+select plan(7);
 
 insert into auth.users (id, email)
 select ('d6400000-0000-4000-8000-0000000000' || x)::uuid, 'd64-' || x || '@example.test' from unnest(array['e1', 'e2', 'c1', 'c2', 'c3']) x;
@@ -45,6 +45,34 @@ select is(public.vote_pardon((select id from req), true), 'granted',
 reset role;
 select is((select status from public.pardon_requests where id = (select id from req)), 'granted', 'the request is granted');
 select is((select count(*)::int from public.notifications where dedupe_key like 'pardon-decided:%'), 2, 'the member and the buddy are told');
+
+-- F-18: trace the normal operation to its own source, not just the final balance.
+select results_eq(
+  $ select l.key, l.amount from public.coin_ledger l
+     join public.pardon_requests r
+       on r.space_id = l.space_id and r.requested_by = l.user_id and r.day = l.day
+     where r.id = (select id from req)
+       and l.key in ('pardon:' || r.id, 'pardon:' || r.id || ':granted')
+     order by l.key $,
+  $ select 'pardon:' || id, -10 from req
+     union all select 'pardon:' || id || ':granted', 15 from req order by 1 $,
+  'the confirmed request links to one debit and one grant credit for its requester');
+
+select results_eq(
+  $ select a.action, a.actor_id from public.audit_log a
+     join public.pardon_requests r on r.id = a.target_id and r.space_id = a.space_id
+     where r.id = (select id from req) and a.target_table = 'pardon_requests'
+       and a.action in ('pardon.requested', 'pardon.granted')
+     order by a.action $,
+  $ values ('pardon.granted'::text, null::uuid),
+            ('pardon.requested'::text, 'd6400000-0000-4000-8000-0000000000e2'::uuid) $,
+  'both audit decisions reference that same request, with the requester attributed');
+
+select is(
+  (select s.coins from public.member_stats s join public.pardon_requests r
+     on r.space_id = s.space_id and r.requested_by = s.user_id
+   where r.id = (select id from req)),
+  30, 'the balance reflects the seed, request debit, and grant credit');
 
 select * from finish();
 rollback;
