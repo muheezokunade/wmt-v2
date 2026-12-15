@@ -1,13 +1,13 @@
 name: Backups
 
 # F-09 (01 Engineering Design 11): scheduled pg_dump of each project, encrypted with age, to the
-# private R2 bucket wmt-v2-backups; a monthly restore test. Runbook: docs/runbooks/backups.md.
+# private R2 bucket wmt-v2-backups; a weekly restore test. Runbook: docs/runbooks/backups.md.
 #
 #   Pull request   -> dry run on staging: dump, restore into a scratch database, run the tests.
 #                     Nothing is encrypted, uploaded or kept.
 #   Nightly 02:30  -> staging backup. Production every six hours when the repository variable
 #   (UTC)             BACKUPS_PRODUCTION_ENABLED is "true" (off until Muheez turns it on).
-#   Sundays 04:00  -> in the first week of the month: restore the newest staging backup and test.
+#   Sundays 04:00  -> every week (AP-05): restore the newest staging backup and test.
 #   Run workflow   -> backup or restore test, staging or production (production only from main).
 #
 # Needs:
@@ -189,14 +189,10 @@ jobs:
       R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
       AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
     steps:
-      - name: First Sunday of the month only (scheduled runs)
+      # AP-05 (#279): every Sunday now, not only the first Sunday of the month.
+      - name: Every scheduled Sunday
         id: when
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(date -u +%d)" -gt 7 ]; then
-            echo "run=false" >> "$GITHUB_OUTPUT"; echo "Not the first Sunday; nothing to do."
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.when.outputs.run == 'true'
       - uses: supabase/setup-cli@v1
