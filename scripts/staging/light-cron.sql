@@ -5,7 +5,7 @@
 -- to its production schedule. Undo: scripts/staging/light-cron-undo.sql.
 --
 -- 1. Less often, on staging only:
---      wmt-close-due-days             every 15 min      -> hourly at :02 (2 minutes after the 23:00 lock)
+--      wmt-close-due-days             every minute (F-03) -> hourly at :02 (2 minutes after the 23:00 lock)
 --      wmt-expire-extension-requests  every 10 min      -> hourly at :27
 --      wmt-queue-notifications        :05 :20 :35 :50   -> :05 and :35
 -- 2. Skip fast when there is nothing to do: the jobs whose work is one simple query first ask
