@@ -93,7 +93,7 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
 
 ### Payment paths: the result
 
-- **12 operations** (5a–5e, 6a–6e, 7), each with the five proofs from a synthetic member's request to the rows: authorisation, locking with two real sessions, repeats, audit and reconstruction.
+- **11 operations** (5a–5e, 6a–6e, 7), each with the five proofs from a synthetic member's request to the rows: authorisation, locking with two real sessions, repeats, audit and reconstruction.
 - **5 real bugs** (F18-07 to F18-11). All 5 are fixed and merged, each with a regression test titled with its ID that fails before and passes after, shown in CI (F18-07 by #405; F18-08/09/10 by #425; F18-11 by #416's own jobs).
 - **On main today:** the three payment files pass (42 + 37 + 16 checks), and all 7 payment races and all 13 coin races pass.
 - **Not bugs, noted:**
