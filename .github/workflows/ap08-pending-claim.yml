@@ -1,0 +1,74 @@
+name: AP-08 pending-payment claim (local)
+# AP-08 (#297): the pending-payment sweep is a durable, fair claim (oldest first, 2-minute lease).
+# pgTAP on a fresh LOCAL database, two real overlapping sessions on that database, and the Worker's
+# tests with a fake Paystack. No staging, no secrets, no provider calls.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ap08-pending-claim.yml'
+      - 'supabase/tests/database/ap08_pending_claim.test.sql'
+      - 'supabase/migrations/20270221300000_ap08_pending_claim.sql'
+      - 'scripts/testing/ap08-overlap.sh'
+      - 'scripts/resilience/**'
+      - 'workers/payments/**'
+  push:
+    branches: ['ap-08-pending-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ap08-pending-claim-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: AP-08 claim in the database
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/ap08_pending_claim.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.12' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+      - name: AP-08 two overlapping sessions (local database only)
+        run: |
+          set +e -uo pipefail
+          out=$(scripts/testing/ap08-overlap.sh 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.4' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: The sweep claims fairly, with a fake Paystack
+        run: npx vitest run workers/payments/src/pending-claim.test.ts
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db
