@@ -9,6 +9,28 @@ select sp.id as space_id, p.id as user_id
   from public.profiles p cross join public.spaces sp
  where sp.slug = 'wmt' and lower(btrim(p.first_name)) = lower(btrim(:'first_name'));
 
+-- The owner signs in before any invite exists, so the app shows "open your invite link" and never
+-- asks for a name (15 Dec). Fallback: a profile with no first name whose Google sign-in name starts
+-- with that first name. Still exactly one, and the profile gets the first name.
+create temp table google_match on commit drop as
+select p.id as user_id
+  from public.profiles p join auth.users u on u.id = p.id
+ where p.first_name is null
+   and lower(split_part(btrim(coalesce(u.raw_user_meta_data ->> 'given_name',
+                                       u.raw_user_meta_data ->> 'full_name',
+                                       u.raw_user_meta_data ->> 'name', '')), ' ', 1))
+       = lower(btrim(:'first_name'));
+
+insert into target (space_id, user_id)
+select sp.id, g.user_id
+  from google_match g cross join public.spaces sp
+ where sp.slug = 'wmt'
+   and not exists (select 1 from target)
+   and (select count(*) from google_match) = 1;
+
+update public.profiles p set first_name = btrim(:'first_name'), updated_at = now()
+  from target t where p.id = t.user_id and p.first_name is null;
+
 do $$
 declare n integer := (select count(*) from target);
 begin
