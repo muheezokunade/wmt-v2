@@ -107,3 +107,17 @@ jobs:
         run: supabase db push --linked
       - name: Migrations now on the database
         run: supabase migration list --linked
+      # Staging only (Reviewer, #27, 14 Dec): a migration that calls cron.schedule puts a job back on
+      # its production schedule, so put staging's lighter schedules back after every run.
+      # scripts/staging/light-cron.sql; .github/workflows/staging-cron.yml proves them.
+      - name: Staging's lighter job schedules
+        if: github.event_name == 'push' || inputs.target == 'staging'
+        run: |
+          if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
+          pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
+            | jq -r '[.[] | select(.pool_mode == "session")][0] // .[0] | "\(.db_host):\(.db_port // 5432)/\(.db_name)|\(.db_user)"')
+          password=$(jq -rn --arg p "$SUPABASE_DB_PASSWORD" '$p|@uri')
+          echo "::add-mask::${password}"
+          psql "postgresql://${pooler##*|}:${password}@${pooler%%|*}?sslmode=require&connect_timeout=30" \
+            -X -v target=staging -f scripts/staging/light-cron.sql
