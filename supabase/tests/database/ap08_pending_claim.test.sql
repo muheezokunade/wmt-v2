@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(10);
+select plan(12);
 
 select ok(to_regprocedure('public.claim_pending_payments(integer)') is not null, 'AP-08: claim_pending_payments exists');
 select ok(coalesce(to_regprocedure('public.claim_pending_payments(integer)') is not null
@@ -60,6 +60,18 @@ select ok(coalesce(to_regprocedure('public.pending_payments_to_verify(integer)')
 select ok(coalesce(to_regclass('private.payment_sweep_leases') is not null
              and not has_table_privilege('authenticated', 'private.payment_sweep_leases', 'select'), false),
   'AP-08: members can''t read the leases');
+
+-- The sweep queue's age (#355, payment_queue_age) uses the claim's condition: a leased payment isn't waiting.
+create function pg_temp.sweep_age() returns integer language plpgsql as $$
+begin
+  return public.payment_queue_age('sweep');
+exception when undefined_function or undefined_table then
+  return -1;
+end $$;
+select is(pg_temp.sweep_age(), null::integer, 'AP-08: with every eligible payment leased, the sweep queue has no wait');
+update private.payment_sweep_leases set lease_until = now() - interval '1 second'
+ where payment_id = (select id from public.payments where reference = 'ap08c_05');
+select is(pg_temp.sweep_age(), 300, 'AP-08: once its lease runs out, the payment''s wait counts again (5 minutes)');
 
 select * from finish();
 rollback;
