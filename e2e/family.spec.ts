@@ -24,7 +24,7 @@ test('family: a quiet member shows in the alert, one nudge goes (the next is ref
     sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
   }, email);
   await page.goto('/signin/code');
-  await page.getByLabel('6-digit code', { exact: true }).fill(code!);
+  await page.getByLabel('8-digit code', { exact: true }).fill(code!);
   await expect(page).not.toHaveURL(/\/signin/, { timeout: 30_000 });
 
   await page.goto('/community/family');

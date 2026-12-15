@@ -198,7 +198,7 @@
   width: 100%;
   box-sizing: border-box;
   height: 64px;
-  padding: 0 0 0 0.5em;          /* balances the trailing letter-spacing so the digits sit centred */
+  padding: 0 0 0 0.35em;          /* balances the trailing letter-spacing so the digits sit centred */
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-button);
   background: var(--glass);
@@ -209,7 +209,7 @@
   font-size: 1.75rem;
   --field-fs: 1.75rem;
   font-weight: 600;
-  letter-spacing: 0.5em;
+  letter-spacing: 0.35em;          /* A-07: 8 digits fit a 320-wide phone */
   text-align: center;
   font-variant-numeric: lining-nums tabular-nums;
 }

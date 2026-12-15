@@ -16,7 +16,7 @@ import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
 import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { useProfile } from '../../lib/you';
@@ -101,6 +101,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const query = useMyDay(space.id, userId);
+  const mustRule = useMustRule(space.id);
   // G-04: the reached belt (never lower) and a promotion to celebrate.
   const myBelt = useMyBelt(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
@@ -144,12 +145,23 @@ export function Component() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
-    if (userId) void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
+    if (!userId) return;
+    void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
+    void queryClient.invalidateQueries({ queryKey: myBeltKey(space.id, userId) });
   }, [queryClient, space.id, userId]);
 
   const flush = useCallback(async () => {
     if (!userId) return;
-    const result = await flushTicks(userId);
+    const key = myDayKey(space.id, userId);
+    const result = await flushTicks(userId, Date.now(), async (sent) => {
+      // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
+      // next day read, and stop a read that started before it, which would bring the old copy back.
+      await queryClient.cancelQueries({ queryKey: key });
+      const mark = (t: DayTask) => (t.id === sent.taskId ? { ...t, done: sent.done } : t);
+      queryClient.setQueryData<MyDay>(key, (d) =>
+        d && d.day === sent.day ? { ...d, tasks: d.tasks.map(mark), bonus: d.bonus?.map(mark) } : d,
+      );
+    });
     if (result.refused.length) {
       setNotice(
         result.refused.some((r) => r.reason === 'ticking_blocked')
@@ -163,7 +175,7 @@ export function Component() {
       refresh();
       setVersion((v) => v + 1);
     }
-  }, [refresh, userId]);
+  }, [queryClient, refresh, space.id, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
   useEffect(() => {
@@ -227,7 +239,11 @@ export function Component() {
 
   const total = tasks.length;
   const done = tasks.filter((t) => t.done).length;
-  const sc = score(done, total, data.standard_pct);
+  // F-16 review: an open MUST fails the day (engine rule), so the screen must not call it on track.
+  const mustLeft = tasks.filter((t) => t.must && !t.done).length;
+  const sc = score(done, total, data.standard_pct, mustLeft, mustRule.data ?? true);
+  const mustOnly = sc.mustOpen && sc.need === 0;
+  const mustWords = mustLeft === 1 ? 'action' : 'actions';
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(data.stats.xp, myBelt.data?.belt);
@@ -276,6 +292,8 @@ export function Component() {
     subline = 'Perfect day, alhamdulillah. +20 XP · +3 coins';
   } else if (sc.met) {
     subline = 'The day counts. +10 XP · +1 coin';
+  } else if (mustOnly) {
+    subline = `of today · tick your MUST ${mustWords} for the day to count`;
   } else {
     subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
   }
@@ -338,7 +356,9 @@ export function Component() {
       id: 'lock',
       text: sc.met
         ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${total - done} more for a perfect day.`
-        : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
+        : mustOnly
+          ? `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. Your MUST ${mustWords} ${mustLeft === 1 ? 'is' : 'are'} still open.`
+          : `Your actions lock in ${minsLeft} minute${minsLeft === 1 ? '' : 's'}. ${sc.need} more for ${data.standard_pct}%.`,
       action: { label: 'Show actions', onClick: showPlan },
     });
   }
@@ -409,7 +429,9 @@ export function Component() {
         ? null
         : sc.met
           ? 'On track'
-          : `${sc.need} to go`;
+          : mustOnly
+            ? 'MUST open'
+            : `${sc.need} to go`;
   const family = data.family;
   const visible = family?.members.filter((m) => m.pct !== null) ?? [];
   const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct).length;

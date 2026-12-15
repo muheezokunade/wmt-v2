@@ -28,6 +28,8 @@ jobs:
       - name: Sign-in stays in src/lib/auth (F-11)
         run: npm run check:auth
       - run: npm test
+      - name: Browser tests run only on a local Supabase, with the comment and screenshots (AP-04)
+        run: bash scripts/ci/e2e-local-only.test.sh
       - run: npm run build
       - name: First route JavaScript budget (200 KB compressed, 01 Engineering Design 12)
         run: node scripts/check-bundle-size.mjs

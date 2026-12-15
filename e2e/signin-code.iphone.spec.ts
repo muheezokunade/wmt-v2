@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test('the code field is visible, big enough not to zoom, and takes a pasted code', async ({ page }, testInfo) => {
   await page.goto('/signin/code');
-  const field = page.getByLabel('6-digit code', { exact: true });
+  const field = page.getByLabel('8-digit code', { exact: true });
   await expect(field).toBeVisible();
   const style = await field.evaluate((el) => {
     const css = getComputedStyle(el);
@@ -23,13 +23,13 @@ test('the code field is visible, big enough not to zoom, and takes a pasted code
   expect(style.width).toBeGreaterThan(300);
   await expect(field).toHaveAttribute('autocomplete', 'one-time-code');
 
-  // A paste with words and spaces around the code keeps just the six digits.
+  // A paste with words and spaces around the code keeps just the eight digits.
   await field.focus();
   await field.evaluate((el) => {
     const data = new DataTransfer();
-    data.setData('text/plain', 'Your WMT code is 123 456');
+    data.setData('text/plain', 'Your WMT code is 1234 5678');
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   });
-  await expect(field).toHaveValue('123456');
+  await expect(field).toHaveValue('12345678');
   await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/signin-code.png`, fullPage: true });
 });
