@@ -58,6 +58,7 @@ function PaymentHistory({ payment, actions }: { payment: AdminPayment; actions: 
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
     {payment.possible_duplicate && <p>Possible duplicate payment.</p>}
+    {payment.after_cancel && <p>Paid after the member cancelled. It didn't restart her membership: refund it by hand.</p>}
     {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
     {payment.refund && <p>Refund · {paymentLabel(payment.refund)}</p>}
     {canRefund && <details>
@@ -103,6 +104,8 @@ function ExitFee({ exit, owner, actions }: { exit: MembershipExit; owner: boolea
 export function ReconciliationReport({ report }: { report: Reconciliation | null | undefined }) {
   if (report === undefined) return null;
   const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos', false);
+  const statuses = report?.status_mismatch ?? [];
+  const word = (status: string | null | undefined) => status === 'success' ? 'paid' : status ?? 'no record';
   const list = (title: string, line: string, items: Reconciliation['missing_in_wmt'], amount: (item: Reconciliation['missing_in_wmt'][number]) => string) =>
     items.length > 0 && <>
       <h3>{title} ({items.length})</h3>
@@ -114,13 +117,16 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
     {report === null ? <p>No check has run yet. It runs every night at 1:30am.</p> : <>
       <p role="status">{when(report.run_at)} · {report.ok
         ? `Everything matches: ${report.paystack_count} on Paystack, ${report.wmt_count} in WMT.`
-        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length} to look at.`}</p>
+        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length + statuses.length} to look at.`}</p>
       {list('Paid on Paystack, missing in WMT', 'The member may be without access. Check the reference in Paystack, then record it with Mark paid.',
         report.missing_in_wmt, (item) => amountLabel(item.amount_kobo ?? 0))}
       {list('Paid in WMT, missing on Paystack', 'Check the reference in Paystack before doing anything.',
         report.missing_in_paystack, (item) => amountLabel(item.amount_kobo ?? 0))}
       {list('Different amounts', 'Paystack and WMT disagree on the amount.',
         report.amount_mismatch, (item) => `Paystack ${amountLabel(item.paystack_kobo ?? 0)}, WMT ${amountLabel(item.wmt_kobo ?? 0)}`)}
+      {list('Different status', 'Paystack and WMT disagree on whether it was paid, or WMT has it paid but its invoice isn\'t. Check the reference in Paystack before doing anything.',
+        statuses, (item) => `Paystack ${word(item.paystack_status)}, WMT ${word(item.wmt_status)}`
+          + (item.invoice_status && item.invoice_status !== 'paid' ? `, invoice ${item.invoice_status}` : ''))}
     </>}
   </section>;
 }
@@ -134,6 +140,8 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
   const members = data.members.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
   const exits = data.exits.filter((exit) => exit.user === member?.id);
+  // F18-11: payments that arrived after the member cancelled, waiting for a refund by hand.
+  const afterCancel = data.payments.filter((payment) => payment.after_cancel && payment.refundable && !payment.refund);
 
   return <div className={s.body}>
     <div className={s.toolbar}>
@@ -143,6 +151,9 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
       </div>
       <Button variant="secondary" onClick={onExport}>Download CSV</Button>
     </div>
+    {afterCancel.length > 0 && <p role="status">
+      {afterCancel.length === 1 ? '1 payment' : `${afterCancel.length} payments`} arrived after the member cancelled. Refund {afterCancel.length === 1 ? 'it' : 'them'} by hand from the member's payments.
+    </p>}
     <div className={s.grid}>
       <section aria-label="Members">
         <h2>Members</h2>
