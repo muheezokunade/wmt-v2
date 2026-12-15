@@ -17,6 +17,39 @@ concurrency:
   group: f07-first-run-grace-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Red: the PR's test on main's schema. job_health calls a new daily job (and a new 5-minute job)
+  # "missing" before its first due time, and there is no start time.
+  before:
+    name: Base schema calls a new daily job missing before its first run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+        working-directory: baseline
+      - name: F-07 first-run grace on the base schema (expect the named F-07 tests not ok)
+        run: |
+          set -euo pipefail
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/f07_first_run_grace.test.sql | tee f07-before.txt
+          grep -qx '1\.\.7' f07-before.txt
+          grep -Fx 'not ok 1 - F-07: a daily job set up after its last due time is not missing before its first run' f07-before.txt
+          grep -Fx 'not ok 4 - F-07: a 5-minute job is not missing within 5 minutes of being set up' f07-before.txt
+          grep -Fx 'not ok 7 - F-07: every expectation has a start time' f07-before.txt
+          # The cases the fix must not change already pass on main.
+          grep -Fx 'ok 2 - F-07: the same daily job is missing once its first due time has passed with no run' f07-before.txt
+          grep -Fx 'ok 6 - F-07: a job that ran and then stopped is still late, even right after setup' f07-before.txt
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 20
