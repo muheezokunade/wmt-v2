@@ -46,13 +46,22 @@ now_after="$(run -c "select ('$lock_at'::timestamptz + interval '5 minutes')::te
 ticked="$(run -c "select ('$lock_at'::timestamptz - interval '1 minute')::text")"
 task8="a0110000-0000-4000-8000-000${suffix}a8"
 
+# A01_CLOSE=queue (F-03): session one closes the day the way the scheduled job does after F-03, through
+# the day-close queue and private.process_day_close_batch, instead of calling close_member_day directly.
+if [ "${A01_CLOSE:-direct}" = queue ]; then
+  close_sql="insert into private.day_close_queue(space_id,user_id,day,lock_due) values ('$space','$member','$day','$lock_at');
+select 'close scored: ' || private.process_day_close_batch('$now_after'::timestamptz, 10, '$space')::text;"
+else
+  close_sql="select 'close scored: ' || private.close_member_day('$space', '$member', '$day')::text;"
+fi
+
 close_out=$(mktemp)
 run <<SQL > "$close_out" 2>&1 &
 begin;
 set local statement_timeout = '20s';
 select set_config('application_name', 'a01-race-close-$suffix', true) as ignored \gset
 select set_config('wmt.test_now', '$now_after', true) as ignored \gset
-select 'close scored: ' || private.close_member_day('$space', '$member', '$day')::text;
+$close_sql
 select pg_sleep(4);
 commit;
 SQL

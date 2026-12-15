@@ -5,6 +5,7 @@ on:
       - '.github/workflows/f03-day-close.yml'
       - 'supabase/tests/database/f03_day_close.test.sql'
       - 'supabase/migrations/20270221250000_f03_day_close.sql'
+      - 'supabase/tests/a01_day_close_race_local.sh'
   # The PR event has not queued Actions for this branch; this fallback is disposable only.
   push:
     branches: [f03-batched-day-close]
@@ -12,6 +13,7 @@ on:
       - '.github/workflows/f03-day-close.yml'
       - 'supabase/tests/database/f03_day_close.test.sql'
       - 'supabase/migrations/20270221250000_f03_day_close.sql'
+      - 'supabase/tests/a01_day_close_race_local.sh'
 permissions:
   contents: read
 jobs:
@@ -53,3 +55,11 @@ jobs:
           printf '%s\n' "$result"
           grep -q '^1\.\.15$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-03 keeps A-01, a tick synced while the queued close runs is scored (day ends perfect, 8/8)
+        run: |
+          set -euo pipefail
+          # Session one closes the day through the day-close queue and process_day_close_batch, not
+          # close_member_day directly. Before #361's lock this ends missed 7/8 with no award.
+          A01_CLOSE=queue bash supabase/tests/a01_day_close_race_local.sh | tee f03-a01-race.txt
+          grep -Fx 'ok 2 - A-01: a tick synced during the close is scored (day ends perfect, 8/8)' f03-a01-race.txt
+          grep -Fx 'ok 3 - A-01: exactly one day award' f03-a01-race.txt
