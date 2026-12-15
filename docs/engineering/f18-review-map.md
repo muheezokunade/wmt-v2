@@ -100,12 +100,11 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
   - A dispute's audit row repeats when the same status arrives twice. No money moves.
   - The drift summary (`read_ledger_integrity`) covers coins and XP only. The orphan query above is ready for AP-05 (#388); payments aren't watched by it yet.
 - **Covered elsewhere, not by these proofs:**
-  - The comparison with Paystack itself (provider side) is **F-09, #419**: status differences and open invoices, with a read-only test-mode run on staging.
-  - Two checkouts paid twice is **A-05, #378** (one open checkout per member). These proofs used one checkout at a time, and F18-11's in-progress refusal sits beside A-05's reuse window (checked on #378's branch: F18-11's 9 checks and these 95 pass).
+  - The comparison with Paystack itself (provider side) is **F-09, #419** (merged): status differences and open invoices, with a read-only test-mode run on staging.
+  - Two checkouts paid twice is **A-05, #378** (merged; one open checkout per member). These proofs used one checkout at a time, and F18-11's in-progress refusal sits beside A-05's reuse window (checked on #378's branch: F18-11's 9 checks and these 95 pass).
   - Paystack test-mode staging runs are **Claude 2's** (PAY-03/04/05/08, admin payments).
 - **What's left before F-18 can close:**
   - The Reviewer verifies this map against main.
-  - #419 and #378 merge.
   - AP-05 (#388) decides whether to adopt the orphan counts.
 
 ## Define an orphan before alerting on one
