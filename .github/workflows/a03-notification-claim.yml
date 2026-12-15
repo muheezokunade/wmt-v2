@@ -1,0 +1,66 @@
+name: A-03 disposable notification recovery
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/a03-notification-claim.yml'
+      - 'supabase/tests/database/a03_notification_claim.test.sql'
+      - 'supabase/migrations/20270221221000_a03_notification_claim.sql'
+      - 'workers/notify/src/sender*'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema leaves the abandoned claim stuck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+        working-directory: baseline
+      - name: Verify expected failures on the base schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a03_notification_claim.test.sql | tee a03-before.txt
+          grep -q '^not ok 1 - A-03:' a03-before.txt
+          grep -q '^not ok 2 - A-03:' a03-before.txt
+  after:
+    name: PR schema caps and recovers notification claims
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Check the same SQL contract on the PR schema
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/a03_notification_claim.test.sql | tee a03-after.txt
+          grep -Fx '1..7' a03-after.txt
+          ! grep -q '^not ok' a03-after.txt
+  sender:
+    name: Real sender with fake request budget
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test -- workers/notify/src/sender.test.ts
