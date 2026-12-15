@@ -1,6 +1,6 @@
 # Pull request #365
 
-Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49535602675
+Commit `1860cd2623c4dcf710b542a9dec878b62e7a542c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49551217519
 
 ## 390 px
 
@@ -30,8 +30,10 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [app-you-grace](390/app-you-grace.png)
 - [app-you-settings](390/app-you-settings.png)
 - [app-you](390/app-you.png)
+- [ayah-sources](390/ayah-sources.png)
 - [close-your-day-history](390/close-your-day-history.png)
 - [extensions](390/extensions.png)
+- [ivory-cards](390/ivory-cards.png)
 - [leave-booked](390/leave-booked.png)
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
@@ -49,6 +51,10 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [quran-2-255-story](390/quran-2-255-story.png)
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
+- [reading-goal-mushaf](390/reading-goal-mushaf.png)
+- [reading-goal-verse](390/reading-goal-verse.png)
+- [season-card](390/season-card.png)
+- [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
@@ -87,6 +93,7 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [app-you](820/app-you.png)
 - [close-your-day-history](820/close-your-day-history.png)
 - [extensions](820/extensions.png)
+- [ivory-cards](820/ivory-cards.png)
 - [membership-more-time](820/membership-more-time.png)
 - [membership-paid](820/membership-paid.png)
 - [membership](820/membership.png)
@@ -96,6 +103,8 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
+- [season-card](820/season-card.png)
+- [season-ended](820/season-ended.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
@@ -134,6 +143,7 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [app-you](1440/app-you.png)
 - [close-your-day-history](1440/close-your-day-history.png)
 - [extensions](1440/extensions.png)
+- [ivory-cards](1440/ivory-cards.png)
 - [membership-more-time](1440/membership-more-time.png)
 - [membership-paid](1440/membership-paid.png)
 - [membership](1440/membership.png)
@@ -143,6 +153,8 @@ Commit `45fef5ed429969f53a11c20197ad15943c9b2db8`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
+- [season-card](1440/season-card.png)
+- [season-ended](1440/season-ended.png)
 - [signin-code](1440/signin-code.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
