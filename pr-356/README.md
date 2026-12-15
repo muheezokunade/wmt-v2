@@ -1,6 +1,6 @@
 # Pull request #356
 
-Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49117970589
+Commit `4534e4ba3c09045958301a76dfc516a3026a95bd`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49585140633
 
 ## 390 px
 
@@ -10,7 +10,6 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [app-goals-new](390/app-goals-new.png)
 - [app-goals-plan](390/app-goals-plan.png)
 - [app-goals-year](390/app-goals-year.png)
-- [app-goals](390/app-goals.png)
 - [app-grow-learn](390/app-grow-learn.png)
 - [app-grow-money](390/app-grow-money.png)
 - [app-grow](390/app-grow.png)
@@ -30,8 +29,10 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [app-you-grace](390/app-you-grace.png)
 - [app-you-settings](390/app-you-settings.png)
 - [app-you](390/app-you.png)
+- [ayah-sources](390/ayah-sources.png)
 - [close-your-day-history](390/close-your-day-history.png)
 - [extensions](390/extensions.png)
+- [ivory-cards](390/ivory-cards.png)
 - [leave-booked](390/leave-booked.png)
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
@@ -49,12 +50,17 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [quran-2-255-story](390/quran-2-255-story.png)
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
+- [reading-goal-mushaf](390/reading-goal-mushaf.png)
+- [reading-goal-verse](390/reading-goal-verse.png)
+- [season-card](390/season-card.png)
+- [season-ended](390/season-ended.png)
 - [signin-code](390/signin-code.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
 - [today-ramadan-night](390/today-ramadan-night.png)
 - [today-tick-sheet](390/today-tick-sheet.png)
 - [verify-certificate](390/verify-certificate.png)
+- [weekly-story-member](390/weekly-story-member.png)
 
 ## 820 px
 
@@ -86,6 +92,7 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [app-you](820/app-you.png)
 - [close-your-day-history](820/close-your-day-history.png)
 - [extensions](820/extensions.png)
+- [ivory-cards](820/ivory-cards.png)
 - [membership-more-time](820/membership-more-time.png)
 - [membership-paid](820/membership-paid.png)
 - [membership](820/membership.png)
@@ -95,12 +102,15 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
+- [season-card](820/season-card.png)
+- [season-ended](820/season-ended.png)
 - [signin-code](820/signin-code.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
 - [today-ramadan-night](820/today-ramadan-night.png)
 - [today-tick-sheet](820/today-tick-sheet.png)
 - [verify-certificate](820/verify-certificate.png)
+- [weekly-story-member](820/weekly-story-member.png)
 
 ## 1440 px
 
@@ -132,6 +142,7 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [app-you](1440/app-you.png)
 - [close-your-day-history](1440/close-your-day-history.png)
 - [extensions](1440/extensions.png)
+- [ivory-cards](1440/ivory-cards.png)
 - [membership-more-time](1440/membership-more-time.png)
 - [membership-paid](1440/membership-paid.png)
 - [membership](1440/membership.png)
@@ -141,10 +152,13 @@ Commit `6bdee096f32870a73f6c2bf7db66d82f02e05431`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
+- [season-card](1440/season-card.png)
+- [season-ended](1440/season-ended.png)
 - [signin-code](1440/signin-code.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
 - [today-ramadan-night](1440/today-ramadan-night.png)
 - [today-tick-sheet](1440/today-tick-sheet.png)
 - [verify-certificate](1440/verify-certificate.png)
+- [weekly-story-member](1440/weekly-story-member.png)
 
