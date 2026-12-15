@@ -14,7 +14,7 @@ Source snapshot: `aa86564353d8240313bae36d7f1821f4e75606e6`. This is a source-an
 
 ## Coin paths: the five proofs (Builder (Claude), 15 December)
 
-**Scope:** the four coin path groups, due for the beta on 17 Dec. The payment paths (trial, checkout, renewal, pause and blocking; payments, refunds, chargebacks and manual payments; drift monitoring) are due 22 Dec and **not yet done**, so F-18 stays open.
+**Scope:** the four coin path groups, due for the beta on 17 Dec. The payment paths follow in their own section below.
 
 **How it was run:** every check uses synthetic members on a disposable local Postgres 16, with all migrations from main applied. Nothing ran against staging, real members or live keys. The same local setup passes all of main's pgTAP files and `f04_coin_lock_local.sh`. For each operation the evidence goes from the member's request (the public function, called as that member with `role authenticated`) through to the rows: `coin_ledger` / `xp_ledger`, `member_stats`, the source row and `audit_log`.
 
@@ -44,10 +44,52 @@ Each finding has its own PR with a regression test, titled with its ID, that fai
 | F18-05 | `book_leave` checks the allowance without a lock. | Two bookings at once both use the last leave day. | #402: a per-member lock before the checks. |
 | F18-06 | `run_history` re-closes and neutralises every day before the cutover that it hasn't closed itself. | A moved member reached again by a later run with a later cutover (1 Jan, with `moved_before` blank) loses her v2 day and buddy coins, and her open items are voided. | #404: leave days on or after her first move that v2 already closed. |
 
+**Status, 15 Dec:** #396, #398, #402, #403 and #404 are merged, and the Reviewer verified them (before/after jobs rerun, or main's pgTAP green); F18-02 waits on #294.
+
 ### Noted, not counted as bugs
 
 - **First awards, bail-outs, XP, belts and leave write no `audit_log` row.** In each case the append-only ledger row, keyed to its source (`day:`, `buddy:`, `bail:<item>`, `close:<day>`, `legacy:<old id>`), together with the source row, is the record, and reconstruction traces it. Corrections, forgiveness, reviews, pardons and extensions are audited. If the Reviewer wants an audit row for every coin movement, that's a design change, not a fix.
 - **Coins in the rewards group:** rewards earn XP, never coins. The coins are only day and buddy awards (group 1), bail-outs (group 2), pardons (group 3) and the old app's history (group 4).
+
+## Payment paths: the five proofs (Builder (Claude), 15 December)
+
+**Scope:** the payment paths, due 22 Dec, run the same way as the coin paths: a disposable local Postgres with every migration from main, synthetic members only, and nothing on staging. Paystack is replaced by the verified payload the payments Worker passes on. **Claude 2** owns the staging end-to-end proofs in Paystack test mode (PAY-03, 04, 05, 08 and admin payments); these are the local integrity proofs.
+
+- Single session, in CI: `f18_p1_lifecycle.test.sql` (42 checks), `f18_p2_payments_refunds.test.sql` (37) and `f18_p3_drift_orphans.test.sql` (16).
+- Two real sessions, local only: `supabase/tests/f18_coin_paths_local.sh p` (7 races; 1 fails on main, F18-11).
+
+| Operation | Authorisation | Locking (two sessions) | Repeats | Audit | Reconstruction |
+| --- | --- | --- | --- | --- | --- |
+| **5a. Trial** (`start_trial` on the first tick, `trial_payments`) | ✅ Only a live member's first tick starts one, never an owner's or admin's (Dec-46). The job is the schedule's alone. | ❌ **F18-07:** one trial with no member (an account deleted outside `delete_account`) failed the whole job, so no other trial ended. Fixed by **#405**. | ✅ Later ticks start no second trial, one "trial ends" reminder however often the job runs, and a second end run changes nothing. | ✅ `subscription.trial_started` and `subscription.trial_ended`, once each. | ✅ The trial ends at the lock of her 10th day; past due with 5 days' grace from the trial's end. |
+| **5b. Checkout and payment** (`begin_membership_payment`, `apply_payment_success`, `abandon_payment`) | ✅ Only the payments Worker (service key) starts, applies or abandons. A non-member can't be charged; owners and admins are exempt. Members can't write subscriptions, payments, invoices or exits (row security, read-only policies). | ✅ The same verified payment applied twice at once: applied once, `already` once, one month added. ✅ A payment racing the blocking job ends active. | ✅ The same payment again returns `already`. Paid more than a week ahead, a new checkout is refused. | ✅ `payment.started` and `payment.succeeded` share one reference. A mismatched payload is refused, stays pending, and is audited (`payment.mismatch`). | ✅ Every payment has its invoice, paid exactly when the payment succeeded, for the same amount. An abandoned checkout voids its invoice. ❌ **F18-09:** a Paystack payment (checkout during a trial, card renewal) leaves its invoice's period null, so the paid-through date can't be rebuilt from invoices. |
+| **5c. Renewal and blocking** (`claim_renewals`, `renewal_failed`, `renewal_missed`, `block_lapsed_memberships`) | ✅ Service and schedule only. | ✅ Claims use `for update skip locked`. A payment racing the blocking job ends active, not blocked. | ✅ Claiming again right away charges nothing, and blocking again does nothing. | ✅ `subscription.renewal_missed` once per attempt. | ✅ No card means a renew link, past due (attempt 1), and blocked after 5 days. Paying from Membership unblocks her for a month from the payment and clears the grace. |
+| **5d. Pause** (`book_pause`, `cancel_pause` → `pause_moves_fee`) | ✅ The member's own pause only. | ✅ Locks the subscription. | ✅ Cancelling moves it back exactly. | ✅ `subscription.paused_fee_moved` and `…pause_cancelled_fee_moved_back`. | ✅ 7 days moves the paid period and the next charge 7 days later, and cancelling moves them back. |
+| **5e. Cancel and early exit** (`cancel_membership`, `exit_quote`, `end_cancelled_memberships`; DEC-23: NGN 5,000 × days left) | ✅ Only the member, in her own Space. | ❌ **F18-11:** a renewal payment landing as or after the cancel is lost to her (see below). | ✅ Cancelling twice is refused, and so is a quote that isn't today's (`quote_changed`). Ending runs once. | ✅ `subscription.cancelled` (with the quote) and `subscription.ended`. | ✅ One exit row: 10 days × NGN 5,000 = NGN 50,000, access to the paid end, ended after it. The subscription's audit trail has one row for each change of state. |
+| **6a. Refunds and chargebacks** (`apply_payment_reversal`) | ✅ Service only. | ✅ A refund and a chargeback on one payment at once: reversed once, one refund row, the month taken back once. | ✅ The same refund again, or a chargeback after a refund, returns `already`. | ✅ `payment.refund` / `payment.chargeback`, one each. | ✅ A payment is reversed exactly when its processed refunds cover it, and the month is taken back from today. ❌ **F18-08:** refunds in parts never reverse it, and can exceed it. |
+| **6b. Disputes** (`record_payment_dispute`) | ✅ Service only. | n/a (audit only, no money moves) | ⚠️ Each call adds an audit row, so the same status twice is recorded twice (harmless: no money moves). | ✅ `payment.dispute` with its status. An unknown reference records nothing. | ✅ A dispute alone changes no money; a lost one comes in as a chargeback. |
+| **6c. Admin refunds** (`reserve_admin_refund`, `record_admin_refund_update`, the processed event) | ✅ Only an owner or admin of the Space. Cash and imported payments can't be refunded through Paystack. | ✅ Two refund requests for one payment at once: one request, audited once. | ✅ Asking again returns the same request. A late "pending" doesn't move it back from processing, and a refunded payment can't be refunded again. | ✅ `payment.refund_requested` with the reason, and `payment.refund_failed` when it fails. | ✅ The processed event completes the request (one refund row, not two). |
+| **6d. Manual payments** (`admin_mark_membership_paid`) | ✅ The owner only (not an admin, not a member). | ✅ The same manual payment recorded twice at once: one payment, one month. | ✅ The same reference again is a no-op, and a reference used for someone else is refused. | ✅ `payment.marked_paid`, with the owner as actor. | ✅ One payment, its paid invoice with the period, and active for a month from today. |
+| **6e. Early-exit charge settlement** (`admin_settle_membership_exit`) | ✅ An admin records it as collected; only the owner can waive it. | ✅ Two admins settle one exit at once: settled once, the second refused. | ✅ Settling twice is refused (`exit_unavailable`). | ✅ `membership.exit_fee_settled` with the amount. | ❌ **F18-10:** deleting the member's account erased the exit record, and an admin who had settled one couldn't delete hers. |
+| **7. Drift monitoring** (`read_ledger_integrity`, and the orphan definition) | ✅ Only the service key reads the summary, which holds aggregate counts only. | n/a (read-only) | ✅ Reading it twice writes nothing. | n/a (read-only; Job health and AP-05 #388 record each run) | ✅ It sees every injected drift: a balance that no longer equals its ledger, a ledger with no balance row, and a ledger below zero; and `ok` turns false. ⚠️ **Gap:** it checks the coin and XP ledgers only. The orphan query (below) covers payments; it's a ready-made addition for #388, not a bug. |
+
+**The orphan definition, made concrete** (`f18_p3_drift_orphans.test.sql`, `pg_temp.orphans`). Five counts, with no member details:
+1. A paid payment with no source: none of `payment.succeeded` (Paystack), `payment.marked_paid` (manual) or a `legacy-` reference (the old app's confirmed payment).
+2. A paid membership payment with no paid invoice.
+3. A paid invoice with no payment for it.
+4. A processed refund on a payment that isn't paid.
+5. A processed refund that no refund, chargeback or request audit explains.
+
+It flags each of those, and doesn't flag DEC-32 retention (no member), card updates (no invoice), imports or manual payments.
+
+### Payment findings
+
+| ID | What | Effect | Fix |
+| --- | --- | --- | --- |
+| F18-07 | `trial_payments` notified a subscription with no member. | The job failed for everyone, so no trial ended. | Fixed by **#405** (`queue_notification` skips a missing member). |
+| F18-08 | `apply_payment_reversal` compared each refund with the whole payment. | Refunds in parts left the payment `success` and the member kept the month; a third part was accepted too (150% refunded). A partial refund delivered again errored. | #413 |
+| F18-09 | `apply_payment_success` wrote the invoice period only when the invoice had no subscription. | Checkout during a trial and card renewals left paid invoices without periods, so a paid-through date couldn't be rebuilt. | #414 |
+| F18-10 | `membership_exits` cascaded on member deletion, and `settled_by` had no delete rule. | A deleted member's exit charge record vanished, and an admin who had settled one couldn't delete her account. | #415 |
+| F18-11 | `cancel_membership` quotes without locking, and a payment after a cancel starts a new subscription. | A renewal landing as she cancels pays for a month she loses. A transfer clearing after the cancel leaves an active subscription for a member who has left. | Waiting for Muheez's decision on #27. |
 
 ## Define an orphan before alerting on one
 

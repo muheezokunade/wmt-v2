@@ -341,12 +341,108 @@ SQL
   else not_ok "F18-G4 lock: history run twice at once: coins $coins_u, legacy rows $rows, days $days"; fi
 }
 
+# ---------------------------------------------------------------------------------------------
+# Payment paths: two sessions on the same money at once.
+pay_space() { # new_space plus a NGN 5,000 plan; A active and paid (Paystack) to 1 Apr 2027; D1 admin, D2 owner.
+  new_space
+  O="$r-0000-4000-8000-0000000000d2"; D="$r-0000-4000-8000-0000000000d1"
+  run >/dev/null <<SQL
+begin;
+update public.memberships set role = 'admin' where space_id = '$sp' and user_id = '$D';
+update public.memberships set role = 'owner' where space_id = '$sp' and user_id = '$O';
+insert into public.member_plans (id, space_id, name, amount_kobo) values ('$r-0000-4000-8000-0000000000b9', '$sp', 'Monthly', 500000);
+insert into public.subscriptions (id, space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+  values ('$r-0000-4000-8000-0000000000f9', '$sp', '$A', '$r-0000-4000-8000-0000000000b9', 'active', '2027-03-01 10:00+00', '2027-04-01 10:00+00', '2027-04-01 10:00+00');
+insert into public.invoices (id, space_id, user_id, subscription_id, kind, amount_kobo, currency, status, due_at, paid_at, period_start, period_end)
+  values ('$r-0000-4000-8000-0000000000c9', '$sp', '$A', '$r-0000-4000-8000-0000000000f9', 'membership', 500000, 'NGN', 'paid',
+          '2027-03-01 10:00+00', '2027-03-01 10:00+00', '2027-03-01 10:00+00', '2027-04-01 10:00+00');
+insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, status, paid_at, verified_at, paystack_id, channel)
+  values ('$sp', '$A', '$r-0000-4000-8000-0000000000c9', 'f18-$r-march', 500000, 'success', '2027-03-01 10:00+00', '2027-03-01 10:00+00',
+          ('x' || substr('$r', 1, 7))::bit(28)::int, 'card');
+commit;
+SQL
+}
+sub_state() { run -c "select status || ' to ' || to_char(current_period_end at time zone 'UTC', 'DD Mon') from public.subscriptions where space_id='$sp' and user_id='$A' order by created_at desc limit 1"; }
+verified() { echo "jsonb_build_object('status','success','amount',500000,'currency','NGN','id',$2,'paid_at','$1')"; }
+gp() {
+  # p-a. The same verified payment delivered twice at once (webhook and the verify call).
+  pay_space
+  local ref; ref=$(run -c "select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'" 2>/dev/null)
+  if [ -z "$ref" ]; then run -c "set wmt.test_now='2027-03-28 10:00+00'" >/dev/null; fi
+  ref=$(run -c "begin; select set_config('wmt.test_now','2027-03-28 10:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  two_at_once pa "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 1$RANDOM))" system \
+                 "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 2$RANDOM))" system '2027-03-28 10:05+00'
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && grep -q 'done: applied' <<<"$one_out" && grep -q 'done: already' <<<"$two_out" \
+     && [ "$(sub_state)" = 'active to 01 May' ] && [ "$(run -c "select count(*) from public.audit_log where space_id='$sp' and action='payment.succeeded'")" = 1 ]; then
+    ok "F18-P lock: the same payment applied twice at once: applied once, already once, one month added (to 01 May)"
+  else not_ok "F18-P lock: same payment twice at once: $(sub_state)"; fi
+
+  # p-b. A refund and a chargeback for the same payment at once.
+  pay_space
+  two_at_once pb "public.apply_payment_reversal('f18-$r-march', 'refund', 500000, 5$RANDOM)" system \
+                 "public.apply_payment_reversal('f18-$r-march', 'chargeback', 500000, null)" system '2027-03-10 10:00+00'
+  local rows; rows=$(run -c "select count(*) from public.refunds where space_id='$sp'")
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && grep -q 'done: already' <<<"$two_out" && [ "$rows" = 1 ] && [ "$(sub_state)" = 'past_due to 10 Mar' ]; then
+    ok "F18-P lock: a refund and a chargeback on one payment at once: reversed once, one refund row, the month taken back once"
+  else not_ok "F18-P lock: refund vs chargeback: $rows refund rows, $(sub_state)"; fi
+
+  # p-c. She pays from Membership just as the blocking job runs on her lapsed membership.
+  pay_space
+  run -c "update public.subscriptions set status='past_due', grace_ends_at='2027-04-06 10:00+00' where space_id='$sp' and user_id='$A'" >/dev/null
+  ref=$(run -c "begin; select set_config('wmt.test_now','2027-04-06 11:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  two_at_once pc "public.apply_payment_success('$ref', $(verified '2027-04-06 11:00+00' 3$RANDOM))" system "private.block_lapsed_memberships()" system '2027-04-06 11:00+00'
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(sub_state)" = 'active to 06 May' ]; then
+    ok "F18-P lock: a payment and the blocking job at once: she ends active to 06 May, not blocked"
+  else not_ok "F18-P lock: payment vs blocking: $(sub_state)"; fi
+
+  # p-d. The owner records the same cash payment twice at once (double tap).
+  pay_space
+  two_at_once pd "public.admin_mark_membership_paid('$sp', '$A', 'f18-cash-$r')" "$O" "public.admin_mark_membership_paid('$sp', '$A', 'f18-cash-$r')" "$O" '2027-03-20 10:00+00'
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(run -c "select count(*) from public.payments where reference='f18-cash-$r'")" = 1 ] && [ "$(sub_state)" = 'active to 01 May' ]; then
+    ok "F18-P lock: the same manual payment recorded twice at once: one payment, one month added (to 01 May)"
+  else not_ok "F18-P lock: manual payment twice at once: $(run -c "select count(*) from public.payments where reference='f18-cash-$r'") payments, $(sub_state)"; fi
+
+  # p-e. Two admins ask for the same refund at once.
+  pay_space
+  local pid; pid=$(run -c "select id from public.payments where reference='f18-$r-march'")
+  two_at_once pe "public.reserve_admin_refund('$sp', '$pid', '$D', 'F18 synthetic one')" system "public.reserve_admin_refund('$sp', '$pid', '$O', 'F18 synthetic two')" system '2027-03-10 10:00+00'
+  if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(run -c "select count(*) from public.refunds where payment_id='$pid'")" = 1 ] \
+     && [ "$(run -c "select count(*) from public.audit_log where target_id='$pid' and action='payment.refund_requested'")" = 1 ]; then
+    ok "F18-P lock: two refund requests for one payment at once: one request, audited once"
+  else not_ok "F18-P lock: two refund requests at once: $(run -c "select count(*) from public.refunds where payment_id='$pid'") requests"; fi
+
+  # p-f. Two admins settle the same exit charge at once.
+  pay_space
+  run >/dev/null <<SQL
+begin; select set_config('wmt.test_now','2027-03-20 10:00+00',true) is null;
+select set_config('request.jwt.claims', json_build_object('sub','$A','role','authenticated')::text, true) is null; set local role authenticated;
+select public.cancel_membership('$sp', $(run -c "begin; select set_config('wmt.test_now','2027-03-20 10:00+00',true) is null; select (private.exit_quote('$sp', '$A') ->> 'amount_kobo'); commit;" | grep -v '^t$' | tail -1)); commit;
+SQL
+  local ex; ex=$(run -c "select id from public.membership_exits where space_id='$sp'")
+  two_at_once pf "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$D" "public.admin_settle_membership_exit('$sp', '$ex', 'collected', 'F18 synthetic cash')" "$O" '2027-03-20 11:00+00'
+  if [ -n "$ex" ] && [ $one_rc -eq 0 ] && grep -q exit_unavailable <<<"$two_out" && [ "$(run -c "select count(*) from public.audit_log where target_id='$ex' and action='membership.exit_fee_settled'")" = 1 ]; then
+    ok "F18-P lock: one exit charge settled by two admins at once: settled once, the second refused, audited once"
+  else not_ok "F18-P lock: exit settled twice at once (exit '$ex')"; fi
+
+  # p-g. She cancels while a renewal she started is being paid.
+  pay_space
+  ref=$(run -c "begin; select set_config('wmt.test_now','2027-03-28 10:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  two_at_once pg "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 4$RANDOM))" system "public.cancel_membership('$sp', 2000000)" "$A" '2027-03-28 10:05+00'
+  local live exits; live=$(run -c "select count(*) from public.subscriptions where space_id='$sp' and user_id='$A' and status not in ('cancelled','ended')")
+  exits=$(run -c "select coalesce(max(to_char(access_until at time zone 'UTC','DD Mon')),'none') from public.membership_exits where space_id='$sp'")
+  echo "#   live subscriptions: $live; exit access until: $exits; $(sub_state)"
+  if [ $one_rc -eq 0 ] && [ "$live" -le 1 ] && { [ $two_rc -ne 0 ] || [ "$exits" = '01 May' ]; }; then
+    ok "F18-P lock: a cancel racing a renewal payment: never two live memberships, and the exit covers what was paid"
+  else not_ok "F18-P lock: cancel vs renewal payment: $live live subscriptions, exit access to $exits, while paid $(sub_state)"; fi
+}
+
 case "$group" in
   g1) g1 ;;
   g2) g2 ;;
   g3) g3 ;;
   g4) g4 ;;
-  all) g1; g2; g3; g4 ;;
+  p) gp ;;
+  all) g1; g2; g3; g4; gp ;;
   *) echo "unknown group $group"; exit 2 ;;
 esac
 echo "1..$count"
