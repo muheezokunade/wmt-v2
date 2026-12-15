@@ -154,11 +154,18 @@ export function score(done: number, total: number, standard: number, mustLeft = 
   return { pct, perfect, met, need, mustOpen };
 }
 
+/** A real Space id (uuid). The /dev previews use made-up ids like 'dev-space', which the API refuses (400). */
+export function isSpaceId(spaceId: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(spaceId);
+}
+
 /** Whether an open MUST action fails the day in this Space (space_settings; on unless an owner turned it off). */
 export function useMustRule(spaceId: string) {
   return useQuery({
     queryKey: ['must-rule', spaceId],
     staleTime: 10 * 60_000,
+    // Reviewer 15 Dec: /dev/today has no real Space, so ask nothing; Today then uses the default (on).
+    enabled: isSpaceId(spaceId),
     queryFn: async () => {
       const { data, error } = await supabase().from('space_settings').select('non_negotiable_miss_is_missed_day').eq('space_id', spaceId).single();
       if (error) throw error;
