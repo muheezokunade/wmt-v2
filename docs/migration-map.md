@@ -101,6 +101,25 @@ own tables.
 - **1 Jan:** the same step with families empty and `moved_before` set, so the beta families are
   left out. Then their payments are re-run, then the media copy.
 
+## MG-04: "Move me to the new app"
+
+For the opt-in phase (late Jan to early Feb, 01 Engineering Design 14.5). Members move one at a time,
+on their own request; the beta and the switch still use `move.sql`.
+
+1. **The tap.** You → Settings → "Move me to the new app" (WMT members only) calls `public.request_move`.
+   It queues one request; tapping again returns the same one. A member already moved is told so.
+2. **The run.** Muheez says yes on #27, then runs **Move me (MG-04, production)** in GitHub Actions,
+   one member per run at first. It exports the old app with its read-only role (nothing is ever
+   written to the old app), loads it, and runs `scripts/migration/move-me.sql`.
+3. **One member, all or nothing.** `migration.move_one` runs steps 1-11 for her alone, then MG-02's
+   `compare_totals` scoped to her. If any gated check differs, everything rolls back and she stays
+   on the old app (`kept_on_old_app`, with the names of the checks, and she sees "We couldn't move you
+   yet"). If all match, she's moved and `public.old_app_accounts` marks her old account read-only on
+   the v2 side. A member moved before the cutover day is never run again (the `moved_before` rule).
+4. **Afterwards.** The run checks MG-02's totals again for everyone moved this way, and fails if any
+   differs. Each outcome is audited (`migration.move_requested`, `migration.moved`,
+   `migration.kept_on_old_app`, `migration.no_old_account`).
+
 ## Decisions this map follows
 
 Dec-42 (what moves), Dec-45 (0 XP, keep the belt), Dec-49 (old storage read-only), Dec-50 (old
