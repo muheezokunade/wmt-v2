@@ -164,3 +164,12 @@
 
 /* #27 (12 Dec): the title with the Staging badge beside it on test builds. */
 .titleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .avatar {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .count { background: var(--look-danger-badge); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tab[aria-selected='true'] {
+  border-bottom-color: var(--look-orange);
+}

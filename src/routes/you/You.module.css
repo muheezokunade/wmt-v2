@@ -72,3 +72,37 @@
   display: block; width: 100%; box-sizing: border-box; min-height: 120px; padding: 10px 12px;
   border: 1px solid var(--field-border); border-radius: 4px; font: inherit; resize: vertical;
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .avatarFace {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats {
+  background: var(--look-glass);
+  border: 1px solid var(--look-glass-border);
+  box-shadow: var(--look-glass-shadow);
+  backdrop-filter: blur(var(--look-glass-blur));
+  border-radius: var(--radius-button);
+  padding-block: .625rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .danger { background: var(--look-danger-badge) !important; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .profile {
+  display: contents;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .avatar {
+  grid-row: 1;
+  justify-self: center;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .name { grid-row: 2; text-align: center; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .since { grid-row: 3; text-align: center; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .stats { grid-row: 4; margin-top: .625rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) :is(.belt, .rows) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+  border-radius: var(--radius-button);
+  padding-inline: .875rem;
+}

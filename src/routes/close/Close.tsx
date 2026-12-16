@@ -254,7 +254,7 @@ export function Component() {
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach. */}
         <PastEntriesRow spaceId={space.id} userId={userId} today={d.day} />
         <div className={s.actions}>
-          <Button block disabled={closing} onClick={() => {
+          <Button className={s.closeButton} block disabled={closing} onClick={() => {
             setClosing(true);
             void close().catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
           }}>

@@ -27,6 +27,7 @@ export function RouteError() {
   if (notFound) return <NotFound />;
   const detail = error instanceof Error ? error.message : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : String(error);
   return (
+    <div className={s.appError}>
     <PublicPage
       documentTitle="Something went wrong"
       eyebrow="Sorry"
@@ -45,5 +46,6 @@ export function RouteError() {
       </div>
       <p className={s.detail}>Details: {detail.slice(0, 200)}</p>
     </PublicPage>
+    </div>
   );
 }

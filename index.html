@@ -9,9 +9,9 @@
     <script>
       (() => {
         if ('__WMT_LOOKS_ON__' !== 'true') return;
-        const path = location.pathname.replace(/\/+$/, '') || '/';
+        const path = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
         if (['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
-            || /^(?:\/dev)?\/join(?:\/|$)/.test(path) || /^\/(?:privacy|terms|transparency|contact)(?:\/|$)/.test(path)) return;
+            || /^(?:\/dev)?\/join(?:\/|$)/.test(path) || /^\/(?:privacy|terms|contact)(?:\/|$)/.test(path)) return;
         let look = 'plain';
         try {
           const choice = localStorage.getItem('wmt.look');

@@ -65,3 +65,12 @@
 }
 .send:disabled { opacity: 0.4; cursor: default; }
 .send:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .quietRow {
+  background: var(--look-alert);
+  box-shadow: inset 0 0 0 1px var(--look-alert-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.post, .prompt) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}

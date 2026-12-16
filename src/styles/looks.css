@@ -1,4 +1,9 @@
-/* TH-01. Plain retains tokens.css and does not match either palette. */
+/* TH-01. Plain retains tokens.css and does not match either palette.
+   Preview-only constants keep the Plain swatch white inside either palette. */
+:root {
+  --look-plain-white: #fff;
+  --look-plain-line: #ececec;
+}
 [data-look="dawn"] {
   --look-page: linear-gradient(180deg, #f6f1e8 0%, #f3ede3 50%, #f6f1e8 100%);
   --look-sky: image-set(url('/img/theme/dawn-sunrise-1x.webp') 1x, url('/img/theme/dawn-sunrise-2x.webp') 2x);
@@ -46,7 +51,7 @@
   --chip: rgba(255,255,255,.10);
   --surface: rgba(255,255,255,.06);
   --look-card-border: rgba(255,255,255,.12);
-  --look-card-shadow: none;
+  --look-card-shadow: 0 0 transparent;
   --look-glass: rgba(20,17,24,.42);
   --look-glass-border: rgba(255,255,255,.22);
   --look-glass-blur: 8px;
@@ -76,4 +81,61 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
 
 html:is([data-look="dawn"], [data-look="dusk"]) body {
   background: transparent;
+}
+
+html[data-look-transition]::view-transition-old(root),
+html[data-look-transition]::view-transition-new(root) {
+  animation-duration: 400ms;
+  animation-timing-function: ease;
+}
+
+/* Keep structural and decorative tokens separate. Palette rules never alter Plain. */
+html:is([data-look="dawn"], [data-look="dusk"]) {
+  --look-progress: linear-gradient(90deg, var(--accent), var(--look-gold), var(--look-orange));
+  --look-sky-height: clamp(19rem, 73vw, 26rem);
+}
+html[data-look-sky="today"] { --look-sky-height: clamp(25rem, 89vw, 31rem); }
+html[data-look-sky="community"] { --look-sky-height: 15rem; }
+html[data-look-sky="family"] { --look-sky-height: clamp(21rem, 80vw, 28rem); }
+html[data-look-sky="close"] { --look-sky-height: 18rem; }
+
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
+  :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main]))) {
+  isolation: isolate;
+  position: relative;
+}
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
+  :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: min(100%, var(--look-sky-height));
+  content: '';
+  pointer-events: none;
+  background-image: var(--look-sky-fade), var(--look-sky);
+  background-position: center 78%;
+  background-size: cover;
+}
+
+/* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
+html:is([data-look="dawn"], [data-look="dusk"]) {
+  --look-on-bright: #171a20;
+  --tint-today: color-mix(in srgb, var(--accent) 13%, transparent);
+  --tint-quran: color-mix(in srgb, var(--accent) 10%, transparent);
+  --tint-learn: color-mix(in srgb, var(--learning) 13%, transparent);
+  --tint-money: color-mix(in srgb, var(--look-orange) 12%, transparent);
+  --tint-rewards: color-mix(in srgb, var(--look-gold) 12%, transparent);
+  --tint-neutral: var(--chip);
+  --label-today: var(--look-label);
+  --label-quran: var(--look-label);
+  --label-learn: var(--ink-soft);
+  --label-money: var(--look-label);
+  --label-rewards: var(--look-label);
+  --label-neutral: var(--ink-muted);
+  --accent-track: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+html:is([data-look="dawn"], [data-look="dusk"]):not([data-reader-theme]) select {
+  background-image: none;
+  appearance: auto;
+  padding-inline-end: 14px;
 }
