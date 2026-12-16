@@ -97,6 +97,7 @@ const browser = await chromium.launch({
 const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin, ...(localApi ? [localApi.origin] : [])]);
 const statuses = [];
 let picker;
+let sharedSurfaces;
 async function checkPicker() {
   const context = await browser.newContext({ reducedMotion: 'reduce', timezoneId: 'UTC', serviceWorkers: 'block' });
   try {
@@ -162,6 +163,56 @@ async function checkPicker() {
     await expect(page.locator('html')).toHaveAttribute('data-look', 'plain');
   } finally {
     await context.close();
+  }
+}
+
+async function checkSharedSurfaces() {
+  for (const [width, height] of sizes) {
+    for (const look of ['plain', 'dawn', 'dusk']) {
+      const context = await browser.newContext({
+        viewport: { width, height }, reducedMotion: 'reduce', serviceWorkers: 'block',
+      });
+      try {
+        await context.route('**/*', (route) =>
+          origins.has(new URL(route.request().url()).origin) ? route.continue() : route.abort());
+        await context.addInitScript((choice) => localStorage.setItem('wmt.look', choice), look);
+        const page = await context.newPage();
+        await page.clock.setFixedTime(fixed);
+        await page.goto(new URL('/dev/today', candidate).href);
+        const html = page.locator('html');
+        await expect(html).toHaveAttribute('data-look', look);
+        const help = page.getByRole('button', { name: 'About the built-in prayers' });
+        await help.click();
+        const sheet = page.getByRole('dialog', { name: 'the built-in prayers' });
+        await expect(sheet).toBeVisible();
+        const appearance = await sheet.evaluate((el) => {
+          const css = getComputedStyle(el);
+          return { base: css.backgroundColor, layer: css.backgroundImage,
+            radius: css.getPropertyValue('--look-card-radius').trim(),
+            scrim: getComputedStyle(el.parentElement).backgroundColor };
+        });
+        expect(appearance.radius).toBe(look === 'plain' ? '' : '14px');
+        expect(appearance.base).toBe({
+          plain: 'rgb(255, 255, 255)', dawn: 'rgb(246, 241, 232)', dusk: 'rgb(20, 17, 24)',
+        }[look]);
+        expect(appearance.layer === 'none').toBe(look === 'plain');
+        if (look !== 'plain') expect(appearance.scrim).toMatch(/0\.55|\/ 0\.55/);
+        await page.addScriptTag({ path: axePath });
+        const violations = await page.evaluate(async () =>
+          (await window.axe.run('[role="dialog"]', { runOnly: ['color-contrast'] })).violations);
+        expect(violations).toHaveLength(0);
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await expect(help).toBeFocused();
+        for (const [path, sky] of [['quran', 'quran'], ['learn', 'grow'], ['money', 'grow']]) {
+          await page.goto(new URL('/dev/' + path, candidate).href);
+          await expect(html).toHaveAttribute('data-look-sky', sky);
+          await expect(html).toHaveAttribute('data-look', look);
+        }
+      } finally {
+        await context.close();
+      }
+    }
   }
 }
 
@@ -272,6 +323,13 @@ try {
     picker = { passed: false, error: error.message };
   }
   console.log('Settings picker, persistence, Auto visibility and flag off:', JSON.stringify(picker));
+  try {
+    await checkSharedSurfaces();
+    sharedSurfaces = { passed: true };
+  } catch (error) {
+    sharedSurfaces = { passed: false, error: error.message };
+  }
+  console.log('Shared sheet, card radius and Grow sky:', JSON.stringify(sharedSurfaces));
   await Promise.all(sizes.map(async (size) => {
     const [width] = size;
     for (const [slug, pathname] of targets) {
@@ -313,8 +371,8 @@ try {
   }));
 } finally {
   await browser.close();
-  await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, routes: statuses }, null, 2));
+  await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, sharedSurfaces, routes: statuses }, null, 2));
 }
-if (!picker?.passed || statuses.some((row) => row.error || row.plain?.changedPixels !== 0
+if (!picker?.passed || !sharedSurfaces?.passed || statuses.some((row) => row.error || row.plain?.changedPixels !== 0
   || (!['settings', 'member-settings'].includes(row.slug) && row.enabledPlain?.changedPixels !== 0)
   || Object.values(row.looks).some((value) => value.horizontalScroll || value.violations.length || value.pageErrors.length))) process.exitCode = 1;
