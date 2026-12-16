@@ -95,8 +95,8 @@ await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: process.env.LOOKS_CHROMIUM || undefined,
-  // One raster thread and whole-tile redraws: with several, rounded borders differ by a pixel or two from
-  // run to run, main against itself included. The exact-pixel criterion stays at zero.
+  // Compare complete paints on one raster thread. A baseline-only control showed
+  // that parallel/partial raster could change rounded-edge pixels across captures.
   args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text', '--num-raster-threads=1', '--disable-partial-raster'],
 });
 const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin, ...(localApi ? [localApi.origin] : [])]);
@@ -273,6 +273,13 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
     await runSteps(page, steps);
+    // A certificate prints its own address, and the three local servers differ only by port.
+    await page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.data.includes(location.host)) node.data = node.data.replaceAll(location.host, '127.0.0.1:5173');
+      }
+    });
     const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     const png = await page.screenshot({ animations: 'disabled', fullPage: true });
     const violations = [];

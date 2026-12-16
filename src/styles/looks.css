@@ -115,6 +115,14 @@ html[data-look-sky="today"] { --look-sky-height: clamp(25rem, 89vw, 31rem); }
 html[data-look-sky="community"] { --look-sky-height: 15rem; }
 html[data-look-sky="family"] { --look-sky-height: clamp(21rem, 80vw, 28rem); }
 html[data-look-sky="close"] { --look-sky-height: 18rem; }
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="quran"], [data-look-sky="grow"]) {
+  --look-sky-height: clamp(30rem, 131vw, 34rem);
+}
+/* Learn and Money put longer, smaller labels over the lower sky than Qur’an. */
+html[data-look="dawn"][data-look-sky="grow"] {
+  --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.25) 0%, rgba(246,241,232,.34) 48%, rgba(246,241,232,.66) 70%, rgba(246,241,232,.45) 86%, transparent 100%);
+  --ink-muted: rgba(28,36,51,.80);
+}
 
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main]))) {
