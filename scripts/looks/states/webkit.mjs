@@ -14,17 +14,19 @@ const main = [
   ['sheet', '/dev/today', [['click', 'button', 'About the built-in prayers']]],
 ];
 const list = [
-  ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: {}, steps: (page) => runSteps(page, steps), width })),
+  ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: { signedOut: pathname.startsWith('/signin') }, steps: (page) => runSteps(page, steps), width })),
   ...Object.entries(areas).flatMap(([area, states]) => states.map(([name, pathname, { steps, ...options }]) => ({ name: `${area}: ${name}`, pathname, options, steps }))),
 ];
 const only = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
 const [part, parts] = (process.env.LOOKS_PART ?? '1/1').split('/').map(Number);
 const still = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '* { transition: none !important; }'; document.head.append(s); });
+/** The code screen opens only after an address was given. */
+const emailed = () => { sessionStorage.setItem('wmt.signin.email', 'member@example.test'); sessionStorage.setItem('wmt.signin.sent_at', '1'); sessionStorage.setItem('wmt.signin.sends', '1'); };
 const engines = { webkit: await launch('webkit'), chromium: await launch('chromium') };
 const BAR = { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' };
 
 async function capture(engine, item, look, width, origin = origins.on) {
-  const { ctx, page, errors } = await open(engines[engine], { origin, pathname: item.pathname, look, width, ...(item.pathname.includes('/read') ? { init: still } : {}), ...item.options });
+  const { ctx, page, errors } = await open(engines[engine], { origin, pathname: item.pathname, look, width, ...(item.pathname.includes('/read') ? { init: still } : item.pathname === '/signin/code' ? { init: emailed } : {}), ...item.options });
   try {
     if (item.steps) await item.steps(page);
     await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
@@ -37,17 +39,28 @@ async function capture(engine, item, look, width, origin = origins.on) {
         const c = getComputedStyle(el);
         return [c.backdropFilter, c.webkitBackdropFilter].some((v) => v && v !== 'none');
       }).length;
+      const blocks = [...document.querySelectorAll('#root *')].filter((el) => !el.closest('svg *')).map((el) => ({
+        name: `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ')[0]}`, tall: Math.round(el.getBoundingClientRect().height), inside: el.querySelectorAll('*').length,
+      }));
       return {
-        look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
+        blocks, look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
         photo: /url\(/.test(getComputedStyle(app, '::before').backgroundImage), glass,
         nav: nav && getComputedStyle(nav).position === 'fixed' ? Math.round(innerHeight - box.bottom) : null,
       };
     });
+    // The picture first: measuring the text hides it, and WebKit can still be showing it hidden in the next picture.
+    const image = await shoot(page, { fullPage: false });
     const ink = await painted(page);
-    return { facts, errors, low: ink.low, over: await sideways(page), image: await shoot(page, { fullPage: false }) };
+    return { facts, errors, low: ink.low, over: await sideways(page), image };
   } finally { await ctx.close(); }
 }
 const small = (png) => sharp(png).removeAlpha().resize(130, 190, { fit: 'fill' }).blur(1).raw().toBuffer();
+/** Where a difference in height comes from: the smallest blocks that differ. */
+const taller = (w, c) => {
+  if (w.length !== c.length) return ` (${w.length} blocks, Chromium ${c.length})`;
+  const off = w.map((b, i) => ({ ...b, was: c[i].tall, by: b.tall - c[i].tall })).filter((b) => Math.abs(b.by) > 5).sort((a, b) => a.inside - b.inside || Math.abs(b.by) - Math.abs(a.by));
+  return off.length ? ' (' + off.slice(0, 4).map((b) => `${b.name} ${b.was} to ${b.tall}`).join(', ') + ')' : '';
+};
 const problemsOf = (w, c, look) => {
   const out = [];
   if (w.facts.look !== look) out.push('showed ' + w.facts.look);
@@ -55,7 +68,7 @@ const problemsOf = (w, c, look) => {
   if (w.facts.photo !== c.facts.photo) out.push('hero photo ' + (w.facts.photo ? 'only here' : 'missing'));
   if (w.facts.glass !== c.facts.glass) out.push(`frosted glass on ${w.facts.glass} elements, Chromium ${c.facts.glass}`);
   if (w.facts.nav !== c.facts.nav) out.push(`bottom nav ${w.facts.nav}px from the bottom, Chromium ${c.facts.nav}`);
-  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}`);
+  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
   if (w.over > c.over + 1) out.push(`${w.over}px wider than the screen`);
   // A reading a hair under the limit in one engine only is letter shape, not colour.
   const seen = new Set(c.low.map((l) => l.replace(/ [\d.]+ of .*/, '')));

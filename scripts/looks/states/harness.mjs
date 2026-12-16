@@ -52,10 +52,11 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
 
 /**
  * One page in one look. `api` answers the stubbed addresses: { 'rpc/name' | '/v1/path': value | 'fail' | 'offline' | 'hang' };
- * anything not named gets an empty list. `session` is a real synthetic one (signed-in runs); then nothing is stubbed.
+ * any other table is empty and any other function fails, as in a preview with no Supabase. `session` is a real synthetic one (signed-in runs); then nothing is stubbed.
+ * `signedOut` opens with nobody signed in.
  */
 export async function open(browser, {
-  origin, pathname, look, width = 390, size = SIZES[width], api = {}, session = null, reducedMotion = 'reduce', clock = 'fixed',
+  origin, pathname, look, width = 390, size = SIZES[width], api = {}, session = null, signedOut = false, reducedMotion = 'reduce', clock = 'fixed',
   now = FIXED, context = {}, init, sky, wait = true,
 }) {
   const ctx = await browser.newContext({
@@ -73,7 +74,7 @@ export async function open(browser, {
     if (!Object.values(stub).includes(url.origin)) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const key = Object.keys(api).find((name) => url.pathname.includes(name));
-    const answer = key === undefined ? [] : api[key];
+    const answer = key !== undefined ? api[key] : url.pathname.includes('/rpc/') ? 'fail' : [];
     if (answer === 'hang') return undefined;
     if (answer === 'offline') return route.abort('internetdisconnected');
     if (answer === 'fail') return route.fulfill({ status: 500, headers: CORS, json: { message: 'sample failure' } });
@@ -84,7 +85,7 @@ export async function open(browser, {
   await page.addInitScript(({ theme, auth }) => {
     if (theme !== null) localStorage.setItem('wmt.look', theme);
     localStorage.setItem('wmt.remember_until', String(Date.now() + 86_400_000));
-    localStorage.setItem('wmt-auth', auth);
+    if (auth) localStorage.setItem('wmt-auth', auth);
     // The microphone: a tone, at one steady level.
     const tone = async () => {
       const audio = new AudioContext();
@@ -110,7 +111,7 @@ export async function open(browser, {
       return Promise.resolve();
     };
     media.pause = function () { this.dispatchEvent(new Event('pause')); };
-  }, { theme: look, auth: session ?? stubSession });
+  }, { theme: look, auth: signedOut ? null : session ?? stubSession });
   if (init) await page.addInitScript(init);
   await page.goto(origin + pathname, { waitUntil: wait ? 'networkidle' : 'commit' });
   if (wait) {
@@ -132,7 +133,11 @@ const sameHost = (page) => page.evaluate(() => {
 });
 
 export async function shoot(page, { fullPage = true } = {}) {
+  // A screen that crashes the same way everywhere would otherwise count as identical.
+  if (await page.getByText('Unexpected Application Error!').count()) throw new Error('the screen crashed: ' + await page.locator('h3').first().textContent());
   await sameHost(page);
+  // A whole page is taken from the top: opening a row scrolls to it, and the fixed bottom bar is drawn wherever that ended.
+  if (fullPage) { await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(60); }
   return page.screenshot({ animations: 'disabled', fullPage });
 }
 
@@ -208,6 +213,42 @@ export async function painted(page) {
     if (least < need) low.push(`"${value}" ${least.toFixed(2)} of ${need}`);
   }
   return { read: texts.length, low };
+}
+
+/**
+ * Forced colours: the browser recolours text itself, so hiding it to see behind it doesn't work. Instead, the darkest
+ * and lightest pixels where each piece of text sits. Thin letters never quite reach their own colour, hence 0.8.
+ */
+export async function legible(page) {
+  const texts = await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
+    const out = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement;
+      const value = node.textContent.trim();
+      if (!value || !parent || parent.closest('script, style, option, [aria-hidden="true"], :disabled') || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const r = range.getBoundingClientRect();
+      if (r.width < 6 || r.height < 8 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue;
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (!top || !(parent.contains(top) || top.contains(parent))) continue;
+      out.push({ value: value.slice(0, 60), need: parseFloat(getComputedStyle(parent).fontSize) >= 24 ? 3 : 4.5, r: [r.x, r.y, r.width, r.height].map(Math.floor) });
+    }
+    return out;
+  });
+  const { data, info } = await sharp(await page.screenshot({ animations: 'disabled' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const low = [];
+  for (const { value, need, r: [x, y, w, h] } of texts) {
+    let dark = 1; let light = 0;
+    for (let j = y; j < Math.min(info.height, y + h); j += 1) for (let i = x; i < Math.min(info.width, x + w); i += 1) {
+      const at = (j * info.width + i) * info.channels;
+      const l = luminance([data[at], data[at + 1], data[at + 2]]);
+      dark = Math.min(dark, l); light = Math.max(light, l);
+    }
+    if ((light + 0.05) / (dark + 0.05) < need * 0.8) low.push(`"${value}"`);
+  }
+  return low;
 }
 
 /** Pixels that differ between two captures; 0 means identical. */

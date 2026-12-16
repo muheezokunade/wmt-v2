@@ -6,7 +6,7 @@
  *   focus            Tab through each screen: the ring has 3:1 contrast with what it covers, along most of the edge
  */
 import sharp from 'sharp';
-import { launch, open, origins, painted, report, save, shoot, sideways, SIZES } from './harness.mjs';
+import { launch, legible, open, origins, report, save, shoot, sideways, SIZES } from './harness.mjs';
 
 const only = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
 const screens = [
@@ -45,6 +45,24 @@ const unmarked = () => {
     if (beside && look(el) === look(beside)) lost.push((el.getAttribute('aria-label') || el.textContent).trim().slice(0, 40));
   }
   return lost;
+};
+
+/** Drawings (SVG) that keep their own colours: parts under 3:1 against the window's background, by drawing. */
+const faint = () => {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+  const c = canvas.getContext('2d', { willReadFrequently: true });
+  const rgb = (colour, over) => { c.fillStyle = over ?? 'Canvas'; c.fillRect(0, 0, 1, 1); c.fillStyle = colour; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const light = (v) => v.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const back = light(rgb('Canvas'));
+  return [...document.querySelectorAll('#root svg')].filter((svg) => svg.checkVisibility() && svg.getBoundingClientRect().width > 60).map((svg) => {
+    const parts = [...svg.querySelectorAll('path, circle, line, rect, text, polyline')];
+    const weak = parts.filter((part) => {
+      const style = getComputedStyle(part);
+      const inks = [style.stroke, style.fill].filter((v) => v && v !== 'none' && !v.startsWith('url'));
+      return inks.length > 0 && inks.every((ink) => { const l = light(rgb(ink)); return (Math.max(l, back) + 0.05) / (Math.min(l, back) + 0.05) < 3; });
+    }).length;
+    return { name: svg.getAttribute('aria-label') ?? svg.closest('[aria-label]')?.getAttribute('aria-label') ?? 'drawing', weak, of: parts.length };
+  });
 };
 
 /** Text cut off by its own box, and pieces of text lying on each other. */
@@ -146,10 +164,13 @@ async function visit(area, name, pathname, width) {
           const height = await page.evaluate(() => document.documentElement.scrollHeight);
           for (let y = 0; y < height; y += 600) {
             await page.evaluate((top) => window.scrollTo(0, top), y);
-            found.push(...(await painted(page)).low.map((l) => 'unreadable ' + l));
+            found.push(...(await legible(page)).map((l) => 'hard to read: ' + l));
           }
           found.push(...(await page.evaluate(unmarked)).map((l) => `chosen looks like the rest: "${l}"`));
           await page.evaluate(() => window.scrollTo(0, 0));
+          const drawings = await page.evaluate(faint);
+          if (view === 'main') seen.drawings = drawings;
+          for (const [i, d] of drawings.entries()) if (d.weak > (seen.drawings?.[i]?.weak ?? 0)) found.push(`drawing "${d.name}": ${d.weak} of ${d.of} parts nearly invisible (main ${seen.drawings?.[i]?.weak ?? 0})`);
         } else if (area === 'zoom') {
           await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
           await page.waitForTimeout(300);

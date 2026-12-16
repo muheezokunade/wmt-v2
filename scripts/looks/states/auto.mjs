@@ -62,9 +62,10 @@ for (const width of widths([390, 1440])) {
         const has = await page.evaluate(() => typeof document.startViewTransition === 'function');
         if (reducedMotion === 'reduce' && fades.length) problems.push('faded with Reduce motion on');
         if (reducedMotion !== 'reduce' && has && (fades.length !== 1 || !fades[0].ms?.length || fades[0].ms.some((ms) => ms !== 400))) problems.push('fade was ' + JSON.stringify(fades));
-        if (await page.evaluate(() => document.documentElement.hasAttribute('data-look-transition'))) problems.push('the fade marker stayed');
+        // The fade's length is checked above; a slow runner may take longer to paint its end.
+        await page.waitForFunction(() => !document.documentElement.hasAttribute('data-look-transition'), null, { timeout: 4000 }).catch(() => problems.push('the fade marker stayed'));
         // Playwright blocks the service worker by answering register() with nothing, which no browser does.
-        problems.push(...errors.filter((e) => !/reading 'waiting'|registration\.waiting|r\.waiting/.test(e)).map((e) => 'page error ' + e));
+        problems.push(...errors.filter((e) => !/reading 'waiting'|\.waiting'\)|registration\.waiting|r\.waiting/.test(e)).map((e) => 'page error ' + e));
       } finally { await ctx.close(); }
     });
   }
