@@ -33,6 +33,8 @@ if (testAuth) {
 }
 const routes = [
   ['today', '/dev/today'], ['goals', '/dev/goals'], ['community', '/dev/community'],
+  ['today-first-day', '/dev/today?new'], ['today-overdue', '/dev/today?overdue'],
+  ['today-locked', '/dev/today?locked'], ['today-long-name', '/dev/today?long'],
   ['grow-quran', '/dev/quran'], ['you', '/dev/you'], ['family', '/dev/family'],
   ['close', '/dev/today/close'], ['settings', '/dev/you/settings'],
   ['goal-new', '/dev/goals/new'], ['goals-plan', '/dev/goals/plan'],
@@ -232,6 +234,23 @@ async function assertSignedInScreen(page, pathname) {
   }
 }
 
+async function assertTodayPreviewState(page, url) {
+  const { pathname, searchParams } = new URL(url, candidate);
+  if (pathname !== '/dev/today') return;
+  if (searchParams.has('new')) {
+    await expect(page.getByRole('button', { name: /^tomorrow's plan/i })).toBeVisible();
+  }
+  if (searchParams.has('overdue')) {
+    await expect(page.getByRole('button', { name: /paused until your overdue item is done/i })).toBeVisible();
+  }
+  if (searchParams.has('locked')) {
+    await expect(page.getByRole('button', { name: /locked at/i })).toBeVisible();
+  }
+  if (searchParams.has('long')) {
+    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true })).toBeVisible();
+  }
+}
+
 async function capture({ origin, pathname, label, expected, size, checkAxe, useSession }) {
   const [width, height] = size;
   const ctx = await browser.newContext({
@@ -268,6 +287,7 @@ async function capture({ origin, pathname, label, expected, size, checkAxe, useS
     if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
+    else await assertTodayPreviewState(page, pathname);
     const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     const png = await page.screenshot({ animations: 'disabled', fullPage: true });
     const violations = [];
