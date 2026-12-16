@@ -95,7 +95,9 @@ await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: process.env.LOOKS_CHROMIUM || undefined,
-  args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text'],
+  // One raster thread and whole-tile redraws: with several, rounded borders differ by a pixel or two from
+  // run to run, main against itself included. The exact-pixel criterion stays at zero.
+  args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text', '--num-raster-threads=1', '--disable-partial-raster'],
 });
 const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin, ...(localApi ? [localApi.origin] : [])]);
 const statuses = [];
@@ -212,6 +214,7 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 10000 });
     await page.evaluate(async () => { await document.fonts.ready; });
+    await page.waitForTimeout(150); // The Mushaf page scales its lines once its font has settled.
     const shown = await page.locator('html').getAttribute('data-look');
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
@@ -278,7 +281,8 @@ try {
   console.log('Settings picker, persistence, Auto visibility and flag off:', JSON.stringify(picker));
   await Promise.all(sizes.map(async (size) => {
     const [width] = size;
-    for (const [slug, pathname, steps] of targets) {
+    for (const [slug, pathname, steps, onlyWidth] of targets) {
+      if (onlyWidth && onlyWidth !== width) continue;
       const row = { slug, pathname, width, looks: {} };
       const useSession = slug.startsWith('member-');
       try {

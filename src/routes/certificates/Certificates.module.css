@@ -71,3 +71,7 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .paperEyebrow { color: var(--faith); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .withdrawn { color: var(--look-danger-badge); }
+
+@media print {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])):has(.paper) { background: none; }
+}

@@ -1,7 +1,7 @@
 /**
  * TH-01, second half of the screens (PR base th-01-looks): sign-in and first run, the Qur'an frame,
  * Grow and the other member screens, the You sub-pages and admin, with their states.
- * [slug, path, steps?]. A step is ['click', role, name], ['open', summary text] or ['fill', label, text].
+ * [slug, path, steps?, only at this width?]. A step is ['click', role, name], ['open', summary text] or ['fill', label, text].
  * /dev/looks/... exists only on this branch: prepare the main checkout with prepare-baseline.mjs.
  */
 const L = '/dev/looks/';
@@ -21,6 +21,7 @@ export const secondHalf = [
   ['welcome-6-family', L + 'welcome/6?family'],
   ['welcome-6-long', L + 'welcome/6?family&long'],
   ['welcome-6-waiting', L + 'welcome/6?family&state=empty'],
+  ['not-found-menu', '/not-a-real-looks-route', [['click', 'button', 'Menu']], 390],
   // The Qur'an section
   ['quran-grow', L + 'grow/quran'],
   ['quran-grow-form', L + 'grow/quran', [['click', 'button', 'Log today’s pages'], ['open', 'Log memorisation']]],

@@ -148,7 +148,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .track span { background: var(--look-progress); }
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) :is(.card, .courseHero) {
   text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
   background-position: center 78%;
   background-size: cover;
   padding-bottom: 3.5rem;
@@ -171,3 +171,10 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lesson input { accent-color: var(--accent); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .grid { display: grid; gap: 1.125rem; align-items: start; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }
+
+/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
+@media (min-width: 700px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) :is(.card, .courseHero) {
+    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
+  }
+}

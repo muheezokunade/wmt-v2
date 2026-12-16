@@ -309,7 +309,8 @@
   border-color: var(--ink);
   outline-color: var(--ink);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or::before, .or::after) { background: var(--ink-faint); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .or::before,
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .or::after { background: var(--ink-faint); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .codeInput, .glassButton, .error) { backdrop-filter: blur(var(--look-glass-blur)); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
   background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
@@ -317,3 +318,6 @@
 }
 /* The official on-light logo (dark wordmark) on the morning sky; the file is the brand's own. */
 :global(html[data-look="dawn"]) .header img { content: url('../../assets/brand/wmt-coloured-on-light.svg'); }
+
+/* Over Dusk's bright horizon (a laptop puts it behind this button) the clear button needs the glass fill. */
+:global(html[data-look="dusk"]) .glassButton { background: var(--look-glass); }

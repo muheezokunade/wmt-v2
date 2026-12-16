@@ -40,7 +40,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookGroup > :last-child { border-bottom: 0; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
   text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
   background-position: center 78%;
   background-size: cover;
   padding-bottom: 5rem;
@@ -57,3 +57,10 @@
   border-color: var(--look-primary);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:disabled { color: var(--ink-muted); }
+
+/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
+@media (min-width: 700px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
+    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
+  }
+}

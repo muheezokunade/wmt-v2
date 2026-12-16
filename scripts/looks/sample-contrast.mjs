@@ -44,7 +44,8 @@ try {
             sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
           }
         }, look);
-        for (const [route, pathname, steps] of routes) {
+        for (const [route, pathname, steps, onlyWidth] of routes) {
+          if (onlyWidth && onlyWidth !== width) continue;
           await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
           try { await runSteps(page, steps); } catch (error) {
             observations.push({ route, width, look, error: error.message });

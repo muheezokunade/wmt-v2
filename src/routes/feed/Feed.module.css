@@ -133,3 +133,5 @@
 /* Dawn's soft buttons are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.reply, .form, .block) { --chip: var(--line); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .form input[type='checkbox'] { accent-color: var(--accent); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body > .form { grid-template-columns: minmax(0, 1fr); }
