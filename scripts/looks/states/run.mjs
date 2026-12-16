@@ -1,0 +1,79 @@
+/** Every state in states.mjs: Plain against main (looks off, and on with Plain chosen), then Dawn and Dusk for contrast, width and errors. */
+import { areas } from './states.mjs';
+import { axe, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+
+const filter = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
+const browser = await launch();
+const rows = [];
+
+/** Reads the whole page for contrast, a window at a time. */
+async function contrast(page) {
+  const problems = [];
+  let read = 0;
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  const step = await page.evaluate(() => innerHeight * 0.7);
+  for (let y = 0; y < height; y += step) {
+    await page.evaluate((top) => window.scrollTo(0, top), y);
+    const result = await painted(page);
+    read += result.read;
+    for (const low of result.low) if (!problems.includes('painted contrast ' + low)) problems.push('painted contrast ' + low);
+  }
+  return { read, problems };
+}
+
+async function state(area, name, pathname, { steps, ...options }, width) {
+  const label = `${area}: ${name}`;
+  const file = `${width}-${area}-${name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  const capture = async (origin, look, read) => {
+    const { ctx, page, errors } = await open(browser, { origin, pathname, look, width, ...options });
+    try {
+      if (steps) await steps(page);
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const image = await shoot(page);
+      const shown = await page.locator('html').getAttribute('data-look');
+      return { image, shown, errors, over: await sideways(page), axe: read ? await axe(page) : [], ink: read ? await contrast(page) : null };
+    } finally { await ctx.close(); }
+  };
+  let main;
+  try {
+    main = await capture(origins.main, 'plain', true);
+    await save(file + '-main', main.image);
+  } catch (error) {
+    rows.push({ state: label, width, look: 'main', problems: ['could not reach this state: ' + error.message.split('\n')[0]] });
+    return;
+  }
+  for (const [look, origin, choice] of [['plain (off)', origins.off, 'dusk'], ['plain', origins.on, 'plain'], ['dawn', origins.on, 'dawn'], ['dusk', origins.on, 'dusk']]) {
+    const problems = [];
+    let read = 0;
+    try {
+      const plain = look.startsWith('plain');
+      const got = await capture(origin, choice, !plain);
+      await save(`${file}-${look === 'plain (off)' ? 'off' : look}`, got.image);
+      if (got.shown !== (plain ? 'plain' : look)) problems.push(`showed ${got.shown}`);
+      if (plain) {
+        const changed = await diff(main.image, got.image);
+        if (changed.changed) {
+          const again = await diff(main.image, (await capture(origins.main, 'plain', false)).image);
+          problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${again.changed}`);
+        }
+      } else {
+        read = got.ink.read;
+        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems);
+        if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
+      }
+      for (const error of got.errors) if (!main.errors.includes(error)) problems.push('page error ' + error);
+    } catch (error) { problems.push('could not reach this state: ' + error.message.split('\n')[0]); }
+    rows.push({ state: label, width, look, problems, read, main: { axe: main.axe.length, painted: main.ink.problems.length, over: main.over } });
+  }
+}
+
+try {
+  const jobs = [];
+  for (const width of widths()) for (const [area, list] of Object.entries(areas)) for (const [name, pathname, options] of list) {
+    if (filter.test(`${area}: ${name}`)) jobs.push(() => state(area, name, pathname, options, width));
+  }
+  await Promise.all(Array.from({ length: Number(process.env.LOOKS_WORKERS ?? 3) }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
+} finally { await browser.close(); }
+await report('states', rows);

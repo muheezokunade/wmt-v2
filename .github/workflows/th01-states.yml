@@ -1,0 +1,133 @@
+name: TH-01 states and browsers (local)
+# TH-01 (#27, 16 Dec): the states, browsers and accessibility checks for Dawn and Dusk that the signed-in run in
+# e2e-local.yml doesn't cover. Everything is inside the runner: a Supabase of its own for the admin pages, and made-up
+# answers for the rest. No secret, no environment, no staging, no production. scripts/looks/states/README.md says what
+# each script checks. `pictures` publishes the captures to the e2e-screens branch, as e2e-local.yml's report job does.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/th01-states.yml'
+      - 'scripts/looks/**'
+      - 'src/styles/looks.css'
+      - 'src/lib/looks.ts'
+      - 'src/routes/dev/Looks*.tsx'
+      - 'e2e/setup-admin.sql'
+      - 'index.html'
+permissions:
+  contents: read
+concurrency:
+  group: th01-states-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: admin, name: 'Admin, signed in', run: 'node scripts/looks/states/admin.mjs' }
+          - { id: states, name: 'Unseen states', run: 'node scripts/looks/states/run.mjs' }
+          - { id: webkit-1, name: 'Safari engine, 1 of 3', run: 'LOOKS_PART=1/3 node scripts/looks/states/webkit.mjs' }
+          - { id: webkit-2, name: 'Safari engine, 2 of 3', run: 'LOOKS_PART=2/3 node scripts/looks/states/webkit.mjs' }
+          - { id: webkit-3, name: 'Safari engine, 3 of 3', run: 'LOOKS_PART=3/3 node scripts/looks/states/webkit.mjs' }
+          - { id: auto, name: 'Auto, Chromium and Safari engine', run: 'node scripts/looks/states/auto.mjs && LOOKS_ENGINE=webkit node scripts/looks/states/auto.mjs' }
+          - { id: a11y, name: 'High contrast, 200% text, focus', run: 'node scripts/looks/states/a11y.mjs' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: looks-main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: looks-main
+      - run: npx playwright install --with-deps chromium webkit
+      - uses: supabase/setup-cli@v1
+        if: matrix.id == 'admin'
+        with:
+          version: 2.122.1
+      - name: Start Supabase in this runner
+        if: matrix.id == 'admin'
+        run: |
+          up() { supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,storage-api,edge-runtime,postgres-meta; }
+          up || { echo "::warning::supabase start failed; trying once more in 60s."; supabase stop --no-backup || true; sleep 60; up; }
+          status=$(supabase status -o json)
+          pick() { echo "$status" | jq -r "$1 // empty"; }
+          {
+            echo "SUPABASE_URL=$(pick .API_URL)"; echo "SUPABASE_ANON_KEY=$(pick .ANON_KEY)"
+            echo "SUPABASE_SERVICE_KEY=$(pick .SERVICE_ROLE_KEY)"; echo "DB_URL=$(pick .DB_URL)"
+            echo "VITE_SUPABASE_URL=$(pick .API_URL)"; echo "VITE_SUPABASE_ANON_KEY=$(pick .ANON_KEY)"
+            echo "VITE_FILES_URL=http://127.0.0.1:5198"; echo "VITE_QURAN_READER_URL=http://127.0.0.1:5197"
+          } >> "$GITHUB_ENV"
+      - name: Build with the looks on (Auto's first frame needs a real build)
+        if: matrix.id == 'auto'
+        run: |
+          VITE_LOOKS=true VITE_SUPABASE_URL=http://127.0.0.1:5199 VITE_SUPABASE_ANON_KEY=local-stub VITE_FILES_URL=http://127.0.0.1:5198 \
+            npx vite build --outDir "$RUNNER_TEMP/looks-build" --emptyOutDir
+          nohup npx vite preview --outDir "$RUNNER_TEMP/looks-build" --host 127.0.0.1 --port 5176 --strictPort > preview.log 2>&1 &
+      - name: ${{ matrix.name }}
+        run: |
+          nohup scripts/looks/states/serve.sh looks-main > servers.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/; then break; fi
+            sleep 1
+          done
+          ${{ matrix.run }}
+      - name: Table
+        if: always()
+        run: cat test-results/looks-states/*.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: th01-${{ matrix.id }}
+          path: test-results/looks-states
+          retention-days: 14
+
+  # Runs none of the pull request's code: it copies the captures (PNG) and tables (JSON, Markdown) to a branch that
+  # holds only pictures, in a folder of its own, so a reviewer who can't download artifacts can see them.
+  pictures:
+    name: Captures to the e2e-screens branch
+    needs: check
+    if: always() && needs.check.result != 'cancelled' && needs.check.result != 'skipped' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: e2e-screens-branch
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: th01-*
+          path: captures
+      - name: Push them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          for attempt in 1 2 3 4; do
+            rm -rf branch && git clone -q --depth 1 --branch e2e-screens "$url" branch && cd branch
+            rm -rf "pr-$PR-looks" && mkdir "pr-$PR-looks"
+            (cd ../captures && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.json' \) ! -name '*-off.png' ! -name '*-plain.png' -print0 | tar --null -T - -cf -) | tar -xf - -C "pr-$PR-looks"
+            git add -A "pr-$PR-looks"
+            git commit -q -m "TH-01 captures for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
+            if git push -q origin e2e-screens; then exit 0; fi
+            cd .. && sleep $((attempt * 5))
+          done
+          echo "::error::Couldn't push the captures."; exit 1

@@ -1,0 +1,105 @@
+/**
+ * Safari's engine: every route and state in Dawn and Dusk at 390 and 820 in WebKit, with Chromium beside it. A problem
+ * counts only when Chromium doesn't have it; one that WebKit also shows on main is marked "main too".
+ */
+import { launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { listedElsewhere, runSteps, secondHalf } from '../second-half.mjs';
+import { areas } from './states.mjs';
+import sharp from 'sharp';
+
+const main = [
+  ['today', '/dev/today'], ['today-overdue', '/dev/today?overdue'], ['today-locked', '/dev/today?locked'], ['today-first-day', '/dev/today?new'],
+  ['goals', '/dev/goals'], ['goal-new', '/dev/goals/new'], ['goals-plan', '/dev/goals/plan'], ['community', '/dev/community'], ['quran', '/dev/quran'],
+  ['you', '/dev/you'], ['family', '/dev/family'], ['close', '/dev/today/close'], ['settings', '/dev/you/settings'], ['notifications', '/dev/today/notifications'],
+  ['sheet', '/dev/today', [['click', 'button', 'About the built-in prayers']]],
+];
+const list = [
+  ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: {}, steps: (page) => runSteps(page, steps), width })),
+  ...Object.entries(areas).flatMap(([area, states]) => states.map(([name, pathname, { steps, ...options }]) => ({ name: `${area}: ${name}`, pathname, options, steps }))),
+];
+const only = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
+const [part, parts] = (process.env.LOOKS_PART ?? '1/1').split('/').map(Number);
+const still = () => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '* { transition: none !important; }'; document.head.append(s); });
+const engines = { webkit: await launch('webkit'), chromium: await launch('chromium') };
+const BAR = { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' };
+
+async function capture(engine, item, look, width, origin = origins.on) {
+  const { ctx, page, errors } = await open(engines[engine], { origin, pathname: item.pathname, look, width, ...(item.pathname.includes('/read') ? { init: still } : {}), ...item.options });
+  try {
+    if (item.steps) await item.steps(page);
+    await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+    await page.waitForTimeout(150);
+    const facts = await page.evaluate(() => {
+      const app = document.querySelector('[data-wmt-app-main]') ?? document.getElementById('root');
+      const nav = document.querySelector('nav[aria-label="Main"]');
+      const box = nav?.getBoundingClientRect();
+      const glass = [...document.querySelectorAll('#root *')].filter((el) => {
+        const c = getComputedStyle(el);
+        return [c.backdropFilter, c.webkitBackdropFilter].some((v) => v && v !== 'none');
+      }).length;
+      return {
+        look: document.documentElement.dataset.look, bar: document.querySelector('meta[name="theme-color"]').content, height: document.documentElement.scrollHeight,
+        photo: /url\(/.test(getComputedStyle(app, '::before').backgroundImage), glass,
+        nav: nav && getComputedStyle(nav).position === 'fixed' ? Math.round(innerHeight - box.bottom) : null,
+      };
+    });
+    const ink = await painted(page);
+    return { facts, errors, low: ink.low, over: await sideways(page), image: await shoot(page, { fullPage: false }) };
+  } finally { await ctx.close(); }
+}
+const small = (png) => sharp(png).removeAlpha().resize(130, 190, { fit: 'fill' }).blur(1).raw().toBuffer();
+const problemsOf = (w, c, look) => {
+  const out = [];
+  if (w.facts.look !== look) out.push('showed ' + w.facts.look);
+  if (w.facts.bar !== BAR[look]) out.push('bar colour ' + w.facts.bar);
+  if (w.facts.photo !== c.facts.photo) out.push('hero photo ' + (w.facts.photo ? 'only here' : 'missing'));
+  if (w.facts.glass !== c.facts.glass) out.push(`frosted glass on ${w.facts.glass} elements, Chromium ${c.facts.glass}`);
+  if (w.facts.nav !== c.facts.nav) out.push(`bottom nav ${w.facts.nav}px from the bottom, Chromium ${c.facts.nav}`);
+  if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}`);
+  if (w.over > c.over + 1) out.push(`${w.over}px wider than the screen`);
+  // A reading a hair under the limit in one engine only is letter shape, not colour.
+  const seen = new Set(c.low.map((l) => l.replace(/ [\d.]+ of .*/, '')));
+  for (const l of w.low) if (!seen.has(l.replace(/ [\d.]+ of .*/, ''))) out.push('painted contrast ' + l);
+  for (const e of w.errors) if (!c.errors.includes(e)) out.push('page error ' + e);
+  return out;
+};
+
+const rows = [];
+async function check(item, look, width) {
+  const problems = [];
+  let gap = null;
+  try {
+    const c = await capture('chromium', item, look, width);
+    let w;
+    try { w = await capture('webkit', item, look, width); } catch (error) { problems.push('WebKit could not reach it: ' + error.message.split('\n')[0]); }
+    if (w) {
+      problems.push(...problemsOf(w, c, look));
+      const [a, b] = await Promise.all([small(w.image), small(c.image)]);
+      gap = Math.round((a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length) * 10) / 10;
+      if (gap > 9) problems.push(`looks different from Chromium (${gap})`);
+      const name = `${width}-${item.name}-${look}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+      await save('webkit-' + name, w.image);
+      if (problems.length) await save('chromium-' + name, c.image);
+    }
+    if (problems.length) {
+      // The same screen on main, to tell what the looks add from what Safari showed already.
+      try {
+        const [wm, cm] = [await capture('webkit', item, 'plain', width, origins.main), await capture('chromium', item, 'plain', width, origins.main)];
+        const before = new Set(problemsOf(wm, cm, 'plain').map((p) => p.replace(/[\d.]+/g, '#')));
+        for (let i = 0; i < problems.length; i += 1) if (before.has(problems[i].replace(/[\d.]+/g, '#'))) problems[i] = 'main too: ' + problems[i];
+      } catch (error) { if (problems[0].startsWith('WebKit could not')) problems[0] = 'main too: ' + problems[0]; else problems.push('main: ' + error.message.split('\n')[0]); }
+    }
+  } catch (error) { problems.push('Chromium could not reach it: ' + error.message.split('\n')[0]); }
+  rows.push({ state: item.name, width, look, problems: problems.filter((p) => !p.startsWith('main too')), mainToo: problems.filter((p) => p.startsWith('main too')), gap });
+}
+const jobs = [];
+for (const width of widths([390, 820])) for (const item of list) {
+  if (!only.test(item.name) || (item.width && item.width !== width)) continue;
+  for (const look of ['dawn', 'dusk']) jobs.push(() => check(item, look, width));
+}
+const mine = jobs.filter((_, i) => i % parts === part - 1);
+await Promise.all(Array.from({ length: 3 }, async () => { for (let job = mine.shift(); job; job = mine.shift()) await job(); }));
+await Promise.all(Object.values(engines).map((b) => b.close()));
+await report(`webkit-${part}`, rows);
+for (const r of rows) for (const m of r.mainToo) console.log(`${m} (${r.state} ${r.width} ${r.look})`);
+console.log('Most different from Chromium: ' + rows.filter((r) => r.gap !== null).sort((a, b) => b.gap - a.gap).slice(0, 15).map((r) => `${r.state} ${r.width} ${r.look} ${r.gap}`).join('; '));

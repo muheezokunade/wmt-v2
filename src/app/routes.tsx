@@ -115,6 +115,7 @@ export const routes: RouteObject[] = [
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
+  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
