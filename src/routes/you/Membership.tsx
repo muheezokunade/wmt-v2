@@ -46,6 +46,9 @@ const FAILURE: Record<string, string> = {
   not_allowed: "You're not an active member of this Space, so there's nothing to pay here.",
   already_paid: "You're already paid up for more than a week. Nothing to pay now.",
   exempt: "Owners and admins of a Space don't pay a membership fee.",
+  paused: 'Payments are paused for a little while. Nothing was charged. Please try again later.',
+  checkout_open: 'Your payment is already opening. Finish it in the Paystack window, or try again in two minutes. Nothing extra was charged.',
+  renewal_pending: "Your card renewal is being charged right now, so there's nothing to pay here. Check back in a few minutes.",
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",
@@ -141,6 +144,8 @@ export function Component() {
       setCancelError(
         reason === 'not_cancellable'
           ? 'Your last renewal is unpaid. Pay it, or speak to an admin, before you cancel.'
+          : reason === 'payment_in_progress'
+            ? 'You have a membership payment in progress. Finish or close your payment first, then cancel.'
           : reason === 'nothing_to_cancel'
             ? 'Your membership is already cancelled.'
             : "We couldn't cancel just now. Nothing has changed. Try again in a minute.",

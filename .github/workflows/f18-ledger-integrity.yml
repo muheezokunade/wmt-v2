@@ -1,0 +1,44 @@
+name: F-18 disposable ledger integrity regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-ledger-integrity.yml'
+      - 'supabase/tests/database/f18_ledger_integrity.test.sql'
+      - 'supabase/tests/database/f18_history_resume.test.sql'
+      - 'supabase/migrations/20270221103000_f18_ledger_integrity.sql'
+      - 'supabase/tests/f18_coin_paths_local.sh'
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-18 synthetic read-only ledger audit
+        run: |
+          set -euo pipefail
+          result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f18_ledger_integrity.test.sql)
+          printf '%s\n' "$result"
+          grep -q '^1\.\.5$' <<< "$result"
+          if grep -q '^not ok' <<< "$result"; then exit 1; fi
+      - name: F-18 synthetic legacy history resume
+        run: |
+          set -euo pipefail
+          psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 \
+            -f supabase/tests/database/f18_history_resume.test.sql | tee f18-resume.txt
+          grep -Fx '1..6' f18-resume.txt
+          ! grep -q '^not ok' f18-resume.txt
+      # Reviewer (15 Dec): the 20 two-session races (13 coin, 7 payment; "all" runs both) in CI too, not only on a
+      # builder's machine. Synthetic rows on this runner's disposable database only.
+      - name: F-18 two-session races (coins and payments)
+        run: |
+          set -uo pipefail
+          bash supabase/tests/f18_coin_paths_local.sh all 2>&1 | tee f18-races.txt
+          echo "ok: $(grep -c '^ok' f18-races.txt), not ok: $(grep -c '^not ok' f18-races.txt)"
+          ! grep -q '^not ok' f18-races.txt

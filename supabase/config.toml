@@ -228,9 +228,9 @@ enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+max_frequency = "60s"  # F-11: one sign-in code a minute per address (F-06's first resend step); smtp_max_frequency in auth.json
 # Number of characters used in the email OTP.
-otp_length = 6
+otp_length = 8  # A-07: 8-digit sign-in codes (staging and production: supabase/auth.json)
 # Number of seconds before the email OTP expires (defaults to 1 hour).
 otp_expiry = 600  # F-12: "It works for 10 minutes" (07 C20)
 
@@ -310,9 +310,10 @@ auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_AUTH_TOKEN)"
 max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
+# F-10 (#263): owners and admins need an authenticator app for admin pages and actions.
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]

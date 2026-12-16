@@ -1,6 +1,6 @@
 -- D-03: the day engine. Done when: lock, 80%, 100%, non-negotiable miss, leave, double run and
 -- midnight lock all pass. Also: free days, late offline ticks (DEC-22) and their 14-day limit,
--- the buddy coin, the streak, the ledgers, who sees and writes what, and the 15-minute schedule.
+-- the buddy coin, the streak, the ledgers, who sees and writes what, and the one-minute schedule.
 --
 -- Space E: WMT rules (23:00 lock, 80%, a missed MUST fails the day). u1 is in Lagos (UTC+1), so
 -- her day locks at 22:00 UTC; u2 is her buddy; u3 is another member. Space M locks at midnight;
@@ -60,6 +60,42 @@ begin
   execute 'set local role authenticated';
 end $$;
 create function pg_temp.at(p_ts text) returns void language sql as $$ select set_config('wmt.test_now', p_ts, true) $$;
+-- Drain only the two synthetic Spaces. The production tick remains globally bounded.
+create function pg_temp.drain_fixture_day_closes() returns integer
+language plpgsql as $$
+declare
+  v_at timestamptz := private.rules_now();
+  v_space uuid;
+  v_report jsonb;
+  v_batch integer;
+  v_closed integer := 0;
+  v_drained boolean;
+begin
+  foreach v_space in array array[
+    'd3000000-0000-4000-8000-0000000000a1'::uuid,
+    'd3000000-0000-4000-8000-0000000000a2'::uuid
+  ] loop
+    v_drained := false;
+    -- At most one day per member per pass, 60 candidate days plus an empty pass.
+    for v_pass in 1..61 loop
+      perform private.enqueue_day_closes(v_at, 60, 500, v_space);
+      v_report := private.process_day_close_batch(v_at, 500, v_space);
+      if (v_report->>'failed')::int <> 0 or (v_report->>'skipped')::int <> 0 then
+        raise exception 'Unexpected failure or skip in D-03 fixture Space %', v_space;
+      end if;
+      v_batch := (v_report->>'closed')::int;
+      if v_batch = 0 then
+        v_drained := true;
+        exit;
+      end if;
+      v_closed := v_closed + v_batch;
+    end loop;
+    if not v_drained then
+      raise exception 'D-03 fixture Space % did not drain within the bounded test loop', v_space;
+    end if;
+  end loop;
+  return v_closed;
+end $$;
 -- u1 ticks action n on p_day (as herself), optionally with an offline tap time.
 create function pg_temp.tick(p_n int, p_day text, p_done boolean default true, p_at text default null) returns jsonb
 language sql as $$
@@ -100,7 +136,7 @@ select throws_ok($$ insert into public.task_days (space_id, task_id, owner_id, d
   'P0001', 'day_locked', 'the lock holds for anyone, even the database owner');
 
 select pg_temp.at('2027-03-10 22:05+00');
-select ok(private.close_due_days() >= 1, 'the 15-minute job closes the day once it has locked');
+select ok(pg_temp.drain_fixture_day_closes() >= 1, 'the bounded queue closes the fixture day once it has locked');
 select results_eq(
   $$ select status::text, tasks_done::int, tasks_total::int, pct::int from public.day_results
       where user_id = 'd3000000-0000-4000-8000-0000000000e1' and day = '2027-03-10' $$,
@@ -112,7 +148,7 @@ select is(pg_temp.result('d3000000-0000-4000-8000-0000000000e3', '2027-03-10'), 
   'a member with no actions that day gets no_tasks (no miss, no award)');
 
 -- Double run: nothing changes.
-select private.close_due_days();
+select pg_temp.drain_fixture_day_closes();
 select private.close_member_day('d3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000e1', '2027-03-10');
 select is((select count(*)::int from public.coin_ledger where user_id = 'd3000000-0000-4000-8000-0000000000e1'), 1,
   'running the close again adds no ledger rows');
@@ -134,7 +170,7 @@ select lives_ok($$ select public.set_task_done('d3000000-0000-4000-8000-00000000
   'and the new day can be ticked');
 reset role;
 select pg_temp.at('2027-03-11 00:15+00');
-select private.close_due_days();
+select pg_temp.drain_fixture_day_closes();
 select results_eq(
   $$ select day, status::text from public.day_results where user_id = 'd3000000-0000-4000-8000-0000000000e4' order by day $$,
   $$ values ('2027-03-09'::date, 'no_tasks'), ('2027-03-10'::date, 'perfect') $$,
@@ -194,7 +230,7 @@ insert into public.leave_days (space_id, user_id, day) values
   ('d3000000-0000-4000-8000-0000000000a1', 'd3000000-0000-4000-8000-0000000000e1', '2027-03-13');
 insert into public.free_days (space_id, day, reason) values ('d3000000-0000-4000-8000-0000000000a1', '2027-03-14', 'Test holiday');
 select pg_temp.at('2027-03-14 22:00+00');
-select private.close_due_days();
+select pg_temp.drain_fixture_day_closes();
 select is(pg_temp.result('d3000000-0000-4000-8000-0000000000e1', '2027-03-13'), 'leave',
   'a booked leave day is leave, though nothing was ticked');
 select is(pg_temp.result('d3000000-0000-4000-8000-0000000000e1', '2027-03-14'), 'free', 'a free day is free for everyone');
@@ -237,8 +273,8 @@ select throws_ok($$ update public.coin_ledger set amount = 100 where user_id = '
 
 -- The schedule ------------------------------------------------------------------------------
 select results_eq($$ select schedule, command from cron.job where jobname = 'wmt-close-due-days' $$,
-  $$ values ('*/15 * * * *'::text, 'select private.close_due_days()'::text) $$,
-  'pg_cron closes due days every 15 minutes');
+  $$ values ('* * * * *'::text, 'select private.run_job(''wmt-close-due-days'');'::text) $$,
+  'pg_cron closes due days every minute');
 
 select * from finish();
 rollback;

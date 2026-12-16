@@ -8,13 +8,29 @@
  * route stays small. Off when the build has no VITE_SENTRY_DSN (local development, tests).
  */
 
-type SentryModule = typeof import('@sentry/react');
+import { isChunkError, isChunkErrorMessage } from './newVersion';
+
+type SentryModule = typeof import('./monitoringSdk');
 
 const dsn = import.meta.env.VITE_SENTRY_DSN;
 export const isMonitoringOn = Boolean(dsn);
 
 let loading: Promise<SentryModule> | null = null;
 let pendingUser: string | null | undefined;
+
+/**
+ * Sentry WMT-V2-APP-4 (Reviewer, 15 Dec): "Failed to fetch dynamically imported module" after a
+ * deploy. RouteError already reloads once to get the new version, so the member recovers; the report
+ * only filled Muheez's Sentry email. A report is a chunk error if the thrown error is one, or, when
+ * Sentry has only the text (an unhandled rejection), if any of its exception messages is.
+ */
+export function isChunkErrorReport(
+  event: { exception?: { values?: { value?: string }[] } },
+  hint?: { originalException?: unknown },
+): boolean {
+  if (isChunkError(hint?.originalException)) return true;
+  return (event.exception?.values ?? []).some((exception) => isChunkErrorMessage(exception.value));
+}
 
 /** Drops the query string and hash from a URL (codes and tokens can be in them). */
 export function withoutQuery(url: string | undefined): string | undefined {
@@ -23,14 +39,15 @@ export function withoutQuery(url: string | undefined): string | undefined {
 
 export function startMonitoring(): void {
   if (!dsn || loading) return;
-  loading = import('@sentry/react').then((Sentry) => {
+  loading = import('./monitoringSdk').then((Sentry) => {
     Sentry.init({
       dsn,
       environment: import.meta.env.VITE_SENTRY_ENVIRONMENT ?? 'development',
       release: import.meta.env.VITE_RELEASE,
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       tracesSampleRate: 0,
-      beforeSend(event) {
+      beforeSend(event, hint) {
+        if (isChunkErrorReport(event, hint)) return null;
         if (event.user) event.user = event.user.id ? { id: event.user.id } : undefined;
         if (event.request) {
           event.request.url = withoutQuery(event.request.url);

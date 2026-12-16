@@ -18,6 +18,8 @@ insert into public.spaces (id, slug, name) values ('d1300000-0000-4000-8000-0000
 insert into public.space_settings (space_id) values ('d1300000-0000-4000-8000-0000000000a1');
 insert into public.memberships (space_id, user_id)
 select 'd1300000-0000-4000-8000-0000000000a1', ('d1300000-0000-4000-8000-0000000000e' || n)::uuid from generate_series(1, 5) n;
+update public.memberships set family_visibility_at = now()   -- A-02: Amina's and Bilqis's consent is per Space
+ where user_id in ('d1300000-0000-4000-8000-0000000000e1', 'd1300000-0000-4000-8000-0000000000e2');
 insert into public.buddy_families (id, space_id, name) values
   ('d1300000-0000-4000-8000-0000000000f1', 'd1300000-0000-4000-8000-0000000000a1', 'Ihsan'),
   ('d1300000-0000-4000-8000-0000000000f2', 'd1300000-0000-4000-8000-0000000000a1', 'Falah');

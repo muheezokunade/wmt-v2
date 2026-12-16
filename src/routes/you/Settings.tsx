@@ -5,11 +5,13 @@ import { Button, FieldHelp, SubHeader, Toggle } from '../../components/ui';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
+import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
-import { pushState, turnOffPush, turnOnPush, type PushState } from '../../lib/push';
+import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { MoveMe } from './MoveMe';
 import { ReportProblem } from './ReportProblem';
 import s from './You.module.css';
 
@@ -26,6 +28,7 @@ export function Component() {
   const queryClient = useQueryClient();
   const userId = auth.user?.id ?? null;
   const profile = useProfile(userId);
+  const familyConsent = useFamilyConsent(space.id, userId);
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
@@ -41,6 +44,14 @@ export function Component() {
   useEffect(() => {
     void pushState().then(setPush).catch(() => setPush('unsupported'));
   }, []);
+
+  const [testNote, setTestNote] = useState<string | null>(null);
+  async function sendTest() {
+    setBusy('push-test');
+    setTestNote(null);
+    setTestNote(testMessage(await sendTestPush(space.id)));
+    setBusy(null);
+  }
 
   async function togglePush(on: boolean) {
     setBusy('push');
@@ -103,8 +114,14 @@ export function Component() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
       setDataDone(missing ? `Downloaded. ${missing} file(s) couldn't be added; try again later.` : 'Downloaded. Check your downloads folder.');
-    } catch {
-      setError("We couldn't build your download. Check your connection and try again.");
+    } catch (err) {
+      // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
+      const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
+      setError(
+        limited
+          ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
+          : "We couldn't build your download. Check your connection and try again.",
+      );
     } finally {
       setBusy(null);
       setProgress(null);
@@ -112,7 +129,8 @@ export function Component() {
   }
 
 
-  const sharing = Boolean(profile.data?.family_visibility_at);
+  // A-02: what this Space's Buddy Family sees follows the consent on this Space's membership.
+  const sharing = hasFamilyConsent(familyConsent.data, profile.data?.family_visibility_at);
   const zoneNow = profile.data?.time_zone ?? 'Africa/Lagos';
   const zonePending = profile.data?.time_zone_next ?? null;
   const zoneShown = zone || zonePending || zoneNow;
@@ -296,6 +314,15 @@ export function Component() {
                       : 'Checking this device…'}
             </p>
           )}
+          {push === 'on' && testPushAvailable() && (
+            <>
+              <p className={s.help}>Check it works: we'll send the last-call reminder to every device you've turned on.</p>
+              <Button variant="secondary" disabled={busy !== null} onClick={() => void sendTest()}>
+                Send a test
+              </Button>
+              {testNote && <p className={s.help} role="status">{testNote}</p>}
+            </>
+          )}
         </section>
 
         <section className={s.section} aria-labelledby="zone-h">
@@ -347,6 +374,8 @@ export function Component() {
           )}
         </section>
 
+        {space.slug === 'wmt' && userId && <MoveMe spaceId={space.id} userId={userId} />}
+
         <ReportProblem spaceId={space.id} />
 
         <section className={s.section} aria-labelledby="account-h">
@@ -369,4 +398,19 @@ export function Component() {
       </div>
     </>
   );
+}
+
+function testMessage(r: TestPushResult): string {
+  if ('sent' in r) {
+    if (r.sent === 0) return "None of your devices took it. Turn notifications off and on again here, then try once more.";
+    return `Sent to ${r.sent} device${r.sent === 1 ? '' : 's'}. It should arrive in a few seconds.`;
+  }
+  switch (r.error) {
+    case 'no_device': return 'No device has notifications on yet. Turn them on above, then try again.';
+    case 'push_off': return "Notifications are switched off for your account, so reminders won't arrive.";
+    case 'slow_down': return "You've sent 3 tests this hour. Please try again later.";
+    case 'sending_off': return "Notifications aren't being sent on this version of WMT yet.";
+    case 'not_signed_in': return 'Please sign in again, then try.';
+    default: return "We couldn't send the test. Please try again.";
+  }
 }

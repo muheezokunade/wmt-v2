@@ -86,4 +86,58 @@ q -c "update public.space_settings set module_money = false where space_id = (se
 if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f g19-donations.sql >/dev/null 2>&1; then fail "ran with Money switched off"; fi
 q -c "update public.space_settings set module_money = true where space_id = (select id from public.spaces where slug = 'wmt')" >/dev/null
 
+echo "== D-20: two extension requests, the owner's decisions, then the check"
+psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-extensions.sql
+[ "$(q -c "select count(*) from public.extension_requests where user_id = '$moved_id' and status = 'pending'")" = 2 ] || fail "expected two pending requests"
+[ "$(q -c "select count(*) from public.notifications where url = '/admin/extensions'")" = 0 ] || fail "the owner was pushed"
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-extensions.sql >/dev/null 2>&1; then fail "made a second membership"; fi
+grep -q '^WAITING:' <<< "$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql)" || fail "undecided requests weren't WAITING"
+# The owner decides, as Admin → Extensions does: approve the donation for 10 days on, decline the renewal.
+q -c "update public.memberships set role = 'owner' where user_id = '$new_id'" >/dev/null
+donation=$(q -c "select id from public.extension_requests where user_id = '$moved_id' and kind = 'donation'")
+renewal=$(q -c "select id from public.extension_requests where user_id = '$moved_id' and kind = 'renewal'")
+q >/dev/null <<SQL
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', '$new_id', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select public.decide_extension('$donation', true, current_date + 10, 'Staging proof');
+select public.decide_extension('$renewal', false, null, 'Staging proof');
+commit;
+SQL
+out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql); echo "$out"
+grep -q '^DONE:' <<< "$out" || fail "the decisions didn't check out"
+q -c "update public.miss_items set due_at = (select deadline from public.extension_requests where id = '$donation') where id = (select miss_item_id from public.extension_requests where id = '$donation')" >/dev/null
+if psql "$DB" -X -q -v ON_ERROR_STOP=1 -v first_name=Maryam -f d20-check.sql >/dev/null 2>&1; then fail "an approval that didn't move the deadline wasn't caught"; fi
+
+echo "== F-09: Paystack test mode against our payments and invoices, read-only"
+space=$(q -c "select id from public.spaces where slug = 'wmt'")
+open_invoice=$(q -c "insert into public.invoices (space_id, user_id, amount_kobo, status) values ('$space', '$moved_id', 500000, 'open') returning id" | head -1)
+for row in "f9r-clean|" "f9r-ours-only|" "f9r-reversed-there|" "f9r-invoice-open|$open_invoice"; do
+  ref=${row%%|*}; inv=${row#*|}
+  q -c "insert into public.payments (space_id, user_id, reference, amount_kobo, status, paid_at, verified_at, invoice_id)
+        values ('$space', '$moved_id', '$ref', 500000, 'success', now() - interval '1 hour', now() - interval '1 hour', nullif('$inv', '')::uuid)" >/dev/null
+done
+listing=$(q -c "select jsonb_build_object('from', now() - interval '48 hours', 'to', now() + interval '1 minute', 'transactions', jsonb_build_array(
+  jsonb_build_object('reference', 'f9r-clean', 'status', 'success', 'amount', 500000, 'currency', 'NGN'),
+  jsonb_build_object('reference', 'f9r-theirs-only', 'status', 'success', 'amount', 500000, 'currency', 'NGN'),
+  jsonb_build_object('reference', 'f9r-reversed-there', 'status', 'reversed', 'amount', 500000, 'currency', 'NGN'),
+  jsonb_build_object('reference', 'f9r-invoice-open', 'status', 'success', 'amount', 500000, 'currency', 'NGN')))")
+reports_before=$(q -c "select count(*) from public.payment_reconciliations")
+out=$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v listing="$listing" -f f09-reconcile.sql); echo "$out"
+grep -q '^SUMMARY|.*|listed=4|.*|ok=false|' <<< "$out" || fail "F-09 summary"
+grep -qx 'ITEM|missing_in_wmt|f9r-theirs-only|ours=none' <<< "$out" || fail "F-09 didn't flag the one paid at Paystack but missing here"
+grep -qx 'ITEM|missing_in_paystack|f9r-ours-only' <<< "$out" || fail "F-09 didn't flag the one here but not at Paystack"
+grep -qx 'ITEM|status_mismatch|f9r-reversed-there|paystack=reversed|wmt=success|invoice=none' <<< "$out" || fail "F-09 didn't flag the reversal at Paystack"
+grep -qx 'ITEM|status_mismatch|f9r-invoice-open|paystack=success|wmt=success|invoice=open' <<< "$out" || fail "F-09 didn't flag the open invoice"
+if grep -q 'f9r-clean' <<< "$out"; then fail "F-09 flagged a payment that matches"; fi
+grep -qx 'KEPT|reports=0|audit=0' <<< "$out" || fail "F-09 kept a report or audit row"
+[ "$(q -c "select count(*) from public.payment_reconciliations")" = "$reports_before" ] || fail "F-09 left a report behind"
+
+echo "== MG-04: Move me, end to end on a synthetic old-app copy, rolled back"
+mg04_id=$(account "qa-proof+904@example.test")
+psql "$DB" -X -q -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -v kind=new -f d11-member.sql >/dev/null
+out=$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$mg04_id" -f mg04-rehearsal.sql); echo "$out"
+bash mg04-check.sh <<< "$out" || fail "MG-04 rehearsal"
+if psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v user_id="$real_id" -f mg04-rehearsal.sql >/dev/null 2>&1; then fail "MG-04 rehearsed a non-test account"; fi
+
 echo "Rehearsal passed."

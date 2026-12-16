@@ -1,11 +1,10 @@
 /**
  * PAY-05: nightly reconciliation (01 Engineering Design 8.3). Lists Paystack's transactions for the
  * last two days and hands them to reconcile_payments, which compares them with our payments and
- * stores a report (missing on either side, amount mismatches). Runs at 00:30 UTC (wrangler.toml).
+ * stores a report (missing on either side, amount mismatches). Runs nightly at 00:32 UTC (src/index.ts jobAt, A-03).
  */
 import type { Env } from './handler';
 
-export const RECONCILE_CRON = '30 0 * * *';
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 const PER_PAGE = 100;
 const MAX_PAGES = 50;

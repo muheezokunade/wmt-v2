@@ -3,14 +3,29 @@
 # VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are Worker secrets. Sending stays off until the
 # repository variable NOTIFY_SEND is "true".
 name = "wmt-notify"
-main = "src/index.ts"
+main = "src/entry.ts"   # F-08: index.ts wrapped with Sentry (src/entry.ts)
 compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node\'s AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
 workers_dev = true
 preview_urls = false
 
+# A-03 (#333): Workers Free allows 5 crons per account, shared by staging and production. Staging has
+# none (.github/workflows/staging-jobs.yml sends on demand); production sends every minute.
 [env.staging]
-triggers = { crons = ["*/5 * * * *"] }
+triggers = { crons = [] }
+
+# D-08: who may ask for "Send a test" (POST /v1/test): the app, and on staging its pull request previews.
+[env.staging.vars]
+ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOW_PREVIEW_ORIGINS = "true"
+SENTRY_ENVIRONMENT = "staging"
+SENTRY_TEST_ROUTE = "true"
 
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
-triggers = { crons = ["*/5 * * * *"] }
+triggers = { crons = ["* * * * *"] }
+
+[env.production.vars]
+ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
+SENTRY_ENVIRONMENT = "production"

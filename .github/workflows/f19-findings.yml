@@ -1,0 +1,47 @@
+name: F-19 findings (local database)
+# Runs the F-19 finding tests (supabase/tests/database/f19_*.test.sql) on a fresh LOCAL database in
+# the runner. No staging or production connection, and no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f19-findings.yml'
+      - 'supabase/tests/database/f19_*.test.sql'
+      - 'supabase/migrations/**'
+  push:
+    branches: ['f-19-*']
+    paths:
+      - '.github/workflows/f19-findings.yml'
+      - 'supabase/tests/database/f19_*.test.sql'
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f19-findings-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  findings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-19 finding tests
+        run: |
+          set -uo pipefail
+          status=0
+          for f in supabase/tests/database/f19_*.test.sql; do
+            echo "::group::$f"
+            out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 -f "$f" 2>&1); rc=$?
+            echo "$out"
+            echo "::endgroup::"
+            if [ $rc -ne 0 ] || grep -q '^not ok' <<<"$out" || ! grep -qE '^1\.\.[0-9]+' <<<"$out"; then
+              echo "::error file=$f::failed"; status=1
+            fi
+          done
+          exit $status

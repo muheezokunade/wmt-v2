@@ -56,16 +56,29 @@ on:
         type: choice
         options: [none, due_now, refused, needs_member]
         default: none
+      payment_reference:
+        description: "Synthetic Paystack reference (previous run for paystack_test_payment; new reference for webhook_worker_snapshot)"
+        required: false
+        default: ""
+      confirmed_test_webhook_url:
+        description: "Exact URL verified in Paystack Test Mode dashboard (paystack_test_payment only)"
+        required: false
+        default: ""
+      checkout_recipient_public_key:
+        description: "RSA public key (base64 SPKI) to keep the Test checkout out of public logs"
+        required: false
+        default: ""
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit, renewal_recovery, payment_edges]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit, renewal_recovery, payment_edges, webhook_worker_snapshot, paystack_test_payment]
         default: none
 
   pull_request:
     paths:
       - '.github/workflows/staging-tools.yml'
       - 'scripts/staging/prove-*.sql'
+      - 'scripts/staging/*paystack-test-payment*'
 
 permissions:
   contents: read
@@ -86,6 +99,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      - name: Verify Paystack Test adapter with no network
+        run: node --test scripts/staging/paystack-test-payment.node-check.mjs
       - name: Start disposable local database and apply migrations
         run: supabase db start
       - name: Rehearse synthetic payment and story proofs
@@ -153,6 +168,37 @@ jobs:
           edges=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-payment-edges.sql 2>&1) || { printf '%s\n' "$edges"; exit 1; }
           printf '%s\n' "$edges"
           grep -Fq 'PAY-08 independent database scenarios passed' <<< "$edges"
+      - name: Rehearse one pending Paystack fixture without contacting Paystack
+        run: |
+          set -euo pipefail
+          db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          prep=scripts/staging/prepare-paystack-test-payment.sql
+          charges_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
+          result=$(psql "$db" -X -qAt -v first_name=Trialfix -f "$prep")
+          ref=$(jq -er '.reference | select(test("^wmt_[a-f0-9]{32}$"))' <<< "$result")
+          jq -e '.currency == "NGN" and .email == "wmt-staging-trial@example.test" and (.amount_kobo > 0 and .amount_kobo <= 1000000)' <<< "$result" >/dev/null
+          found=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -v ref="$ref" <<'SQL'
+          select count(*) = 1 from public.payments p join public.invoices i on i.id=p.invoice_id
+          join auth.users u on u.id=p.user_id where p.reference=:'ref' and p.status='pending'
+            and i.status='open' and u.email='wmt-staging-trial@example.test';
+          SQL
+          )
+          test "$found" = t
+          if psql "$db" -X -qAt -v first_name=Trialfix -f "$prep" >"$RUNNER_TEMP/pay03-duplicate.log" 2>&1; then
+            echo 'Expected the test payment preparation to refuse a duplicate.'; exit 1
+          fi
+          grep -Fq 'Select one unused synthetic WMT member; do not rerun the payment' "$RUNNER_TEMP/pay03-duplicate.log"
+          echo 'One pending synthetic payment and open invoice; second attempt refused; no provider calls.'
+          reuse=scripts/staging/reuse-paystack-test-payment.sql
+          candidate=$(psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=false -f "$reuse")
+          jq -e --arg r "$ref" '.reference == $r and .email == "wmt-staging-trial@example.test"' <<< "$candidate" >/dev/null
+          saved=$(psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=true -f "$reuse")
+          test "$candidate" = "$saved"
+          if psql "$db" -X -qAt -v first_name=Trialfix -v old_reference="$ref" -v reserve_checkout=true -f "$reuse"; then
+            echo 'Expected second hosted checkout reservation to refuse.'; exit 1
+          fi
+          test "$((charges_before + 1))" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
+          echo 'Reused the same pending row once; no provider calls.'
 
   owner-and-tasks-today:
     name: Owner and tasks today (staging)
@@ -284,7 +330,7 @@ jobs:
 
   proof:
     name: Run staging QA proof
-    if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none'
+    if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none' && inputs.proof != 'paystack_test_payment'
     runs-on: ubuntu-latest
     environment: staging
     env:
@@ -316,10 +362,14 @@ jobs:
         env:
           FIRST_NAME: ${{ inputs.first_name }}
           PROOF: ${{ inputs.proof }}
+          PAYMENT_REFERENCE: ${{ inputs.payment_reference }}
         run: |
           set -euo pipefail
           case "$PROOF" in
             renewal_days) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-days.sql ;;
+            webhook_worker_snapshot)
+              [ -n "$PAYMENT_REFERENCE" ] || { echo "::error::Use the matching synthetic test reference."; exit 1; }
+              psql "$DB_URL" -X -v first_name="$FIRST_NAME" -v payment_reference="$PAYMENT_REFERENCE" -f scripts/staging/prove-webhook-worker-snapshot.sql ;;
             replay_test_webhook) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-webhook-replay.sql ;;
             reconcile_synthetic) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-reconciliation.sql ;;
             weekly_story) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-weekly-story.sql ;;
@@ -329,3 +379,73 @@ jobs:
             payment_edges) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-payment-edges.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
+
+  paystack-test-payment:
+    name: Initialize one hosted Paystack Test checkout
+    if: github.event_name == 'workflow_dispatch' && inputs.proof == 'paystack_test_payment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - name: Staging only, with no other actions
+        env:
+          OWNER: ${{ inputs.owner }}
+          TASKS: ${{ inputs.tasks_today }}
+          DROP_TITLE: ${{ inputs.drop_goal_title }}
+          UNDO: ${{ inputs.undo_last_drop }}
+          RENEWAL: ${{ inputs.renewal }}
+          REFERENCE: ${{ inputs.payment_reference }}
+        run: |
+          set -euo pipefail
+          if [[ "$PROJECT_REF" != ymyijyrbcnudogecvacd || "$GITHUB_RUN_ATTEMPT" != 1 ||
+                "$OWNER" != false || "$TASKS" != false || -n "$DROP_TITLE" ||
+                "$UNDO" != false || "$RENEWAL" != none || ! "$REFERENCE" =~ ^wmt_[a-f0-9]{32}$ ]]; then
+            echo "::error::Staging only. Use the prior synthetic reference and clear all other actions."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve the deployed staging Worker hostname
+        env:
+          CF_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ "$CF_ACCOUNT" =~ ^[a-f0-9]{32}$ ]] && test -n "$CF_TOKEN"
+          sub=$(curl -fsS --max-time 15 -H "Authorization: Bearer $CF_TOKEN"             "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT/workers/subdomain" |
+              jq -er 'select(.success == true) | .result.subdomain | select(test("^[a-z0-9][a-z0-9-]*$"))')
+          echo "STAGING_WORKERS_SUBDOMAIN=$sub" >> "$GITHUB_ENV"
+      - name: Confirm provider URL and Test Mode key
+        env:
+          CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
+          CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+        run: node scripts/staging/paystack-test-payment.mjs preflight
+      - name: Staging database address
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: bash scripts/backup/db-url.sh
+      - name: Initialize one hosted Test Mode checkout without card data
+        env:
+          FIRST_NAME: ${{ inputs.first_name }}
+          PREVIOUS_PAYMENT_REFERENCE: ${{ inputs.payment_reference }}
+          CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
+          CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
+          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          reuse() {
+            psql "$DB_URL" -X -qAt -v first_name="$FIRST_NAME" -v old_reference="$PREVIOUS_PAYMENT_REFERENCE" \
+              -v reserve_checkout="$1" -f scripts/staging/reuse-paystack-test-payment.sql
+          }
+          fixture=$(reuse false)
+          PAYMENT_FIXTURE="$fixture" node scripts/staging/paystack-test-payment.mjs verify-old
+          reserved=$(reuse true)
+          test "$fixture" = "$reserved"
+          result=$(PAYMENT_FIXTURE="$reserved" node scripts/staging/paystack-test-payment.mjs initialize)
+          printf 'PAY-03 Test Mode checkout: %s\n' "$result"
+          echo 'Do not initialize again. Confirm the user completed the hosted Test Mode checkout, then run the read-only webhook_worker_snapshot.'

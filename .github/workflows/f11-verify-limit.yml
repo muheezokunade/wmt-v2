@@ -1,0 +1,67 @@
+name: F-11 verify limit (local)
+# F-11 (#264) regression tests for payment verify on return (POST /v1/payments/verify): the pgTAP
+# file on a fresh LOCAL database, and the payments Worker's unit tests with Paystack and Supabase
+# faked. No staging or production connection, no Paystack call, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f11-verify-limit.yml'
+      - 'supabase/tests/database/f11_verify_limit.test.sql'
+      - 'supabase/migrations/20270221127000_f11_verify_limit.sql'
+      - 'workers/payments/src/checkout.ts'
+      - 'workers/payments/src/verify.test.ts'
+  push:
+    branches: ['f-11-verify-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f11-verify-limit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F-11 verify limit in the database
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f supabase/tests/database/f11_verify_limit.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.6' <<<"$out" && ! grep -q '^not ok' <<<"$out"
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: The payments Worker answers 429 past the limit, before asking Paystack
+        run: npx vitest run workers/payments/src/verify.test.ts
+  # On branch pushes only (before a PR exists): the whole pgTAP suite on a fresh local database.
+  suite:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db

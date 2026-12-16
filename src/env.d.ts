@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL?: string;
   /** The project's public (anon or publishable) key. Safe in the browser: RLS protects the data. */
   readonly VITE_SUPABASE_ANON_KEY?: string;
+  /** F-11: the Cloudflare Turnstile site key (public), a GitHub variable per environment. Unset: no captcha. */
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
   /** The files Worker (F-07), e.g. https://wmt-files-staging.<account>.workers.dev. Set by the deploy workflow. */
   readonly VITE_FILES_URL?: string;
   /** Sentry DSN for the app (F-08); a repository variable, set at build time. */
@@ -20,6 +22,8 @@ interface ImportMetaEnv {
   readonly VITE_PAYSTACK_PUBLIC_KEY?: string;
   /** The VAPID public key for web push (D-08); a variable in each GitHub environment. */
   readonly VITE_VAPID_PUBLIC_KEY?: string;
+  /** D-08: the notify Worker, for "Send a test" in Settings (deploy.yml stages it like the other Workers). */
+  readonly VITE_NOTIFY_URL?: string;
   /** The git commit the build came from. */
   readonly VITE_RELEASE?: string;
 }
