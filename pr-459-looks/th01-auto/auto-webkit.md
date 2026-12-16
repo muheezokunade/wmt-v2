@@ -1,6 +1,6 @@
 | State | Width | Look | Result |
 | --- | --- | --- | --- |
-| Fajr passes while the app is open | 390 | dusk to dawn | ❌ expect(locator).toHaveAttribute(expected) failed  Locator:  locator('html') Expected: "dawn" Received: "dusk" Timeout:  3000ms |
+| Fajr passes while the app is open | 390 | dusk to dawn | ✅ |
 | Fajr passes while the app is open, Reduce motion | 390 | dusk to dawn | ✅ |
 | Maghrib passes while the app is open | 390 | dawn to dusk | ✅ |
 | Maghrib passes while the app is open, Reduce motion | 390 | dawn to dusk | ✅ |

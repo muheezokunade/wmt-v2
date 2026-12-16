@@ -3,9 +3,7 @@
     "state": "Fajr passes while the app is open",
     "width": 390,
     "look": "dusk to dawn",
-    "problems": [
-      "expect(locator).toHaveAttribute(expected) failed  Locator:  locator('html') Expected: \"dawn\" Received: \"dusk\" Timeout:  3000ms"
-    ]
+    "problems": []
   },
   {
     "state": "Fajr passes while the app is open, Reduce motion",
