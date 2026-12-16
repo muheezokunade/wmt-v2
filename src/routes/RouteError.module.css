@@ -1,0 +1,2 @@
+/* TH-01: the official on-light logo (dark wordmark) on Dawn's cream page; the file is the brand's own. */
+:global(html[data-look="dawn"]) .appError img[src*='coloured'] { content: url('../assets/brand/wmt-coloured-on-light.svg'); }

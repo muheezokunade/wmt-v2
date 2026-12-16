@@ -139,3 +139,35 @@
     gap: 24px;
   }
 }
+
+/* TH-01: the hero carries the sky; courses, lessons and plans sit in cards. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body { --paper: var(--surface); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.field input, .field select, .form fieldset fieldset) { border-color: var(--field-border); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card .label { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card p:not(.label) { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .track span { background: var(--look-progress); }
+:global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) :is(.card, .courseHero) {
+  text-align: center;
+  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: center 78%;
+  background-size: cover;
+  padding-bottom: 3.5rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .courseHero > * { background: transparent; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .card {
+  background: transparent;
+  text-align: center;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.lookPanel, .body > .detail) {
+  padding: .25rem .875rem;
+  border: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel > h2 { margin-top: .625rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel > :last-child,
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel .lesson:last-child { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lesson input { accent-color: var(--accent); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .grid { display: grid; gap: 1.125rem; align-items: start; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }

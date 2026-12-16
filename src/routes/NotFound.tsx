@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom';
 import site from './website/Website.module.css';
 import { PublicPage } from './public/PublicPage';
 import s from './public/PublicPage.module.css';
+import look from './RouteError.module.css';
 
 /** Shown for any unknown address (and if a page fails to load). */
 export function NotFound() {
   return (
-    <div className={s.appError}>
+    <div className={`${s.appError} ${look.appError}`}>
     <PublicPage
       documentTitle="Page not found"
       eyebrow="404"

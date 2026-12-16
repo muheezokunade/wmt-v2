@@ -411,3 +411,22 @@
 }
 :global(html:is([data-look='dawn'], [data-look='dusk'])) .reader > :is(.swipe, .readingPage) { color-scheme: light; }
 :global(html:is([data-look='dawn'], [data-look='dusk'])) .reader[data-theme='dark'] > :is(.swipe, .readingPage) { color-scheme: dark; }
+
+/* The frame around the page. The paper reaches a little past its text without moving a word of it. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > :is(.swipe, .readingPage) { box-shadow: 0 0 0 .5rem var(--surface), 0 0 0 calc(.5rem + 1px) var(--reader-line, var(--look-card-border)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > .readingPage + .readingPage { margin-top: 1.5rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader > .navigation { margin-top: 1.25rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .audio {
+  margin-block: .75rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pagePlaceholder {
+  background: var(--surface);
+  border-color: var(--look-card-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .controlsToggle { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reader [role='alert'] { color: var(--danger); }
+/* base.css draws the select chevron in dark ink; Sepia and Dark readers skip the look's own reset. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-reader-theme]) select { background-image: none; appearance: auto; padding-inline-end: 14px; }

@@ -155,7 +155,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
       {afterCancel.length === 1 ? '1 payment' : `${afterCancel.length} payments`} arrived after the member cancelled. Refund {afterCancel.length === 1 ? 'it' : 'them'} by hand from the member's payments.
     </p>}
     <div className={s.grid}>
-      <section aria-label="Members">
+      <section className={s.lookPanel} aria-label="Members">
         <h2>Members</h2>
         {members.map((item) => <Row key={item.id} title={item.name}
           subline={item.membership === 'active' ? item.subscription ? paymentLabel(item.subscription) : 'No paid plan' : paymentLabel(item.membership)}

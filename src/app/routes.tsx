@@ -114,6 +114,7 @@ export const routes: RouteObject[] = [
   // G-06: anyone can check a certificate's code.
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
+  { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },

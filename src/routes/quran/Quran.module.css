@@ -135,9 +135,39 @@
   color: var(--look-secondary-ink);
   border-color: var(--look-secondary-border);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .block {
+
+/* TH-01: every section of rows is one card; a block inside a block stays flat. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body { --paper: var(--surface); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.block, .lookPanel) {
   padding: .875rem;
-  border-radius: var(--radius-button);
   background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.block, .lookPanel) :is(.block, .lookPanel) {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.lookPanel, .block) > :is(.details, a, div):last-child { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookRows { padding-block: .25rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .field :is(input, select, textarea) { background-color: var(--surface); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .memberFace { background: var(--chip); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) [role='alert'] { color: var(--danger); }
+:global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .hero {
+  text-align: center;
+  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: center 78%;
+  background-size: cover;
+  padding-bottom: 2rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .hero > * { background: transparent; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body > .details {
+  padding: .25rem .875rem;
+  border-bottom: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }

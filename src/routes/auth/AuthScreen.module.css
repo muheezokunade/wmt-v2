@@ -280,12 +280,13 @@
   background-image: var(--look-sky);
   background-position: center 78%;
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .shade { background: var(--look-sky-contrast), var(--look-sky-fade); }
+/* The whole screen is the sky here, so it keeps its colour; the foot fades into the page for the last line. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .shade { background: linear-gradient(180deg, transparent 70%, var(--look-base) 94%), var(--look-sky-fade); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.footer a, .footer button, .input, .codeInput, .remember span, .paste) {
   color: var(--ink);
   caret-color: var(--ink);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or, .codeTip, .codeInput::placeholder) { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or, .codeTip) { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .button, .codeInput, .paste, .footer a, .footer button):focus-visible {
   outline-color: var(--ink);
 }
@@ -302,3 +303,17 @@
   background: var(--surface);
   color: var(--danger);
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .codeInput::placeholder { color: var(--ink-muted); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .codeInput:focus {
+  border-color: var(--ink);
+  outline-color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or::before, .or::after) { background: var(--ink-faint); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .codeInput, .glassButton, .error) { backdrop-filter: blur(var(--look-glass-blur)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
+  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
+  box-shadow: inset 0 0 0 1px var(--look-card-border);
+}
+/* The official on-light logo (dark wordmark) on the morning sky; the file is the brand's own. */
+:global(html[data-look="dawn"]) .header img { content: url('../../assets/brand/wmt-coloured-on-light.svg'); }

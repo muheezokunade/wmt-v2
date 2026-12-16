@@ -3,12 +3,17 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { chromium } from '@playwright/test';
 import sharp from 'sharp';
+import { listedElsewhere, runSteps, secondHalf } from './second-half.mjs';
 
 const origin = new URL(process.env.LOOKS_CANDIDATE_URL ?? 'http://127.0.0.1:5173');
 if (origin.protocol !== 'http:' || !['127.0.0.1', '[::1]', 'localhost'].includes(origin.hostname))
   throw new Error('This diagnostic only runs on an isolated local preview.');
-const routes = ['/dev/today', '/dev/goals', '/dev/community', '/dev/quran', '/dev/you', '/dev/family', '/dev/today/close'];
-const widths = [[390, 844], [820, 1180], [1440, 900]];
+// LOOKS_SAMPLE_SET=second-half samples those screens and their states instead of the seven pictured ones.
+const filter = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
+const routes = process.env.LOOKS_SAMPLE_SET === 'second-half' ? [...listedElsewhere, ...secondHalf].filter(([slug]) => filter.test(slug))
+  : ['/dev/today', '/dev/goals', '/dev/community', '/dev/quran', '/dev/you', '/dev/family', '/dev/today/close'].map((path) => [path, path]);
+const onlyWidths = process.env.LOOKS_WIDTHS?.split(',').map(Number);
+const widths = [[390, 844], [820, 1180], [1440, 900]].filter(([w]) => !onlyWidths || onlyWidths.includes(w));
 const browser = await chromium.launch({
   executablePath: process.env.LOOKS_CHROMIUM || undefined,
   args: ['--disable-gpu', '--disable-lcd-text'],
@@ -32,10 +37,22 @@ try {
         await ctx.route('**/*', (r) => new URL(r.request().url()).origin === origin.origin ? r.continue() : r.abort());
         const page = await ctx.newPage();
         await page.clock.setFixedTime(new Date('2026-12-16T09:30:00Z'));
-        await page.addInitScript((value) => localStorage.setItem('wmt.look', value), look);
-        for (const route of routes) {
-          await page.goto(new URL(route, origin).href, { waitUntil: 'networkidle' });
+        await page.addInitScript((value) => {
+          localStorage.setItem('wmt.look', value);
+          if (location.pathname === '/signin/code') {
+            sessionStorage.setItem('wmt.signin.email', 'member@example.test');
+            sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
+          }
+        }, look);
+        for (const [route, pathname, steps] of routes) {
+          await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
+          try { await runSteps(page, steps); } catch (error) {
+            observations.push({ route, width, look, error: error.message });
+            console.log(width, look, route, 'STEP FAILED', error.message.split('\n')[0]);
+            continue;
+          }
           if (await page.locator('html').getAttribute('data-look') !== look) throw new Error('Start candidate with VITE_LOOKS=true.');
+          await page.evaluate(() => window.scrollTo(0, 0)); // Text positions are read from the top.
           // A full-page still should not sample a viewport-stuck action over lower text.
           await page.evaluate(() => {
             document.querySelectorAll('#root *').forEach((node) => {
@@ -47,12 +64,15 @@ try {
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 1;
             const colour = canvas.getContext('2d', { willReadFrequently: true });
-            const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
+            // An open sheet or dialog covers the page, so only its own text is on show.
+            const open = document.querySelector('#root dialog[open], #root [role="dialog"]');
+            const walker = document.createTreeWalker(open ?? document.getElementById('root'), NodeFilter.SHOW_TEXT);
             const reads = [];
             for (let node = walker.nextNode(); node; node = walker.nextNode()) {
               const parent = node.parentElement;
               const value = node.textContent.trim();
               if (!value || !parent || parent.closest('svg, script, style, [hidden], [aria-hidden="true"], [disabled]')) continue;
+              if (!parent.checkVisibility()) continue; // Inside a closed disclosure.
               const style = getComputedStyle(parent);
               const font = Number.parseFloat(style.fontSize);
               if (!font || style.visibility !== 'visible') continue;
@@ -72,7 +92,8 @@ try {
             return reads;
           });
           // Keep style/layout/underlays, remove only the foreground paint to sample the real pixels behind it.
-          const image = await page.screenshot({ fullPage: true, animations: 'disabled',
+          const sheet = await page.locator('#root dialog[open], #root [role="dialog"]').count();
+          const image = await page.screenshot({ fullPage: !sheet, animations: 'disabled',
             style: '#root * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' });
           const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
           const failures = [];
