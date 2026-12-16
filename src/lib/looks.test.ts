@@ -26,6 +26,12 @@ describe('TH-01 look selection', () => {
     expect(resolveLook(true, 'auto', time(utc), { ...prayers, fajr: '25:00' })).toBe(look);
   });
 
+  it('keeps both boundaries when the translated prayer interval crosses midnight', () => {
+    const converted = { fajr: '14:34', maghrib: '03:28', tz: 'UTC' };
+    expect(resolveLook(true, 'auto', time('00:00'), converted)).toBe('dawn');
+    expect(resolveLook(true, 'auto', time('03:28'), converted)).toBe('dusk');
+  });
+
   it('safely handles invalid storage and an invalid zone', () => {
     expect(resolveLook(true, 'trash', time('12:00'), prayers)).toBe('plain');
     expect(resolveLook(true, 'auto', time('12:00'), { tz: 'not-a-zone' })).toMatch(/^(dawn|dusk)$/);

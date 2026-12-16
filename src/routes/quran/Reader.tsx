@@ -371,7 +371,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         {' '}<TextLink to="/grow/quran">Log pages read elsewhere</TextLink>
       </div>}
       {settings.mode === 'mushaf' && reading.data && (
-        <div className={s.swipe} data-spread={face !== null || undefined}
+        <div className={s.swipe} data-reading-paper="" data-spread={face !== null || undefined}
           onPointerDown={(event) => {
             if (event.pointerType === 'touch' && event.isPrimary) {
               swipe.current = { x: event.clientX, y: event.clientY };
@@ -388,7 +388,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </div> : null}
         </div>
       )}
-      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page}>
+      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page} className={s.readingPage} data-reading-paper="">
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
         <ReaderText data={result.data} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} playing={activeAyah} preview={load !== readerContent}
           onAyah={(key) => showAyah(key, result.data!)} onBackground={toggleControls} />

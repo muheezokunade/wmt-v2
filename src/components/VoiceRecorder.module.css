@@ -62,7 +62,7 @@
 }
 .send {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 .big {
   width: 76px;

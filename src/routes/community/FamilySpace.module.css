@@ -31,7 +31,7 @@
   font-size: 0.625rem;
   letter-spacing: 0.04em;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 .empty {
   margin: 24px var(--page-x);

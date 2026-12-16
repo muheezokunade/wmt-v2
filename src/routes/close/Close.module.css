@@ -76,3 +76,21 @@
   background: linear-gradient(90deg, var(--look-orange), var(--look-gold));
   color: var(--look-on-bright);
 }
+
+.lookCard { display: contents; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.lookCard, .shareGroup) {
+  display: block;
+  padding: .875rem;
+  margin-block: .625rem;
+  background: var(--surface);
+  border: 1px solid var(--look-card-border);
+  border-radius: var(--radius-button);
+  box-shadow: var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.lookCard, .shareGroup) > .h2:first-child {
+  margin-top: 0;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard {
+  background: var(--tint-quran);
+  border-color: var(--look-secondary-border);
+}

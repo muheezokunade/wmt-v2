@@ -52,7 +52,7 @@
 .itemLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .badge { font-size: 0.6875rem; letter-spacing: 0.06em; font-weight: 700; color: var(--ink-muted); white-space: nowrap; }
 .badgeBad { color: var(--danger); }
-.badgeOk { color: var(--accent); }
+.badgeOk { color: var(--look-accent-text, var(--accent)); }
 .detail { padding: 18px; border: 1px solid var(--line); border-radius: 4px; }
 .detailLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
 .detailTitle { margin: 6px 0 0; font-size: 1.125rem; font-weight: 700; }

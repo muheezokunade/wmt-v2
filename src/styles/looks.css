@@ -5,6 +5,7 @@
   --look-plain-line: #ececec;
 }
 [data-look="dawn"] {
+  --look-base: #f6f1e8;
   --look-page: linear-gradient(180deg, #f6f1e8 0%, #f3ede3 50%, #f6f1e8 100%);
   --look-sky: image-set(url('/img/theme/dawn-sunrise-1x.webp') 1x, url('/img/theme/dawn-sunrise-2x.webp') 2x);
   --look-sky-fade: linear-gradient(180deg, rgba(246,241,232,.55) 0%, rgba(246,241,232,.05) 40%, rgba(246,241,232,0) 82%, #f6f1e8 100%);
@@ -28,7 +29,11 @@
   --look-secondary-border: rgba(28,36,51,.12);
   --look-secondary-ink: #1c2433;
   --accent: #13907c;
-  --look-label: #b45a0e;
+  /* The exact artwork orange misses AA on the cream background; keep it as a swatch,
+     but use the darker neighbouring tone for small text. */
+  --look-label-swatch: #b45a0e;
+  --look-label: #9f4d0b;
+  --look-accent-text: #0c6d5b;
   --look-bismillah: #8a4a12;
   --look-nav: rgba(250,247,241,.94);
   --danger: #b3362b;
@@ -39,6 +44,7 @@
 }
 
 [data-look="dusk"] {
+  --look-base: #141118;
   --look-page: linear-gradient(180deg, #141118 0%, #1a1726 40%, #141118 100%);
   --look-sky: image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x);
   --look-sky-fade: linear-gradient(180deg, rgba(20,17,24,.62) 0%, rgba(20,17,24,.10) 46%, rgba(20,17,24,.55) 78%, #141118 100%);
@@ -62,6 +68,7 @@
   --look-secondary-border: rgba(255,255,255,.30);
   --look-secondary-ink: #fff;
   --accent: #7fe0cf;
+  --look-accent-text: #7fe0cf;
   --look-label: #ffc27a;
   --look-bismillah: #ffe2b8;
   --look-nav: rgba(20,17,24,.86);
@@ -139,3 +146,11 @@ html:is([data-look="dawn"], [data-look="dusk"]):not([data-reader-theme]) select 
   appearance: auto;
   padding-inline-end: 14px;
 }
+
+@media (display-mode: standalone) {
+  html:is([data-look="dawn"], [data-look="dusk"]) #wmt-splash {
+    background: var(--look-base);
+  }
+}
+
+html[data-look="dusk"] { color-scheme: dark; }

@@ -1,0 +1,92 @@
+name: TH-01 Looks visual checks (isolated)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/looks-local.yml'
+      - 'scripts/looks/**'
+      - 'src/styles/looks.css'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: looks-local-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      PROJECT_REF: local
+      E2E_EMAIL: qa-e2e@example.test
+      LOOKS_AUTHENTICATED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || 'main' }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: candidate/.nvmrc
+          cache: npm
+          cache-dependency-path: |
+            candidate/package-lock.json
+            baseline/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Install dependencies and Chromium
+        run: |
+          (cd baseline && npm ci --no-audit --no-fund)
+          (cd candidate && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+      - name: Prepare the same synthetic session for both app versions
+        working-directory: candidate
+        run: |
+          supabase start -x studio,imgproxy,vector,logflare,supavisor >"$RUNNER_TEMP/looks-supabase-start.log" 2>&1 || { echo "Isolated Supabase startup failed"; exit 1; }
+          status=$(supabase status -o json)
+          api=$(jq -er .API_URL <<<"$status")
+          db=$(jq -er .DB_URL <<<"$status")
+          anon=$(jq -er '.PUBLISHABLE_KEY // .ANON_KEY' <<<"$status")
+          service=$(jq -er '.SECRET_KEY // .SERVICE_ROLE_KEY' <<<"$status")
+          case "$api" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1;; esac
+          case "$db" in postgres://*@127.0.0.1:*/*|postgresql://*@127.0.0.1:*/*) ;; *) exit 1;; esac
+          printf '::add-mask::%s\n' "$anon" "$service" "$db"
+          SUPABASE_URL="$api" SUPABASE_ANON_KEY="$anon" SUPABASE_SERVICE_KEY="$service" node e2e/setup-member.mjs
+          psql "$db" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          psql "$db" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql
+          {
+            echo "VITE_SUPABASE_URL=$api"
+            echo "VITE_SUPABASE_ANON_KEY=$anon"
+            echo "LOOKS_LOCAL_SUPABASE_URL=$api"
+          } >> "$GITHUB_ENV"
+      - name: Compare Plain, Dawn and Dusk using only loopback
+        working-directory: candidate
+        run: |
+          (cd ../baseline && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) &
+          ref=$!
+          VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort &
+          candidate=$!
+          VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort &
+          off=$!
+          trap 'kill "$ref" "$candidate" "$off" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5174/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5175/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/looks/check.mjs
+      - name: Publish screenshots and exact pixel and contrast results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: th-01-looks-local-${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate/test-results/looks
+          if-no-files-found: ignore
+          retention-days: 14

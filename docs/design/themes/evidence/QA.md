@@ -1,0 +1,61 @@
+# TH-01 local browser evidence
+
+Baseline: main at `1aaf45471e51ae3dc519954ac665bc04f40e50e6`. Anonymous synthetic fixtures and public routes; Chromium at **390, 820, 1440 CSS pixels**. This is not an exhaustive authenticated or admin-role review.
+
+- Flag-off Plain: 134 / 135 exact screenshot matches. Goal editor at 390 had an 11-pixel rounded-border mismatch; repeating **main against itself** on that screen changed 17 pixels, so the renderer is not stable enough to call it an exact pass. We did not set a tolerance. At 820 and 1440 the controlled recheck was exact.
+- Flag-on Plain also includes the deliberate Look picker on Settings; it is compared independently from the flag-off shipped state.
+- axe: 0 automatic contrast violations across 405 captures. Photos and translucent/gradient backgrounds leave incomplete nodes; inspect them visually and verify WCAG AA before sign-off.
+- Browser exercised the four picker choices, Dusk persistence after reload, Auto switching at Fajr on visibility, the address-bar colours, the flag-off hidden row, and independent Sepia Qur’an paper over Dusk app chrome.
+- [Seven side-by-side design comparisons](README.md). [Runbook and reproduction](../VERIFY.md).
+
+In the table, **0** means no axe colour-contrast violation for that look at any tested width; it is not a visual sign-off. Public rows intentionally use Plain in all cases.
+
+| Preview or route | Flag-off changed pixels (390 / 820 / 1440) | Dawn axe | Dusk axe |
+| --- | --- | --- | --- |
+| `/dev/today` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/goals` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/community` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/quran` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/family` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/today/close` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/settings` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/goals/new` | 11 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/goals/plan` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/today/notifications` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/community/new` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/community/post/sample` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/community/moderation` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/seasons` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/weekly-story` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/learn` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/money` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/money/goals` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/money/budget` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/donations` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/donations/history` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/quran/read?page=604` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/quran/index` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/quran/revision` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/quran/check` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/membership?paid` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/membership?renewal` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/delete` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/admin-payments` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/family/admin` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/members` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/free-days` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/missed-days` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/you/extensions` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/signin` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/not-a-real-looks-route` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/dev/crash` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/about` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/privacy` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/signin/code` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/invite/looks-synthetic` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/verify/looks-synthetic` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/terms` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+| `/contact` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+Remaining: authenticated route-shell matrix, record-specific and full admin-role views, and manual contrast review over photos/glass. Do not treat the screenshot fixtures as proof for untested production route states.

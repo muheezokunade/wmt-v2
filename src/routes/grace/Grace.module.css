@@ -14,7 +14,7 @@
 .rowTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
 .rowSub { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
 .tag { font-size: 0.6875rem; letter-spacing: 0.06em; font-weight: 700; color: var(--ink-muted); }
-.tagOk { color: var(--accent); }
+.tagOk { color: var(--look-accent-text, var(--accent)); }
 .tagBad { color: var(--danger); }
 .card { margin-top: 12px; padding: 14px 16px; background: var(--chip); border-radius: 4px; }
 .cardText { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; }

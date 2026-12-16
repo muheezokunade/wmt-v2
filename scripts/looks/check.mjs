@@ -1,5 +1,5 @@
 /** TH-01 local-only visual/contrast harness. It never opens staging or production. */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chromium, expect } from '@playwright/test';
@@ -14,7 +14,23 @@ const local = new Set(['127.0.0.1', 'localhost', '[::1]']);
 if ([ref, candidate, plainCandidate].some((url) => !local.has(url.hostname) || url.protocol !== 'http:') || new Set([ref.origin, candidate.origin, plainCandidate.origin]).size !== 3) {
   throw new Error('Use three distinct local HTTP servers. Remote environments are not allowed.');
 }
-const fixed = new Date('2026-12-16T09:30:00Z');
+const testAuth = process.env.LOOKS_AUTHENTICATED === '1';
+const fixed = testAuth ? new Date() : new Date('2026-12-16T09:30:00Z');
+let syntheticSession;
+let localApi;
+if (testAuth) {
+  localApi = new URL(process.env.LOOKS_LOCAL_SUPABASE_URL ?? 'http://127.0.0.1:54321');
+  if (!local.has(localApi.hostname) || localApi.protocol !== 'http:') throw new Error('Use isolated local Supabase.');
+  const session = await readFile('e2e/.auth/session.json', 'utf8');
+  const parsed = JSON.parse(session);
+  const claims = JSON.parse(Buffer.from(parsed.access_token.split('.')[1], 'base64url').toString());
+  const issuer = new URL(claims.iss);
+  if (!local.has(issuer.hostname) || issuer.port !== localApi.port ||
+      !/^[^@]+@example\.test$/i.test(parsed.user?.email ?? '') || claims.role !== 'authenticated') {
+    throw new Error('Only the existing isolated local synthetic fixture session is allowed.');
+  }
+  syntheticSession = session;
+}
 const routes = [
   ['today', '/dev/today'], ['goals', '/dev/goals'], ['community', '/dev/community'],
   ['grow-quran', '/dev/quran'], ['you', '/dev/you'], ['family', '/dev/family'],
@@ -32,9 +48,25 @@ const routes = [
   ['admin-families', '/dev/family/admin'], ['admin-members', '/dev/you/members'],
   ['admin-free-days', '/dev/you/free-days'], ['admin-missed-days', '/dev/you/missed-days'],
   ['admin-extensions', '/dev/you/extensions'], ['signin', '/signin'],
+  ['signin-code', '/signin/code'], ['invite-empty', '/invite/looks-synthetic'],
+  ['certificate-verify-excluded', '/verify/looks-synthetic'],
+  ['terms-excluded', '/terms'], ['contact-excluded', '/contact'],
   ['not-found', '/not-a-real-looks-route'], ['route-error', '/dev/crash'],
   ['website-excluded', '/about'], ['public-excluded', '/privacy'],
 ];
+const memberRoutes = testAuth ? [
+  ['member-today', '/today'], ['member-close', '/today/close'], ['member-week', '/today/week'],
+  ['member-goals', '/goals'], ['member-goals-year', '/goals/year'], ['member-goals-archive', '/goals/archive'],
+  ['member-goals-new', '/goals/new'], ['member-goals-plan', '/goals/plan'],
+  ['member-community', '/community'], ['member-family-view', '/community?tab=family'],
+  ['member-seasons-view', '/community?tab=seasons'], ['member-family', '/community/family'],
+  ['member-community-new', '/community/new'], ['member-notifications', '/notifications'],
+  ['member-grow', '/grow/quran'], ['member-learn', '/grow/learn'], ['member-money', '/grow/money'],
+  ['member-you', '/you'], ['member-settings', '/you/settings'], ['member-membership', '/you/membership'],
+  ['member-grace', '/you/grace'], ['member-pause', '/you/grace/pause'], ['member-comeback', '/you/grace/comeback'],
+  ['member-certificates', '/you/certificates'], ['member-delete', '/you/delete'],
+  ...Array.from({ length: 6 }, (_, i) => [`member-welcome-${i + 1}`, `/welcome/${i + 1}`]),
+] : [];
 const sizes = [[390, 844], [820, 1180], [1440, 900]];
 const filter = process.env.LOOKS_ROUTE_FILTER ? new RegExp(process.env.LOOKS_ROUTE_FILTER) : /^/;
 const output = path.resolve(process.env.LOOKS_OUTPUT ?? 'test-results/looks');
@@ -42,9 +74,9 @@ await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: process.env.LOOKS_CHROMIUM || undefined,
-  args: ['--no-sandbox'],
+  args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text'],
 });
-const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin]);
+const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin, ...(localApi ? [localApi.origin] : [])]);
 const statuses = [];
 let picker;
 async function checkPicker() {
@@ -76,6 +108,17 @@ async function checkPicker() {
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f6f1e8');
     await page.goto(new URL('/about', candidate).href);
     await expect(page.locator('html')).toHaveAttribute('data-look', 'plain');
+    await page.goto(new URL('/dev/quran/read?page=604', candidate).href);
+    await page.evaluate(() => {
+      localStorage.setItem('wmt.look', 'dusk');
+      localStorage.setItem('wmt-reader-theme', 'sepia');
+    });
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'dusk');
+    await expect(page.locator('[data-theme="sepia"]')).toBeVisible();
+    const readingPaper = page.locator('[data-reading-paper]').first();
+    await expect(readingPaper).toHaveCSS('color', 'rgb(59, 47, 32)');
+    await expect(page.getByRole('heading', { name: 'Mushaf' })).toHaveCSS('color', 'rgb(255, 255, 255)');
     await page.addInitScript(() => localStorage.setItem('wmt.look', 'dawn'));
     await page.goto(new URL('/dev/you/settings', plainCandidate).href);
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
@@ -86,7 +129,7 @@ async function checkPicker() {
   }
 }
 
-async function capture({ origin, pathname, label, expected, size, checkAxe }) {
+async function capture({ origin, pathname, label, expected, size, checkAxe, useSession }) {
   const [width, height] = size;
   const ctx = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 1, locale: 'en-GB', timezoneId: 'Africa/Lagos',
@@ -102,13 +145,24 @@ async function capture({ origin, pathname, label, expected, size, checkAxe }) {
         ? route.continue() : route.abort();
     });
     await page.clock.setFixedTime(fixed);
-    await page.addInitScript((theme) => localStorage.setItem('wmt.look', theme), label);
+    await page.addInitScript(({ theme, session }) => {
+      localStorage.setItem('wmt.look', theme);
+      if (session) {
+        localStorage.setItem('wmt.remember_until', String(Date.now() + 86_400_000));
+        localStorage.setItem('wmt-auth', session);
+      }
+      if (location.pathname === '/signin/code') {
+        sessionStorage.setItem('wmt.signin.email', 'member@example.test');
+        sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
+      }
+    }, { theme: label, session: useSession ? syntheticSession : null });
     await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 10000 });
     await page.evaluate(async () => { await document.fonts.ready; });
     const shown = await page.locator('html').getAttribute('data-look');
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
+    if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     const png = await page.screenshot({ animations: 'disabled', fullPage: true });
@@ -124,7 +178,9 @@ async function capture({ origin, pathname, label, expected, size, checkAxe }) {
         for (const node of item.nodes) incomplete.push(node.target);
       }
     }
-    return { png, violations, incomplete, horizontalScroll, pageErrors };
+    const unexpectedErrors = pathname === '/dev/crash'
+      ? pageErrors.filter((error) => error !== 'A test crash (/dev/crash)') : pageErrors;
+    return { png, violations, incomplete, horizontalScroll, pageErrors: unexpectedErrors };
   } finally {
     await ctx.close();
   }
@@ -145,7 +201,7 @@ async function countPixels(a, b) {
 }
 
 try {
-  const targets = routes.filter(([slug]) => filter.test(slug));
+  const targets = [...routes, ...memberRoutes].filter(([slug]) => filter.test(slug));
   if (!targets.length) throw new Error('No routes matched the filter.');
   try {
     await checkPicker();
@@ -158,14 +214,21 @@ try {
     const [width] = size;
     for (const [slug, pathname] of targets) {
       const row = { slug, pathname, width, looks: {} };
+      const useSession = slug.startsWith('member-');
       try {
-        const prior = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false });
+        const prior = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
         await writeFile(path.join(output, `${width}-${slug}-main.png`), prior.png);
-        const plainOff = await capture({ origin: plainCandidate, pathname, label: 'dusk', expected: 'plain', size, checkAxe: false });
+        const plainOff = await capture({ origin: plainCandidate, pathname, label: 'dusk', expected: 'plain', size, checkAxe: false, useSession });
+        await writeFile(path.join(output, `${width}-${slug}-flag-off.png`), plainOff.png);
         row.plain = await countPixels(prior.png, plainOff.png);
+        if (row.plain.changedPixels !== 0) {
+          // Keep strict exact-pixel pass criteria. Give reviewers a control for renderer jitter.
+          const control = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
+          row.baselineRepeat = await countPixels(prior.png, control.png);
+        }
         for (const label of ['plain', 'dawn', 'dusk']) {
           const expected = slug.endsWith('-excluded') ? 'plain' : label;
-          const { png, ...result } = await capture({ origin: candidate, pathname, label, expected, size, checkAxe: true });
+          const { png, ...result } = await capture({ origin: candidate, pathname, label, expected, size, checkAxe: true, useSession });
           await writeFile(path.join(output, `${width}-${slug}-${label}.png`), png);
           row.looks[label] = result;
           if (label === 'plain') row.enabledPlain = await countPixels(prior.png, png);
@@ -182,5 +245,5 @@ try {
   await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, routes: statuses }, null, 2));
 }
 if (!picker?.passed || statuses.some((row) => row.error || row.plain?.changedPixels !== 0
-  || (row.slug !== 'settings' && row.enabledPlain?.changedPixels !== 0)
+  || (!['settings', 'member-settings'].includes(row.slug) && row.enabledPlain?.changedPixels !== 0)
   || Object.values(row.looks).some((value) => value.horizontalScroll || value.violations.length || value.pageErrors.length))) process.exitCode = 1;

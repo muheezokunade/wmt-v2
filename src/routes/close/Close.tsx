@@ -176,55 +176,63 @@ export function Component() {
           </div>
         </section>
 
-        <h2 className={s.h2} id="mood-h">
-          How was today?
-        </h2>
-        <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
-          {MOODS.map((m) => (
-            <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
-              {m.label}
+        <div className={s.lookCard}>
+          <h2 className={s.h2} id="mood-h">
+            How was today?
+          </h2>
+          <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
+            {MOODS.map((m) => (
+              <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={s.lookCard}>
+          <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
+            One thing you are grateful for
+          </label>
+          <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
+        </div>
+
+        <div className={`${s.lookCard} ${s.reflectionCard}`}>
+          <h2 className={s.h2}>Your reflection</h2>
+          <div className={s.promptRow}>
+            <p className={s.prompt}>{prompt}</p>
+            <button type="button" className={s.textBtn} onClick={() => setOffset((o) => o + 1)}>
+              Another prompt
             </button>
-          ))}
+          </div>
+          <div className={s.modes}>
+            <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
+              options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
+          </div>
+          {mode === 'write' ? (
+            <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
+          ) : voiceId ? (
+            <p className={s.muted} role="status">
+              Voice reflection saved. It goes with your entry.
+            </p>
+          ) : (
+            <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
+          )}
         </div>
 
-        <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
-          One thing you are grateful for
-        </label>
-        <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
-
-        <h2 className={s.h2}>Your reflection</h2>
-        <div className={s.promptRow}>
-          <p className={s.prompt}>{prompt}</p>
-          <button type="button" className={s.textBtn} onClick={() => setOffset((o) => o + 1)}>
-            Another prompt
-          </button>
-        </div>
-        <div className={s.modes}>
-          <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
-            options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
-        </div>
-        {mode === 'write' ? (
-          <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
-        ) : voiceId ? (
-          <p className={s.muted} role="status">
-            Voice reflection saved. It goes with your entry.
-          </p>
-        ) : (
-          <VoiceRecorder targetSeconds={60} minSeconds={1} maxSeconds={60} onSend={onVoice} sendError={error} onState={setVoiceState} />
-        )}
-
-        <h2 className={s.h2}>Tomorrow starts with</h2>
-        <div className={s.tomorrow}>
-          {(tomorrow.data ?? []).slice(0, 3).map((t) => (
-            <div key={t.title} className={s.tRow}>
-              <span className={s.tWhen}>{taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null })}</span>
-              <span>
-                {t.title}
-                {t.must && <span className={s.must}>MUST</span>}
-              </span>
-            </div>
-          ))}
-          {tomorrow.data && tomorrow.data.length === 0 && <p className={s.muted}>Nothing set for tomorrow yet.</p>}
+        <div className={s.lookCard}>
+          <h2 className={s.h2}>Tomorrow starts with</h2>
+          <div className={s.tomorrow}>
+            {(tomorrow.data ?? []).slice(0, 3).map((t) => (
+              <div key={t.title} className={s.tRow}>
+                <span className={s.tWhen}>{taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null })}</span>
+                <span>
+                  {t.title}
+                  {t.must && <span className={s.must}>MUST</span>}
+                </span>
+              </div>
+            ))}
+            {tomorrow.data && tomorrow.data.length === 0 && <p className={s.muted}>Nothing set for tomorrow yet.</p>}
+          </div>
         </div>
 
         {/* D-18 (Dec-40): share this entry with any of family, buddy, mentor. Private by default. */}

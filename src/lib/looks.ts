@@ -17,7 +17,7 @@ export function isPublicLookRoute(pathname: string): boolean {
   const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
   return ['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
     || /^(?:\/dev)?\/join(?:\/|$)/.test(path)
-    || /^\/(?:privacy|terms|contact)(?:\/|$)/.test(path);
+    || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path);
 }
 
 const toMinute = (value: unknown): number | null =>
@@ -43,12 +43,13 @@ export function resolveLook(enabled: boolean, stored: unknown, now: Date, prayer
   if (choice !== 'auto') return choice;
   let start = toMinute(prayers?.fajr);
   let end = toMinute(prayers?.maghrib);
-  if (start === null || end === null || start >= end) {
+  if (start === null || end === null || start === end) {
     start = 360;
     end = 1110;
   }
   const current = clockMinute(now, prayers?.tz);
-  return current >= start && current < end ? 'dawn' : 'dusk';
+  const daylight = start < end ? current >= start && current < end : current >= start || current < end;
+  return daylight ? 'dawn' : 'dusk';
 }
 
 let deviceChoice: LookChoice | undefined;

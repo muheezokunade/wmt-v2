@@ -15,3 +15,12 @@ Install Playwright Chromium locally, then run `node scripts/looks/check.mjs` fro
 Compare Plain with the flag off everywhere. With the flag on, Plain should still match outside Settings; the four-choice picker is a deliberate difference inside Settings. Axe cannot determine contrast over some photos, gradients and translucency; an empty violations list is not a claim that all manual contrast checks passed.
 
 The preview harness is not a substitute for checking authenticated routes without a preview fixture or checking the production route shell. Keep the PR draft until the sitewide matrix and the seven visual comparisons have been reviewed. The public website and legal pages stay Plain in all cases; the app's route errors and not-found screen are in scope. The Qur’an reading modes must remain independent; check the frame separately from the reading surface.
+
+For the optional signed-in matrix, prepare only the synthetic local fixture using the setup already
+documented in `.github/workflows/e2e-local.yml`. Point all three hosts to **the same isolated local
+Supabase** before starting them. Run with `LOOKS_AUTHENTICATED=1`, the loopback
+`LOOKS_LOCAL_SUPABASE_URL`, and optionally `LOOKS_ROUTE_FILTER='^member-'`. The runner refuses a
+session that was not issued by local Supabase to the existing `@example.test` fixture. It reads that
+fixture session in memory and never copies it into screenshots or reports. The default matrix needs no
+auth setup. Dynamic detail routes not seeded by the default fixture and full admin-role views still
+require their own isolated synthetic records.

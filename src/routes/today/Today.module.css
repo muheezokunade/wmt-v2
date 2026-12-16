@@ -1,7 +1,7 @@
 /* Today (canvas "Today (chosen)") */
 .body { padding: 0 var(--page-x) 24px; }
 .status { color: var(--ink-muted); }
-.statusOk { color: var(--accent); }
+.statusOk { color: var(--look-accent-text, var(--accent)); }
 
 .hero { margin: 16px calc(-1 * var(--page-x)) 0; padding: 36px var(--page-x) 24px; background: var(--tint-today); }
 /* UI audit finding 2: the arc and its centre text share one grid cell, so larger text grows the
@@ -77,7 +77,7 @@
 .salah { padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
 .salahLabel { font-size: 0.8125rem; color: var(--ink-muted); }
 .salahNote { margin: 0 0 8px; padding: 10px 12px; border-radius: 4px; background: var(--tint-quran); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
-.salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+.salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--look-accent-text, var(--accent)); cursor: pointer; }
 .salahGotIt::before { content: ''; position: absolute; inset: -12px -8px; }
 .salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .salahHead .salahGotIt { flex: none; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
