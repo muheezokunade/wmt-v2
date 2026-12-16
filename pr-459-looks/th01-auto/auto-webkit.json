@@ -4,32 +4,26 @@
     "width": 390,
     "look": "dusk to dawn",
     "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
+      "expect(locator).toHaveAttribute(expected) failed  Locator:  locator('html') Expected: \"dawn\" Received: \"dusk\" Timeout:  3000ms"
     ]
   },
   {
     "state": "Fajr passes while the app is open, Reduce motion",
     "width": 390,
     "look": "dusk to dawn",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "Maghrib passes while the app is open",
     "width": 390,
     "look": "dawn to dusk",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "Maghrib passes while the app is open, Reduce motion",
     "width": 390,
     "look": "dawn to dusk",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "first frame of a reload at 05:59, no saved times",
@@ -59,34 +53,25 @@
     "state": "Fajr passes while the app is open",
     "width": 1440,
     "look": "dusk to dawn",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "Fajr passes while the app is open, Reduce motion",
     "width": 1440,
     "look": "dusk to dawn",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "Maghrib passes while the app is open",
     "width": 1440,
     "look": "dawn to dusk",
-    "problems": [
-      "the fade marker stayed",
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "Maghrib passes while the app is open, Reduce motion",
     "width": 1440,
     "look": "dawn to dusk",
-    "problems": [
-      "page error TypeError: undefined is not an object (evaluating 't.waiting')"
-    ]
+    "problems": []
   },
   {
     "state": "first frame of a reload at 05:59, no saved times",
