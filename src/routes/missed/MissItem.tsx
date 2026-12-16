@@ -87,7 +87,7 @@ export function Component() {
   const mine = it.member_id === it.owner_id;
   const name = it.member?.first_name ?? 'your buddy';
   const due = dueText(it.due_at, timeZone);
-  const overdue = Date.parse(it.due_at) <= Date.now();
+  const overdue = Date.parse(it.due_at) <= Date.now() && !it.held;
   const cost = BAIL_COST[it.kind];
 
   async function onVoice(recording: Recording) {
@@ -152,6 +152,7 @@ export function Component() {
             <div className={s.contextLine}>
               {(it.status === 'open' || it.status === 'submitted') && contextLine}
               {overdue && it.status === 'open' ? ' · overdue' : ''}
+              {it.held && it.status === 'open' ? ' · waits for the pardon panel' : ''}
             </div>
           </div>
         </div>

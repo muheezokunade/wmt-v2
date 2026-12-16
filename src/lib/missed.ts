@@ -18,6 +18,8 @@ export type MissItem = {
   status: MissStatus;
   note: string | null;
   submitted_at: string | null;
+  /** A pardon for that day is being decided: what I owe for it doesn't block ticking meanwhile (Muheez, 16 Dec). */
+  held?: boolean;
   /** The member whose day was missed (for a buddy note): first name and Brother/Sister. */
   member: { first_name: string | null; gender: 'brother' | 'sister' | null } | null;
 };
@@ -38,6 +40,25 @@ async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissI
   });
 }
 
+/**
+ * Marks what is held by an open pardon request, the way private.overdue_items judges it. If that can't be
+ * read, the items still show, as not held: the server decides whether a tick counts.
+ */
+async function withHolds(items: MissItem[]): Promise<MissItem[]> {
+  const mine = items.filter((i) => i.status === 'open' && i.owner_id === i.member_id);
+  const first = mine[0];
+  if (!first) return items;
+  try {
+    const { data, error } = await supabase().from('pardon_requests').select('space_id, day').eq('member_id', first.owner_id).eq('status', 'open')
+      .in('day', [...new Set(mine.map((i) => i.day))]);
+    if (error) return items;
+    const open = new Set(((data ?? []) as Array<{ space_id: string; day: string }>).map((r) => `${r.space_id} ${r.day}`));
+    return items.map((i) => ({ ...i, held: mine.includes(i) && open.has(`${i.space_id} ${i.day}`) }));
+  } catch {
+    return items;
+  }
+}
+
 export const missItemsKey = (spaceId: string, userId: string) => ['miss-items', spaceId, userId] as const;
 
 /** What I owe that isn't done yet: open, or sent and waiting for an admin. Soonest first. */
@@ -55,7 +76,7 @@ export function useMyMissItems(spaceId: string, userId: string | null) {
         .in('status', ['open', 'submitted'])
         .order('due_at');
       if (error) throw error;
-      return withMembers((data ?? []) as Array<Omit<MissItem, 'member'>>);
+      return withHolds(await withMembers((data ?? []) as Array<Omit<MissItem, 'member'>>));
     },
   });
 }
@@ -68,7 +89,7 @@ export function useMissItem(id: string | undefined) {
       const { data, error } = await supabase().from('miss_items').select(COLUMNS).eq('id', id as string).maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      const [item] = await withMembers([data as Omit<MissItem, 'member'>]);
+      const [item] = await withHolds(await withMembers([data as Omit<MissItem, 'member'>]));
       return item ?? null;
     },
   });
@@ -112,16 +133,19 @@ const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother'
 
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
- * item due). Overdue items come first because they stop ticking.
+ * item due). Overdue items come first because they stop ticking, unless a pardon is being decided.
  */
 export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean } | null {
   const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
-  const item = open[0];
+  const item = open.find((i) => Date.parse(i.due_at) <= now && !i.held) ?? open.find((i) => !i.held) ?? open[0];
   if (!item) return null;
-  const overdue = Date.parse(item.due_at) <= now;
+  const overdue = Date.parse(item.due_at) <= now && !item.held;
   const due = dueText(item.due_at, timeZone, now);
   const to = `/today/item/${item.id}`;
   const name = item.member?.first_name ?? 'Your buddy';
+  if (item.held) {
+    return { text: 'Your pardon is being decided. You can keep ticking until then.', label: item.kind === 'donation' ? 'Upload proof' : 'Record voice note', to, blocked: false };
+  }
   if (item.note) {
     return { text: `An admin asked you to send it again: ${item.note}`, label: item.kind === 'donation' ? 'Upload proof' : 'Record again', to, blocked: overdue };
   }
