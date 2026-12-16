@@ -1,17 +1,19 @@
 # TH-01: evidence for the second half of the screens
 
-Baseline: `main` at `1aaf454`. Made-up data only, local Chromium, at 390, 820 and 1440.
+Baseline: `main` at `ca7e792`, which includes the locked certificate fix (#453). Candidate: `aa9badc`. Made-up data only, local Chromium, at 390, 820 and 1440.
 
 | Check | Result |
 | --- | --- |
-| Plain against `main`, looks off | **532 of 532 captures identical** (zero-pixel threshold) |
-| Plain against `main`, looks on and Plain chosen | **532 of 532 identical** |
-| axe contrast, Dawn and Dusk | **0 violations** |
-| axe contrast, Plain | 9, all on the locked certificate, and the same 9 on `main` |
+| Plain against `main`, looks off | **574 of 574 captures identical** (zero-pixel threshold), first half included |
+| Plain against `main`, looks on and Plain chosen | **571 of 571 identical**. Settings is left out at each width, because it gains the Looks picker. |
+| axe contrast, Plain, Dawn and Dusk | **0 violations** |
+| Signed-in check in hosted CI | [126 of 126 identical, 0 contrast violations](https://github.com/muheezokunade/wmt-v2/actions/runs/49827555322/job/153526524209) |
 | Painted contrast (text against the pixels really behind it) | 1,022 captures, 23,576 text samples; the last 3 flags were text scrolled out of view in an open sheet, and the recheck of those screens was clean |
 | Page errors | None, apart from the deliberate test crash |
 
-The full run was on `c889280`. After it, two things changed: the reading settings' mode switch got a visible track in Dawn, and the check stopped the reader's line-fitting race (below). The four reader scenarios were then run three more times: 12 of 12 identical each time.
+The comparison and axe rows are from `aa9badc`. The full painted-contrast run was on `c889280`; after #453 it was rerun for the certificate screens only, and was clean.
+
+The script still exits 1 locally, for one reason: Comeback with one very long unbroken word scrolls sideways in Plain at 390. `main` does exactly the same (438 px wide on a 390 px screen).
 
 axe can't judge text over photos or see-through cards, so its zero alone proves little here. The painted-contrast check covers that. Neither replaces a person looking.
 
