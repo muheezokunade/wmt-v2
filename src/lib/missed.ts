@@ -85,6 +85,7 @@ export const bailOutMissItem = (itemId: string) => rpc('bail_out_miss_item', { p
 const FAILURES: Record<string, string> = {
   too_short: 'That recording is too short. Record the full length and send it again.',
   wrong_file: "That file can't be used for this. Try again.",
+  file_already_used: 'That file was already sent for another missed day. Please send a new one.',
   not_open: 'This has already been dealt with.',
   not_enough_coins: "You don't have enough coins for that bail-out.",
   no_bail_out: "A buddy note can't be bailed out.",
