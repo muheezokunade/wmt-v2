@@ -69,10 +69,12 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .quietRow {
   background: var(--look-alert);
   box-shadow: inset 0 0 0 1px var(--look-alert-border);
+  border-radius: var(--look-card-radius);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.post, .prompt) {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+  border-radius: var(--look-card-radius);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="family"]) .pct {
   border-radius: var(--radius-pill);

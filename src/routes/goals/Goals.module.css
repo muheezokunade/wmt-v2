@@ -336,7 +336,7 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .goal {
   background: var(--surface);
-  border-radius: var(--radius-button);
+  border-radius: var(--look-card-radius);
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
   padding-inline: .875rem;
   margin-bottom: .5rem;

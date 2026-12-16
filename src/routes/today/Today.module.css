@@ -130,12 +130,13 @@
   border: 1px solid var(--look-glass-border);
   box-shadow: var(--look-glass-shadow);
   backdrop-filter: blur(var(--look-glass-blur));
-  border-radius: var(--radius-button);
+  border-radius: var(--look-card-radius);
   padding: .625rem .25rem;
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .alert {
   background: var(--look-alert);
   box-shadow: inset 0 0 0 1px var(--look-alert-border);
+  border-radius: var(--look-card-radius);
 }
 .arcTeal { stop-color: var(--accent); }
 .arcGold { stop-color: var(--look-gold); }
@@ -143,7 +144,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .arcSvg polyline { --look-arc-enabled: var(--look-arc-gradient); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.list, .quick) {
   background: var(--surface);
-  border-radius: var(--radius-button);
+  border-radius: var(--look-card-radius);
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { padding: 0 .875rem .5rem; }
