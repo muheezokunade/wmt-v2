@@ -137,7 +137,11 @@ export async function shoot(page, { fullPage = true } = {}) {
   if (await page.getByText('Unexpected Application Error!').count()) throw new Error('the screen crashed: ' + await page.locator('h3').first().textContent());
   await sameHost(page);
   // A whole page is taken from the top: opening a row scrolls to it, and the fixed bottom bar is drawn wherever that ended.
-  if (fullPage) { await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(60); }
+  // Until it stays there: the row's own scroll can come after its data.
+  if (fullPage) for (let still = 0, i = 0; still < 3 && i < 30; i += 1) {
+    still = await page.evaluate(() => { const at = scrollY; window.scrollTo({ top: 0, behavior: 'instant' }); return at === 0; }) ? still + 1 : 0;
+    await page.waitForTimeout(80);
+  }
   return page.screenshot({ animations: 'disabled', fullPage });
 }
 
@@ -200,8 +204,13 @@ export async function painted(page) {
     }
     return out;
   });
-  const image = await page.screenshot({ animations: 'disabled',
-    style: '#root * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }' });
+  // Put in the page and painted before the picture: WebKit can otherwise still show some of the text.
+  const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => done(null))); }));
+  const hide = await page.addStyleTag({ content: '#root * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; transition: none !important; }' });
+  await frames();
+  const image = await page.screenshot({ animations: 'disabled' });
+  await hide.evaluate((el) => el.remove());
+  await frames();
   const { data, info } = await sharp(image).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const low = [];
   for (const { value, fg, need, rects } of texts) {

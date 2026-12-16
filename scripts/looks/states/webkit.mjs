@@ -54,6 +54,10 @@ async function capture(engine, item, look, width, origin = origins.on) {
     return { facts, errors, low: ink.low, over: await sideways(page), image };
   } finally { await ctx.close(); }
 }
+const apart = async (w, c) => {
+  const [a, b] = await Promise.all([small(w.image), small(c.image)]);
+  return Math.round((a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length) * 10) / 10;
+};
 const small = (png) => sharp(png).removeAlpha().resize(130, 190, { fit: 'fill' }).blur(1).raw().toBuffer();
 /** Where a difference in height comes from: the smallest blocks that differ. */
 const taller = (w, c) => {
@@ -87,8 +91,7 @@ async function check(item, look, width) {
     try { w = await capture('webkit', item, look, width); } catch (error) { problems.push('WebKit could not reach it: ' + error.message.split('\n')[0]); }
     if (w) {
       problems.push(...problemsOf(w, c, look));
-      const [a, b] = await Promise.all([small(w.image), small(c.image)]);
-      gap = Math.round((a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length) * 10) / 10;
+      gap = await apart(w, c);
       if (gap > 9) problems.push(`looks different from Chromium (${gap})`);
       const name = `${width}-${item.name}-${look}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
       await save('webkit-' + name, w.image);
@@ -98,8 +101,13 @@ async function check(item, look, width) {
       // The same screen on main, to tell what the looks add from what Safari showed already.
       try {
         const [wm, cm] = [await capture('webkit', item, 'plain', width, origins.main), await capture('chromium', item, 'plain', width, origins.main)];
-        const before = new Set(problemsOf(wm, cm, 'plain').map((p) => p.replace(/[\d.]+/g, '#')));
-        for (let i = 0; i < problems.length; i += 1) if (before.has(problems[i].replace(/[\d.]+/g, '#'))) problems[i] = 'main too: ' + problems[i];
+        // Class names carry a hash that differs between the two, so the blocks named after a height are left out.
+        const plain = (p) => p.replace(/ \([^()]*\.[^()]*\)$/, '').replace(/[\d.]+/g, '#');
+        const before = new Set(problemsOf(wm, cm, 'plain').map(plain));
+        // As different on main, give or take a third: the same engine difference, not the look.
+        const was = await apart(wm, cm);
+        if (gap !== null && gap > 9 && was > gap * 0.67) before.add(plain(`looks different from Chromium (${gap})`));
+        for (let i = 0; i < problems.length; i += 1) if (before.has(plain(problems[i]))) problems[i] = 'main too: ' + problems[i];
       } catch (error) { if (problems[0].startsWith('WebKit could not')) problems[0] = 'main too: ' + problems[0]; else problems.push('main: ' + error.message.split('\n')[0]); }
     }
   } catch (error) { problems.push('Chromium could not reach it: ' + error.message.split('\n')[0]); }

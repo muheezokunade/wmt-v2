@@ -22,7 +22,7 @@ async function check(state, width, look, run) {
 }
 const remember = (value) => `localStorage.setItem('wmt.look.prayers', '${JSON.stringify(value)}')`;
 const looks = async (page, look) => {
-  await expect(page.locator('html')).toHaveAttribute('data-look', look, { timeout: 3000 });
+  await expect(page.locator('html')).toHaveAttribute('data-look', look, { timeout: 10_000 }); // Real time: the first page in Safari's engine is slow to start.
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', BAR[look]);
 };
 /** Counts view transitions and keeps the length of the last fade. */
