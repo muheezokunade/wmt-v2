@@ -1,10 +1,45 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-look="plain">
   <head>
     <meta name="google" content="notranslate" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
+    <!-- TH-01: resolve the saved look before the first paint. Keep in sync with lib/looks.ts. -->
+    <script>
+      (() => {
+        if ('__WMT_LOOKS_ON__' !== 'true') return;
+        const path = location.pathname.replace(/\/+$/, '') || '/';
+        if (['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
+            || /^(?:\/dev)?\/join(?:\/|$)/.test(path) || /^\/(?:privacy|terms|transparency|contact)(?:\/|$)/.test(path)) return;
+        let look = 'plain';
+        try {
+          const choice = localStorage.getItem('wmt.look');
+          if (choice === 'dawn' || choice === 'dusk') look = choice;
+          if (choice === 'auto') {
+            let cache;
+            try { cache = JSON.parse(localStorage.getItem('wmt.look.prayers') || 'null'); } catch {}
+            const minute = (value) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
+              ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : null;
+            let start = minute(cache?.fajr), end = minute(cache?.maghrib);
+            if (start === null || end === null || start >= end) { start = 360; end = 1110; }
+            const now = new Date();
+            let current = now.getHours() * 60 + now.getMinutes();
+            if (typeof cache?.tz === 'string') {
+              try {
+                const f = new Intl.DateTimeFormat('en-GB', { timeZone: cache.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+                const parts = f.formatToParts(now);
+                current = Number(parts.find(p => p.type === 'hour').value) * 60 + Number(parts.find(p => p.type === 'minute').value);
+              } catch {}
+            }
+            look = current >= start && current < end ? 'dawn' : 'dusk';
+          }
+        } catch {}
+        document.documentElement.dataset.look = look;
+        document.querySelector('meta[name="theme-color"]').content =
+          { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' }[look];
+      })();
+    </script>
     <meta name="description" content="We Move Tomorrow: one day, one goal, one another." />
     <title>WMT</title>
 
