@@ -37,3 +37,15 @@
 .lockedLine { font-size: var(--fs-meta); color: var(--ink-muted); }
 .lockedTrack { margin-top: 16px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .lockedTrack > span { display: block; height: 4px; background: var(--accent); }
+
+/* Keep the original Plain fixture as-is. In the new looks the lock hint is readable,
+   with the muted card surface, instead of fading the text as well as the decoration. */
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .lockedPaper {
+  opacity: 1;
+  background: var(--surface);
+  border-color: var(--look-card-border);
+  box-shadow: var(--look-card-shadow);
+}
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .lockedTrack > span {
+  background: var(--look-progress);
+}

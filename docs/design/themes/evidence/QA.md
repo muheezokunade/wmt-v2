@@ -60,3 +60,10 @@ In the table, **0** means no axe colour-contrast violation for that look at any 
 | `/contact` | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 0 |
 
 Remaining: authenticated route-shell matrix, record-specific and full admin-role views, and manual contrast review over photos/glass. Do not treat the screenshot fixtures as proof for untested production route states.
+
+## Signed-in run on the isolated fixture
+
+[GitHub Actions run 49750692965](https://github.com/muheezokunade/wmt-v2/actions/runs/49750692965) covered 31 signed-in scenarios at three widths. The regular browser suite passed **266 tests** (49 skips), but the additional visual gate was red:
+
+- Exact flag-off Plain: **89 of 93**. Close at 820 changed 29 edge pixels; Money at 390 and 1440 changed 11 each (all three had a maximum RGB-channel difference of one). Goals Archive at 390 changed 34 pixels and the same baseline repeated against itself also changed 34. These cases are not exact passes; no threshold was relaxed.
+- Certificates: in this signed-in run the locked certificate raised **three Plain axe findings at each width**, and no Dawn/Dusk violations. Plain and main screenshots of Certificates were byte-identical in pixel data. The existing 0.4 opacity in the decorative locked card is outside the new palettes; changing its Plain text treatment would break exact Plain parity. The strict gate remains on, and subsequent runs collect baseline axe findings separately.

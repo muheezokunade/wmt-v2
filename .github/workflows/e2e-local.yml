@@ -131,6 +131,20 @@ jobs:
         run: |
           case "$SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1;; esac
           export LOOKS_LOCAL_SUPABASE_URL="$SUPABASE_URL"
+          # Read the IDs of records owned by the existing isolated synthetic fixture only.
+          case "$DB_URL" in postgres://*@127.0.0.1:*/*|postgresql://*@127.0.0.1:*/*) ;; *) exit 1;; esac
+          LOOKS_GOAL_ID=$(psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -v email="$E2E_EMAIL" <<'SQL'
+          select g.id from public.goals g join auth.users u on u.id=g.owner_id
+          where u.email=:'email' and g.title='Pray all five on time'
+          order by g.month desc, g.id limit 1;
+          SQL
+          )
+          LOOKS_MISS_ID=$(psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -v email="$E2E_EMAIL" <<'SQL'
+          select m.id from public.miss_items m join auth.users u on u.id=m.owner_id
+          where u.email=:'email' order by m.due_at desc, m.id limit 1;
+          SQL
+          )
+          export LOOKS_GOAL_ID LOOKS_MISS_ID
           (cd looks-main && npm ci --no-audit --no-fund)
           (cd looks-main && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) > looks-base.log 2>&1 &
           base=$!

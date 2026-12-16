@@ -54,14 +54,32 @@ const routes = [
   ['not-found', '/not-a-real-looks-route'], ['route-error', '/dev/crash'],
   ['website-excluded', '/about'], ['public-excluded', '/privacy'],
 ];
+const qaId = (name) => {
+  const value = process.env[name];
+  if (!value) return null;
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) throw new Error('Invalid local fixture identifier: ' + name);
+  return value;
+};
+const goalId = testAuth ? qaId('LOOKS_GOAL_ID') : null;
+const missId = testAuth ? qaId('LOOKS_MISS_ID') : null;
+const stamp = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', timeZone: 'Africa/Lagos' }).formatToParts(fixed);
+const year = stamp.find((p) => p.type === 'year').value;
+const month = stamp.find((p) => p.type === 'month').value;
 const memberRoutes = testAuth ? [
   ['member-today', '/today'], ['member-close', '/today/close'], ['member-week', '/today/week'],
   ['member-goals', '/goals'], ['member-goals-year', '/goals/year'], ['member-goals-archive', '/goals/archive'],
   ['member-goals-new', '/goals/new'], ['member-goals-plan', '/goals/plan'],
+  ['member-goals-review', `/goals/review/${year}-${month}`], ['member-goals-wrapped', `/goals/wrapped/${year}`],
+  ...(goalId ? [['member-goal-edit', `/goals/${goalId}/edit`]] : []),
+  ...(missId ? [['member-missed-note', `/today/item/${missId}`]] : []),
   ['member-community', '/community'], ['member-family-view', '/community?tab=family'],
   ['member-seasons-view', '/community?tab=seasons'], ['member-family', '/community/family'],
   ['member-community-new', '/community/new'], ['member-notifications', '/notifications'],
-  ['member-grow', '/grow/quran'], ['member-learn', '/grow/learn'], ['member-money', '/grow/money'],
+  ['member-grow', '/grow/quran'], ['member-quran-index', '/grow/quran/index'],
+  ['member-quran-revision', '/grow/quran/revision'], ['member-quran-check', '/grow/quran/check'],
+  ['member-learn', '/grow/learn'], ['member-money', '/grow/money'],
+  ['member-donations', '/grow/money/donations'], ['member-money-budget', '/grow/money/budget'],
+  ['member-money-plan', '/grow/money/plan'], ['member-money-goals', '/grow/money/goals'],
   ['member-you', '/you'], ['member-settings', '/you/settings'], ['member-membership', '/you/membership'],
   ['member-grace', '/you/grace'], ['member-pause', '/you/grace/pause'], ['member-comeback', '/you/grace/comeback'],
   ['member-certificates', '/you/certificates'], ['member-delete', '/you/delete'],
@@ -129,6 +147,20 @@ async function checkPicker() {
   }
 }
 
+async function assertSignedInScreen(page, pathname) {
+  const route = new URL(pathname, 'http://localhost').pathname;
+  if (route.startsWith('/welcome/')) {
+    await expect(page.getByRole('img', { name: /^Step \d+ of \d+$/ })).toBeVisible();
+  } else if (route === '/today/close') {
+    await expect(page.getByRole('heading', { name: 'Close your day', exact: true })).toBeVisible();
+  } else if (route === '/today/week') {
+    await expect(page.getByRole('region', { name: 'Weekly story' })).toBeVisible();
+  } else {
+    // A configuration/error gate can keep the requested URL, but not this signed-in tab bar.
+    await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
+  }
+}
+
 async function capture({ origin, pathname, label, expected, size, checkAxe, useSession }) {
   const [width, height] = size;
   const ctx = await browser.newContext({
@@ -164,6 +196,7 @@ async function capture({ origin, pathname, label, expected, size, checkAxe, useS
     const routeActual = new URL(page.url()).pathname;
     if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
+    if (useSession) await assertSignedInScreen(page, pathname);
     const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     const png = await page.screenshot({ animations: 'disabled', fullPage: true });
     const violations = [];
@@ -193,11 +226,22 @@ async function countPixels(a, b) {
     return { dimensions: [one.info.width, one.info.height, two.info.width, two.info.height] };
   }
   let changedPixels = 0;
+  let maxChannelDelta = 0;
+  const box = [one.info.width, one.info.height, -1, -1];
   for (let i = 0; i < one.data.length; i += 4) {
-    if (one.data[i] !== two.data[i] || one.data[i + 1] !== two.data[i + 1]
-      || one.data[i + 2] !== two.data[i + 2] || one.data[i + 3] !== two.data[i + 3]) changedPixels++;
+    let delta = 0;
+    for (let c = 0; c < 4; c++) delta = Math.max(delta, Math.abs(one.data[i + c] - two.data[i + c]));
+    if (!delta) continue;
+    changedPixels++;
+    maxChannelDelta = Math.max(maxChannelDelta, delta);
+    const x = i / 4 % one.info.width;
+    const y = Math.floor(i / 4 / one.info.width);
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], y);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], y);
   }
-  return { changedPixels };
+  return changedPixels ? { changedPixels, maxChannelDelta, box } : { changedPixels };
 }
 
 try {
@@ -216,7 +260,8 @@ try {
       const row = { slug, pathname, width, looks: {} };
       const useSession = slug.startsWith('member-');
       try {
-        const prior = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
+        const prior = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: true, useSession });
+        row.baselineContrast = prior.violations;
         await writeFile(path.join(output, `${width}-${slug}-main.png`), prior.png);
         const plainOff = await capture({ origin: plainCandidate, pathname, label: 'dusk', expected: 'plain', size, checkAxe: false, useSession });
         await writeFile(path.join(output, `${width}-${slug}-flag-off.png`), plainOff.png);
