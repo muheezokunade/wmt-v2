@@ -41,7 +41,7 @@ Every row: Plain identical ✅, Dawn ✅, Dusk ✅. Pictures are Dawn then Dusk 
 | `/grow/quran/read`, ayah sheet, `/grow/quran/memorise`, `/grow/quran/focus` | settings sheet, page and verse modes, word by word, revealed words, journal. Sepia and Dark paper checked by eye in both looks. | [05](second-half/05-quran-reader.jpg) |
 | `/grow/learn`, `/grow/learn/:course` | forms open, error, empty, loading, failed, missing course, long text | [06](second-half/06-learn.jpg) |
 | `/grow/money` and budget, plan, goals, zakat, new, edit | over budget, error, empty, loading, failed, zakat result, long text | [07](second-half/07-money.jpg) |
-| `/you/grace`, comeback, pause, `/today/item/:id` | sheet, date picker, error, empty, loading, long text, paused, every item status | [08](second-half/08-grace-missed.jpg) |
+| `/you/grace`, comeback, pause, `/today/item/:id` | sheet, date picker, error, empty, loading, long text, paused; items open, sent back, sent, confirmed and not found | [08](second-half/08-grace-missed.jpg) |
 | `/grow/money/donations`, `/you/certificates` and one certificate | empty, loading, failed, withdrawn, missing, long text. Print checked by eye in Dusk. | [09](second-half/09-donations-certificates.jpg) |
 | `/community/seasons/:id`, `/today/week`, `/community/post/:id`, `/community/new`, `/community/moderation` | running, ended and failed season, all five story cards, report, reply, recording | [10](second-half/10-seasons-story-feed.jpg) |
 | `/you/membership`, Move me, Report a problem, `/you/delete` | paid, unpaid, owner, renewal due, more time, errors, queued and refused moves, sheet, filled | [11](second-half/11-you.jpg) |
