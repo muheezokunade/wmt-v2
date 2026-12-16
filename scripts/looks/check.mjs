@@ -272,6 +272,14 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
+    if (pathname.startsWith('/dev/quran/read')) {
+      // The Mushaf fits its lines when the width changes or the fonts are first ready. The Qur'an fonts are
+      // blocked here, so a late fallback can leave one run unfitted: measure again, the same way on every side.
+      await page.setViewportSize({ width: width - 1, height });
+      await page.waitForTimeout(100);
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(100);
+    }
     await runSteps(page, steps);
     // A certificate prints its own address, and the three local servers differ only by port.
     await page.evaluate(() => {

@@ -87,7 +87,11 @@ try {
               colour.fillRect(0, 0, 1, 1);
               const fg = [...colour.getImageData(0, 0, 1, 1).data];
               const large = font >= 24 || (Number.parseInt(style.fontWeight) >= 700 && font >= 18.667);
-              const rects = [...range.getClientRects()].map(r => [r.x, r.y, r.width, r.height]);
+              // Text scrolled past a sheet's edge isn't on show.
+              const edge = open?.getBoundingClientRect();
+              const rects = [...range.getClientRects()].filter((r) => !edge || (r.top >= edge.top && r.bottom <= edge.bottom && r.bottom <= innerHeight))
+                .map(r => [r.x, r.y, r.width, r.height]);
+              if (!rects.length) continue;
               reads.push({ value: value.slice(0, 70), fg, threshold: large ? 3 : 4.5, rects });
             }
             return reads;

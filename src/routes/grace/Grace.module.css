@@ -64,3 +64,5 @@
     --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
   }
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
