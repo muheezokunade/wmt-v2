@@ -69,7 +69,7 @@ const memberRoutes = testAuth ? [
   ['member-today', '/today'], ['member-close', '/today/close'], ['member-week', '/today/week'],
   ['member-goals', '/goals'], ['member-goals-year', '/goals/year'], ['member-goals-archive', '/goals/archive'],
   ['member-goals-new', '/goals/new'], ['member-goals-plan', '/goals/plan'],
-  ['member-goals-review', `/goals/review/${year}-${month}`], ['member-goals-wrapped', `/goals/wrapped/${year}`],
+  ['member-goals-review', `/goals/review/${year}-${month}-01`], ['member-goals-wrapped', `/goals/wrapped/${year}`],
   ...(goalId ? [['member-goal-edit', `/goals/${goalId}/edit`]] : []),
   ...(missId ? [['member-missed-note', `/today/item/${missId}`]] : []),
   ['member-community', '/community'], ['member-family-view', '/community?tab=family'],
@@ -109,7 +109,18 @@ async function checkPicker() {
     await page.goto(new URL('/dev/you/settings', candidate).href);
     const group = page.getByRole('radiogroup', { name: 'Look' });
     await expect(group.getByRole('radio')).toHaveCount(4);
-    await group.getByRole('radio', { name: /^Dusk/ }).check();
+    const plain = group.getByRole('radio', { name: /^Plain/ });
+    const dawn = group.getByRole('radio', { name: /^Dawn/ });
+    const dusk = group.getByRole('radio', { name: /^Dusk/ });
+    await expect(plain).toBeChecked();
+    await plain.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(dawn).toBeChecked();
+    await expect(dawn).toBeFocused();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'dawn');
+    await page.keyboard.press('ArrowRight');
+    await expect(dusk).toBeFocused();
+    await expect(dusk).toBeChecked();
     await expect(page.locator('html')).toHaveAttribute('data-look', 'dusk');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#141118');
     await page.reload();
@@ -124,6 +135,13 @@ async function checkPicker() {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.locator('html')).toHaveAttribute('data-look', 'dawn');
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#f6f1e8');
+    await page.clock.setFixedTime(new Date('2026-12-16T17:27:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'dawn');
+    await page.clock.setFixedTime(new Date('2026-12-16T17:28:00Z'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'dusk');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#141118');
     await page.goto(new URL('/about', candidate).href);
     await expect(page.locator('html')).toHaveAttribute('data-look', 'plain');
     await page.goto(new URL('/dev/quran/read?page=604', candidate).href);
@@ -276,7 +294,14 @@ try {
           const { png, ...result } = await capture({ origin: candidate, pathname, label, expected, size, checkAxe: true, useSession });
           await writeFile(path.join(output, `${width}-${slug}-${label}.png`), png);
           row.looks[label] = result;
-          if (label === 'plain') row.enabledPlain = await countPixels(prior.png, png);
+          if (label === 'plain') {
+            row.enabledPlain = await countPixels(prior.png, png);
+            if (row.enabledPlain.changedPixels !== 0 && !row.baselineRepeat
+                && !['settings', 'member-settings'].includes(slug)) {
+              const control = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
+              row.baselineRepeat = await countPixels(prior.png, control.png);
+            }
+          }
         }
       } catch (error) {
         row.error = error.message;
