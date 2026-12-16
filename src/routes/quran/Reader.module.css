@@ -430,3 +430,6 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .reader [role='alert'] { color: var(--danger); }
 /* base.css draws the select chevron in dark ink; Sepia and Dark readers skip the look's own reset. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-reader-theme]) select { background-image: none; appearance: auto; padding-inline-end: 14px; }
+
+/* Dawn's chips are white, like the sheet the reading settings sit on. */
+:global(html[data-look="dawn"]) .sheetStack { --chip: var(--line); }

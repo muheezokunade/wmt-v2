@@ -262,6 +262,16 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
         sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
       }
     }, { theme: label, session: useSession ? syntheticSession : null });
+    if (pathname.startsWith('/dev/quran/read')) {
+      // Known on main (see the PR of the second half): with reduced motion, base.css gives every element a
+      // 0.01ms transition, so the Mushaf can measure a line at its old size and stay too wide, on a random
+      // few loads. No transitions here, on every side alike, so the comparison is of the two builds only.
+      await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+        const still = document.createElement('style');
+        still.textContent = '* { transition: none !important; }';
+        document.head.append(still);
+      }));
+    }
     await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 10000 });
     await page.evaluate(async () => { await document.fonts.ready; });
@@ -272,14 +282,6 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
-    if (pathname.startsWith('/dev/quran/read')) {
-      // The Mushaf fits its lines when the width changes or the fonts are first ready. The Qur'an fonts are
-      // blocked here, so a late fallback can leave one run unfitted: measure again, the same way on every side.
-      await page.setViewportSize({ width: width - 1, height });
-      await page.waitForTimeout(100);
-      await page.setViewportSize({ width, height });
-      await page.waitForTimeout(100);
-    }
     await runSteps(page, steps);
     // A certificate prints its own address, and the three local servers differ only by port.
     await page.evaluate(() => {
