@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -105,6 +106,46 @@ jobs:
       - name: Playwright
         timeout-minutes: 30
         run: npx playwright test
+      - name: Check whether this PR changes visual looks
+        id: looks_scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -f scripts/looks/check.mjs ] && ! git diff --quiet "$BASE_SHA" HEAD -- src/styles/looks.css scripts/looks docs/design/themes; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.looks_scope.outputs.run == 'true'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: looks-main
+          persist-credentials: false
+      - name: TH-01 signed-in visual checks on the same isolated Supabase
+        if: steps.looks_scope.outputs.run == 'true'
+        timeout-minutes: 15
+        env:
+          LOOKS_AUTHENTICATED: '1'
+          LOOKS_ROUTE_FILTER: '^member-'
+          LOOKS_OUTPUT: test-results/looks-authenticated
+        run: |
+          case "$SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1;; esac
+          export LOOKS_LOCAL_SUPABASE_URL="$SUPABASE_URL"
+          (cd looks-main && npm ci --no-audit --no-fund)
+          (cd looks-main && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) > looks-base.log 2>&1 &
+          base=$!
+          VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort > looks-candidate.log 2>&1 &
+          candidate=$!
+          VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort > looks-off.log 2>&1 &
+          off=$!
+          trap 'kill "$base" "$candidate" "$off" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5174/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5175/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/looks/check.mjs
       - name: Summary
         if: always()
         run: |

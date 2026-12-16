@@ -124,3 +124,8 @@
 /* FieldError (finding 12). */
 .fieldError { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: var(--fs-small); line-height: 1.125rem; color: var(--danger); }
 .fieldError svg { flex: none; margin-top: 1px; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.segment, .chip):is([aria-checked='true'], [aria-pressed='true']) {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}

@@ -66,3 +66,6 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .label { color: var(--look-label); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .fill { background: var(--look-progress); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .line {
+  color: var(--look-on-sky-muted);
+}

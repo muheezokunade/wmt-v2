@@ -46,7 +46,7 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .rant .card {
   background: var(--look-rant-orange);
-  --post-label: var(--look-label);
+  --post-label: var(--look-rant-label);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .rant:nth-of-type(even) .card {
   background: var(--look-rant-teal);
@@ -54,4 +54,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .avatar:not(.anon) {
   background: var(--look-primary);
   color: var(--look-primary-ink);
+}
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .head {
+  background: var(--look-base);
+  border-radius: var(--radius-button);
 }

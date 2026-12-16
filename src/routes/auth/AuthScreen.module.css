@@ -280,7 +280,7 @@
   background-image: var(--look-sky);
   background-position: center 78%;
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .shade { background: var(--look-sky-fade); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .shade { background: var(--look-sky-contrast), var(--look-sky-fade); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.footer a, .footer button, .input, .codeInput, .remember span, .paste) {
   color: var(--ink);
   caret-color: var(--ink);

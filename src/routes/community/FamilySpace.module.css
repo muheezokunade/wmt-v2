@@ -74,3 +74,9 @@
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="family"]) .pct {
+  border-radius: var(--radius-pill);
+  padding-inline: .25rem;
+  color: var(--ink);
+  background: var(--look-glass);
+}

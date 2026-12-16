@@ -6,6 +6,7 @@ Baseline: main at `1aaf45471e51ae3dc519954ac665bc04f40e50e6`. Anonymous syntheti
 - Flag-on Plain also includes the deliberate Look picker on Settings; it is compared independently from the flag-off shipped state.
 - axe: 0 automatic contrast violations across 405 captures. Photos and translucent/gradient backgrounds leave incomplete nodes; inspect them visually and verify WCAG AA before sign-off.
 - Browser exercised the four picker choices, Dusk persistence after reload, Auto switching at Fajr on visibility, the address-bar colours, the flag-off hidden row, and independent Sepia Qur’an paper over Dusk app chrome.
+- Supplemental pixel sampling of actual text backdrops, after the photo and text-token adjustments: 1,788 text samples, 42 Dawn/Dusk screen-width combinations, no flagged sample. This sampled the seven pictured fixtures only; it does not cover all text, images, or interaction states.
 - [Seven side-by-side design comparisons](README.md). [Runbook and reproduction](../VERIFY.md).
 
 In the table, **0** means no axe colour-contrast violation for that look at any tested width; it is not a visual sign-off. Public rows intentionally use Plain in all cases.

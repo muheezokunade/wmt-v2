@@ -173,3 +173,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tab[aria-selected='true'] {
   border-bottom-color: var(--look-orange);
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) :is(.sub, .subSub, .tab:not([aria-selected="true"])) {
+  color: var(--look-on-sky-muted);
+}

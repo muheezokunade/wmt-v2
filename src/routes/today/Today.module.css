@@ -154,3 +154,6 @@
   border-color: var(--look-primary);
   color: var(--look-primary-ink);
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .arcSub {
+  color: var(--look-on-sky-muted);
+}

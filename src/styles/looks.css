@@ -6,6 +6,11 @@
 }
 [data-look="dawn"] {
   --look-base: #f6f1e8;
+  --look-on-sky-muted: rgba(28,36,51,.90);
+  --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.18) 0%, rgba(246,241,232,.16) 66%, transparent 100%);
+  --look-badge-bg: #f7dfb5;
+  --look-badge-fg: #632d02;
+  --look-rant-label: #692f07;
   --look-page: linear-gradient(180deg, #f6f1e8 0%, #f3ede3 50%, #f6f1e8 100%);
   --look-sky: image-set(url('/img/theme/dawn-sunrise-1x.webp') 1x, url('/img/theme/dawn-sunrise-2x.webp') 2x);
   --look-sky-fade: linear-gradient(180deg, rgba(246,241,232,.55) 0%, rgba(246,241,232,.05) 40%, rgba(246,241,232,0) 82%, #f6f1e8 100%);
@@ -45,6 +50,11 @@
 
 [data-look="dusk"] {
   --look-base: #141118;
+  --look-on-sky-muted: rgba(255,255,255,.88);
+  --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 53%, rgba(20,17,24,.25) 83%, transparent 100%);
+  --look-badge-bg: #392917;
+  --look-badge-fg: #ffd497;
+  --look-rant-label: #ffe2b8;
   --look-page: linear-gradient(180deg, #141118 0%, #1a1726 40%, #141118 100%);
   --look-sky: image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x);
   --look-sky-fade: linear-gradient(180deg, rgba(20,17,24,.62) 0%, rgba(20,17,24,.10) 46%, rgba(20,17,24,.55) 78%, #141118 100%);
@@ -119,7 +129,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   height: min(100%, var(--look-sky-height));
   content: '';
   pointer-events: none;
-  background-image: var(--look-sky-fade), var(--look-sky);
+  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
   background-position: center 78%;
   background-size: cover;
 }

@@ -106,3 +106,6 @@
   border-radius: var(--radius-button);
   padding-inline: .875rem;
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .since {
+  color: var(--look-on-sky-muted);
+}
