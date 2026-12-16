@@ -71,3 +71,17 @@ Remaining: authenticated route-shell matrix, record-specific and full admin-role
 [Expanded signed-in run 49753809102](https://github.com/muheezokunade/wmt-v2/actions/runs/49753809102) attempted 42 signed-in scenarios at three widths. Of 126 attempts, 123 reached the intended view and 118 of those matched flag-off Plain exactly. Three Month Review attempts hit the ordinary short-to-canonical URL redirect; the harness now uses the full date directly, retaining the redirect guard. The five flag-off differences were in Goal Edit (24 pixels), Money (11 each on two widths) and Welcome 1 (four each on two widths), all at a maximum channel delta of one. Enabled Plain also captured a 34-pixel Goals Archive difference at 390; the harness now captures a baseline repeat for enabled-only differences too.
 
 No automated Dawn or Dusk contrast violations were reported in completed captures; axe marked many translucent regions incomplete. The same three locked certificate contrast failures appeared in both main and candidate Plain at all widths, and their screenshots remained exact. The strict visual gate is still red. Neither the existing Plain style nor the contrast/pixel pass criteria was changed to get a green result.
+
+[Signed-in run 49757277297](https://github.com/muheezokunade/wmt-v2/actions/runs/49757277297) reached all **126** requested views (42 scenarios at three widths). The regular browser suite passed. The strict additional gate is red:
+
+| Comparison | Result |
+| --- | --- |
+| Flag-off against main | **124/126 exact.** Money at 390 and 1440 differed by 11 pixels each at the bottom edge of the Month selector (maximum channel delta 1). |
+| Money control at 1440 | A fresh main capture differed by the same count and bounding box. Enabled Plain matched main exactly in this capture. |
+| Money control at 390 | The single main repeat was exact; both candidate captures differed along the edge. This case is unresolved, not an exact pass. The Money route sources and Plain token stylesheet were identical to the baseline checked here. |
+| Enabled Plain (excluding the deliberate Settings row) | Also differed on Close at 820 (29 pixels, reproduced in the main-only control) and Goal Edit at 820 (24 pixels, not reproduced in that single control). |
+| Axe and layout | Locked Certificates had the same three findings in main and Plain at each width. No reported contrast violations in Dawn or Dusk; this does not decide translucent-background cases. No horizontal overflow or unexpected page error in the tested views. |
+
+All captured controls on subsequent runs are saved as `*-main-repeat.png`. A matching baseline repeat explains a renderer difference; it does not change the exact-pixel gate or allow the comparison to pass.
+
+Focused local diagnostic: Money and Settings matched flag-off at all three widths. Goal New at 390 differed by 28 edge pixels (maximum channel delta 1); its independent main control matched and the control PNG was retained. The local spot check therefore also kept the strict failure rather than classifying undetected jitter as a pass.

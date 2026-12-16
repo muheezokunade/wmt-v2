@@ -284,11 +284,13 @@ try {
         const plainOff = await capture({ origin: plainCandidate, pathname, label: 'dusk', expected: 'plain', size, checkAxe: false, useSession });
         await writeFile(path.join(output, `${width}-${slug}-flag-off.png`), plainOff.png);
         row.plain = await countPixels(prior.png, plainOff.png);
-        if (row.plain.changedPixels !== 0) {
-          // Keep strict exact-pixel pass criteria. Give reviewers a control for renderer jitter.
+        const captureBaselineControl = async () => {
+          // Keep exact-pixel criteria. Save the independent baseline image alongside its result.
           const control = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
           row.baselineRepeat = await countPixels(prior.png, control.png);
-        }
+          await writeFile(path.join(output, `${width}-${slug}-main-repeat.png`), control.png);
+        };
+        if (row.plain.changedPixels !== 0) await captureBaselineControl();
         for (const label of ['plain', 'dawn', 'dusk']) {
           const expected = slug.endsWith('-excluded') ? 'plain' : label;
           const { png, ...result } = await capture({ origin: candidate, pathname, label, expected, size, checkAxe: true, useSession });
@@ -298,8 +300,7 @@ try {
             row.enabledPlain = await countPixels(prior.png, png);
             if (row.enabledPlain.changedPixels !== 0 && !row.baselineRepeat
                 && !['settings', 'member-settings'].includes(slug)) {
-              const control = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
-              row.baselineRepeat = await countPixels(prior.png, control.png);
+              await captureBaselineControl();
             }
           }
         }
