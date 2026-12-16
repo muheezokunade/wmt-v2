@@ -18,8 +18,6 @@ declare
   v_response jsonb;
   n integer;
   v_result text;
-  v_constraint text;
-  v_paid_ahead_gap boolean := false;
 begin
   select m.user_id,m.space_id into strict v_user,v_space
     from public.memberships m join public.spaces sp on sp.id=m.space_id and sp.slug='wmt'
@@ -82,28 +80,12 @@ begin
       raise exception 'A separate second payment was not flagged';
     end if;
   end loop;
-  -- The consecutive-renewal case retains the exact subscription bounds created above.
-  -- Report the observed domain defect separately without failing the other proof cases.
-  begin
-    v_result:=public.apply_payment_reversal(v_refs[2],'chargeback',v_plan.amount_kobo);
-  exception when check_violation then
-    get stacked diagnostics v_constraint = CONSTRAINT_NAME;
-    if v_constraint is distinct from 'subscriptions_period' then raise; end if;
-    v_paid_ahead_gap:=true;
-    raise warning 'OPEN PAY-08: reversal of consecutive paid periods is refused by subscriptions_period. This case is not proven.';
-  end;
-  if v_paid_ahead_gap then
-    if not exists (select 1 from public.payments where reference=v_refs[2] and status='success')
-       or exists (select 1 from public.refunds r join public.payments p on p.id=r.payment_id where p.reference=v_refs[2])
-       or (select current_period_end from public.subscriptions where id=v_sub.id) is distinct from v_clock+v_one_month*3 then
-      raise exception 'Failed consecutive paid-period reversal changed committed-looking state';
-    end if;
-    -- Independently exercise the ordinary paid-ahead reversal with a valid earlier period start.
-    update public.subscriptions set current_period_start=v_clock where id=v_sub.id;
-    v_result:=public.apply_payment_reversal(v_refs[2],'chargeback',v_plan.amount_kobo);
-  end if;
+  -- The consecutive-renewal case retains the exact subscription bounds created above: the period
+  -- being reversed is the one the subscription is on, so its start has to move back too (F-05).
+  v_result:=public.apply_payment_reversal(v_refs[2],'chargeback',v_plan.amount_kobo);
   if v_result is distinct from 'applied'
-     or (select current_period_end from public.subscriptions where id=v_sub.id) is distinct from v_clock+v_one_month*2 then
+     or (select current_period_end from public.subscriptions where id=v_sub.id) is distinct from v_clock+v_one_month*2
+     or (select current_period_start from public.subscriptions where id=v_sub.id) >= v_clock+v_one_month*2 then
     raise exception 'Chargeback did not remove exactly one paid period';
   end if;
   -- The separate refund scenario also has an earlier current-period start.
@@ -143,6 +125,6 @@ begin
             and grace_ends_at is null and current_period_end>private.rules_now()) then
     raise exception 'Verified payment did not restore access at the expired grace boundary';
   end if;
-  raise notice 'PAY-08 independent database scenarios passed: wrong amount, duplicate delivery, second payment flag, ordinary refund and chargeback, five-day grace and successful access recovery. Consecutive paid-period reversal blocked: %. Rolling back.', v_paid_ahead_gap;
+  raise notice 'PAY-08 independent database scenarios passed: wrong amount, duplicate delivery, second payment flag, chargeback of a consecutive paid period, refund, five-day grace and successful access recovery. Rolling back.';
 end $$;
 rollback;
