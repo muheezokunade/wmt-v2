@@ -82,3 +82,10 @@
   color: var(--ink);
   background: var(--look-glass);
 }
+
+/* Dawn skyline label contrast. */
+:global(html[data-look="dawn"][data-look-sky="family"]) .tag {
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255,255,255,.85);
+}
