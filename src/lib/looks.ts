@@ -90,9 +90,11 @@ export function rememberLookClock(clock: LookPrayerClock): void {
 
 const skyRoutes: Record<string, string> = {
   '/today': 'today', '/goals': 'goals', '/community': 'community',
-  '/grow/quran': 'quran', '/you': 'you', '/community/family': 'family', '/today/close': 'close',
+  '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
+  '/you': 'you', '/community/family': 'family', '/today/close': 'close',
   '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
-  '/dev/quran': 'quran', '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
+  '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
+  '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
 };
 
 let pending: Look | undefined;

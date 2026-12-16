@@ -137,6 +137,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
 html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-on-bright: #171a20;
+  --look-card-radius: 14px;
   --tint-today: color-mix(in srgb, var(--accent) 13%, transparent);
   --tint-quran: color-mix(in srgb, var(--accent) 10%, transparent);
   --tint-learn: color-mix(in srgb, var(--learning) 13%, transparent);
