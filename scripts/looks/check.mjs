@@ -92,7 +92,9 @@ await mkdir(output, { recursive: true });
 
 const browser = await chromium.launch({
   executablePath: process.env.LOOKS_CHROMIUM || undefined,
-  args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text'],
+  // Compare complete paints on one raster thread. A baseline-only control showed
+  // that parallel/partial raster could change rounded-edge pixels across captures.
+  args: ['--no-sandbox', '--disable-gpu', '--disable-lcd-text', '--num-raster-threads=1', '--disable-partial-raster'],
 });
 const origins = new Set([ref.origin, candidate.origin, plainCandidate.origin, ...(localApi ? [localApi.origin] : [])]);
 const statuses = [];
