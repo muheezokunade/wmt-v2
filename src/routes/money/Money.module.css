@@ -128,3 +128,6 @@
     --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
   }
 }
+
+/* On a Grow tab the sky runs from the top of the screen; the skyline shows below the buttons, as in the pictures. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero { padding-bottom: 5rem; }
