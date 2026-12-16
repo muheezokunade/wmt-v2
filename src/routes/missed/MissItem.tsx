@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/families';
-import { FileError, uploadFile } from '../../lib/files';
+import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { BAIL_COST, bailOutMissItem, dueText, missMessage, naira, shrinkImage, submitMissItem, useMissItem } from '../../lib/missed';
 import { useProfile } from '../../lib/you';
 import s from './MissItem.module.css';
@@ -46,12 +46,26 @@ const PROOF_UPLOAD_FAILED: Record<string, string> = {
   paused: 'Uploads are paused for a little while. Your file is still here; try again later.',
 };
 
+/** The note that was sent. Recorded before 16 Dec's change, it opens only for who could hear it then. */
+function SentNote({ fileId }: { fileId: string }) {
+  const link = useFileLink(fileId);
+  if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" />;
+  if (link.isPending) return null;
+  if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
+  return (
+    <div role="alert">
+      <p className={s.error}>Couldn&apos;t load the voice note. Check your connection and try again.</p>
+      <Button variant="secondary" disabled={link.isFetching} onClick={() => void link.refetch()}>Try again</Button>
+    </div>
+  );
+}
+
 export function Component() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [parameters] = useSearchParams();
   const origin = parameters.get('from');
-  const back = origin === 'money' ? '/grow/money' : origin === 'donations' ? '/grow/money/donations' : '/today';
+  const back = origin === 'grace' ? '/you/grace' : origin === 'money' ? '/grow/money' : origin === 'donations' ? '/grow/money/donations' : '/today';
   const queryClient = useQueryClient();
   const auth = useAuth();
   const profile = useProfile(auth.user?.id ?? null);
@@ -85,6 +99,9 @@ export function Component() {
   }
   const it = item.data;
   const mine = it.member_id === it.owner_id;
+  // A buddy's note, opened by the member it was recorded for.
+  const forMe = !mine && it.member_id === auth.user?.id;
+  const sent = it.status === 'submitted' || it.status === 'confirmed';
   const name = it.member?.first_name ?? 'your buddy';
   const due = dueText(it.due_at, timeZone);
   const overdue = Date.parse(it.due_at) <= Date.now() && !it.held;
@@ -93,7 +110,7 @@ export function Component() {
   async function onVoice(recording: Recording) {
     setError(null);
     try {
-      const file = await uploadFile({ spaceId: it.space_id, kind: it.kind === 'buddy_note' ? 'buddy_note' : 'reflection_note', blob: recording.blob, seconds: recording.seconds });
+      const file = await uploadFile({ spaceId: it.space_id, kind: it.kind === 'buddy_note' ? 'buddy_note' : 'reflection_note', blob: recording.blob, seconds: recording.seconds, visibility: 'space' });
       await submitMissItem(it.id, file.id);
     } catch (err) {
       setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
@@ -132,8 +149,8 @@ export function Component() {
 
   const title = it.kind === 'donation' ? 'Donation' : 'Voice note';
   const subline =
-    it.kind === 'donation' ? 'For a missed day' : it.kind === 'buddy_note' ? `To ${name} · buddy note` : 'Your reflection';
-  const contextTitle = mine ? 'You missed a day' : `${name} missed a day`;
+    it.kind === 'donation' ? 'For a missed day' : forMe ? 'From your buddy' : it.kind === 'buddy_note' ? `To ${name} · buddy note` : 'Your reflection';
+  const contextTitle = mine || forMe ? 'You missed a day' : `${name} missed a day`;
   const contextLine =
     it.kind === 'donation'
       ? `${naira(it.amount_kobo ?? 0)} to a charity · proof by ${due}`
@@ -145,7 +162,7 @@ export function Component() {
       <div className={s.body}>
         <div className={s.context}>
           <span className={s.avatar} aria-hidden="true">
-            <span className={s.face}>{initials(mine ? (profile.data?.first_name ?? null) : (it.member?.first_name ?? null))}</span>
+            <span className={s.face}>{initials(mine || forMe ? (profile.data?.first_name ?? null) : (it.member?.first_name ?? null))}</span>
           </span>
           <div>
             <div className={s.contextTitle}>{contextTitle}</div>
@@ -163,7 +180,10 @@ export function Component() {
           </p>
         )}
 
-        {it.status !== 'open' ? (
+        {sent && it.kind !== 'donation' && it.file_id && <div className={s.heard}><SentNote fileId={it.file_id} /></div>}
+        {forMe ? (
+          !sent && <p className={s.sent} role="status">Your buddy hasn&apos;t sent it yet.</p>
+        ) : it.status !== 'open' ? (
           <p className={s.sent} role="status">
             {ITEM_OUTCOME[it.status]}
           </p>
@@ -185,7 +205,7 @@ export function Component() {
           </section>
         ) : (
           <>
-            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} sendError={error} />
+            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={error} />
             <h2 className={s.h2}>{it.kind === 'buddy_note' ? 'What to say' : 'Five things to cover'}</h2>
             {it.kind === 'buddy_note' ? (
               <p className={s.help}>Where you fell short as {name}&apos;s buddy, and what you&apos;ll do differently.</p>

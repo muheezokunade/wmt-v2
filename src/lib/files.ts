@@ -64,10 +64,11 @@ async function call(path: string, init: RequestInit): Promise<Response> {
   throw new FileError('server');
 }
 
-/** Uploads a recording (or a proof) into the member's Space. */
-export async function uploadFile(args: { spaceId: string; kind: FileKind; blob: Blob; seconds?: number }): Promise<StoredFile> {
+/** Uploads a recording (or a proof) into the member's Space. `visibility: 'space'`: only where the screen says everyone can hear it. */
+export async function uploadFile(args: { spaceId: string; kind: FileKind; blob: Blob; seconds?: number; visibility?: 'space' }): Promise<StoredFile> {
   const params = new URLSearchParams({ space: args.spaceId, kind: args.kind });
   if (args.seconds !== undefined) params.set('seconds', String(Math.max(1, Math.round(args.seconds))));
+  if (args.visibility) params.set('visibility', args.visibility);
   const response = await call(`/v1/files?${params.toString()}`, {
     method: 'POST',
     headers: { 'Content-Type': args.blob.type || 'application/octet-stream' },
@@ -81,6 +82,11 @@ export async function fileLink(id: string): Promise<string> {
   const response = await call(`/v1/files/${encodeURIComponent(id)}/link`, { method: 'GET' });
   const { url } = (await response.json()) as { url: string };
   return url;
+}
+
+/** The same link for a screen: asked for again before it runs out. */
+export function useFileLink(id: string | null) {
+  return useQuery({ queryKey: ['file-link', id], enabled: Boolean(id), queryFn: () => fileLink(id as string), staleTime: 9 * 60_000, gcTime: 9 * 60_000, retry: false, refetchOnWindowFocus: false });
 }
 
 /** The file's bytes, through the files Worker (G-10: Download my data). */
