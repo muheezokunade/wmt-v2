@@ -108,7 +108,9 @@ jobs:
           bash scripts/staging/fixtures/rehearse.sh "$db"
           payments_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
           reports_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')
-          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql
+          nightly=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql 2>&1) || { printf '%s\n' "$nightly"; exit 1; }
+          printf '%s\n' "$nightly"
+          grep -Fq 'PAY-05 nightly check proved: amount_mismatch:diff missing_in_paystack:wmt missing_in_wmt:paystack possible_duplicate:second status_mismatch:invoice status_mismatch:reversed.' <<< "$nightly"
           test "$payments_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
           test "$reports_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')"
           echo 'Synthetic reconciliation passed and left no payments or reports behind.'

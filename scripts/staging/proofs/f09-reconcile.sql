@@ -21,10 +21,11 @@ create temp table f09_report as
 select r.* from f09_listing l,
   lateral public.reconcile_payments((l.j ->> 'from')::timestamptz, (l.j ->> 'to')::timestamptz, l.j -> 'transactions') r;
 
-select format('SUMMARY|window=%s to %s|listed=%s|paid_at_paystack=%s|paid_in_wmt=%s|ok=%s|missing_in_wmt=%s|missing_in_paystack=%s|amount_mismatch=%s|status_mismatch=%s',
+select format('SUMMARY|window=%s to %s|listed=%s|paid_at_paystack=%s|paid_in_wmt=%s|ok=%s|missing_in_wmt=%s|missing_in_paystack=%s|amount_mismatch=%s|status_mismatch=%s|possible_duplicate=%s',
               r.window_from, r.window_to, jsonb_array_length(l.j -> 'transactions'), r.paystack_count, r.wmt_count, case when r.ok then 'true' else 'false' end,
               jsonb_array_length(r.missing_in_wmt), jsonb_array_length(r.missing_in_paystack),
-              jsonb_array_length(r.amount_mismatch), jsonb_array_length(r.status_mismatch)) as line
+              jsonb_array_length(r.amount_mismatch), jsonb_array_length(r.status_mismatch),
+              jsonb_array_length(r.possible_duplicate)) as line
   from f09_report r, f09_listing l
 union all
 select * from (
@@ -36,6 +37,8 @@ select * from (
   union all
   select format('ITEM|status_mismatch|%s|paystack=%s|wmt=%s|invoice=%s', i ->> 'reference', coalesce(i ->> 'paystack_status', 'none'),
                 i ->> 'wmt_status', coalesce(i ->> 'invoice_status', 'none')) from f09_report, jsonb_array_elements(status_mismatch) i
+  union all
+  select format('ITEM|possible_duplicate|%s|other=%s', i ->> 'reference', i ->> 'other_reference') from f09_report, jsonb_array_elements(possible_duplicate) i
 ) items;
 
 select id as f09_report_id from f09_report \gset
