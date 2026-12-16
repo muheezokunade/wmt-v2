@@ -37,7 +37,7 @@
   /* The exact artwork orange misses AA on the cream background; keep it as a swatch,
      but use the darker neighbouring tone for small text. */
   --look-label-swatch: #b45a0e;
-  --look-label: #9f4d0b;
+  --look-label: #974909;
   --look-accent-text: #0c6d5b;
   --look-bismillah: #8a4a12;
   --look-nav: rgba(250,247,241,.94);
@@ -80,6 +80,7 @@
   --accent: #7fe0cf;
   --look-accent-text: #7fe0cf;
   --look-label: #ffc27a;
+  --must: #ffc27a;
   --look-bismillah: #ffe2b8;
   --look-nav: rgba(20,17,24,.86);
   --danger: #ff8a7a;
@@ -93,7 +94,7 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-danger-badge: #b3362b;
   --look-gold: #ffc904;
   --look-orange: #ff742c;
-  background: var(--look-page) fixed;
+  background: var(--look-page) fixed var(--look-base);
 }
 
 html:is([data-look="dawn"], [data-look="dusk"]) body {
@@ -160,10 +161,40 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --label-neutral: var(--ink-muted);
   --accent-track: color-mix(in srgb, var(--accent) 20%, transparent);
 }
-html:is([data-look="dawn"], [data-look="dusk"]):not([data-reader-theme]) select {
-  background-image: none;
-  appearance: auto;
-  padding-inline-end: 14px;
+/* Safari needs the custom appearance explicitly; keep the arrow legible in both looks. */
+html:is([data-look="dawn"], [data-look="dusk"]) select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: var(--look-select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+  padding-inline-end: 40px;
+}
+html[data-look="dawn"] { --look-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231c2433' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+html[data-look="dusk"] { --look-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+
+html:is([data-look="dawn"], [data-look="dusk"])
+  :is(button, a, [role="tab"], summary):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  html:is([data-look="dawn"], [data-look="dusk"]) {
+    --look-label: CanvasText;
+    --look-on-sky-muted: CanvasText;
+    --ink: CanvasText;
+    --ink-soft: CanvasText;
+    --ink-muted: CanvasText;
+    --line: GrayText;
+    --surface: Canvas;
+    --tint-today: Canvas;
+    --accent: Highlight;
+    --look-gold: Highlight;
+    --look-orange: Highlight;
+    --look-progress: Highlight;
+  }
 }
 
 @media (display-mode: standalone) {

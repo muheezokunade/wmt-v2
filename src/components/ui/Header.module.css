@@ -177,3 +177,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) :is(.sub, .subSub, .tab:not([aria-selected="true"])) {
   color: var(--look-on-sky-muted);
 }
+
+/* Today has an unused left action slot. Do not let it force the bell and avatar onto another row. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"])
+  .tabHeader > .actions > .slot:first-child { display: none; }
