@@ -14,7 +14,7 @@ for i in $(seq 1 "$tries"); do
 insert into auth.users (id, email) select ('$r-0000-4000-8000-0000000000' || x)::uuid, 'mt03-$r-' || x || '@example.test' from unnest(array['a0','f1','f2']) x;
 insert into public.spaces (id, slug, name) values ('$(id 01)', 'mt03-$r', 'MT-03, disposable');
 insert into public.memberships (space_id, user_id, role) values ('$(id 01)', '$(id a0)', 'owner');
-insert into public.memberships (space_id, user_id, role) select id, u::uuid, 'admin' from public.spaces, unnest(array['$(id f1)','$(id f2)']) u where slug = 'wmt';
+insert into public.platform_staff (user_id, role) select u::uuid, 'approver' from unnest(array['$(id f1)','$(id f2)']) u;
 insert into public.payments (space_id, user_id, reference, amount_kobo, fees_kobo, status, paid_at, verified_at)
   values ('$(id 01)', '$(id a0)', 'mt03-race-$r', 500000, 17500, 'success', now() - interval '8 days', now() - interval '8 days');
 insert into public.space_payout_accounts (space_id, bank_name, account_name, account_last4, recipient_code, usable_from)
@@ -47,7 +47,7 @@ SQL
   starts=$(printf '%s\n%s\n' "$one" "$two" | grep -c '^start: false')
   echo "# run $i: payouts: $n of 1 (second: $second); transfers started: $starts of 1"
   if [ "$n" != 1 ] || [ "$starts" != 1 ] || ! grep -q payout_open <<<"$second"; then bad=$((bad+1)); fi
-  run -c "delete from public.space_payouts where space_id = '$(id 01)'; delete from public.memberships where user_id in ('$(id f1)', '$(id f2)')" 2>/dev/null
+  run -c "delete from public.space_payouts where space_id = '$(id 01)'; delete from public.platform_staff where user_id in ('$(id f1)', '$(id f2)')" 2>/dev/null
 done
 if [ -n "$was" ]; then run -c "update public.platform_flags set enabled = '$was' where key = 'owner_payouts'"; else run -c "delete from public.platform_flags where key = 'owner_payouts'"; fi
 echo "1..1"
