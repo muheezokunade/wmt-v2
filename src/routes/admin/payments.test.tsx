@@ -96,7 +96,7 @@ describe('F18-12: two checkouts open at once, both paid', () => {
     const view = render(<PaymentsScreen data={data} owner={false} actions={actions} onExport={vi.fn()} />);
     expect(screen.getByRole('status').textContent).toBe("1 payment was made twice for the same month. Refund the second by hand from the member's payments.");
     await userEvent.setup().click(screen.getByRole('button', { name: /Mariam/ }));
-    expect(screen.getByText("Paid twice: she had two checkouts open. This one didn't add a month: refund it by hand.")).toBeTruthy();
+    expect(screen.getByText("Paid twice: two checkouts were open. This one didn't add a month: refund it by hand.")).toBeTruthy();
     expect(screen.queryByText('Possible duplicate payment.')).toBeNull();
     expect(screen.getByText('Refund payment')).toBeTruthy();
     view.rerender(<PaymentsScreen data={{ ...data, payments: data.payments.map((p) => ({ ...p, status: 'reversed', refundable: false, refund: 'processed' })) }} owner={false} actions={actions} onExport={vi.fn()} />);

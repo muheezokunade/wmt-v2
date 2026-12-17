@@ -58,7 +58,7 @@ function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
-    {payment.duplicate ? payment.status === 'success' && <p>Paid twice: she had two checkouts open. This one didn&apos;t add a month: refund it by hand.</p>
+    {payment.duplicate ? payment.status === 'success' && <p>Paid twice: two checkouts were open. This one didn&apos;t add a month: refund it by hand.</p>
       : duplicate && <p>Possible duplicate payment.</p>}
     {payment.after_cancel && <p>Paid after the member cancelled. It didn't restart her membership: refund it by hand.</p>}
     {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
