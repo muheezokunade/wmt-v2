@@ -1,0 +1,25 @@
+# The watchdog (AUD-05). Every 5 minutes it asks the database whether every scheduled job is on time, and reports a
+# problem to Sentry, which emails Muheez. GitHub's own schedule (job-health.yml) ran only once or twice a day.
+# Staging: .github/workflows/watchdog-worker.yml. Production: go-live.yml.
+# SUPABASE_URL, SENTRY_DSN and IGNORE_JOBS are passed with --var at deploy time; SUPABASE_SERVICE_KEY is a secret.
+name = "wmt-watchdog"
+main = "src/entry.ts"
+compatibility_date = "2026-11-01"
+# @sentry/cloudflare needs Node's AsyncLocalStorage.
+compatibility_flags = ["nodejs_als"]
+workers_dev = true
+preview_urls = false
+
+# A-03 (#333): Workers Free allows 5 crons per account, shared by staging and production. The other Workers use two,
+# both in production. This one needs a cron on staging too: with it the account uses 4 of the 5.
+[env.staging]
+triggers = { crons = ["*/5 * * * *"] }
+
+[env.staging.vars]
+SENTRY_ENVIRONMENT = "staging"
+
+[env.production]
+triggers = { crons = ["*/5 * * * *"] }
+
+[env.production.vars]
+SENTRY_ENVIRONMENT = "production"

@@ -12,6 +12,8 @@ name: Go live (production)
 #   quran          deploy the Qur'an reader (wmt-quran-production) with Quran Foundation's production client
 #   registration   deploy the website's registration Worker (wmt-registration-production)
 #   payments       deploy the payments Worker (wmt-payments-production) with the production Paystack key
+#   watchdog       deploy the watchdog (wmt-watchdog-production): Sentry emails Muheez when a scheduled job is late.
+#                  Run it again after notify or payments: it checks the jobs of the Workers that exist then.
 #   owner          make the member with this first name the WMT Space owner (after they first sign in)
 #   move           move old-app families into production (the beta: Falah, Himmah, Sabr; 1 Jan: everyone
 #                  else). Inside this runner: export the old app (read-only), load it, create the accounts
@@ -24,7 +26,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, owner, move]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -207,7 +209,26 @@ jobs:
           echo "Payments Worker health: ${health:-no answer}"
           echo "$health" | jq -e '.key_set == true and .paystack_key_set == true and .service_key == true and .auth_key == true' >/dev/null 2>&1 \
             || { echo "::error::The production payments Worker is missing a key or Supabase refuses it."; exit 1; }
-          echo "::notice::Payments Worker deployed to production. Set its webhook in the Paystack dashboard (path /v1/paystack/webhook), then add payments to LIVE_WORKERS."
+          echo "::notice::Payments Worker deployed to production. Set its webhook in the Paystack dashboard (path /v1/paystack/webhook), then add payments to LIVE_WORKERS, and run the watchdog step again so its jobs are checked."
+
+      # ---- watchdog --------------------------------------------------------------------------
+      - name: Deploy the watchdog (production)
+        if: inputs.step == 'watchdog'
+        run: |
+          if [ -z "${{ vars.SENTRY_DSN }}" ]; then echo "::error::SENTRY_DSN is not set: the watchdog would have no way to tell anyone."; exit 1; fi
+          npm ci --silent && npx vitest run workers/watchdog
+          # Only the jobs of Workers that are on production: payments aren't in the beta.
+          live=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/scripts" | jq -r '.result[].id')
+          ignore=""
+          grep -qx wmt-notify-production <<<"$live" || ignore="notify_sender"
+          grep -qx wmt-payments-production <<<"$live" || ignore="${ignore:+$ignore,}payments_*"
+          secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
+          S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
+            --var "IGNORE_JOBS:${ignore}" --secrets-file "$secrets"
+          echo "::notice::Watchdog deployed to production. Not checked yet: ${ignore:-nothing left out}."
 
       # ---- owner -----------------------------------------------------------------------------
       - name: Make the WMT owner (production)

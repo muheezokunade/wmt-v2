@@ -129,8 +129,9 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 | pg_cron | `end_cancelled_memberships` | daily |
 | pg_cron, staging only | the same jobs on lighter schedules (`scripts/staging/light-cron.sql`, `staging-cron.yml`) | hourly for the day close |
 | Worker cron (production only, A-03) | notify: claim and push; payments: one job per minute (retries, renewals, sweep, reconcile at 00:32 UTC) | every minute |
-| Staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
-| Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes |
+| Worker cron (staging and production) | watchdog: `read_job_health()`, and Sentry emails Muheez when a job is late or failing (AUD-05) | every 5 minutes |
+| Other staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
+| Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes asked for; GitHub ran them once or twice a day in December |
 | Actions | `backups.yml` (encrypted to R2), `accounts.yml`, `retention.yml`, `auth-config.yml`, `a06-usage.yml`, `staging-cleanup.yml`, `nightly-checks.yml` (migration drift, backup age, stale schedules), `readiness.yml` (the pinned readiness issue) | daily |
 | Actions | `migration-dry-run.yml` (Mondays), `dependency-audit.yml` (Mondays) | weekly |
 
@@ -226,6 +227,7 @@ Every Worker, every workflow and every app area must be named on this page (chec
 
 **Workers:** `workers/files` (signed R2 uploads and downloads), `workers/payments` (Paystack: checkout,
 webhook, renewals, retries, sweep, reconcile, refunds), `workers/notify` (web push sender, Send a test),
+`workers/watchdog` (is every scheduled job on time?),
 `workers/push-sink` (staging only: a fake push service for the F-02 delivery drill, stores nothing),
 `workers/quran` (Mushaf reader proxy to the Quran Foundation API), `workers/registration` (website sign-ups
 for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
@@ -241,7 +243,7 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 | Group | Workflows |
 |---|---|
-| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `migrations.yml`, `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
 | Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml` |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
 | Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |

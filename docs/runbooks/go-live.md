@@ -50,7 +50,8 @@ If Go live → `quran` fails, the error names the step and status, for example `
 5. **Workers.** The files Worker already deploys to production on every push to main, with its health check. Then Go live:
    - **`quran`**: needs the QF production client;
    - **`registration`**;
-   - **`notify`**, with *send* **off** first (it deploys dry).
+   - **`notify`**, with *send* **off** first (it deploys dry);
+   - **`watchdog`**, last: it checks the jobs of the Workers that are there. Within 15 minutes, Sentry → `wmt-v2-workers` should have no new "WMT watchdog" issue (docs/runbooks/uptime.md).
 
    Then set the repository variable **`LIVE_WORKERS`** to `quran,registration,notify`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
@@ -62,7 +63,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
 ## The launch (1 Jan)
 
-- Payments: the live keys into the production environment → Go live `payments` → set the Paystack webhook → add `payments` to `LIVE_WORKERS`.
+- Payments: the live keys into the production environment → Go live `payments` → set the Paystack webhook → add `payments` to `LIVE_WORKERS` → Go live `watchdog` again, so the payments jobs are checked.
 - Everyone else: docs/runbooks/migration-switch.md, all families.
 
 ## If something goes wrong
