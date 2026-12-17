@@ -53,7 +53,9 @@ test('the font that stands in can draw every letter, mark and sign of the Hafs t
   for (const { own, family, text } of await fontsThatDrew(page, '#clusters span')) expect(own, `${family} drew ${text}`).toBe(true);
 });
 
-test('with Quran Foundation’s own fonts, page 604 is whole too', async ({ page }, info) => {
+// The Hafs text font, the one that draws the Qur'an as letters. (A page's own glyph font draws each word as one picture, and shows
+// only for members once it has loaded; this preview never uses it.)
+test('with Quran Foundation’s own Hafs font, page 604 is whole too', async ({ page }, info) => {
   await page.goto('/dev/quran/read?page=604');
   await expect(page.locator(WORDS).first()).toBeVisible();
   const came = await page.evaluate(() => Promise.race([
@@ -61,12 +63,12 @@ test('with Quran Foundation’s own fonts, page 604 is whole too', async ({ page
     new Promise<boolean>((done) => { setTimeout(() => done(false), 20_000); }),
   ]));
   test.skip(!came, 'Quran Foundation’s font host can’t be reached from here');
-  await expect.poll(() => page.evaluate(() => [...document.fonts].some((f) => f.family.includes('WmtQpc604') && f.status === 'loaded'))).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
   const printed = await fontsThatDrew(page, WORDS);
   await info.attach('fonts on the printed page', { body: JSON.stringify(printed, null, 1), contentType: 'application/json' });
   expect(printed.filter((f) => !f.own)).toEqual([]);
   await page.screenshot({ path: `test-results/screens/${info.project.name}/quran-604-own-fonts.png`, fullPage: true });
-  // The Hafs text font: every letter, mark and sign again, and page 604's words.
+  // And every letter, mark and sign of the whole text.
   await page.evaluate((clusters) => {
     const box = document.createElement('div');
     box.id = 'clusters';
