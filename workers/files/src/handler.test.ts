@@ -125,6 +125,25 @@ describe('upload', () => {
   });
 });
 
+describe('a voice note for the whole Space', () => {
+  const upload = (query: string, type = 'audio/webm') => handle(new Request(`https://files.example.test/v1/files?space=${SPACE}&seconds=300&${query}`, {
+    method: 'POST', headers: { Authorization: 'Bearer member', 'Content-Type': type, Origin: 'http://localhost:5173' }, body: fiveMinuteNote,
+  }), env, storage());
+  const saved = () => JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body)) as Record<string, unknown>;
+
+  it('is saved as one only when the app asks, and only for the two missed-day notes', async () => {
+    expect((await upload('kind=reflection_note&visibility=space')).status).toBe(201);
+    expect(saved()).toMatchObject({ kind: 'reflection_note', visibility: 'space' });
+    expect((await upload('kind=buddy_note&visibility=space')).status).toBe(201);
+    expect(saved()).toMatchObject({ kind: 'buddy_note', visibility: 'space' });
+    expect((await upload('kind=reflection_note')).status).toBe(201);
+    expect(saved()).not.toHaveProperty('visibility');
+    expect((await upload('kind=journal_note&visibility=space')).status).toBe(400);
+    expect((await upload('kind=community_voice_note&visibility=space')).status).toBe(400);
+    expect((await upload('kind=reflection_note&visibility=everyone')).status).toBe(400);
+  });
+});
+
 describe('F-19: an upload must be the kind of file it says it is', () => {
   const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   const JPEG = [0xff, 0xd8, 0xff, 0xe0];

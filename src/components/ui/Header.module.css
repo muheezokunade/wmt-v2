@@ -164,3 +164,20 @@
 
 /* #27 (12 Dec): the title with the Staging badge beside it on test builds. */
 .titleRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .avatar {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .count { background: var(--look-danger-badge); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tab[aria-selected='true'] {
+  border-bottom-color: var(--look-orange);
+}
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) :is(.sub, .subSub, .tab:not([aria-selected="true"])) {
+  color: var(--look-on-sky-muted);
+}
+
+/* Today has an unused left action slot. Do not let it force the bell and avatar onto another row. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"])
+  .tabHeader > .actions > .slot:first-child { display: none; }

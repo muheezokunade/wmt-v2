@@ -101,7 +101,7 @@ export function Component() {
         {decided.length > 0 && (
           <>
             <div className={s.sectionHead}><h2>Last 30 days</h2></div>
-            {decided.map((r) => {
+            <div className={s.lookGroup}>{decided.map((r) => {
               const tz = r.member?.time_zone ?? 'Africa/Lagos';
               return (
                 <div key={r.id} className={s.item}>
@@ -116,7 +116,7 @@ export function Component() {
                   <span className={`${s.badge} ${r.status === 'approved' ? s.badgeOk : r.status === 'declined' ? s.badgeBad : ''}`}>{STATUS[r.status]}</span>
                 </div>
               );
-            })}
+            })}</div>
           </>
         )}
       </div>

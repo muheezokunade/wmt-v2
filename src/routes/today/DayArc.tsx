@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { formatHHMM } from '../../lib/time';
 import s from './Today.module.css';
 
@@ -24,6 +25,7 @@ const W = 358;
 const H = 200;
 
 export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, unit = '%', subline, lockLabel }: Props) {
+  const gradient = useId();
   const span = Math.max(1, endHour - startHour);
   const pos = (h: number) => {
     const u = Math.max(0, Math.min(1, (h - startHour) / span));
@@ -51,8 +53,15 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
   return (
     <div className={s.arc}>
       <svg viewBox={`0 0 ${W} ${H}`} className={s.arcSvg} aria-hidden="true">
+        <defs>
+          <linearGradient id={gradient} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" className={s.arcTeal} />
+            <stop offset="50%" className={s.arcGold} />
+            <stop offset="100%" className={s.arcOrange} />
+          </linearGradient>
+        </defs>
         <polyline points={arc(startHour, endHour)} fill="none" stroke="var(--line)" strokeWidth="1.5" />
-        <polyline points={arc(startHour, Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+        <polyline points={arc(startHour, Math.min(nowHour, endHour))} fill="none" stroke="var(--ink)" style={{ stroke: `var(--look-arc-enabled, var(--ink))`, ['--look-arc-gradient' as string]: `url("#${gradient}")` }} strokeWidth="2.5" strokeLinecap="round" />
         {/* The sun goes under the action dots (D-16 review): a count badge near "now" stays readable. */}
         <circle cx={sun.x} cy={sun.y} r="14" fill="var(--accent)" opacity="0.14" />
         <circle cx={sun.x} cy={sun.y} r="8" fill="var(--accent)" />
@@ -83,21 +92,21 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
           const y = first ? q.y + 32 : q.y + (dy / len) * 30 - 6;
           return (
             <g key={p.label}>
-              <text x={x} y={y} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--ink-muted)">
+              <text x={x} y={y} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--look-label, var(--ink-muted))">
                 {p.label}
               </text>
               {p.time && (
-                <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">
+                <text x={x} y={y + 14} textAnchor="middle" fontSize="11" fill="var(--look-label, var(--ink-muted))">
                   {formatHHMM(p.time)}
                 </text>
               )}
             </g>
           );
         })}
-        <text x={end.x} y={end.y + 22} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--ink-muted)">
+        <text x={end.x} y={end.y + 22} textAnchor="middle" fontSize="11" letterSpacing=".04em" fill="var(--look-label, var(--ink-muted))">
           Lock
         </text>
-        <text x={end.x} y={end.y + 36} textAnchor="middle" fontSize="11" fill="var(--ink-muted)">
+        <text x={end.x} y={end.y + 36} textAnchor="middle" fontSize="11" fill="var(--look-label, var(--ink-muted))">
           {lockLabel}
         </text>
       </svg>

@@ -55,6 +55,12 @@ describe('Leave and grace (D-06)', () => {
     await waitFor(() => expect(grace.votePardon).toHaveBeenCalledWith('r1', true));
   });
 
+  it('opens the note a buddy sent for a missed day', async () => {
+    const view = renderApp('/you/grace');
+    view.queryClient.setQueryData(grace.graceKey(TEST_SPACE.id), { ...GRACE, buddyNotes: [{ id: 'i9', day: '2027-03-08' }] });
+    expect((await screen.findByRole('link', { name: "Hear your buddy's note" })).getAttribute('href')).toBe('/today/item/i9?from=grace');
+  });
+
   it('words what the database refuses', () => {
     expect(grace.graceMessage(new Error('own_pardon'))).toBe('Only your buddy can ask for a pardon for you.');
     expect(grace.graceMessage(new Error('once_in_six_months'))).toBe('You can pause once in 6 months.');

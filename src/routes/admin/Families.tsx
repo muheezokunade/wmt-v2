@@ -119,7 +119,7 @@ function FamilyCard({
   const full = family.members.length >= 10;
 
   return (
-    <section aria-label={familyTitle(family.name)}>
+    <section className={s.lookCard} aria-label={familyTitle(family.name)}>
       <div className={s.sectionHead}>
         <h2>{family.name}</h2>
         <span className={s.muted}>{family.members.length} of 10</span>

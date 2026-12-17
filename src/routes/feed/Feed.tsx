@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, FieldHelp, PostCard } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, type PostKind } from '../../components/ui';
+import { PersonIcon, ReplyIcon, ShareIcon } from '../../components/ui/icons';
+import card from '../../components/ui/Social.module.css';
 import { initials } from '../../lib/families';
 import {
   type CommunityFeed,
@@ -10,13 +12,128 @@ import {
 import { PostMedia } from './PostMedia';
 import s from './Feed.module.css';
 
+/** What the photo layout shows when the feed sends it. The feed doesn't yet, so both lines stay out until it does. */
+export type PhotoPost = CommunityPost & {
+  family_name?: string | null;
+  newest_reply?: { author: string; body: string } | null;
+};
+
+/** How long ago, short for the header ("1h") and in words under the post ("1 hour ago"). Older than a day, the date. */
+function postedAt(iso: string) {
+  const at = new Date(iso);
+  const minutes = Math.max(0, Math.floor((Date.now() - at.getTime()) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  const date = (month: 'short' | 'long') => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month }).format(at);
+  if (minutes < 1) return { short: 'now', long: 'Just now' };
+  if (hours < 1) return { short: `${minutes}m`, long: `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago` };
+  if (hours < 24) return { short: `${hours}h`, long: `${hours} ${hours === 1 ? 'hour' : 'hours'} ago` };
+  return { short: date('short'), long: date('long') };
+}
+
+/** The caption under a photo: two lines, then "… more" opens the rest in place. */
+function Caption({ name, label, text }: { name: string; label: string; text: string }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (open || !el) return;
+    const measure = () => {
+      // Without "… more" in the way, or it would keep itself on screen.
+      el.dataset.measuring = '';
+      const over = el.scrollHeight > el.clientHeight + 2;
+      delete el.dataset.measuring;
+      setLong(over);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, text, name]);
+  return (
+    <p ref={box} className={s.caption} data-open={open || undefined} data-long={(long && !open) || undefined} tabIndex={open ? -1 : undefined}>
+      {long && !open && <><span className={s.lineOne} aria-hidden="true" /><span className={s.lineTwo} aria-hidden="true" /></>}
+      <b>{name}</b> <span className={s.pill}>{label}</span> {text}
+      {long && !open && (
+        <button type="button" className={s.showMore} aria-expanded={false} aria-label={`… more of ${name}’s post`}
+          onClick={() => {
+            setOpen(true);
+            box.current?.setAttribute('tabindex', '-1');
+            box.current?.focus({ preventScroll: true });
+          }}>
+          … more
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** A post with photos, laid out the way Instagram does: photo first, words underneath. Text posts keep PostCard. */
+function PhotoCard({ post, media, reacted, onReact, onOpen, onShare, onMore }: {
+  post: PhotoPost & { kind: PostKind };
+  media: JSX.Element;
+  reacted: boolean;
+  onReact: () => void;
+  onOpen: () => void;
+  onShare: () => void;
+  onMore: () => void;
+}) {
+  const k = POST_KINDS[post.kind];
+  const name = post.author ?? 'Anonymous';
+  const at = postedAt(post.created_at);
+  const meta = [
+    post.repost && 'Reposted',
+    post.family && 'Family only',
+    // Never next to an anonymous post: a family is small enough to give the author away.
+    post.author && post.family_name,
+    at.short,
+  ].filter(Boolean).join(' · ');
+  return (
+    <article className={`${card.post} ${s.photoPost}`}>
+      <div className={card.head}>
+        <span className={card.avatar + (post.author ? '' : ' ' + card.anon)} aria-hidden="true">
+          {post.author ? initials(post.author) : <PersonIcon />}
+        </span>
+        <div className={card.who}>
+          <div className={card.name}>{name}</div>
+          <div className={card.meta}>{meta}</div>
+        </div>
+        <button type="button" className={card.iconBtn} aria-label="More options" onClick={onMore}>···</button>
+      </div>
+      {media}
+      <div className={card.actions}>
+        <button type="button" className={card.react} aria-pressed={reacted} onClick={onReact}>
+          <svg width="24" height="24" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={REACTION_PATHS[k.icon]} />
+          </svg>
+          {reacted ? k.done : k.verb}
+        </button>
+        <button type="button" className={card.iconBtn} aria-label="Reply" onClick={onOpen}><ReplyIcon /></button>
+        <button type="button" className={card.iconBtn} aria-label="Share" onClick={onShare}><ShareIcon /></button>
+      </div>
+      <div className={card.foot}>
+        <div className={card.count}>{post.reaction_count} {k.noun}</div>
+        <Caption name={name} label={k.label} text={post.body} />
+        {post.reply_count > 1 && (
+          <button type="button" className={card.more} onClick={onOpen}>View all {post.reply_count} replies</button>
+        )}
+        {post.newest_reply && (
+          <div className={s.newest}><b>{post.newest_reply.author}</b> {post.newest_reply.body}</div>
+        )}
+        <time className={s.ago} dateTime={post.created_at}>{at.long}</time>
+      </div>
+    </article>
+  );
+}
+
 export function FeedCard({
   post,
   write,
   base = '/community',
   loadMedia,
 }: {
-  post: CommunityPost;
+  post: PhotoPost;
   write: CommunityWrite;
   base?: string;
   loadMedia?: (post: string, n: number) => Promise<Blob>;
@@ -71,6 +188,10 @@ export function FeedCard({
         setNotice('You can copy the link from the post page.');
     }
   }
+  const react = () => {
+    if (!working && !(post.kind === 'deeds' && post.reacted))
+      void submit('react_community_post', { p_on: !post.reacted });
+  };
   const meta =
     (post.repost ? 'Reposted · ' : '') + (post.family ? 'Family only · ' : '') +
     new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(
@@ -89,6 +210,16 @@ export function FeedCard({
             More options
           </Button>
         </article>
+      ) : post.attachment === 'post_image' ? (
+        <PhotoCard
+          post={{ ...post, kind: post.kind }}
+          media={<PostMedia post={post.id} kind={post.attachment} count={post.images} load={loadMedia} />}
+          reacted={post.reacted}
+          onReact={react}
+          onOpen={() => navigate(to)}
+          onShare={() => void share()}
+          onMore={() => setOptions(!options)}
+        />
       ) : (
         <PostCard
           kind={post.kind}
@@ -103,10 +234,7 @@ export function FeedCard({
           reacted={post.reacted}
           othersCount={Math.max(0, post.reaction_count - Number(post.reacted))}
           replyCount={post.reply_count}
-          onReact={() => {
-            if (!working && !(post.kind === 'deeds' && post.reacted))
-              void submit('react_community_post', { p_on: !post.reacted });
-          }}
+          onReact={react}
           onReply={() => navigate(to)}
           onViewReplies={() => navigate(to)}
           onShare={() => void share()}

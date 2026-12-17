@@ -11,11 +11,11 @@ export function DonationHistoryView({ data, page, onPage, back, upload }: {
   return <>
     <SubHeader title="Donation history" backTo={back} />
     <div className={s.body}>
-      {data.history.length ? data.history.map((item) => (
+      {data.history.length ? <div className={s.lookGroup}>{data.history.map((item) => (
         <Row key={item.id} title={'Missed day · ' + dateLabel(item.day)}
           subline={status[item.status] + (item.proof_date ? ' · Proof sent ' + dateLabel(item.proof_date) : '')}
           value={donationNaira(item.amount_kobo)} to={item.status === 'open' ? upload(item.id) : undefined} />
-      )) : <p>No missed-day donations yet.</p>}
+      ))}</div> : <p>No missed-day donations yet.</p>}
       {(page > 1 || data.more) && <nav className={s.paging} aria-label="Donation history pages">
         <Button variant="secondary" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</Button>
         <span>Page {page}</span>
