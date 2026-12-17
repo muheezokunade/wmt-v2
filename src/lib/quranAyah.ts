@@ -29,12 +29,14 @@ export function useQuranLanguage(space: string, user?: string) {
     enabled: Boolean(user),
     queryFn: async (): Promise<QuranLanguage | null> => {
       const db = supabase();
-      const { data: settings, error: settingsError } = await db.from('space_settings')
-        .select('module_quran').eq('space_id', space).single();
+      // G-15d speed (#27, 17 Dec): both reads at once, not one after the other (0.65 to 0.75 s each on
+      // slow 4G). The member's own row is only read; it's dropped if the Space has the Qur'an off.
+      const [{ data: settings, error: settingsError }, { data, error }] = await Promise.all([
+        db.from('space_settings').select('module_quran').eq('space_id', space).single(),
+        db.from('quran_profiles').select('translation_language').eq('space_id', space).eq('user_id', user!).maybeSingle(),
+      ]);
       if (settingsError) throw settingsError;
       if (!settings.module_quran) return null;
-      const { data, error } = await db.from('quran_profiles').select('translation_language')
-        .eq('space_id', space).eq('user_id', user!).maybeSingle();
       if (error) throw error;
       return (data?.translation_language as QuranLanguage | undefined) ?? 'en';
     },

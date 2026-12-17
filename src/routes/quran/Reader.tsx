@@ -6,10 +6,12 @@ import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
-import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
+import { saveReaderHint } from '../../lib/quranReaderHint';
+import { mushafPageQuery, recitersQuery, startReaderEarly } from './readerQueries';
 import { myDayKey } from '../../lib/today';
 import { surahName } from '../../lib/surahNames';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
@@ -38,6 +40,10 @@ import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
 type ContentLoader = typeof readerContent;
+
+if (typeof window !== 'undefined' && window.location.pathname === '/grow/quran/read') {
+  startReaderEarly(window.location.search);
+}
 
 /** G-15c: light, sepia or dark, remembered on this device (it suits the room more than the member). */
 export type ReaderTheme = 'light' | 'sepia' | 'dark';
@@ -73,16 +79,6 @@ function useWakeLock() {
   }, []);
 }
 
-function mushafPageQuery(load: ContentLoader, source: string, page: number, language: QuranLanguage, reciter?: number) {
-  return {
-    queryKey: ['mushaf-page', source, page, language, reciter] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) => load<MushafPage>(
-      '/v1/mushaf/' + page + '?lang=' + language + (reciter ? '&reciter=' + reciter : ''), signal),
-    staleTime: 3_600_000,
-    gcTime: 3_600_000,
-    retry: false as const,
-  };
-}
 type ReaderProps = {
   data: ReaderProgress;
   backTo: string;
@@ -159,18 +155,25 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const face = facing?.page ?? null;
   // An even page's spread starts with the page before it: shown on the right, not counted again.
   const faceBefore = facing?.before ?? false;
-  const reciters = useQuery({
-    queryKey: ['quran-recitation-list'],
-    queryFn: ({ signal }) => load<Reciter[]>('/v1/reciters', signal),
-    staleTime: 3_600_000, gcTime: 3_600_000, retry: false,
-  });
+  const reciters = useQuery(recitersQuery(load));
   const reciter = reciters.data?.find((item) => item.id === settings.reciter) ?? reciters.data?.[0];
+  const reciterId = reciter?.id;
   const visible = settings.mode !== 'mushaf'
     ? Array.from({ length: offset - verseStart + 1 }, (_, index) => mushafPageAt(initialPage, verseStart + index))
     : [page];
   const queryClient = useQueryClient();
   const source = load === readerContent ? 'member' : 'preview';
-  const contentQuery = (number: number, audio?: number) => mushafPageQuery(load, source, number, language, audio);
+  // G-15d: a page whose recitation is already loaded has its text too; don't ask for it again.
+  const contentQuery = (number: number, audio?: number) => {
+    const query = mushafPageQuery(load, source, number, language, audio);
+    if (audio || !reciter) return query;
+    const withAudio = mushafPageQuery(load, source, number, language, reciter.id).queryKey;
+    return {
+      ...query,
+      initialData: () => queryClient.getQueryData<MushafPage>(withAudio),
+      initialDataUpdatedAt: () => queryClient.getQueryState(withAudio)?.dataUpdatedAt,
+    };
+  };
   const pages = useQueries({ queries: visible.map((number) => contentQuery(number)) });
   const reading = pages.at(-1)!;
   const companion = useQuery({ ...contentQuery(face ?? page), enabled: face !== null });
@@ -213,8 +216,16 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   useEffect(() => {
     if (hasPage && !awaitFacing && nextPage !== null && nextPage !== face) {
       void queryClient.prefetchQuery(mushafPageQuery(load, source, nextPage, language));
+      // G-15d: and its recitation, so listening carries on to the next page without a wait.
+      if (reciterId) void queryClient.prefetchQuery(mushafPageQuery(load, source, nextPage, language, reciterId));
     }
-  }, [hasPage, awaitFacing, face, nextPage, queryClient, load, source, language]);
+  }, [hasPage, awaitFacing, face, nextPage, queryClient, load, source, language, reciterId]);
+  // G-15d: remember what was shown, so the next open can start loading it straight away.
+  const shownPage = reading.data?.page;
+  useEffect(() => {
+    if (source !== 'member' || shownPage !== page) return;
+    saveReaderHint({ page, language, reciter: reciterId ?? null, script: settings.script, mode: settings.mode });
+  }, [source, shownPage, page, language, reciterId, settings.script, settings.mode]);
   // G-15 speed (#27, 15 Dec): each page's glyph font was asked for only once its text had come, so the
   // Mushaf look came 1.4 to 1.8 s after the lines, on the first page and on every turn (4G at 390 px).
   // Ask for the page's font with its text, and for the next page's once this one's is in.
