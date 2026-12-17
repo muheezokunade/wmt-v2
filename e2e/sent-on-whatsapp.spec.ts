@@ -1,13 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
 // D-05c "I sent it on WhatsApp", with sample data (no sign-in), at 390, 820 and 1440, in Plain, Dawn and Dusk: the two
 // ways to send, the question, the two waiting screens and the admin's queue. The rules are in d05c_whatsapp.test.sql.
-const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 async function noViolations(page: Page) {
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(axe);
   const violations = await page.evaluate(async () =>
     (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => v.id));
   expect(violations).toEqual([]);
