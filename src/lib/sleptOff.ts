@@ -1,0 +1,109 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from './supabase';
+
+/**
+ * D-21 "I slept off" (#27, 17 Dec): one voucher a calendar month (the month it is used, no
+ * carry-over) reopens one missed day, so the member can tick it as if it were before 11pm. Every
+ * tick on it re-closes the day on the server (close_member_day), so the %, coins, XP, streak and
+ * belt are worked out again as for a normal day.
+ */
+export type SleptOffState = {
+  enabled: boolean;
+  month: string;
+  available: boolean;
+  used: { day: string; used_at: string; open_until: string; open: boolean } | null;
+};
+
+export type SleptOffTask = { id: string; title: string; must: boolean; builtin: string | null; done: boolean };
+export type SleptOffDay = {
+  day: string;
+  open_until: string;
+  open: boolean;
+  status: string | null;
+  pct: number;
+  standard_pct: number;
+  tasks: SleptOffTask[];
+};
+
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export const sleptOffKey = (spaceId: string) => ['slept-off', spaceId] as const;
+export const sleptOffDayKey = (spaceId: string, day: string) => ['slept-off-day', spaceId, day] as const;
+
+export function useSleptOff(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: sleptOffKey(spaceId),
+    enabled: Boolean(userId),
+    queryFn: () => rpc<SleptOffState>('slept_off_state', { p_space: spaceId }),
+  });
+}
+
+export function useSleptOffDay(spaceId: string, day: string | undefined) {
+  return useQuery({
+    queryKey: sleptOffDayKey(spaceId, day ?? 'none'),
+    enabled: Boolean(day),
+    refetchInterval: 60_000,
+    queryFn: () => rpc<SleptOffDay>('slept_off_day', { p_space: spaceId, p_day: day }),
+  });
+}
+
+/** Whether "I slept off" can be offered for this missed day. The server decides; this only hides the button. */
+export function canSleptOff(state: SleptOffState | undefined, status: string | null | undefined): boolean {
+  return Boolean(state?.enabled && state.available && status === 'missed');
+}
+
+export const spendSleptOff = (spaceId: string, day: string) =>
+  rpc<{ day: string; used_at: string; open_until: string }>('use_slept_off', { p_space: spaceId, p_day: day });
+
+export const tickReopenedDay = (taskId: string, day: string, done: boolean) =>
+  rpc<{ done: number; total: number; pct: number }>('set_task_done', {
+    p_task: taskId, p_day: day, p_done: done, p_mutation: crypto.randomUUID(), p_ticked_at: null,
+  });
+
+const FAILURES: Record<string, string> = {
+  slept_off_used: "You've already used your I slept off this month.",
+  slept_off_off: "I slept off isn't on in this Space.",
+  not_missed: "That day isn't a missed day, so there's nothing to reopen.",
+  day_blocked: 'That day was missed because ticking was paused, so I slept off can’t reopen it.',
+  pardon_open: 'A pardon for that day is being decided. Wait for the panel first.',
+  not_reopened: "That day isn't open to tick.",
+  day_locked: 'The day closed again at 11pm, so that tick didn’t count.',
+  ticking_blocked: 'Something else is overdue, so ticking is paused until it’s done.',
+  not_allowed: "This isn't yours to change.",
+};
+export function sleptOffMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const key = Object.keys(FAILURES).find((k) => message.includes(k));
+  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+}
+
+/** "Wed 10 Mar" for a calendar day. */
+export const sleptOffDayName = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+
+/** For owners and admins: every use in the Space, newest first (RLS shows members only their own). */
+export type SleptOffUse = { id: string; user_id: string; day: string; used_at: string; open_until: string; first_name: string | null };
+export const sleptOffUsesKey = (spaceId: string) => ['admin-slept-off', spaceId] as const;
+export function useSleptOffUses(spaceId: string, allowed: boolean) {
+  return useQuery({
+    queryKey: sleptOffUsesKey(spaceId),
+    enabled: allowed,
+    queryFn: async (): Promise<SleptOffUse[]> => {
+      const db = supabase();
+      const { data, error } = await db.from('slept_off_uses').select('id, user_id, day, used_at, open_until')
+        .eq('space_id', spaceId).order('used_at', { ascending: false }).limit(200);
+      if (error) throw error;
+      const rows = (data ?? []) as Array<Omit<SleptOffUse, 'first_name'>>;
+      const ids = [...new Set(rows.map((r) => r.user_id))];
+      const { data: people } = ids.length
+        ? await db.from('profiles').select('id, first_name').in('id', ids)
+        : { data: [] as Array<{ id: string; first_name: string | null }> };
+      const names = new Map((people ?? []).map((p) => [p.id as string, (p.first_name as string | null) ?? null]));
+      return rows.map((r) => ({ ...r, first_name: names.get(r.user_id) ?? null }));
+    },
+  });
+}

@@ -1,0 +1,30 @@
+name: D-21 I slept off race
+# D-21 (#27, 17 Dec): two "I slept off" taps at once must give one use a month. Two real sessions
+# on a disposable local database: the same day twice, and two days of one month.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/d21-slept-off-race.yml'
+      - 'supabase/tests/d21_slept_off_race_local.sh'
+      - 'supabase/migrations/20270221440000_d21_slept_off.sql'
+permissions:
+  contents: read
+jobs:
+  race:
+    name: Two taps give one use
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: D-21 two sessions (expect one use, the other refused)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/d21_slept_off_race_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### D-21 two taps at once'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -q '^ok 1 - D-21' <<<"$out"
