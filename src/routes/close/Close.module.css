@@ -76,7 +76,11 @@
   background: var(--look-primary);
   color: var(--look-primary-ink);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .actions { background: var(--look-nav); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* TH-01 (Claude 3's review of #459): in Dawn and Dusk the button sits at the end of the page, as in the
+   designs, not in a bar over the reflection card (and no white band behind it on the cream page). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .actions {
+  position: static; margin-inline: 0; padding: 0; border-top: 0; background: none;
+}
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .closeButton {
   background: linear-gradient(90deg, var(--look-orange), var(--look-gold));
   color: var(--look-on-bright);
@@ -107,3 +111,28 @@
 }
 /* Keeps the line clear of the minaret, as in the designs. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="close"]) .heroLine { margin-bottom: 1rem; }
+
+/* TH-01: the reflection card as designed. An eyebrow, the prompt as the card's line, "Another prompt"
+   under it, and Record and Write as two buttons (still a radio group, so keys and screen readers work). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard > .h2:first-child {
+  margin-bottom: 6px; font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--look-accent-text);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard .promptRow { flex-direction: column; align-items: flex-start; gap: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard .promptRow > :first-child { flex: none; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard .prompt {
+  margin: 0; font-size: 1.25rem; line-height: 1.625rem; font-style: normal; font-weight: 500; color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reflectionCard .textBtn {
+  font-size: .8125rem; font-weight: 500; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 2px;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radiogroup"]) {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; background: none;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"]) {
+  min-height: 46px; border-radius: var(--radius-button); background: var(--surface); color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--field-border); font-weight: 600;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"][aria-checked="true"]) {
+  background: var(--look-primary); color: var(--look-primary-ink); box-shadow: none;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pastRow { border: 0; text-align: center; }

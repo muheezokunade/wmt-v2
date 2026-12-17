@@ -10,6 +10,7 @@ import {
   goalWindow,
   monthName,
   monthStart,
+  PILLARS,
   useGoalProgress,
   useGoals,
   usePastMonths,
@@ -137,14 +138,28 @@ function ThisMonth({
           <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0} />
         ))}
       </div>
+      {/* TH-01: in Dawn and Dusk, the pillar key and a way to add a goal, as in the designs. */}
+      <ul className={`${s.lookOnly} ${s.legend}`} aria-label="Pillars">
+        {PILLARS.map((p) => (
+          <li key={p.id}><span className={`${s.legendDot} ${s[`dot_${p.id}`]}`} aria-hidden="true" />{p.label}</li>
+        ))}
+      </ul>
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowShort(win)}</p>}
-      {/* G-13: the month review, open from the last 3 days. */}
-      <p className={s.empty}>
-        <Link to={`/goals/review/${month}`} className={s.textLink}>
-          Review {monthName(month)}
-        </Link>
-      </p>
+      {/* G-13: the month review, open from the last 3 days. In Dawn and Dusk it's a card (the designs'
+          weekly review card; WMT has a month review, not a weekly one). */}
+      <div className={s.reviewCard}>
+        <p className={`${s.lookOnly} ${s.reviewEyebrow}`}>Month review</p>
+        <p className={`${s.lookOnly} ${s.reviewText}`}>Look back at {monthName(month)} and choose what carries on.</p>
+        <p className={s.empty}>
+          <Link to={`/goals/review/${month}`} className={s.textLink}>
+            Review {monthName(month)}
+          </Link>
+        </p>
+      </div>
+      <Link to="/goals/new" className={`${s.lookOnly} ${s.addGoal}`}>
+        + Add a goal for {monthName(month)}
+      </Link>
     </>
   );
 }
@@ -158,9 +173,11 @@ function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
         <span className={s.goalText}>
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
-            {ticks} of {goal.target_value} {goal.target_unit}
+            <span className={s.lookOnly}>{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
+            <span>{ticks} of {goal.target_value} {goal.target_unit}</span>
           </span>
         </span>
+        <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
       </button>
       {open && (
         <div className={s.actions}>
