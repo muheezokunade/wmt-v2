@@ -4,6 +4,8 @@
 --   * It starts free. Every Space's payments land in WMT's one Paystack account (Dec-55), so a price the owner asks
 --     for waits until a platform operator allows it (MT-05); until then the Space can't set a fee any other way.
 --     Spaces that exist already, WMT included, aren't affected.
+--   * A free Space never asks for missed-day donations (Muheez, #27, 17 Dec): nobody in one can owe money. They can be
+--     turned on once it has a price, and go off again, with any still owed, if it goes back to free. WMT isn't affected.
 --   * The invite link is for members only, and stops working after the number of people asked for.
 
 -- One more allowed name on both flag tables, off, keeping whatever is already allowed. A migration that retypes
@@ -36,23 +38,41 @@ alter table public.spaces add column asked_fee_kobo bigint check (asked_fee_kobo
 alter table public.spaces add column asked_trial_days smallint check (asked_trial_days between 0 and 30);
 alter table public.spaces add constraint spaces_asked_price check ((charging = 'waiting') = (asked_fee_kobo is not null) and (asked_fee_kobo is null) = (asked_trial_days is null));
 
--- The owner can change the fee directly (F-05), so the rule is kept here and not only in the wizard.
+-- Whether it may ask for a donation after a missed day: only with a price, except WMT.
+alter table public.spaces add column takes_donations boolean not null default true;
+update public.spaces s set takes_donations = false where s.slug <> 'wmt' and not exists (select 1 from public.space_settings c where c.space_id = s.id and c.membership_fee_kobo > 0);
+update public.space_settings c set miss_pledge_kobo = null from public.spaces s where s.id = c.space_id and not s.takes_donations and c.miss_pledge_kobo is not null;
+update public.miss_items i set status = 'void', voided_at = now() from public.spaces s where s.id = i.space_id and not s.takes_donations and i.kind = 'donation' and i.status = 'open';
+
+-- The owner can change the fee and the donation directly (F-05), so both rules are kept here and not only on the screens.
 create function private.space_fee_guard()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare s public.spaces;
 begin
+  select * into s from public.spaces where id = new.space_id;
   if new.membership_fee_kobo > 0 and (tg_op = 'INSERT' or new.membership_fee_kobo is distinct from old.membership_fee_kobo)
-     and (select charging from public.spaces where id = new.space_id) <> 'allowed' then
+     and s.charging <> 'allowed' then
     raise exception 'charging_not_allowed' using errcode = '42501';
+  end if;
+  if s.slug = 'wmt' then return new; end if;
+  if new.membership_fee_kobo > 0 then
+    update public.spaces set takes_donations = true where id = s.id and not takes_donations;
+  elsif tg_op = 'UPDATE' and old.membership_fee_kobo > 0 then
+    update public.spaces set takes_donations = false where id = s.id;
+    new.miss_pledge_kobo := null;
+    update public.miss_items set status = 'void', voided_at = now() where space_id = s.id and kind = 'donation' and status = 'open';
+  elsif new.miss_pledge_kobo is not null and not s.takes_donations then
+    raise exception 'donations_off' using errcode = 'P0001';
   end if;
   return new;
 end;
 $$;
 revoke execute on function private.space_fee_guard() from public, anon, authenticated;
-create trigger space_settings_fee_guard before insert or update of membership_fee_kobo on public.space_settings
+create trigger space_settings_fee_guard before insert or update of membership_fee_kobo, miss_pledge_kobo on public.space_settings
   for each row execute function private.space_fee_guard();
 
 -- A Space's name, tidied, or the reason it can't be used. Nobody else's Space can pass for WMT's own.
@@ -87,7 +107,7 @@ as $$
 $$;
 revoke execute on function private.slug_from(text) from public, anon, authenticated;
 
--- p_rules: daily_standard_pct, lock_time, miss_reflection_note, miss_buddy_note, miss_pledge_kobo (null: no donation) and
+-- p_rules: daily_standard_pct, lock_time, miss_reflection_note, miss_buddy_note and
 -- leave_credits_per_month. Anything else in it is refused, so a typo doesn't quietly become a default.
 create function public.create_space(p_name text, p_rules jsonb, p_fee_kobo bigint default 0, p_trial_days integer default 0, p_invite_uses integer default 30)
 returns jsonb
@@ -107,7 +127,7 @@ begin
   if not public.feature_enabled('create_space') then perform private.feature_refuse('create_space'); end if;
   v_name := private.space_name(p_name);
   if p_rules is null or jsonb_typeof(p_rules) <> 'object'
-     or exists (select 1 from jsonb_object_keys(p_rules) k where k not in ('daily_standard_pct', 'lock_time', 'miss_reflection_note', 'miss_buddy_note', 'miss_pledge_kobo', 'leave_credits_per_month')) then
+     or exists (select 1 from jsonb_object_keys(p_rules) k where k not in ('daily_standard_pct', 'lock_time', 'miss_reflection_note', 'miss_buddy_note', 'leave_credits_per_month')) then
     raise exception 'bad_rules' using errcode = '22023';
   end if;
   if p_fee_kobo is null or (p_fee_kobo <> 0 and p_fee_kobo not between 10000 and 100000000) then raise exception 'bad_price' using errcode = '22023'; end if;
@@ -123,8 +143,8 @@ begin
   v_base := private.slug_from(v_name);
   for i in 1 .. 12 loop
     begin
-      insert into public.spaces (slug, name, created_by, charging, asked_fee_kobo, asked_trial_days)
-      values (v_base || case when i = 1 then '' else '-' || substr(md5(gen_random_uuid()::text), 1, 4) end, v_name, v_user,
+      insert into public.spaces (slug, name, created_by, takes_donations, charging, asked_fee_kobo, asked_trial_days)
+      values (v_base || case when i = 1 then '' else '-' || substr(md5(gen_random_uuid()::text), 1, 4) end, v_name, v_user, false,
               case when p_fee_kobo > 0 then 'waiting' else 'off' end, nullif(p_fee_kobo, 0), case when p_fee_kobo > 0 then p_trial_days end)
       returning * into v_space;
       exit;
@@ -139,11 +159,11 @@ begin
   if v_space.id is null then raise exception 'no_address_left' using errcode = 'P0001'; end if;
 
   begin
-    insert into public.space_settings (space_id, default_time_zone, daily_standard_pct, lock_time, miss_reflection_note, miss_buddy_note, miss_pledge_kobo, leave_credits_per_month, leave_credits_max)
+    insert into public.space_settings (space_id, default_time_zone, daily_standard_pct, lock_time, miss_reflection_note, miss_buddy_note, leave_credits_per_month, leave_credits_max)
     values (v_space.id, coalesce((select time_zone from public.profiles where id = v_user), 'Africa/Lagos'),
             coalesce((p_rules ->> 'daily_standard_pct')::smallint, 80), coalesce((p_rules ->> 'lock_time')::time, '23:00'),
             coalesce((p_rules ->> 'miss_reflection_note')::boolean, true), coalesce((p_rules ->> 'miss_buddy_note')::boolean, true),
-            (p_rules ->> 'miss_pledge_kobo')::bigint, coalesce((p_rules ->> 'leave_credits_per_month')::smallint, 1),
+            coalesce((p_rules ->> 'leave_credits_per_month')::smallint, 1),
             least(8, 2 * coalesce((p_rules ->> 'leave_credits_per_month')::smallint, 1)));
   exception when check_violation or data_exception then
     raise exception 'bad_rules' using errcode = '22023';

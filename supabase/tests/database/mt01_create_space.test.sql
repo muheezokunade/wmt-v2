@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(40);
+select plan(46);
 
 insert into auth.users (id, email) select ('01000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt01-' || n || '@example.test' from generate_series(1, 3) n;
 update public.profiles set time_zone = 'Europe/London' where id = '01000000-0000-4000-8000-0000000000e1';
@@ -22,12 +22,12 @@ select ok((select count(*) = 4 from unnest(array['payments_checkout', 'file_uplo
             where (select pg_get_constraintdef(oid) from pg_constraint where conname = 'platform_flags_key_check') like '%''' || k || '''%'), 'MT-01: the flags that were allowed before still are');
 
 -- The wizard's answers become the Space.
-select lives_ok($$ select pg_temp.make(1, '  Mt01   Ihsan Circle, Lagos ', '{"daily_standard_pct": 70, "lock_time": "22:00", "miss_buddy_note": false, "miss_pledge_kobo": 200000, "leave_credits_per_month": 2}', 0, 0, 12) $$, 'MT-01: a member makes a Space');
+select lives_ok($$ select pg_temp.make(1, '  Mt01   Ihsan Circle, Lagos ', '{"daily_standard_pct": 70, "lock_time": "22:00", "miss_buddy_note": false, "leave_credits_per_month": 2}', 0, 0, 12) $$, 'MT-01: a member makes a Space');
 select is((select j ->> 'slug' from made), 'mt01-ihsan-circle-lagos', 'MT-01: with an address made from its name');
 select is((select name || ' / ' || status || ' / ' || charging || ' / ' || (created_by = '01000000-0000-4000-8000-0000000000e1') from public.spaces where id = pg_temp.space('mt01-ihsan-circle-lagos')),
   'Mt01 Ihsan Circle, Lagos / active / off / true', 'MT-01: the name tidied, open, and free');
-select is((select daily_standard_pct || ' ' || lock_time || ' ' || miss_reflection_note || ' ' || miss_buddy_note || ' ' || miss_pledge_kobo || ' ' || leave_credits_per_month || ' ' || leave_credits_max || ' ' || default_time_zone || ' ' || membership_fee_kobo
-            from public.space_settings where space_id = pg_temp.space('mt01-ihsan-circle-lagos')), '70 22:00:00 true false 200000 2 4 Europe/London 0', 'MT-01: the rules as chosen, the rest as usual, in the owner''s time zone');
+select is((select daily_standard_pct || ' ' || lock_time || ' ' || miss_reflection_note || ' ' || miss_buddy_note || ' ' || coalesce(miss_pledge_kobo, 0) || ' ' || leave_credits_per_month || ' ' || leave_credits_max || ' ' || default_time_zone || ' ' || membership_fee_kobo
+            from public.space_settings where space_id = pg_temp.space('mt01-ihsan-circle-lagos')), '70 22:00:00 true false 0 2 4 Europe/London 0', 'MT-01: the rules as chosen, the rest as usual, in the owner''s time zone');
 select is((select string_agg(user_id || ' ' || role || ' ' || status, ',') from public.memberships where space_id = pg_temp.space('mt01-ihsan-circle-lagos')),
   '01000000-0000-4000-8000-0000000000e1 owner active', 'MT-01: whoever made it is its owner, and its only member');
 select is((select count(*)::int from public.reward_rules where space_id = pg_temp.space('mt01-ihsan-circle-lagos')), (select count(*)::int from public.reward_rules where space_id = (select id from public.spaces where slug = 'wmt')), 'MT-01: XP works there from the start');
@@ -59,6 +59,22 @@ reset role;
 update public.spaces set charging = 'allowed', asked_fee_kobo = null, asked_trial_days = null where slug = 'mt01-paid';
 select lives_ok($$ update public.space_settings set membership_fee_kobo = 300000 where space_id = pg_temp.space('mt01-paid') $$, 'MT-01: once allowed, she can charge');
 select is((select charging from public.spaces where slug = 'wmt'), 'allowed', 'MT-01: WMT is as it was');
+
+-- A free Space never asks for a donation; one with a price can.
+select pg_temp.act_as(1, 'aal2');
+select set_config('role', 'authenticated', true);
+select throws_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-ihsan-circle-lagos') $$, 'P0001', 'donations_off', 'MT-01: the owner of a free Space can''t ask for donations, even straight in the settings');
+select throws_ok($$ update public.spaces set takes_donations = true where id = pg_temp.space('mt01-ihsan-circle-lagos') $$, '42501', null, 'MT-01: or allow them herself');
+select lives_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-paid') $$, 'MT-01: one with a price can ask');
+reset role;
+insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, amount_kobo, status)
+  select pg_temp.space('mt01-paid'), '01000000-0000-4000-8000-0000000000e1', '01000000-0000-4000-8000-0000000000e1', d, 'donation', now(), 200000, st::public.miss_item_status
+    from (values (date '2027-01-01', 'open'), (date '2027-01-02', 'confirmed')) v (d, st);
+update public.space_settings set membership_fee_kobo = 0 where space_id = pg_temp.space('mt01-paid');
+select is((select s.takes_donations || ' ' || coalesce(c.miss_pledge_kobo, 0) || ' ' || (select string_agg(status::text, ',' order by day) from public.miss_items where space_id = s.id) from public.spaces s join public.space_settings c on c.space_id = s.id where s.slug = 'mt01-paid'),
+  'false 0 void,confirmed', 'MT-01: free again, they go off, and what was still owed is dropped');
+select throws_ok($$ select pg_temp.make(2, 'Mt01 Bad', '{"miss_pledge_kobo": 200000}') $$, '22023', 'bad_rules', 'MT-01: the wizard can''t ask for one either');
+select is((select takes_donations || ' ' || (c.miss_pledge_kobo is not null) from public.spaces s join public.space_settings c on c.space_id = s.id where s.slug = 'wmt'), 'true true', 'MT-01: WMT''s own stay as they were');
 
 -- Refused, with nothing left behind.
 select throws_ok($$ select pg_temp.make(2, 'ab') $$, '22023', 'bad_name', 'MT-01: too short a name');
