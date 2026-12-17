@@ -1,15 +1,5 @@
 [
   {
-    "state": "today",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "main too: page 2236px tall, Chromium 2009 (170 blocks, Chromium 162)"
-    ],
-    "gap": 1
-  },
-  {
     "state": "today-first-day",
     "width": 390,
     "look": "dawn",
@@ -17,7 +7,17 @@
     "mainToo": [
       "main too: page 1663px tall, Chromium 1436 (92 blocks, Chromium 84)"
     ],
-    "gap": 0.8
+    "gap": 0.6
+  },
+  {
+    "state": "today",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [
+      "main too: page 2236px tall, Chromium 2009 (170 blocks, Chromium 162)"
+    ],
+    "gap": 0.7
   },
   {
     "state": "today-overdue",
@@ -27,7 +27,7 @@
     "mainToo": [
       "main too: page 2373px tall, Chromium 2146 (179 blocks, Chromium 171)"
     ],
-    "gap": 3.3
+    "gap": 1
   },
   {
     "state": "goals-plan",
@@ -38,20 +38,20 @@
     "gap": 0.8
   },
   {
-    "state": "goals",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 1.1
-  },
-  {
     "state": "community",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.7
+  },
+  {
+    "state": "goals",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 1.1
   },
   {
     "state": "family",
@@ -394,20 +394,20 @@
     "gap": 0.9
   },
   {
-    "state": "quran-grow-loading",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.4
-  },
-  {
     "state": "quran-grow-circle",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.9
+  },
+  {
+    "state": "quran-grow-loading",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.4
   },
   {
     "state": "quran-grow-long",
@@ -484,20 +484,20 @@
     "gap": 27.7
   },
   {
-    "state": "quran-focus",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "quran-memorise",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.9
+  },
+  {
+    "state": "quran-focus",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "quran-focus-journal",
@@ -532,20 +532,20 @@
     "gap": 2.3
   },
   {
-    "state": "learn-loading",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.3
-  },
-  {
     "state": "learn-add",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.8
+  },
+  {
+    "state": "learn-loading",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.3
   },
   {
     "state": "learn-failed",
@@ -1162,16 +1162,6 @@
     "gap": 0.4
   },
   {
-    "state": "voice: upload failed",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "main too: WebKit could not reach it: expect(locator).toBeVisible() failed"
-    ],
-    "gap": null
-  },
-  {
     "state": "recap: month recap",
     "width": 390,
     "look": "dusk",
@@ -1186,6 +1176,16 @@
     "problems": [],
     "mainToo": [],
     "gap": 1.1
+  },
+  {
+    "state": "voice: upload failed",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [
+      "main too: WebKit could not reach it: expect(locator).toBeVisible() failed"
+    ],
+    "gap": null
   },
   {
     "state": "recap: month recap, couldn’t save",
@@ -1252,6 +1252,14 @@
     "gap": 0.4
   },
   {
+    "state": "offline and errors: bail-out refused",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.8
+  },
+  {
     "state": "long text: Today",
     "width": 390,
     "look": "dawn",
@@ -1262,12 +1270,14 @@
     "gap": 0.8
   },
   {
-    "state": "offline and errors: bail-out refused",
-    "width": 390,
-    "look": "dawn",
+    "state": "today",
+    "width": 820,
+    "look": "dusk",
     "problems": [],
-    "mainToo": [],
-    "gap": 0.8
+    "mainToo": [
+      "main too: page 2251px tall, Chromium 2044 (170 blocks, Chromium 162)"
+    ],
+    "gap": 0.7
   },
   {
     "state": "today-locked",
@@ -1278,16 +1288,6 @@
       "main too: page 2251px tall, Chromium 2044 (170 blocks, Chromium 162)"
     ],
     "gap": 0.5
-  },
-  {
-    "state": "today",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "main too: page 2251px tall, Chromium 2044 (170 blocks, Chromium 162)"
-    ],
-    "gap": 0.7
   },
   {
     "state": "today-first-day",
@@ -1520,20 +1520,20 @@
     "gap": 0.4
   },
   {
-    "state": "signin-code-filled",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "auth-no-space",
     "width": 820,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 0.4
+  },
+  {
+    "state": "signin-code-filled",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "auth-deleting",
@@ -1720,20 +1720,20 @@
     "gap": 0.5
   },
   {
-    "state": "quran-reader-tracked",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 4.7
-  },
-  {
     "state": "quran-reader-verses",
     "width": 820,
     "look": "dawn",
     "problems": [],
     "mainToo": [],
     "gap": 4
+  },
+  {
+    "state": "quran-reader-tracked",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 4.7
   },
   {
     "state": "quran-ayah-words",
@@ -1976,20 +1976,20 @@
     "gap": 0.5
   },
   {
-    "state": "missed-gone",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.5
-  },
-  {
     "state": "missed-donation",
     "width": 820,
     "look": "dusk",
     "problems": [],
     "mainToo": [],
     "gap": 0.7
+  },
+  {
+    "state": "missed-gone",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.5
   },
   {
     "state": "donations-history-real",
@@ -2438,6 +2438,14 @@
     "gap": 0.8
   },
   {
+    "state": "recap: year Wrapped, big numbers",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "mainToo": [],
+    "gap": 0.6
+  },
+  {
     "state": "voice: upload failed",
     "width": 820,
     "look": "dusk",
@@ -2446,14 +2454,6 @@
       "main too: WebKit could not reach it: expect(locator).toBeVisible() failed"
     ],
     "gap": null
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "gap": 0.6
   },
   {
     "state": "long text: goals",
