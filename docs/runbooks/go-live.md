@@ -1,4 +1,4 @@
-# Going live on production (beta 20 Dec, launch 1 Jan)
+# Going live on production (steps on 19 Dec, beta from 20 Dec, launch 1 Jan)
 
 Production Supabase project: `hnrqxljywcecfucvtyrh`. Staging (`ymyijyrbcnudogecvacd`) is the reference.
 
@@ -6,15 +6,48 @@ Production Supabase project: `hnrqxljywcecfucvtyrh`. Staging (`ymyijyrbcnudogecv
 
 Every step can be run twice safely.
 
+## 19 Dec: what's left, in this order
+
+Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 15 Dec 20:45 and 21:00 Lagos). Since then, 18 migrations, SESS-01's auth settings, changed Qur'an and notify Workers and the new watchdog have merged, so some of those steps run again. Rehearsed on 17 Dec on staging and throwaway databases (#27, Builder (Claude 3), 20:20 Lagos). Times are from the 15 Dec runs; each run also waits for Muheez's approval.
+
+**NEEDS MUHEEZ on the day**
+- Approve each run in the production environment.
+- `OLD_APP_DB_URL` in the **production** environment: it was missing on 17 Dec, and Muheez is adding it. `move` stops with an error without it, and nothing moves.
+- The cutover date for `move`.
+- His yes to the looks switch (step 6 below).
+- His phones for notifications (step 8), and UptimeRobot (step 9).
+- The Qur'an Worker's fast sign-in check (G-15d) works only if production signs tokens with an asymmetric key: a look in the Supabase dashboard. Otherwise it takes the slower path; nothing fails.
+- Any message to the members.
+
+**No migration merges between step 2 and the move (step 7).** Production doesn't follow `main`, so a migration merged later means step 2 again before the move.
+
+1. **T+0, check** (about 1 min). Expect: the migrations merged since 15 Dec not yet applied (18 on 17 Dec), `wmt_space` 1, `wmt_settings` 1, owners 1, sign-in health OK, Workers `files`, `quran`, `registration` and `notify`.
+2. **T+5, Database migrations → production** (about 3 min). On 17 Dec the 18 applied in 3 s to a local copy of production's 15 Dec state, and `check` and `owner` ran cleanly after. MG-02b (profiles for older accounts) is among them, so it is on before the move. A-06 prune and AUD-08 trim arrive count-only. Then `check`: 0 to apply.
+3. **T+10, Auth email settings → production** (about 1 min), for SESS-01 (no session time limit). `check`'s sign-in health also tests "members stay signed in".
+4. **T+12, Backups → `backup`, then `restore-test`, production** (about 4 min). **After step 2**: on 15 Dec the first restore-test failed only because migrations were behind.
+5. **T+18, Workers, one Go live step each** (about 1 min each): `quran` (G-15d), `registration`, **`notify` with send off**, then **`watchdog` last**.
+   - **notify before watchdog.** Production's notify still runs 15 Dec code, which writes no `notify_sender` heartbeat. The watchdog sees notify exists and expects one, so deployed first it emails Muheez a false "late job" within minutes.
+   - If #478 merges before the 19th (only if its drill is in by Friday 18:00), deploy `notify` after it.
+6. **T+25, one app build.**
+   - The production VAPID pair is already set (`VAPID_PUBLIC_KEY` variable, `VAPID_PRIVATE_KEY` secret; checked 17 Dec). It must be there **before** this build: the app takes `VITE_VAPID_PUBLIC_KEY` at build time.
+   - Set `LIVE_WORKERS` to `quran,registration,notify`.
+   - Merge the looks switch PR on Muheez's yes. That merge is the main build that carries all three.
+7. **T+35, `move`** Falah, Himmah, Sabr with the cutover date (about 2 min). The 17 Dec dry run on `main`, run as Go live's move ([50133355081](https://github.com/muheezokunade/wmt-v2/actions/runs/50133355081)): members 29 = 29, coins 4,383 = 4,383, belts changed 0, check-ins unexplained 0 (71 left out with a reason), streaks 29 = 29, "MG-02 gate: every gated check matches".
+   - **Then an admin makes 10 buddy pairs by hand** in Falah, Himmah and Sabr: 9 where the old app had no gender for one of the two, and 1 with different genders.
+   - Also on the 17 Dec list: **1 active buddy pair leaves the three families** (its other member isn't moved yet), and **2 support pairs across families aren't made**.
+   - Then the five-member spot check (launch gate 4).
+8. **T+60, notifications.** Muheez turns them on in Settings on his phones, then Go live `notify` with *send* ticked, then **Send a test** on each phone.
+9. **T+70, uptime.** The Workers' `/health` paths go into UptimeRobot.
+
 ## Before you start: what Muheez supplies (production environment)
 
 | Name | Kind | Used by | Notes |
 | --- | --- | --- | --- |
 | `SUPABASE_DB_PASSWORD` | secret | migrations, check, owner | Already set (Database migrations uses it). |
 | `QF_PRODUCTION_CLIENT_ID`, `QF_PRODUCTION_CLIENT_SECRET` | secrets | quran | ✅ **Done (12 Dec).** Quran Foundation's production client for the "We Move Tomorrow" server app. Separate names, so the pre-live client can never stand in. |
-| `VAPID_PUBLIC_KEY` (variable), `VAPID_PRIVATE_KEY` (secret) | | notify, app build | A pair of its own for production, made with `node scripts/vapid-keys.mjs` in your browser, as for staging. |
+| `VAPID_PUBLIC_KEY` (variable), `VAPID_PRIVATE_KEY` (secret) | | notify, app build | ✅ **Done** (checked 17 Dec). A pair of its own for production, made with `node scripts/vapid-keys.mjs` in your browser, as for staging. |
 | `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` | secrets | payments | The **live** keys (B-15 is done: Paystack is Live, 12 Dec). Payments aren't in the beta (C-07). |
-| `OLD_APP_DB_URL` | secret | move | The old app's **read-only** role, the same value as in the staging environment (the dry run uses it). |
+| `OLD_APP_DB_URL` | secret | move | **Missing on 17 Dec; Muheez adding it.** The old app's **read-only** role, the same value as in the staging environment (the dry run uses it). |
 | Required reviewers on the **production** environment | setting | every step | Settings → Environments → production → Required reviewers: Muheez. |
 
 ### Quran Foundation production client (done)
@@ -30,7 +63,7 @@ The Worker asks for exactly these by default, so leave `QF_CONTENT_SCOPE` unset 
 
 If Go live → `quran` fails, the error names the step and status, for example `oauth:401:invalid_client`, and never a secret. QF help: developers@quran.com.
 
-## The beta (20 Dec): in this order
+## The beta: the full order (steps 1–6 done 15 Dec; for 19 Dec see above)
 
 1. **Check.** Actions → **Go live (production)** → Run workflow → step `check`. It changes nothing. Expect:
    - every migration not yet applied;
@@ -45,7 +78,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
    - 100 emails an hour.
    It re-reads the settings and fails if anything still differs.
    - Then `check`: sign-in health OK. Google is already on (12 Dec).
-4. **Supabase Pro, then backups on.** Muheez upgrades the production project to Pro before 20 Dec (DEC-01, Dec-56), before any member data arrives in step 7.
+4. **Supabase Pro, then backups on.** Muheez upgrades the production project to Pro before the beta (DEC-01, Dec-56), before any member data arrives in step 7.
    - Then set the repository variable `BACKUPS_PRODUCTION_ENABLED` to `true`, and run Actions → **Backups** → `backup`, `production` once, and `restore-test`, `production` (docs/runbooks/backups.md). Both must pass before any member's data is on production.
 5. **Workers.** The files Worker already deploys to production on every push to main, with its health check. Then Go live:
    - **`quran`**: needs the QF production client;
@@ -63,7 +96,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
    - **What members get:** Auto until they choose: Dawn from Fajr, Dusk from Maghrib, by their own city. Without a city it's 06:00 and 18:30. The choice is kept on each phone, so a new phone starts in Auto.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name. The run summary shows that account's **email domain only** (for example `gmail.com`) and when it was created, so Muheez can confirm it picked his account.
 7. **The beta families.** Go live → **`move`**, families `Falah, Himmah, Sabr`, cutover date (docs/runbooks/migration-switch.md, "The beta"). It needs `OLD_APP_DB_URL` in the production environment. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
-   - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 12 Dec dry run had 9 such pairs: the old app had no gender for one of the two. The move isn't re-run for pairs.
+   - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 17 Dec dry run had 10 such pairs: 9 where the old app had no gender for one of the two, and 1 with different genders. The move isn't re-run for pairs.
 8. **Notifications.** Muheez turns notifications on in Settings on his phones. Then Go live → `notify` with *send* **ticked**. Anything queued more than 3 hours before it can be sent expires instead (#36), so nothing old fires. Check it at once: Settings → Notifications → **Send a test** on each phone (D-08). It says how many devices took it, and the lock reminder should arrive within seconds.
 9. **Uptime.** The Go live summary lists the production Workers; their `/health` paths go into UptimeRobot (#27, F-08). Don't paste a Worker address on #27: the workers.dev name contains part of a private address.
 
