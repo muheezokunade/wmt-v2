@@ -149,15 +149,16 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) :is(.card, .courseHero) {
   text-align: center;
   background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: center 78%;
+  background-position: var(--look-band-at);
   background-size: cover;
-  padding-bottom: 3.5rem;
+  padding-bottom: var(--look-skyline);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .courseHero > * { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .card {
   background: transparent;
   text-align: center;
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .card p:not(.label) { color: var(--look-on-sky-muted); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.lookPanel, .body > .detail) {
   padding: .25rem .875rem;
   border: 0;
@@ -179,5 +180,6 @@
   }
 }
 
-/* On a Grow tab the sky runs from the top of the screen; the skyline shows below the buttons, as in the pictures. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .card { padding-bottom: 5rem; }
+
+/* The same short, centred line as under the other big numbers (Hero.module.css). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) [data-sky-end] .track { width: min(100%, 15rem); margin-inline: auto; }

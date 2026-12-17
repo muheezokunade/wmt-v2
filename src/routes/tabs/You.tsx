@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
-import { Hero, Row, TabHeader } from '../../components/ui';
+import { Hero, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
@@ -8,7 +8,7 @@ import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
 import { medalsEnabled } from '../../lib/medals';
-import { useMyDay } from '../../lib/today';
+import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -41,41 +41,66 @@ export function Component() {
   const belt = shownBelt(xp, reached);
   const beltIndex = BELTS.findIndex((b) => b.name === belt.name);
   const next = BELTS[beltIndex + 1];
+  const themed = useThemed();
   const name = profile.data?.first_name?.trim() || 'Your name';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
+
+  const avatar = (
+    <span className={s.avatar} aria-hidden="true">
+      <span className={s.avatarFace}>{initials(profile.data?.first_name ?? null)}</span>
+    </span>
+  );
+  const who = (
+    <>
+      <div className={s.name}>{name}</div>
+      <div className={s.since}>
+        {family.data ? `${familyTitle(family.data.name)} · ` : ''}
+        {since ? `with ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
+      </div>
+    </>
+  );
+  const beltFigure = { label: 'belt', value: belt.name };
+  const xpFigure = { label: 'XP', value: fmt(xp) };
+  // Dawn and Dusk keep Today's order: streak, XP, belt.
+  const figures = [{ label: 'day streak', value: streak }, ...(themed ? [xpFigure, beltFigure] : [beltFigure, xpFigure])];
+  const stats = (
+    <div className={s.stats}>
+      {figures.map((f) => (
+        <div key={f.label}>
+          <div className={s.statValue}>{f.value}</div>
+          <div className={s.statLabel}>{f.label}</div>
+        </div>
+      ))}
+    </div>
+  );
 
   return (
     <>
       <TabHeader title="You" unread={unread} settingsTo="/you/settings" initials={myInitials} />
       <div className={s.body}>
-        <section className={s.profile} aria-label="Profile">
-          <span className={s.avatar} aria-hidden="true">
-            <span className={s.avatarFace}>{initials(profile.data?.first_name ?? null)}</span>
-          </span>
-          <div className={s.stats}>
-            <div>
-              <div className={s.statValue}>{streak}</div>
-              <div className={s.statLabel}>day streak</div>
-            </div>
-            <div>
-              <div className={s.statValue}>{belt.name}</div>
-              <div className={s.statLabel}>belt</div>
-            </div>
-            <div>
-              <div className={s.statValue}>{fmt(xp)}</div>
-              <div className={s.statLabel}>XP</div>
-            </div>
-          </div>
-        </section>
-        <div className={s.name}>{name}</div>
-        <div className={s.since}>
-          {family.data ? `${familyTitle(family.data.name)} · ` : ''}
-          {since ? `with ${space.name === 'We Move Tomorrow' ? 'WMT' : space.name} since ${since}` : ''}
-        </div>
+        {themed ? (
+          <section className={s.lookProfile} aria-label="Profile" data-sky-end="" ref={skyEnd}>
+            {avatar}
+            {who}
+            {stats}
+          </section>
+        ) : (
+          <>
+            <section className={s.profile} aria-label="Profile">
+              {avatar}
+              {stats}
+            </section>
+            {who}
+          </>
+        )}
 
-        <div className={s.heroBleed}>
-          <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line="on track" />
-        </div>
+        {themed ? (
+          <WeekCard spaceId={space.id} userId={auth.user?.id ?? null} day={day.data?.day} onTrack={day.data?.week.on_track ?? 0} />
+        ) : (
+          <div className={s.heroBleed}>
+            <Hero label="THIS WEEK" value={day.data?.week.on_track ?? 0} unit=" of 7 days" line="on track" />
+          </div>
+        )}
 
         <section className={s.belt} aria-label="Belt journey">
           <div className={s.beltHead}>
@@ -150,5 +175,42 @@ export function Component() {
         </button>
       </div>
     </>
+  );
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/** Dawn and Dusk: the week as seven boxes (docs/design/themes/screens). Filled: on track. Ringed: today. */
+function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: string | null; day: string | undefined; onTrack: number }) {
+  const week = useMyWeekDays(spaceId, userId, day);
+  const monday = day ? new Date(mondayOf(day) + 'T00:00:00Z') : null;
+  return (
+    <section className={s.week} aria-label="This week">
+      <div className={s.weekHead}>
+        <h2>THIS WEEK</h2>
+        <span>{onTrack} of 7 days on track</span>
+      </div>
+      {monday && (
+        <ol className={s.weekDays}>
+          {WEEKDAYS.map((label, i) => {
+            const date = new Date(monday.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+            const status = week.data?.find((r) => r.day === date)?.status;
+            const on = status === 'met' || status === 'perfect';
+            const state = date === day ? 'today' : date > day! ? 'to come' : on ? 'on track' : status === 'missed' ? 'missed' : status ? "didn't count" : 'no result';
+            return (
+              <li key={date}>
+                <span className={s.weekBox} data-state={date === day ? 'today' : on ? 'on' : date < day! ? 'past' : undefined} aria-hidden="true">
+                  {on && (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  )}
+                </span>
+                <span className={s.weekLetter} aria-hidden="true">{label[0]}</span>
+                <span className={s.weekSaid}>{label}: {state}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }
