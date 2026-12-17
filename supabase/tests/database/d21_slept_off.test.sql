@@ -161,7 +161,7 @@ select is((public.slept_off_state('d2100000-0000-4000-8000-0000000000a1') ->> 'a
 select is(public.use_slept_off('d2100000-0000-4000-8000-0000000000a1', '2027-03-11') ->> 'day', '2027-03-11',
   'D-21: an older missed day can use it (no deadline)');
 reset role;
-select is((select status from public.extension_requests where user_id = 'd2100000-0000-4000-8000-0000000000e1'), 'expired',
+select is((select status from public.extension_requests where user_id = 'd2100000-0000-4000-8000-0000000000e1'), 'closed',
   'D-21: a pending extension for a voided item is closed');
 select is((select count(*)::int from private.overdue_items('d2100000-0000-4000-8000-0000000000a1', 'd2100000-0000-4000-8000-0000000000e1', '2027-04-01 09:00+00')),
   0, 'D-21: nothing of hers is overdue any more');

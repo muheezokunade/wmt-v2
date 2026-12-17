@@ -22,6 +22,16 @@
 - **Why it's scheduled now:** DEC-31 kept it manual because Actions minutes on a private repository are limited. The repository is public, so scheduled minutes are free.
 - **Alert:** a failed run. GitHub marks it red, and AP-06 (#280) opens or updates one issue.
 
+## The watchdog: every scheduled job, every 5 minutes (AUD-05)
+
+- **Why:** GitHub ran the two checks below only once or twice a day on 14 to 17 Dec, though both ask for every 10 minutes.
+- **What:** the Worker `workers/watchdog` asks the database `read_job_health()` every 5 minutes. When a job is late, missing or failing, or the database doesn't answer twice in a row, its run fails and **Sentry emails Muheez**: "WMT watchdog: wmt-close-due-days is late".
+- **How many emails:** one when a problem starts, one more each day it lasts, and a new one when the problem changes.
+- **What to do:** the message names the job. Open Supabase → Integrations → Cron for a `wmt-` job, or Cloudflare → Workers → Logs for `notify_sender` and `payments_*`.
+- **Where:** staging from `main` (`watchdog-worker.yml`); production is the Go live step `watchdog`. Jobs whose Worker isn't running there are left out.
+- **If the watchdog itself stops,** it leaves no receipt, and the check below reports `watchdog: late` on its next run.
+- **Crons:** it uses one on staging and one on production, so the account uses 4 of Workers Free's 5.
+
 ## Job health: every scheduled job and the ledger (F-07)
 
 - **What:** `.github/workflows/job-health.yml` runs every 10 minutes and by hand. `scripts/ops/job-health.mjs` asks the database `read_job_health()` (each job's last good run against its `max_age` in `private.job_expectations`) and `read_ledger_integrity()` (coin and XP totals against the ledger). It prints job names and counts only.
