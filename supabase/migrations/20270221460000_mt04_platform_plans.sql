@@ -7,14 +7,35 @@
 --     member. Nobody already in is ever removed, and a Space over a lowered limit keeps everyone it has.
 --   * Platform operators are owners of the WMT Space who have passed the second sign-in step (F-10). MT-03 and
 --     MT-05 use the same rule.
+--   * An operator can set the plans and give a Space one while it's off: that's how it is made ready. Nothing is limited
+--     until it's on.
 
-alter table public.platform_flags drop constraint platform_flags_key_check,
-  add constraint platform_flags_key_check check (key in ('payments_checkout', 'file_uploads', 'move_me', 'platform_plans'));
-insert into public.platform_flags (key, enabled, reason)
-values ('platform_plans', false, 'MT-04: off until Muheez sets the prices and turns it on')
-on conflict (key) do nothing;
+-- One more allowed name on both flag tables, off, keeping whatever is already allowed, so this can go in before or after
+-- any other flag. The same function as MT-01, MT-02, MT-05 and G-05 make.
+create or replace function private.allow_feature_flag(p_key text, p_reason text)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare v_keys text[]; v_list text;
+begin
+  if p_key !~ '^[a-z][a-z0-9_]{2,40}$' then raise exception 'bad flag name %', p_key; end if;
+  select array_agg(m[1] order by m[1]) into v_keys
+    from pg_catalog.pg_constraint c, regexp_matches(pg_catalog.pg_get_constraintdef(c.oid), '''([a-z0-9_]+)''', 'g') m
+   where c.conname = 'platform_flags_key_check' and c.conrelid = 'public.platform_flags'::regclass;
+  if v_keys is null then raise exception 'platform_flags_key_check was not found'; end if;
+  if not p_key = any (v_keys) then v_keys := v_keys || p_key; end if;
+  select string_agg(quote_literal(k), ', ' order by k) into v_list from unnest(v_keys) k;
+  execute 'alter table public.platform_flags drop constraint platform_flags_key_check, add constraint platform_flags_key_check check (key in (' || v_list || '))';
+  execute 'alter table public.feature_flags drop constraint feature_flags_key_check, add constraint feature_flags_key_check check (key in (' || v_list || '))';
+  insert into public.platform_flags (key, enabled, reason) values (p_key, false, p_reason) on conflict (key) do nothing;
+end;
+$$;
+revoke execute on function private.allow_feature_flag(text, text) from public, anon, authenticated, service_role;
+select private.allow_feature_flag('platform_plans', 'MT-04: off until Muheez sets the prices and turns it on');
 
-create function private.is_platform_operator()
+-- The same rule as MT-05's, so either can go first.
+create or replace function private.is_platform_operator()
 returns boolean
 language sql
 stable
@@ -157,6 +178,7 @@ declare
 begin
   if not private.is_platform_operator() then raise exception 'not_allowed' using errcode = '42501'; end if;
   if not exists (select 1 from public.spaces where id = p_space) then raise exception 'space_not_found' using errcode = 'P0001'; end if;
+  if p_status is null or p_status not in ('trialing', 'active', 'past_due', 'ended') then raise exception 'invalid_status' using errcode = '22023'; end if;
   if not exists (select 1 from public.platform_plans where key = p_plan and active) then raise exception 'plan_not_found' using errcode = 'P0001'; end if;
   select * into v_old from public.space_platform_plans where space_id = p_space for update;
   if v_old.exempt then raise exception 'space_exempt' using errcode = 'P0001'; end if;
