@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../ui';
 import { extensionMessage, myExtensionKey, requestExtension, useMyExtension, type ExtensionKind } from '../../lib/extensions';
@@ -17,6 +17,7 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: 
   /** The current deadline: asking is only offered before it. */
   deadline: string;
   timeZone: string;
+  /** Asked, or answered: the deadline on the screen may have moved. */
   onDecided?: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -28,6 +29,15 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: 
   const id = useId();
   const before = Date.parse(deadline) > Date.now();
   const r = latest.data;
+
+  // The owner answered while this screen was open: load the new deadline too.
+  const waiting = useRef(false);
+  const answered = useRef(onDecided);
+  answered.current = onDecided;
+  useEffect(() => {
+    if (waiting.current && r && r.status !== 'pending') answered.current?.();
+    waiting.current = r?.status === 'pending';
+  }, [r]);
 
   async function send() {
     setBusy(true);
@@ -45,12 +55,14 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: 
     }
   }
 
-  const status = !r ? null
+  const note = r?.note ? ` “${r.note}”` : '';
+  const status = !r || r.status === 'closed' ? null
     : r.status === 'pending' ? 'You asked for more time. The owner will answer before the deadline.'
-    : r.status === 'approved' ? `More time given: now due ${day(r.new_due_at!, timeZone)}.${r.note ? ` “${r.note}”` : ''}`
-    : r.status === 'declined' ? `Your request for more time was declined. Still due ${day(r.deadline, timeZone)}.${r.note ? ` “${r.note}”` : ''}`
+    : r.status === 'approved' ? `More time given: ${before ? 'now due' : 'it was due'} ${day(r.new_due_at!, timeZone)}.${note}`
+    : r.status === 'declined' ? `Your request for more time was declined. ${before ? 'Still due' : 'It was due'} ${day(r.deadline, timeZone)}.${note}`
     : 'No answer came before the deadline, so it stood.';
-  const canAsk = before && r?.status !== 'pending';
+  // Not before we know whether she's asked already. If that can't load, she can still ask: the server checks.
+  const canAsk = before && !latest.isPending && r?.status !== 'pending';
   if (!status && !canAsk) return null;
 
   return (

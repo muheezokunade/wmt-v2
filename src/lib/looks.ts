@@ -91,9 +91,11 @@ export function rememberLookClock(clock: LookPrayerClock): void {
 const skyRoutes: Record<string, string> = {
   '/today': 'today', '/goals': 'goals', '/community': 'community',
   '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
+  '/goals/year': 'goals', '/goals/archive': 'goals',
   '/you': 'you', '/community/family': 'family', '/today/close': 'close',
   '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
   '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
+  '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
   '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
 };
 
