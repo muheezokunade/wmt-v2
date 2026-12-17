@@ -26,6 +26,7 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .nav {
   background: var(--look-nav);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .item[aria-current='page'] {
