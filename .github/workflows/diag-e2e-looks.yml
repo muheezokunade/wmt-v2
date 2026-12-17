@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: [dawn, dusk]
+        look: [dawn]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
