@@ -48,6 +48,15 @@ describe('missed-day wording (D-05)', () => {
     expect(missed.missCard([item({ note: 'Too quiet.' })], 'Africa/Lagos', NOW)?.text).toBe('An admin asked you to send it again: Too quiet.');
   });
 
+  it('doesn’t pause ticking while a pardon is being decided', () => {
+    const later = Date.parse('2027-03-11T08:30:00Z');
+    const held = item({ held: true });
+    expect(missed.missCard([held], 'Africa/Lagos', later)).toMatchObject({ text: 'Your pardon is being decided. You can keep ticking until then.', label: 'Record voice note', blocked: false });
+    // Something else that is overdue still pauses it, and is the one shown.
+    expect(missed.missCard([held, item({ id: 'i2', day: '2027-03-09' })], 'Africa/Lagos', later)).toMatchObject({ to: '/today/item/i2', blocked: true });
+    expect(missed.missCard([item({ held: false })], 'Africa/Lagos', later)).toMatchObject({ blocked: true });
+  });
+
   it('shows deadlines on the member’s own clock', () => {
     expect(missed.dueText('2027-03-11T08:00:00Z', 'Africa/Lagos', NOW)).toBe('9:00am');
     expect(missed.dueText('2027-03-13T22:00:00Z', 'Africa/Lagos', NOW)).toBe('11:00pm Sat 13 Mar');

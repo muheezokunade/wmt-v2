@@ -26,6 +26,8 @@ name: Staging tools
 
 ## QA proof: renewal_recovery — check the failure/success and advanced paid-through assertions in Actions; the global pause claim is tested on disposable DB only.
 
+## QA proof: payment_edges — check synthetic results in Actions. Browser-to-app one-minute timing is a separate staging check.
+
 on:
   workflow_dispatch:
     inputs:
@@ -69,7 +71,7 @@ on:
       proof:
         description: "Staging QA proof (untick owner/tasks_today; clear other legacy inputs)"
         type: choice
-        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit, renewal_recovery, webhook_worker_snapshot, paystack_test_payment]
+        options: [none, renewal_days, replay_test_webhook, reconcile_synthetic, weekly_story, trial_day_eight, refund_audit, renewal_recovery, payment_edges, webhook_worker_snapshot, paystack_test_payment]
         default: none
 
   pull_request:
@@ -108,7 +110,9 @@ jobs:
           bash scripts/staging/fixtures/rehearse.sh "$db"
           payments_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')
           reports_before=$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')
-          psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql
+          nightly=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-reconciliation.sql 2>&1) || { printf '%s\n' "$nightly"; exit 1; }
+          printf '%s\n' "$nightly"
+          grep -Fq 'PAY-05 nightly check proved: amount_mismatch:diff missing_in_paystack:wmt missing_in_wmt:paystack possible_duplicate:second status_mismatch:invoice status_mismatch:reversed.' <<< "$nightly"
           test "$payments_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payments')"
           test "$reports_before" = "$(psql "$db" -X -qAt -v ON_ERROR_STOP=1 -c 'select count(*) from public.payment_reconciliations')"
           echo 'Synthetic reconciliation passed and left no payments or reports behind.'
@@ -163,6 +167,9 @@ jobs:
           printf '%s\n' "$pause_tap"
           if grep -Eq '^not ok' <<< "$pause_tap"; then exit 1; fi
           grep -Eq '^ok [[:digit:]]+ - the paused member is never charged' <<< "$pause_tap"
+          edges=$(psql "$db" -X -v ON_ERROR_STOP=1 -v first_name=Replayfix -f scripts/staging/prove-payment-edges.sql 2>&1) || { printf '%s\n' "$edges"; exit 1; }
+          printf '%s\n' "$edges"
+          grep -Fq 'PAY-08 independent database scenarios passed' <<< "$edges"
       - name: Rehearse one pending Paystack fixture without contacting Paystack
         run: |
           set -euo pipefail
@@ -371,6 +378,7 @@ jobs:
             trial_day_eight) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/set-trial-day-eight.sql ;;
             refund_audit) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-refund-audit.sql ;;
             renewal_recovery) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-renewal-recovery.sql ;;
+            payment_edges) psql "$DB_URL" -X -v first_name="$FIRST_NAME" -f scripts/staging/prove-payment-edges.sql ;;
             *) echo "::error::Unknown QA proof."; exit 1 ;;
           esac
 
