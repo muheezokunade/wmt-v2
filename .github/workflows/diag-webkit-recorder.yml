@@ -18,7 +18,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm ci --no-audit --no-fund
         working-directory: looks-main
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps chromium webkit
       - run: |
           nohup scripts/looks/states/serve.sh looks-main > servers.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/ && break; sleep 1; done
