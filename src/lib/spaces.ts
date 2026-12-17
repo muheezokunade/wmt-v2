@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
-export type MySpace = { id: string; slug: string; name: string; role: SpaceRole };
+export type SpaceStatus = 'active' | 'suspended' | 'archived';
+/** status: paused by WMT (suspended) or closed for good (archived), MT-05. Left out: active. */
+export type MySpace = { id: string; slug: string; name: string; role: SpaceRole; status?: SpaceStatus };
 
 /** Why joining by invite link failed. The words come from public.join_space (F-06 migration). */
 export type JoinFailure =
@@ -42,12 +44,12 @@ export const mySpacesKey = (userId: string) => ['my-spaces', userId] as const;
 export async function fetchMySpaces(userId: string): Promise<MySpace[]> {
   const { data, error } = await supabase()
     .from('memberships')
-    .select('role, space:spaces!inner(id, slug, name)')
+    .select('role, space:spaces!inner(id, slug, name, status)')
     .eq('user_id', userId)
     .eq('status', 'active')
     .order('created_at');
   if (error) throw error;
-  type Row = { role: SpaceRole; space: { id: string; slug: string; name: string } };
+  type Row = { role: SpaceRole; space: { id: string; slug: string; name: string; status: SpaceStatus } };
   return ((data ?? []) as unknown as Row[]).map((row) => ({ ...row.space, role: row.role }));
 }
 

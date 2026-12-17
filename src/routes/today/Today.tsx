@@ -166,8 +166,13 @@ export function Component() {
       );
     });
     if (result.refused.length) {
+      // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
+      const paused = result.refused.some((r) => r.reason === 'space_paused');
+      if (paused) void queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
       setNotice(
-        result.refused.some((r) => r.reason === 'ticking_blocked')
+        paused
+          ? "A tick wasn't saved: that Space is paused, and days don't count while it is."
+          : result.refused.some((r) => r.reason === 'ticking_blocked')
           ? "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed)."
           : result.refused.some((r) => r.reason === 'day_locked')
             ? "A tick wasn't saved: that day had already locked."

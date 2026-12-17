@@ -76,6 +76,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
           { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
+          // MT-05: the platform console, for WMT's owner (behind the platform_console flag).
+          { handle: { title: "All Spaces · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],
@@ -115,6 +117,7 @@ export const routes: RouteObject[] = [
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
   // MT-01: start a Space of your own, with or without one already (behind the create_space flag).
   { path: '/spaces/new', lazy: () => import('../routes/spaces/NewSpace') },
+  { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
@@ -186,6 +189,7 @@ export const routes: RouteObject[] = [
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
       { path: 'space', lazy: () => import('../routes/admin/Space') },
+      { path: 'platform', lazy: () => import('../routes/admin/Platform') },
     ],
   },
   // G-02 slice 2: the Seasons tab and a season page with sample data.
