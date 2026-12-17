@@ -93,7 +93,7 @@ select is(jsonb_array_length(public.make_space_invite(pg_temp.sp(1), 25, 14) -> 
 select is((select role || ' ' || max_uses || ' ' || (expires_at::date - now()::date) from public.invites where space_id = pg_temp.sp(1)), 'member 25 14', 'MT-02: for members, for that many, for that long');
 select throws_ok($$ select public.make_space_invite(pg_temp.sp(1), 0, 14) $$, '22023', 'bad_invite', 'MT-02: not a link for nobody');
 select is(public.stop_space_invite(pg_temp.sp(1), (select id from public.invites where space_id = pg_temp.sp(1))) -> 'invites', '[]'::jsonb, 'MT-02: she stops it, and it''s gone from the page');
-select is((select (public.owner_settings(pg_temp.sp(1)) #>> '{changes,0,by}') || ' ' || string_agg(x ->> 'action', ',' order by x ->> 'action') from (select distinct on (x ->> 'action') x from jsonb_array_elements(public.owner_settings(pg_temp.sp(1)) -> 'changes') x) y),
+select is((select (public.owner_settings(pg_temp.sp(1)) #>> '{changes,0,by}') || ' ' || string_agg(x ->> 'action', ',' order by x ->> 'action' collate "C") from (select distinct on (x ->> 'action') x from jsonb_array_elements(public.owner_settings(pg_temp.sp(1)) -> 'changes') x) y),
   'Amina invite.made,invite.stopped,space.updated,space_settings.update', 'MT-02: every kind of change is on record, with who');
 select is((select count(*)::int from jsonb_array_elements(public.owner_settings(pg_temp.sp(1)) -> 'changes') x where x -> 'changed' -> 'daily_standard_pct' = '{"from": 80, "to": 70}'), 1, 'MT-02: with what it was and what it became');
 select * from finish();
