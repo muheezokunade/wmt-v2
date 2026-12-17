@@ -5,6 +5,7 @@ import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
+import { useCanCreateSpace } from '../../lib/createSpace';
 import { useMyDay } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
@@ -29,6 +30,7 @@ export function Component() {
   const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
+  const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   const xp = day.data?.stats.xp ?? 0;
   const streak = day.data?.stats.streak ?? 0;
   // Dec-45: the belt reached, which can be below what XP says for a member held at their old belt.
@@ -113,6 +115,7 @@ export function Component() {
           <Row title="Coins" subline="Balance, spend and send" tag="soon" />
           <Row title="History and insights" subline="Every day since you joined" tag="soon" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
+          {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
