@@ -1,0 +1,12 @@
+# F-02 step 2 drill (#478): a fake push service for the staging notify Worker. It answers 201 to every
+# POST and stores nothing, so the drill can send 1,000 synthetic reminders without reaching a real
+# phone. Staging only: deployed by .github/workflows/workers.yml as wmt-push-sink-staging, from main.
+# It has no production environment, and the deploy step refuses one.
+name = "wmt-push-sink"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[env.staging]
+triggers = { crons = [] }
