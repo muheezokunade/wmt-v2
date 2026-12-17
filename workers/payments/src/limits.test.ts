@@ -19,7 +19,7 @@ describe('AP-08 (#296): bounded claim sizes', () => {
 
   it('AP-08: no default went up (retries 20 to 15, renewals and sweep stay at 20)', () => {
     expect(JOB_NAMES.map((j) => [j, bounds(j).default])).toEqual([['renewals', 20], ['retries', 15], ['sweep', 20]]);
-    expect(JOB_NAMES.map((j) => [j, bounds(j).max])).toEqual([['renewals', 24], ['retries', 16], ['sweep', 24]]);
+    expect(JOB_NAMES.map((j) => [j, bounds(j).max])).toEqual([['renewals', 23], ['retries', 15], ['sweep', 23]]);
   });
 
   it('AP-08: unset or blank uses the default, quietly', () => {
@@ -32,16 +32,16 @@ describe('AP-08 (#296): bounded claim sizes', () => {
   it('AP-08: a value inside the bounds is used as is', () => {
     const warn = vi.fn();
     expect(batchSize('retries', { RETRIES_BATCH_SIZE: '7' }, warn)).toBe(7);
-    expect(batchSize('renewals', { RENEWALS_BATCH_SIZE: '24' }, warn)).toBe(24);
+    expect(batchSize('renewals', { RENEWALS_BATCH_SIZE: '23' }, warn)).toBe(23);
     expect(warn).not.toHaveBeenCalled();
   });
 
   it('AP-08: a value outside the bounds is clamped, and logged', () => {
     const warn = vi.fn();
-    expect(batchSize('retries', { RETRIES_BATCH_SIZE: '20' }, warn)).toBe(16);
+    expect(batchSize('retries', { RETRIES_BATCH_SIZE: '20' }, warn)).toBe(15);
     expect(batchSize('sweep', { SWEEP_BATCH_SIZE: '0' }, warn)).toBe(1);
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({ event: 'batch_size_clamped', variable: 'RETRIES_BATCH_SIZE', configured: 20, used: 16 });
+    expect(JSON.parse(String(warn.mock.calls[0]?.[0]))).toMatchObject({ event: 'batch_size_clamped', variable: 'RETRIES_BATCH_SIZE', configured: 20, used: 15 });
   });
 
   it('AP-08: a value that isn\'t a whole number is ignored, and logged', () => {

@@ -4,6 +4,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ran: string[] = [];
+/** AUD-05: the receipts sent to record_job_run, as [job, ok]. */
+const receipts: Array<[string, boolean]> = [];
+vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
+  const sent = JSON.parse(init.body) as { p_job: string; p_ok: boolean };
+  receipts.push([sent.p_job, sent.p_ok]);
+  return new Response(null, { status: 204 });
+}));
 vi.mock('./handler', () => ({
   handle: vi.fn(),
   retryDue: vi.fn(async () => { ran.push('retries'); return []; }),
@@ -25,7 +32,7 @@ async function runAt(iso: string): Promise<string[]> {
 }
 
 describe('A-03 payments schedule: one job per run', () => {
-  beforeEach(() => { ran.length = 0; });
+  beforeEach(() => { ran.length = 0; receipts.length = 0; });
 
   it('runs exactly one job in every minute of a day, and each job as often as before', async () => {
     const tally: Record<string, number> = {};
@@ -51,6 +58,26 @@ describe('A-03 payments schedule: one job per run', () => {
     expect(await runAt('2026-12-13T10:05:00Z')).toEqual(['retries']);
     expect(await runAt('2026-12-13T10:06:00Z')).toEqual(['renewals']);
     expect(await runAt('2026-12-13T10:07:00Z')).toEqual(['sweep']);
+  });
+});
+
+describe('AUD-05: each run leaves a receipt', () => {
+  beforeEach(() => { receipts.length = 0; });
+
+  it('one receipt per run, under the name the database expects', async () => {
+    for (const at of ['00:32', '10:05', '10:06', '10:07']) await runAt(`2026-12-13T${at}:00Z`);
+    expect(receipts).toEqual([['payments_reconcile', true], ['payments_webhook_retries', true], ['payments_renewals', true], ['payments_pending_sweep', true]]);
+  });
+
+  it('a job that fails is recorded as failed, and a receipt that can\'t be sent breaks nothing', async () => {
+    const { sweepPending } = await import('./handler');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(sweepPending).mockRejectedValueOnce(new Error('boom'));
+    await runAt('2026-12-13T10:07:00Z');
+    expect(receipts).toEqual([['payments_pending_sweep', false]]);
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('network'));
+    await expect(runAt('2026-12-13T10:08:00Z')).resolves.toEqual(['sweep']);
+    log.mockRestore();
   });
 });
 

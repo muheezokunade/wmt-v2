@@ -2,7 +2,7 @@ name: AP-06 check failure reporting
 
 on:
   workflow_run:
-    workflows: [CI, Deploy to Cloudflare Pages, Database migrations, Migration dry run, Account deletion, Auth email settings, File retention, Backups, Staging cleanup, Workers, Qur’an reader Worker, Registration Worker, Uptime, Job health, Alert drill, Race tests]
+    workflows: [CI, Deploy to Cloudflare Pages, Database migrations, Migration dry run, Account deletion, Auth email settings, File retention, Backups, Staging cleanup, Workers, Qur’an reader Worker, Registration Worker, Watchdog Worker, Uptime, Job health, Alert drill, Race tests]
     types: [completed]
     branches: [main]
 

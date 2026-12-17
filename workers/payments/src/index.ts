@@ -2,6 +2,7 @@ import { handle, retryDue, sweepPending, type Env } from './handler';
 import { reconcile } from './reconcile';
 import { storeRoom, sweepStore } from './store';
 import { chargeRenewals } from './renewals';
+import { recordRun, type WorkerJob } from '../../shared/jobRun';
 
 /**
  * A-03 (#333): the one production cron (wrangler.toml). Workers Free allows 5 crons per account and 50
@@ -32,6 +33,17 @@ export function runJob(job: PaymentsJob, env: Env): Promise<boolean> {
   });
 }
 
+/** AUD-05: what each job is called in private.job_expectations. */
+export const RECEIPTS: Record<PaymentsJob, WorkerJob> = {
+  reconcile: 'payments_reconcile', retries: 'payments_webhook_retries', renewals: 'payments_renewals', sweep: 'payments_pending_sweep',
+};
+
+/** The cron's run: the job, then its receipt, so the watchdog knows when one stops or keeps failing. */
+async function runAndRecord(job: PaymentsJob, env: Env): Promise<void> {
+  const started = Date.now();
+  await recordRun(env, RECEIPTS[job], started, await runJob(job, env));
+}
+
 // The one Workers runtime type this file uses (no @cloudflare/workers-types in this repo).
 type ExecutionContext = { waitUntil(promise: Promise<unknown>): void };
 
@@ -52,6 +64,6 @@ export default {
   },
   // A-03: one job per run, chosen by the minute (see jobAt above).
   scheduled(event: { cron?: string; scheduledTime?: number }, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(runJob(jobAt(event.scheduledTime ?? Date.now()), env));
+    ctx.waitUntil(runAndRecord(jobAt(event.scheduledTime ?? Date.now()), env));
   },
 };
