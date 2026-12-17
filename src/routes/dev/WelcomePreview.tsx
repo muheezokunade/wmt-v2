@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Outlet } from 'react-router-dom';
+import { SpaceContext } from '../../app/space';
+import { AuthContext } from '../../lib/auth';
+import { familyConsentKey, onboardingKey, type Onboarding } from '../../lib/onboarding';
+import { profileKey, type Profile } from '../../lib/you';
+
+/**
+ * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data
+ * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
+ */
+const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
+const USER = { id: 'me', email: 'member@example.test' };
+const PROFILE: Profile = {
+  id: 'me', first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+  deletion_requested_at: null, created_at: '2026-12-17T09:00:00Z',
+};
+const NAMES = ['Halimah', 'Zainab', 'Safiya', 'Aisha', 'Khadijah', 'Ruqayyah', 'Sumayyah', 'Hafsah', 'Asma'];
+
+export function WelcomePreview() {
+  const [client] = useState(() => {
+    const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+    qc.setQueryData(profileKey(USER.id), PROFILE);
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: null } satisfies Onboarding);
+    qc.setQueryData(familyConsentKey(SPACE.id, USER.id), { perSpace: true, at: '2026-12-17T09:05:00Z' });
+    qc.setQueryData(['my-family', SPACE.id, USER.id], {
+      id: 'fam-1', name: 'Ihsan',
+      members: [{ userId: 'me', firstName: 'Maryam', gender: 'sister' }, ...NAMES.map((n, i) => ({ userId: `s${i}`, firstName: n, gender: 'sister' }))],
+      pairs: [{ id: 'p1', a: 'me', b: 's0', kind: 'buddy' }],
+    });
+    return qc;
+  });
+  return (
+    <QueryClientProvider client={client}>
+      <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
+        <SpaceContext.Provider value={SPACE}>
+          <Outlet />
+        </SpaceContext.Provider>
+      </AuthContext.Provider>
+    </QueryClientProvider>
+  );
+}

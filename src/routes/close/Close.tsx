@@ -167,7 +167,7 @@ export function Component() {
 
   return (
     <>
-      <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
+      <SubHeader title="Close your day" subline={`${dateLine} · Muhasabah`} backTo="/today" />
       <div className={s.body}>
         <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label="Today so far">
           <div className={s.heroLabel}>TODAY · {timeLine}</div>
@@ -263,8 +263,8 @@ export function Component() {
             {error}
           </p>
         )}
-        {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach. */}
-        <PastEntriesRow spaceId={space.id} userId={userId} today={d.day} />
+        {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
+            TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
           <Button className={s.closeButton} block disabled={closing} onClick={() => {
             setClosing(true);
@@ -273,6 +273,7 @@ export function Component() {
             {closing ? 'Closing…' : 'Close my day'}
           </Button>
         </div>
+        <PastEntriesRow spaceId={space.id} userId={userId} today={d.day} />
       </div>
     </>
   );

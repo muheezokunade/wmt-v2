@@ -193,3 +193,18 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .status { color: var(--look-on-sky-muted); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .statLabel { color: var(--look-on-sky-muted); }
+
+/* TH-01 (Claude 3's review of #459), Dawn and Dusk only: the list's progress ring, and a done action that
+   looks done even while ticking is paused (a green tick and a line through it, as in the designs). */
+.listRing { display: none; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .listRing { display: block; flex: none; margin-right: 6px; }
+.listRingTrack { stroke: var(--line); }
+.listRingFill { stroke: var(--look-accent-text, var(--accent)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .checkOn {
+  background: var(--look-accent-text); border-color: var(--look-accent-text); color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskPaused .checkOn { opacity: 1; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone { text-decoration: line-through; }
+/* The line goes through the title only, not the time or the MUST tag (inline blocks don't inherit it). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .must { display: inline-block; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .taskTime { display: inline-block; width: 100%; }
