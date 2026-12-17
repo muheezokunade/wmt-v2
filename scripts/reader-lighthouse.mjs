@@ -57,7 +57,27 @@ async function audit(origin, out) {
     fcp: ms('first-contentful-paint'), lcp: ms('largest-contentful-paint'), tbt: ms('total-blocking-time'),
     si: ms('speed-index'), cls: a['cumulative-layout-shift']?.numericValue ?? null,
     totalKB: kb('total'), scriptKB: kb('script'), fontKB: kb('font'),
+    observedLcp: Math.round(a.metrics?.details?.items?.[0]?.observedLargestContentfulPaint ?? NaN),
+    lcpElement: lcpElement(a),
   };
+}
+
+// G-15d (#27, 17 Dec): which element Lighthouse took as the largest paint, so a change in LCP can be
+// traced to the page text, a heading or a placeholder. Only the element's tag, class and a short label.
+function lcpElement(a) {
+  const walk = (value) => {
+    if (!value || typeof value !== 'object') return null;
+    if (value.type === 'node' && (value.selector || value.nodeLabel)) return value;
+    for (const item of Array.isArray(value) ? value : Object.values(value)) {
+      const found = walk(item);
+      if (found) return found;
+    }
+    return null;
+  };
+  const node = walk(a['largest-contentful-paint-element']?.details) ?? walk(a['lcp-breakdown-insight']?.details);
+  if (!node) return 'unknown';
+  const label = String(node.nodeLabel ?? '').replace(/\s+/g, ' ').slice(0, 40);
+  return `${String(node.selector ?? '').slice(-80)} "${label}"`.replace(/\|/g, '/');
 }
 
 const results = [];
@@ -72,11 +92,11 @@ for (const t of targets) {
 writeFileSync('test-results/reader-lighthouse.json', JSON.stringify(results, null, 2));
 const lines = [
   `### Mobile Lighthouse on the reader (/grow/quran/read?page=${PAGE}, signed in)`, '',
-  '| Build | Score | FCP | LCP | TBT | Speed index | CLS | Transfer | JS | Fonts | Ended on |',
-  '|---|---|---|---|---|---|---|---|---|---|---|',
+  '| Build | Score | FCP | LCP | TBT | Speed index | CLS | Transfer | JS | Fonts | Ended on | LCP unthrottled | LCP element |',
+  '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
   ...results.map((r) => r.error
     ? `| ${r.label} | failed: ${r.error.replace(/\|/g, '/')} |||||||||| `
-    : `| ${r.label} | ${r.score} | ${r.fcp} ms | ${r.lcp} ms | ${r.tbt} ms | ${r.si} ms | ${r.cls?.toFixed(3)} | ${r.totalKB} KB | ${r.scriptKB} KB | ${r.fontKB} KB | ${r.finalUrl} |`),
+    : `| ${r.label} | ${r.score} | ${r.fcp} ms | ${r.lcp} ms | ${r.tbt} ms | ${r.si} ms | ${r.cls?.toFixed(3)} | ${r.totalKB} KB | ${r.scriptKB} KB | ${r.fontKB} KB | ${r.finalUrl} | ${r.observedLcp} ms | ${r.lcpElement} |`),
   '',
 ];
 console.log(lines.join('\n'));

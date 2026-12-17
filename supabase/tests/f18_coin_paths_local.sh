@@ -131,9 +131,10 @@ g1() {
   # 1a. The same closed day corrected by two late syncs at once (both of A's actions unticked offline).
   new_space
   tick "$A" 1 2030-01-10 true '2030-01-10 12:00+00'; tick "$A" 2 2030-01-10 true '2030-01-10 12:00+00'
-  close_day "$A" 2030-01-10 '2030-01-11 09:00+00'
+  close_day "$A" 2030-01-10 '2030-01-10 23:10+00'
+  # AUD-01: a late sync counts only within 2 hours of the 23:00 lock, so it lands at 00:10.
   two_at_once g1a "public.set_task_done('$(task 1)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" \
-                  "public.set_task_done('$(task 2)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:30+00')" "$A" '2030-01-11 10:00+00'
+                  "public.set_task_done('$(task 2)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:30+00')" "$A" '2030-01-11 00:10+00'
   local st; st=$(run -c "select status from public.day_results where space_id='$sp' and user_id='$A' and day='2030-01-10'")
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && clean && [ "$st" = missed ] && [ "$(reconstruction_errors)" = 0 ] && [ "$(coins "$A")/$(coins "$B")" = 0/0 ]; then
     ok "F18-G1 lock: two late corrections of the same day at once both apply once; the day is missed, +3 and the buddy's +1 are taken back"
@@ -142,12 +143,12 @@ g1() {
   # 1b. A correction that takes back B's buddy coin while B spends at the same moment.
   new_space
   tick "$A" 1 2030-01-10 true '2030-01-10 12:00+00'; tick "$A" 2 2030-01-10 true '2030-01-10 12:00+00'
-  close_day "$A" 2030-01-10 '2030-01-11 09:00+00'           # B: +1
+  close_day "$A" 2030-01-10 '2030-01-10 23:10+00'           # B: +1
   credit "$B" 99                                             # B: 100
   local item; item=$(run -c "insert into public.miss_items (space_id, member_id, owner_id, day, kind, due_at, min_seconds)
     values ('$sp', '$B', '$B', '2030-01-09', 'reflection_note', '2030-01-20', 300) returning id")
   two_at_once g1b "public.set_task_done('$(task 1)', '2030-01-10', false, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" \
-                  "public.bail_out_miss_item('$item')" "$B" '2030-01-11 10:00+00'
+                  "public.bail_out_miss_item('$item')" "$B" '2030-01-11 00:10+00'
   # Either order is fine as long as nothing is overdrawn and the ledger rebuilds the balance. If the
   # take-back lands first B has 99 and the 100-coin bail-out is refused; if the spend lands first
   # the take-back finds 0 and forgives the coin.
@@ -184,7 +185,7 @@ insert into public.files (id, space_id, owner_id, kind, mime, size_bytes, durati
 values ('$r-0000-4000-8000-0000000000aa', '$sp', '$A', 'reflection_note', 'audio/webm', 1000, 300);
 SQL
   tick "$A" 2 2030-01-10 true '2030-01-10 12:00+00'          # one of her two actions: 50%, so missed
-  close_day "$A" 2030-01-10 '2030-01-11 08:00+00'
+  close_day "$A" 2030-01-10 '2030-01-10 23:05+00'          # AUD-01: late syncs below stay within 2 hours of the lock
   note=$(run -c "select id from public.miss_items where space_id='$sp' and member_id='$A' and kind='reflection_note'")
   gift=$(run -c "select id from public.miss_items where space_id='$sp' and member_id='$A' and kind='donation'")
   R="$r-0000-4000-8000-0000000000d1"
@@ -207,14 +208,14 @@ g2() {
   # 2b. A bails out her submitted note while an admin confirms it (F18-03).
   miss_setup; credit "$A" 100
   run >/dev/null <<SQL
-begin; select set_config('wmt.test_now','2030-01-11 07:00+00',true) is null;
+begin; select set_config('wmt.test_now','2030-01-10 23:10+00',true) is null;
 select set_config('request.jwt.claims', json_build_object('sub','$A','role','authenticated')::text, true) is null; set local role authenticated;
 select public.submit_miss_item('$note', '$r-0000-4000-8000-0000000000aa'); commit;
 SQL
-  two_at_once g2b "public.bail_out_miss_item('$note')" "$A" "public.review_miss_item('$note', true, null)" "$R" '2030-01-11 10:00+00'
+  two_at_once g2b "public.bail_out_miss_item('$note')" "$A" "public.review_miss_item('$note', true, null)" "$R" '2030-01-10 23:20+00'
   local st; st=$(item_state "$note")
   # Then the day turns out to have counted (an offline tick made before the lock syncs).
-  tick "$A" 1 2030-01-10 true '2030-01-10 20:00+00' '2030-01-11 11:00+00'
+  tick "$A" 1 2030-01-10 true '2030-01-10 20:00+00' '2030-01-11 00:30+00'
   local after; after=$(coins "$A"); local st2; st2=$(item_state "$note")
   echo "#   after both: $st, A has 0 coins; then 10 Jan counts: note $st2, A has $after"
   if [ $one_rc -eq 0 ] && [ $two_rc -ne 0 ] && grep -q not_submitted <<<"$two_out" && [ "$(bail_errors)" = 0 ] && [ "$after" -ge 100 ]; then
@@ -232,7 +233,7 @@ SQL
   # 2d. A bails out while a late sync makes the day count (refund) at the same moment.
   miss_setup; credit "$A" 100
   two_at_once g2d "public.bail_out_miss_item('$note')" "$A" \
-                  "public.set_task_done('$(task 1)', '2030-01-10', true, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" '2030-01-11 07:00+00'
+                  "public.set_task_done('$(task 1)', '2030-01-10', true, gen_random_uuid(), '2030-01-10 20:00+00')" "$A" '2030-01-10 23:30+00'
   st=$(item_state "$note")
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && clean && [ "$(bail_errors)" = 0 ] && [ "$(reconstruction_errors)" = 0 ] && [ "$(coins "$A")" = 103 ]; then
     ok "F18-G2 lock: a bail-out and the sync that refunds it at once: charged then refunded once (103 = 100 + 3 for the now-perfect day), note $st"

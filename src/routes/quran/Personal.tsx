@@ -5,6 +5,7 @@ import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type Hifdh
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { Field, QuranForm, Rating } from './QuranForms';
+import './quranFont.css';
 import s from './Quran.module.css';
 
 export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', place }: {

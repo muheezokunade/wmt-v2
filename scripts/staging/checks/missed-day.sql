@@ -81,7 +81,8 @@ select pg_temp.check_ok(private.close_member_day('d0500000-0000-4000-8000-000000
 select pg_temp.check_ok((select count(*)=3 from public.miss_items where space_id='d0500000-0000-4000-8000-0000000000a1'),'closing again creates no duplicate items');
 
 select pg_temp.act_as('e1') is null as ignored \gset
-select pg_temp.check_ok(public.set_task_done('d0500000-0000-4000-8000-0000000000c1',:'next_day',true,gen_random_uuid(),:'before_due') is not null,'offline tap before deadline accepted');
+-- AUD-01: overdue is judged when the tick arrives, so a tap stamped before the deadline but sent after it is blocked.
+select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c1',:'next_day',:'before_due'),'ticking_blocked');
 select pg_temp.expect_error(format('select public.set_task_done(%L,%L,true,gen_random_uuid(),%L)','d0500000-0000-4000-8000-0000000000c2',:'next_day',:'after_due'),'ticking_blocked');
 select pg_temp.check_ok(public.bail_out_miss_item(:'reflection')=100,'reflection bailout costs 100 coins');
 select pg_temp.expect_error(format('select public.bail_out_miss_item(%L)',:'reflection'),'not_open');
