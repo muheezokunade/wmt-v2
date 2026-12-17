@@ -1,22 +1,40 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
-import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, rememberBismillah, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
-import { pageForAyah, readerPage } from '../../lib/quranIndex';
+import { neighbourAyah, pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
 import { surahName } from '../../lib/surahNames';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
 import { facingPage, useFacingPages } from './facingPages';
 import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
+import { qpcFont } from './qpcFont';
 import { ReaderText } from './ReaderText';
+import { ReaderOpening } from './ReaderOpening';
+
+// G-15 speed: open the connections to the Mushaf fonts and the reader Worker as soon as the reader's
+// code arrives, while the member's Qur'an settings are still loading from Supabase.
+function preconnect(href: string | undefined) {
+  if (!href || typeof document === 'undefined') return;
+  let origin: string;
+  try { origin = new URL(href).origin; } catch { return; }
+  if (document.head.querySelector('link[rel="preconnect"][href="' + origin + '"]')) return;
+  const link = document.createElement('link');
+  link.rel = 'preconnect';
+  link.href = origin;
+  link.crossOrigin = 'anonymous';
+  document.head.append(link);
+}
+preconnect('https://verses.quran.foundation');
+preconnect(import.meta.env.VITE_QURAN_READER_URL as string | undefined);
 import { Field } from './QuranForms';
 import s from './Reader.module.css';
 
@@ -98,6 +116,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const browsing = Boolean(initialPlace?.browse) || initialPage !== start.page;
   const minOffset = browsing ? 1 - initialPage : 0;
   const lastLoadedPage = useRef<number>();
+  const [opened, setOpened] = useState(false);
   const openedTarget = useRef(false);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
@@ -166,6 +185,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   useEffect(() => {
     if (!reading.data || reading.data.page !== page || lastLoadedPage.current === page) return;
     lastLoadedPage.current = page;
+    setOpened(true);
+    rememberBismillah(reading.data);
     const ayah = !openedTarget.current && target
       ? reading.data.verses.find((item) => item.key === target)
       : undefined;
@@ -198,7 +219,31 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       void queryClient.prefetchQuery(mushafPageQuery(load, source, nextPage, language));
     }
   }, [hasPage, awaitFacing, face, nextPage, queryClient, load, source, language]);
+  // G-15 speed (#27, 15 Dec): each page's glyph font was asked for only once its text had come, so the
+  // Mushaf look came 1.4 to 1.8 s after the lines, on the first page and on every turn (4G at 390 px).
+  // Ask for the page's font with its text, and for the next page's once this one's is in.
+  const qpcFonts = source === 'member' && settings.mode === 'mushaf' && settings.script === 'qpc'
+    && typeof FontFace !== 'undefined';
+  useEffect(() => {
+    if (!qpcFonts) return;
+    const shown = [page, ...(face === null ? [] : [face])].map((number) => qpcFont(number).catch(() => undefined));
+    if (hasPage && !awaitFacing && nextPage !== null && nextPage !== face) {
+      void Promise.all(shown).then(() => qpcFont(nextPage)).catch(() => undefined);
+    }
+  }, [qpcFonts, page, face, hasPage, awaitFacing, nextPage]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
+
+  // G-15c: the sheet's Next and Previous ayah. The page holding it is usually loaded already (this page or the
+  // next one); otherwise it is fetched like any page. Only the newest press opens, if presses overlap.
+  const stepRequest = useRef(0);
+  async function stepAyah(key: string) {
+    const at = pageForAyah(key);
+    if (!at) return;
+    const request = ++stepRequest.current;
+    const loaded = await queryClient.fetchQuery(contentQuery(at.page)).catch(() => null);
+    if (request !== stepRequest.current) return;
+    setOpenAyah({ key, page: at.page, arabic: loaded?.verses.find((item) => item.key === key)?.text ?? '' });
+  }
 
   function showAyah(key: string, page: MushafPage) {
     const verse = page.verses.find((item) => item.key === key);
@@ -332,7 +377,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         </button>
       </div>
 
-      {reading.isPending && <div className={s.pagePlaceholder} role="status">
+      {reading.isPending && !opened && <ReaderOpening label="Loading page…" />}
+      {reading.isPending && opened && <div className={s.pagePlaceholder} role="status">
         <span className={s.assistive}>Loading page…</span>
         {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
       </div>}
@@ -342,7 +388,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         {' '}<TextLink to="/grow/quran">Log pages read elsewhere</TextLink>
       </div>}
       {settings.mode === 'mushaf' && reading.data && (
-        <div className={s.swipe} data-spread={face !== null || undefined}
+        <div className={s.swipe} data-reading-paper="" data-spread={face !== null || undefined}
           onPointerDown={(event) => {
             if (event.pointerType === 'touch' && event.isPrimary) {
               swipe.current = { x: event.clientX, y: event.clientY };
@@ -359,7 +405,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </div> : null}
         </div>
       )}
-      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page}>
+      {settings.mode !== 'mushaf' && pages.map((result) => result.data && <section key={result.data.page} className={s.readingPage} data-reading-paper="">
         <h2 className={s.pageMarker}>Page {result.data.page}</h2>
         <ReaderText data={result.data} settings={{ ...settings, show_translation: settings.show_translation && language !== 'ar' }} playing={activeAyah} preview={load !== readerContent}
           onAyah={(key) => showAyah(key, result.data!)} onBackground={toggleControls} />
@@ -490,7 +536,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
         bookmarked={Boolean(bookmarks?.[openAyah.key])}
         onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
-        onClose={() => setOpenAyah(null)} />}
+        previous={neighbourAyah(openAyah.key, -1)} next={neighbourAyah(openAyah.key, 1)}
+        onStep={(key) => void stepAyah(key)}
+        onClose={() => { stepRequest.current++; setOpenAyah(null); }} />}
 
       {memoriseTo && reading.data && !immersive && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
       <div className={s.footer} hidden={immersive}>
@@ -557,7 +605,7 @@ export function Component() {
     <SubHeader title="Mushaf" backTo={backTo} />
     <div className={s.reader}>{reader.isError
       ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
-      : <ScreenSkeleton label="Loading your reader" hero={false} rows={8} />}</div>
+      : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
   return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}

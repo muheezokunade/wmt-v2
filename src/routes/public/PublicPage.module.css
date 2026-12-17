@@ -1,65 +1,22 @@
-.page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface);
-}
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px var(--page-x);
-  border-bottom: 1px solid var(--line);
-}
-.logoLink {
-  display: inline-flex;
-}
-.headerLink {
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  color: var(--ink);
-}
-.main {
-  flex: 1;
-  width: 100%;
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 32px var(--page-x) 48px;
-}
 .eyebrow {
-  margin: 0;
+  margin: 0 0 12px;
   font-size: var(--fs-label);
   line-height: 1rem;
   font-weight: var(--fw-label);
   letter-spacing: var(--ls-label);
   text-transform: uppercase;
-  color: var(--label-today);
-}
-.title {
-  margin: 8px 0 0;
-  font-size: 2rem;
-  line-height: 2.375rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  color: #b0cbf2;
 }
 .lead {
   margin: 12px 0 0;
   font-size: 1.0625rem;
   line-height: 1.625rem;
-  color: var(--ink-soft);
+  color: #e2e8f0;
 }
 .meta {
   margin: 12px 0 0;
   font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.body h2 {
-  margin: 36px 0 0;
-  font-size: 1.25rem;
-  line-height: 1.625rem;
-  font-weight: 700;
+  color: #c1ccdc;
 }
 .body h3 {
   margin: 20px 0 0;
@@ -86,35 +43,17 @@
 /* Links inside text only; button-style links keep their own colours. */
 .body p a,
 .body li a {
-  color: var(--ink);
+  color: white;
   font-weight: 600;
 }
 .callout {
   margin-top: 16px;
   padding: 18px 20px;
-  background: var(--tint-today);
+  background: #1c2e46;
   border-radius: var(--radius-button);
 }
 .callout p:first-child {
   margin-top: 0;
-}
-.footer {
-  padding: 20px var(--page-x) 28px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  justify-content: space-between;
-  font-size: var(--fs-small);
-  color: var(--ink-muted);
-}
-.footerLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.footerLinks a {
-  color: var(--ink);
 }
 .actions {
   margin-top: 24px;
@@ -127,6 +66,43 @@
 .detail {
   margin-top: 20px;
   font-size: 0.8125rem;
-  color: var(--ink-soft);
+  color: #e2e8f0;
   overflow-wrap: anywhere;
+}
+
+.channels {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.channels a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid #ffffff50;
+  border-radius: var(--radius-button);
+  overflow-wrap: anywhere;
+}
+.channels a[href]:hover { background: #ffffff12; }
+.channels span { color: #c1ccdc; }
+
+/* Only the app's route boundaries opt in. Actual public pages keep the site styling. */
+.appError { display: contents; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError > div {
+  background: var(--look-page);
+  color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError :is(.lead, .detail, footer p, footer a) { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .eyebrow { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appPrimary {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appSecondary {
+  background: var(--look-secondary);
+  color: var(--look-secondary-ink);
+  border-color: var(--look-secondary-border);
 }

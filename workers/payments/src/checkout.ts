@@ -75,7 +75,8 @@ export function notSignedIn(check: AuthCheck, path: string, origin: string | nul
   return reply(401, { error: 'not_signed_in', auth_status: check.status, auth_code: check.code }, origin);
 }
 
-type Started = { payment_id: string; reference: string; amount_kobo: number; currency: string };
+/** A-05: `access_code` and `reused` come back when the member's open checkout is reused. */
+type Started = { payment_id: string; reference: string; amount_kobo: number; currency: string; access_code?: string; reused?: boolean };
 
 /**
  * PAY-06 part 2 (Dec-54): 'card' is Change card: a ₦50 card-only payment that saves the new card, which
@@ -101,8 +102,15 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
     started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
-    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership'].find((k) => message.includes(k));
-    return reply(known === 'not_allowed' ? 403 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
+    // A-05: checkout_open (one is still opening) and renewal_pending (a card renewal is being charged).
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused', 'checkout_open', 'renewal_pending'].find((k) => message.includes(k));
+    // F-13: feature_paused means a switch in public.feature_flags has paused checkouts.
+    return reply(known === 'not_allowed' ? 403 : known === 'feature_paused' ? 503 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
+  }
+
+  // A-05: the member's open checkout, reused: open the same Paystack transaction again, never a second.
+  if (started.reused && started.access_code) {
+    return reply(200, { access_code: started.access_code, reference: started.reference, amount_kobo: started.amount_kobo, currency: started.currency }, origin);
   }
 
   const init = await fetch('https://api.paystack.co/transaction/initialize', {
@@ -123,6 +131,11 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
   if (!accessCode) {
     await rpc(env, 'abandon_payment', { p_reference: started.reference, p_reason: `initialize: HTTP ${init?.status ?? 'network'}` }).catch(() => undefined);
     return reply(502, { error: 'paystack_unavailable' }, origin);
+  }
+  // A-05: keep the access code so a second tap reopens this transaction. If saving fails, the next
+  // tap within two minutes is refused (checkout_open) and a later one replaces it: never two.
+  if (purpose === 'membership') {
+    await rpc(env, 'save_checkout_access', { p_reference: started.reference, p_access_code: accessCode }).catch(() => undefined);
   }
   return reply(200, { access_code: accessCode, reference: started.reference, amount_kobo: started.amount_kobo, currency: started.currency }, origin);
 }
@@ -147,6 +160,11 @@ export async function verifyReturn(request: Request, url: URL, env: Env): Promis
   const check = await checkUser(env, token);
   if (!check.user) return notSignedIn(check, '/v1/payments/verify', origin);
   const user = check.user;
+
+  // F-11: count this verify before asking Paystack; past the member's hourly limit answer 429. Any
+  // other failure here (say the limit isn't in the database yet) doesn't block a real payment.
+  const limited = await rpc(env, 'payment_verify_hit', { p_user: user.id }).then(() => false, (e: unknown) => String(e).includes('HTTP 429'));
+  if (limited) return reply(429, { error: 'slow_down' }, origin);
 
   // Only the member's own payment.
   const found = await fetch(`${env.SUPABASE_URL}/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}&select=user_id,status`, {

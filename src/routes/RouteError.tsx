@@ -6,6 +6,7 @@ import { NotFound } from './NotFound';
 import { isChunkError, reloadOnceForNewVersion } from '../lib/newVersion';
 import { PublicPage } from './public/PublicPage';
 import s from './public/PublicPage.module.css';
+import look from './RouteError.module.css';
 
 /**
  * The app's error screen (Reviewer, 12 Dec): a crash says so and offers a retry, instead of
@@ -27,6 +28,7 @@ export function RouteError() {
   if (notFound) return <NotFound />;
   const detail = error instanceof Error ? error.message : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : String(error);
   return (
+    <div className={`${s.appError} ${look.appError}`}>
     <PublicPage
       documentTitle="Something went wrong"
       eyebrow="Sorry"
@@ -45,5 +47,6 @@ export function RouteError() {
       </div>
       <p className={s.detail}>Details: {detail.slice(0, 200)}</p>
     </PublicPage>
+    </div>
   );
 }

@@ -8,9 +8,10 @@ case "${CHECK:?Choose a check}" in
   month-recap) script=month-recap.sql ;;
   pardon-panel) script=pardon-panel.sql ;;
   leave-carry) script=leave-carry.sql ;;
+  missed-day) script=missed-day.sql ;;
   *) echo "Unknown staging check." >&2; exit 1 ;;
 esac
-if [[ "$CHECK" == pardon-panel || "$CHECK" == leave-carry ]]; then
+if [[ "$CHECK" == pardon-panel || "$CHECK" == leave-carry || "$CHECK" == missed-day ]]; then
   # The proof creates its own synthetic fixtures in an isolated transaction.
   psql "${DB_URL:?Database address required}" -X -qAt -v ON_ERROR_STOP=1 -f "$(dirname "$0")/$script"
   exit

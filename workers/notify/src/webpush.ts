@@ -121,7 +121,6 @@ export async function sendPush(device: Device, payload: string, keys: VapidKeys,
       Urgency: urgent ? 'high' : 'normal',
     },
     body,
-    signal: AbortSignal.timeout(15_000),
   });
   return response.status;
 }

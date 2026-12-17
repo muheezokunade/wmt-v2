@@ -27,7 +27,16 @@ jobs:
       - run: npm run lint
       - name: Sign-in stays in src/lib/auth (F-11)
         run: npm run check:auth
+      # F-16 (#269): the architecture page names every Worker, workflow and app area with every section,
+      # and no new import cycle appears in src or workers (scripts/engineering, with their own tests).
+      - name: Architecture page and import cycles (F-16)
+        run: |
+          node --test scripts/engineering/engineering-checks.node-check.mjs
+          node scripts/engineering/architecture-check.mjs
+          node scripts/engineering/import-cycles.mjs
       - run: npm test
+      - name: Browser tests run only on a local Supabase, with the comment and screenshots (AP-04)
+        run: bash scripts/ci/e2e-local-only.test.sh
       - run: npm run build
       - name: First route JavaScript budget (200 KB compressed, 01 Engineering Design 12)
         run: node scripts/check-bundle-size.mjs

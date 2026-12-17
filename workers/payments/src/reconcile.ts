@@ -1,11 +1,10 @@
 /**
  * PAY-05: nightly reconciliation (01 Engineering Design 8.3). Lists Paystack's transactions for the
  * last two days and hands them to reconcile_payments, which compares them with our payments and
- * stores a report (missing on either side, amount mismatches). Runs at 00:30 UTC (wrangler.toml).
+ * stores a report (missing on either side, different amounts or statuses, possible duplicates). Runs nightly at 00:32 UTC (src/index.ts jobAt, A-03).
  */
 import type { Env } from './handler';
 
-export const RECONCILE_CRON = '30 0 * * *';
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 const PER_PAGE = 100;
 const MAX_PAGES = 50;
@@ -34,7 +33,8 @@ export async function listPaystack(env: Env, from: Date, to: Date): Promise<Pays
   return all;
 }
 
-export type Report = { ok: boolean; missing_in_wmt: unknown[]; missing_in_paystack: unknown[]; amount_mismatch: unknown[] };
+export type Report = { ok: boolean; missing_in_wmt: unknown[]; missing_in_paystack: unknown[]; amount_mismatch: unknown[];
+  status_mismatch?: unknown[]; possible_duplicate?: unknown[] };
 
 export async function reconcile(env: Env, now = new Date()): Promise<Report> {
   const to = now;
@@ -55,7 +55,8 @@ export async function reconcile(env: Env, now = new Date()): Promise<Report> {
   if (!report.ok) {
     console.warn(
       `payments reconciliation: ${report.missing_in_wmt.length} missing here, ${report.missing_in_paystack.length} missing at Paystack, ` +
-        `${report.amount_mismatch.length} amount mismatches`,
+        `${report.amount_mismatch.length} amount mismatches, ${report.status_mismatch?.length ?? 0} status differences, ` +
+        `${report.possible_duplicate?.length ?? 0} possible duplicates`,
     );
   }
   return report;

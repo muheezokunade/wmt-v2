@@ -1,7 +1,7 @@
 /* Today (canvas "Today (chosen)") */
 .body { padding: 0 var(--page-x) 24px; }
 .status { color: var(--ink-muted); }
-.statusOk { color: var(--accent); }
+.statusOk { color: var(--look-accent-text, var(--accent)); }
 
 .hero { margin: 16px calc(-1 * var(--page-x)) 0; padding: 36px var(--page-x) 24px; background: var(--tint-today); }
 /* UI audit finding 2: the arc and its centre text share one grid cell, so larger text grows the
@@ -77,7 +77,7 @@
 .salah { padding: 10px 0 4px; border-bottom: 1px solid var(--line); }
 .salahLabel { font-size: 0.8125rem; color: var(--ink-muted); }
 .salahNote { margin: 0 0 8px; padding: 10px 12px; border-radius: 4px; background: var(--tint-quran); font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
-.salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+.salahGotIt { position: relative; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--look-accent-text, var(--accent)); cursor: pointer; }
 .salahGotIt::before { content: ''; position: absolute; inset: -12px -8px; }
 .salahHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .salahHead .salahGotIt { flex: none; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
@@ -120,3 +120,50 @@
 .weekSub { display: block; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 
 .quickSub { display: block; font-size: var(--fs-tag); font-weight: 400; color: var(--ink-muted); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .hero {
+  background: transparent;
+  padding-bottom: 6rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats {
+  background: var(--look-glass);
+  border: 1px solid var(--look-glass-border);
+  box-shadow: var(--look-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--look-glass-blur));
+  backdrop-filter: blur(var(--look-glass-blur));
+  border-radius: var(--look-card-radius);
+  padding: .625rem .25rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert {
+  background: var(--look-alert);
+  box-shadow: inset 0 0 0 1px var(--look-alert-border);
+  border-radius: var(--look-card-radius);
+}
+.arcTeal { stop-color: var(--accent); }
+.arcGold { stop-color: var(--look-gold); }
+.arcOrange { stop-color: var(--look-orange); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .arcSvg polyline { --look-arc-enabled: var(--look-arc-gradient); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.list, .quick) {
+  background: var(--surface);
+  border-radius: var(--look-card-radius);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { padding: 0 .875rem .5rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .quick { padding-block: .875rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .groupHead { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .checkOn {
+  background: var(--look-primary);
+  border-color: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .arcSub {
+  color: var(--look-on-sky-muted);
+}
+
+/* Prayer-time fallback still needs a readable backing over the skyline. */
+:global(html[data-look="dawn"]) .zoneNote {
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.78);
+}

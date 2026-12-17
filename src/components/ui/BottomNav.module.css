@@ -23,3 +23,21 @@
   color: var(--ink-muted);
 }
 .item[aria-current='page'] { font-weight: 700; color: var(--ink); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .nav {
+  background: var(--look-nav);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .item[aria-current='page'] {
+  position: relative;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .item[aria-current='page']::before {
+  position: absolute;
+  top: 0;
+  inline-size: 18px;
+  block-size: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--look-orange);
+  content: '';
+}

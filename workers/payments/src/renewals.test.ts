@@ -67,6 +67,6 @@ describe('renewals (PAY-04)', () => {
   it('does nothing when nothing is due', async () => {
     const calls = fakes([], () => new Response('{}'));
     expect(await chargeRenewals(ENV)).toEqual([]);
-    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['claim_renewals']);
+    expect(calls.map((c) => c.url.split('/').pop())).toEqual(['payment_queue_age', 'claim_renewals']);
   });
 });

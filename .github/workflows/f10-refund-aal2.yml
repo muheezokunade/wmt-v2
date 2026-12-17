@@ -1,0 +1,33 @@
+name: F-10 admin refunds need the second step (local)
+# F-10 regression test: the payments Worker refuses an admin refund unless the caller's token says
+# aal2 (an authenticator code in this session). Mocked Auth, database and Paystack: no staging, no
+# Paystack call, no secrets.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f10-refund-aal2.yml'
+      - 'workers/payments/src/adminRefund.ts'
+      - 'workers/payments/src/adminRefund.test.ts'
+  push:
+    branches: ['f-10-refund-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: f10-refund-aal2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  payments-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Admin refunds need aal2
+        run: npx vitest run workers/payments/src/adminRefund.test.ts

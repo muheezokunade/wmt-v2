@@ -19,7 +19,11 @@ function stagingNoindex(report) {
   const audit = report.audits['is-crawlable'];
   const items = audit?.details?.items;
   return audit?.score === 0 && Array.isArray(items) && items.length > 0 &&
-    items.every((item) => typeof item.source === 'string' && /\bnoindex\b/i.test(item.source));
+    items.every(({ source }) => {
+      if (typeof source === 'string') return /^x-robots-tag:.*\bnoindex\b/i.test(source);
+      return source?.type === 'node' &&
+        /^<meta name="(?:robots|googlebot)" content="[^"]*\bnoindex\b/i.test(source.snippet);
+    });
 }
 function productionSeo(report) {
   const refs = report.categories.seo.auditRefs;
@@ -80,7 +84,45 @@ export function buildReport(reports) {
   return [...lines, '', ...findings, '', '**Expected production SEO (estimate, not a production audit):**', ...projections].join('\n');
 }
 
+// Raw Lighthouse URLs may carry private query strings. Only emit known bundle families.
+function taskSource(url, base) {
+  if (url === base + '/') return 'document';
+  if (typeof url !== 'string' || !url.startsWith(base + '/assets/')) return 'other/unattributed';
+  return /^\/assets\/(index|Landing|monitoringSdk|App)-[\w-]+\.js(?:[?#]|$)/.exec(url.slice(base.length))?.[1] ?? 'other bundle';
+}
+
+export function homeSummary(base, samples) {
+  if (samples.length !== 3) throw new Error('Expected three home reports');
+  const lines = ['### Home samples · ' + base, '',
+    '| Sample | Performance | TBT (ms) | CPU benchmark | Longest tasks (ms) |',
+    '| --- | ---: | ---: | ---: | --- |'];
+  const scores = [], times = [];
+  for (const [index, r] of samples.entries()) {
+    const score = r.categories?.performance?.score;
+    const tbt = r.audits?.['total-blocking-time']?.numericValue;
+    if (r.runtimeError || r.finalDisplayedUrl !== base + '/' || r.configSettings?.formFactor !== 'mobile' ||
+        !Number.isFinite(score) || !Number.isFinite(tbt)) throw new Error('Invalid mobile home report');
+    scores.push(Math.round(score * 100));
+    times.push(Math.round(tbt));
+    const tasks = (r.audits['long-tasks']?.details?.items ?? [])
+      .filter(task => Number.isFinite(task.duration))
+      .sort((a, b) => b.duration - a.duration).slice(0, 5)
+      .map(task => taskSource(task.url, base) + ' ' + Math.round(task.duration));
+    const cpu = r.environment?.benchmarkIndex;
+    lines.push(['', index + 1, scores[index], times[index], Number.isFinite(cpu) ? Math.round(cpu) : '—',
+      tasks.join(', ') || '—', ''].join(' | ').trim());
+  }
+  const median = values => values.sort((a, b) => a - b)[1];
+  lines.push('| Median | ' + median(scores) + ' | ' + median(times) + ' | | |');
+  return lines.join('\n');
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const reports = routes.map((_, index) => JSON.parse(readFileSync(process.argv[2] + '/' + index + '.json', 'utf8')));
   console.log(buildReport(reports));
+  for (const [label, base] of [['staging', origin], ['preview', process.argv[3]]]) {
+    if (!base) continue;
+    const samples = [0, 1, 2].map(i => JSON.parse(readFileSync(process.argv[2] + '/' + label + i + '.json', 'utf8')));
+    console.log('\n' + homeSummary(base, samples));
+  }
 }

@@ -12,9 +12,14 @@ const space = '00000000-0000-0000-0000-000000000001';
 const payment = '00000000-0000-0000-0000-000000000002';
 const reference = 'wmt_refund_00000000000000000000000000000001';
 const actor = '00000000-0000-0000-0000-000000000003';
-const request = () => new Request('https://worker.example.test/v1/admin/refunds', {
+// A token shaped like Supabase's: only its claims matter here, because the mocked Auth answers for it.
+// Made at run time; the signature part is a placeholder, never a real key.
+const tokenWith = (claims: Record<string, unknown>) =>
+  ['{"alg":"HS256","typ":"JWT"}', JSON.stringify({ sub: actor, role: 'authenticated', ...claims })]
+    .map((part) => btoa(part).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')).join('.') + '.placeholder';
+const request = (token = tokenWith({ aal: 'aal2' })) => new Request('https://worker.example.test/v1/admin/refunds', {
   method: 'POST',
-  headers: { Authorization: 'Bearer signed-in-test-user', Origin: 'https://app.example.test', 'Content-Type': 'application/json' },
+  headers: { Authorization: 'Bearer ' + token, Origin: 'https://app.example.test', 'Content-Type': 'application/json' },
   body: JSON.stringify({ space, payment, reason: 'Duplicate payment' }),
 });
 
@@ -54,4 +59,27 @@ it('does not call Paystack when the caller lacks Space permission or when test m
   expect(fetcher).not.toHaveBeenCalled();
   expect((await handle(request(), env, { later: vi.fn() })).status).toBe(403);
   expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('F-10: refuses a refund from an admin who has not passed the second step (aal1), before any database or Paystack call', async () => {
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: actor });
+    throw new Error('unexpected request: ' + url);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  for (const token of [tokenWith({ aal: 'aal1' }), tokenWith({}), 'not-a-token']) {
+    const response = await handle(request(token), env, { later: vi.fn() });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'second_step_required' });
+  }
+  expect(fetcher.mock.calls.map(([url]) => url).every((url) => String(url).endsWith('/auth/v1/user'))).toBe(true);
+});
+
+it('F-10: refuses a token whose subject is not the user Auth checked', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: actor });
+    throw new Error('unexpected request: ' + url);
+  }));
+  const response = await handle(request(tokenWith({ aal: 'aal2', sub: '00000000-0000-0000-0000-000000000009' })), env, { later: vi.fn() });
+  expect(response.status).toBe(403);
 });

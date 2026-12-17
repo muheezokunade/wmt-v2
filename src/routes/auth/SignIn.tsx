@@ -1,18 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { JOIN_URL, pendingEmail, savePendingEmail, signInMessage } from './signInMessages';
+import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 
-/** Sign in, step 1: email, then a 6-digit code or Google (07 C20; canvas SignIn). */
+/** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
+  useEffect(() => prepareCaptcha(), []);
 
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
 
@@ -27,7 +30,15 @@ export function Component() {
       savePendingEmail(address);
       navigate('/signin/code');
     } catch (err) {
-      setError(signInMessage(err));
+      // "Ask again in N seconds" means a code already went to this address, perhaps from a send that
+      // looked like it failed (a 504). Go to the code screen and hold the resend for that long.
+      if (err instanceof SignInError && err.kind === 'wait') {
+        savePendingEmail(address);
+        if (err.retryAfter) holdResendUntil(Date.now() + err.retryAfter * 1000);
+        navigate('/signin/code');
+        return;
+      }
+      setError(sendCodeMessage(err));
       setBusy(null);
     }
   }
@@ -47,13 +58,21 @@ export function Component() {
     <AuthScreen
       documentTitle="Sign in"
       title="As salaamu alaykum"
-      lead="Welcome back. We'll send a 6-digit code to your email."
+      lead={`Welcome back. Continue with Google or get your ${CODE_LENGTH}-digit code by email.`}
       footer={
         <>
           New here? <a href={JOIN_URL}>Join WMT 2027</a>
         </>
       }
     >
+      {/* F-06 (#259): Google first. Every email code comes out of a small shared allowance (Resend Free),
+          and Google sign-in needs none. */}
+      <div className={s.actions}>
+        <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
+          {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
+        </button>
+      </div>
+      <p className={s.or}>or use your email</p>
       <form onSubmit={onSubmit} noValidate={false}>
         <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
@@ -75,11 +94,8 @@ export function Component() {
           </p>
         )}
         <div className={s.actions}>
-          <button type="submit" className={s.button} disabled={busy !== null}>
+          <button type="submit" className={`${s.button} ${s.glassButton}`} disabled={busy !== null}>
             {busy === 'code' ? 'Sending…' : 'Send me a code'}
-          </button>
-          <button type="button" className={`${s.button} ${s.glassButton}`} disabled={busy !== null} onClick={onGoogle}>
-            Continue with Google
           </button>
         </div>
       </form>

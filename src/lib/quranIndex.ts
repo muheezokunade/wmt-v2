@@ -70,6 +70,17 @@ export function pageForAyah(input: string): { page: number; ayah: string } | nul
   return ayah ? { page: pageForOrdinal(ayah.ordinal), ayah: match[0] } : null;
 }
 
+/** G-15c: the ayah before (-1) or after (1) this one in Mushaf order, or null before 1:1 and after 114:6. */
+export function neighbourAyah(key: string, step: 1 | -1): string | null {
+  const [surah = 0, verse = 0] = key.split(':').map(Number);
+  const here = mushafAyah(surah, verse);
+  if (!here) return null;
+  if (step === 1) return verse < here.total ? surah + ':' + (verse + 1) : surah < 114 ? (surah + 1) + ':1' : null;
+  if (verse > 1) return surah + ':' + (verse - 1);
+  const before = surah > 1 ? mushafAyah(surah - 1, 1) : null;
+  return before ? (surah - 1) + ':' + before.total : null;
+}
+
 export function readerPage(input: string | null) {
   if (!input || !/^[1-9]\d{0,2}$/.test(input)) return null;
   const page = Number(input);

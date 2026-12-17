@@ -46,7 +46,7 @@ export function Component() {
         </p>
         <h2 className={s.h2}>Focus on</h2>
         {tasks.length === 0 && <p className={s.help}>You have no actions today. Add a goal first.</p>}
-        {tasks.map((t) => {
+        {tasks.length > 0 && <div className={s.lookGroup}>{tasks.map((t) => {
           const on = chosen.includes(t.id);
           return (
             <button
@@ -61,7 +61,7 @@ export function Component() {
               <span>{t.title}</span>
             </button>
           );
-        })}
+        })}</div>}
         {error && (
           <p className={s.error} role="alert">
             {error}
