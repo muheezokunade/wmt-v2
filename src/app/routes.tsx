@@ -72,6 +72,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).
+          { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
@@ -92,6 +94,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "You" }, path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
       { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      // G-05: rewards for earned coins (behind the coin_shop flag).
+      { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // PAY-02: plan, Pay with Paystack Popup, payments.
       { handle: { title: "Membership" }, path: '/you/membership', lazy: () => import('../routes/you/Membership') },
       // G-06: certificates, each printable with its public code.
@@ -179,6 +183,8 @@ export const routes: RouteObject[] = [
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
+      { path: 'shop', lazy: () => import('../routes/shop/Shop') },
+      { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },
