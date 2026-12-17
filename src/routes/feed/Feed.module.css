@@ -225,3 +225,36 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .form input[type='checkbox'] { accent-color: var(--accent); }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .body > .form { grid-template-columns: minmax(0, 1fr); }
+
+/* Dawn and Dusk: a WMT button in front of the browser's own "Choose files". The field is still there for the keyboard. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .form input.file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.fileButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--button-h);
+  border: 1px solid var(--look-secondary-border);
+  border-radius: var(--radius-button);
+  background: var(--look-secondary);
+  color: var(--look-secondary-ink);
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+.file:focus-visible + .fileButton { outline: 2px solid var(--ink); outline-offset: 2px; }
+.file:disabled + .fileButton { opacity: .45; cursor: not-allowed; }
+
+/* The sky ends right above the Community tabs, and the first field has room under them. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .families { margin-bottom: -18px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :global([role="tablist"]) + .body { padding-top: 14px; }
+/* Room above the minaret where the circles would be. */
+.noFamily { padding-top: 1.5rem; }

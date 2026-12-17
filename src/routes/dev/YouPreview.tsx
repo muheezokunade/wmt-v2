@@ -5,11 +5,13 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { membershipKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
+import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
 import { seedShop } from './shopSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
+ * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
@@ -35,6 +37,15 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    if (params.has('week')) {
+      // A Thursday, so the seven boxes show closed days, today and days to come.
+      const day = '2026-12-17';
+      qc.setQueryData(myDayKey(SPACE.id, USER.id), {
+        day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
+        stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 }, family: null, has_goals: true, plan_month: null,
+      } satisfies MyDay);
+      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
+    }
     qc.setQueryData(['my-family', SPACE.id, USER.id], { id: 'fam-1', name: 'Ihsan', members: [], pairs: [] });
     const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
@@ -105,7 +116,7 @@ export function YouPreview() {
       unassigned: [],
     });
     qc.setQueryData(['my-extension', 'sub-1'], null);
-    const ext = (id: string, first_name: string, kind: 'donation' | 'renewal', status: 'pending' | 'approved' | 'declined' | 'expired', extra = {}) => ({
+    const ext = (id: string, first_name: string, kind: 'donation' | 'renewal', status: 'pending' | 'approved' | 'declined' | 'expired' | 'closed', extra = {}) => ({
       id, user_id: id, kind, status, reason: kind === 'donation' ? 'My salary comes in on Friday.' : 'My card was replaced; the new one arrives next week.',
       deadline: inDays(kind === 'donation' ? 1 : 3), new_due_at: null, note: null, created_at: inDays(-0.2), decided_at: null,
       member: { first_name, time_zone: 'Africa/Lagos' }, ...extra,
@@ -115,6 +126,7 @@ export function YouPreview() {
       ext('x2', 'Tunde', 'renewal', 'pending'),
       ext('x3', 'Kareem', 'donation', 'approved', { new_due_at: inDays(6), note: 'Thank you for asking early.' }),
       ext('x4', 'Zainab', 'renewal', 'declined', { note: 'Please pay this week.' }),
+      ext('x5', 'Safiya', 'donation', 'closed'),
     ]);
     // D-21: who used "I slept off" (/dev/you/slept-off).
     qc.setQueryData(['admin-slept-off', SPACE.id], [
@@ -129,7 +141,7 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

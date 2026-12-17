@@ -12,7 +12,7 @@ import { formatDateTimeIn } from '../../lib/time';
  * Only the Space owner approves (any new date, an optional note) or declines; admins can see them.
  */
 const KIND = { donation: 'Missed-day donation', renewal: 'Membership renewal' } as const;
-const STATUS = { approved: 'APPROVED', declined: 'DECLINED', expired: 'NO ANSWER', pending: 'OPEN' } as const;
+const STATUS = { approved: 'APPROVED', declined: 'DECLINED', expired: 'NO ANSWER', closed: 'NOT NEEDED', pending: 'OPEN' } as const;
 const when = (at: string, timeZone: string) => formatDateTimeIn(new Date(at), timeZone);
 /** The day after the deadline, in the member's zone, as yyyy-mm-dd: the earliest new date. */
 const dayAfter = (at: string, timeZone: string) => {
