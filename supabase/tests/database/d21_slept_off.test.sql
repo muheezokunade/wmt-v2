@@ -1,7 +1,7 @@
 -- D-21 "I slept off" (Reviewer, #27, 17 Dec). Done when: one voucher per member per calendar month
 -- (the month of use, no carry-over) reopens one missed day; the day is worked out again in full as a
--- normal day (status, coins, XP, buddy coin, streak); the day's open missed-day items are voided and
--- never come back; the buddy is told; owners and admins see every use; leave, paused, free, pardoned,
+-- normal day (status, coins, XP, buddy coin, streak); the day's missed-day items stay as they are and
+-- are voided only if the day ends above 80% (D-21b, supabase/tests/database/d21b_slept_off_above_80.test.sql); the buddy is told; owners and admins see every use; leave, paused, free, pardoned,
 -- blocked and pardon-pending days are refused; the Space switch decides; RLS keeps uses private.
 -- The two-taps-at-once race is supabase/tests/d21_slept_off_race_local.sh (two real sessions).
 -- Space S (WMT rules, the switch on): u1 and u2 (Lagos) are buddies; u3 is an admin.
@@ -92,8 +92,8 @@ reset role;
 select results_eq(
   $$ select kind::text, status::text from public.miss_items
       where member_id = 'd2100000-0000-4000-8000-0000000000e1' and day = '2027-03-10' order by kind $$,
-  $$ values ('buddy_note', 'void'), ('donation', 'void'), ('reflection_note', 'void') $$,
-  'D-21: the day''s open missed-day items are voided, her buddy''s note too');
+  $$ values ('buddy_note', 'open'), ('donation', 'open'), ('reflection_note', 'open') $$,
+  'D-21b: using the voucher voids none of the day''s items on its own');
 select is((select count(*)::int from public.notifications
             where user_id = 'd2100000-0000-4000-8000-0000000000e2' and dedupe_key like 'slept_off:%'
               and title = 'Aisha used their I slept off' and body = 'Aisha used their I slept off for Wednesday 10 March.'),
@@ -115,8 +115,8 @@ select is(pg_temp.status('d2100000-0000-4000-8000-0000000000e1', '2027-03-10'), 
   'D-21: 1 of 2 is under 80%, so the day is still missed');
 reset role;
 select is((select count(*)::int from public.miss_items
-            where member_id = 'd2100000-0000-4000-8000-0000000000e1' and day = '2027-03-10' and status <> 'void'),
-  0, 'D-21: closing as missed again asks for no missed-day items');
+            where member_id = 'd2100000-0000-4000-8000-0000000000e1' and day = '2027-03-10' and status = 'open'),
+  3, 'D-21b: closing as missed again adds nothing new, and the three items stay owed');
 select pg_temp.act_as('d2100000-0000-4000-8000-0000000000e1');
 select pg_temp.tick('d2100000-0000-4000-8000-0000000000c2', '2027-03-10');
 reset role;
@@ -161,8 +161,8 @@ select is((public.slept_off_state('d2100000-0000-4000-8000-0000000000a1') ->> 'a
 select is(public.use_slept_off('d2100000-0000-4000-8000-0000000000a1', '2027-03-11') ->> 'day', '2027-03-11',
   'D-21: an older missed day can use it (no deadline)');
 reset role;
-select is((select status from public.extension_requests where user_id = 'd2100000-0000-4000-8000-0000000000e1'), 'expired',
-  'D-21: a pending extension for a voided item is closed');
+select is((select status from public.extension_requests where user_id = 'd2100000-0000-4000-8000-0000000000e1'), 'pending',
+  'D-21b: a pending extension stays, as its item is still owed');
 select is((select count(*)::int from private.overdue_items('d2100000-0000-4000-8000-0000000000a1', 'd2100000-0000-4000-8000-0000000000e1', '2027-04-01 09:00+00')),
   0, 'D-21: nothing of hers is overdue any more');
 select is((select month from public.slept_off_uses where day = '2027-03-11'), '2027-04-01'::date,
