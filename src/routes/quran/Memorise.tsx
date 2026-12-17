@@ -6,6 +6,7 @@ import { readerPage } from '../../lib/quranIndex';
 import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
 import { readerContent, ReaderPageUnavailable, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import './Reader.module.css';
+import './quranFont.css';
 import s from './Memorise.module.css';
 
 const options = [{ id: 'ayah', label: 'By ayah' }, { id: 'word', label: 'By word' }];

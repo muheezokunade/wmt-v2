@@ -84,6 +84,7 @@ jobs:
           # e2e/local/files-worker.ts: sign-in, RLS and file checks as in workers/files; no R2, no account.
           nohup npx --yes wrangler@4 dev --config e2e/local/files-worker.toml --ip 127.0.0.1 --port 8789 \
             --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_ANON_KEY:$SUPABASE_ANON_KEY" \
+            --var "SUPABASE_SERVICE_KEY:$SUPABASE_SERVICE_KEY" \
             --var "ALLOWED_ORIGINS:$PREVIEW_URL" > files-worker.log 2>&1 &
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8789/v1/health; then echo; echo "Files Worker on :8789"; exit 0; fi
