@@ -1,11 +1,11 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
 import * as spaces from '../../lib/spaces';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 import { peekNext, safePath } from '../../app/next';
-import { authStorage, dropExpiredRememberedSession, isRemembered, setRemember } from '../../lib/auth/storage';
+import { authStorage, hasSavedSession, honourOldChoice, setStaySignedIn } from '../../lib/auth/storage';
 
 vi.mock('../../lib/auth', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/auth')>();
@@ -34,7 +34,7 @@ describe('sign in (07 C20)', () => {
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
   });
 
-  it('emails a code, then signs in with the 8 digits and keeps the phone remembered by default', async () => {
+  it('emails a code, then signs in with the 8 digits and stays signed in by default', async () => {
     const user = userEvent.setup();
     renderApp('/signin', { auth: signedOut });
     await user.type(await screen.findByLabelText('Email'), ' Amina@Example.test ');
@@ -43,16 +43,16 @@ describe('sign in (07 C20)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy();
     expect(screen.getByText(/a•••••@example\.test/)).toBeTruthy();
-    expect(screen.getByRole('switch', { name: 'Remember this phone for 60 days' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('switch', { name: 'Stay signed in on this phone' }).getAttribute('aria-checked')).toBe('true');
     await user.type(screen.getByLabelText('8-digit code'), '12345678');
     await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '12345678', true));
   });
 
-  it('can sign in without remembering the phone', async () => {
+  it('can sign in on a shared phone, for this visit only', async () => {
     const user = userEvent.setup();
     window.sessionStorage.setItem('wmt.signin.email', 'amina@example.test');
     renderApp('/signin/code', { auth: signedOut });
-    await user.click(await screen.findByRole('switch', { name: 'Remember this phone for 60 days' }));
+    await user.click(await screen.findByRole('switch', { name: 'Stay signed in on this phone' }));
     await user.type(screen.getByLabelText('8-digit code'), '87654321');
     await waitFor(() => expect(auth.verifyCode).toHaveBeenCalledWith('amina@example.test', '87654321', false));
   });
@@ -252,28 +252,63 @@ describe('where to go after sign-in', () => {
   });
 });
 
-describe('remember this phone for 60 days', () => {
-  it('keeps the session in localStorage when remembered and sessionStorage when not', () => {
-    setRemember(true);
+describe('SESS-01: signed in until they sign out', () => {
+  it('keeps the session in localStorage, or in sessionStorage on a shared phone', () => {
+    setStaySignedIn(true);
     authStorage.setItem('wmt-auth', 'session-a');
     expect(window.localStorage.getItem('wmt-auth')).toBe('session-a');
     expect(window.sessionStorage.getItem('wmt-auth')).toBeNull();
 
-    setRemember(false);
+    setStaySignedIn(false);
     authStorage.setItem('wmt-auth', 'session-b');
     expect(window.sessionStorage.getItem('wmt-auth')).toBe('session-b');
     expect(window.localStorage.getItem('wmt-auth')).toBeNull();
     expect(authStorage.getItem('wmt-auth')).toBe('session-b');
   });
 
-  it('drops a remembered session after 60 days', () => {
-    const start = Date.UTC(2027, 0, 1);
-    setRemember(true, start);
-    act(() => authStorage.setItem('wmt-auth', 'session'));
-    expect(isRemembered(start + 59 * 86_400_000)).toBe(true);
-    dropExpiredRememberedSession('wmt-auth', start + 61 * 86_400_000);
+  it('keeps a sign-in from before this change, even past its old 60 days', () => {
+    window.localStorage.setItem('wmt.remember_until', String(Date.now() - 86_400_000));
+    window.localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r1' }));
+    honourOldChoice('wmt-auth');
+    expect(hasSavedSession('wmt-auth')).toBe(true);
+    authStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r2' }));
+    expect(window.localStorage.getItem('wmt-auth')).toContain('r2');
+  });
+
+  it('does not start keeping a sign-in the member asked it not to keep, before this change', () => {
+    window.sessionStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r1' }));
+    honourOldChoice('wmt-auth');
+    authStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r2' }));
     expect(window.localStorage.getItem('wmt-auth')).toBeNull();
-    expect(window.localStorage.getItem('wmt.remember_until')).toBeNull();
+    expect(window.sessionStorage.getItem('wmt-auth')).toContain('r2');
+  });
+
+  it('shows Reconnecting, not sign in, while a saved sign-in waits for a connection', async () => {
+    renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' })).toBeTruthy();
+    expect(screen.getByText(/You're still signed in/)).toBeTruthy();
+    expect(screen.queryByLabelText('Email')).toBeNull();
+  });
+
+  it('gives the same way out on the page Google comes back to', async () => {
+    renderApp('/auth/callback', { auth: { status: 'reconnecting', user: null } });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('tries again once a connection has held, not each time it flickers', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
+    await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 3; i += 1) { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(500); window.dispatchEvent(new Event('offline')); vi.advanceTimersByTime(5000); }
+      expect(reload).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('online'));
+      vi.advanceTimersByTime(2000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
   });
 });
 

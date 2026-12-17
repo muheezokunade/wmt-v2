@@ -54,3 +54,60 @@ jobs:
             grep -E 'today_ms|tick_ms|checks|iterations|http_req_failed|first batch|23:00|23:30|resources|p95 pool|A-01|batches' "$RUNNER_TEMP/launch.log" || true
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  spread:
+    # L-02 phase 2: the same members and checks at Micro's 15-connection Supavisor transaction
+    # pool (docs/engineering/scale-gates.md), with arrivals spread over 30 real minutes, and once
+    # all in one second for comparison.
+    name: 'L-02 phase 2: 1,000 members, 15 connections (${{ matrix.label }})'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: 'rising to the lock over 30 min', arrivals: rush, minutes: 30 }
+          - { label: 'even over 30 min', arrivals: even, minutes: 30 }
+          - { label: 'all in one second', arrivals: rush, minutes: 0 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Install pinned k6
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/grafana/k6/releases/download/v1.4.2/k6-v1.4.2-linux-amd64.tar.gz -o k6.tar.gz
+          echo "c827501f510265db9c3313e4164d2585a97c7a3485ed440b93f7b1cfe6facd28  k6.tar.gz" | sha256sum -c -
+          tar -xzf k6.tar.gz
+          echo "$RUNNER_TEMP/k6-v1.4.2-linux-amd64" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Prepare the runner-local database and driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/load" --ignore-scripts --no-audit pg@8.16.3
+          supabase db start
+      - name: Replay the 22:30–23:30 Lagos checkpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/load/node_modules"
+          # Read only the disposable CLI container's local setting, never a repository secret.
+          PGPASSWORD=$(docker exec supabase_db_wmt-v2 printenv POSTGRES_PASSWORD)
+          test -n "$PGPASSWORD"
+          export PGPASSWORD
+          SPREAD_MINUTES=${{ matrix.minutes }} LOAD_POOL=15 ARRIVALS=${{ matrix.arrivals }} node scripts/load/run.cjs | tee "$RUNNER_TEMP/launch.log"
+      - name: Report local results
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '### L-02 phase 2 · 1,000 members, 15 connections (${{ matrix.label }})'
+            echo 'Compressed rule clock. Local database RPCs only. No hosted capacity, email delivery or real payments tested.'
+            echo '~~~'
+            grep -E 'today_ms|tick_ms|checks|iterations|http_req_failed|first batch|23:00|23:30|resources|p95 pool|A-01|batches|by window|database connections|dropped' "$RUNNER_TEMP/launch.log" || true
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"

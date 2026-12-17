@@ -75,6 +75,9 @@ describe('Close your day (D-04)', () => {
     // Live bug (4 Dec): the list kept yesterday's state; today's entry must be fetched in.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['journal-history'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['gratitude-streak'] });
+    // G-04: the XP and the belt it may have earned are read again for Today.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-day', TEST_SPACE.id] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
   });
 
   it('closes offline: saved on the phone, synced later', async () => {

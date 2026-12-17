@@ -92,7 +92,7 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 ## Authentication and authorisation
 
 - **Sign-in:** Supabase Auth, email one-time code (8 digits since A-07; Cloudflare Turnstile in front of "send me a code", F-11) and Google (DEC-06). No
-  passwords. Sessions in `localStorage` (`wmt-auth`) with "remember this phone"; signing out revokes the session on
+  passwords. Sessions in `localStorage` (`wmt-auth`) with "Stay signed in on this phone"; Sign out ends that device's session, "Sign out everywhere" (Settings) ends them all, on
   the server too (F-19, #317).
 - **Roles per Space:** owner, admin, member (`memberships.role`). **Owners and admins must pass TOTP
   (`aal2`)** for admin rights; at `aal1` they count as members (F-10, #307); the payments Worker checks `aal2`

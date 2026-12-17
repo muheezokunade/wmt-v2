@@ -44,6 +44,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_account_deletion`, `set_my_time_zone` | none needed | self | OK |
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
 | `request_move` (MG-04) | `is_member`, and only the WMT Space (the old app's); own request only, one open at a time | self | OK |
+| `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |

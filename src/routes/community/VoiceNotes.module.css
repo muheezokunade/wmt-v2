@@ -1,0 +1,27 @@
+.muted, .empty { margin: 0 0 8px; font-size: var(--fs-meta); line-height: 1.375rem; color: var(--ink-muted); }
+.empty { margin-top: 20px; }
+.notice { margin: 0; font-size: var(--fs-meta); font-weight: 600; }
+.list { margin: 0 0 16px; padding: 0; list-style: none; }
+.note { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; }
+.who { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.who h2 { margin: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+.who p { margin: 2px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.remove, .play { min-height: 44px; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
+.remove { padding: 0 8px; margin: -8px -8px 0 0; text-decoration: underline; text-underline-offset: 3px; }
+.play { display: inline-flex; align-items: center; gap: 10px; padding: 0 18px 0 14px; border-radius: var(--radius-button); background: var(--tint-quran); }
+.play svg { width: 18px; height: 18px; flex: none; }
+.play:disabled { cursor: default; }
+.error { margin: 8px 0; font-size: var(--fs-meta); color: var(--danger); }
+.sheetText { margin: 0 0 16px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* TH-01: each note is a card in Dawn and Dusk. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .note {
+  margin-top: 12px;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--look-card-radius, var(--radius-button));
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}

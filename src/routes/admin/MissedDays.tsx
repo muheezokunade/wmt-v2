@@ -43,6 +43,8 @@ function line(item: QueueItem): string {
   if (item.status === 'confirmed') return 'Confirmed';
   if (item.status === 'open') return item.note ? `Asked again: ${item.note}` : item.kind === 'donation' ? 'No proof yet' : 'Not recorded yet';
   if (item.kind === 'donation') return `Proof uploaded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
+  // The member can delete her note, and an admin can remove it, from Community → Voice notes.
+  if (!item.file_id) return `Voice note deleted · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
   return `${mmss(item.file?.duration_seconds ?? null)} recorded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
 }
 

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -18,7 +18,7 @@ vi.mock('../../lib/you', async (importOriginal) => {
 });
 vi.mock('../../lib/auth', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/auth')>();
-  return { ...real, signOut: vi.fn().mockResolvedValue(undefined) };
+  return { ...real, signOut: vi.fn().mockResolvedValue(undefined), signOutEverywhere: vi.fn().mockResolvedValue(undefined) };
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -161,6 +161,24 @@ describe('Settings (G-10)', () => {
   });
 });
 
+describe('Sign out everywhere (SESS-01)', () => {
+  it('asks first, says when it could not be done, then signs out', async () => {
+    const user = userEvent.setup();
+    const view = open('/you/settings');
+    const visited: string[] = [];
+    view.router.subscribe((state) => visited.push(state.location.pathname));
+    await user.click(await screen.findByRole('button', { name: 'Sign out everywhere' }));
+    const sheet = screen.getByRole('dialog', { name: 'Sign out everywhere?' });
+    expect(auth.signOutEverywhere).not.toHaveBeenCalled();
+    vi.mocked(auth.signOutEverywhere).mockRejectedValueOnce(new Error('network'));
+    await user.click(within(sheet).getByRole('button', { name: 'Sign out everywhere' }));
+    expect((await within(sheet).findByRole('alert')).textContent).toContain('your devices may still be signed in');
+    expect(visited).not.toContain('/signin');
+    await user.click(within(sheet).getByRole('button', { name: 'Sign out everywhere' }));
+    await waitFor(() => expect(visited).toContain('/signin'));
+  });
+});
+
 describe('Delete my account (G-10)', () => {
   it('needs DELETE typed, then asks for deletion and signs out', async () => {
     const user = userEvent.setup();
@@ -178,7 +196,18 @@ describe('Delete my account (G-10)', () => {
     // Sent to sign in. (Here the test session stays signed in, so /signin passes it on again.)
     await waitFor(() => expect(visited).toContain('/signin'));
     expect(you.requestAccountDeletion).toHaveBeenCalledTimes(1);
-    expect(auth.signOut).toHaveBeenCalledTimes(1);
+    expect(auth.signOutEverywhere).toHaveBeenCalledTimes(1);
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it('still signs out here when the other devices could not be reached', async () => {
+    const user = userEvent.setup();
+    vi.mocked(auth.signOutEverywhere).mockRejectedValueOnce(new Error('network'));
+    open('/you/delete');
+    await user.type(await screen.findByLabelText('Type DELETE to confirm'), 'DELETE');
+    await user.click(screen.getByRole('button', { name: 'Delete my account' }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Nothing was deleted/)).toBeNull();
   });
 
   it('keeps an account waiting for deletion out of the app', async () => {

@@ -1,6 +1,7 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
-import { supabase } from '../supabase';
-import { setRemember } from './storage';
+import { isSignInSaved, supabase } from '../supabase';
+import { letSignInGo } from './fetch';
+import { setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 
 /**
@@ -93,8 +94,8 @@ export async function sendCode(email: string): Promise<void> {
   }
 }
 
-export async function verifyCode(email: string, code: string, remember: boolean): Promise<void> {
-  setRemember(remember);
+export async function verifyCode(email: string, code: string, stay: boolean): Promise<void> {
+  setStaySignedIn(stay);
   const { error } = await supabase().auth.verifyOtp({ email, token: code, type: 'email' });
   if (error) throw toSignInError(error);
 }
@@ -103,7 +104,7 @@ export async function verifyCode(email: string, code: string, remember: boolean)
 const GOOGLE_STARTED = 'wmt.google-sign-in-started';
 
 export async function signInWithGoogle(): Promise<void> {
-  setRemember(true);
+  setStaySignedIn(true);
   // So the callback can tell a Google sign-in from an email link (#27 item 7).
   try {
     window.sessionStorage.setItem(GOOGLE_STARTED, String(Date.now()));
@@ -117,9 +118,36 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw toSignInError(error);
 }
 
+/** How long signing out waits for a refresh. Without one, the client can't tell Supabase that this sign-in has ended. */
+export const LEAVE_MS = 5000;
+
+/**
+ * Ends the sign-in on this device only (Muheez, 17 Dec: "like Instagram"); other devices stay signed in. If Supabase
+ * can't be reached it still ends here: the session is removed, though its record at Supabase stays.
+ * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
+ * when the phone says it's offline, otherwise after a few seconds.
+ */
 export async function signOut(): Promise<void> {
-  setRemember(false);
-  await supabase().auth.signOut();
+  if (!navigator.onLine) letSignInGo(true);
+  const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
+  try {
+    await supabase().auth.signOut({ scope: 'local' });
+  } finally {
+    window.clearTimeout(enough);
+    letSignInGo(false);
+  }
+  setStaySignedIn(true);
+}
+
+/**
+ * Ends every sign-in this member has, on every device, for a lost or shared phone. Only Supabase can do that, so when
+ * it can't be reached this throws and nothing changes: the member must not think the other phone is signed out.
+ */
+export async function signOutEverywhere(): Promise<void> {
+  if (!navigator.onLine) throw new SignInError('network', 'offline');
+  const { error } = await supabase().auth.signOut({ scope: 'global' });
+  if (error) throw toSignInError(error);
+  setStaySignedIn(true);
 }
 
 /** The member's current access token, for our own Workers (they pass it to Supabase so RLS applies). */
@@ -139,13 +167,30 @@ export async function currentUser(): Promise<AuthUser | null> {
   return toAuthUser(data.session);
 }
 
+/** SESS-01: 'reconnecting' is a member whose sign-in is saved but couldn't be refreshed yet. They are not signed out. */
+export type SessionNow = AuthUser | 'reconnecting' | null;
+
+/** A refresh this slow gets a screen that says so, instead of a blank one. */
+export const SLOW_MS = 4000;
+
 /**
  * Calls back with the signed-in user (or null) at once (Supabase's INITIAL_SESSION event)
  * and on every change. Returns an unsubscribe.
  */
-export function watchUser(callback: (user: AuthUser | null) => void): () => void {
-  const { data } = supabase().auth.onAuthStateChange((_event, session) => callback(toAuthUser(session)));
-  return () => data.subscription.unsubscribe();
+export function watchUser(callback: (now: SessionNow) => void): () => void {
+  // With no connection the client keeps trying for up to 30 seconds before it says anything, then says "nobody".
+  // Either way the sign-in is still saved; it is removed only when it has really ended.
+  const slow = window.setTimeout(() => {
+    if (isSignInSaved()) callback('reconnecting');
+  }, SLOW_MS);
+  const { data } = supabase().auth.onAuthStateChange((_event, session) => {
+    window.clearTimeout(slow);
+    callback(toAuthUser(session) ?? (isSignInSaved() ? 'reconnecting' : null));
+  });
+  return () => {
+    window.clearTimeout(slow);
+    data.subscription.unsubscribe();
+  };
 }
 
 /** An error Supabase put in the address after a failed Google sign-in, if any. */
