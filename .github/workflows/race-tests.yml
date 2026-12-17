@@ -1,0 +1,39 @@
+name: Race tests
+# AUD-04 (#27, 17 Dec): every two-session test (coins, payments, day close, checkouts, "I slept off") on one fresh
+# LOCAL database, whenever a migration changes. On main too: two pull requests can each pass and break one together.
+# Synthetic rows only. No staging, production or secret.
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/*_local.sh'
+      - 'scripts/races/**'
+      - '.github/workflows/race-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/tests/*_local.sh'
+      - 'scripts/races/**'
+      - '.github/workflows/race-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: race-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  races:
+    name: Two sessions at once, every test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Every race test (expect all to pass, none missing)
+        run: bash scripts/races/run.sh
