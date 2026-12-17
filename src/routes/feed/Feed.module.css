@@ -105,3 +105,33 @@
   object-fit: cover;
   border-radius: 8px;
 }
+
+/* TH-01 */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .prompt {
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .reply {
+  padding: .75rem .875rem;
+  margin-bottom: .5rem;
+  border-bottom: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .nested { margin-inline-start: 1rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(article.block, .body > .form) {
+  padding: .875rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .thumbs img { border: 1px solid var(--look-card-border); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }
+
+/* Dawn's soft buttons are white, like the cards they sit on here. */
+:global(html[data-look="dawn"]) :is(.reply, .form, .block) { --chip: var(--line); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .form input[type='checkbox'] { accent-color: var(--accent); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body > .form { grid-template-columns: minmax(0, 1fr); }

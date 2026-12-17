@@ -153,6 +153,7 @@ export function Component() {
 
         <h2 className={s.h2}>How grace works</h2>
         {/* UI audit finding 33: each rule is a short row; the detail is one tap deeper. */}
+        <div className={s.lookGroup}>
         <RuleRow title="Leave day" summary="Book it before the day. 1 a month.">
           Book a leave day before the day. Your tasks pause and your streak is protected. You get 1 a month, and an unused day
           carries over, up to 2.
@@ -187,10 +188,11 @@ export function Component() {
             <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : 'None needed right now'}</span>
           </span>
         </div>
+        </div>
 
         <h2 className={s.h2}>Recent</h2>
         {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
-        {(g?.recent ?? []).map((r) => {
+        {(g?.recent ?? []).length > 0 && <div className={s.lookGroup}>{(g?.recent ?? []).map((r) => {
           const note = (g?.buddyNotes ?? []).find((n) => n.day === r.day);
           const st = STATUS[r.status] ?? { word: r.status.toUpperCase(), tone: '' };
           return (
@@ -204,7 +206,7 @@ export function Component() {
               <span className={`${s.tag} ${st.tone === 'ok' ? s.tagOk : st.tone === 'bad' ? s.tagBad : ''}`}>{st.word}</span>
             </div>
           );
-        })}
+        })}</div>}
         <div style={{ marginTop: 18 }}>
           <Link to="/terms" className={s.link}>
             Read the covenant: the rules for a bad day

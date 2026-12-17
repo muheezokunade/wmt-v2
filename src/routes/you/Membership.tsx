@@ -25,6 +25,7 @@ import {
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
 import s from './You.module.css';
+import look from './Account.module.css';
 
 /**
  * Membership (07 C19; PAY-02): what the member pays and until when, and Pay with Paystack Popup.
@@ -252,7 +253,7 @@ export function Component() {
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
       <div className={s.body}>
-        <div className={s.heroBleed}>
+        <div className={`${s.heroBleed} ${look.hero}`}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
@@ -287,7 +288,7 @@ export function Component() {
         )}
 
         {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && (
-          <section className={s.section} aria-labelledby="next-h">
+          <section className={`${s.section} ${look.card}`} aria-labelledby="next-h">
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>
               {naira(m.plan.amount_kobo)} on {longDate(sub.next_charge_at)}
@@ -305,7 +306,7 @@ export function Component() {
             onDecided={() => void membership.refetch()} />
         )}
 
-        <section className={s.section} aria-labelledby="card-h">
+        <section className={`${s.section} ${look.card}`} aria-labelledby="card-h">
           <h2 id="card-h">Card</h2>
           {/* Only a membership that still renews says so; cancelled or ended says the card won't be charged
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
@@ -325,7 +326,7 @@ export function Component() {
           </>}
         </section>
 
-        <section className={s.section} aria-labelledby="history-h">
+        <section className={`${s.section} ${look.card}`} aria-labelledby="history-h">
           <h2 id="history-h">Payments</h2>
           {m?.payments.length ? (
             <ul className={s.payments}>
@@ -342,7 +343,7 @@ export function Component() {
         </section>
 
         {(cancellable || cancelPhase === 'done') && (
-          <section className={s.section} aria-labelledby="cancel-h">
+          <section className={`${s.section} ${look.card}`} aria-labelledby="cancel-h">
             <h2 id="cancel-h">Cancel membership</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
@@ -352,7 +353,7 @@ export function Component() {
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
-                <div className={s.exit} role="group" aria-labelledby="exit-h">
+                <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
                   <h3 id="exit-h" className={s.exitTitle}>
                     {quote.in_trial ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>

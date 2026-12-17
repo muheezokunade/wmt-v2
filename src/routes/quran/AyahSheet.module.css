@@ -115,3 +115,17 @@
 
 button.word { cursor: pointer; }
 .meaning { color: var(--ink-muted); font-size: var(--fs-small); }
+
+/* A sheet covers the page, so its card colour sits on the solid page colour. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .sheet {
+  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
+  border-color: var(--look-card-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .sheet::backdrop { background: color-mix(in srgb, var(--look-on-bright) 60%, transparent); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .sheet [role='alert'] { color: var(--danger); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .sheet p > button:not([class]) {
+  color: var(--ink);
+  background: var(--look-secondary);
+  border: 1px solid var(--look-secondary-border);
+  border-radius: var(--radius-button);
+}

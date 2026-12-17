@@ -19,3 +19,24 @@
 .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bail { margin-top: 28px; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
+
+/* TH-01: what's owed is the look's alert card; the proof and the prompts are plain cards. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .context {
+  background: var(--look-alert);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-alert-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .context .contextLine { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .proof {
+  padding: .875rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .prompts {
+  padding: .875rem .875rem .875rem 2rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .file { border-color: var(--ink-muted); overflow-wrap: anywhere; }

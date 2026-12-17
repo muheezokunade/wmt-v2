@@ -49,3 +49,29 @@
 :global(html:is([data-look='dawn'], [data-look='dusk'])) .lockedTrack > span {
   background: var(--look-progress);
 }
+
+/* TH-01: the list is a card. A certificate is a document: white paper and dark ink in every look,
+   on the screen and in print. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list:not(:empty) {
+  padding: .125rem .875rem;
+  border-top: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list:empty { display: none; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list > :last-child .row { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .paper {
+  --ink: var(--look-on-bright);
+  --ink-muted: color-mix(in srgb, var(--look-on-bright) 72%, var(--look-plain-white));
+  color: var(--ink);
+  background: var(--look-plain-white);
+  border-color: var(--look-plain-line);
+  outline-color: color-mix(in srgb, var(--faith) 8%, var(--look-plain-white));
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .paperEyebrow { color: var(--faith); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .withdrawn { color: var(--look-danger-badge); }
+
+@media print {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])):has(.paper) { background: none; }
+}

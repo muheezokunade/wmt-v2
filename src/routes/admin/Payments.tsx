@@ -182,7 +182,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
       </button>)}
     </div>
     <div className={s.grid}>
-      {list !== 'members' && <section aria-label="Payments">
+      {list !== 'members' && <section className={s.lookPanel} aria-label="Payments">
         <h2>{LISTS.find(([id]) => id === list)?.[1]}</h2>
         {listed.slice(0, pages * PAGE).map((payment) => <Row key={payment.id}
           title={`${nameOf(payment)} · ${amountLabel(payment.amount, payment.currency)}`}
@@ -195,7 +195,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
           Show {Math.min(PAGE, listed.length - pages * PAGE)} more of {listed.length - pages * PAGE}
         </Button>}
       </section>}
-      {list === 'members' && <section aria-label="Members">
+      {list === 'members' && <section className={s.lookPanel} aria-label="Members">
         <h2>Members</h2>
         {members.map((item) => <Row key={item.id} title={item.name}
           subline={item.membership === 'active' ? item.subscription ? paymentLabel(item.subscription) : 'No paid plan' : paymentLabel(item.membership)}

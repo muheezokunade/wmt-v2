@@ -166,7 +166,7 @@ export function Component() {
         )}
 
         <div className={s.split}>
-          <div>
+          <div className={s.lookList}>
             {queue.isLoading && <ScreenSkeleton label="Loading the queue" hero={false} rows={6} />}
             {!queue.isLoading && shown.length === 0 && <p className={s.empty}>Nothing here. Every missed day is dealt with.</p>}
             {visible.map((g) => (

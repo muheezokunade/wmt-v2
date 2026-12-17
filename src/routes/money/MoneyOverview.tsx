@@ -35,14 +35,16 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
       </div>
 
       {donations}
-      <Row title="Zakat check" subline="Estimate zakat on your savings" to={link('zakat')} />
+      <div className={s.lookGroup}>
+        <Row title="Zakat check" subline="Estimate zakat on your savings" to={link('zakat')} />
+      </div>
       <div className={s.choices} aria-label="Money tools">
         <ButtonLink to={link('budget')} variant="soft">Budget</ButtonLink>
         <ButtonLink to={link('plan')} variant="soft">Plan</ButtonLink>
         <ButtonLink to={link('goals')} variant="soft">Goals</ButtonLink>
       </div>
 
-      <section>
+      <section className={s.lookPanel}>
         <h2>Recent</h2>
         {money.recent.length ? money.recent.map((entry) => (
           <Row key={entry.id} title={entry.note || entry.category}

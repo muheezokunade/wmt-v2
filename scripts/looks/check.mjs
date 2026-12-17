@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import sharp from 'sharp';
+import { runSteps, secondHalf } from './second-half.mjs';
 
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
@@ -55,6 +56,7 @@ const routes = [
   ['terms-excluded', '/terms'], ['contact-excluded', '/contact'],
   ['not-found', '/not-a-real-looks-route'], ['route-error', '/dev/crash'],
   ['website-excluded', '/about'], ['public-excluded', '/privacy'],
+  ...secondHalf,
 ];
 const qaId = (name) => {
   const value = process.env[name];
@@ -87,7 +89,8 @@ const memberRoutes = testAuth ? [
   ['member-certificates', '/you/certificates'], ['member-delete', '/you/delete'],
   ...Array.from({ length: 6 }, (_, i) => [`member-welcome-${i + 1}`, `/welcome/${i + 1}`]),
 ] : [];
-const sizes = [[390, 844], [820, 1180], [1440, 900]];
+const onlyWidths = process.env.LOOKS_WIDTHS?.split(',').map(Number);
+const sizes = [[390, 844], [820, 1180], [1440, 900]].filter(([w]) => !onlyWidths || onlyWidths.includes(w));
 const filter = process.env.LOOKS_ROUTE_FILTER ? new RegExp(process.env.LOOKS_ROUTE_FILTER) : /^/;
 const output = path.resolve(process.env.LOOKS_OUTPUT ?? 'test-results/looks');
 await mkdir(output, { recursive: true });
@@ -251,7 +254,7 @@ async function assertTodayPreviewState(page, url) {
   }
 }
 
-async function capture({ origin, pathname, label, expected, size, checkAxe, useSession }) {
+async function capture({ origin, pathname, steps, label, expected, size, checkAxe, useSession }) {
   const [width, height] = size;
   const ctx = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 1, locale: 'en-GB', timezoneId: 'Africa/Lagos',
@@ -278,9 +281,20 @@ async function capture({ origin, pathname, label, expected, size, checkAxe, useS
         sessionStorage.setItem('wmt.signin.sent_at', String(Date.now()));
       }
     }, { theme: label, session: useSession ? syntheticSession : null });
+    if (pathname.startsWith('/dev/quran/read')) {
+      // Known on main (see the PR of the second half): with reduced motion, base.css gives every element a
+      // 0.01ms transition, so the Mushaf can measure a line at its old size and stay too wide, on a random
+      // few loads. No transitions here, on every side alike, so the comparison is of the two builds only.
+      await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+        const still = document.createElement('style');
+        still.textContent = '* { transition: none !important; }';
+        document.head.append(still);
+      }));
+    }
     await page.goto(new URL(pathname, origin).href, { waitUntil: 'networkidle' });
     await page.locator('#root > *').first().waitFor({ state: 'visible', timeout: 10000 });
     await page.evaluate(async () => { await document.fonts.ready; });
+    await page.waitForTimeout(150); // The Mushaf page scales its lines once its font has settled.
     const shown = await page.locator('html').getAttribute('data-look');
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
@@ -288,6 +302,14 @@ async function capture({ origin, pathname, label, expected, size, checkAxe, useS
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
     else await assertTodayPreviewState(page, pathname);
+    await runSteps(page, steps);
+    // A certificate prints its own address, and the three local servers differ only by port.
+    await page.evaluate(() => {
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.data.includes(location.host)) node.data = node.data.replaceAll(location.host, '127.0.0.1:5173');
+      }
+    });
     const horizontalScroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
     const png = await page.screenshot({ animations: 'disabled', fullPage: true });
     const violations = [];
@@ -354,26 +376,32 @@ try {
   console.log('Shared sheet, card radius and Grow sky:', JSON.stringify(sharedSurfaces));
   await Promise.all(sizes.map(async (size) => {
     const [width] = size;
-    for (const [slug, pathname] of targets) {
+    for (const [slug, pathname, steps, onlyWidth] of targets) {
+      if (onlyWidth && onlyWidth !== width) continue;
       const row = { slug, pathname, width, looks: {} };
       const useSession = slug.startsWith('member-');
+      // Signed in, Today and Close your day count down on the local database's clock, which can't be pinned.
+      // Start early in a minute, so every picture of them shows the same one.
+      if (['member-today', 'member-close'].includes(slug) && new Date().getSeconds() > 25) {
+        await new Promise((resolve) => setTimeout(resolve, 60_500 - (Date.now() % 60_000)));
+      }
       try {
-        const prior = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: true, useSession });
+        const prior = await capture({ origin: ref, pathname, steps, label: 'plain', expected: null, size, checkAxe: true, useSession });
         row.baselineContrast = prior.violations;
         await writeFile(path.join(output, `${width}-${slug}-main.png`), prior.png);
-        const plainOff = await capture({ origin: plainCandidate, pathname, label: 'dusk', expected: 'plain', size, checkAxe: false, useSession });
+        const plainOff = await capture({ origin: plainCandidate, pathname, steps, label: 'dusk', expected: 'plain', size, checkAxe: false, useSession });
         await writeFile(path.join(output, `${width}-${slug}-flag-off.png`), plainOff.png);
         row.plain = await countPixels(prior.png, plainOff.png);
         const captureBaselineControl = async () => {
           // Keep exact-pixel criteria. Save the independent baseline image alongside its result.
-          const control = await capture({ origin: ref, pathname, label: 'plain', expected: null, size, checkAxe: false, useSession });
+          const control = await capture({ origin: ref, pathname, steps, label: 'plain', expected: null, size, checkAxe: false, useSession });
           row.baselineRepeat = await countPixels(prior.png, control.png);
           await writeFile(path.join(output, `${width}-${slug}-main-repeat.png`), control.png);
         };
         if (row.plain.changedPixels !== 0) await captureBaselineControl();
         for (const label of ['plain', 'dawn', 'dusk']) {
           const expected = slug.endsWith('-excluded') ? 'plain' : label;
-          const { png, ...result } = await capture({ origin: candidate, pathname, label, expected, size, checkAxe: true, useSession });
+          const { png, ...result } = await capture({ origin: candidate, pathname, steps, label, expected, size, checkAxe: true, useSession });
           await writeFile(path.join(output, `${width}-${slug}-${label}.png`), png);
           row.looks[label] = result;
           if (label === 'plain') {
