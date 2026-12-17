@@ -256,3 +256,5 @@
 /* The sky ends right above the Community tabs, and the first field has room under them. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .families { margin-bottom: -18px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :global([role="tablist"]) + .body { padding-top: 14px; }
+/* Room above the minaret where the circles would be. */
+.noFamily { padding-top: 1.5rem; }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs, skyEnd } from '../../components/ui';
+import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
@@ -33,6 +33,7 @@ export function Component() {
   const live = useFamilySpace(space, user);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
+  const themed = useThemed();
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
   const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'rant';
@@ -79,6 +80,8 @@ export function Component() {
           </div>
         </div>
       )}
+      {/* Not in a family yet: the sky still ends above the tabs, so nothing sits on the skyline. */}
+      {themed && !family.isLoading && !family.data && <div data-sky-end="" ref={skyEnd} className={s.noFamily} />}
       <Tabs
         label="Community sections"
         tabs={sections}

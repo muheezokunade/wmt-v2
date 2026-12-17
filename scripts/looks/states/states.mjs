@@ -122,6 +122,7 @@ export const areas = {
     ['Close your day, saved on this phone', '/dev/today/close', { api: { 'rpc/': 'offline' }, steps: async (page) => {
       await page.getByRole('radio').nth(3).click(); await press(page, /^Close (my|your) day/); await expect(page.getByText("Saved on this phone.")).toBeVisible();
     } }],
+    ['Community, not in a family yet', S + 'community?nofamily', { sky: 'community', steps: (page) => expect(page.getByRole('tab', { name: 'Rant' }).or(page.getByText('Rant').first()).first()).toBeVisible() }],
     ['goal not saved', S + 'goals/n1/edit?month=2027-01-01', { now: lastDay, api: { 'rpc/': 'offline' }, steps: async (page) => { await press(page, /^Save/); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
     ['certificates didn’t load', L + 'certificates?state=error', { api: { '/rest/': 'fail' }, steps: (page) => expect(page.getByRole('alert').or(page.getByText(/couldn.t/i)).first()).toBeVisible() }],
     ['early-exit charge didn’t load', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': 'offline' }, steps: async (page) => { await press(page, 'Cancel membership'); await alertSays(page, "We couldn't work out your early-exit charge"); } }],

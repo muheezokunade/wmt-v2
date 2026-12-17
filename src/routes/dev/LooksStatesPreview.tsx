@@ -20,7 +20,7 @@ import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPag
  *   recap/2026-11-01 and wrapped/2026   the month recap and the year's Wrapped (?long, ?review, ?early)
  *   goals, goals/g1/edit, goals/n1/edit long goal and action titles (n1: next month's)
  *   family                              long names in the family space and thread
- *   community                           Community with the family's circles and the tabs
+ *   community                           Community with the family's circles and the tabs (?nofamily: not in one yet)
  *   reader                              the recitation player, with a reciter chosen (?silent: none for this page)
  *   post/:media                         a rant with photo-1, photo-2, photo-4, voice, or failed media
  */
@@ -86,7 +86,8 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   const members = [USER.id, 'u1', 'u2', 'u3'].map((id, i) => ({
     userId: id, firstName: i === 2 ? 'Halimah' : LONG_NAME, gender: 'sister' as const,
   }));
-  qc.setQueryData(['my-family', SPACE.id, USER.id], {
+  const noFamily = new URLSearchParams(window.location.search).has('nofamily');
+  qc.setQueryData(['my-family', SPACE.id, USER.id], noFamily ? null : {
     id: 'fam-1', name: 'Al-Muhsinina wal-Muhsinat of Lagos Island', members, pairs: [{ id: 'p1', a: USER.id, b: 'u1', kind: 'buddy' }],
   });
   qc.setQueryData(['family-space', SPACE.id, USER.id], {
