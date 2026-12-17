@@ -119,6 +119,13 @@ jobs:
           if [ -z "$key" ]; then echo "::error::No anon or publishable key for $PROJECT_REF"; exit 1; fi
           echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co" >> "$GITHUB_ENV"
           echo "SUPABASE_ANON_KEY=${key}" >> "$GITHUB_ENV"
+          # AUD-02: the files Worker records uploads itself (members can't write files rows). Masked, and
+          # only ever passed to the Worker as a secret.
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
+            | jq -r '([.[] | select(.type == "secret")] + [.[] | select(.name == "service_role")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::No service key for $PROJECT_REF"; exit 1; fi
+          echo "::add-mask::${service}"
+          echo "SUPABASE_SERVICE_KEY=${service}" >> "$GITHUB_ENV"
       # 6 Dec: the R2 keys go in with the deploy (private temp file); `secret bulk` from stdin set nothing.
       - name: Deploy, with the R2 keys as Worker secrets
         env:
@@ -128,7 +135,7 @@ jobs:
           secrets=$(mktemp)
           trap 'rm -f "$secrets"' EXIT
           chmod 600 "$secrets"
-          node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY}))' > "$secrets"
+          node -e 'process.stdout.write(JSON.stringify({R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: process.env.R2_SECRET_ACCESS_KEY, SUPABASE_SERVICE_KEY: process.env.SUPABASE_SERVICE_KEY}))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/files/wrangler.toml --env ${{ matrix.target }} \
             --var "SUPABASE_URL:${SUPABASE_URL}" \
             --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
@@ -143,10 +150,11 @@ jobs:
           for i in $(seq 1 24); do
             health=$(curl -fsS "${url}/v1/health" 2>/dev/null || true)
             # Bug 4 (6 Dec): live AND its Supabase key accepted, or uploads answer not_signed_in.
-            if echo "$health" | jq -e '.db_key == true' >/dev/null 2>&1; then echo "$health"; echo "::notice::Files Worker live at ${url}"; exit 0; fi
+            # AUD-02: and its service key, or every upload answers uploads_unavailable.
+            if echo "$health" | jq -e '.db_key == true and .service_key == true' >/dev/null 2>&1; then echo "$health"; echo "::notice::Files Worker live at ${url}"; exit 0; fi
             sleep 5
           done
-          echo "::error::${url}/v1/health did not answer with db_key true (last: ${health:-none})"; exit 1
+          echo "::error::${url}/v1/health did not answer with db_key and service_key true (last: ${health:-none})"; exit 1
 
   # PAY-02/03: the Paystack secret key goes to the payments Worker only. The files Worker runs pull
   # request code and never needs it. Until workers/payments exists this job only checks the key:

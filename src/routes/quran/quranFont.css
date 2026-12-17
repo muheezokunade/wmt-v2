@@ -1,0 +1,12 @@
+/*
+ * Amiri Quran (SIL Open Font License, src/assets/fonts/AmiriQuran-OFL.txt): what draws the Qur'an until the Mushaf's own
+ * fonts arrive from Quran Foundation, and whenever they can't. A phone's own Arabic font must never draw it: many have no
+ * shape for a letter with the Qur'an's sukun (U+06E1), and leave the letter out (#27, 17 Dec).
+ * It goes by the name the design tokens give Qur'an text (--font-arabic: "Amiri"), which had no font behind it.
+ * ?inline puts the font inside this stylesheet, so it's there whenever these pages are, offline too.
+ */
+@font-face {
+  font-family: 'Amiri';
+  src: url('../../assets/fonts/amiri-quran.woff2?inline') format('woff2');
+  font-display: block;
+}

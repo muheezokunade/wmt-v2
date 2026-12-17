@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import type { MushafPage, ReaderSettings } from '../../lib/quranReader';
 import { surahName } from '../../lib/surahNames';
 import { MushafLines } from './MushafLines';
+import './quranFont.css';
 import s from './Reader.module.css';
 import { qpcFont } from './qpcFont';
 
@@ -15,6 +16,9 @@ function translationText(html: string) {
   doc.querySelectorAll('script,style,sup').forEach((node) => node.remove());
   return doc.body.textContent ?? '';
 }
+
+const INDOPAK = "1em 'Quran Foundation IndoPak'";
+const canLoadFonts = () => typeof document.fonts?.load === 'function' && typeof document.fonts.check === 'function';
 
 const AYAH_NUMBER = /^[\u0660-\u0669\u06F0-\u06F9]+$/;
 
@@ -40,6 +44,16 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
     return () => { mounted = false; };
   }, [data.page, qpc]);
 
+  // IndoPak has signs no other font here can draw, so it shows only in its own font. Until that's in, the Uthmani text.
+  const wantsIndoPak = settings.script === 'indopak' && !preview;
+  const [indoPakIn, setIndoPakIn] = useState(() => !canLoadFonts() || document.fonts.check(INDOPAK));
+  useEffect(() => {
+    if (!wantsIndoPak || indoPakIn) return;
+    let mounted = true;
+    void document.fonts.load(INDOPAK).then((faces) => { if (mounted && faces.length) setIndoPakIn(true); }, () => undefined);
+    return () => { mounted = false; };
+  }, [wantsIndoPak, indoPakIn]);
+
   const formattedPage = qpc && font === data.page;
   // Bug 5: the page keeps its 15 lines in Uthmani too, and while the page's glyph font loads.
   const textLines = settings.mode === 'mushaf' && !formattedPage && settings.script !== 'indopak' &&
@@ -52,7 +66,7 @@ export function ReaderText({ data, settings, playing, playingWord = null, previe
   } as CSSProperties;
 
   const verses = data.verses.map((verse) => {
-    const indoPak = settings.script === 'indopak' && verse.indoPak;
+    const indoPak = settings.script === 'indopak' && (preview || indoPakIn) && verse.indoPak;
     return { ...verse, arabic: indoPak || verse.text, script: indoPak ? 'indopak' : 'uthmani' };
   });
   // A surah's banner and basmalah, as layout before its first ayah: the ayah text itself is unchanged.

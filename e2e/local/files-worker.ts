@@ -1,6 +1,6 @@
 /**
  * AP-04: the files Worker for the local browser tests (e2e-local.yml), never deployed.
- * It runs the real handler (sign-in, RLS on public.files, size and type checks) against the
+ * It runs the real handler (sign-in, the service-role upload record, size, type and length checks) against the
  * runner's own Supabase; only R2 is swapped for memory, the way workers/files' unit tests do.
  * A play link points back here (/__local/<key>), so a voice note or proof plays in the test.
  */
