@@ -1,6 +1,15 @@
 # Draft sign-in plan for Muheez: within 100 emails a day
 
-**Status: draft, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed. The limits are from [`supabase/auth.json`](../../supabase/auth.json), F-06 and [scale-gates](../engineering/scale-gates.md).
+**Status: updated with Muheez's numbers, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed.
+
+## For 1 January: one invite wave
+
+Muheez expects **about 80 members by 1 January**. About 30 of them sign in during the beta (Falah, Himmah and Sabr, from 20 December). That leaves **about 50 new sign-ins** before 1 January.
+- 50 people, all by email code, need about 60 emails (50 × 1.2). That's well inside one day's 100, with 40 to spare for resends and members on a new phone.
+- So: **one invite wave, on any day after the beta starts**, Google first. Invite links go to the families' WhatsApp groups the evening before.
+- Auth's 100 emails an hour is no limit at this size either.
+
+The rest of this page is the plan for when membership grows, kept so the numbers are ready. Everything stays built for 1,000. The limits are from [`supabase/auth.json`](../../supabase/auth.json), F-06 and [scale-gates](../engineering/scale-gates.md).
 
 ## The limits
 
@@ -21,11 +30,11 @@
 3. **One wave a day, by family.** Invite links go to the family's WhatsApp group the evening before. That way the morning's codes come in through the day, not all in one hour, and Auth's 100 an hour is never the limit.
 4. **Watch the count.** If the day's sends reach 80 (Codex's review point), stop that day's wave and continue the next day.
 
-## From when
+## From when, at larger sizes
 
 | Members to move | Waves of 90 (with 15+ Google each) | Start inviting by | Finish |
 | ---: | ---: | --- | --- |
-| About 100 (today's count plus joiners, per L-02) | 2 | 29 December | 30 December |
+| About 50 new (Muheez's count for 1 January) | 1 | any day after 20 December | the same day |
 | 300 | 4 | 27 December | 30 December |
 | 1,000 | 12 | **20 December**, the beta day | 31 December |
 | 1,000, all by email code (75 a day) | 14 | **18 December** | 31 December |
@@ -41,6 +50,5 @@ The beta families (Falah, Himmah and Sabr, 29 members) move on 19–20 December 
 
 ## Muheez decides
 
-- The wave size (90, or 75 when the Google share is unknown).
-- The start date, from the member count he expects for 1 January.
+- The day of the one wave for the ~50 (any day after 20 December).
 - Whether reminder emails (#389) stay off until 1 January.

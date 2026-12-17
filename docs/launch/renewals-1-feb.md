@@ -1,6 +1,14 @@
 # Draft decision for Muheez: 1 February renewals under Workers Free
 
-**Status: draft, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed. Muheez picks an option; the numbers below come from the code on `main` and Cloudflare's published limits.
+**Status: updated with Muheez's numbers, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed.
+
+## For 1 February: no change needed
+
+Muheez expects **about 80 members by 1 January**. About 80 renewals are 4 runs of 20, the last starting 16 minutes after the first: **all charged within about 20 minutes** on Workers Free, as things are.
+- **No change until about 500 members.** 500 take about 2 hours today, still with nobody losing access.
+- **At about 500, take option 2 below:** `RENEWALS_BATCH_SIZE=24`. That's a setting, costs nothing and stays within the 50-request limit.
+
+The rest of this page is the 1,000-member case, kept so the numbers are ready.
 
 ## The question
 
@@ -51,6 +59,6 @@ Real due times are probably more spread out. A member's next charge is one month
 - **CPU per renewal run on Cloudflare.** It hasn't been measured. A renewal does no signing, so it should be far below the reminder sender's, but the 10 ms limit applies to every cron run. Measure it in the same staging drill as AUD-03.
 - **Paystack's rate limit on `charge_authorization`.** It isn't published. A drain over hours is gentler than a burst; a burst (option 5) should be tried in test mode first.
 
-## Recommendation (draft)
+## Recommendation
 
-Option 2 now: it's free and a setting. Watch `payment_queue_age` in the `payments_job` logs on 1 February. Pick option 3 or 5 only if Muheez wants everyone charged within about an hour, or if AUD-03's numbers push the account to Workers Paid anyway.
+Nothing for 1 February at about 80 members. At about 500, option 2: it's free and a setting. Watch `payment_queue_age` in the `payments_job` logs on 1 February. Pick option 3 or 5 only if Muheez wants everyone charged within about an hour, or if AUD-03's numbers push the account to Workers Paid anyway.
