@@ -1,6 +1,6 @@
 # WMT v2 architecture (F-16)
 
-**Current as of 13 Dec 2026 (Builder (Claude), #269).** One page to start from: how the system is put
+**Current as of 17 Dec 2026 (#269).** First written 13 Dec by Builder (Claude). One page to start from: how the system is put
 together, where each rule lives, and what we know is weak. It points at code and decisions instead of
 copying them. The rules themselves are in **07 App Spec Part C** and the **Decisions tab** of the tracker;
 a decision overrides this page. `scripts/engineering/architecture-check.mjs` fails CI when a Worker,
@@ -15,7 +15,7 @@ Supabase organisation before go-live, #27 13 Dec):
 | Part | What | Where |
 |---|---|---|
 | App | React 18 + Vite + TypeScript, React Router 7, TanStack Query; service worker for offline and push | `src/`, `public/push-sw.js`, Cloudflare Pages (`wmt-v2.pages.dev`, `app.wemovetomorrow.com`) |
-| Database and auth | Supabase Postgres (RLS on every table), Supabase Auth, pg_cron | `supabase/migrations` (111 files), `supabase/tests/database` (pgTAP) |
+| Database and auth | Supabase Postgres (RLS on every table), Supabase Auth, pg_cron | `supabase/migrations` (143 files), `supabase/tests/database` (pgTAP) |
 | Workers | Cloudflare Workers for anything that needs a secret or an outside service | `workers/` |
 | Automation | GitHub Actions: CI, deploys, migrations, backups, staging proofs, checks | `.github/workflows` |
 
@@ -61,7 +61,7 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 
 - **A tick:** Today → confirm sheet (Dec-39) → the app updates the ring at once and queues the tick in
   `localStorage` (`wmt.pending-ticks.v1`, `src/lib/ticks.ts`) → RPC writes `task_days` → when the day locks
-  (11pm member time, DEC-19), `close_due_days` (pg_cron, every 15 minutes) scores it. Offline ticks sync later.
+  (11pm member time, DEC-19), `close_due_days` (pg_cron, every minute, in bounded batches, F-03) scores it. Offline ticks sync later.
 - **Close your day:** `save_journal_entry` → `journal_entries` (private by default, shared per entry, D-18)
   → `close_day` XP once per day.
 - **Missed day:** the engine raises the member's voice note, the buddy's note and the donation
@@ -91,7 +91,7 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 
 ## Authentication and authorisation
 
-- **Sign-in:** Supabase Auth, email one-time code (8 digits planned under A-07) and Google (DEC-06). No
+- **Sign-in:** Supabase Auth, email one-time code (8 digits since A-07; Cloudflare Turnstile in front of "send me a code", F-11) and Google (DEC-06). No
   passwords. Sessions in `localStorage` (`wmt-auth`) with "remember this phone"; signing out revokes the session on
   the server too (F-19, #317).
 - **Roles per Space:** owner, admin, member (`memberships.role`). **Owners and admins must pass TOTP
@@ -122,15 +122,16 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 
 | Where | Job | When |
 |---|---|---|
-| pg_cron | `close_due_days` (score locked days) | every 15 minutes |
+| pg_cron | `close_due_days` (score locked days) | every minute |
 | pg_cron | `queue_due_notifications` | 5, 20, 35, 50 past each hour |
-| pg_cron | `trial_payments`, `block_lapsed_memberships`, `renewal_reminders`, `expire_pardons`, `queue_learn_milestones` | hourly |
+| pg_cron | `trial_payments`, `block_lapsed_memberships`, `renewal_reminders`, `expire_pardons`, `queue_learn_milestones`, `post_family_prompts` (each Space's own Monday and Thursday morning, F-20) | hourly |
 | pg_cron | `expire_extension_requests` | every 10 minutes |
-| pg_cron | `end_cancelled_memberships`; `post_family_prompts` | daily; Mon and Thu 07:00 |
+| pg_cron | `end_cancelled_memberships` | daily |
+| pg_cron, staging only | the same jobs on lighter schedules (`scripts/staging/light-cron.sql`, `staging-cron.yml`) | hourly for the day close |
 | Worker cron (production only, A-03) | notify: claim and push; payments: one job per minute (retries, renewals, sweep, reconcile at 00:32 UTC) | every minute |
 | Staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
 | Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes |
-| Actions | `backups.yml` (encrypted to R2), `accounts.yml`, `retention.yml`, `auth-config.yml`, `a06-usage.yml`, `staging-cleanup.yml` | daily |
+| Actions | `backups.yml` (encrypted to R2), `accounts.yml`, `retention.yml`, `auth-config.yml`, `a06-usage.yml`, `staging-cleanup.yml`, `nightly-checks.yml` (migration drift, backup age, stale schedules), `readiness.yml` (the pinned readiness issue) | daily |
 | Actions | `migration-dry-run.yml` (Mondays), `dependency-audit.yml` (Mondays) | weekly |
 
 Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health is read from
@@ -140,12 +141,14 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 
 - **Every change is a pull request**; the Reviewer merges; nobody else does. CI (`ci.yml`): type check,
   lint, unit tests, build, bundle budget; `migrations.yml`: every migration on a fresh database, the whole
-  pgTAP suite, a dry run against staging; `deploy.yml`: a Pages preview per PR, e2e against staging at 390,
-  820 and 1440 px with a per-PR synthetic member; `workers.yml`: Worker tests (deploy from main only).
+  pgTAP suite, a dry run against staging; `deploy.yml`: a Pages preview per PR; `e2e-local.yml`: the browser
+  tests at 390, 820 and 1440 px on a Supabase inside the runner, never staging (AP-04); `workers.yml`: Worker tests (deploy from main only).
 - **Staging** gets every merge: migrations, Workers (`workers.yml`, `quran-worker.yml`,
   `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
   `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
   (`f13-release-gate.yml`, smoke and rollback) and `LIVE_WORKERS` control.
+- **Dawn and Dusk** (TH-01) are built into the app and switched off unless it's built with `VITE_LOOKS=true`
+  (`src/lib/looks.ts`).
 - **Feature switches without a deploy:** `LIVE_WORKERS` (which production Workers the app uses),
   `STAGING_DISABLED_CAPABILITIES`, and per-Space pauses for checkouts and uploads (F-13, #350).
 - Runbooks: `docs/runbooks/go-live.md`, `migration-switch.md`, `backups.md`, `deployment-safety.md`,
@@ -224,7 +227,7 @@ Every Worker, every workflow and every app area must be named on this page (chec
 **Workers:** `workers/files` (signed R2 uploads and downloads), `workers/payments` (Paystack: checkout,
 webhook, renewals, retries, sweep, reconcile, refunds), `workers/notify` (web push sender, Send a test),
 `workers/quran` (Mushaf reader proxy to the Quran Foundation API), `workers/registration` (website sign-ups
-for 2027 seasons), and from #370 `workers/shared` (code shared by the Workers: Sentry).
+for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 **App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
 `src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
@@ -237,8 +240,9 @@ for 2027 seasons), and from #370 `workers/shared` (code shared by the Workers: S
 
 | Group | Workflows |
 |---|---|
-| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `migrations.yml`, `go-live.yml` |
-| Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml` |
-| Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml` |
-| Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml` |
-| Hardening evidence (one per finding) | `a02-family-space.yml`, `a03-cron-count.yml`, `a07-member-roles.yml`, `ap08-producers.yml`, `f01-local.yml`, `f04-coin-guard.yml`, `f05-reversal.yml`, `f06-signin-email.yml`, `f07-heartbeat.yml`, `f07-job-health.yml`, `f10-admin-mfa.yml`, `f10-refund-aal2.yml`, `f11-export-limit.yml`, `f11-rate-limits.yml`, `f11-sign-in-limits.yml`, `f11-verify-limit.yml`, `f12-wmt-assumptions.yml`, `f13-feature-flags.yml`, `f13-old-app-compat.yml`, `f13-release-gate.yml`, `f13-rollback-drill.yml`, `f13-smoke-regression.yml`, `f15-budget.yml`, `f17-local-resilience.yml`, `f18-ledger-integrity.yml`, `f19-anon-execute.yml`, `f19-api-access.yml`, `f19-file-content.yml`, `f19-findings.yml`, `f19-key-rotation-drill.yml`, `f19-safe-path.yml`, `f19-session.yml`, `f20-notifications.yml`, `f20-quiet-hours.yml`, `f20-reminder-currency.yml`, `f20-space-plan.yml`, `f20-three-spaces.yml` |
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `migrations.yml`, `go-live.yml`, `e2e-local.yml` |
+| Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml` |
+| Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
+| Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |
+| Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G) |
+| Hardening evidence (one per finding) | `a01-day-close-sync.yml`, `a02-family-space.yml`, `a03-cron-count.yml`, `a03-notification-claim.yml`, `a05-one-checkout.yml`, `a07-eight-digit-codes.yml`, `a07-gender-lock.yml`, `a07-member-roles.yml`, `ap01-readiness.yml`, `ap06-regression.yml`, `ap08-claim-sizes.yml`, `ap08-pending-claim.yml`, `ap08-producers.yml`, `d08-test-push.yml`, `f01-local.yml`, `f03-day-close.yml`, `f04-coin-guard.yml`, `f05-reversal.yml`, `f06-signin-email.yml`, `f07-first-run-grace.yml`, `f07-heartbeat.yml`, `f07-job-health.yml`, `f09-provider-reconciliation.yml`, `f09-reconciliation-ui.yml`, `f10-admin-mfa.yml`, `f10-refund-aal2.yml`, `f11-abuse.yml`, `f11-export-limit.yml`, `f11-rate-limits.yml`, `f11-sign-in-limits.yml`, `f11-turnstile.yml`, `f11-verify-limit.yml`, `f12-wmt-assumptions.yml`, `f13-deploy-queue.yml`, `f13-feature-flags.yml`, `f13-migrations-queue.yml`, `f13-old-app-compat.yml`, `f13-release-gate.yml`, `f13-rollback-drill.yml`, `f13-smoke-regression.yml`, `f15-budget.yml`, `f17-local-resilience.yml`, `f17-success-after-reversal.yml`, `f18-01-buddy-lock.yml`, `f18-03-miss-item-lock.yml`, `f18-05-leave-lock.yml`, `f18-08-10-regressions.yml`, `f18-11-cancel-race.yml`, `f18-ledger-integrity.yml`, `f19-anon-execute.yml`, `f19-api-access.yml`, `f19-file-content.yml`, `f19-findings.yml`, `f19-key-rotation-drill.yml`, `f19-r1-invite-role.yml`, `f19-r2-removed-members.yml`, `f19-r4-gender-space.yml`, `f19-r5-platform-pause.yml`, `f19-r6-exit-grants.yml`, `f19-review.yml`, `f19-safe-path.yml`, `f19-session.yml`, `f20-notifications.yml`, `f20-quiet-hours.yml`, `f20-reminder-currency.yml`, `f20-space-plan.yml`, `f20-three-spaces.yml`, `f21-incident-plan.yml`, `g03-rapid-taps.yml` |
