@@ -356,20 +356,31 @@ insert into public.subscriptions (id, space_id, user_id, plan_id, status, curren
 insert into public.invoices (id, space_id, user_id, subscription_id, kind, amount_kobo, currency, status, due_at, paid_at, period_start, period_end)
   values ('$r-0000-4000-8000-0000000000c9', '$sp', '$A', '$r-0000-4000-8000-0000000000f9', 'membership', 500000, 'NGN', 'paid',
           '2027-03-01 10:00+00', '2027-03-01 10:00+00', '2027-03-01 10:00+00', '2027-04-01 10:00+00');
-insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, status, paid_at, verified_at, paystack_id, channel)
-  values ('$sp', '$A', '$r-0000-4000-8000-0000000000c9', 'f18-$r-march', 500000, 'success', '2027-03-01 10:00+00', '2027-03-01 10:00+00',
+insert into public.payments (space_id, user_id, invoice_id, reference, amount_kobo, status, created_at, paid_at, verified_at, paystack_id, channel)
+  values ('$sp', '$A', '$r-0000-4000-8000-0000000000c9', 'f18-$r-march', 500000, 'success', '2027-03-01 10:00+00', '2027-03-01 10:00+00', '2027-03-01 10:00+00',
           ('x' || substr('$r', 1, 7))::bit(28)::int, 'card');
 commit;
 SQL
 }
 sub_state() { run -c "select status || ' to ' || to_char(current_period_end at time zone 'UTC', 'DD Mon') from public.subscriptions where space_id='$sp' and user_id='$A' order by created_at desc limit 1"; }
+# Opens a checkout for A on the test clock and prints its reference. The database stamps created_at from the real
+# clock, and F18-12 compares that with when the other payment was verified, so it is put on the test clock too:
+# otherwise every payment these tests make looks like one left open before March's was paid (AUD-04).
+checkout() { # $1 now
+  run <<SQL | grep '^ref:' | cut -d: -f2-
+begin;
+select set_config('wmt.test_now', '$1', true) is null;
+with opened as materialized (select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference' as ref)
+select 'ref:' || ref from opened;
+update public.payments set created_at = '$1' where space_id = '$sp' and user_id = '$A' and status = 'pending';
+commit;
+SQL
+}
 verified() { echo "jsonb_build_object('status','success','amount',500000,'currency','NGN','id',$2,'paid_at','$1')"; }
 gp() {
   # p-a. The same verified payment delivered twice at once (webhook and the verify call).
   pay_space
-  local ref; ref=$(run -c "select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'" 2>/dev/null)
-  if [ -z "$ref" ]; then run -c "set wmt.test_now='2027-03-28 10:00+00'" >/dev/null; fi
-  ref=$(run -c "begin; select set_config('wmt.test_now','2027-03-28 10:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  local ref; ref=$(checkout '2027-03-28 10:00+00')
   two_at_once pa "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 1$RANDOM))" system \
                  "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 2$RANDOM))" system '2027-03-28 10:05+00'
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && grep -q 'done: applied' <<<"$one_out" && grep -q 'done: already' <<<"$two_out" \
@@ -389,7 +400,7 @@ gp() {
   # p-c. She pays from Membership just as the blocking job runs on her lapsed membership.
   pay_space
   run -c "update public.subscriptions set status='past_due', grace_ends_at='2027-04-06 10:00+00' where space_id='$sp' and user_id='$A'" >/dev/null
-  ref=$(run -c "begin; select set_config('wmt.test_now','2027-04-06 11:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  ref=$(checkout '2027-04-06 11:00+00')
   two_at_once pc "public.apply_payment_success('$ref', $(verified '2027-04-06 11:00+00' 3$RANDOM))" system "private.block_lapsed_memberships()" system '2027-04-06 11:00+00'
   if [ $one_rc -eq 0 ] && [ $two_rc -eq 0 ] && [ "$(sub_state)" = 'active to 06 May' ]; then
     ok "F18-P lock: a payment and the blocking job at once: she ends active to 06 May, not blocked"
@@ -426,7 +437,7 @@ SQL
 
   # p-g. She cancels while a renewal she started is being paid.
   pay_space
-  ref=$(run -c "begin; select set_config('wmt.test_now','2027-03-28 10:00+00',true) is null; select public.begin_membership_payment('$sp', '$A', 'f18-$r@example.test') ->> 'reference'; commit;" | grep -v '^t$' | tail -1)
+  ref=$(checkout '2027-03-28 10:00+00')
   two_at_once pg "public.apply_payment_success('$ref', $(verified '2027-03-28 10:05+00' 4$RANDOM))" system "public.cancel_membership('$sp', 2000000)" "$A" '2027-03-28 10:05+00'
   local live exits; live=$(run -c "select count(*) from public.subscriptions where space_id='$sp' and user_id='$A' and status not in ('cancelled','ended')")
   exits=$(run -c "select coalesce(max(to_char(access_until at time zone 'UTC','DD Mon')),'none') from public.membership_exits where space_id='$sp'")
