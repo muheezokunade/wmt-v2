@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(38);
+select plan(40);
 
 insert into auth.users (id, email) values
   ('d5c00000-0000-4000-8000-0000000000e1', 'd5c-u1@example.test'),
@@ -171,6 +171,20 @@ reset role;
 select is((select status::text from public.miss_items where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id), 'void', 'D-05c: the note she said she sent for it is waived, so it can''t block the reopened day');
 
 select throws_ok($$ update public.miss_items set submitted_via = 'whatsapp', file_id = 'd5c00000-0000-4000-8000-0000000000f1', submitted_at = now() where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id $$, '23514', null, 'D-05c: a WhatsApp note never has a file');
+
+-- The Voice notes page (#468) lists notes recorded in the app only: a WhatsApp note has no file to list.
+update public.files set visibility = 'space' where space_id = 'd5c00000-0000-4000-8000-0000000000a1' and kind in ('reflection_note', 'buddy_note');
+select ok(exists (select 1 from public.miss_items where space_id = 'd5c00000-0000-4000-8000-0000000000a1'
+                   and submitted_via = 'whatsapp' and status in ('submitted', 'confirmed')),
+  'D-05c: the Space has notes sent on WhatsApp');
+select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
+select is((select coalesce(jsonb_agg(n ->> 'id' order by n ->> 'id'), '[]'::jsonb)
+             from jsonb_array_elements(public.space_voice_notes('d5c00000-0000-4000-8000-0000000000a1') -> 'notes') n),
+          (select coalesce(jsonb_agg(x order by x), '[]'::jsonb) from (
+             select distinct i.file_id::text as x from public.miss_items i
+              where i.space_id = 'd5c00000-0000-4000-8000-0000000000a1' and i.file_id is not null and i.status in ('submitted', 'confirmed')) s),
+  'D-05c: the Voice notes page lists the notes recorded in the app, and nothing for the WhatsApp ones');
+reset role;
 
 select * from finish();
 rollback;
