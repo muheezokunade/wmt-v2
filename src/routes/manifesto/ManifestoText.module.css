@@ -115,3 +115,8 @@
 @media (prefers-reduced-motion: no-preference) {
   :global(html:has(article[aria-labelledby="manifesto-title"])) { scroll-behavior: smooth; }
 }
+
+/* Dawn and Dusk: keep the opening line clear of the minaret's tip at 390 px (nothing on the skyline). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero .motto {
+  margin-bottom: 12px;
+}
