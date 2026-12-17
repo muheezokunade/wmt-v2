@@ -8,12 +8,14 @@
 --   * A reward can need a belt. It's the belt she has reached, which is never taken away (G-04).
 --   * Not while something she owes is past its deadline, as with sending coins.
 --   * Nobody answers their own request.
+--   * While it's off nobody can redeem or change a reward. A request already made can still be answered or cancelled,
+--     so nobody who has paid in coins is left waiting.
 --   * How to get the item to her is seen by her, the owner and admins, and is wiped once the request is over.
 -- No rewards are created here: names, prices and stock are Muheez's.
 
 -- One more allowed name on both flag tables, off, keeping whatever is already allowed. A migration that retypes
 -- the whole list wipes out any flag merged after it was written.
-create function private.allow_feature_flag(p_key text, p_reason text)
+create or replace function private.allow_feature_flag(p_key text, p_reason text)
 returns void
 language plpgsql
 set search_path = ''
@@ -307,6 +309,8 @@ declare
   v_id uuid;
 begin
   if not private.has_role(p_space, '{owner,admin}') then raise exception 'not_allowed' using errcode = '42501'; end if;
+  -- To get rewards ready before members see them: switch the shop on, and leave the Space's own shop module off.
+  if not public.feature_enabled('coin_shop', p_space) then perform private.feature_refuse('coin_shop'); end if;
   -- In the order they were typed, each once.
   v_options := array(select o from unnest(v_options) o order by array_position(array(select btrim(x) from unnest(p_options) x), o));
   if exists (select 1 from unnest(v_options) o where char_length(o) > 30) then raise exception 'option_too_long' using errcode = '22023'; end if;

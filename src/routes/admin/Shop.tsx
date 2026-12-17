@@ -40,7 +40,7 @@ export function Component() {
     <>
       <SubHeader title="Coin shop" subline="Requests, rewards and stock" backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
-        {flag.data === false && <p className={s.summary} role="status">The shop is closed, so members can’t see it or redeem. You can still answer requests that came in before.</p>}
+        {flag.data === false && <p className={s.summary} role="status">The shop is closed, so members can’t see it or redeem, and rewards can’t be changed. You can still answer requests that came in before.</p>}
         {shop.isError && <p className={s.empty} role="alert">Couldn’t load the shop. Check your connection.</p>}
         {shop.isPending && <ScreenSkeleton label="Loading the shop" hero={false} rows={4} />}
         {shop.data && (

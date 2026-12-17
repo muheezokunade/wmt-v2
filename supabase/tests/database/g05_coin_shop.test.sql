@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(63);
+select plan(64);
 
 select set_config('wmt.test_now', '2027-04-10 09:00+00', true);
 -- Space A: 1 owner, 2 admin, 3 to 7 members. Space B: 8 owner, 9 member.
@@ -42,6 +42,7 @@ select pg_temp.act_as(3);
 select is(public.coin_shop('05000000-0000-4000-8000-0000000000a1'), '{"open": false}'::jsonb, 'G-05: while it''s off, a member is told only that');
 select throws_ok($$ select public.redeem_reward(pg_temp.reward('Sample wallpaper'), 100) $$, 'PT503', 'feature_paused', 'G-05: and can''t redeem');
 select pg_temp.act_as(1);
+select throws_ok($$ select public.save_shop_reward('05000000-0000-4000-8000-0000000000a1', null, 'Too early', '', 100, 0, 1, null, '{}', false, true) $$, 'PT503', 'feature_paused', 'G-05: its owner can''t add a reward');
 select throws_ok($$ select public.set_feature_flag('05000000-0000-4000-8000-0000000000a1', 'coin_shop', true, 'Let me in') $$, '42501', 'platform_paused', 'G-05: nor can a Space''s owner open it alone');
 update public.platform_flags set enabled = true where key = 'coin_shop';
 update public.space_settings set module_shop = false where space_id = '05000000-0000-4000-8000-0000000000a1';
