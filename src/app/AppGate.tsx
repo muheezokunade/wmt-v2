@@ -9,6 +9,7 @@ import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
+import { useLookPrayers } from './useLookPrayers';
 
 /**
  * The five tabs are for signed-in members of a Space. Signed out: sign in, then come back here.
@@ -21,6 +22,7 @@ export function AppGate() {
   const location = useLocation();
   const spaces = useMySpaces(auth.user?.id ?? null);
   const profile = useProfile(auth.user?.id ?? null);
+  useLookPrayers(profile.data);
   const space = spaces.data ? pickSpace(spaces.data, lastSpaceId()) : null;
   const onboarding = useOnboarding(space?.id ?? 'none', space ? (auth.user?.id ?? null) : null);
 

@@ -52,3 +52,9 @@
   .adminLink[aria-current='page'] { background: var(--ink); color: var(--surface); }
   .adminBack { margin-top: auto; font-weight: 400; color: var(--ink-muted); }
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .adminLink[aria-current='page'] {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}

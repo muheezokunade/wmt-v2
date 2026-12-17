@@ -1,3 +1,4 @@
+import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
 
 /**
@@ -56,4 +57,39 @@ export async function turnOffPush(): Promise<PushState> {
     await subscription.unsubscribe();
   }
   return 'off';
+}
+
+// D-08: "Send a test" — the notify Worker pushes the lock reminder to this member's devices now.
+const notifyUrl = import.meta.env.VITE_NOTIFY_URL as string | undefined;
+
+/** Whether this build can send a test (the notify Worker's address is set). */
+export function testPushAvailable(): boolean {
+  return Boolean(notifyUrl);
+}
+
+export type TestPushResult =
+  | { sent: number; devices: number }
+  | { error: 'no_device' | 'push_off' | 'slow_down' | 'sending_off' | 'not_signed_in' | 'failed' };
+
+export async function sendTestPush(spaceId: string, fetcher: typeof fetch = fetch): Promise<TestPushResult> {
+  if (!notifyUrl) return { error: 'sending_off' };
+  const token = await accessToken();
+  if (!token) return { error: 'not_signed_in' };
+  const call = (bearer: string) =>
+    fetcher(`${notifyUrl}/v1/test?space=${encodeURIComponent(spaceId)}`, { method: 'POST', headers: { Authorization: `Bearer ${bearer}` } });
+  try {
+    let response = await call(token);
+    // A stored sign-in can be refused after the phone slept; refresh it once and retry (as checkout does).
+    if (response.status === 401) {
+      const fresh = await freshAccessToken();
+      if (fresh && fresh !== token) response = await call(fresh);
+    }
+    const body = (await response.json().catch(() => ({}))) as { sent?: number; devices?: number; error?: string };
+    if (response.ok && typeof body.sent === 'number') return { sent: body.sent, devices: body.devices ?? body.sent };
+    if (response.status === 401) return { error: 'not_signed_in' };
+    const known = ['no_device', 'push_off', 'slow_down', 'sending_off'] as const;
+    return { error: (known as readonly string[]).includes(body.error ?? '') ? (body.error as (typeof known)[number]) : 'failed' };
+  } catch {
+    return { error: 'failed' };
+  }
 }

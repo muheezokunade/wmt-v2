@@ -43,6 +43,7 @@ export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
 export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 
 const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'post_image', 'donation_proof', 'journal_note']);
+const SPACE_KINDS = new Set(['reflection_note', 'buddy_note']);
 const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'journal_note']);
 const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 /**
@@ -148,6 +149,10 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   if (!UUID.test(space) || !KINDS.has(kind)) return fail(400, 'bad_request', origin);
   if (!MIMES.has(mime)) return fail(415, 'unsupported_type', origin);
 
+  // Muheez, 16 Dec: a note for the whole Space. The app asks for it only where it told the member so.
+  const visibility = url.searchParams.get('visibility') ?? 'private';
+  if (visibility !== 'private' && !(visibility === 'space' && SPACE_KINDS.has(kind))) return fail(400, 'bad_request', origin);
+
   const isVoice = VOICE_KINDS.has(kind);
   if (isVoice !== mime.startsWith('audio/') || (kind === 'post_image' && !mime.startsWith('image/'))) return fail(415, 'unsupported_type', origin);
   const seconds = isVoice ? Math.round(Number(url.searchParams.get('seconds'))) : null;
@@ -166,7 +171,7 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   const created = await rest(env, token, 'files?select=id,kind,mime,size_bytes,duration_seconds,r2_key,created_at', {
     method: 'POST',
     headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({ space_id: space, kind, mime, size_bytes: body.byteLength, duration_seconds: seconds }),
+    body: JSON.stringify({ space_id: space, kind, mime, size_bytes: body.byteLength, duration_seconds: seconds, ...(visibility === 'space' ? { visibility } : {}) }),
   });
   if (!created.ok) return restFailure(created, origin);
   const [row] = (await created.json()) as Array<{ id: string; r2_key: string } & Record<string, unknown>>;

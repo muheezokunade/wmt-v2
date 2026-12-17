@@ -96,7 +96,7 @@ export function Component() {
           <span className={s.muted}>{upcoming.length}</span>
         </div>
         {upcoming.length === 0 && <p className={s.empty}>No free days ahead.</p>}
-        {upcoming.map((d) => (
+        {upcoming.length > 0 && <div className={s.lookGroup}>{upcoming.map((d) => (
           <Row
             key={d.day}
             title={longDate(d.day)}
@@ -111,16 +111,18 @@ export function Component() {
               )
             }
           />
-        ))}
+        ))}</div>}
 
         {past.length > 0 && (
           <>
             <div className={s.sectionHead}>
               <h2>Recent</h2>
             </div>
-            {past.map((d) => (
-              <Row key={d.day} title={longDate(d.day)} subline={d.reason} />
-            ))}
+            <div className={s.lookGroup}>
+              {past.map((d) => (
+                <Row key={d.day} title={longDate(d.day)} subline={d.reason} />
+              ))}
+            </div>
           </>
         )}
       </div>

@@ -29,9 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Main just before #392 (F-11), so the red stays provable after F-11 merged: later PRs' base
+      # already has the fix (#437 hit this). Only the F-11 tests run (-t), so new tests in the file don't
+      # change the expected counts.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: 754cb304f6479d3968786de8f6f023dc2fcefe2d
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -49,7 +52,7 @@ jobs:
         run: |
           set +e -uo pipefail
           cp pr/src/lib/auth/turnstile.test.ts src/lib/auth/turnstile.test.ts
-          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts 2>&1); rc=$?
+          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts -t 'F-11' 2>&1); rc=$?
           out=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")  # vitest colours output on Actions
           printf '%s\n' "$out"
           { echo '### F-11 Turnstile, app on main'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -71,7 +74,7 @@ jobs:
       - name: The F-11 test on this PR
         run: |
           set -euo pipefail
-          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts 2>&1)
+          out=$(NO_COLOR=1 npx vitest run src/lib/auth/turnstile.test.ts -t 'F-11' 2>&1)
           out=$(sed 's/\x1b\[[0-9;]*m//g' <<<"$out")  # vitest colours output on Actions
           printf '%s\n' "$out"
           { echo '### F-11 Turnstile, app on this PR'; echo '```'; grep -E '✓|×|Tests ' <<<"$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

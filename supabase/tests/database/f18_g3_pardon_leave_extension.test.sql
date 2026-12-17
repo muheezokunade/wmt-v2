@@ -129,7 +129,11 @@ select is(pg_temp.coins('b1'), 10, 'F18-G3 pardon: a rejected request keeps the 
 
 -- The expiry job runs eight days later: only the open 12 Jan request expires.
 update public.pardon_requests set created_at = created_at - interval '8 days' where space_id = 'f1833000-0000-4000-8000-000000000001';
-select is(private.expire_pardons(), 1, 'F18-G3 expiry: one request expires (the open one)');
+-- The job expires every Space's open requests (a restored staging copy has others), so check this Space's.
+create temp table f18_expiry_run as select private.expire_pardons() as n;
+select is((select n from f18_expiry_run) >= 1
+          and not exists (select 1 from public.pardon_requests where space_id = 'f1833000-0000-4000-8000-000000000001' and status = 'open'),
+  true, 'F18-G3 expiry: one request expires (the open one)');
 select is(private.expire_pardons(), 0, 'F18-G3 repeats: running the expiry again does nothing');
 select is(pg_temp.coins('b1'), 20, 'F18-G3 expiry: the expired request''s 10 coins come back, once');
 select is((select string_agg(day::text || '=' || status, ',' order by day) from public.pardon_requests where space_id = 'f1833000-0000-4000-8000-000000000001'),

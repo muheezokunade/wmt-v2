@@ -2,6 +2,13 @@
 .recorder {
   text-align: center;
 }
+.audience {
+  margin: 20px 0 0;
+  font-size: var(--fs-meta);
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+.audience + .time { margin-top: 24px; }
 .time {
   margin-top: 56px;
   font-size: 5rem;
@@ -62,7 +69,7 @@
 }
 .send {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 .big {
   width: 76px;

@@ -41,8 +41,10 @@ export function MoneyPlan({ money, back, save }: { money: Money; back: string; s
   return <>
     <SubHeader title="Plan" subline={labelMoneyMonth(money.month)} backTo={back} />
     <div className={s.body}>
-      <Row title="Income so far" value={naira(money.income)} />
-      <Row title="Saved so far" value={naira(money.saved)} />
+      <div className={s.lookGroup}>
+        <Row title="Income so far" value={naira(money.income)} />
+        <Row title="Saved so far" value={naira(money.saved)} />
+      </div>
       <MoneyForm button="Save monthly plan" onSave={(data) => save('save_money_month', {
         p_month: money.month, p_budget: null, p_section: 'plan', p_income: optionalKobo(data, 'income'),
         p_savings: optionalKobo(data, 'saving'), p_note: moneyField(data, 'note'),

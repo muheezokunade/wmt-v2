@@ -48,6 +48,14 @@ describe('nightly reconciliation (PAY-05)', () => {
     warn.mockRestore();
   });
 
+  it('PAY-05: the warning names every kind of difference, also when the only one is a status or a duplicate', async () => {
+    fakes([[]], { ...CLEAN, ok: false, status_mismatch: [{ reference: 'wmt_s' }], possible_duplicate: [{ reference: 'wmt_d1' }, { reference: 'wmt_d2' }] });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await reconcile(ENV, new Date('2027-03-11T00:30:00Z'));
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/1 status differences, 2 possible duplicates$/));
+    warn.mockRestore();
+  });
+
   it('fails loudly if Paystack can\'t be listed (no half report)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
     await expect(reconcile(ENV)).rejects.toThrow('paystack list: HTTP 503');

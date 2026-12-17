@@ -63,6 +63,20 @@ describe('F-09: status differences in the nightly check with Paystack', () => {
   });
 });
 
+describe('PAY-05: possible duplicates in the nightly check with Paystack', () => {
+  it('lists the second payment with the one it may duplicate, and counts it', async () => {
+    const { ReconciliationReport } = await import('./Payments');
+    render(<ReconciliationReport report={{
+      id: 'r3', run_at: '2027-04-11T00:32:00Z', paystack_count: 2, wmt_count: 2, ok: false,
+      missing_in_wmt: [], missing_in_paystack: [], amount_mismatch: [], status_mismatch: [],
+      possible_duplicate: [{ reference: 'wmt_second', amount_kobo: 500000, paid_at: '2027-04-10T09:05:00Z', other_reference: 'wmt_first' }],
+    }} />);
+    expect(screen.getByText('1 to look at.', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Possible duplicates (1)' })).toBeTruthy();
+    expect(screen.getByText('wmt_second').closest('li')?.textContent).toContain('₦5,000.00, after wmt_first');
+  });
+});
+
 describe('F18-11: a payment that arrived after the member cancelled', () => {
   it('is flagged on Admin Payments for a refund by hand, and can be refunded', async () => {
     const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };

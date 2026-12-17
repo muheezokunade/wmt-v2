@@ -25,6 +25,8 @@ type VoiceRecorderProps = {
   maxSeconds?: number;
   /** Uploads the note. Throw to show `sendError` and keep the recording. */
   onSend: (recording: Recording) => Promise<void>;
+  /** Who will hear it, said before they record. */
+  audience?: string;
   sendError?: string | null;
   /**
    * Bug 4: tells the screen whether a note is being recorded, and the recorded note not yet sent,
@@ -43,7 +45,7 @@ const canRecord = () => canEncodeOpus() || pickRecordingType() !== null;
  * same size, about 0.8 MB for 5 minutes. If that can't load, the browser's own MediaRecorder is
  * used (iPhone's ignores the bitrate, so those notes can be about twice the size).
  */
-export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, sendError, onState }: VoiceRecorderProps) {
+export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSeconds = MAX_VOICE_SECONDS, onSend, audience, sendError, onState }: VoiceRecorderProps) {
   const [phase, setPhase] = useState<Phase>(() => (canRecord() ? 'idle' : 'unsupported'));
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
@@ -296,6 +298,7 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
 
   return (
     <div className={s.recorder}>
+      {audience && <p className={s.audience}>{audience}</p>}
       <div className={s.time} role="timer" aria-label={`Recorded ${formatDuration(Math.floor(elapsed))}`}>
         {formatDuration(Math.floor(elapsed))}
       </div>

@@ -3,9 +3,21 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+let looksEnabled = false;
+
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: 'wmt-looks-flag',
+      configResolved(config) {
+        looksEnabled = config.env.VITE_LOOKS === 'true';
+      },
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => html.replace('__WMT_LOOKS_ON__', String(looksEnabled)),
+      },
+    },
     // Cloudflare previews also send X-Robots-Tag. Keep the HTML itself explicitly
     // non-indexable for staging builds, never for the production build.
     {

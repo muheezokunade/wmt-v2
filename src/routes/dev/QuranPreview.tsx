@@ -140,7 +140,7 @@ export function Component() {
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place} />
-        <section className={s.block}>
+        <section className={`${s.block} ${s.lookCircle}`}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}
             details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
