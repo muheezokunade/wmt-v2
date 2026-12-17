@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Hero, Row, TextLink } from '../../components/ui';
+import { Button, ButtonLink, Hero, Row, TextLink, skyEnd, useThemed } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
@@ -11,6 +11,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; place?: ReaderPlace;
 }) {
   const [reading, setReading] = useState(false);
+  const themed = useThemed();
   const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
   const readLabel = place?.reader_page
     ? readerPlaceLabel(place.reader_page, place.reader_ayah) : 'Open Mushaf';
@@ -20,15 +21,17 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
 
   return (
     <>
-      <div className={s.hero}>
+      <div data-sky-end="" ref={skyEnd} className={s.hero}>
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
         <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
           line="of 604 in your khatm"
           progress={progress.page / 604 * 100} progressLabel="Khatm progress">
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
           <div className={s.line}>
-            <Button aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}>Log today’s pages</Button>
-            <Link className={s.mushaf} to={readerTo}>{readLabel}</Link>
+            {/* Dawn and Dusk lead with reading, as in the pictures. */}
+            {themed && <ButtonLink to={readerTo}>{readLabel}</ButtonLink>}
+            <Button variant={themed ? 'secondary' : 'primary'} aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}>Log today’s pages</Button>
+            {!themed && <Link className={s.mushaf} to={readerTo}>{readLabel}</Link>}
           </div>
         </Hero>
       </div>

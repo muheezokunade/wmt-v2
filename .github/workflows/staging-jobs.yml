@@ -8,6 +8,10 @@ name: Staging jobs
 #   payments-retries    retry webhook events whose verify failed for a passing reason (PAY-03)
 #   payments-renewals   charge the renewals that are due, with the Paystack TEST key (PAY-04)
 #   payments-reconcile  compare with Paystack and store a report (PAY-05)
+#   notify-drill        F-02 step 2 drill (#478): 80 or 1,000 synthetic urgent reminders to qa-proof accounts whose
+#                       only device is the fake push service (workers/push-sink), then the staging notify
+#                       Worker's extra run 1 once a minute; reports sends per minute and first-to-last time.
+#                       It stops before any reminder could reach a real device (scripts/staging/drill).
 # Never production: the job uses the staging environment and stops on the production ref.
 
 on:
@@ -17,20 +21,46 @@ on:
         description: 'The job to run once on staging'
         required: true
         type: choice
-        options: [notify, payments-sweep, payments-retries, payments-renewals, payments-reconcile]
+        options: [notify, payments-sweep, payments-retries, payments-renewals, payments-reconcile, notify-drill]
+      reminders:
+        description: "Synthetic reminders (notify-drill only)"
+        type: choice
+        options: ['80', '1000']
+        default: '80'
+  pull_request:
+    paths:
+      - .github/workflows/staging-jobs.yml
+      - scripts/staging/drill/**
 
 permissions:
   contents: read
 
 concurrency:
-  group: staging-jobs
+  group: staging-jobs-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
+  rehearse:
+    name: "F-02 drill: rehearse on a fresh local database"
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start Postgres and apply supabase/migrations
+        run: supabase db start
+      - name: Rehearse the drill's SQL
+        run: bash scripts/staging/drill/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
   run:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: staging
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.job == 'notify-drill' && 110 || 10 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +74,7 @@ jobs:
         with:
           version: 2.122.1
       - name: Run ${{ inputs.job }} once on staging
+        if: inputs.job != 'notify-drill'
         env:
           JOB: ${{ inputs.job }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -60,3 +91,56 @@ jobs:
           echo "::add-mask::$service"
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_KEY="$service" \
             npx --yes tsx@4.19.2 scripts/workers/run-job.ts "$JOB"
+      - name: "F-02 drill: database address (session pooler)"
+        if: inputs.job == 'notify-drill'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          bash scripts/backup/db-url.sh
+      - name: "F-02 drill: Synthetic reminders through the staging notify Worker"
+        if: inputs.job == 'notify-drill'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TOTAL: ${{ inputs.reminders }}
+          TAG: ${{ github.run_id }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
+          service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
+            | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          if [ -z "$service" ]; then echo "::error::Could not read the staging service key"; exit 1; fi
+          echo "::add-mask::$service"
+          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$sub" ]; then echo "::error::Could not read the workers.dev name"; exit 1; fi
+          # Only numeric timing and success leave the pipe. Never save headers or payloads.
+          export WRANGLER_SEND_METRICS=false
+          npx --yes wrangler@4.170.0 tail wmt-notify-staging --format json 2>/dev/null |
+            jq --unbuffered -c -f scripts/staging/drill/tail.jq > "$RUNNER_TEMP/drain-cpu.jsonl" 2>/dev/null &
+          tail_pid=$!
+          trap 'kill "$tail_pid" 2>/dev/null || true' EXIT
+          sleep 10
+          kill -0 "$tail_pid" || { echo "::error::Staging tail unavailable"; exit 1; }
+          SUPABASE_SERVICE_KEY="$service" \
+          NOTIFY_URL="https://wmt-notify-staging.${sub}.workers.dev" \
+          SINK_URL="https://wmt-push-sink-staging.${sub}.workers.dev" \
+            bash scripts/staging/drill/run-drill.sh
+      - name: "F-02 drill: report"
+        if: always() && inputs.job == 'notify-drill'
+        run: |
+          if [ -f scripts/staging/drill/drill-report.txt ]; then
+            { echo '### F-02 drill'; echo '```'; cat scripts/staging/drill/drill-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -s "$RUNNER_TEMP/drain-cpu.jsonl" ]; then
+            cat "$RUNNER_TEMP/drain-cpu.jsonl"
+            jq -s '[.[] | .cpuMs | numbers] | {samples:length, maxCpuMs:max}' "$RUNNER_TEMP/drain-cpu.jsonl"
+            jq -es 'length > 0 and all(.[]; .ok and (.cpuMs | type == "number") and .cpuMs < 10)' "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
+              { echo "::error::CPU missing or a run failed or exceeded the Free limit. No CPU sign-off."; exit 1; }
+          else
+            echo "::error::No per-run CPU evidence from staging tail."; exit 1
+          fi

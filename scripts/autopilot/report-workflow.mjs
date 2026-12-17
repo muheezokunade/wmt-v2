@@ -41,8 +41,8 @@ const api = {
 const owners = {
   CI: 'scale', 'Deploy to Cloudflare Pages': 'scale', 'Database migrations': 'scale', 'Migration dry run': 'scale',
   'Account deletion': 'security', 'Auth email settings': 'security', 'File retention': 'security',
-  Backups: 'jobs', 'Staging cleanup': 'jobs', 'Workers': 'jobs', 'Qur’an reader Worker': 'jobs', 'Registration Worker': 'security',
-  Uptime: 'jobs', 'Job health': 'jobs', 'Alert drill': 'jobs',
+  Backups: 'jobs', 'Staging cleanup': 'jobs', 'Workers': 'jobs', 'Qur’an reader Worker': 'jobs', 'Registration Worker': 'security', 'Watchdog Worker': 'jobs',
+  Uptime: 'jobs', 'Job health': 'jobs', 'Alert drill': 'jobs', 'Race tests': 'jobs',
 };
 if (!Object.hasOwn(owners, run.name)) throw new Error('AP-06 unregistered workflow');
 const jobs = await pages('/actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs', 'jobs');

@@ -2,7 +2,7 @@
  * AP-08 (#296): the claim size of each payments job, as bounded configuration.
  *
  * Workers Free allows 50 subrequests per run, and every Supabase call and Paystack call is one. Each
- * job spends a fixed 2 (payment_queue_age and its claim) plus up to `perItem` for every item it claims:
+ * job spends a fixed 3 (payment_queue_age, its claim and its receipt, AUD-05) plus up to `perItem` for every item it claims:
  *   retries   verify, apply (or record), mark                    3 per event
  *   renewals  charge_authorization, then renewal_failed if it's refused   2 per renewal
  *   sweep     verify, apply_payment_success                      2 per payment
@@ -12,7 +12,7 @@
  * moves if the budget does (a paid Workers plan) or a job spends fewer subrequests per item.
  */
 export const SUBREQUEST_BUDGET = 50;
-const FIXED = 2;
+const FIXED = 3;
 
 export type PaymentsJobName = 'retries' | 'renewals' | 'sweep';
 export type BatchVar = 'RETRIES_BATCH_SIZE' | 'RENEWALS_BATCH_SIZE' | 'SWEEP_BATCH_SIZE';
@@ -20,7 +20,7 @@ export type BatchVar = 'RETRIES_BATCH_SIZE' | 'RENEWALS_BATCH_SIZE' | 'SWEEP_BAT
 type JobLimit = { variable: BatchVar; perItem: number; min: number; default: number };
 
 const JOBS: Record<PaymentsJobName, JobLimit> = {
-  // Was 20, which could reach 61 subrequests; 15 leaves one item of headroom under the max of 16.
+  // Was 20, which could reach 61 subrequests; 15 is the most that fits.
   retries: { variable: 'RETRIES_BATCH_SIZE', perItem: 3, min: 1, default: 15 },
   renewals: { variable: 'RENEWALS_BATCH_SIZE', perItem: 2, min: 1, default: 20 },
   sweep: { variable: 'SWEEP_BATCH_SIZE', perItem: 2, min: 1, default: 20 },

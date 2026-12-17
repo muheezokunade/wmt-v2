@@ -54,13 +54,16 @@ type Report = { id: string; sent: boolean; error: string | null; gone: string[] 
  * single-device reminders a run instead of the 15 that one report per notification allowed (A-03).
  * If the report fails, the claims stay "sending" and are reclaimed after 10 minutes.
  */
-export async function run(env: Env, push: Push, budget = REQUEST_BUDGET): Promise<RunResult> {
+export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, drillSink?: string): Promise<RunResult> {
   if (env.SEND_ENABLED !== 'true' || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0, full: false };
   }
   const limit = Math.max(3, Math.min(REQUEST_BUDGET, Math.floor(budget)));
-  const keys: VapidKeys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
+  const keys: VapidKeys = { tokens: new Map(), publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
   const due = ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
+  if (drillSink && due.some(n => n.devices.some(d => d.endpoint !== drillSink + '/drill/' + n.user_id))) {
+    throw new Error('Unexpected device in staging drill');
+  }
   const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1, full: false };
   if (due.length === 0) return result;
 

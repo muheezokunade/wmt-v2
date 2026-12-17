@@ -2,13 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Toggle, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
+import { useSleptOff } from '../../lib/sleptOff';
+import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { naira, useMembership } from '../../lib/membership';
@@ -34,8 +36,8 @@ import { useUnreadCount } from '../../lib/inbox';
  */
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
-const dayTitle = (day: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
+  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
@@ -95,6 +97,7 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void } };
 
 export function Component() {
+  const themed = useThemed();
   const unread = useUnreadCount();
   const auth = useAuth();
   const space = useSpace();
@@ -106,6 +109,7 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
+  const sleptOff = useSleptOff(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
@@ -223,7 +227,7 @@ export function Component() {
   if (!data) {
     return (
       <>
-        <TabHeader title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
+        <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
         <div className={s.body}>
           {query.isError ? (
             <p className={s.empty} role="alert">
@@ -314,6 +318,9 @@ export function Component() {
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
   const blocked = Boolean(miss?.blocked) || feeOverdue;
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
+  const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
+  const sleptOffDay = ownMiss && sleptOff.data?.enabled && sleptOff.data.available ? ownMiss.day : null;
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership.data?.plan ? naira(membership.data.plan.amount_kobo) : null;
@@ -439,12 +446,14 @@ export function Component() {
   return (
     <>
       <TabHeader
+        logo
         title="Today"
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
         subline={
           <>
-            {dayTitle(data.day)}
+            {/* The logo takes some of the line in Dawn and Dusk. */}
+            {dayTitle(data.day, themed ? 'short' : 'long')}
             {status && (
               <>
                 {' · '}
@@ -455,7 +464,7 @@ export function Component() {
         }
       />
       <div className={s.body}>
-        <section className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
           {preview ? (
             // D-16: tomorrow on the arc: its actions as open dots and the five prayers, timed once a city is set.
             <DayArc
@@ -531,6 +540,9 @@ export function Component() {
           <section className={s.alert} aria-label="Ticking is paused">
             <p className={s.alertText}>{card.text}</p>
             <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>
+            {sleptOffDay && card.id.startsWith('miss:') && userId && (
+              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
+            )}
           </section>
         )}
 
@@ -693,6 +705,7 @@ export function Component() {
                   <StoryCircle
                     key={m.user_id}
                     size="sm"
+                    me={m.me}
                     name={m.me ? 'You' : (m.first_name ?? 'Member')}
                     face={initials(m.first_name)}
                     status={storyStatus({
@@ -717,6 +730,9 @@ export function Component() {
                 <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
               ) : (
                 <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+              )}
+              {sleptOffDay && card.id.startsWith('miss:') && userId && (
+                <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
               )}
               <Button
                 variant="soft"

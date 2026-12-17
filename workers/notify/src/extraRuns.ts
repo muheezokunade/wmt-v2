@@ -1,21 +1,20 @@
 import { REQUEST_BUDGET, run, type Env, type Push, type RunResult } from './sender';
 
 /**
- * F-02 step 2: extra runs within each minute, so 1,000 reminders go out in about 6 minutes instead of
- * about 21. Workers Free gives one invocation 50 outside requests, and a run fills them (sender.ts).
- * When a run's claim comes back full, it starts the next run through this Worker's own service binding
- * (NOTIFY_SELF), up to EXTRA_RUNS a minute. No new cron and nothing paid. Runs never claim the same
- * reminder: claim_notification_batch takes rows with "for update skip locked" and marks them sending.
- *
- * The fallback stays clean: if a called run does not get its own 50 requests, its first request (the
- * claim) is refused before anything is claimed, the run fails, and the reminders wait for the next
- * minute's run, as in step 1 (#287).
+ * Workers Free limits both CPU and outside requests. Each invocation sends to at
+ * most four devices. One scheduled run and three extra runs can therefore reach
+ * 16 single-device members per tick. Even if all calls share a 50-request limit,
+ * 4 × (claim + 4 pushes + report) + 3 bindings + 21 email + 1 receipt = 49.
+ * Claims use row locks and leases. A failed binding leaves the next batch queued.
  */
+export const PUSHES_PER_RUN = 4;
+const CLAIM_AND_REPORT = 2;
+const CPU_BUDGET = PUSHES_PER_RUN + CLAIM_AND_REPORT;
 export const EXTRA_RUNS = 3;
 export const DRAIN_PATH = '/v1/drain';
 
 export type SelfBinding = { fetch(request: Request): Promise<Response> };
-export type DrainEnv = Env & { NOTIFY_SELF?: SelfBinding };
+export type DrainEnv = Env & { NOTIFY_SELF?: SelfBinding; SENTRY_ENVIRONMENT?: string; DRILL_SINK_ORIGIN?: string };
 type Log = Pick<Console, 'log' | 'error'>;
 
 const encoder = new TextEncoder();
@@ -60,7 +59,7 @@ export async function startExtraRun(env: DrainEnv, hop: number, log: Log = conso
 export async function everyMinute(env: DrainEnv, push: Push, emailRequests: number, email: () => Promise<unknown>, log: Log = console): Promise<RunResult> {
   let result: RunResult;
   try {
-    result = await run(env, push, REQUEST_BUDGET - emailRequests - nextRunReserve(env, 0));
+    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - 1 - emailRequests - nextRunReserve(env, 0)));
     log.log(summary('notify', result));
   } finally {
     await email();
@@ -81,7 +80,11 @@ export async function handleDrain(request: Request, env: DrainEnv, push: Push, l
   if (!Number.isInteger(hop) || hop < 1 || hop > EXTRA_RUNS) return json({ error: 'bad run number' }, 400);
   let result: RunResult;
   try {
-    result = await run(env, push, REQUEST_BUDGET - nextRunReserve(env, hop));
+    // The SQL preflight and actual claim are separate transactions. On staging,
+    // reject a changed batch before contacting any device or reporting delivery.
+    const drillSink = env.SENTRY_ENVIRONMENT === 'staging' ? env.DRILL_SINK_ORIGIN : undefined;
+    if (env.SENTRY_ENVIRONMENT === 'staging' && !drillSink) throw new Error('Missing staging sink');
+    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - nextRunReserve(env, hop)), drillSink);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'failed';
     log.error(`notify extra run ${hop}: ${message}`);

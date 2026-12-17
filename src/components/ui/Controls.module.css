@@ -129,3 +129,5 @@
   background: var(--look-primary);
   color: var(--look-primary-ink);
 }
+/* Dusk: the same pillar colour, lifted so the ring shows on a dark card, as in the designs (and as Welcome does). */
+:global(html[data-look="dusk"]) .ringFill { stroke: color-mix(in srgb, currentcolor 65%, var(--ink)); }

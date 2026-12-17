@@ -6,8 +6,8 @@
 .option {
   display: grid;
   grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: .625rem;
+  align-content: start;
+  gap: .5rem;
   padding: .625rem;
   min-height: var(--tap);
   border: 1px solid var(--field-border);
@@ -15,16 +15,18 @@
   cursor: pointer;
 }
 .option:has(input:checked) { border-color: var(--accent); }
-.option input { margin: 0; accent-color: var(--accent); }
+.option input { grid-area: 2 / 1; align-self: start; margin: .2rem 0 0; accent-color: var(--accent); }
+/* The picture across the top, then the button beside its name. */
+.option > span:last-child { grid-area: 2 / 2; min-width: 0; }
 .option strong, .option small { display: block; }
 .option small { color: var(--ink-muted); font-size: var(--fs-small); }
 .swatch {
-  grid-column: 2;
+  grid-area: 1 / 1 / auto / -1;
   display: flex;
   overflow: hidden;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-button);
-  block-size: 2.25rem;
+  block-size: 4rem;
   inline-size: 100%;
 }
 .sky {

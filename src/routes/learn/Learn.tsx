@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Row, ScreenSkeleton } from '../../components/ui';
+import { ButtonLink, GoalRing, Row, ScreenSkeleton, skyEnd, useThemed } from '../../components/ui';
 import { courseProgress, courseSchedule, courseWeek, courseWeekdays, learnWrite, useLearn, type Course } from '../../lib/learn';
 import { AddCourseForm, type Save } from './Forms';
 import s from './Learn.module.css';
@@ -12,10 +12,13 @@ export function LearnView({ courses, base, today, save, preview }: {
   const progress = course && courseProgress(course);
   const next = progress?.next;
   const rhythm = course && courseSchedule(course)?.weekdays.map((day) => courseWeekdays[day - 1]).join(', ');
+  const themed = useThemed();
   return (
     <div className={s.body}>
+      {/* No lesson to continue: the sky is a strip above the list. */}
+      {themed && !(course && next) && <div data-sky-end="" ref={skyEnd} />}
       {course && progress && next && (
-        <section className={s.card} aria-label="Continue learning">
+        <section data-sky-end="" ref={skyEnd} className={s.card} aria-label="Continue learning">
           <p className={s.label}>Continue</p>
           <h2>{course.title}</h2>
           <p>Week {courseWeek(course.starts_on, next.study_on)} · {next.title}</p>

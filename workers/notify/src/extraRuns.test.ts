@@ -75,6 +75,7 @@ function fakeRuntime(queued: Row[], options: { ownBudget?: boolean } = {}) {
         for (let i = 0; i < emailRequests; i += 1) charge(); // A full email run.
       }, quiet);
     } finally {
+      charge(); // The cron records one watchdog receipt.
       end();
     }
   };
@@ -86,73 +87,51 @@ describe('F-02 step 2: extra runs within the minute', () => {
     const queued = fixture(1000);
     const { state, invocations, minute } = fakeRuntime(queued);
     const first = await minute();
-    expect(first).toMatchObject({ claimed: 47, requests: 49, full: true });
-    expect(state.claimBudgets).toEqual([49, 49, 49, 50]);
+    expect(first).toMatchObject({ claimed: 4, requests: 6, full: true });
+    expect(state.claimBudgets).toEqual([6, 6, 6, 6]);
     expect(invocations).toHaveLength(1 + EXTRA_RUNS);
-    expect(invocations).toEqual([50, 50, 50, 50]);
-    expect(state.sent).toBe(47 + 47 + 47 + 48);
+    expect(invocations).toEqual([8, 7, 7, 6]);
+    expect(state.sent).toBe(16);
   });
 
-  it('F-02 step 2: 1,000 single-device reminders go out in 6 minutes instead of 21', async () => {
-    const queued = fixture(1000);
+  it.each([[80, 5], [1000, 63]])('drains %i one-device reminders in %i ticks', async (count, ticks) => {
+    const queued = fixture(count);
     const { state, invocations, minute } = fakeRuntime(queued);
-    let minutes = 0;
-    while (queued.length) {
-      await minute();
-      minutes += 1;
-    }
-    expect(state.sent).toBe(1000);
-    expect(minutes).toBe(6);
+    for (let i = 0; i < ticks - 1; i++) await minute();
+    expect(queued.length).toBeGreaterThan(0);
+    await minute();
+    expect(state.sent).toBe(count);
     expect(Math.max(...invocations)).toBeLessThanOrEqual(REQUEST_BUDGET);
   });
 
-  it('F-02 step 2: with email on, 1,000 reminders still go out in 6 minutes', async () => {
-    const queued = fixture(1000);
-    const { state, invocations, minute } = fakeRuntime(queued);
-    expect(EMAIL_REQUESTS).toBe(21);
-    let minutes = 0;
-    while (queued.length) {
-      await minute(EMAIL_REQUESTS);
-      minutes += 1;
-    }
-    expect(state.claimBudgets.slice(0, 4)).toEqual([28, 49, 49, 50]);
-    expect(state.sent).toBe(1000);
-    expect(minutes).toBe(6);
-    expect(Math.max(...invocations)).toBeLessThanOrEqual(REQUEST_BUDGET);
+  it('counts devices, including a member with four subscriptions', async () => {
+    const { state, minute } = fakeRuntime(fixture(20, 4));
+    expect(await minute()).toMatchObject({ claimed: 1, requests: 6, full: true });
+    expect(state.sent).toBe(16);
+  });
+
+  it('reserves the watchdog and the email run even with a shared 50-request limit', async () => {
+    const { state, minute, invocations } = fakeRuntime(fixture(100), { ownBudget: false });
+    await minute(EMAIL_REQUESTS);
+    expect(state.sent).toBe(16);
+    expect(invocations).toEqual([49]); // 4 × 6, 3 bindings, 21 email and 1 receipt
   });
 
   it('F-02 step 2: no extra run when the claim is not full', async () => {
-    const queued = fixture(30);
+    const queued = fixture(3);
     const { state, invocations, minute } = fakeRuntime(queued);
     const result = await minute();
-    expect(result).toMatchObject({ claimed: 30, full: false });
+    expect(result).toMatchObject({ claimed: 3, full: false });
     expect(invocations).toHaveLength(1);
     expect(state.runs).toBe(1);
   });
 
-  it('F-02 step 2: if a called run shares its caller\'s 50 requests, it claims nothing and step 1 still drains 1,000 in about 21 minutes', async () => {
-    const queued = fixture(1000);
-    const { state, invocations, minute } = fakeRuntime(queued, { ownBudget: false });
-    let minutes = 0;
-    while (queued.length) {
-      const before = queued.length;
-      await minute();
-      // Only the cron run claimed: the extra run's claim was refused before it reached the database.
-      expect(before - queued.length).toBeLessThanOrEqual(47);
-      minutes += 1;
-    }
-    expect(state.sent).toBe(1000);
-    expect(minutes).toBe(22);
-    expect(Math.max(...invocations)).toBeLessThanOrEqual(REQUEST_BUDGET);
-  });
-
-  it('F-02 step 2: without the binding the minute is exactly step 1 (50 requests, 48 reminders)', async () => {
-    const queued = fixture(100);
-    const { env, state, invocations, minute } = fakeRuntime(queued);
+  it('still sends the first batch when the self binding is unavailable', async () => {
+    const { env, state, invocations, minute } = fakeRuntime(fixture(100));
     const result = await minute(0, { ...env, NOTIFY_SELF: undefined });
-    expect(result).toMatchObject({ claimed: 48, requests: 50, full: true });
-    expect(state.claimBudgets).toEqual([50]);
-    expect(invocations).toEqual([50]);
+    expect(result).toMatchObject({ claimed: 4, requests: 6, full: true });
+    expect(state.claimBudgets).toEqual([6]);
+    expect(invocations).toEqual([7]);
   });
 
   it('F-02 step 2: the drain route refuses anyone without the Worker\'s own token, and run numbers past three', async () => {
@@ -171,6 +150,23 @@ describe('F-02 step 2: extra runs within the minute', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
     expect(token).not.toContain('service');
+  });
+
+  it('a staging drain never sends to an unrelated endpoint even if a claim changes after preflight', async () => {
+    const { env, state, minute } = fakeRuntime(fixture(8));
+    Object.assign(env, { SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: 'https://sink.test' });
+    await minute();
+    // First four are from the simulated cron. The staging drain itself refuses these endpoints.
+    expect(state.sent).toBe(4);
+  });
+
+  it('a staging drain accepts the matching fake service and synthetic id', async () => {
+    const queued = fixture(8);
+    queued.forEach(row => { row.devices[0]!.endpoint = 'https://sink.test/drill/' + row.user_id; });
+    const { env, state, minute } = fakeRuntime(queued);
+    Object.assign(env, { SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: 'https://sink.test' });
+    await minute();
+    expect(state.sent).toBe(8);
   });
 
   it('F-02 step 2: never starts a run past the third, and a failed call only logs', async () => {

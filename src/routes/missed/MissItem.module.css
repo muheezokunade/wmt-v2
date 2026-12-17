@@ -40,3 +40,6 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .file { border-color: var(--ink-muted); overflow-wrap: anywhere; }
+
+/* D-05c: the other way to send a voice note. */
+.other { display: grid; gap: 12px; margin-top: 24px; }

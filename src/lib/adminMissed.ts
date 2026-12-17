@@ -15,6 +15,7 @@ export type QueueItem = {
   status: MissStatus;
   note: string | null;
   submitted_at: string | null;
+  submitted_via?: 'app' | 'whatsapp' | null;
   bailed_at: string | null;
   confirmed_at: string | null;
   file_id: string | null;
@@ -38,7 +39,7 @@ export function useMissedQueue(spaceId: string) {
       const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
       const { data, error } = await db
         .from('miss_items')
-        .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, bailed_at, confirmed_at, file_id')
+        .select('id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, bailed_at, confirmed_at, file_id')
         .eq('space_id', spaceId)
         .or(`status.in.(open,submitted),bailed_at.gte.${week},confirmed_at.gte.${week}`)
         .order('due_at');
