@@ -15,6 +15,8 @@ insert into auth.users (id, email) values
 insert into public.spaces (id, slug, name) values
   ('a0600000-0000-4000-8000-00000000000a', 'aud06-a', 'Space A'),
   ('a0600000-0000-4000-8000-00000000000b', 'aud06-b', 'Space B');
+-- A Space has one owner; on a restored staging copy the WMT Space has one already (rolled back with the rest).
+update public.memberships set role = 'admin' where space_id = (select id from public.spaces where slug = 'wmt') and role = 'owner';
 insert into public.memberships (space_id, user_id, role) values
   ('a0600000-0000-4000-8000-00000000000a', 'a0600000-0000-4000-8000-0000000000a1', 'owner'),
   ('a0600000-0000-4000-8000-00000000000a', 'a0600000-0000-4000-8000-0000000000a2', 'member'),
