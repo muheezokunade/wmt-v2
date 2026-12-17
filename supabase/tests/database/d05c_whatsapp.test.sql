@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(34);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('d5c00000-0000-4000-8000-0000000000e1', 'd5c-u1@example.test'),
@@ -130,6 +130,14 @@ select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
 select throws_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c2', '2027-03-12') $$, 'P0001', 'ticking_blocked', 'D-05c: the 11th''s own note is overdue now');
 select public.submit_miss_item_whatsapp((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11', 'reflection_note')).id);
 select throws_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c2', '2027-03-12') $$, 'P0001', 'ticking_blocked', 'D-05c: a late tap doesn''t unlock it either');
+-- A tap by mistake: the recording takes its place. Undone after, for what follows.
+savepoint mistake;
+select lives_ok($$ select public.submit_miss_item((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11', 'reflection_note')).id, 'd5c00000-0000-4000-8000-0000000000f1') $$, 'D-05c: while nobody has checked, she can record it in the app instead');
+select lives_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c2', '2027-03-12') $$, 'D-05c: and that unlocks at once');
+select throws_ok($$ select public.submit_miss_item((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11', 'reflection_note')).id, 'd5c00000-0000-4000-8000-0000000000f1') $$, 'P0001', 'not_open', 'D-05c: a recording isn''t replaced');
+reset role;
+select is((select submitted_via || ' ' || (file_id = 'd5c00000-0000-4000-8000-0000000000f1') from public.miss_items where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11', 'reflection_note')).id), 'app true', 'D-05c: it''s the app''s now, with its file');
+rollback to savepoint mistake;
 select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e3');
 select public.review_miss_item((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11', 'reflection_note')).id, false, 'I can''t find it in the group.');
 reset role;

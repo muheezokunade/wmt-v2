@@ -123,7 +123,17 @@ describe('D-05c: "I sent it on WhatsApp"', () => {
     expect(submitMissItemWhatsapp).toHaveBeenLastCalledWith('i1');
     expect(uploadFile).not.toHaveBeenCalled();
     expect(view.router.state.location.pathname).toBe('/today/item/i1');
-    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('a tap by mistake: she can still record it here, or use her coins', async () => {
+    const user = userEvent.setup();
+    const view = openWith(item(waiting));
+    expect(await screen.findByRole('heading', { name: 'Or record it here instead' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use 100 coins instead' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(submitMissItem).toHaveBeenCalledWith('i1', 'file-1');
   });
 
   it('isn’t offered when the Space has it off, or for a donation', async () => {

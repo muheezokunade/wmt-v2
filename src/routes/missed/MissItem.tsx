@@ -202,17 +202,7 @@ export function Component() {
         {forMe ? (
           awaitsCheck(it) ? <p className={s.sent} role="status">Your buddy said they sent it in the WhatsApp group.</p>
             : !sent && <p className={s.sent} role="status">Your buddy hasn&apos;t sent it yet.</p>
-        ) : awaitsCheck(it) ? (
-          <div className={s.sent} role="status">
-            <strong>Waiting for admin check</strong>
-            <p className={s.help}>
-              You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
-              {it.held ? 'You can keep ticking while your pardon is being decided.'
-                : overdue ? 'You can tick again once an admin confirms it.'
-                  : `You can tick until ${due}. After that, once an admin confirms it.`}
-            </p>
-          </div>
-        ) : it.status !== 'open' ? (
+        ) : it.status !== 'open' && !awaitsCheck(it) ? (
           <p className={s.sent} role="status">
             {ITEM_OUTCOME[it.status]}
           </p>
@@ -234,9 +224,20 @@ export function Component() {
           </section>
         ) : (
           <>
-            {whatsapp.data && <h2 className={s.h2}>Record here</h2>}
+            {awaitsCheck(it) && (
+            <div className={s.sent} role="status">
+              <strong>Waiting for admin check</strong>
+              <p className={s.help}>
+                You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
+                {it.held ? 'You can keep ticking while your pardon is being decided.'
+                  : overdue ? 'You can tick again once an admin confirms it.'
+                    : `You can tick until ${due}. After that, once an admin confirms it.`}
+              </p>
+            </div>
+            )}
+            {(whatsapp.data || awaitsCheck(it)) && <h2 className={s.h2}>{awaitsCheck(it) ? 'Or record it here instead' : 'Record here'}</h2>}
             <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
-            {whatsapp.data && (
+            {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>
                 <p className={s.help}>Or send it in the WMT WhatsApp group, as before. An admin checks it there.</p>
                 <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
@@ -266,7 +267,7 @@ export function Component() {
           <AskForMoreTime kind="donation" target={it.id} deadline={it.due_at} timeZone={timeZone} />
         )}
 
-        {cost && it.status === 'open' && (
+        {cost && (it.status === 'open' || awaitsCheck(it)) && (
           <div className={s.bail}>
             <Button variant="secondary" block disabled={busy} onClick={() => void onBail()}>
               Use {cost} coins instead
