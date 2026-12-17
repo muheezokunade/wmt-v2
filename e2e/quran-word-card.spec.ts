@@ -13,13 +13,18 @@ test('word-by-word opens the grid and cards render at both sizes', async ({ page
     else await expect(cardLayout).toHaveCount(0);
     for (const [size, height] of [['feed', 1350], ['story', 1920]] as const) {
       await page.getByLabel('Card size', { exact: true }).selectOption(size);
-      const event = page.waitForEvent('download');
       await page.getByRole('button', { name: 'Share card' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Share your card' });
+      await expect(sheet.getByRole('img', { name: new RegExp('^Your card: Qur’an ' + ayah) })).toBeVisible();
+      const event = page.waitForEvent('download');
+      await sheet.getByRole('button', { name: 'Save the picture' }).click();
       const download = await event;
       expect(download.suggestedFilename()).toBe('wmt-ayah-' + ayah.replace(':', '-') + '.png');
       const png = await readFile(await download.path());
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, height]);
       await download.saveAs(`test-results/screens/${testInfo.project.name}/quran-${ayah.replace(':', '-')}-${size}.png`);
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(sheet).toHaveCount(0);
     }
   }
 });

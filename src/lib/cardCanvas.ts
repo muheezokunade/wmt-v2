@@ -249,20 +249,36 @@ export function newCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ct
 export const toPng = (canvas: HTMLCanvasElement) =>
   new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no_image'))), 'image/png'));
 
-/** The member's photo, read on the phone and turned the right way up. Never stored or sent. */
-export async function readPhoto(file: File): Promise<Backdrop> {
-  if (typeof createImageBitmap === 'function') {
-    try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch { /* older iPhones: below */ }
-  }
+/**
+ * How much of a photo a card can use, and at what size: enough to fill 1080 by 1920, cut to the shapes the cards come
+ * in (9:16, and 4:5 for the feed). A 48-megapixel photo is about 195 MB as it is; this is never more than 12.
+ */
+export function photoFit(width: number, height: number): { sx: number; sy: number; sw: number; sh: number; w: number; h: number } {
+  const sw = Math.min(width, height * 0.8);
+  const sh = Math.min(height, (width * 16) / 9);
+  const scale = Math.min(1, Math.max(1080 / sw, 1920 / sh));
+  return { sx: (width - sw) / 2, sy: (height - sh) / 2, sw, sh, w: Math.max(1, Math.round(sw * scale)), h: Math.max(1, Math.round(sh * scale)) };
+}
+
+/** The member's photo, read on the phone, the right way up and no larger than a card needs. Never stored or sent. */
+export async function readPhoto(file: File): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    // Drawn once, so the file can be let go.
-    const scale = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
-    const { canvas, ctx } = newCanvas(Math.round(img.naturalWidth * scale), Math.round(img.naturalHeight * scale));
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const loading = new Image();
+      loading.onload = () => resolve(loading);
+      loading.onerror = () => reject(new Error('not_a_photo'));
+      loading.src = url;
+    });
+    const fit = photoFit(img.naturalWidth, img.naturalHeight);
+    const { canvas, ctx } = newCanvas(fit.w, fit.h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, fit.sx, fit.sy, fit.sw, fit.sh, 0, 0, fit.w, fit.h);
+    img.src = '';
     return canvas;
   } finally { URL.revokeObjectURL(url); }
+}
+/** Gives a photo's memory back at once, rather than when the browser gets round to it. */
+export function dropPhoto(photo: HTMLCanvasElement | null): void {
+  if (photo) { photo.width = 0; photo.height = 0; }
 }

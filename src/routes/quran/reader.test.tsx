@@ -7,7 +7,7 @@ import { MushafReader } from './Reader';
 import { ReaderPageUnavailable, wordAt, type readerContent, type ReaderProgress } from '../../lib/quranReader';
 import * as ayahCard from '../../lib/ayahCard';
 
-vi.mock('../../lib/ayahCard', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/ayahCard')>()), drawAyahCard: vi.fn() }));
+vi.mock('../../lib/ayahCard', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/ayahCard')>()), drawAyahCard: vi.fn(), ayahCardFits: vi.fn() }));
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -153,15 +153,21 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   await user.click(screen.getByRole('button', { name: 'Add to revision bank' }));
   expect(onSaveAyah).toHaveBeenCalledWith('1:2', 604);
   expect(await screen.findByRole('button', { name: 'Added to revision bank' })).toBeTruthy();
-  // Share sends a WMT card (Muheez, 6 Dec): the image goes to the phone's share sheet, with the Yoruba credit.
+  // Share card shows the WMT card first (CARD-02); Share there sends that picture, already drawn.
   Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+  Object.assign(URL, { createObjectURL: () => 'blob:card', revokeObjectURL: () => undefined });
+  vi.mocked(ayahCard.ayahCardFits).mockResolvedValueOnce(true);
   vi.mocked(ayahCard.drawAyahCard).mockResolvedValueOnce({ blob: new Blob(['png'], { type: 'image/png' }) });
   await user.click(screen.getByRole('button', { name: 'Share card' }));
+  expect(await screen.findByRole('img', { name: 'Your card: Qur’an 1:2. Ọpẹ́ ni fún Allāhu' })).toBeTruthy();
+  expect(share).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Share' }));
   await waitFor(() => expect(share).toHaveBeenCalledWith({ files: [expect.any(File)], text: 'Qur’an 1:2 · We Move Tomorrow' }));
   expect(vi.mocked(ayahCard.drawAyahCard).mock.calls[0]?.[0]).toMatchObject({ key: '1:2', translation: 'Ọpẹ́ ni fún Allāhu',
     size: 'feed', credit: 'Yoruba translation', photo: null });
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share your card' })).toBeNull());
   // Too long for one card with its translation: Arabic only, or the link.
-  vi.mocked(ayahCard.drawAyahCard).mockResolvedValueOnce({ tooLong: true });
+  vi.mocked(ayahCard.ayahCardFits).mockResolvedValueOnce(false);
   await user.selectOptions(screen.getByLabelText('Card size'), 'story');
   await user.click(screen.getByRole('button', { name: 'Share card' }));
   expect(await screen.findByText(/too long for one card with its translation/)).toBeTruthy();

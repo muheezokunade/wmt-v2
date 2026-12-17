@@ -60,6 +60,7 @@ export const EDGES: Sample[] = [
   { id: 'streak-365', name: 'Streak, 365 days', where: 'Older than the days it can see', card: streakCard(365, sampleDays('2027-03-01', '1111111'), { xp: 36_500 }) },
   { id: 'belt-yellow', name: 'Belt, the longest word', where: 'Yellow', card: beltCard('Yellow', { xp: 1000, daysWithWmt: 1 }) },
   { id: 'belt-black', name: 'Belt, the highest', where: 'No next belt', card: beltCard('Black', { xp: 136_000, daysWithWmt: 1461 }) },
+  { id: 'week-leave', name: 'Your week, two days of leave', where: 'Leave isn’t counted or crossed out', card: weeklyStoryCard({ ...story, days_on_track: 4 }, sampleDays('2026-12-07', '12--101')) },
   { id: 'month-31', name: 'Month of 31 days', where: 'One perfect day, no goals', card: monthCard('2026-12-01', { onTrack: 30, counted: 31, perfect: 1, hit: 0, goals: 0 }, sampleDays('2026-12-01', '1111111111111111111111111111120')) },
   { id: 'month-days-off', name: 'Month with days off', where: 'The dots match the days counted', card: monthCard('2027-02-01', { onTrack: 14, counted: 18, perfect: 2, hit: 1, goals: 2 }, sampleDays('2027-02-01', '11--10111-----11201-011201')) },
   { id: 'wrapped-4', name: 'Wrapped, four figures', where: 'A member since the old app', card: wrappedCard({ year: 2030, onTrack: 1204, counted: 1461, bestStreak: 1210, perfect: 1380, belt: 'Yellow' }) },

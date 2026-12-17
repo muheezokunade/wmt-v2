@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { deflateSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
@@ -18,7 +19,7 @@ test.describe('the pictures', () => {
       const seen = watch(page);
       await page.goto(`/dev/share-cards?photo=${photo}`);
       const cards = page.locator('figure img');
-      await expect(cards).toHaveCount(33, { timeout: 60_000 });
+      await expect(cards).toHaveCount(34, { timeout: 60_000 });
       for (const card of await cards.all()) {
         const found = await card.evaluate(async (image: HTMLImageElement) => {
           await image.decode();
@@ -119,3 +120,65 @@ test('a file that isn’t a picture leaves the card as it was', async ({ page })
   await expect(sheet.getByRole('alert')).toHaveText("We couldn't open that photo. Try another one.");
   await expect(sheet.getByRole('img')).toBeVisible();
 });
+
+// A phone opens its share sheet only just after a tap. The picture is drawn before the tap, so a slow connection
+// can't use that time up (Claude 5's review of #523): here the sky takes 6 seconds to arrive.
+for (const from of ['weekly story', 'ayah'] as const) {
+  test(`sharing from the ${from} still works on a slow connection`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== '390', 'the same at every width');
+    test.slow();
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { value: () => true });
+      Object.defineProperty(navigator, 'share', {
+        value: () => {
+          if (!navigator.userActivation.isActive) return Promise.reject(new DOMException('too late', 'NotAllowedError'));
+          document.documentElement.dataset.shared = 'yes';
+          return Promise.resolve();
+        },
+      });
+    });
+    await page.route(/\/img\/(theme|sign-in)/, async (route) => { await new Promise((r) => setTimeout(r, 6000)); await route.continue(); });
+    await page.goto(from === 'ayah' ? '/dev/quran/share?ayah=112:1' : '/dev/weekly-story');
+    await page.getByRole('button', { name: from === 'ayah' ? 'Share card' : 'Share', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Share your card' });
+    const send = sheet.getByRole('button', { name: 'Share', exact: true });
+    await expect(send).toBeDisabled();
+    await expect(send).toBeEnabled({ timeout: 20_000 });
+    await send.click();
+    await expect(page.locator('html')).toHaveAttribute('data-shared', 'yes');
+  });
+}
+
+test('a 48-megapixel photo goes behind the card, and Escape closes the card before the ayah', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== '390', 'the same at every width');
+  test.slow();
+  await page.goto('/dev/quran/share?ayah=112:1');
+  await page.getByRole('button', { name: 'Share card', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share your card' });
+  const card = sheet.getByRole('img');
+  await expect(card).toBeVisible();
+  const before = await card.getAttribute('src');
+  await sheet.locator('input[type="file"]').setInputFiles({ name: 'big.png', mimeType: 'image/png', buffer: bigPhoto(8064, 6048) });
+  await expect(sheet.getByRole('button', { name: 'Remove your photo' })).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await card.count()) ? card.getAttribute('src') : before, { timeout: 20_000 }).not.toBe(before);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Ayah 112:1' })).toBeVisible();
+});
+
+/** A plain grey PNG of any size, made here: a few kilobytes as a file, 195 MB once it's opened. */
+function bigPhoto(width: number, height: number): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b: Buffer) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 255]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const size = Buffer.alloc(4); size.writeUInt32BE(data.length);
+    const check = Buffer.alloc(4); check.writeUInt32BE(crc(body));
+    return Buffer.concat([size, body, check]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0); head.writeUInt32BE(height, 4); head[8] = 8; head[9] = 0;
+  const rows = Buffer.alloc((width + 1) * height, 170);
+  for (let y = 0; y < height; y += 1) rows[y * (width + 1)] = 0;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
+}

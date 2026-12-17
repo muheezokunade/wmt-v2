@@ -33,7 +33,8 @@ it('shows the card first, and shares exactly the picture it showed', async () =>
 });
 
 it('puts her photo behind the card, and takes it off again', async () => {
-  const photo = { width: 4, height: 3, close: vi.fn() } as unknown as canvas.Backdrop;
+  const photo = document.createElement('canvas');
+  photo.width = 400;
   readPhoto.mockResolvedValue(photo);
   render(<ShareCardSheet source={card} person={me} onClose={vi.fn()} />);
   await screen.findByRole('img');
@@ -43,7 +44,7 @@ it('puts her photo behind the card, and takes it off again', async () => {
   expect(readPhoto).toHaveBeenCalledWith(file);
   await userEvent.click(screen.getByRole('button', { name: 'Remove your photo' }));
   await waitFor(() => expect(draw).toHaveBeenLastCalledWith(card, { person: me, photo: null }));
-  expect((photo as unknown as { close: () => void }).close).toHaveBeenCalled();
+  expect(photo.width).toBe(0); // its memory is given back at once
 });
 
 it('keeps the card when a photo can’t be opened', async () => {

@@ -193,15 +193,24 @@ function ayahLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
   } };
 }
 
+const fonts = () => Promise.all([
+  loadHafs(),
+  // If that can't be reached, this draws the ayah, never the phone's own font (routes/quran/quranFont.css).
+  document.fonts?.load("40px 'Amiri'", 'قُلۡ').catch(() => undefined),
+  loadCardFonts(),
+]);
+
+/** Whether the ayah fits one card, without drawing it. */
+export async function ayahCardFits(card: AyahCard): Promise<boolean> {
+  await fonts();
+  const { w: W, h: H } = CARD_SIZES[card.size];
+  const { ctx } = newCanvas(1, 1);
+  return Boolean(wordLayout(ctx, card, W, H) ?? ayahLayout(ctx, card, W, H));
+}
+
 export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const { w: W, h: H } = CARD_SIZES[card.size];
-  const [, , , sky] = await Promise.all([
-    loadHafs(),
-    // If that can't be reached, this draws the ayah, never the phone's own font (routes/quran/quranFont.css).
-    document.fonts?.load("40px 'Amiri'", 'قُلۡ').catch(() => undefined),
-    loadCardFonts(),
-    card.photo ? null : loadImage(SKIES.sunrise),
-  ]);
+  const [, sky] = await Promise.all([fonts(), card.photo ? null : loadImage(SKIES.sunrise)]);
   const { canvas, ctx } = newCanvas(W, H);
   const layout = wordLayout(ctx, card, W, H) ?? ayahLayout(ctx, card, W, H);
   if (!layout) return { tooLong: true };
