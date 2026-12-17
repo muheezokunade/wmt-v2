@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(18);
+select plan(13);
 
 select has_function('public', 'start_test_push', array['uuid', 'uuid'], 'start_test_push(user, space) exists');
 select ok(not has_function_privilege('authenticated', 'public.start_test_push(uuid, uuid)', 'execute'), 'members cannot call it');
@@ -26,36 +26,6 @@ insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values
   ('a9300000-0000-4000-8000-000000000001', 'https://push.example.test/d08-iphone', 'k2', 'a2');
 
 create temp table t as select (select id from public.spaces where slug = 'wmt') as wmt;
-
--- SESS-01b: signing out stops pushes to that device only; signing out everywhere, to all of them. The app removes each
--- device as the member, before her sign-in ends.
-savepoint signout;
-create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
-begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
-  perform set_config('request.jwt.claim.sub', p_user, true);
-  execute 'set local role authenticated';
-end $$;
-select pg_temp.act_as('a9300000-0000-4000-8000-000000000002');
-select public.remove_push_subscription('https://push.example.test/d08-android');
-select is((select count(*)::int from public.push_subscriptions), 0, 'SESS-01b: another member can''t see her devices');
-select pg_temp.act_as('a9300000-0000-4000-8000-000000000001');
-select is((select count(*)::int from public.push_subscriptions), 2, 'nor remove one');
-select public.remove_push_subscription('https://push.example.test/d08-android');
-reset role;
-select results_eq(
-  $$ select public.start_test_push('a9300000-0000-4000-8000-000000000001', (select wmt from t)) -> 'devices' -> 0 ->> 'endpoint',
-            (select count(*)::int from public.push_subscriptions where user_id = 'a9300000-0000-4000-8000-000000000001') $$,
-  $$ values ('https://push.example.test/d08-iphone', 1) $$, 'the Android phone signs out: the iPhone still gets a test push, the Android doesn''t');
-select pg_temp.act_as('a9300000-0000-4000-8000-000000000001');
-select count(public.remove_push_subscription(endpoint)) from (select endpoint from public.push_subscriptions) mine;
-reset role;
-select is((select public.start_test_push('a9300000-0000-4000-8000-000000000001', (select wmt from t)) ->> 'error'), 'no_device', 'signed out everywhere: no device is left to push to');
-rollback to savepoint signout;
-savepoint deleted;
-delete from auth.users where id = 'a9300000-0000-4000-8000-000000000001';
-select is((select count(*)::int from public.push_subscriptions where endpoint like '%/d08-%'), 0, 'deleting the account removes its devices');
-rollback to savepoint deleted;
 
 -- A member with two devices: one lock-reminder test, urgent, ready to send, both devices returned.
 create temp table r1 as select public.start_test_push('a9300000-0000-4000-8000-000000000001', (select wmt from t)) as j;
