@@ -2,9 +2,11 @@
 -- a day): every member's reflection and buddy notes recorded for the Space, newest first, with names.
 --   * Only notes marked 'space' (20270221360000) that were handed in. Older, private ones never show.
 --   * A note leaves the page when its author leaves the Space, and everywhere after 90 days, as before.
+--     A buddy note also drops the name of the person it was for once she has left.
 --   * A member can delete her own note; an owner or admin can remove any. From that moment nobody can
---     play it, and the nightly file retention deletes the recording itself. The missed day it was for
---     stays as it is: what was sent still counts, and an admin can ask for it again.
+--     open it (a link already open still plays, for at most the ten minutes links last), and the nightly
+--     file retention deletes the recording itself. The missed day it was for stays as it is: what was
+--     sent still counts, and an admin can ask for it again. The deleted note can't clear another day.
 alter table public.files add column removed_at timestamptz;
 
 -- Restrictive: it narrows every policy there is on files, for everyone, the author and admins too.
@@ -32,7 +34,8 @@ begin
       join public.profiles o on o.id = f.owner_id
       join lateral (select i.member_id from public.miss_items i
                      where i.file_id = f.id and i.space_id = f.space_id and i.status in ('submitted', 'confirmed') limit 1) i on true
-      left join public.profiles b on b.id = i.member_id and i.member_id <> f.owner_id
+      left join public.memberships bm on bm.space_id = f.space_id and bm.user_id = i.member_id and bm.status = 'active' and i.member_id <> f.owner_id
+      left join public.profiles b on b.id = bm.user_id
      where f.space_id = p_space and f.visibility = 'space' and f.removed_at is null
        and (f.starred or f.retention_until is null or f.retention_until > now())
        and (p_before is null or f.created_at < p_before or (f.created_at = p_before and f.id > p_before_id))
@@ -73,6 +76,40 @@ begin
           jsonb_build_object('kind', f.kind, 'owner_id', f.owner_id));
 end;
 $$;
+
+-- As 20270221340000 left it, plus the removed_at check. Its grants are unchanged.
+CREATE OR REPLACE FUNCTION public.submit_miss_item(p_item uuid, p_file uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_user uuid := private.current_user_id();
+  v_item public.miss_items;
+  v_file public.files;
+begin
+  -- F18-03: lock the item, so a bail-out or review at the same moment waits and is then re-checked.
+  select * into v_item from public.miss_items where id = p_item and owner_id = v_user for update;
+  if v_item.id is null then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if v_item.status <> 'open' then raise exception 'not_open' using errcode = 'P0001'; end if;
+  -- D-05: one file clears one item. The file is locked too, so two items can't take it at once.
+  -- Sending the same file again for the same item (an admin asked again) is still allowed.
+  select * into v_file from public.files where id = p_file and owner_id = v_user and space_id = v_item.space_id for update;
+  -- A deleted note can't be handed in again: deleting it emptied file_id, so the check below can't see it was used.
+  if v_file.id is null or v_file.removed_at is not null then raise exception 'wrong_file' using errcode = 'P0001'; end if;
+  if v_file.kind <> (case v_item.kind when 'donation' then 'donation_proof' else v_item.kind::text end) then
+    raise exception 'wrong_file' using errcode = 'P0001';
+  end if;
+  if v_item.min_seconds is not null and coalesce(v_file.duration_seconds, 0) < v_item.min_seconds then
+    raise exception 'too_short' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.miss_items i where i.file_id = p_file and i.id <> p_item) then
+    raise exception 'file_already_used' using errcode = 'P0001';
+  end if;
+  update public.miss_items set status = 'submitted', file_id = p_file, submitted_at = now(), note = null where id = p_item;
+end;
+$function$;
 
 revoke execute on function public.space_voice_notes(uuid, timestamptz, uuid), public.delete_voice_note(uuid) from public, anon;
 grant execute on function public.space_voice_notes(uuid, timestamptz, uuid), public.delete_voice_note(uuid) to authenticated;

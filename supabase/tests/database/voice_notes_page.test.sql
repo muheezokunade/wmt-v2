@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(31);
+select plan(35);
 
 insert into auth.users (id, email)
 select ('d7b00000-0000-4000-8000-0000000000' || x)::uuid, 'd7b-' || x || '@example.test' from unnest(array['e0','e1','e2','e4','e5','e6']) x;
@@ -89,6 +89,24 @@ reset role;
 select is((select status::text || ' ' || (file_id is null) from public.miss_items where id = 'd7b00000-0000-4000-8000-0000000001f1'), 'submitted true', 'what she sent for her missed day still counts');
 select ok('d7b00000-0000-4000-8000-0000000000f1' in (select id from private.files_due_for_deletion(5000)), 'the nightly retention deletes the recording, starred or not');
 select is((select action || ' ' || (details ->> 'owner_id' = actor_id::text) from public.audit_log where target_id = 'd7b00000-0000-4000-8000-0000000000f1'), 'voice_note.deleted true', 'it''s in the audit log as hers');
+
+-- Her deleted note can't clear another missed day (one file clears one item, D-05).
+insert into public.miss_items (id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, status) values
+  ('d7b00000-0000-4000-8000-0000000001f7', 'd7b00000-0000-4000-8000-0000000000a1', 'd7b00000-0000-4000-8000-0000000000e1', 'd7b00000-0000-4000-8000-0000000000e1', current_date - 7, 'reflection_note', now() + interval '1 day', 120, 'open');
+select pg_temp.act_as('e1');
+select throws_ok($$ select public.submit_miss_item('d7b00000-0000-4000-8000-0000000001f7', 'd7b00000-0000-4000-8000-0000000000f1') $$, 'P0001', 'wrong_file', 'a deleted note can''t clear another missed day');
+select lives_ok($$ select public.submit_miss_item('d7b00000-0000-4000-8000-0000000001f7', 'd7b00000-0000-4000-8000-0000000000f4') $$, 'a new recording still does');
+reset role;
+update public.miss_items set status = 'open', file_id = null, submitted_at = null where id = 'd7b00000-0000-4000-8000-0000000001f7';
+
+-- A buddy note stays when the person it was for leaves, without her name.
+update public.memberships set status = 'removed' where user_id = 'd7b00000-0000-4000-8000-0000000000e1';
+select pg_temp.act_as('e2');
+select is(pg_temp.listed(), 'Maryam buddy_note 120 (mine)', 'a buddy note no longer names someone who has left');
+reset role;
+update public.memberships set status = 'active' where user_id = 'd7b00000-0000-4000-8000-0000000000e1';
+select pg_temp.act_as('e2');
+select is(pg_temp.listed(), 'Maryam buddy_note 120 for Aisha (mine)', 'and does again if she comes back');
 
 -- An admin removes someone's.
 select pg_temp.act_as('e6');

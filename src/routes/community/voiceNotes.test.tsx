@@ -66,6 +66,25 @@ describe('Community → Voice notes', () => {
     expect(rpc).toHaveBeenCalledWith('delete_voice_note', { p_file: 'n2' });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'You' })).toBeNull());
     expect(screen.queryByRole('dialog')).toBeNull();
+    // Its Delete button went with it: the keyboard carries on from the notice, not the top of the page.
+    expect(document.activeElement?.textContent).toBe('Your voice note was deleted.');
+  });
+
+  it('starting one note pauses the one before', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) { this.dispatchEvent(new Event('play')); return Promise.resolve(); });
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) { this.dispatchEvent(new Event('pause')); });
+    rpc.mockResolvedValue(page([AISHA, MINE]));
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: /^Play Aisha/ }));
+    expect(await screen.findByRole('button', { name: /^Pause Aisha/ })).toBeTruthy();
+    expect(pause).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^Play your/ }));
+    expect(await screen.findByRole('button', { name: /^Pause your/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Play Aisha/ })).toBeTruthy();
+    expect(pause).toHaveBeenCalledTimes(1);
+    play.mockRestore();
+    pause.mockRestore();
   });
 
   it('an admin can remove anyone’s', async () => {

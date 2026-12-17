@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
 import { formatDuration } from '../../components/ui/constants';
 import { PlayIcon } from '../../components/ui/icons';
@@ -33,6 +33,9 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
   const remove = useDeleteVoiceNote(spaceId);
   const [asking, setAsking] = useState<SpaceVoiceNote | null>(null);
   const [notice, setNotice] = useState('');
+  const said = useRef<HTMLParagraphElement>(null);
+  // The Delete button goes away with its note, so the keyboard carries on from here instead of the top of the page.
+  useEffect(() => { if (notice) said.current?.focus(); }, [notice]);
 
   if (list.isPending) return <ScreenSkeleton label="Loading voice notes" hero={false} rows={4} />;
   if (!list.data) {
@@ -52,7 +55,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
   return (
     <div>
       <p className={s.muted}>Reflections and buddy notes from missed days. Everyone in WMT can hear them, and they&apos;re deleted after 90 days.</p>
-      <p role="status" className={s.notice}>{notice}</p>
+      <p ref={said} role="status" tabIndex={-1} className={s.notice}>{notice}</p>
       {notes.length === 0 ? <p className={s.empty}>No voice notes yet. New ones show here as members send them.</p> : (
         <ul className={s.list}>
           {notes.map((note) => (
@@ -84,7 +87,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
       )}
       {asking && (
         <Sheet title={asking.mine ? 'Delete your voice note?' : `Remove ${asking.name ?? 'this member'}'s voice note?`} closeLabel="Cancel" onClose={close}>
-          <p className={s.sheetText}>Nobody will be able to play it again, and it can&apos;t be brought back. The missed day stays as it is.</p>
+          <p className={s.sheetText}>It can&apos;t be brought back. Someone who already has it open can play it for up to 10 more minutes. The missed day stays as it is.</p>
           {remove.isError && <p className={s.error} role="alert">That didn&apos;t work. Check your connection and try again.</p>}
           <Button block disabled={remove.isPending}
             onClick={() => remove.mutate(asking.id, { onSuccess: () => { setNotice(asking.mine ? 'Your voice note was deleted.' : 'The voice note was removed.'); close(); } })}>
