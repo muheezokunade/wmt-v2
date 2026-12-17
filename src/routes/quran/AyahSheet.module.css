@@ -129,3 +129,19 @@ button.word { cursor: pointer; }
   border: 1px solid var(--look-secondary-border);
   border-radius: var(--radius-button);
 }
+
+/* G-15c: Next and Previous ayah, in the same right-to-left order as the page's own buttons. */
+.steps {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-block: .75rem;
+}
+.assistive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
