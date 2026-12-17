@@ -89,13 +89,6 @@ const problemsOf = (w, c, look) => {
  */
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
   : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up' : '';
-/**
- * What this engine can't reach on main either, so nothing about it was checked here: printed by name, and counted as
- * neither fine nor failed. The recorder doesn't start in this Linux build of WebKit with the stand-in microphone, with the
- * looks or without. Why hasn't been found out. These screens need a real iPhone.
- */
-const outOfReach = (name) => /^voice: (recording|recorded, ready to send|playing it back|uploading|upload failed)$/.test(name);
-const unchecked = [];
 const rows = [];
 async function check(item, look, width) {
   const problems = [];
@@ -134,7 +127,6 @@ async function check(item, look, width) {
         for (let i = 0; i < problems.length; i += 1) if (!problems[i].startsWith('could read only') && before.has(plain(problems[i]))) problems[i] = 'main too: ' + problems[i];
         if (problems[0].startsWith('WebKit could not')) problems.push('but it can on main');
       } catch (error) {
-        if (outOfReach(item.name) && problems.length === 1 && problems[0].startsWith('WebKit could not') && error.message.includes('toBeVisible')) { unchecked.push(`${item.name} ${width} ${look}`); return; }
         problems.push('main: ' + error.message.split('\n')[0]);
       }
     }
@@ -150,6 +142,5 @@ const mine = jobs.filter((_, i) => i % parts === part - 1);
 await Promise.all(Array.from({ length: 3 }, async () => { for (let job = mine.shift(); job; job = mine.shift()) await job(); }));
 await Promise.all(Object.values(engines).map((b) => b.close()));
 await report(`webkit-${part}`, rows);
-if (unchecked.length) console.log(`NOT CHECKED in Safari's engine (${unchecked.length}): ${unchecked.join('; ')}`);
 for (const r of rows) for (const m of r.mainToo) console.log(`${m} (${r.state} ${r.width} ${r.look})`);
 console.log('Most different from Chromium: ' + rows.filter((r) => r.gap !== null).sort((a, b) => b.gap - a.gap).slice(0, 15).map((r) => `${r.state} ${r.width} ${r.look} ${r.gap}`).join('; '));

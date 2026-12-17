@@ -99,7 +99,8 @@ export async function open(browser, {
       source.connect(out); source.start();
       return out.stream;
     };
-    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = tone;
+    // On the prototype: Safari's engine hands out a new `mediaDevices` object now and then, and what was set on the old one is gone.
+    if (navigator.mediaDevices) MediaDevices.prototype.getUserMedia = tone;
     else Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: tone } });
     AnalyserNode.prototype.getByteTimeDomainData = function (array) {
       const level = 18;
