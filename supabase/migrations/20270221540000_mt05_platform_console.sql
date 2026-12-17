@@ -51,8 +51,8 @@ alter table public.spaces add column paused_at timestamptz;
 
 -- The notice --------------------------------------------------------------------------------------------------------
 -- A member under notice holds an ordinary subscription that is free until trial_ends_at, so pausing, leaving, paying and
--- running out all work as they do for a trial. price_notice only changes the words.
-alter table public.subscriptions add column price_notice boolean not null default false;
+-- running out all work as they do for a trial. under_notice only changes the words.
+alter table public.subscriptions add column under_notice boolean not null default false;
 -- Not the owner's to change (no grant): a Space can't shorten its own members' notice.
 alter table public.space_settings add column price_notice_days smallint not null default 30 check (price_notice_days between 7 and 90);
 -- When a Space that was free last got a price. Empty for WMT and every Space that always had one: nothing changes there.
@@ -73,7 +73,7 @@ begin
   if exists (select 1 from public.subscriptions where space_id = p_space and user_id = p_user and status not in ('cancelled', 'ended')) then return; end if;
   select * into v_plan from public.member_plans where space_id = p_space and active order by created_at desc limit 1;
   if v_plan.id is null or v_plan.amount_kobo = 0 then return; end if;
-  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, price_notice)
+  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, under_notice)
   values (p_space, p_user, v_plan.id, 'trialing', private.lock_at(p_space, p_user, private.member_date(p_space, p_user) + v_days), true)
   returning * into v_sub;
   perform private.queue_notification(p_space, p_user, 'system', v_name || ' is getting a price',
@@ -170,8 +170,8 @@ begin
     v_end := to_char(s.trial_ends_at at time zone s.tz, 'FMDay FMDD FMMonth');
     if s.trial_ends_at > v_now then
       perform private.queue_notification(s.space_id, s.user_id, 'system',
-        case when s.price_notice then v_name || ' is free for you until ' || v_end else 'Your free trial ends ' || v_end end,
-        case when s.price_notice then 'After that it’s ' || v_fee || ' a month. Pay or leave from Membership: you’re never charged unless you pay.'
+        case when s.under_notice then v_name || ' is free for you until ' || v_end else 'Your free trial ends ' || v_end end,
+        case when s.under_notice then 'After that it’s ' || v_fee || ' a month. Pay or leave from Membership: you’re never charged unless you pay.'
              else 'Pay ' || v_fee || ' from Membership to keep going. Your membership then renews on the day you pay.' end,
         '/you/membership', 'trial-pay:' || s.id, false);
     else
@@ -179,7 +179,7 @@ begin
          set status = 'past_due', grace_ends_at = s.trial_ends_at + interval '5 days', next_charge_at = null
        where id = s.id;
       perform private.queue_notification(s.space_id, s.user_id, 'system',
-        case when s.price_notice then v_name || ' isn’t free any more' else 'Your free trial has ended' end,
+        case when s.under_notice then v_name || ' isn’t free any more' else 'Your free trial has ended' end,
         'Pay ' || v_fee || ' from Membership within 5 days to keep ticking.', '/you/membership', 'trial-ended:' || s.id, true);
       insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
       values (s.space_id, null, 'subscription.trial_ended', 'subscriptions', s.id,
@@ -251,7 +251,7 @@ begin
              'members', (select count(*) from public.memberships m where m.space_id = s.id and m.status = 'active'),
              'active_week', (select count(distinct d.owner_id) from public.task_days d where d.space_id = s.id and d.done and d.day > (private.rules_now())::date - 7),
              'paying', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status in ('active', 'past_due') and x.current_period_end is not null),
-             'deciding', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status = 'trialing' and x.price_notice),
+             'deciding', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status = 'trialing' and x.under_notice),
              'notice_days', (select c.price_notice_days from public.space_settings c where c.space_id = s.id),
              'charging', s.charging, 'fee_kobo', (select c.membership_fee_kobo from public.space_settings c where c.space_id = s.id),
              'asked_fee_kobo', s.asked_fee_kobo, 'asked_trial_days', s.asked_trial_days, 'plan', v_plans ->> s.id::text,

@@ -66,7 +66,7 @@ function statusOf(m: Membership | undefined): { word: string; line: string } {
         ? `Next payment due ${date(sub.next_charge_at)}.` : `Paid until ${sub.current_period_end ? date(sub.current_period_end) : '—'}.` };
     case 'trialing':
       // MT-05: they were here before the Space had a price. Nothing is charged unless they pay.
-      if (sub.price_notice && sub.trial_ends_at) return { word: 'FREE FOR NOW', line: `Free for you until ${date(sub.trial_ends_at)}. Then pay to stay, or leave below. You’re never charged unless you pay.` };
+      if (sub.under_notice && sub.trial_ends_at) return { word: 'FREE FOR NOW', line: `Free for you until ${date(sub.trial_ends_at)}. Then pay to stay, or leave below. You’re never charged unless you pay.` };
       return { word: 'FREE TRIAL', line: sub.trial_ends_at ? `Your trial ends on ${date(sub.trial_ends_at)}.` : 'Your free trial.' };
     case 'past_due':
       return { word: 'PAYMENT DUE', line: 'Pay to keep ticking.' };
@@ -235,7 +235,7 @@ export function Component() {
   }, [phase, membership.data]);
 
   const sub = m?.subscription;
-  const choosing = sub?.status === 'trialing' && Boolean(sub.price_notice);
+  const choosing = sub?.status === 'trialing' && Boolean(sub.under_notice);
   const renews = !exempt && !choosing && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
   const notice =
     phase === 'starting'
@@ -361,7 +361,7 @@ export function Component() {
                     {quote.in_trial ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>
                   {quote.in_trial ? (
-                    <p className={s.help}>{sub?.price_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
+                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
                   ) : (
                     <>
                       <p className={s.help}>

@@ -531,7 +531,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
 
   it('MT-05: a Space that was free gets a price: told from the start of the notice, not only its last days', async () => {
     const view = open(day());
-    view.queryClient.setQueryData(membershipKey, { subscription: { ...trial('2027-03-30T22:00:00Z'), price_notice: true }, plan, card: null, payments: [] });
+    view.queryClient.setQueryData(membershipKey, { subscription: { ...trial('2027-03-30T22:00:00Z'), under_notice: true }, plan, card: null, payments: [] });
     expect(await screen.findByText(`${TEST_SPACE.name} is free for you until Tue 30 Mar. After that it’s ₦5,000 a month. Pay or leave: you’re never charged unless you pay.`)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Choose' }).getAttribute('href')).toBe('/you/membership');
   });

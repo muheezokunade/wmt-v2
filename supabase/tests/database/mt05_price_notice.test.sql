@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(41);
+select plan(43);
 
 insert into auth.users (id, email) select ('05a00000-0000-4000-8000-0000000000e' || n)::uuid, 'mt05n-' || n || '@example.test' from generate_series(1, 9) n;
 update public.profiles set first_name = 'Synth' || right(id::text, 1), time_zone = 'Africa/Lagos', adult_confirmed_at = now() where id::text like '05a00000-%';
@@ -13,7 +13,7 @@ create function pg_temp.act_as(n int) returns void language sql as $$
 create function pg_temp.at(t text) returns void language sql as $$ select set_config('wmt.test_now', t, true) $$;
 create function pg_temp.sp() returns uuid language sql as $$ select '05a00000-0000-4000-8000-0000000000a1'::uuid $$;
 create function pg_temp.sub(n int) returns text language sql as $$
-  select coalesce((select status || case when price_notice then ' notice' else '' end from public.subscriptions where space_id = pg_temp.sp() and user_id = pg_temp.u(n) order by created_at desc, status not in ('ended', 'cancelled') desc limit 1), 'none') $$;
+  select coalesce((select status || case when under_notice then ' notice' else '' end from public.subscriptions where space_id = pg_temp.sp() and user_id = pg_temp.u(n) order by created_at desc, status not in ('ended', 'cancelled') desc limit 1), 'none') $$;
 create function pg_temp.told(n int) returns text language sql as $$
   select coalesce(string_agg(title, ' | ' order by title), '') from public.notifications where space_id = pg_temp.sp() and user_id = pg_temp.u(n) $$;
 create function pg_temp.tick(n int, p_day date) returns text language plpgsql as $$
@@ -50,6 +50,7 @@ select lives_ok($$ select public.platform_charging(pg_temp.sp(), true, 'Spoke to
 select is((select x ->> 'deciding' || ' of ' || (x ->> 'members') || ', ' || (x ->> 'paying') || ' paying, ' || (x ->> 'notice_days') || ' days' from jsonb_array_elements(public.platform_spaces()) x where x ->> 'slug' = 'mt05n-one'), '3 of 5, 0 paying, 30 days', 'MT-05: the console counts who is deciding');
 select pg_temp.act_as(0);
 select is(pg_temp.sub(4) || ', ' || pg_temp.sub(5) || ', ' || pg_temp.sub(6), 'trialing notice, trialing notice, trialing notice', 'MT-05: everyone already in it is under notice');
+select ok((select takes_donations from public.spaces where id = pg_temp.sp()), 'MT-05: with a price, its owner may turn donations on');
 select is(pg_temp.sub(2) || ', ' || pg_temp.sub(3), 'none, none', 'MT-05: its owner and admin never pay');
 select is((select distinct trial_ends_at at time zone 'UTC' from public.subscriptions where space_id = pg_temp.sp()), '2027-03-31 22:00:00'::timestamp, 'MT-05: 30 days, to that day''s lock');
 select is((select title || ': ' || body from public.notifications where space_id = pg_temp.sp() and user_id = pg_temp.u(4)),
@@ -116,6 +117,7 @@ update public.space_settings set membership_fee_kobo = 400000 where space_id = p
 select is(pg_temp.sub(3) || ', ' || (select p.amount_kobo from public.subscriptions s join public.member_plans p on p.id = s.plan_id where s.space_id = pg_temp.sp() and s.user_id = pg_temp.u(3)), 'trialing notice, 300000', 'MT-05: a price change leaves the notice and its price alone');
 update public.space_settings set membership_fee_kobo = 0 where space_id = pg_temp.sp();
 select is(pg_temp.sub(4) || ', ' || pg_temp.sub(3) || ', ' || pg_temp.sub(5), 'ended notice, ended notice, active notice', 'MT-05: free again, nobody who never paid owes anything; the one who paid keeps her month');
+select is((select takes_donations from public.spaces where id = pg_temp.sp()), false, 'MT-05: and it can''t ask for donations');
 select pg_temp.joins(9);
 select is(pg_temp.sub(9), 'none', 'MT-05: and new people join free');
 

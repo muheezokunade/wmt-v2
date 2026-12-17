@@ -340,7 +340,7 @@ export function Component() {
           ? 'Ticking is paused until your membership is paid.'
           : 'Ticking is paused until your membership is renewed.'
         : afterTrial
-          ? `${sub.price_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
           : `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial ? 'Pay' : 'Renew', to: '/you/membership' },
     });
@@ -348,13 +348,13 @@ export function Component() {
   // PAY-07 (DEC-20): from day 8 of the trial (its last 3 days), asked to pay.
   // MT-05: here before the Space had a price: told from the start, and again for the last 3 days.
   const lastDays = Boolean(sub?.trial_ends_at && Date.parse(sub.trial_ends_at) - 3 * 86_400_000 <= now);
-  if (sub?.status === 'trialing' && sub.trial_ends_at && (lastDays || sub.price_notice) && Date.parse(sub.trial_ends_at) > now) {
+  if (sub?.status === 'trialing' && sub.trial_ends_at && (lastDays || sub.under_notice) && Date.parse(sub.trial_ends_at) > now) {
     cards.push({
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
-      text: sub.price_notice
+      text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
         : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
-      action: { label: sub.price_notice ? 'Choose' : 'Pay', to: '/you/membership' },
+      action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".

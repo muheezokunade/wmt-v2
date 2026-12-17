@@ -47,7 +47,7 @@ export function YouPreview() {
             plan, card: null, payments: [],
           }
         : params.has('notice')
-        ? { subscription: { id: 'sub-1', status: 'trialing', price_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
+        ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
         : params.has('paid')
         ? {
             subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
