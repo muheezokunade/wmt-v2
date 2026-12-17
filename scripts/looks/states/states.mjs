@@ -55,7 +55,7 @@ export const areas = {
     ['uploading', L + 'missed/buddy', { ...note, api: { '/v1/files': 'hang' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await expect(button(page, 'Sending…')).toBeVisible(); } }],
     ['upload failed', L + 'missed/buddy', { ...note, api: { '/v1/files': 'offline' }, steps: async (page) => { await recorded(page, 130); await press(page, 'Send'); await alertSays(page, 'Your recording is still here'); } }],
     ['microphone blocked', L + 'missed/buddy', { steps: async (page) => {
-      await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+      await page.evaluate(() => { MediaDevices.prototype.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
       await press(page, 'Start recording'); await alertSays(page, 'WMT needs your microphone');
     } }],
     ['voice rant, ready', S + 'post/voice', { steps: async (page) => { await press(page, 'Load voice rant'); await expect(button(page, 'Play voice rant')).toBeVisible(); await page.waitForTimeout(200); } }],

@@ -10,6 +10,8 @@ import {
   goalWindow,
   monthName,
   monthStart,
+  nextMonthStart,
+  PILLARS,
   useGoalProgress,
   useGoals,
   usePastMonths,
@@ -156,14 +158,29 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
+      {/* TH-01: in Dawn and Dusk, the pillar key and a way to add a goal, as in the designs. */}
+      <ul className={`${s.lookOnly} ${s.legend}`} aria-label="Pillars">
+        {PILLARS.map((p) => (
+          <li key={p.id}><span className={`${s.legendDot} ${s[`dot_${p.id}`]}`} aria-hidden="true" />{p.label}</li>
+        ))}
+      </ul>
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowShort(win)}</p>}
-      {/* G-13: the month review, open from the last 3 days. */}
-      <p className={s.empty}>
-        <Link to={`/goals/review/${month}`} className={s.textLink}>
-          Review {monthName(month)}
-        </Link>
-      </p>
+      {/* G-13: the month review, open from the last 3 days. In Dawn and Dusk it's a card (the designs'
+          weekly review card; WMT has a month review, not a weekly one). */}
+      <div className={s.reviewCard}>
+        <p className={`${s.lookOnly} ${s.reviewEyebrow}`}>Month review</p>
+        <p className={`${s.lookOnly} ${s.reviewText}`}>Look back at {monthName(month)} and choose what carries on.</p>
+        <p className={s.empty}>
+          <Link to={`/goals/review/${month}`} className={s.textLink}>
+            Review {monthName(month)}
+          </Link>
+        </p>
+      </div>
+      {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
+      <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
+        + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
+      </Link>
     </>
   );
 }
@@ -177,9 +194,11 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
         <span className={s.goalText}>
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
-            {ticks} of {goal.target_value} {goal.target_unit}
+            <span className={s.lookOnly}>{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
+            <span>{ticks} of {goal.target_value} {goal.target_unit}</span>
           </span>
         </span>
+        <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
       </button>
       {onShare && goalPercent(ticks, goal.target_value) === 100 && (
         <CardOffer text="Goal reached, alhamdulillah." label={`Share “${goal.title}”`} onShare={onShare} />
