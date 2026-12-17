@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { checkScreen, watch } from './support';
 
+// A dev preview page. The test reads each card's own blob: URL with fetch to check it's a PNG, which
+// the Content-Security-Policy (AUD-07) rightly refuses: the app never fetches its own blob: or data:
+// URLs. So this one spec runs without the policy; every other spec runs with it.
+test.use({ bypassCSP: true });
+
 test('all ten share examples render ivory 9:16 PNGs', async ({ page }, testInfo) => {
   const seen = watch(page);
   await page.goto('/dev/share-cards');

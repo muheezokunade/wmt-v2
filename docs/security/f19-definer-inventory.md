@@ -46,7 +46,7 @@ Ranked by the most sensitive table each one writes, then by who can call it. "Wh
 | `public.due_webhook_retries(p_limit integer default 20)` | service role / owner only | skip, webhook_events | none seen | yes | 20270220107000_refund_retries.sql |
 | `public.import_legacy_money(p_space uuid,p_member uuid,p_legacy_user uuid,p_rows jsonb)` | service role / owner only | money_budget_items, money_entries, money_goals, money_legacy_rows, money_months | service_role check | yes | 20270102090000_money.sql |
 | `public.mark_webhook_event(p_id uuid, p_result text)` | service role / owner only | webhook_events | none seen | yes | 20261230090000_payment_webhooks.sql |
-| `public.reconcile_payments(p_from timestamptz, p_to timestamptz, p_paystack jsonb)` | service role / owner only | audit_log, payment_reconciliations | none seen | yes | 20270202130000_admin_payments.sql |
+| `public.reconcile_payments(p_from timestamptz, p_to timestamptz, p_paystack jsonb)` | service role / owner only | audit_log, payment_reconciliations | none seen | yes | 20270221452000_aud06_reconciliation_by_space.sql |
 | `public.record_admin_refund_update(p_request text, p_provider_id bigint, p_state text)` | service role / owner only | audit_log, refunds | none seen | yes | 20270202130000_admin_payments.sql |
 | `public.record_webhook_event(p_event text, p_key text, p_signature_ok boolean, p_payload )` | service role / owner only | webhook_events | none seen | yes | 20261230090000_payment_webhooks.sql |
 | `public.renewal_failed(p_reference text, p_reason text)` | service role / owner only | invoices, payments | none seen | yes | 20270120090000_renewals.sql |

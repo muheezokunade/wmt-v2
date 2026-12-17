@@ -35,7 +35,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Main just before #417 (the F-07 fix), so this stays provable now that main has it.
+          ref: bcca158fad26158a2aa06b83fdf1c2fe8f2215c4
           path: baseline
           persist-credentials: false
       - uses: actions/setup-node@v4

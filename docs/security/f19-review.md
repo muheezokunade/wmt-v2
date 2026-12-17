@@ -45,7 +45,9 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_extension` | from the item; caller owns it | self | OK (no membership check, low) |
 | `request_move` (MG-04) | `is_member`, and only the WMT Space (the old app's); own request only, one open at a time | self | OK |
 | `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
+| `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
+| `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |

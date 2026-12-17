@@ -18,6 +18,8 @@ export type MissItem = {
   status: MissStatus;
   note: string | null;
   submitted_at: string | null;
+  /** D-05c: recorded in the app, or said to be sent in the WhatsApp group, which counts once an admin confirms it. */
+  submitted_via?: 'app' | 'whatsapp' | null;
   /** What was sent for it. Whether you may play it is the file's own rule. */
   file_id?: string | null;
   /** A pardon for that day is being decided: what I owe for it doesn't block ticking meanwhile (Muheez, 16 Dec). */
@@ -28,7 +30,7 @@ export type MissItem = {
 
 export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100, donation: 50, buddy_note: null };
 
-const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, file_id';
+const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, file_id';
 
 async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
   const ids = [...new Set(rows.map((r) => r.member_id))];
@@ -42,12 +44,15 @@ async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissI
   });
 }
 
+/** D-05c: sent on WhatsApp and not checked yet. Until an admin confirms it, it's still owed (private.overdue_items). */
+export const awaitsCheck = (i: Pick<MissItem, 'status' | 'submitted_via'>) => i.status === 'submitted' && i.submitted_via === 'whatsapp';
+
 /**
  * Marks what is held by an open pardon request, the way private.overdue_items judges it. If that can't be
  * read, the items still show, as not held: the server decides whether a tick counts.
  */
 async function withHolds(items: MissItem[]): Promise<MissItem[]> {
-  const mine = items.filter((i) => i.status === 'open' && i.owner_id === i.member_id);
+  const mine = items.filter((i) => (i.status === 'open' || awaitsCheck(i)) && i.owner_id === i.member_id);
   const first = mine[0];
   if (!first) return items;
   try {
@@ -97,18 +102,34 @@ export function useMissItem(id: string | undefined) {
   });
 }
 
+/** Whether this Space lets members send their notes in the WhatsApp group (space_settings.miss_notes_whatsapp). */
+export function useWhatsappNotes(spaceId: string | undefined) {
+  return useQuery({
+    queryKey: ['miss-notes-whatsapp', spaceId ?? 'none'],
+    enabled: Boolean(spaceId),
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().from('space_settings').select('miss_notes_whatsapp').eq('space_id', spaceId as string).single();
+      if (error) throw error;
+      return Boolean((data as { miss_notes_whatsapp: boolean }).miss_notes_whatsapp);
+    },
+  });
+}
+
 async function rpc(name: string, args: Record<string, unknown>) {
   const { data, error } = await supabase().rpc(name, args);
   if (error) throw new Error(error.message);
   return data as unknown;
 }
 export const submitMissItem = (itemId: string, fileId: string) => rpc('submit_miss_item', { p_item: itemId, p_file: fileId });
+export const submitMissItemWhatsapp = (itemId: string) => rpc('submit_miss_item_whatsapp', { p_item: itemId });
 export const bailOutMissItem = (itemId: string) => rpc('bail_out_miss_item', { p_item: itemId }) as Promise<number>;
 
 const FAILURES: Record<string, string> = {
   too_short: 'That recording is too short. Record the full length and send it again.',
   wrong_file: "That file can't be used for this. Try again.",
   file_already_used: 'That file was already sent for another missed day. Please send a new one.',
+  whatsapp_off: 'Sending on WhatsApp is turned off here now. Record your voice note in the app.',
   not_open: 'This has already been dealt with.',
   not_enough_coins: "You don't have enough coins for that bail-out.",
   no_bail_out: "A buddy note can't be bailed out.",
@@ -139,6 +160,11 @@ const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother'
  */
 export function missCard(items: MissItem[], timeZone: string, now = Date.now()): { text: string; label: string; to: string; blocked: boolean } | null {
   const open = items.filter((i) => i.status === 'open').sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
+  // Something to do comes before something to wait for.
+  const waiting = items.find((i) => awaitsCheck(i) && !i.held && Date.parse(i.due_at) <= now);
+  if (waiting && !open.some((i) => Date.parse(i.due_at) <= now && !i.held)) {
+    return { text: 'Waiting for an admin to check your WhatsApp voice note. You can tick again once they confirm it.', label: 'See it', to: `/today/item/${waiting.id}`, blocked: true };
+  }
   const item = open.find((i) => Date.parse(i.due_at) <= now && !i.held) ?? open.find((i) => !i.held) ?? open[0];
   if (!item) return null;
   const overdue = Date.parse(item.due_at) <= now && !item.held;

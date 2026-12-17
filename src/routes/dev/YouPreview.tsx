@@ -9,7 +9,7 @@ import { profileKey, type Profile } from '../../lib/you';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
- * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
+ * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
@@ -68,6 +68,7 @@ export function YouPreview() {
     qc.setQueryData(['admin-missed', SPACE.id], {
       items: [
         item('h', 'Halimah', { status: 'submitted', submitted_at: hoursFromNow(-1), file_id: 'f1', file: { duration_seconds: 312, mime: 'audio/webm' } }),
+        ...(params.has('whatsapp') ? [item('w', 'Maryam', { status: 'submitted', submitted_via: 'whatsapp', submitted_at: hoursFromNow(-5) })] : []),
         item('z', 'Zainab', { kind: 'buddy_note', min_seconds: 120, member_id: 'h', member: { first_name: 'Halimah' } }),
         item('t', 'Tunde', { kind: 'donation', min_seconds: null, amount_kobo: 500000, due_at: hoursFromNow(6), status: 'submitted', submitted_at: hoursFromNow(-3), file_id: 'f2', file: { duration_seconds: null, mime: 'image/jpeg' } }),
         item('k', 'Kareem', { kind: 'donation', min_seconds: null, amount_kobo: 500000, status: 'bailed_out', bailed_at: hoursFromNow(-20) }),
@@ -112,6 +113,11 @@ export function YouPreview() {
       ext('x2', 'Tunde', 'renewal', 'pending'),
       ext('x3', 'Kareem', 'donation', 'approved', { new_due_at: inDays(6), note: 'Thank you for asking early.' }),
       ext('x4', 'Zainab', 'renewal', 'declined', { note: 'Please pay this week.' }),
+    ]);
+    // D-21: who used "I slept off" (/dev/you/slept-off).
+    qc.setQueryData(['admin-slept-off', SPACE.id], [
+      { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah' },
+      { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
     ]);
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;

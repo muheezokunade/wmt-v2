@@ -181,6 +181,11 @@ insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
 
+-- AUD-06: each Space has its own nightly check with Paystack.
+insert into public.payment_reconciliations (space_id, window_from, window_to, paystack_count, wmt_count, ok) values
+  ('0000000a-0000-0000-0000-000000000000', now() - interval '1 day', now(), 0, 0, true),
+  ('0000000b-0000-0000-0000-000000000000', now() - interval '1 day', now(), 0, 0, true);
+
 -- G-07: each Space has its own course, schedule, lesson, log, break and milestone.
 insert into public.learn_courses (space_id, user_id, title, starts_on)
 select space_id, user_id, 'Course isolation', current_date from public.memberships
@@ -253,6 +258,10 @@ insert into public.extension_requests (space_id, user_id, kind, subscription_id,
 insert into public.move_requests (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
+-- D-21: an "I slept off" use each.
+insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00');
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
