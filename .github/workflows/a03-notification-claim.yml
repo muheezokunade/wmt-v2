@@ -18,7 +18,9 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          # Main just before #363 (A-03), so the red stays provable after A-03 merged: on later PRs that
+          # touch the sender (F-02 #287 hit this), the PR's base already has the fix.
+          ref: 5c6d7f274467d8c40105631cf5e595a8d7d01fc9
           path: baseline
           persist-credentials: false
       - uses: supabase/setup-cli@v1
