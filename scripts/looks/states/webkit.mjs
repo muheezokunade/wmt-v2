@@ -133,9 +133,7 @@ async function check(item, look, width) {
         for (let i = 0; i < problems.length; i += 1) if (!problems[i].startsWith('could read only') && before.has(plain(problems[i]))) problems[i] = 'main too: ' + problems[i];
         if (problems[0].startsWith('WebKit could not')) problems.push('but it can on main');
       } catch (error) {
-        // On main the same recorder now fails one step earlier (its button never takes the click), so a timeout there
-        // is the same "can't reach it", not a new problem.
-        if (outOfReach(item.name) && problems.length === 1 && problems[0].startsWith('WebKit could not') && /toBeVisible|Timeout \d+ms exceeded/.test(error.message)) { unchecked.push(`${item.name} ${width} ${look}`); return; }
+        if (outOfReach(item.name) && problems.length === 1 && problems[0].startsWith('WebKit could not') && error.message.includes('toBeVisible')) { unchecked.push(`${item.name} ${width} ${look}`); return; }
         problems.push('main: ' + error.message.split('\n')[0]);
       }
     }

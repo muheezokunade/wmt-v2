@@ -10,6 +10,7 @@ import {
   goalWindow,
   monthName,
   monthStart,
+  nextMonthStart,
   PILLARS,
   useGoalProgress,
   useGoals,
@@ -157,8 +158,9 @@ function ThisMonth({
           </Link>
         </p>
       </div>
-      <Link to="/goals/new" className={`${s.lookOnly} ${s.addGoal}`}>
-        + Add a goal for {monthName(month)}
+      {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
+      <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
+        + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
       </Link>
     </>
   );
