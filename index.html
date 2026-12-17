@@ -10,7 +10,7 @@
       (() => {
         if ('__WMT_LOOKS_ON__' !== 'true') return;
         const path = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-        if (['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
+        if (['/', '/about', '/how-it-works', '/rules', '/manifesto', '/2027', '/dev/website'].includes(path)
             || /^(?:\/dev)?\/join(?:\/|$)/.test(path) || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path)) return;
         let look;
         try { look = localStorage.getItem('wmt.look'); } catch {}
