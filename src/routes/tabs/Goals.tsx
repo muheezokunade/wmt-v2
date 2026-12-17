@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, TabHeader, Tabs } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -32,7 +32,8 @@ export function Component() {
   const myInitials = useMyInitials();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const view = VIEWS.some((v) => v.id === pathname) ? pathname : '/goals';
+  const here = pathname.replace(/^\/dev/, '');
+  const view = VIEWS.some((v) => v.id === here) ? here : '/goals';
   const space = useSpace();
   const auth = useAuth();
   const today = new Date();
@@ -54,7 +55,7 @@ export function Component() {
       <div className={s.body}>
         {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} />}
         {view === '/goals/year' && (
-          <>
+          <div data-sky-end="" ref={skyEnd} >
             <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
             {/* G-13: the year Wrapped. */}
             <p className={s.empty}>
@@ -62,7 +63,7 @@ export function Component() {
                 Your {today.getFullYear()} Wrapped
               </Link>
             </p>
-          </>
+          </div>
         )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
@@ -85,13 +86,14 @@ function ThisMonth({
 }) {
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
+  const themed = useThemed();
   const name = monthName(month).toUpperCase();
 
   if (loading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
 
   if (!goals?.length) {
     return (
-      <>
+      <div data-sky-end="" ref={skyEnd} >
         <p className={s.empty}>Your month starts with one goal.</p>
         <ButtonLink to="/goals/new" block>
           Add a goal
@@ -103,7 +105,7 @@ function ThisMonth({
             </ButtonLink>
           </div>
         )}
-      </>
+      </div>
     );
   }
 
@@ -113,12 +115,14 @@ function ThisMonth({
 
   return (
     <>
-      <div className={s.heroBleed}>
+      <div data-sky-end="" ref={skyEnd} className={s.heroBleed}>
         <Hero
           label={`${name} · ${left === 0 ? 'LAST DAY' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`}`}
           value={String(monthPct)}
           unit="%"
           line="of this month's targets reached"
+          progress={themed ? monthPct : undefined}
+          progressLabel="This month's targets"
           large
         >
           {win.open && (
@@ -179,9 +183,11 @@ function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
 function Archive({ spaceId, userId, before }: { spaceId: string; userId: string | null; before: string }) {
   const months = usePastMonths(spaceId, userId, before);
   if (months.isLoading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
-  if (!months.data?.length) return <p className={s.empty}>Past months show here once a month has ended.</p>;
+  if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>
+      {/* The sky is the page's, so all three tabs carry it; here it's a strip above the list. */}
+      <div data-sky-end="" ref={skyEnd} />
       {months.data.map((m) => (
         <div key={m.month} className={s.goal} style={{ padding: '18px 0' }}>
           <span className={s.goalTitle}>

@@ -97,6 +97,9 @@ export const routes: RouteObject[] = [
       // G-06: certificates, each printable with its public code.
       { handle: { title: "Certificates" }, path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
       { handle: { title: "Certificate" }, path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
+      // G-18: a medal for each certificate, to turn over in 3D (behind VITE_MEDALS).
+      { handle: { title: "Medals" }, path: '/you/medals', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalsRoute })) },
+      { handle: { title: "Medal" }, path: '/you/medals/:id', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalRoute })) },
       { handle: { title: "Delete account" }, path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
       { handle: { title: "Leave and grace" }, path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
@@ -119,6 +122,7 @@ export const routes: RouteObject[] = [
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
+  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
@@ -137,6 +141,8 @@ export const routes: RouteObject[] = [
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [
       { index: true, lazy: () => import('../routes/tabs/Goals') },
+      { path: 'year', lazy: () => import('../routes/tabs/Goals') },
+      { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
@@ -191,6 +197,7 @@ export const routes: RouteObject[] = [
       { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
     ],
   },
+  { path: '/dev/medals/:id?', lazy: () => import('../routes/dev/MedalsPreview') },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },

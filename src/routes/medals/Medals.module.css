@@ -1,0 +1,11 @@
+/* G-18: the medal case. */
+.body { padding: 8px var(--page-x) 32px; }
+.none { margin: 12px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
+.h2 { margin: 32px 0 0; font-size: var(--fs-subtitle); font-weight: 700; }
+.grid { margin: 12px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 20px 14px; }
+.medal { display: block; padding: 6px 4px; border-radius: var(--radius-button); color: var(--ink); text-align: center; text-decoration: none; }
+.title { display: block; margin-top: 6px; font-size: var(--fs-body); line-height: 1.25rem; font-weight: 600; overflow-wrap: anywhere; }
+.line { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+.one { display: grid; justify-items: center; padding-top: 8px; text-align: center; }
+.detail { margin: 22px 0 0; max-width: 36ch; line-height: 1.5rem; color: var(--ink-soft); }
+.certificate { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ink); font-weight: 600; }
