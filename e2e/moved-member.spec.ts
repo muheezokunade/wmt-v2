@@ -4,13 +4,13 @@ import { expect, test } from '@playwright/test';
 // D-11 (Reviewer, #27, 12 Dec): a member moved from the old app signs in for the first time.
 // e2e/setup-signup.mjs and e2e/setup-moved.sql make them as the move does: an account they never
 // made, a family, and a migration.id_map row. They see the short welcome: about me, the covenant,
-// the family consent and their family; no focus, blockers or starter plan.
+// the family consent and their family; no focus, blockers or starter plan. Then the manifesto (MAN-01), once.
 const file = 'e2e/.auth/signup.json';
 const moved = existsSync(file)
   ? (JSON.parse(readFileSync(file, 'utf8')) as { moved?: { email: string; code: string; ready?: boolean } }).moved ?? null
   : null;
 
-test('a member moved from the old app: code sign-in, about me, covenant, consent, their family', async ({ page }, testInfo) => {
+test('a member moved from the old app: code sign-in, about me, covenant, consent, their family, the manifesto once', async ({ page }, testInfo) => {
   test.skip(!moved, 'needs the staging moved member (CI only)');
   test.skip(!moved?.ready, 'from_old_app is not on staging yet (its migration applies on merge)');
   test.skip(testInfo.project.name !== '390', 'runs once');
@@ -44,4 +44,22 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
   await expect(page.getByRole('img', { name: 'Step 3 of 3' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your family will see your day.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // MAN-01: the family, then the manifesto, the last step of joining. Its button finishes joining and stays on screen.
+  await page.getByRole('button', { name: 'I agree' }).click();
+  await expect(page.getByRole('heading', { name: 'One final connection.' })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/welcome\/manifesto$/, { timeout: 30_000 });
+  await expect(page.getByRole('heading', { level: 1, name: 'The WMT Manifesto' })).toBeVisible();
+  const bismillah = page.getByRole('button', { name: "I've read it, Bismillah" });
+  await expect(bismillah).toBeInViewport();
+  await bismillah.click();
+  await expect(page).toHaveURL(/\/(community\/family|today)$/, { timeout: 30_000 });
+
+  // Shown once: after a reload the welcome steps never come back, and the manifesto opens as a page to read again.
+  await page.goto('/today');
+  await expect(page).toHaveURL(/\/today$/, { timeout: 30_000 });
+  await page.goto('/welcome/manifesto');
+  await expect(page).toHaveURL(/\/you\/manifesto$/, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: "I've read it, Bismillah" })).toHaveCount(0);
 });

@@ -3,7 +3,7 @@ import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './RouteFocus';
 
-import { Home, Info as WebsiteInfo } from '../routes/website/Website';
+import { Home, Info as WebsiteInfo, ManifestoPage } from '../routes/website/Website';
 
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
@@ -14,6 +14,8 @@ export const routes: RouteObject[] = [
   ...['/about', '/how-it-works', '/rules'].map((path) => ({
     path, Component: WebsiteInfo,
   })),
+  // MAN-01: the manifesto on the website.
+  { path: '/manifesto', Component: ManifestoPage },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
   { path: '/dev/website', Component: Home },
@@ -96,6 +98,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
       // G-05: rewards for earned coins (behind the coin_shop flag).
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
+      // MAN-01: the manifesto, from Settings → About.
+      { handle: { title: "Our manifesto" }, path: '/you/manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
       // PAY-02: plan, Pay with Paystack Popup, payments.
       { handle: { title: "Membership" }, path: '/you/membership', lazy: () => import('../routes/you/Membership') },
       // G-06: certificates, each printable with its public code.
@@ -192,7 +196,15 @@ export const routes: RouteObject[] = [
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      // MAN-01: Our manifesto.
+      { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
     ],
+  },
+  // MAN-01: the family, then the manifesto, the last step of joining.
+  {
+    path: '/dev/welcome',
+    lazy: () => import('../routes/dev/WelcomePreview').then((m) => ({ Component: m.WelcomePreview })),
+    children: [{ path: ':step', lazy: () => import('../routes/welcome/Welcome') }],
   },
   // G-02 slice 2: the Seasons tab and a season page with sample data.
   {

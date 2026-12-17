@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../components/ui';
+import { Button, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
@@ -12,14 +12,16 @@ import {
   onboardingMessage, saveAboutMe, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
 import { profileKey, useProfile } from '../../lib/you';
+import { ManifestoText } from '../manifesto/ManifestoText';
 import s from './Welcome.module.css';
 
 /**
  * The first 10 days (D-11; 07 C20; canvas First 10 days 1 to 6): six short steps after joining.
  * 1 name, Brother/Sister and 18+; 2 what you want to make progress on; 3 what gets in the way;
  * 4 a starter plan (actions start tomorrow); 5 the covenant; 6 consent for the family to see
- * your day (DEC-15), then the family reveal. "Save and finish later" opens the app; Today keeps a
- * checklist card until it's done.
+ * your day (DEC-15), then the family reveal, then the manifesto (MAN-01, /welcome/manifesto): "I've read
+ * it, Bismillah" finishes joining. "Save and finish later" opens the app; Today keeps a checklist card
+ * until it's done. Finishing is the saved choice, so a member who has finished never sees it again.
  */
 
 const STEPS = 6;
@@ -63,7 +65,8 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
 
 export function Component() {
   const params = useParams();
-  const step = Math.max(1, Math.min(STEPS, Number(params.step) || 1));
+  const reading = params.step === 'manifesto';
+  const step = reading ? STEPS : Math.max(1, Math.min(STEPS, Number(params.step) || 1));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const space = useSpace();
@@ -83,6 +86,8 @@ export function Component() {
   const [accepted, setAccepted] = useState(false);
   const [consented, setConsented] = useState(false);
   const [busy, setBusy] = useState(false);
+  // MAN-01: set when "I've read it, Bismillah" finishes joining here, so it goes on to the family, not to the read-again page.
+  const [finished, setFinished] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -355,6 +360,41 @@ export function Component() {
     );
   }
 
+  // MAN-01: the manifesto comes last, after the consent and the family.
+  if (reading) {
+    if (onboarding.isPending || consent.isPending || profile.isPending) return <Frame step={6}>{null}</Frame>;
+    if (onboarding.data?.completed_at && !finished) return <Navigate to="/you/manifesto" replace />;
+    const at = onboarding.data?.step ?? 1;
+    if (at < 6) return <Navigate to={`/welcome/${at}`} replace />;
+    if (!consented && !hasFamilyConsent(consent.data, profile.data?.family_visibility_at)) return <Navigate to="/welcome/6" replace />;
+    return (
+      <Frame step={6} onBack={() => go(6)}>
+        <ManifestoText level={1} heroRef={skyEnd}>
+          <div className={s.read}>
+            {errorLine}
+            <Button
+              block
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const doneAt = await completeOnboarding(space.id);
+                  setFinished(true);
+                  // Mark it done here first, so the gate doesn't send the member back before the refetch.
+                  queryClient.setQueryData(onboardingKey(space.id, userId as string), (o: Onboarding | null | undefined) => ({
+                    step: 6, focus: o?.focus ?? [], blockers: o?.blockers ?? [], completed_at: doneAt ?? new Date().toISOString(),
+                  }));
+                  navigate(family.data ? '/community/family' : '/today', { replace: true });
+                })
+              }
+            >
+              I&apos;ve read it, Bismillah
+            </Button>
+          </div>
+        </ManifestoText>
+      </Frame>
+    );
+  }
+
   // Step 6: first the separate consent (DEC-15), then the family.
   if (!consented) {
     return (
@@ -416,21 +456,8 @@ export function Component() {
       <p className={s.note}>Tasks begin tomorrow. Nothing will be counted against you today.</p>
       <div className={s.spacer} />
       {errorLine}
-      <Button
-        block
-        disabled={busy}
-        onClick={() =>
-          void run(async () => {
-            const at = await completeOnboarding(space.id);
-            // Mark it done here first, so the gate doesn't send the member back before the refetch.
-            queryClient.setQueryData(onboardingKey(space.id, userId as string), (o: Onboarding | null | undefined) => ({
-              step: 6, focus: o?.focus ?? [], blockers: o?.blockers ?? [], completed_at: at ?? new Date().toISOString(),
-            }));
-            navigate(family.data ? '/community/family' : '/today', { replace: true });
-          })
-        }
-      >
-        {family.data ? 'Say salaam to your family' : 'Go to Today'}
+      <Button block onClick={() => navigate('/welcome/manifesto')}>
+        Continue
       </Button>
     </Frame>
   );
