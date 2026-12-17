@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The three local servers the state checks use. Usage: scripts/looks/states/serve.sh ../wmt-main
+# (a main checkout with its own node_modules). Stop them with Ctrl-C, or kill this script.
+set -euo pipefail
+main=$(cd "${1:?the path of a local main checkout}" && pwd)
+node scripts/looks/prepare-baseline.mjs "$main"
+cp src/routes/dev/LooksStatesPreview.tsx "$main/src/routes/dev/"
+line="  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },"
+grep -qF "$line" "$main/src/app/routes.tsx" || sed -i "\|path: '/dev/looks/\*'|a\\$line" "$main/src/app/routes.tsx"
+# Addresses nothing listens on: the checks answer them inside the browser (harness.mjs).
+if [ -z "${VITE_SUPABASE_URL:-}" ]; then
+  export VITE_SUPABASE_URL=http://127.0.0.1:5199 VITE_SUPABASE_ANON_KEY=local-stub VITE_FILES_URL=http://127.0.0.1:5198 VITE_QURAN_READER_URL=http://127.0.0.1:5197
+fi
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+(cd "$main" && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) &
+VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort &
+VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort &
+wait

@@ -134,6 +134,7 @@ export const routes: RouteObject[] = [
   ...storeRoutes('/store'),
   { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
+  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
@@ -152,6 +153,8 @@ export const routes: RouteObject[] = [
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [
       { index: true, lazy: () => import('../routes/tabs/Goals') },
+      { path: 'year', lazy: () => import('../routes/tabs/Goals') },
+      { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
