@@ -96,8 +96,8 @@ begin
   insert into public.subscriptions (space_id, user_id, plan_id, status, cancelled_at, ended_at) values (v_space, m[7], v_plan, 'cancelled', now(), now()) returning id into v_sub;
   insert into public.membership_exits (space_id, user_id, subscription_id, cancelled_at, access_until, in_trial, days_remaining, amount_kobo, voice_notes)
     values (v_space, m[7], v_sub, now(), now() + interval '12 days', false, 12, 6000000, 12);
-  insert into public.payment_reconciliations (window_from, window_to, paystack_count, wmt_count, ok, missing_in_wmt, amount_mismatch, status_mismatch) values
-    (now() - interval '48 hours', now(), 12, 11, false,
+  insert into public.payment_reconciliations (space_id, window_from, window_to, paystack_count, wmt_count, ok, missing_in_wmt, amount_mismatch, status_mismatch) values
+    (v_space, now() - interval '48 hours', now(), 12, 11, false,
      jsonb_build_array(jsonb_build_object('reference', 'th01-sample-one', 'amount_kobo', 500000, 'paid_at', now() - interval '1 day')),
      '[{"reference": "th01-sample-two", "paystack_kobo": 500000, "wmt_kobo": 450000}]',
      '[{"reference": "th01-sample-three", "paystack_status": "reversed", "wmt_status": "success", "invoice_status": "paid"}]');
