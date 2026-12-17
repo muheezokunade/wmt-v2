@@ -36,11 +36,11 @@ export async function filesWhenDbDrops() {
 export async function notificationWhenDbDrops() {
   const result = { rejected: false, claimAttempts: 0, pushes: 0, reports: 0 };
   return withFakeFetch(url => {
-    if (url.origin === DB && url.pathname === '/rest/v1/rpc/claim_notifications') {
+    if (url.origin === DB && url.pathname === '/rest/v1/rpc/claim_notification_batch') {
       result.claimAttempts++;
       return dropTransport();
     }
-    if (url.origin === DB && url.pathname === '/rest/v1/rpc/report_notification') result.reports++;
+    if (url.origin === DB && url.pathname === '/rest/v1/rpc/report_notifications') result.reports++;
     return neverForward(url);
   }, async () => {
     try {
@@ -126,24 +126,30 @@ export async function interruptedSender() {
   return withFakeFetch((url, init) => {
     if (url.origin !== DB) return neverForward(url);
     const args = JSON.parse(init.body);
-    if (url.pathname === '/rest/v1/rpc/claim_notifications') {
+    if (url.pathname === '/rest/v1/rpc/claim_notification_batch') {
       // Each clock tick represents a minute. The SQL lease is separately checked by pgTAP.
+      const stale = [];
       for (const [id, claim] of sending) {
         if (minute - claim.minute >= 10) {
           sending.delete(id);
-          queued.unshift(claim.row);
+          stale.push(claim.row);
         }
       }
-      const batch = queued.splice(0, args.p_limit);
+      queued.unshift(...stale);
+      // F-02: one push per (single-device) row, plus the claim and the one batch report.
+      const batch = queued.splice(0, args.p_budget - 2);
       claimed.push(batch.length);
       for (const row of batch) sending.set(row.id, { row, minute });
       return Response.json(batch);
     }
-    if (url.pathname !== '/rest/v1/rpc/report_notification') return neverForward(url);
-    if (acknowledged === 100 && !dropped) { dropped = true; return dropTransport(); }
-    if (!args.p_sent || !sending.delete(args.p_id)) throw new Error('Incorrect delivery report');
-    acknowledged++;
-    return Response.json(null);
+    if (url.pathname !== '/rest/v1/rpc/report_notifications') return neverForward(url);
+    // Lose the third run's whole batch report: its deliveries are ambiguous until the lease ends.
+    if (acknowledged >= 96 && !dropped) { dropped = true; return dropTransport(); }
+    for (const report of args.p_reports) {
+      if (!report.sent || !sending.delete(report.id)) throw new Error('Incorrect delivery report');
+      acknowledged++;
+    }
+    return Response.json(args.p_reports.length);
   }, async () => {
     const tick = () => notifications({ SUPABASE_URL: DB, SUPABASE_SERVICE_KEY: 'fixture-only',
       SEND_ENABLED: 'true', VAPID_PUBLIC_KEY: 'fixture-only', VAPID_PRIVATE_KEY: 'fixture-only' },
