@@ -11,6 +11,8 @@
  * only moves bytes to and from R2. It never holds the Supabase service key.
  */
 
+import { isSpaceOrigin } from '../../shared/spaceHost';
+
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
@@ -21,6 +23,8 @@ export interface Env {
   ALLOWED_ORIGINS: string;
   /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
   ALLOW_PREVIEW_ORIGINS?: string;
+  /** "true" only once Spaces have their own addresses (MT-08): also allow https://<space>.wemovetomorrow.com. */
+  ALLOW_SPACE_ORIGINS?: string;
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
   /** F-08: Sentry for this Worker; set at deploy time from the SENTRY_DSN repository variable. */
@@ -78,6 +82,7 @@ function allowedOrigin(origin: string | null, env: Env): string | null {
   if (!origin) return null;
   const listed = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
   if (listed.includes(origin)) return origin;
+  if (env.ALLOW_SPACE_ORIGINS === 'true' && isSpaceOrigin(origin)) return origin;
   return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
 }
 
