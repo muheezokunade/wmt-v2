@@ -4,6 +4,8 @@
 --   at 80% or below they stay open and owed, and the voucher is still spent for the month;
 --   when the day counts, an earlier bail-out comes back as a refund row;
 --   if ticking takes the day above 80% and back down, what was voided is owed again (review, Claude 4).
+--   the day the voucher is used on counts on its own: what the reopened day still owes can't make it
+--   missed, and blocks again from the next day (Muheez, 17 Dec: "Today counts").
 -- Space S (WMT rules: 80% standard, notes and a donation, I slept off on). No buddies, so each
 -- member owes a voice note and a donation for a missed day. Every member is in Lagos.
 --   u1: 5 actions (4 of 5 = 80%). u2: 11 actions (9 of 11 = 81%). u3: ticks nothing after the voucher.
@@ -11,7 +13,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(24);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('d21b0000-0000-4000-8000-0000000000e1', 'd21b-u1@example.test'),
@@ -140,6 +142,22 @@ select pg_temp.tick(2, n, '2027-03-10') from generate_series(7, 9) n;
 reset role;
 select is(pg_temp.items(2) || ' / ' || pg_temp.status(2), 'donation=void,reflection_note=void / met 81',
   'D-21b: ticking back to 9 of 11 voids them again');
+
+-- 11 March, the day u1 used the voucher on: she ticks all 5 and her day counts, though the 10th's note is
+-- still owed (Muheez, 17 Dec: "Today counts"). The window ends at the 11th's own cutoff, 22:00Z.
+select pg_temp.at('2027-03-11 21:00+00');
+select pg_temp.act_as(1);
+select pg_temp.tick(1, n, '2027-03-11') from generate_series(1, 5) n;
+reset role;
+select pg_temp.at('2027-03-11 22:05+00');
+select private.close_member_day('d21b0000-0000-4000-8000-0000000000a1', 'd21b0000-0000-4000-8000-0000000000e1', '2027-03-11');
+select is((select status::text || ' ' || pct from public.day_results
+            where user_id = 'd21b0000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), 'perfect 100',
+  'D-21b: the day u1 used the voucher on counts at 100%, though the reopened day''s note is still owed');
+select is((select count(*)::int from public.miss_items
+            where member_id = 'd21b0000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), 0,
+  'D-21b: and it asks for no new note or donation');
+select is(pg_temp.items(1), 'donation=bailed_out,reflection_note=open', 'D-21b: the 10th''s note is still owed');
 
 -- After the window: what u1 and u3 owe blocks ticking again; the voucher is spent ---------------
 select pg_temp.at('2027-03-12 08:00+00');

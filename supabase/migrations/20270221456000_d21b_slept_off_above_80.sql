@@ -7,6 +7,9 @@
 --   3. When the reopened day ends above the Space's standard (more than 80% for WMT), its items are voided
 --      as for any counted day, and any bail-out for them comes back as a refund row (private.settle, F-18).
 --      At 80% or below the items stay open and owed, and the voucher is still used for the month.
+--   4. The day the voucher is used on counts on its own (Muheez, 17 Dec: "Today counts"). What the
+--      reopened day still owes can't make that day missed when it closes; it blocks again only after
+--      that cutoff, so from the next day.
 -- This replaces D-21's "the day's open items are voided at once, and no money moves back".
 -- Each function is otherwise as 20270221450000 (overdue_items, use_slept_off) and 20270221440000
 -- (sync_miss_items) left it.
@@ -27,8 +30,12 @@ as $$
            select 1 from public.pardon_requests r
             where r.space_id = i.space_id and r.member_id = i.member_id and r.day = i.day
               and r.created_at <= p_at and coalesce(r.decided_at, 'infinity') > p_at))
-     -- D-21b: while I slept off holds the day open, what that day owes doesn't block ticking.
-     and not private.slept_off_open(i.space_id, i.member_id, i.day, p_at)
+     -- D-21b: while I slept off holds the day open, what that day owes doesn't block ticking, and it
+     -- can't make the day the voucher was used on missed when that day closes at the window's end
+     -- (open_until is that cutoff, so the end is included here). It blocks again from the next day.
+     and not exists (select 1 from public.slept_off_uses u
+                      where u.space_id = i.space_id and u.user_id = i.member_id and u.day = i.day
+                        and u.used_at <= p_at and p_at <= u.open_until)
   union all
   select (jsonb_populate_record(null::public.miss_items, jsonb_build_object(
            'id', s.id, 'space_id', s.space_id, 'owner_id', s.user_id, 'member_id', s.user_id,
