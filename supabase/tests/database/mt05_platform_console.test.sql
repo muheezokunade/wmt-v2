@@ -71,10 +71,18 @@ insert into public.goals (id, space_id, owner_id, month, pillar, title, target_v
 insert into public.tasks (id, space_id, owner_id, goal_id, title, effective_from) values ('05000000-0000-4000-8000-0000000000d3', pg_temp.sp(), pg_temp.u(3), '05000000-0000-4000-8000-0000000000c3', 'Synthetic action', '2027-03-05');
 create function pg_temp.tick(p_day date) returns jsonb language sql as $$ select public.set_task_done('05000000-0000-4000-8000-0000000000d3', p_day, true, gen_random_uuid(), null) $$;
 create function pg_temp.sub(n int) returns public.subscriptions language sql as $$ select x from public.subscriptions x where id = ('05000000-0000-4000-8000-0000000000b' || n)::uuid $$;
+-- This Space's days only: on a copy of staging the whole job has thousands of other days to close first.
+create function pg_temp.close_days() returns void language plpgsql as $$
+begin
+  for i in 1 .. 60 loop
+    exit when private.enqueue_day_closes(private.rules_now(), 60, 500, pg_temp.sp()) = 0;
+    perform private.process_day_close_batch(private.rules_now(), 500, pg_temp.sp());
+  end loop;
+end $$;
 select pg_temp.act_as(3), pg_temp.at('2027-03-05 18:00+00');
 select lives_ok($$ select pg_temp.tick('2027-03-05') $$, 'MT-05: the 5th, done');
 select pg_temp.act_as(0), pg_temp.at('2027-03-06 22:30+00');
-select lives_ok($$ select private.close_due_days() $$, 'MT-05: the 5th and 6th close');
+select lives_ok($$ select pg_temp.close_days() $$, 'MT-05: the 5th and 6th close');
 select is((select string_agg(day || ' ' || status, ',' order by day) from public.day_results where user_id = pg_temp.u(3) and day >= '2027-03-05'), '2027-03-05 perfect,2027-03-06 missed', 'MT-05: one perfect, one missed');
 select is((select string_agg(kind || ' ' || due_at at time zone 'UTC', ',') from public.miss_items where owner_id = pg_temp.u(3)), 'reflection_note 2027-03-07 08:00:00', 'MT-05: with a voice note due at 9am on the 7th');
 insert into public.extension_requests (id, space_id, user_id, kind, subscription_id, reason, deadline) values ('05000000-0000-4000-8000-0000000000f3', pg_temp.sp(), pg_temp.u(3), 'renewal', '05000000-0000-4000-8000-0000000000b3', 'Synthetic reason', '2027-03-12 09:00+00');
@@ -118,7 +126,7 @@ select is((select status || ' ' || deadline at time zone 'UTC' from public.exten
 select pg_temp.act_as(3);
 select lives_ok($$ select pg_temp.tick('2027-03-20') $$, 'MT-05: she can tick again');
 select pg_temp.act_as(0), pg_temp.at('2027-03-20 22:30+00');
-select lives_ok($$ select private.close_due_days() $$, 'MT-05: the days catch up');
+select lives_ok($$ select pg_temp.close_days() $$, 'MT-05: the days catch up');
 select is((select string_agg(distinct status::text, ',') || ' ' || count(*) from public.day_results where user_id = pg_temp.u(3) and day between '2027-03-07' and '2027-03-20'), 'free 14', 'MT-05: every one of them free');
 select is((select count(*)::int from public.miss_items where owner_id = pg_temp.u(3)), 1, 'MT-05: and nothing new is owed');
 
