@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
-import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
+import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, rememberBismillah, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
@@ -18,6 +18,7 @@ import { AyahSheet } from './AyahSheet';
 import { ReaderSettings } from './ReaderSettings';
 import { qpcFont } from './qpcFont';
 import { ReaderText } from './ReaderText';
+import { ReaderOpening } from './ReaderOpening';
 
 // G-15 speed: open the connections to the Mushaf fonts and the reader Worker as soon as the reader's
 // code arrives, while the member's Qur'an settings are still loading from Supabase.
@@ -115,6 +116,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const browsing = Boolean(initialPlace?.browse) || initialPage !== start.page;
   const minOffset = browsing ? 1 - initialPage : 0;
   const lastLoadedPage = useRef<number>();
+  const [opened, setOpened] = useState(false);
   const openedTarget = useRef(false);
   const [session] = useState(() => crypto.randomUUID());
   const [offset, setOffset] = useState(0);
@@ -183,6 +185,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   useEffect(() => {
     if (!reading.data || reading.data.page !== page || lastLoadedPage.current === page) return;
     lastLoadedPage.current = page;
+    setOpened(true);
+    rememberBismillah(reading.data);
     const ayah = !openedTarget.current && target
       ? reading.data.verses.find((item) => item.key === target)
       : undefined;
@@ -361,7 +365,8 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         </button>
       </div>
 
-      {reading.isPending && <div className={s.pagePlaceholder} role="status">
+      {reading.isPending && !opened && <ReaderOpening label="Loading page…" />}
+      {reading.isPending && opened && <div className={s.pagePlaceholder} role="status">
         <span className={s.assistive}>Loading page…</span>
         {Array.from({ length: 15 }, (_, index) => <span key={index} aria-hidden="true" />)}
       </div>}
@@ -586,7 +591,7 @@ export function Component() {
     <SubHeader title="Mushaf" backTo={backTo} />
     <div className={s.reader}>{reader.isError
       ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
-      : <ScreenSkeleton label="Loading your reader" hero={false} rows={8} />}</div>
+      : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
   return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}
