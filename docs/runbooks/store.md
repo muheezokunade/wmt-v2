@@ -36,6 +36,8 @@ Each product says how its share is worked out: a percentage of the price, a perc
 1. **Muheez decides:** products, prices, stock, delivery options and their prices, the share, how long to keep the details of delivered orders (kept for now), and who handles refunds and returns.
 2. The store's terms, returns and privacy wording.
 3. A test payment on staging, from bag to receipt, by card and by bank transfer. Then a refund.
-4. Set `platform_flags.merch_store` to on.
+4. **A check that a person is buying** (Turnstile, as on sign-up) on the checkout. Without it, a few addresses could hold a whole limited drop for 45 minutes at a time.
+5. Set `platform_flags.merch_store` to on. Products can only be saved while it's on, so add them hidden, check them, then show them.
+6. The Worker takes **test keys only** (`storeCheckout` in `workers/payments/src/store.ts`). Taking real money means removing that line, in its own PR, on Muheez's word.
 
-**To close it at once:** set `merch_store` to off. Nobody can start an order. Payments already under way are still recorded.
+**To close it at once:** set `merch_store` to off. Nobody can start an order or change a product. Payments already under way are still recorded, and paid orders can still be packed and sent.

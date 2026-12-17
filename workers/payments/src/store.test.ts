@@ -58,6 +58,12 @@ describe('G-05b: buying', () => {
     expect(names(), 'a payment may exist, so the sweep asks first').not.toContain('drop_store_order');
   });
 
+  it('refuses anything but a test key, before any stock is taken', async () => {
+    const response = await handle(new Request('https://pay.example.test/v1/store/checkout', { method: 'POST', headers: { Origin: 'https://app.example.test' }, body: JSON.stringify(bag) }), { ...env, PAYSTACK_SECRET_KEY: 'mock-not-test' }, { later: () => undefined });
+    expect([response.status, await response.json()]).toEqual([503, { error: 'test_mode_only' }]);
+    expect(names()).toEqual([]);
+  });
+
   it('refuses other sites, and bodies that aren’t a bag, before touching the database', async () => {
     expect((await buy(bag, 'https://evil.example.test')).status).toBe(403);
     for (const body of [null, 'x', {}, { ...bag, delivery_id: 'x' }, { ...bag, buyer: { name: 'x'.repeat(20_000) } }]) expect((await buy(body)).status).toBeGreaterThanOrEqual(400);

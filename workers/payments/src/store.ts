@@ -34,6 +34,9 @@ export async function storeCheckout(request: Request, env: Env): Promise<Respons
   if (request.method === 'OPTIONS') return new Response(null, { status: origin ? 204 : 403, headers: cors(origin) });
   if (!origin) return reply(403, { error: 'origin_not_allowed' }, null);
 
+  // Test keys only, until Muheez opens the store for real. Before any stock is taken.
+  if (!env.PAYSTACK_SECRET_KEY.startsWith('sk_test_')) return reply(503, { error: 'test_mode_only' }, origin);
+
   const raw = await request.text();
   if (raw.length > MAX_BODY) return reply(413, { error: 'too_large' }, origin);
   let body: { items?: unknown; delivery_id?: unknown; buyer?: unknown };

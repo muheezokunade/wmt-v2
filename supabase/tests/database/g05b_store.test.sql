@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(73);
+select plan(75);
 set local wmt.test_now = '2027-03-01T09:00:00Z';
 
 insert into auth.users (id, email) values ('d0500000-0000-4000-8000-000000000001', 'g05b-owner@example.test'), ('d0500000-0000-4000-8000-000000000002', 'g05b-member@example.test'), ('d0500000-0000-4000-8000-000000000003', 'g05b-other@example.test');
@@ -36,6 +36,9 @@ reset role; select pg_temp.sign_in('3');
 select throws_ok($$ select public.store_admin((select wmt from ids)) $$, '42501', null, 'G-05b: the owner of another Space can''t');
 select throws_ok($$ select public.store_admin('d0500000-0000-4000-8000-0000000000aa') $$, '42501', null, 'G-05b: nor open one of their own');
 reset role; select pg_temp.sign_in('1');
+select throws_ok($$ select public.save_store_product((select wmt from ids), null, '{"slug":"early","name":"Early","type":"tote","price_kobo":800000}') $$, 'P0001', 'feature_paused', 'G-05b: off, not even an admin can save a product');
+select throws_ok($$ select public.save_store_delivery((select wmt from ids), null, 'Early', 0, false, true) $$, 'P0001', 'feature_paused', 'G-05b: nor a delivery option');
+reset role; update public.platform_flags set enabled = true where key = 'merch_store'; select pg_temp.sign_in('1');
 insert into k select 'tote', public.save_store_product((select wmt from ids), null, '{"slug":"sample-tote","name":"Sample tote","type":"tote","price_kobo":800000,"shown":true,"contribution":{"basis":"revenue","value":10},"variants":[{"id":"new-1","colour":"Ivory","hex":"#efe6d3","size":null,"stock":3},{"id":"new-2","colour":"Green","hex":"#1f5a4c","size":null,"stock":20}]}');
 insert into k select 'tee', public.save_store_product((select wmt from ids), null, '{"slug":"sample-tee","name":"Sample tee","type":"tee","price_kobo":1500000,"shown":true,"contribution":{"basis":"revenue","value":null},"variants":[{"id":"new-1","colour":"Charcoal","hex":"#3d4146","size":"M","stock":5}]}');
 insert into k select 'later', public.save_store_product((select wmt from ids), null, '{"slug":"sample-later","name":"Sample later","type":"tumbler","price_kobo":1800000,"shown":true,"drop_at":"2027-04-01T00:00:00Z","variants":[{"id":"new-1","colour":"Ivory","hex":"#efe6d3","size":null,"stock":5}]}');
@@ -51,6 +54,7 @@ select throws_ok($$ select public.save_store_product((select wmt from ids), null
 reset role;
 
 -- Closed, then open
+update public.platform_flags set enabled = false where key = 'merch_store';
 select is(public.store_catalogue(), '{"open": false, "products": [], "delivery": []}'::jsonb, 'G-05b: closed: nobody sees a product');
 select throws_ok($$ select public.begin_store_order(pg_temp.bag('tote', 'tote-ivory', 1), pg_temp.id('pickup'), pg_temp.buyer(), 'v1') $$, 'P0001', 'feature_paused', 'G-05b: closed: nobody can buy');
 update public.platform_flags set enabled = true where key = 'merch_store';

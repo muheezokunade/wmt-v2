@@ -1,7 +1,9 @@
 -- G-05b (#27, 17 Dec): the merch store's records and rules. Claude 4's screens (#495) read these; the payments Worker
 -- takes the money. No products, prices or delivery options are made here: they are Muheez's.
---   * Off everywhere: platform_flags.merch_store. While it's off the catalogue is empty and no order can start. A payment
---     already made is still recorded.
+--   * Off everywhere: platform_flags.merch_store. While it's off the catalogue is empty, no order can start, and no
+--     product or delivery option can be saved, as in the coin shop (G-05). What's already paid for carries on: the
+--     payment is recorded, and the order can be packed and sent.
+--   * To get products ready before anyone sees them: switch it on and leave them hidden (shown = false).
 --   * The page sends what was picked and how many. Every price, total and share is worked out here.
 --   * Stock is taken when the order starts and held for 45 minutes. Unpaid by then, it goes back.
 --   * An order is paid only when the Worker has checked the payment with Paystack (apply_store_payment).
@@ -9,20 +11,8 @@
 --   * A buyer's name, email, phone and address are kept on the order and nowhere else. Admins of the WMT Space read them
 --     through store_admin. The receipt (store_order) never has them. An order nobody paid loses them after 7 days.
 
-do $$
-declare v_keys text;
-begin
-  select string_agg(distinct quote_literal(m[1]), ', ') into v_keys
-    from pg_catalog.pg_constraint c, regexp_matches(pg_catalog.pg_get_constraintdef(c.oid), '''([a-z0-9_]+)''', 'g') m
-   where c.conname = 'platform_flags_key_check' and c.conrelid = 'public.platform_flags'::regclass;
-  if v_keys is null then raise exception 'platform_flags_key_check was not found'; end if;
-  if position('''merch_store''' in v_keys) = 0 then
-    execute 'alter table public.platform_flags drop constraint platform_flags_key_check, add constraint platform_flags_key_check check (key in (' || v_keys || ', ''merch_store''))';
-  end if;
-end $$;
-insert into public.platform_flags (key, enabled, reason)
-values ('merch_store', false, 'G-05b: off until Muheez sets the products and prices and opens the store')
-on conflict (key) do nothing;
+-- MT-04's function: one more allowed name, off, and every other flag stays as it is.
+select private.allow_feature_flag('merch_store', 'G-05b: off until Muheez sets the products and prices and opens the store');
 
 create function private.store_on() returns boolean language sql stable security definer set search_path = ''
 as $$ select exists (select 1 from public.platform_flags where key = 'merch_store' and enabled) $$;
@@ -372,6 +362,9 @@ begin
 end;
 $$;
 
+create function private.store_open_only() returns void language plpgsql stable security definer set search_path = ''
+as $$ begin if not private.store_on() then raise exception 'feature_paused' using errcode = 'P0001'; end if; end; $$;
+
 create function public.store_admin(p_space uuid) returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
 begin
@@ -396,6 +389,7 @@ as $$
 declare v_id uuid := p_id; v jsonb; v_kept uuid[] := '{}'; v_row uuid; v_at integer := 0; v_bundle boolean := p_product ->> 'type' = 'bundle'; v_before jsonb;
 begin
   perform private.store_admin_only(p_space);
+  perform private.store_open_only();
   if v_id is null then
     insert into public.store_products (space_id, slug, name, type, price_kobo) values (p_space, p_product ->> 'slug', p_product ->> 'name', p_product ->> 'type', (p_product ->> 'price_kobo')::bigint) returning id into v_id;
   else
@@ -449,6 +443,7 @@ as $$
 declare v_id uuid := p_id;
 begin
   perform private.store_admin_only(p_space);
+  perform private.store_open_only();
   if v_id is null then
     insert into public.store_delivery (space_id, name, price_kobo, needs_address, shown) values (p_space, btrim(p_name), p_price_kobo, p_needs_address, p_shown) returning id into v_id;
   else
@@ -479,7 +474,7 @@ end;
 $$;
 
 revoke execute on function private.store_on(), private.store_product_json(public.store_products), private.store_order_json(public.store_orders), private.store_share(public.store_products, integer),
-  private.store_give_back(uuid), private.store_admin_only(uuid) from public, anon, authenticated;
+  private.store_give_back(uuid), private.store_admin_only(uuid), private.store_open_only() from public, anon, authenticated;
 revoke execute on function public.store_catalogue(), public.store_order(text) from public;
 grant execute on function public.store_catalogue(), public.store_order(text) to anon, authenticated;
 revoke execute on function public.store_admin(uuid), public.save_store_product(uuid, uuid, jsonb), public.save_store_delivery(uuid, uuid, text, bigint, boolean, boolean), public.move_store_order(uuid, text, text) from public, anon;
