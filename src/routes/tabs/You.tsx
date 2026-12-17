@@ -5,6 +5,7 @@ import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
+import { medalsEnabled } from '../../lib/medals';
 import { useMyDay } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
@@ -15,7 +16,7 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
 /**
  * You (07 C18; canvas You): profile with streak, belt and XP; this week; belt journey; rows;
  * sign out. Streak, XP and this week come from the day engine (D-03) through my_day (D-02).
- * Medals come with G-06.
+ * Medals (G-18) show once VITE_MEDALS is on.
  */
 export function Component() {
   const unread = useUnreadCount();
@@ -114,6 +115,7 @@ export function Component() {
           <Row title="History and insights" subline="Every day since you joined" tag="soon" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
+          {medalsEnabled && <Row title="Medals" subline="For belts, streaks and seasons" to="/you/medals" />}
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
