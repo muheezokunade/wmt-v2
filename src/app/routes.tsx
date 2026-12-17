@@ -101,6 +101,9 @@ export const routes: RouteObject[] = [
       // G-06: certificates, each printable with its public code.
       { handle: { title: "Certificates" }, path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
       { handle: { title: "Certificate" }, path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
+      // G-18: a medal for each certificate, to turn over in 3D (behind VITE_MEDALS).
+      { handle: { title: "Medals" }, path: '/you/medals', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalsRoute })) },
+      { handle: { title: "Medal" }, path: '/you/medals/:id', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalRoute })) },
       { handle: { title: "Delete account" }, path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
       { handle: { title: "Leave and grace" }, path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
@@ -201,6 +204,7 @@ export const routes: RouteObject[] = [
       { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
     ],
   },
+  { path: '/dev/medals/:id?', lazy: () => import('../routes/dev/MedalsPreview') },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },
