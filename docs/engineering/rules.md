@@ -37,7 +37,7 @@ These are places where the current code does something different from what 07 sa
 | Rule | Enforced in | Status | Production |
 |---|---|---|---|
 | Ticks saved durably with a mutation ID; retries never double-count | `supabase/migrations/20260716150000_durable_checkin_mutations.sql:10`, `supabase/migrations/20260801120000_member_task_timezones.sql:171` | Matches | not checked |
-| A tick made before the cutoff can sync for up to 14 days (DEC-22) | `supabase/migrations/20260726010000_extend_offline_checkin_sync_window.sql:108`, `src/utils/offlineSyncQueue.js:584` | Matches | not checked |
+| A tick made before the cutoff can sync for up to 14 days (DEC-22) | `supabase/migrations/20260726010000_extend_offline_checkin_sync_window.sql:108`, `src/utils/offlineSyncQueue.js:584` | Changed in v2 (AUD-01): up to 2 hours after the cutoff; older days only through I slept off | `supabase/tests/database/aud01_backdated_ticks.test.sql` |
 | A day changed after it closed is flagged to admins and corrected with reversing ledger rows | none | New in v2 | not checked |
 | Cutoff 11pm in the member's own time zone, default Africa/Lagos | `src/constants/app.js:66`, `src/utils/date.js:4`, `src/utils/date.js:21`, `supabase/migrations/20260801223000_fix_timezone_status_sync_regression.sql:1` | Matches | not checked |
 | 9am and 72-hour deadlines on the member's own clock | `supabase/migrations/20261026120000_fix_member_buddy_penalty_visibility.sql:60`, `:76` | Differs (D1) | not checked |

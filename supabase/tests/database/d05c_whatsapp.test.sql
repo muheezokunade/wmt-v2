@@ -158,7 +158,7 @@ select lives_ok($$ select public.submit_miss_item_whatsapp((pg_temp.item('d5c000
 select ok((select pg_temp.owed('d5c00000-0000-4000-8000-0000000000e2', '2027-03-13 10:00+00')), 'D-05c: and waits for the admin too');
 reset role;
 
--- D-21: reopening a day with the voucher drops a note nobody has checked --------------------------------
+-- D-21b: reopening a day with the voucher leaves a note nobody has checked as it is, and it doesn't block the day
 select pg_temp.at('2027-03-12 22:05+00');
 update public.miss_items set status = 'confirmed', confirmed_at = '2027-03-11 06:00+00' where owner_id = 'd5c00000-0000-4000-8000-0000000000e1' and day < '2027-03-12';
 select private.close_member_day('d5c00000-0000-4000-8000-0000000000a1', 'd5c00000-0000-4000-8000-0000000000e1', '2027-03-12');
@@ -168,7 +168,9 @@ select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
 select public.submit_miss_item_whatsapp((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id);
 select lives_ok($$ select public.use_slept_off('d5c00000-0000-4000-8000-0000000000a1', '2027-03-12') $$, 'D-05c: she uses "I slept off" for the 12th');
 reset role;
-select is((select status::text from public.miss_items where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id), 'void', 'D-05c: the note she said she sent for it is waived, so it can''t block the reopened day');
+select is((select status::text from public.miss_items where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id)
+          || ' / ' || (select count(*) from private.overdue_items('d5c00000-0000-4000-8000-0000000000a1', 'd5c00000-0000-4000-8000-0000000000e1', '2027-03-13 07:00+00')),
+  'submitted / 0', 'D-21b: the note she said she sent stays submitted, and while the day is open it blocks nothing');
 
 select throws_ok($$ update public.miss_items set submitted_via = 'whatsapp', file_id = 'd5c00000-0000-4000-8000-0000000000f1', submitted_at = now() where id = (pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-12', 'reflection_note')).id $$, '23514', null, 'D-05c: a WhatsApp note never has a file');
 

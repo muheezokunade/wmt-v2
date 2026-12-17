@@ -179,10 +179,10 @@ it('says where the time went, and checks a member with Supabase once a minute, n
 
   const first = await call();
   expect(first.status).toBe(200);
-  expect(first.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, cache;desc="miss";dur=\d+, qf;dur=\d+, total;dur=\d+$/);
+  expect(first.headers.get('Server-Timing')).toMatch(/^auth;desc="supabase";dur=\d+, cache;desc="miss";dur=\d+, qf;dur=\d+, total;dur=\d+$/);
   await Promise.resolve();
   const second = await call();
-  expect(second.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, cache;desc="hit";dur=\d+, total;dur=\d+$/);
+  expect(second.headers.get('Server-Timing')).toMatch(/^auth;desc="cached";dur=\d+, cache;desc="hit";dur=\d+, total;dur=\d+$/);
   expect(second.headers.get('Timing-Allow-Origin')).toBe('https://wmt-v2.pages.dev');
   expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(1);
 });
@@ -202,4 +202,59 @@ it('G-15 speed: the browser keeps the CORS answer for 2 hours, so a page is one 
   expect(preflight.status).toBe(204);
   expect(preflight.headers.get('Access-Control-Allow-Headers')).toBe('Authorization');
   expect(preflight.headers.get('Access-Control-Max-Age')).toBe('7200');
+});
+
+it('G-15d speed: a member token signed with the project key is checked in the Worker, with no call to Supabase', async () => {
+  vi.resetModules();
+  const { handle: fresh } = await import('./index');
+  const supabase = 'https://db.example.test';
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+  const publicJwk = { ...await crypto.subtle.exportKey('jwk', pair.publicKey), kid: 'key-1', alg: 'ES256', use: 'sig' };
+  const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const sign = async (claims: Record<string, unknown>, kid = 'key-1') => {
+    const body = encode({ alg: 'ES256', kid, typ: 'JWT' }) + '.' + encode(claims);
+    const signature = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, new TextEncoder().encode(body)));
+    return body + '.' + btoa(String.fromCharCode(...signature)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const member = { iss: supabase + '/auth/v1', aud: 'authenticated', role: 'authenticated', sub: 'b0200000-0000-4000-8000-0000000000e1', exp: now + 3600 };
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    urls.push(url);
+    if (url.endsWith('/auth/v1/.well-known/jwks.json')) return Response.json({ keys: [publicJwk] });
+    if (url.endsWith('/auth/v1/user')) return new Response(null, { status: 200 });
+    if (url.endsWith('/oauth2/token')) return Response.json({ access_token: 'mock-provider-token', expires_in: 3600 });
+    return Response.json({ verses: [{ verse_key: '1:1', juz_number: 1, text_qpc_hafs: 'fixture' }], pagination: { next_page: null } });
+  }));
+  const entries = new Map<string, Response>();
+  const cache = {
+    match: async (key: Request) => entries.get(key.url)?.clone(),
+    put: async (key: Request, value: Response) => { entries.set(key.url, value); },
+  } as unknown as Cache;
+  const env = { QF_CLIENT_ID: 'mock-client', QF_CLIENT_SECRET: 'mock-secret', SUPABASE_URL: supabase, SUPABASE_ANON_KEY: 'mock-anon' };
+  const call = (token: string) => fresh(new Request('https://worker.example.test/v1/mushaf/1', {
+    headers: { Origin: 'https://wmt-v2.pages.dev', Authorization: 'Bearer ' + token },
+  }), env, { waitUntil: (promise: Promise<unknown>) => void promise }, cache);
+
+  const first = await call(await sign(member));
+  expect(first.status).toBe(200);
+  expect(first.headers.get('Server-Timing')).toMatch(/^auth;desc="jwt";dur=\d+, /);
+  // Another member's token: checked with the key already fetched.
+  expect((await call(await sign({ ...member, sub: 'b0200000-0000-4000-8000-0000000000e2' }))).status).toBe(200);
+  // Turned away here, without asking Supabase: expired, another project, signed out (anon), a forged signature.
+  expect((await call(await sign({ ...member, exp: now - 10 }))).status).toBe(401);
+  expect((await call(await sign({ ...member, iss: 'https://other.example.test/auth/v1' }))).status).toBe(401);
+  expect((await call(await sign({ ...member, role: 'anon', aud: 'anon' }))).status).toBe(401);
+  const forged = (await sign(member)).split('.');
+  expect((await call(forged[0] + '.' + encode({ ...member, sub: 'someone-else' }) + '.' + forged[2])).status).toBe(401);
+  expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(0);
+  expect(urls.filter((url) => url.endsWith('/jwks.json'))).toHaveLength(1);
+
+  // A legacy (HS256) token, or a key the project doesn't publish, is checked with Supabase as before.
+  const legacy = encode({ alg: 'HS256', typ: 'JWT' }) + '.' + encode(member) + '.c2lnbmF0dXJl';
+  const legacyAnswer = await call(legacy);
+  expect(legacyAnswer.status).toBe(200);
+  expect(legacyAnswer.headers.get('Server-Timing')).toMatch(/^auth;desc="supabase";dur=\d+, /);
+  expect((await call(await sign(member, 'rotated-away'))).status).toBe(200);
+  expect(urls.filter((url) => url.endsWith('/auth/v1/user'))).toHaveLength(2);
 });

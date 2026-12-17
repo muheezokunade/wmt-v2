@@ -7,7 +7,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(30);
+select plan(31);
 
 insert into auth.users (id, email) values
   ('f1820000-0000-4000-8000-0000000000a1', 'f18-g2-a@example.test'),
@@ -153,10 +153,19 @@ select is((select count(*)::int from public.coin_ledger where space_id = 'f18200
 -- Correction: an offline tick for 11 Jan made before its lock syncs, so 11 Jan counts. Its items
 -- are voided and both bail-outs refunded.
 select set_config('wmt.test_now', '2030-01-13 09:00+00', true) is null;
--- The overdue 12 Jan items block new ticks, but an offline tick made before them still counts (DEC-22).
+-- AUD-01: the member can no longer send it herself 2 days late, whatever time her phone claims.
 select pg_temp.as_user('f1820000-0000-4000-8000-0000000000a1');
-select public.set_task_done('f1820000-0000-4000-8000-0000000000c1', '2030-01-11', true, gen_random_uuid(), '2030-01-11 20:00+00');
+select throws_ok($$ select public.set_task_done('f1820000-0000-4000-8000-0000000000c1', '2030-01-11', true, gen_random_uuid(), '2030-01-11 20:00+00') $$,
+  'P0001', null, 'AUD-01: a tick for 11 Jan sent on the 13th, stamped before the lock, is refused');
 reset role;
+-- So the correction arrives as the engine sees one (a tick on the day, then the day judged again).
+alter table public.task_days disable trigger task_days_lock;
+insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
+values ('f1820000-0000-4000-8000-000000000001', 'f1820000-0000-4000-8000-0000000000c1', 'f1820000-0000-4000-8000-0000000000a1',
+        '2030-01-11', true, '2030-01-11 20:00+00', gen_random_uuid())
+on conflict (task_id, day) do update set done = true, ticked_at = excluded.ticked_at;
+alter table public.task_days enable trigger task_days_lock;
+select private.close_member_day('f1820000-0000-4000-8000-000000000001', 'f1820000-0000-4000-8000-0000000000a1', '2030-01-11');
 select is((select string_agg(kind::text || '=' || status::text, ',' order by kind) from public.miss_items
             where space_id = 'f1820000-0000-4000-8000-000000000001' and day = '2030-01-11' and member_id = 'f1820000-0000-4000-8000-0000000000a1'),
   'reflection_note=void,buddy_note=void,donation=void', 'F18-G2 correction: the day counts, so its items are voided');

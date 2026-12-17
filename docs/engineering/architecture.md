@@ -49,7 +49,7 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 - **The day engine** (`20261209090000_day_engine.sql` and later): `task_days` hold ticks (each with a
   `mutation_id`, so a retry never counts twice); `private.close_member_day` scores a day into `day_results`
   (perfect, met at the Space standard, missed, or leave/free/no tasks), pays day coins and XP, and raises
-  missed-day items (`miss_items`). A late tick (synced within 14 days, DEC-22) re-scores with reversing rows.
+  missed-day items (`miss_items`). A late tick (synced within 2 hours of the cutoff, AUD-01; DEC-22 allowed 14 days) re-scores with reversing rows.
 - **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
   `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
   in `public` is executable by `anon`).
@@ -177,8 +177,9 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 - **Free tiers until go-live** (Dec-01, Workers Free, Supabase Free on staging): 5 crons per account and
   50 subrequests per Worker run shape the jobs (A-03, AP-08); production moves to Supabase Pro.
 - **Ledgers, not balances** (G-03): exact rebuilds and audits; costs more rows (retention, A-06).
-- **Offline-first ticks with a 14-day sync window** (DEC-22): members in poor signal don't lose a day; a
-  late tick re-scores with reversing rows. Went against the review's advice; watched in the beta.
+- **Offline-first ticks with a 2-hour sync window** (DEC-22, narrowed from 14 days by AUD-01): the phone's
+  tick time can't be checked, so a 14-day window let a member backdate a missed day to perfect. A tick
+  made before the cutoff still counts if it syncs within 2 hours; older days reopen only through I slept off.
 - **Web push, not native apps:** one codebase; iPhone needs the Home Screen install (iOS 16.4+).
 - **One Paystack account, owners paid outside the app** (Dec-55): no subaccounts to manage; manual payouts.
 - **Synthetic e2e members per PR and per run** instead of shared fixtures: no races between PRs; costs
