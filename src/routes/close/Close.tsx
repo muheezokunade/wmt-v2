@@ -130,6 +130,8 @@ export function Component() {
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
+    // Closing earns XP, and that can earn a belt: Today shows both when the member goes back, not up to a minute later.
+    if (!result.offline) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
     if (result.refused) {
       setError(result.refusedReason === 'wrong_file'
         ? "Your voice note couldn't be attached. Record it again, or write it instead."

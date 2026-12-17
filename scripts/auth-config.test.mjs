@@ -45,3 +45,34 @@ test('A-07: the sign-in health check wants 8 digits', () => {
   assert.ifError(result.error);
   assert.match(result.stdout, /ok {3}codes are 8 digits/);
 });
+
+// SESS-01 (Muheez, 17 Dec): members stay signed in until they sign out, so neither limit may be on.
+function against(mode, settings) {
+  return spawnSync(process.execPath, [
+    '--import', `data:text/javascript,globalThis.fetch=async()=>new Response(${encodeURIComponent(JSON.stringify(JSON.stringify(settings)))})`,
+    'scripts/auth-config.mjs', mode,
+  ], { encoding: 'utf8', env: { PROJECT_REF: 'fixture', SUPABASE_ACCESS_TOKEN: 'fixture', STAGING_EMAILS_PER_HOUR: '', SKIP_TEMPLATE_MATCH: '1' } });
+}
+
+test('SESS-01: the repo keeps both session limits off', () => {
+  const { sessions_timebox: timebox, sessions_inactivity_timeout: idle } = JSON.parse(readFileSync('supabase/auth.json', 'utf8'));
+  assert.deepEqual([timebox, idle], [0, 0]);
+});
+
+test('SESS-01: a limit set in the dashboard shows as a difference and fails the health check', () => {
+  for (const key of ['sessions_timebox', 'sessions_inactivity_timeout']) {
+    const settings = { sessions_timebox: 0, sessions_inactivity_timeout: 0, [key]: 24 };
+    assert.match(against('check', settings).stdout, new RegExp(`differs ${key}: 24 -> 0\\n`));
+    const health = against('health', settings);
+    assert.match(health.stdout, /FAIL members stay signed in/);
+    assert.notEqual(health.status, 0);
+  }
+});
+
+test('SESS-01: off is off, whether Supabase says 0 or null', () => {
+  for (const off of [0, null]) {
+    const settings = { sessions_timebox: off, sessions_inactivity_timeout: off };
+    assert.match(against('check', settings).stdout, /same {4}sessions_timebox\n {2}same {4}sessions_inactivity_timeout\n/);
+    assert.match(against('health', settings).stdout, /ok {3}members stay signed in/);
+  }
+});

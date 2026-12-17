@@ -253,6 +253,10 @@ insert into public.extension_requests (space_id, user_id, kind, subscription_id,
 insert into public.move_requests (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
+-- D-21: an "I slept off" use each.
+insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00');
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),

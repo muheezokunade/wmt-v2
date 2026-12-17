@@ -60,6 +60,7 @@ describe('Month review (G-13)', () => {
     view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
     expect(await screen.findByText('22')).toBeTruthy();
     expect(screen.getByText('on track · 4 perfect · 1 of 2 goals hit')).toBeTruthy();
+    const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(screen.getByText('HIT')).toBeTruthy();
     expect(screen.getByText('MISSED')).toBeTruthy();
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
@@ -69,6 +70,9 @@ describe('Month review (G-13)', () => {
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));
     expect(await screen.findByText('Saved. +50 XP for your month review.')).toBeTruthy();
+    // G-04: the XP and the belt it may have earned are read again for Today.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-day', TEST_SPACE.id] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
   });
 
   it('shares the month as a card (G-11)', async () => {

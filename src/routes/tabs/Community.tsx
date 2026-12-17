@@ -9,6 +9,7 @@ import { useMyInitials } from '../../lib/you';
 import { initials, useMyFamily } from '../../lib/families';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
+import { VoiceNotes } from '../community/VoiceNotes';
 import { SeasonsTab } from '../seasons/SeasonsTab';
 import s from '../feed/Feed.module.css';
 
@@ -19,6 +20,7 @@ const sections = [
   { id: 'wins', label: 'Wins' },
   { id: 'deeds', label: 'Good deeds' },
   { id: 'family', label: 'Family' },
+  { id: 'voices', label: 'Voice notes' },
   { id: 'announcement', label: 'Announcements' },
 ];
 
@@ -34,7 +36,7 @@ export function Component() {
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
   const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'rant';
-  const active = tab !== 'family' && tab !== 'seasons';
+  const active = tab !== 'family' && tab !== 'seasons' && tab !== 'voices';
   const feed = useFeed(space, tab, page, session, active);
   const write = useCommunityWrite();
   return (
@@ -106,6 +108,8 @@ export function Component() {
             <ButtonLink to="/community/family" block>
               Open your family
             </ButtonLink>
+          ) : tab === 'voices' ? (
+            <VoiceNotes spaceId={space} />
           ) : (
             <SeasonsTab spaceId={space} userId={user} />
           )}

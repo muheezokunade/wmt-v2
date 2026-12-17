@@ -9,6 +9,7 @@ const LINKS = [
   { to: '/admin/free-days', label: 'Free days' },
   { to: '/admin/missed-days', label: 'Missed days' },
   { to: '/admin/extensions', label: 'Extensions' },
+  { to: '/admin/slept-off', label: 'I slept off' },
   { to: '/admin/problems', label: 'Problems' },
 ];
 
