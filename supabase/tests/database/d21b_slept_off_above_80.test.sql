@@ -2,7 +2,8 @@
 --   using I slept off voids nothing on its own; while the day is open its items don't block ticking;
 --   the day's items are voided only when the reopened day ends above 80% (the Space's standard);
 --   at 80% or below they stay open and owed, and the voucher is still spent for the month;
---   when the day counts, an earlier bail-out comes back as a refund row.
+--   when the day counts, an earlier bail-out comes back as a refund row;
+--   if ticking takes the day above 80% and back down, what was voided is owed again (review, Claude 4).
 -- Space S (WMT rules: 80% standard, notes and a donation, I slept off on). No buddies, so each
 -- member owes a voice note and a donation for a missed day. Every member is in Lagos.
 --   u1: 5 actions (4 of 5 = 80%). u2: 11 actions (9 of 11 = 81%). u3: ticks nothing after the voucher.
@@ -10,7 +11,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(20);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('d21b0000-0000-4000-8000-0000000000e1', 'd21b-u1@example.test'),
@@ -48,6 +49,10 @@ create function pg_temp.at(p_ts text) returns void language sql as $$ select set
 create function pg_temp.tick(p_user int, p_n int, p_day text) returns jsonb language sql as $$
   select public.set_task_done(('d21b0000-0000-4000-8000-00000000' || lpad(p_user::text, 2, '0') || lpad(p_n::text, 2, '0'))::uuid,
                               p_day::date, true, gen_random_uuid(), null)
+$$;
+create function pg_temp.untick(p_user int, p_n int, p_day text) returns jsonb language sql as $$
+  select public.set_task_done(('d21b0000-0000-4000-8000-00000000' || lpad(p_user::text, 2, '0') || lpad(p_n::text, 2, '0'))::uuid,
+                              p_day::date, false, gen_random_uuid(), null)
 $$;
 create function pg_temp.items(p_user int) returns text language sql as $$
   select string_agg(kind::text || '=' || status::text, ',' order by kind::text) from public.miss_items
@@ -120,6 +125,21 @@ select is(pg_temp.bail_net(2), 0, 'D-21b: and the bail-out comes back (charge an
 select is((select count(*)::int from public.coin_ledger
             where user_id = 'd21b0000-0000-4000-8000-0000000000e2' and key like 'bail:%:c1' and amount = 50), 1,
   'D-21b: the refund is its own ledger row; the charge stays');
+
+-- u2 unticks 3 (a wrong tap): back to 6 of 11, the day is missed again and what it voided is owed again --
+select pg_temp.act_as(2);
+select pg_temp.untick(2, n, '2027-03-10') from generate_series(7, 9) n;
+reset role;
+select is(pg_temp.status(2), 'missed 54', 'D-21b: u2 unticks 3 and her day is missed again, 6 of 11');
+select is(pg_temp.items(2), 'donation=open,reflection_note=open',
+  'D-21b: and what it voided is owed again (the refunded bail-out is open to pay again)');
+select is(pg_temp.bail_net(2), 0, 'D-21b: her refund stands, so the donation is owed in full again');
+-- Ticking back above 80% voids them again.
+select pg_temp.act_as(2);
+select pg_temp.tick(2, n, '2027-03-10') from generate_series(7, 9) n;
+reset role;
+select is(pg_temp.items(2) || ' / ' || pg_temp.status(2), 'donation=void,reflection_note=void / met 81',
+  'D-21b: ticking back to 9 of 11 voids them again');
 
 -- After the window: what u1 and u3 owe blocks ticking again; the voucher is spent ---------------
 select pg_temp.at('2027-03-12 08:00+00');

@@ -74,7 +74,14 @@ begin
   end if;
 
   if exists (select 1 from public.slept_off_uses where space_id = p_space and user_id = p_user and day = p_day) then
-    return;                         -- D-21b: still missed after the voucher: what the day asked stays as it is
+    -- D-21b: still missed after the voucher: what the day asked stays as it is. If ticking had taken
+    -- the day above the standard and back down (review, Claude 4), what that voided is owed again,
+    -- as it stood: a handed-in note waits for review again, and a refunded bail-out is open to pay again.
+    update public.miss_items
+       set status = case when bailed_at is null and submitted_at is not null then 'submitted' else 'open' end::public.miss_item_status,
+           voided_at = null, bailed_at = null
+     where space_id = p_space and member_id = p_user and day = p_day and status = 'void';
+    return;
   end if;
 
   select * into s from public.space_settings where space_id = p_space;

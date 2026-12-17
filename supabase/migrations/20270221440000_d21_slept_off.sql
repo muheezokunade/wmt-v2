@@ -9,11 +9,8 @@
 --   * Not while a pardon for that day is being decided: the panel decides first.
 --   * No deadline: any missed day, however old, while the member has this month's voucher.
 --   * The day's missed-day items still open are voided at once, and the day asks for none again even
---     if it closes as missed once more. Submitted, confirmed and paid items are left as they are.
---     A pending extension request for a voided item is closed as expired.
---     [D-21b, 20270221456000, replaces this point: nothing is voided when the voucher is used; the day's
---     items are voided only if the reopened day ends above 80%, and then any bail-out for them is
---     refunded, as for any day that counts.]
+--     if it closes as missed once more. Submitted, confirmed and paid items are left as they are, and
+--     no money moves back. A pending extension request for a voided item is closed as expired.
 --   * The day stays open until the next cutoff after the use (the member's 11pm), at least an hour.
 --   * The buddy is told; owners and admins see every use; each use is in audit_log.
 --   * One use a month is a unique constraint, so two taps at once give one use (race test:
