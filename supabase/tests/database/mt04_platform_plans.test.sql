@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(38);
+select plan(40);
 
 insert into auth.users (id, email) select ('d0400000-0000-4000-8000-0000000000' || x)::uuid, 'mt04-' || x || '@example.test' from unnest(array['a0','a1','a2','a3','a4','a5','a6','b0']) x;
 insert into public.spaces (id, slug, name) values ('d0400000-0000-4000-8000-000000000001', 'mt04-a', 'Plans A'), ('d0400000-0000-4000-8000-000000000002', 'mt04-b', 'Plans B');
@@ -45,6 +45,7 @@ select lives_ok($$ select public.platform_save_plan('tiny', 'Tiny', 100000, 1, 4
 select lives_ok($$ select public.platform_set_space_plan('d0400000-0000-4000-8000-000000000001', 'tiny', 'active', '2027-04-01', 'Test') $$, 'MT-04: and gives it to a Space');
 select throws_ok($$ select public.platform_set_space_plan('d0400000-0000-4000-8000-000000000001', 'nothing') $$, 'P0001', 'plan_not_found', 'MT-04: only a plan that exists');
 select throws_ok($$ select public.platform_set_space_plan((select id from public.spaces where slug = 'wmt'), 'tiny') $$, 'P0001', 'space_exempt', 'MT-04: WMT stays exempt');
+select throws_ok($$ select public.platform_set_space_plan('d0400000-0000-4000-8000-000000000001', 'tiny', 'free for ever') $$, '22023', 'invalid_status', 'MT-04: nor with a status that doesn''t exist');
 reset role;
 select is((select string_agg(action, ', ' order by action) from public.audit_log where actor_id = 'd0400000-0000-4000-8000-0000000000f0' and action like 'platform_plan.%'), 'platform_plan.saved, platform_plan.set', 'MT-04: both are in the audit log');
 
@@ -100,6 +101,11 @@ select is((select count(*)::int from private.space_limits('d0400000-0000-4000-80
 select ok(not has_function_privilege('anon', 'public.space_plan(uuid)', 'execute') and not has_function_privilege('anon', 'public.platform_set_space_plan(uuid,text,text,timestamptz,text)', 'execute')
       and not has_function_privilege('anon', 'public.platform_save_plan(text,text,bigint,integer,integer,integer,boolean)', 'execute'), 'MT-04: nothing for anyone signed out');
 select ok(not has_function_privilege('authenticated', 'private.space_limits(uuid)', 'execute'), 'MT-04: the limits can''t be read directly');
+
+-- Another flag that got in first stays allowed.
+select private.allow_feature_flag('mt04_other', 'MT-04 test');
+select private.allow_feature_flag('platform_plans', 'MT-04 test');
+select is((select count(*)::int from public.platform_flags where key in ('mt04_other', 'platform_plans', 'move_me')), 3, 'MT-04: adding its flag keeps every other');
 
 select * from finish();
 rollback;

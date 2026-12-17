@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(61);
+select plan(69);
 
 insert into auth.users (id, email) select ('d0300000-0000-4000-8000-0000000000' || x)::uuid, 'mt03-' || x || '@example.test' from unnest(array['a0','a1','a2','f0','f1','f2','f3']) x;
 insert into public.spaces (id, slug, name) values ('d0300000-0000-4000-8000-000000000001', 'mt03-a', 'Payouts A'), ('d0300000-0000-4000-8000-000000000002', 'mt03-b', 'Payouts B');
@@ -43,6 +43,7 @@ select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000
 select is(public.payout_balance('d0300000-0000-4000-8000-000000000001'), null, 'MT-03: off, there is no balance');
 reset role;
 select throws_ok($$ select public.save_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0', 'Test Bank', 'Owner A', '1234', 'RCP_testaccount') $$, 'P0001', 'payouts_off', 'MT-03: off, no bank account is saved');
+select throws_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0') $$, 'P0001', 'payouts_off', 'MT-03: off, the Worker is told before it asks Paystack');
 update public.platform_flags set enabled = true, reason = 'MT-03 test' where key = 'owner_payouts';
 
 -- What's owed ---------------------------------------------------------------------------------------------
@@ -58,6 +59,9 @@ select throws_ok($$ select public.payout_balance('d0300000-0000-4000-8000-000000
 -- The bank account -----------------------------------------------------------------------------------------
 reset role;
 select throws_ok($$ select public.save_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a1', 'Test Bank', 'Not the owner', '1234', 'RCP_testaccount') $$, '42501', 'not_allowed', 'MT-03: only the Space''s owner sets the account');
+select throws_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a1') $$, '42501', 'not_allowed', 'MT-03: and nobody else can have an account looked up');
+select throws_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000002', 'd0300000-0000-4000-8000-0000000000a0') $$, '42501', 'not_allowed', 'MT-03: nor for a Space they don''t own');
+select lives_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0') $$, 'MT-03: the owner can');
 select pg_temp.act_as('f1');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'P0001', 'no_account', 'MT-03: no account, no payout');
 reset role;
@@ -74,6 +78,12 @@ select pg_temp.act_as('f3');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: nor can a WMT member');
 select pg_temp.act_as('f1', 'aal1');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: staff need the second step');
+-- f2 is WMT staff and owns the Space being paid too.
+reset role;
+update public.memberships set role = 'admin' where space_id = 'd0300000-0000-4000-8000-000000000001' and user_id = 'd0300000-0000-4000-8000-0000000000a0';
+insert into public.memberships (space_id, user_id, role) values ('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000f2', 'owner');
+select pg_temp.act_as('f2');
+select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'P0001', 'own_payout', 'MT-03: staff who own the Space can''t prepare its payout');
 select pg_temp.act_as('f1');
 select throws_ok($$ select public.prepare_payout((select id from public.spaces where slug = 'wmt')) $$, 'P0001', 'own_space', 'MT-03: WMT''s own money isn''t paid out');
 select lives_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'MT-03: a WMT admin prepares it');
@@ -81,7 +91,12 @@ select is((pg_temp.last()).amount_kobo, 865000::bigint, 'MT-03: for what''s owed
 select is(pg_temp.owed(), 0::bigint, 'MT-03: which is then spoken for');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'P0001', 'payout_open', 'MT-03: one at a time');
 select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, 'P0001', 'needs_second_person', 'MT-03: who prepared it can''t approve it');
+select pg_temp.act_as('f2');
+select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, 'P0001', 'own_payout', 'MT-03: nor can they be its second person');
 reset role;
+delete from public.memberships where space_id = 'd0300000-0000-4000-8000-000000000001' and user_id = 'd0300000-0000-4000-8000-0000000000f2';
+update public.memberships set role = 'owner' where space_id = 'd0300000-0000-4000-8000-000000000001' and user_id = 'd0300000-0000-4000-8000-0000000000a0';
+select throws_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0') $$, 'P0001', 'payout_open', 'MT-03: an open payout stops a new account before Paystack is asked');
 select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f1') $$, 'P0001', 'payout_not_approved', 'MT-03: unapproved, it can''t be sent');
 select throws_ok($$ select public.save_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0', 'Other Bank', 'Owner A', '5678', 'RCP_otheraccount') $$, 'P0001', 'payout_open', 'MT-03: the account can''t change under an open payout');
 select pg_temp.act_as('f0');
@@ -148,6 +163,7 @@ select is((select count(*)::int from public.space_payouts) + (select count(*)::i
 reset role;
 delete from public.platform_flags where key = 'owner_payouts';
 select is(private.payouts_on(), false, 'MT-03: no switch at all means off');
+select ok(not has_function_privilege('authenticated', 'public.check_payout_account(uuid,uuid)', 'execute') and not has_function_privilege('anon', 'public.check_payout_account(uuid,uuid)', 'execute'), 'MT-03: and nor does anyone signed in ask that check');
 select ok(not has_function_privilege('authenticated', 'public.save_payout_account(uuid,uuid,text,text,text,text)', 'execute')
       and not has_function_privilege('authenticated', 'public.claim_payout(uuid,uuid)', 'execute')
       and not has_function_privilege('authenticated', 'public.record_payout_result(text,text,bigint,text,text)', 'execute')

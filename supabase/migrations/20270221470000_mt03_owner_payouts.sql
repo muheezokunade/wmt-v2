@@ -4,17 +4,15 @@
 --     less refunds, seven days after it was paid. What earlier payouts covered is taken off, so a payment is paid
 --     out once, and a refund or chargeback that comes later is taken from the next payout.
 --   * A fee recorded by hand isn't owed: that money never reached Paystack. WMT's own Space isn't paid out.
---   * One person prepares, another approves. Both are owners or admins of the WMT Space at the second sign-in step.
+--   * One person prepares, another approves. Both are owners or admins of the WMT Space at the second sign-in step, and
+--     neither can be an owner of the Space being paid.
 --   * One payout at a time per Space. A failed or reversed transfer, or a cancelled payout, puts the money back to owed.
 --   * Never stored: a full account number. Paystack keeps it; here there's its last four digits and Paystack's code.
 --     A new account can't be paid for 24 hours, so a hijacked sign-in can't redirect a payout at once.
 --   * Every step is in audit_log.
 
-alter table public.platform_flags drop constraint platform_flags_key_check,
-  add constraint platform_flags_key_check check (key in ('payments_checkout', 'file_uploads', 'move_me', 'platform_plans', 'owner_payouts'));
-insert into public.platform_flags (key, enabled, reason)
-values ('owner_payouts', false, 'MT-03: off until Muheez decides how owners are paid (Dec-55)')
-on conflict (key) do nothing;
+-- MT-04's function: one more allowed name, off, and every other flag stays as it is.
+select private.allow_feature_flag('owner_payouts', 'MT-03: off until Muheez decides how owners are paid (Dec-55)');
 
 create function private.payouts_on() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -23,6 +21,12 @@ $$;
 create function private.is_platform_staff() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.spaces s where s.slug = 'wmt' and private.has_role(s.id, '{owner,admin}'))
+$$;
+
+-- The payout would go to this person: they own the Space, whatever else they are.
+create function private.owns_space(p_space uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.memberships where space_id = p_space and user_id = p_user and status = 'active' and role = 'owner')
 $$;
 
 create table public.space_payout_accounts (
@@ -144,6 +148,7 @@ begin
   if not private.is_platform_staff() then raise exception 'not_allowed' using errcode = '42501'; end if;
   if not private.payouts_on() then raise exception 'payouts_off' using errcode = 'P0001'; end if;
   if (select slug from public.spaces where id = p_space) is not distinct from 'wmt' then raise exception 'own_space' using errcode = 'P0001'; end if;
+  if private.owns_space(p_space, private.current_user_id()) then raise exception 'own_payout' using errcode = 'P0001'; end if;
   if not exists (select 1 from public.space_payout_accounts where space_id = p_space) then raise exception 'no_account' using errcode = 'P0001'; end if;
   perform pg_advisory_xact_lock(hashtextextended('mt03_payout:' || p_space::text, 0));
   if exists (select 1 from public.space_payouts where space_id = p_space and status in ('prepared', 'approved', 'sending')) then
@@ -185,6 +190,7 @@ begin
   if p_approve then
     if o.status <> 'prepared' then raise exception 'payout_not_prepared' using errcode = 'P0001'; end if;
     if o.prepared_by = v_user then raise exception 'needs_second_person' using errcode = 'P0001'; end if;
+    if private.owns_space(o.space_id, v_user) then raise exception 'own_payout' using errcode = 'P0001'; end if;
     -- A refund since it was prepared would make it too much.
     if exists (select 1 from private.payout_owed(o.space_id, private.rules_now()) where amount_kobo < 0) then raise exception 'payout_changed' using errcode = 'P0001'; end if;
     update public.space_payouts set status = 'approved', approved_by = v_user, approved_at = now() where id = p_payout;
@@ -199,6 +205,24 @@ end;
 $$;
 
 -- The Worker's side (service role only). It has checked the caller's token and second step, and passes who they are.
+-- Asked before Paystack is: nobody but the Space's owner, with payouts on and none under way, can have a bank account
+-- looked up or registered.
+create function public.check_payout_account(p_space uuid, p_actor uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.payouts_on() then raise exception 'payouts_off' using errcode = 'P0001'; end if;
+  if not private.owns_space(p_space, p_actor) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if exists (select 1 from public.space_payouts where space_id = p_space and status in ('prepared', 'approved', 'sending')) then
+    raise exception 'payout_open' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
+-- Saves it, and checks again under the lock: something may have changed while Paystack was asked.
 create function public.save_payout_account(p_space uuid, p_actor uuid, p_bank_name text, p_account_name text, p_last4 text, p_recipient text)
 returns timestamptz
 language plpgsql
@@ -209,14 +233,8 @@ declare
   v_from timestamptz := private.rules_now() + interval '24 hours';
   v_old text;
 begin
-  if not private.payouts_on() then raise exception 'payouts_off' using errcode = 'P0001'; end if;
-  if not exists (select 1 from public.memberships where space_id = p_space and user_id = p_actor and status = 'active' and role = 'owner') then
-    raise exception 'not_allowed' using errcode = '42501';
-  end if;
   perform pg_advisory_xact_lock(hashtextextended('mt03_payout:' || p_space::text, 0));
-  if exists (select 1 from public.space_payouts where space_id = p_space and status in ('prepared', 'approved', 'sending')) then
-    raise exception 'payout_open' using errcode = 'P0001';
-  end if;
+  perform public.check_payout_account(p_space, p_actor);
   select account_last4 into v_old from public.space_payout_accounts where space_id = p_space;
   insert into public.space_payout_accounts (space_id, bank_name, account_name, account_last4, recipient_code, usable_from, updated_by)
   values (p_space, btrim(p_bank_name), btrim(p_account_name), p_last4, p_recipient, v_from, p_actor)
@@ -295,10 +313,10 @@ begin
 end;
 $$;
 
-revoke execute on function private.payouts_on(), private.payout_owed(uuid, timestamptz) from public, anon, authenticated;
+revoke execute on function private.payouts_on(), private.payout_owed(uuid, timestamptz), private.owns_space(uuid, uuid) from public, anon, authenticated;
 revoke execute on function private.is_platform_staff() from public, anon;
 grant execute on function private.is_platform_staff() to authenticated;
 revoke execute on function public.payout_balance(uuid), public.prepare_payout(uuid), public.decide_payout(uuid, boolean, text),
-  public.save_payout_account(uuid, uuid, text, text, text, text), public.claim_payout(uuid, uuid), public.record_payout_result(text, text, bigint, text, text) from public, anon, authenticated;
+  public.check_payout_account(uuid, uuid), public.save_payout_account(uuid, uuid, text, text, text, text), public.claim_payout(uuid, uuid), public.record_payout_result(text, text, bigint, text, text) from public, anon, authenticated;
 grant execute on function public.payout_balance(uuid), public.prepare_payout(uuid), public.decide_payout(uuid, boolean, text) to authenticated;
-grant execute on function public.save_payout_account(uuid, uuid, text, text, text, text), public.claim_payout(uuid, uuid), public.record_payout_result(text, text, bigint, text, text) to service_role;
+grant execute on function public.check_payout_account(uuid, uuid), public.save_payout_account(uuid, uuid, text, text, text, text), public.claim_payout(uuid, uuid), public.record_payout_result(text, text, bigint, text, text) to service_role;
