@@ -1,4 +1,5 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
+import { stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
 import { setStaySignedIn } from './storage';
@@ -126,11 +127,13 @@ export const LEAVE_MS = 5000;
  * can't be reached it still ends here: the session is removed, though its record at Supabase stays.
  * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
  * when the phone says it's offline, otherwise after a few seconds.
+ * SESS-01b: notifications stop on this device too, first, while the sign-in can still say so.
  */
 export async function signOut(): Promise<void> {
   if (!navigator.onLine) letSignInGo(true);
   const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
   try {
+    await stopPushHere();
     await supabase().auth.signOut({ scope: 'local' });
   } finally {
     window.clearTimeout(enough);
@@ -142,11 +145,16 @@ export async function signOut(): Promise<void> {
 /**
  * Ends every sign-in this member has, on every device, for a lost or shared phone. Only Supabase can do that, so when
  * it can't be reached this throws and nothing changes: the member must not think the other phone is signed out.
+ * SESS-01b: notifications stop on all of them in the same step, even before the other devices next open the app.
  */
 export async function signOutEverywhere(): Promise<void> {
   if (!navigator.onLine) throw new SignInError('network', 'offline');
+  const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
   const { error } = await supabase().auth.signOut({ scope: 'global' });
-  if (error) throw toSignInError(error);
+  if (error) {
+    await putPushBack();
+    throw toSignInError(error);
+  }
   setStaySignedIn(true);
 }
 

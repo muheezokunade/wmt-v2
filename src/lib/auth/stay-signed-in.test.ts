@@ -5,6 +5,10 @@ const onAuthStateChange = vi.fn();
 const signOutOfSupabase = vi.fn();
 let saved = false;
 vi.mock('../supabase', () => ({ supabase: () => ({ auth: { onAuthStateChange, signOut: signOutOfSupabase } }), isSignInSaved: () => saved }));
+const putBack = vi.fn();
+const stopPushEverywhere = vi.fn(async () => putBack);
+const stopPushHere = vi.fn(async () => undefined);
+vi.mock('../pushOff', () => ({ stopPushEverywhere, stopPushHere, dropPushHere: vi.fn() }));
 const { LEAVE_MS, SLOW_MS, signOut, signOutEverywhere, watchUser } = await import('./session');
 
 const REFRESH = 'https://x.supabase.co/auth/v1/token?grant_type=refresh_token';
@@ -131,5 +135,23 @@ describe('SESS-01: who is signed in', () => {
     await leaving;
     expect((await refresh(REFRESH)).status, 'the next sign-in refreshes as usual').toBe(503);
     line.mockRestore();
+  });
+
+  it('SESS-01b: stops notifications before the sign-in ends, and puts them back if signing out everywhere fails', async () => {
+    const order: string[] = [];
+    stopPushHere.mockImplementationOnce(async () => { order.push('push'); return undefined; });
+    signOutOfSupabase.mockImplementationOnce(async () => { order.push('sign-in'); return { error: null }; });
+    await signOut();
+    expect(order).toEqual(['push', 'sign-in']);
+    signOutOfSupabase.mockResolvedValueOnce({ error: null });
+    await signOutEverywhere();
+    expect(putBack).not.toHaveBeenCalled();
+    signOutOfSupabase.mockResolvedValueOnce({ error: new Error('Failed to fetch') });
+    await expect(signOutEverywhere()).rejects.toMatchObject({ kind: 'network' });
+    expect(putBack).toHaveBeenCalledTimes(1);
+    signOutOfSupabase.mockClear();
+    stopPushEverywhere.mockRejectedValueOnce(new Error('busy'));
+    await expect(signOutEverywhere()).rejects.toMatchObject({ kind: 'network' });
+    expect(signOutOfSupabase).not.toHaveBeenCalled();
   });
 });

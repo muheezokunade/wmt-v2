@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
 import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
+import { dropPushHere } from '../pushOff';
 import { watchUser } from './session';
 
 /** Keeps the signed-in user in React state. Clears cached data when someone signs out. */
@@ -34,6 +35,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     });
   }, [queryClient]);
+
+  // SESS-01b: a browser nobody is signed in on gets no notifications, however the sign-in ended (here, from another
+  // device, or by an admin). Tried again when the connection is back, in case signing out happened without one.
+  const signedOut = state.status === 'signed-out';
+  useEffect(() => {
+    if (!signedOut) return undefined;
+    const drop = () => void dropPushHere();
+    drop();
+    window.addEventListener('online', drop);
+    return () => window.removeEventListener('online', drop);
+  }, [signedOut]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }
