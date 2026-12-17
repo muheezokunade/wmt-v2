@@ -4,7 +4,7 @@
 
 ## For 1 February: no change needed
 
-Muheez expects **about 80 members by 1 January**. About 80 renewals are 4 runs of 20, the last starting 16 minutes after the first: **all charged within about 20 minutes** on Workers Free, as things are.
+Muheez expects **about 80 members by 1 January**. About 80 renewals are 4 runs of 20, the last starting 15 minutes after the first: **all charged within about 20 minutes** on Workers Free, as things are.
 - **No change until about 500 members.** 500 take about 2 hours today, still with nobody losing access.
 - **At about 500, take option 2 below:** `RENEWALS_BATCH_SIZE=24`. That's a setting, costs nothing and stays within the 50-request limit.
 
