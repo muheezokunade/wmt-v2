@@ -67,6 +67,8 @@ export async function payoutAccount(request: Request, env: Env): Promise<Respons
   if (typeof space !== 'string' || !UUID.test(space) || typeof bank !== 'string' || !/^[0-9]{3,6}$/.test(bank) || typeof account !== 'string' || !/^[0-9]{10}$/.test(account)) {
     return reply(400, { error: 'bad_account' }, origin);
   }
+  // The database first: only this Space's owner, with payouts on, can make us ask Paystack anything.
+  try { await rpc<null>(env, 'check_payout_account', { p_space: space, p_actor: user }); } catch (error) { return refusal(error, origin); }
   // Whose account it is comes from the bank, so a wrong number shows up as someone else's name.
   const resolved = await paystack<{ account_name?: string }>(env, `/bank/resolve?account_number=${account}&bank_code=${bank}`);
   if (!resolved.ok || !resolved.data?.account_name) return reply(resolved.status === 0 || resolved.status >= 500 ? 502 : 422, { error: resolved.status === 0 || resolved.status >= 500 ? 'bank_unreachable' : 'account_not_found' }, origin);

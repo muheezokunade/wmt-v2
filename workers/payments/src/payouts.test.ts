@@ -136,6 +136,7 @@ describe('the bank account', () => {
     const said: string[] = [];
     for (const level of ['log', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation((...a: unknown[]) => { said.push(a.join(' ')); });
     const s = stub({
+      'db/check_payout_account': [() => new Response(null, { status: 204 })],
       'paystack/bank/resolve': [() => ok({ account_name: 'AMINA BELLO' })],
       'paystack/transferrecipient': [() => ok({ recipient_code: 'RCP_testaccount', details: { bank_name: 'Test Bank' } })],
       'db/save_payout_account': [() => Response.json('2027-03-11T12:00:00Z')],
@@ -151,10 +152,24 @@ describe('the bank account', () => {
     let s = stub({});
     expect((await save({ account_number: '12345' })).status).toBe(400);
     expect(s.calls.map((c) => c.path)).toEqual(['/auth/v1/user']);
-    s = stub({ 'paystack/bank/resolve': [() => no(422, 'Could not resolve account name')] });
+    s = stub({ 'db/check_payout_account': [() => new Response(null, { status: 204 })], 'paystack/bank/resolve': [() => no(422, 'Could not resolve account name')] });
     const response = await save({});
     expect([response.status, await response.json()]).toEqual([422, { error: 'account_not_found' }]);
     expect(s.to('db/save_payout_account')).toHaveLength(0);
+  });
+
+  it.each([['not_allowed', 403], ['payouts_off', 503], ['payout_open', 409]])('says %s before Paystack hears of it', async (reason, status) => {
+    const s = stub({ 'db/check_payout_account': [() => Response.json({ code: 'P0001', message: reason }, { status: 400 })] });
+    const response = await save({});
+    expect([response.status, await response.json()]).toEqual([status, { error: reason }]);
+    expect(s.calls.map((c) => c.path)).toEqual(['/auth/v1/user', 'db/check_payout_account']);
+    expect(s.to('db/check_payout_account')[0]!.body).toEqual({ p_space: space, p_actor: user });
+  });
+
+  it('asks nobody when the database can’t answer', async () => {
+    const s = stub({ 'db/check_payout_account': [() => new Response('', { status: 503 })] });
+    expect((await save({})).status).toBe(502);
+    expect(s.calls.some((c) => c.path.startsWith('paystack'))).toBe(false);
   });
 });
 
