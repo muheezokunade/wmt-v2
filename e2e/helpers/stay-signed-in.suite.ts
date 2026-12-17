@@ -64,6 +64,38 @@ export function staySignedIn(only: string) {
       });
     }
 
+    test('signing out hours into flight mode ends it within seconds', async () => {
+      const page = await member.signIn();
+      await page.goto('/you');
+      const out = page.getByRole('button', { name: 'Sign out' });
+      await expect(out).toBeVisible();
+      await member.flightMode();
+      await page.clock.fastForward('03:00:00');
+      const from = Date.now();
+      await out.click();
+      await member.asksToSignIn(page);
+      expect(Date.now() - from).toBeLessThan(15_000);
+    });
+
+    test('signing out from the Reconnecting screen', async () => {
+      test.setTimeout(90_000);
+      await member.signIn();
+      member.mode = 'busy';
+      const page = await member.open(DAY);
+      await page.getByRole('button', { name: 'Sign out' }).click({ timeout: 15_000 });
+      await member.asksToSignIn(page);
+      member.mode = 'ok';
+      await member.asksToSignIn(await member.open());
+    });
+
+    test('a certificate can still be checked while the sign-in service is busy', async () => {
+      test.setTimeout(90_000);
+      await member.signIn();
+      member.mode = 'busy';
+      const page = await member.open(DAY, '/verify/ABCD-1234');
+      await expect(page.getByRole('heading', { name: 'No certificate with this code' })).toBeVisible({ timeout: 60_000 });
+    });
+
     test('a shared phone: with "Stay signed in" off, closing the app ends it', async () => {
       await member.signIn({ keep: false });
       await member.asksToSignIn(await member.open());

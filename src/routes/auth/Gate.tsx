@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { setNext } from '../../app/next';
@@ -103,16 +103,30 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
  * connection is back. A reload starts a fresh attempt; the client would otherwise wait a minute after a failed one.
  */
 export function Reconnecting() {
+  const navigate = useNavigate();
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const again = () => window.location.reload();
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
   }, []);
   return (
-    <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as your connection is back.">
+    <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
       <div className={s.actions}>
         <button type="button" className={s.button} onClick={() => window.location.reload()}>
           Try again
+        </button>
+        <button
+          type="button"
+          className={`${s.button} ${s.glassButton}`}
+          disabled={leaving}
+          onClick={async () => {
+            setLeaving(true);
+            await signOut();
+            navigate('/signin', { replace: true });
+          }}
+        >
+          {leaving ? 'Signing out…' : 'Sign out'}
         </button>
       </div>
     </AuthScreen>

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUSY_MS, memberFetch } from './fetch';
+import { BUSY_MS, letSignInGo, memberFetch } from './fetch';
 
 const onAuthStateChange = vi.fn();
 const signOutOfSupabase = vi.fn();
 let saved = false;
 vi.mock('../supabase', () => ({ supabase: () => ({ auth: { onAuthStateChange, signOut: signOutOfSupabase } }), isSignInSaved: () => saved }));
-const { SLOW_MS, signOut, watchUser } = await import('./session');
+const { LEAVE_MS, SLOW_MS, signOut, watchUser } = await import('./session');
 
 const REFRESH = 'https://x.supabase.co/auth/v1/token?grant_type=refresh_token';
 const READ = 'https://x.supabase.co/rest/v1/memberships';
@@ -44,6 +44,23 @@ describe('SESS-01: what the Supabase client is told', () => {
     await expect(go(READ, {})).rejects.toThrow(TypeError);
     expect((await go(READ, { headers: { Authorization: 'Bearer members-own' } })).status).toBe(200);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('still lets a certificate be checked, which anyone may do', async () => {
+    window.localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r1' }));
+    const go = memberFetch('wmt-auth', 'public', answer(200));
+    expect((await go('https://x.supabase.co/rest/v1/rpc/verify_certificate', { method: 'POST' })).status).toBe(200);
+    await expect(go('https://x.supabase.co/rest/v1/rpc/verify_certificates_all', { method: 'POST' })).rejects.toThrow(TypeError);
+  });
+
+  it('refuses a refresh while the member signs out, and asks for real again afterwards', async () => {
+    const send = answer(200);
+    const go = memberFetch('wmt-auth', 'public', send);
+    letSignInGo(true);
+    expect((await go(REFRESH)).status).toBe(400);
+    expect(send).not.toHaveBeenCalled();
+    letSignInGo(false);
+    expect((await go(REFRESH)).status).toBe(200);
   });
 });
 
@@ -90,5 +107,20 @@ describe('SESS-01: who is signed in', () => {
     signOutOfSupabase.mockReset().mockResolvedValueOnce({ error: null });
     await signOut();
     expect(signOutOfSupabase.mock.calls).toEqual([[]]);
+  });
+
+  it.each([[true, LEAVE_MS], [false, 0]])('when the phone says online is %s, stops waiting for a refresh after %i ms', async (online, wait) => {
+    const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+    const refresh = memberFetch('wmt-auth', 'public', answer(503));
+    let finish: (value: { error: null }) => void = () => undefined;
+    signOutOfSupabase.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const leaving = signOut();
+    if (wait) expect((await refresh(REFRESH)).status).toBe(503);
+    vi.advanceTimersByTime(wait);
+    expect((await refresh(REFRESH)).status).toBe(400);
+    finish({ error: null });
+    await leaving;
+    expect((await refresh(REFRESH)).status, 'the next sign-in refreshes as usual').toBe(503);
+    line.mockRestore();
   });
 });

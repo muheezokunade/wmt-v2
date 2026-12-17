@@ -67,6 +67,7 @@ export class Member {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       if (this.mode === 'offline') return route.abort('internetdisconnected');
       const mine = (request.headers().authorization ?? '').includes(b64({ alg: 'HS256', typ: 'JWT' }) + '.' ) && (request.headers().authorization ?? '').endsWith('.test');
+      if (endpoint.endsWith('/rpc/verify_certificate')) return route.fulfill({ status: 200, headers: cors, json: null });
       if (!mine) { this.anonymousReads += 1; return route.fulfill({ status: 200, headers: cors, json: [] }); }
       const day = new Date(this.phone.now).toISOString().slice(0, 10);
       let value: unknown = request.headers().accept?.includes('object+json') ? null : [];
@@ -97,5 +98,7 @@ export class Member {
 
   async onToday(page: Page) { await expect(page.getByRole('checkbox', { name: /Read a page/ })).toBeVisible({ timeout: 20_000 }); }
   async asksToSignIn(page: Page) { await expect(page).toHaveURL(/\/signin/, { timeout: 40_000 }); }
+  /** The phone itself knows it has no connection, as in flight mode. */
+  async flightMode() { this.mode = 'offline'; await this.context!.setOffline(true); }
   async close() { await this.context?.close(); this.context = null; }
 }

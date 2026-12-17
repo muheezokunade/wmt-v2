@@ -1,5 +1,6 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
 import { isSignInSaved, supabase } from '../supabase';
+import { letSignInGo } from './fetch';
 import { setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 
@@ -117,13 +118,25 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw toSignInError(error);
 }
 
+/** How long signing out waits for a refresh. Without one, the client has nothing to end the member's other sign-ins with. */
+export const LEAVE_MS = 5000;
+
 /**
  * Ends the sign-in, here and on the member's other devices. If Supabase can't be reached, it still ends on this
- * device at once: the session is removed here, though its record at Supabase stays until the member signs out again.
+ * device: the session is removed here, though its record at Supabase stays until the member signs out again.
+ * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
+ * when the phone says it's offline, otherwise after a few seconds.
  */
 export async function signOut(): Promise<void> {
-  const { error } = await supabase().auth.signOut();
-  if (error) await supabase().auth.signOut({ scope: 'local' });
+  if (!navigator.onLine) letSignInGo(true);
+  const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
+  try {
+    const { error } = await supabase().auth.signOut();
+    if (error) await supabase().auth.signOut({ scope: 'local' });
+  } finally {
+    window.clearTimeout(enough);
+    letSignInGo(false);
+  }
   setStaySignedIn(true);
 }
 
