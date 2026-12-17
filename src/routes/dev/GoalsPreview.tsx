@@ -3,12 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
+import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 
 /**
  * /dev/goals: the D-01 screens with sample data and no sign-in, to check them against the canvas
  * (Goals, GoalEditor, PlanMonth). Nothing here talks to Supabase. The real screens are child
- * routes: /dev/goals, /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
+ * routes: /dev/goals (?progress for part way through the month), /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
@@ -48,6 +48,8 @@ export function GoalsPreview() {
     const today = new Date();
     qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleGoals(monthStart(today)));
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    // ?progress: part way through the month, so the rings and the bar have something to show.
+    if (new URLSearchParams(window.location.search).has('progress')) qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]]));
     qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
     return qc;
   });
