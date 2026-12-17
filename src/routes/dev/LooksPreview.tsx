@@ -27,7 +27,7 @@ import you from '../you/You.module.css';
  * no sign-in. Nothing talks to Supabase.
  *   auth/no-space, auth/not-this-space, auth/deleting, auth/load-failed, auth/not-configured, auth/joining
  *   welcome/1 to welcome/6 (?old: moved from the old app; ?family: the family reveal on step 6)
- *   grace, comeback, pause, certificates, certificates/:id, problems, missed/:id (open, again, buddy, submitted, confirmed, gone), donations/history
+ *   grace, comeback, pause, certificates, certificates/:id, problems, missed/:id (open, again, buddy, submitted, confirmed, note, whatsapp, whatsapp-overdue, gone), donations/history
  *   grow/quran, grow/quran/revision, grow/quran/check, grow/learn, grow/learn/:course, grow/money, grow/money/:screen/:entry
  *   payments-check (the nightly check with Paystack; ?state=empty before the first run)
  *   you-sections (Move me and Report a problem)
@@ -131,6 +131,12 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   miss('buddy', { kind: 'buddy_note', member_id: 'h', min_seconds: 120, amount_kobo: null });
   miss('submitted', { status: 'submitted', submitted_at: iso(0) });
   miss('confirmed', { status: 'confirmed' });
+  // D-05c: a voice note, with the WhatsApp way on; then said to be sent there, before and past its deadline.
+  const note = { kind: 'reflection_note', min_seconds: 300, amount_kobo: null } as const;
+  miss('note', note);
+  miss('whatsapp', { ...note, status: 'submitted', submitted_via: 'whatsapp', submitted_at: iso(0) });
+  miss('whatsapp-overdue', { ...note, status: 'submitted', submitted_via: 'whatsapp', submitted_at: iso(-0.5), due_at: iso(-0.2) });
+  qc.setQueryData(['miss-notes-whatsapp', SPACE_ID], true);
   qc.setQueryData(['miss-item', 'gone'], null);
   qc.setQueryData(['my-extension', 'open'], null);
   qc.setQueryData(['my-extension', 'again'], {

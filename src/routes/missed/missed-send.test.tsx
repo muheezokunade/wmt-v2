@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { submitMissItem, type MissItem } from '../../lib/missed';
+import { missCard, submitMissItem, submitMissItemWhatsapp, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
 
 // D-05: handing an item in from the screen, and what it says when that fails. The recorder itself
@@ -27,7 +27,7 @@ vi.mock('../../lib/files', async (original) => {
   const real = await original<typeof import('../../lib/files')>();
   return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
 });
-vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn() }));
+vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn(), submitMissItemWhatsapp: vi.fn() }));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
   const real = await original<typeof import('../../lib/supabase')>();
@@ -93,6 +93,71 @@ describe('D-05: sending a voice note', () => {
     expect(view.router.state.location.pathname).toBe('/today/item/i1');
     await user.click(screen.getByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+});
+
+describe('D-05c: "I sent it on WhatsApp"', () => {
+  const waiting = { status: 'submitted', submitted_via: 'whatsapp', submitted_at: '2027-03-11T06:00:00Z' } as const;
+  const openWith = (data: MissItem, on = true) => {
+    const view = open(data);
+    view.queryClient.setQueryData(['miss-notes-whatsapp', 'space-wmt'], on);
+    return view;
+  };
+
+  it('asks first, sends no file, and then says it waits for an admin', async () => {
+    const user = userEvent.setup();
+    vi.mocked(submitMissItemWhatsapp).mockResolvedValue(undefined);
+    const view = openWith(item());
+    await user.click(await screen.findByRole('button', { name: 'I sent it on WhatsApp' }));
+    const sheet = screen.getByRole('dialog', { name: 'Sent on WhatsApp?' });
+    expect(sheet.textContent).toContain("Confirm you've sent your voice note in the WMT WhatsApp group. An admin will check it.");
+    expect(submitMissItemWhatsapp).not.toHaveBeenCalled();
+    vi.mocked(submitMissItemWhatsapp).mockRejectedValueOnce(new Error('whatsapp_off'));
+    await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
+    expect((await screen.findByRole('alert')).textContent).toContain('turned off here now');
+    const { member: _member, ...row } = item(waiting);
+    void _member;
+    db.item.mockResolvedValue({ data: row, error: null });
+    await user.click(screen.getByRole('button', { name: "Yes, I've sent it" }));
+    expect(await screen.findByText('Waiting for admin check')).toBeTruthy();
+    expect(submitMissItemWhatsapp).toHaveBeenLastCalledWith('i1');
+    expect(uploadFile).not.toHaveBeenCalled();
+    expect(view.router.state.location.pathname).toBe('/today/item/i1');
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('a tap by mistake: she can still record it here, or use her coins', async () => {
+    const user = userEvent.setup();
+    const view = openWith(item(waiting));
+    expect(await screen.findByRole('heading', { name: 'Or record it here instead' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use 100 coins instead' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send note' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(submitMissItem).toHaveBeenCalledWith('i1', 'file-1');
+  });
+
+  it('isn’t offered when the Space has it off, or for a donation', async () => {
+    openWith(item(), false);
+    expect(await screen.findByRole('button', { name: 'Send note' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('a donation still asks for its proof', async () => {
+    openWith(item(donation));
+    expect(await screen.findByRole('button', { name: 'Send proof' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'I sent it on WhatsApp' })).toBeNull();
+  });
+
+  it('keeps Today paused past the deadline until an admin confirms, and not before it', () => {
+    const before = Date.parse('2027-03-11T07:00:00Z');
+    const after = Date.parse('2027-03-11T09:00:00Z');
+    expect(missCard([item(waiting)], 'Africa/Lagos', before)).toBeNull();
+    expect(missCard([item(waiting)], 'Africa/Lagos', after)).toMatchObject({ text: 'Waiting for an admin to check your WhatsApp voice note. You can tick again once they confirm it.', blocked: true });
+    expect(missCard([item({ ...waiting, held: true })], 'Africa/Lagos', after)).toBeNull();
+    expect(missCard([item({ ...waiting, submitted_via: 'app' })], 'Africa/Lagos', after)).toBeNull();
+    expect(missCard([item({ ...waiting, status: 'confirmed' })], 'Africa/Lagos', after)).toBeNull();
+    // Something she can act on comes first.
+    expect(missCard([item(waiting), item({ id: 'i2', kind: 'donation', amount_kobo: 500000 })], 'Africa/Lagos', after)).toMatchObject({ to: '/today/item/i2', blocked: true });
   });
 });
 

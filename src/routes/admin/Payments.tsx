@@ -238,7 +238,7 @@ export function Component() {
   const client = useQueryClient();
   const allowed = space.role === 'owner' || space.role === 'admin';
   const overview = useAdminPayments(space.id, user, allowed);
-  const reconciliation = useLatestReconciliation(allowed);
+  const reconciliation = useLatestReconciliation(space.id, allowed);
   const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
   const actions: Actions = {
     mark: async (member, reference) => {

@@ -139,14 +139,16 @@ export type Reconciliation = {
   status_mismatch?: ReportItem[];
   possible_duplicate?: ReportItem[];
 };
-export const reconciliationKey = ['payment-reconciliation-latest'] as const;
+/** AUD-06: each Space has its own report; the database shows it only to that Space's owner and admins. */
+export const reconciliationKey = (spaceId: string) => ['payment-reconciliation-latest', spaceId] as const;
 
-export function useLatestReconciliation(enabled: boolean) {
+export function useLatestReconciliation(spaceId: string, enabled: boolean) {
   return useQuery({
-    queryKey: reconciliationKey, enabled,
+    queryKey: reconciliationKey(spaceId), enabled,
     queryFn: async (): Promise<Reconciliation | null> => {
       const { data, error } = await supabase().from('payment_reconciliations')
         .select('id, run_at, paystack_count, wmt_count, ok, missing_in_wmt, missing_in_paystack, amount_mismatch, status_mismatch, possible_duplicate')
+        .eq('space_id', spaceId)
         .order('run_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       return (data as Reconciliation | null) ?? null;
