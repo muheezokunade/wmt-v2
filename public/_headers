@@ -3,6 +3,15 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), geolocation=(), microphone=(self)
+  __WMT_CONTENT_SECURITY_POLICY__
+
+# AUD-07: the voice-note encoder runs WebAssembly in its own worker, with its own rules: it may compile that,
+# and reach nothing but this site. The page itself may not. ('unsafe-eval' because iPhones before iOS 16 have
+# no narrower word for it.)
+/assets/encoderWorker*
+  ! Content-Security-Policy
+  ! Content-Security-Policy-Report-Only
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

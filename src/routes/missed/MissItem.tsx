@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Sheet, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/families';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { BAIL_COST, bailOutMissItem, dueText, missMessage, naira, shrinkImage, submitMissItem, useMissItem } from '../../lib/missed';
+import { BAIL_COST, bailOutMissItem, dueText, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
 import { useProfile } from '../../lib/you';
+import { formatTimeIn } from '../../lib/time';
 import s from './MissItem.module.css';
 
 /**
@@ -73,6 +74,8 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
+  const [asking, setAsking] = useState(false);
+  const whatsapp = useWhatsappNotes(item.data && item.data.kind !== 'donation' ? item.data.space_id : undefined);
   const timeZone = profile.data?.time_zone ?? 'Africa/Lagos';
 
   async function done() {
@@ -134,6 +137,21 @@ export function Component() {
     }
   }
 
+  async function onWhatsapp() {
+    setBusy(true);
+    setError(null);
+    try {
+      await submitMissItemWhatsapp(it.id);
+      setAsking(false);
+      // Stay here: the screen now says it's waiting for an admin, which is what they need to know.
+      await Promise.all([['miss-items'], ['miss-item', id], ['my-day']].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    } catch (err) {
+      setError(missMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onBail() {
     if (!cost || !window.confirm(`Use ${cost} coins instead? This clears it without ${it.kind === 'donation' ? 'the donation' : 'the voice note'}.`)) return;
     setBusy(true);
@@ -182,8 +200,9 @@ export function Component() {
 
         {sent && it.kind !== 'donation' && it.file_id && <div className={s.heard}><SentNote fileId={it.file_id} /></div>}
         {forMe ? (
-          !sent && <p className={s.sent} role="status">Your buddy hasn&apos;t sent it yet.</p>
-        ) : it.status !== 'open' ? (
+          awaitsCheck(it) ? <p className={s.sent} role="status">Your buddy said they sent it in the WhatsApp group.</p>
+            : !sent && <p className={s.sent} role="status">Your buddy hasn&apos;t sent it yet.</p>
+        ) : it.status !== 'open' && !awaitsCheck(it) ? (
           <p className={s.sent} role="status">
             {ITEM_OUTCOME[it.status]}
           </p>
@@ -205,7 +224,25 @@ export function Component() {
           </section>
         ) : (
           <>
-            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={error} />
+            {awaitsCheck(it) && (
+            <div className={s.sent} role="status">
+              <strong>Waiting for admin check</strong>
+              <p className={s.help}>
+                You said you sent it in the WMT WhatsApp group at {formatTimeIn(new Date(it.submitted_at ?? it.due_at), timeZone)}.{' '}
+                {it.held ? 'You can keep ticking while your pardon is being decided.'
+                  : overdue ? 'You can tick again once an admin confirms it.'
+                    : `You can tick until ${due}. After that, once an admin confirms it.`}
+              </p>
+            </div>
+            )}
+            {(whatsapp.data || awaitsCheck(it)) && <h2 className={s.h2}>{awaitsCheck(it) ? 'Or record it here instead' : 'Record here'}</h2>}
+            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
+            {whatsapp.data && it.status === 'open' && (
+              <div className={s.other}>
+                <p className={s.help}>Or send it in the WMT WhatsApp group, as before. An admin checks it there.</p>
+                <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
+              </div>
+            )}
             <h2 className={s.h2}>{it.kind === 'buddy_note' ? 'What to say' : 'Five things to cover'}</h2>
             {it.kind === 'buddy_note' ? (
               <p className={s.help}>Where you fell short as {name}&apos;s buddy, and what you&apos;ll do differently.</p>
@@ -230,17 +267,24 @@ export function Component() {
           <AskForMoreTime kind="donation" target={it.id} deadline={it.due_at} timeZone={timeZone} onDecided={() => void item.refetch()} />
         )}
 
-        {cost && it.status === 'open' && (
+        {cost && (it.status === 'open' || awaitsCheck(it)) && (
           <div className={s.bail}>
             <Button variant="secondary" block disabled={busy} onClick={() => void onBail()}>
               Use {cost} coins instead
             </Button>
-            {error && it.kind !== 'donation' && (
+            {error && !asking && it.kind !== 'donation' && (
               <p className={s.error} role="alert">
                 {error}
               </p>
             )}
           </div>
+        )}
+        {asking && it.status === 'open' && (
+          <Sheet title="Sent on WhatsApp?" closeLabel="Cancel" onClose={() => { setAsking(false); setError(null); }}>
+            <p>Confirm you&apos;ve sent your voice note in the WMT WhatsApp group. An admin will check it.</p>
+            {error && <p className={s.error} role="alert">{error}</p>}
+            <Button block disabled={busy} onClick={() => void onWhatsapp()}>{busy ? 'Saving…' : "Yes, I've sent it"}</Button>
+          </Sheet>
         )}
       </div>
     </>

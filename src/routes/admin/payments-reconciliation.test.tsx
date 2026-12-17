@@ -7,7 +7,7 @@ import { reconciliationKey, type Reconciliation } from '../../lib/adminPayments'
 import { samplePayments } from '../dev/paymentsFixture';
 import { Component } from './Payments';
 
-const reads = vi.hoisted(() => ({ overview: vi.fn(), report: vi.fn() }));
+const reads = vi.hoisted(() => ({ overview: vi.fn(), report: vi.fn(), only: vi.fn() }));
 vi.mock('../../app/space', () => ({ useSpace: () => ({ id: 'fixture-space', role: 'owner' }) }));
 vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { id: 'fixture-owner' } }) }));
 vi.mock('../../lib/supabase', () => ({
@@ -19,6 +19,7 @@ vi.mock('../../lib/supabase', () => ({
     from: (table: string) => {
       if (table !== 'payment_reconciliations') throw new Error('Unexpected query: ' + table);
       return {
+        eq(column: string, value: string) { reads.only(column, value); return this; },
         select: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(), maybeSingle: reads.report,
       };
@@ -45,7 +46,7 @@ it.each([false, true])('F-09: reports a failed reconciliation read and retries i
   reads.report.mockResolvedValueOnce({ data: null, error: new Error('Synthetic read failure') })
     .mockResolvedValue({ data: { ...report, id: 'new-report', paystack_count: 14, wmt_count: 14 }, error: null });
   client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
-  if (cached) client.setQueryData(reconciliationKey, report);
+  if (cached) client.setQueryData(reconciliationKey('fixture-space'), report);
   render(<QueryClientProvider client={client}><MemoryRouter><Component /></MemoryRouter></QueryClientProvider>);
 
   expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t load the reconciliation report.');
@@ -58,5 +59,7 @@ it.each([false, true])('F-09: reports a failed reconciliation read and retries i
   expect(await screen.findByText(/Everything matches: 14 on Paystack, 14 in WMT\./)).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(reads.report).toHaveBeenCalledTimes(2);
+  // AUD-06: this Space's report, not whichever one is newest.
+  expect(reads.only.mock.calls).toEqual([['space_id', 'fixture-space'], ['space_id', 'fixture-space']]);
   expect(network).not.toHaveBeenCalled();
 });
