@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader, useThemed } from '../../components/ui';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -58,6 +58,7 @@ export function NewPostView({
   // Dec-54: a Rant holds up to 4 photos. The first goes with the post; the rest are added right after.
   const [photos, setPhotos] = useState<Blob[]>([]);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
+  const themed = useThemed();
   const uploaded = useRef(new Map<Blob, string>());
   const posted = useRef(false);
   const [error, setError] = useState('');
@@ -181,7 +182,7 @@ export function NewPostView({
                 <>
                   <FieldHelp label={<label htmlFor="post-photo">{photos.length ? 'Add another photo' : 'Add a photo'}</label>}
                     help={`Up to 4 photos. People may recognise what’s in them.`} />
-                  <input id="post-photo" type="file" accept="image/jpeg,image/png,image/webp" multiple
+                  <input id="post-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
                     disabled={preparingPhoto || busy || posted.current}
                     onChange={async (event) => {
                       const input = event.currentTarget;
@@ -201,6 +202,7 @@ export function NewPostView({
                         setPreparingPhoto(false);
                       }
                     }} />
+                  {themed && <label htmlFor="post-photo" className={s.fileButton}>{preparingPhoto ? 'Preparing…' : 'Choose photos'}</label>}
                 </>
               )}
               {!voice && !record && photos.length === 0 && (

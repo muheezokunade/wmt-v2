@@ -18,11 +18,13 @@ type StoryCircleProps = {
   /** The status in words under the name (the ring never carries meaning alone). */
   showStatus?: boolean;
   to?: string;
+  /** The member's own circle: an orange ring in Dawn and Dusk. */
+  me?: boolean;
 };
 
 /** A person as a story circle with a coloured ring (07 A3). The ring never carries meaning alone. */
-export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to }: StoryCircleProps) {
-  const cls = [s.story, s[status], size !== 'md' ? s[size] : ''].filter(Boolean).join(' ');
+export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me }: StoryCircleProps) {
+  const cls = [s.story, s[status], size !== 'md' ? s[size] : '', me ? s.me : ''].filter(Boolean).join(' ');
   const label = `${name}, ${STATUS_WORD[status]}`;
   const inner = (
     <>

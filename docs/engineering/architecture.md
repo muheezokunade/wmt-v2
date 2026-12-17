@@ -28,7 +28,7 @@ app repeats a few rules only to answer instantly (see Known debt).
 (`src/routes/community`, `src/routes/feed`, `src/routes/tabs`), Seasons (`src/routes/seasons`), the weekly
 story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`, `src/routes/learn`,
 `src/routes/money`, `src/routes/donations`), missed days and grace (`src/routes/missed`,
-`src/routes/grace`), certificates (`src/routes/certificates`), the inbox (`src/routes/notifications`),
+`src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the inbox (`src/routes/notifications`),
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
 `/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
@@ -129,8 +129,9 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 | pg_cron | `end_cancelled_memberships` | daily |
 | pg_cron, staging only | the same jobs on lighter schedules (`scripts/staging/light-cron.sql`, `staging-cron.yml`) | hourly for the day close |
 | Worker cron (production only, A-03) | notify: claim and push; payments: one job per minute (retries, renewals, sweep, reconcile at 00:32 UTC) | every minute |
-| Staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
-| Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes |
+| Worker cron (staging and production) | watchdog: `read_job_health()`, and Sentry emails Muheez when a job is late or failing (AUD-05) | every 5 minutes |
+| Other staging Workers | no crons (Workers Free allows 5 per account); run on demand with `staging-jobs.yml` | — |
+| Actions | `job-health.yml` (pg_cron health, ledger check), `uptime.yml` | every 10 minutes asked for; GitHub ran them once or twice a day in December |
 | Actions | `backups.yml` (encrypted to R2), `accounts.yml`, `retention.yml`, `auth-config.yml`, `a06-usage.yml`, `staging-cleanup.yml`, `nightly-checks.yml` (migration drift, backup age, stale schedules), `readiness.yml` (the pinned readiness issue) | daily |
 | Actions | `migration-dry-run.yml` (Mondays), `dependency-audit.yml` (Mondays) | weekly |
 
@@ -223,13 +224,14 @@ Every Worker, every workflow and every app area must be named on this page (chec
 
 **Workers:** `workers/files` (signed R2 uploads and downloads), `workers/payments` (Paystack: checkout,
 webhook, renewals, retries, sweep, reconcile, refunds), `workers/notify` (web push sender, Send a test),
+`workers/watchdog` (is every scheduled job on time?),
 `workers/push-sink` (staging only: a fake push service for the F-02 delivery drill, stores nothing),
 `workers/quran` (Mushaf reader proxy to the Quran Foundation API), `workers/registration` (website sign-ups
 for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 **App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
 `src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
-`src/routes/grace`, `src/routes/learn`, `src/routes/missed`, `src/routes/money`,
+`src/routes/grace`, `src/routes/learn`, `src/routes/medals`, `src/routes/missed`, `src/routes/money`,
 `src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`,
 `src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
 `src/routes/you`.
@@ -238,9 +240,9 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 | Group | Workflows |
 |---|---|
-| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `migrations.yml`, `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
+| Build and deploy | `ci.yml`, `deploy.yml`, `workers.yml`, `quran-worker.yml`, `registration-worker.yml`, `watchdog-worker.yml`, `migrations.yml`, `race-tests.yml` (every two-session test, on each migration), `go-live.yml`, `e2e-local.yml` |
 | Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml` |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
 | Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |
-| Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G) |
+| Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G), `th01-states.yml` (Dawn and Dusk: unseen states, admin, Safari's engine and accessibility) |
 | Hardening evidence (one per finding) | `a01-day-close-sync.yml`, `a02-family-space.yml`, `a03-cron-count.yml`, `a03-notification-claim.yml`, `a05-one-checkout.yml`, `a07-eight-digit-codes.yml`, `a07-gender-lock.yml`, `a07-member-roles.yml`, `ap01-readiness.yml`, `ap06-regression.yml`, `ap08-claim-sizes.yml`, `ap08-pending-claim.yml`, `ap08-producers.yml`, `d08-test-push.yml`, `d21-slept-off-race.yml`, `f01-local.yml`, `f03-day-close.yml`, `f04-coin-guard.yml`, `f05-reversal.yml`, `f06-signin-email.yml`, `f07-first-run-grace.yml`, `f07-heartbeat.yml`, `f07-job-health.yml`, `f09-provider-reconciliation.yml`, `f09-reconciliation-ui.yml`, `f10-admin-mfa.yml`, `f10-refund-aal2.yml`, `f11-abuse.yml`, `f11-export-limit.yml`, `f11-rate-limits.yml`, `f11-sign-in-limits.yml`, `f11-turnstile.yml`, `f11-verify-limit.yml`, `f12-wmt-assumptions.yml`, `f13-deploy-queue.yml`, `f13-feature-flags.yml`, `f13-migrations-queue.yml`, `f13-old-app-compat.yml`, `f13-release-gate.yml`, `f13-rollback-drill.yml`, `f13-smoke-regression.yml`, `f15-budget.yml`, `f17-local-resilience.yml`, `f17-success-after-reversal.yml`, `f18-01-buddy-lock.yml`, `f18-03-miss-item-lock.yml`, `f18-05-leave-lock.yml`, `f18-08-10-regressions.yml`, `f18-11-cancel-race.yml`, `f18-12-duplicate-checkout.yml`, `f18-ledger-integrity.yml`, `f19-anon-execute.yml`, `f19-api-access.yml`, `f19-file-content.yml`, `f19-findings.yml`, `f19-key-rotation-drill.yml`, `f19-r1-invite-role.yml`, `f19-r2-removed-members.yml`, `f19-r4-gender-space.yml`, `f19-r5-platform-pause.yml`, `f19-r6-exit-grants.yml`, `f19-review.yml`, `f19-safe-path.yml`, `f19-session.yml`, `f20-notifications.yml`, `f20-quiet-hours.yml`, `f20-reminder-currency.yml`, `f20-space-plan.yml`, `f20-three-spaces.yml`, `f21-incident-plan.yml`, `g03-rapid-taps.yml` |
