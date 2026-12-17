@@ -12,11 +12,11 @@
         const path = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
         if (['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
             || /^(?:\/dev)?\/join(?:\/|$)/.test(path) || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path)) return;
-        let look = 'plain';
+        let look;
+        try { look = localStorage.getItem('wmt.look'); } catch {}
         try {
-          const choice = localStorage.getItem('wmt.look');
-          if (choice === 'dawn' || choice === 'dusk') look = choice;
-          if (choice === 'auto') {
+          if (look !== 'plain' && look !== 'dawn' && look !== 'dusk') { // Auto, chosen or not.
+            look = 'dawn';
             let cache;
             try { cache = JSON.parse(localStorage.getItem('wmt.look.prayers') || 'null'); } catch {}
             const minute = (value) => typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
