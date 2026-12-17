@@ -102,7 +102,7 @@ export function YouPreview() {
       unassigned: [],
     });
     qc.setQueryData(['my-extension', 'sub-1'], null);
-    const ext = (id: string, first_name: string, kind: 'donation' | 'renewal', status: 'pending' | 'approved' | 'declined' | 'expired', extra = {}) => ({
+    const ext = (id: string, first_name: string, kind: 'donation' | 'renewal', status: 'pending' | 'approved' | 'declined' | 'expired' | 'closed', extra = {}) => ({
       id, user_id: id, kind, status, reason: kind === 'donation' ? 'My salary comes in on Friday.' : 'My card was replaced; the new one arrives next week.',
       deadline: inDays(kind === 'donation' ? 1 : 3), new_due_at: null, note: null, created_at: inDays(-0.2), decided_at: null,
       member: { first_name, time_zone: 'Africa/Lagos' }, ...extra,
@@ -112,6 +112,7 @@ export function YouPreview() {
       ext('x2', 'Tunde', 'renewal', 'pending'),
       ext('x3', 'Kareem', 'donation', 'approved', { new_due_at: inDays(6), note: 'Thank you for asking early.' }),
       ext('x4', 'Zainab', 'renewal', 'declined', { note: 'Please pay this week.' }),
+      ext('x5', 'Safiya', 'donation', 'closed'),
     ]);
     // D-21: who used "I slept off" (/dev/you/slept-off).
     qc.setQueryData(['admin-slept-off', SPACE.id], [

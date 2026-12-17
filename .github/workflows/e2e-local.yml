@@ -106,20 +106,23 @@ jobs:
             -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
           node e2e/setup-belt.mjs   # G-04: a member at 3,995 XP, for e2e/belt.spec.ts
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/belt.json)" -f e2e/setup-belt.sql
+          node e2e/setup-belt.mjs time && node e2e/setup-belt.mjs timeowner   # D-20: for e2e/extensions.spec.ts
+          psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/time.json)" -v owner="$(jq -r .email e2e/.auth/timeowner.json)" -f e2e/setup-more-time.sql
       - name: Playwright
         timeout-minutes: 30
         run: npx playwright test
-      - name: "D-21: I slept off in Plain, Dawn and Dusk (a dev server with Looks on)"
+      - name: "D-20 and D-21: more time and I slept off in Plain, Dawn and Dusk (a dev server with Looks on)"
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5176
           SLEPT_OFF_LOOKS: '1'
+          LOOKS_ON: '1'
         run: |
           VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5176 --strictPort > slept-off-looks.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
-          npx playwright test e2e/slept-off.spec.ts --grep "I slept off screens in" --reporter=list --output=test-results/slept-off-looks
+          npx playwright test e2e/slept-off.spec.ts e2e/extensions.spec.ts --grep "I slept off screens in|more time screens in" --reporter=list --output=test-results/slept-off-looks
       - name: Check whether this PR changes visual looks
         id: looks_scope
         if: github.event_name == 'pull_request'

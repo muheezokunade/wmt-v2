@@ -132,7 +132,13 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   miss('submitted', { status: 'submitted', submitted_at: iso(0) });
   miss('confirmed', { status: 'confirmed' });
   qc.setQueryData(['miss-item', 'gone'], null);
+  // D-20: asked and waiting, and given more time.
+  miss('asked', {});
+  miss('given', { due_at: iso(5) });
   qc.setQueryData(['my-extension', 'open'], null);
+  const asked = { kind: 'donation', reason: 'My salary comes in on Friday.', deadline: iso(2), created_at: iso(-1) };
+  qc.setQueryData(['my-extension', 'asked'], { ...asked, id: 'x2', status: 'pending', new_due_at: null, note: null, decided_at: null });
+  qc.setQueryData(['my-extension', 'given'], { ...asked, id: 'x3', status: 'approved', new_due_at: iso(5), note: long ? LONG_TEXT : 'Thank you for asking early.', decided_at: iso(0) });
   qc.setQueryData(['my-extension', 'again'], {
     id: 'x1', kind: 'donation', status: 'declined', reason: 'My salary comes in on Friday.', deadline: iso(2), new_due_at: null,
     note: 'Please send what you can.', created_at: iso(-1), decided_at: iso(0),

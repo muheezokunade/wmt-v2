@@ -227,7 +227,7 @@ export function Component() {
 
         {/* D-20: a donation (not a voice note) can be extended by the owner. */}
         {it.kind === 'donation' && it.status === 'open' && mine && (
-          <AskForMoreTime kind="donation" target={it.id} deadline={it.due_at} timeZone={timeZone} />
+          <AskForMoreTime kind="donation" target={it.id} deadline={it.due_at} timeZone={timeZone} onDecided={() => void item.refetch()} />
         )}
 
         {cost && it.status === 'open' && (
