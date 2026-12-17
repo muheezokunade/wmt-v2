@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BeltProgression, Landing, SiteNav as Navigation, Footer as SiteFooter } from './Landing';
 import { RoutedLinks, type Props } from './WebsiteNavigation';
+import { MANIFESTO_TITLE, ManifestoText } from '../manifesto/ManifestoText';
 import s from './Website.module.css';
 
 function RouterLink(props: Props) {
@@ -30,6 +31,9 @@ const info: Record<string, { title: string; body: ReactNode }> = {
         <p>
           We Move Tomorrow is a Muslim accountability community for showing up
           in faith, health, learning and work.
+        </p>
+        <p>
+          <Link to="/manifesto">Read our manifesto</Link>
         </p>
         <h2 id="goal-setting-night">Goal-Setting Night</h2>
         <p>
@@ -120,6 +124,21 @@ export function Info() {
     <WebsitePage>
       <h1>{content.title}</h1>
       {content.body}
+      <Link className={s.button} to="/join/2027">
+        Join WMT 2027
+      </Link>
+    </WebsitePage>
+  );
+}
+
+/** MAN-01: the manifesto on the website, linked from About. */
+export function ManifestoPage() {
+  useEffect(() => {
+    document.title = MANIFESTO_TITLE + ' · WMT';
+  }, []);
+  return (
+    <WebsitePage>
+      <ManifestoText level={1} />
       <Link className={s.button} to="/join/2027">
         Join WMT 2027
       </Link>

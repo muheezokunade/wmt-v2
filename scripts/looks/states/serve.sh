@@ -4,7 +4,6 @@
 set -euo pipefail
 main=$(cd "${1:?the path of a local main checkout}" && pwd)
 node scripts/looks/prepare-baseline.mjs "$main"
-cp src/routes/dev/LooksStatesPreview.tsx "$main/src/routes/dev/"
 line="  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },"
 grep -qF "$line" "$main/src/app/routes.tsx" || sed -i "\|path: '/dev/looks/\*'|a\\$line" "$main/src/app/routes.tsx"
 # Addresses nothing listens on: the checks answer them inside the browser (harness.mjs).

@@ -104,6 +104,17 @@ describe('Goals tab (D-01)', () => {
     withGoals('/goals', { [JAN]: [GOAL] });
     expect((await screen.findByRole('link', { name: 'Plan February' })).getAttribute('href')).toBe('/goals/plan');
   });
+
+  it('TH-01: adds a goal for this month, and on the last day for the next, since a new goal starts the day after', async () => {
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect((await screen.findByRole('link', { name: '+ Add a goal for January' })).getAttribute('href')).toBe('/goals/new');
+  });
+
+  it('TH-01: on the last day of the month, "Add a goal" names next month and opens it', async () => {
+    vi.setSystemTime(LAST_DAY);
+    withGoals('/goals', { [JAN]: [GOAL] });
+    expect((await screen.findByRole('link', { name: '+ Add a goal for February' })).getAttribute('href')).toBe('/goals/new?month=2027-02-01');
+  });
 });
 
 describe('Add or edit a goal (D-01)', () => {

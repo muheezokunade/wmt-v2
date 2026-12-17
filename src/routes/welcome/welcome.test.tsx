@@ -143,7 +143,7 @@ describe('First 10 days (D-11)', () => {
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
   });
 
-  it('step 6: a separate consent first, then the family, then done', async () => {
+  it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
@@ -151,9 +151,31 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
     expect(screen.getByText('Tasks begin tomorrow. Nothing will be counted against you today.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Go to Today' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/manifesto'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'The WMT Manifesto' }, { timeout: 5_000 })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Step 6 of 6' })).toBeTruthy();
+    expect(onb.completeOnboarding).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: "I've read it, Bismillah" }));
     await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('MAN-01: a member who has finished joining is never shown the manifesto step again', async () => {
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: '2027-03-10T10:00:00Z' },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/you/manifesto'));
+    expect(screen.queryByRole('button', { name: "I've read it, Bismillah" })).toBeNull();
+    expect(onb.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  it('MAN-01: the manifesto step waits for the steps before it and the family consent', async () => {
+    const early = open('/welcome/manifesto', { step: 3, focus: [], blockers: [], completed_at: null });
+    await waitFor(() => expect(early.router.state.location.pathname).toBe('/welcome/3'));
+    early.unmount();
+    const noConsent = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    await waitFor(() => expect(noConsent.router.state.location.pathname).toBe('/welcome/6'));
+    expect(await screen.findByRole('heading', { name: 'Your family will see your day.' })).toBeTruthy();
   });
 
   it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {
