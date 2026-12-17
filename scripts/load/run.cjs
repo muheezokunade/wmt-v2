@@ -11,8 +11,15 @@ assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted', 'Use a disposable 
 const container = 'supabase_db_wmt-v2';
 const port = execFileSync('docker', ['port', container, '5432/tcp'], { encoding: 'utf8' });
 assert.match(port, /:54322$/m);
+// LOAD_POOL sets the database connections (24 by default; Micro's Supavisor transaction pool is 15).
+// SPREAD_MINUTES > 0 spreads the 22:30–22:59 arrivals over that many real minutes (L-02 phase 2).
+const poolSize = Number(process.env.LOAD_POOL || 24);
+const spreadMinutes = Number(process.env.SPREAD_MINUTES || 0);
+assert.ok(Number.isInteger(poolSize) && poolSize >= 4 && poolSize <= 60, 'LOAD_POOL between 4 and 60');
+assert.ok(Number.isInteger(spreadMinutes) && spreadMinutes >= 0 && spreadMinutes <= 45, 'SPREAD_MINUTES between 0 and 45');
+const arrivals = process.env.ARRIVALS === 'even' ? 'even' : 'rush';
 const pool = new Pool({ host: '127.0.0.1', port: 54322, user: 'postgres', database: 'postgres',
-  max: 24, ssl: false, statement_timeout: 900000 });
+  max: poolSize, ssl: false, statement_timeout: 900000 });
 const space = "md5('launch')::uuid";
 const sql = {
   today: "select public.my_day(" + space + ")->>'day' as value",
@@ -56,7 +63,7 @@ async function transaction(time, work, timing) {
 
 async function member(op, id) {
   try {
-    const timing = {};
+    const timing = { at: Date.now(), start: performance.now() };
     const outcome = await transaction(clock[op], async db => {
       await db.query(`select set_config('request.jwt.claims',json_build_object(
         'sub',md5('member-'||$1::text)::uuid,'role','authenticated')::text,true)`, [id]);
@@ -80,6 +87,7 @@ async function member(op, id) {
       timing.rpc = performance.now() - start;
       return op;
     }, timing);
+    timing.total = performance.now() - timing.start;
     timings[op]?.push(timing);
     return outcome;
   } catch (e) {
@@ -103,7 +111,8 @@ const server = createServer(async (req, res) => {
 function run(phase) {
   return new Promise((resolve, reject) => {
     const proc = spawn('k6', ['run', '--quiet', '--no-usage-report', 'launch.js'], {
-      stdio: 'inherit', env: { PATH: process.env.PATH, PHASE: phase, NO_PROXY: '127.0.0.1' },
+      stdio: 'inherit',
+      env: { PATH: process.env.PATH, PHASE: phase, NO_PROXY: '127.0.0.1', SPREAD_MINUTES: String(spreadMinutes), ARRIVALS: arrivals },
     });
     proc.on('error', reject);
     proc.on('exit', code => code === 0 ? resolve() : reject(new Error('Failed launch phase: ' + phase)));
@@ -137,11 +146,28 @@ async function main() {
   const history = await pool.query(`select count(*)::int as days from public.day_results
     where space_id=${space} and day<'2027-03-10'`);
   assert.equal(history.rows[0].days, 90000);
-  await run('before');
+  console.log('database connections', poolSize, spreadMinutes ? 'arrivals ' + arrivals + ' over ' + spreadMinutes + ' min' : 'arrivals all at once');
+  const opened = Date.now();
+  await run(spreadMinutes ? 'spread' : 'before');
+  const quantile = (values, q) => values.sort((a, b) => a - b)[Math.ceil(q * values.length) - 1];
   for (const [op, samples] of Object.entries(timings)) {
     assert.equal(samples.length, 1000);
-    const p95 = key => samples.map(x => x[key]).sort((a, b) => a - b)[949].toFixed(1);
-    console.log(op, 'p95 pool wait ms', p95('wait'), 'RPC round trip ms', p95('rpc'));
+    const p95 = key => quantile(samples.map(x => x[key]), 0.95).toFixed(1);
+    console.log(op, 'p95 pool wait ms', p95('wait'), 'RPC round trip ms', p95('rpc'), 'adapter total ms', p95('total'));
+  }
+  if (spreadMinutes) {
+    // Busiest windows first: the p95 a member saw in each five-minute slice of the half hour.
+    const width = Math.max(1, Math.round(spreadMinutes / 6)) * 60000;
+    for (const op of ['today', 'tick']) {
+      const windows = new Map();
+      for (const t of timings[op]) {
+        const w = Math.floor((t.at - opened) / width);
+        windows.set(w, [...(windows.get(w) || []), t.total]);
+      }
+      const line = [...windows].sort((a, b) => a[0] - b[0])
+        .map(([w, v]) => `${w * width / 60000}-${(w + 1) * width / 60000} min: ${v.length} members, p95 ${quantile(v, 0.95).toFixed(0)} ms`);
+      console.log(op, 'by window |', line.join(' | '));
+    }
   }
   const start = Date.now();
   const close = () => transaction('23:00', db => db.query('select private.close_due_days()'));
