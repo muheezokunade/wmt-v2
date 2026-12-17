@@ -2,8 +2,11 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { shareCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { myDays } from '../../lib/cardData';
 import { storyWeek, useWeeklyStory, weekday, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
+import type { CardPerson } from '../../lib/cardCanvas';
+import type { CardDay } from '../../lib/shareCard';
 import s from './Story.module.css';
 
 const labels = ['The week', 'Your family', 'Your best moment', 'What happened', 'Your next week'];
@@ -26,11 +29,15 @@ function savedAnswers(key: string | undefined): string[] {
   return questions.map(() => '');
 }
 
-export function Story({ story, back, storageKey }: { story: WeeklyStory; back: string; storageKey?: string }) {
+export function Story({ story, back, storageKey, loadDays, sample }: {
+  story: WeeklyStory; back: string; storageKey?: string;
+  loadDays?: () => Promise<CardDay[]>;
+  /** A made-up member, for the preview page. */
+  sample?: CardPerson;
+}) {
   const [card, setCard] = useState(0);
   const [answers, setAnswers] = useState(() => savedAnswers(storageKey));
-  const [shareStatus, setShareStatus] = useState('');
-  const [sharing, setSharing] = useState(false);
+  const { share, sheet } = useShareCard(sample);
   const [storageError, setStorageError] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -39,7 +46,6 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
   }, [card]);
 
   function move(to: number) {
-    setShareStatus('');
     setCard(to);
   }
 
@@ -52,19 +58,6 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
       setStorageError(false);
     } catch {
       setStorageError(true);
-    }
-  }
-
-  async function share() {
-    setSharing(true);
-    setShareStatus('');
-    try {
-      const result = await shareCard(weeklyStoryCard(story));
-      if (result === 'saved') setShareStatus('Week summary saved as an image.');
-    } catch {
-      setShareStatus('Couldn’t share your week. Try again.');
-    } finally {
-      setSharing(false);
     }
   }
 
@@ -123,13 +116,14 @@ export function Story({ story, back, storageKey }: { story: WeeklyStory; back: s
           )}
         </div>
         <footer>
-          <p className={s.detail} role="status">{shareStatus || ['Next: your family, your best moment, then a few questions', 'Next: your best moment', 'Next: reflect on the week', 'Next: make a plan for the week ahead', 'Take one small change into your week.'][card]}</p>
+          <p className={s.detail} role="status">{['Next: your family, your best moment, then a few questions', 'Next: your best moment', 'Next: reflect on the week', 'Next: make a plan for the week ahead', 'Take one small change into your week.'][card]}</p>
           <div className={s.actions}>
-            <Button variant="secondary" disabled={sharing} onClick={() => void share()}>Share</Button>
+            <Button variant="secondary" onClick={() => share(async () => weeklyStoryCard(story, loadDays ? await loadDays() : []))}>Share</Button>
             {card === labels.length - 1 ? <ButtonLink to={back}>Done</ButtonLink> : <Button onClick={() => move(card + 1)}>Next</Button>}
           </div>
         </footer>
       </div>
+      {sheet}
     </section>
   );
 }
@@ -147,5 +141,6 @@ export function Component() {
   }
 
   const key = `wmt.weekly-story.${space.id}.${user}.${story.week_start}`;
-  return <Story key={key} story={story} back="/today" storageKey={key} />;
+  return <Story key={key} story={story} back="/today" storageKey={key}
+    loadDays={() => myDays(space.id, user ?? null, story.week_start, story.week_end)} />;
 }

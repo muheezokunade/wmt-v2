@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Tabs } from '../../components/ui';
 import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
 import { CARD_SIZES, canUseWordCard, drawAyahCard, type CardSize } from '../../lib/ayahCard';
+import { readPhoto, type Backdrop } from '../../lib/cardCanvas';
+import { cardPerson } from '../../lib/cardData';
 import { surahName } from '../../lib/surahNames';
 import { shareImage } from '../../lib/shareCard';
 import './quranFont.css';
@@ -39,7 +41,7 @@ export function TranslationText({ item, footnotes = false }: { item: Translation
 }
 
 
-export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep }: {
+export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep, cardName }: {
   ayah: string;
   /** G-15c: the ayah before and after this one (null at either end of the Mushaf), and moving the sheet to one. */
   previous?: string | null;
@@ -53,6 +55,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   bookmarked?: boolean;
   onBookmark?: (saved: boolean) => Promise<void>;
   onClose: () => void;
+  /** The member's first name, for the card she shares. */
+  cardName?: string | null | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -69,6 +73,9 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   const [copiedAyah, setCopiedAyah] = useState(false);
   // Muheez (6 Dec): Share sends a WMT card. Feed size by default; too long for one card offers Arabic only or the link.
   const [size, setSize] = useState<CardSize>('feed');
+  // CARD-02: her own photo behind the card. Kept only while this sheet is open, and never sent anywhere.
+  const [photo, setPhoto] = useState<Backdrop | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const [cardState, setCardState] = useState<'idle' | 'making' | 'saved' | 'too_long' | 'too_long_arabic'>('idle');
   // G-15c: Next and Previous keep the sheet open on another ayah, so what belonged to the last one is cleared.
   const [shownAyah, setShownAyah] = useState(ayah);
@@ -135,6 +142,14 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     finally { setBookmarking(false); }
   }
 
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    setCardState('idle');
+    try { setPhoto(await readPhoto(file)); }
+    catch { setError('Couldn’t open that photo. Please try another one.'); }
+  }
+
   function cardTranslation(): { text?: string } {
     const item = translation.data;
     if (!item || language === 'ar') return {};
@@ -152,7 +167,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     try {
       const extra = arabicOnly ? {} : cardTranslation();
       const result = await drawAyahCard({
-        key: ayah, arabic, translation: extra.text, size,
+        key: ayah, arabic, translation: extra.text, size, photo, person: cardPerson(cardName, null, null),
+        ...(extra.text && translation.data ? { credit: translation.data.name } : {}),
         ...(!arabicOnly && layout === 'words' && wordCardAvailable ? { words } : {}),
       });
       if ('tooLong' in result) { setCardState(extra.text ? 'too_long' : 'too_long_arabic'); return; }
@@ -294,6 +310,13 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
         onClick={() => void shareAsCard()}>
         {cardState === 'making' ? 'Making the card…' : 'Share card'}
       </Button>
+      <Button variant="secondary" onClick={() => picker.current?.click()}>{photo ? 'Change your photo' : 'Add your photo'}</Button>
+      {photo && <Button variant="secondary" onClick={() => { setPhoto(null); setCardState('idle'); }}>Remove your photo</Button>}
+      <input ref={picker} type="file" accept="image/*" hidden aria-label="Your photo" onChange={(event) => {
+        void choosePhoto(event.target.files?.[0]);
+        event.target.value = '';
+      }} />
+      <p>{photo ? 'Your photo is behind the card. It’s only in the picture you share: WMT never gets it.' : 'Your photo stays on your phone. It’s only in the picture you share.'}</p>
       {cardState === 'too_long' && <p role="status">This ayah is too long for one card with its translation.{' '}
         <Button variant="secondary" onClick={() => void shareAsCard(true)}>Share Arabic only</Button>{' '}
         <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
