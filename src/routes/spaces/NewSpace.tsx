@@ -35,7 +35,6 @@ function Closed({ failed, again }: { failed: boolean; again: () => void }) {
 }
 
 const STEPS = ['Name', 'Rules', 'Price', 'Invite'] as const;
-const PLEDGES = [1000, 2000, 5000];
 const TRIALS = [0, 7, 10, 14, 30];
 const SIZES = [10, 30, 100];
 
@@ -118,8 +117,6 @@ export function Wizard({ make }: { make: typeof createSpace }) {
               <h2>After a missed day</h2>
               <Toggle title="A voice note" subline="5 minutes on what happened, by 9am" checked={rules.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
               <Toggle title="A note from their buddy" subline="2 minutes, by 9am" checked={rules.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
-              <Toggle title="A donation" subline="To a charity they choose, within 3 days" checked={rules.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? 200_000 : null })} />
-              {rules.miss_pledge_kobo !== null && <Pills label="How much" value={rules.miss_pledge_kobo} options={PLEDGES.map((n) => [n * 100, naira(n * 100)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
             </div>
             <Pills label="Leave days each month" value={rules.leave_credits_per_month} options={[0, 1, 2].map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
           </>
@@ -147,7 +144,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
             <dl className={s.sums}>
               <div><dt>Name</dt><dd>{tidy}</dd></div>
               <div><dt>A day counts at</dt><dd>{rules.daily_standard_pct}%, by {LOCK_TIMES.find(([t]) => t === rules.lock_time)?.[1].toLowerCase()}</dd></div>
-              <div><dt>After a missed day</dt><dd>{[rules.miss_reflection_note && 'voice note', rules.miss_buddy_note && 'buddy’s note', rules.miss_pledge_kobo !== null && `${naira(rules.miss_pledge_kobo)} donation`].filter(Boolean).join(', ') || 'nothing owed'}</dd></div>
+              <div><dt>After a missed day</dt><dd>{[rules.miss_reflection_note && 'voice note', rules.miss_buddy_note && 'buddy’s note'].filter(Boolean).join(', ') || 'nothing owed'}</dd></div>
               <div><dt>Price</dt><dd>{paid ? `${naira(fee)} a month, once approved` : 'Free'}</dd></div>
             </dl>
           </>

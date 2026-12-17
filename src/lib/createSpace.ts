@@ -10,16 +10,14 @@ export type SpaceRules = {
   lock_time: string;
   miss_reflection_note: boolean;
   miss_buddy_note: boolean;
-  /** Null: no donation for a missed day. */
-  miss_pledge_kobo: number | null;
   leave_credits_per_month: number;
 };
 export type NewSpace = { name: string; rules: SpaceRules; fee_kobo: number; trial_days: number; invite_uses: number };
 export type MadeSpace = { space_id: string; slug: string; code: string; charging: 'off' | 'waiting' };
 
-/** WMT's own rules, as a start (07 C1, C5, C6). */
+/** WMT's own rules, as a start (07 C1, C5, C6), without the donation: a free Space can't ask for one (Muheez, 17 Dec). */
 export const STARTING_RULES: SpaceRules = {
-  daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, miss_pledge_kobo: null, leave_credits_per_month: 1,
+  daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, leave_credits_per_month: 1,
 };
 export const STANDARDS = [60, 70, 80, 90, 100];
 export const LOCK_TIMES = [['21:00', '9pm'], ['22:00', '10pm'], ['23:00', '11pm'], ['00:00', 'Midnight']] as const;
