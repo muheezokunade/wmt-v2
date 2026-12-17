@@ -1,6 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import * as extensions from '../../lib/extensions';
 import * as membership from '../../lib/membership';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -62,8 +64,46 @@ describe('Ask for more time (D-20)', () => {
       plan: PLAN, card: null, payments: [],
     });
     view.queryClient.setQueryData(extensions.myExtensionKey('s1'), request({ kind: 'renewal', status: 'declined', deadline: inDays(-0.1), note: 'Please pay' }));
-    expect(await screen.findByText(/declined\. Still due .*“Please pay”/)).toBeTruthy();
+    expect(await screen.findByText(/declined\. It was due .*“Please pay”/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ask for more time' })).toBeNull();
+  });
+});
+
+describe('More time on one thing (D-20)', () => {
+  const show = (client: QueryClient, onDecided = vi.fn()) => {
+    render(<QueryClientProvider client={client}><AskForMoreTime kind="donation" target="i1" deadline={inDays(1)} timeZone="Africa/Lagos" onDecided={onDecided} /></QueryClientProvider>);
+    return onDecided;
+  };
+  const client = () => new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  const ask = () => screen.queryByRole('button', { name: 'Ask for more time' });
+
+  it('doesn’t offer the button before it knows whether she has asked', async () => {
+    let answer: (r: extensions.ExtensionRequest | null) => void = () => undefined;
+    const qc = client();
+    void qc.fetchQuery({ queryKey: extensions.myExtensionKey('i1'), queryFn: () => new Promise<extensions.ExtensionRequest | null>((resolve) => { answer = resolve; }) });
+    show(qc);
+    expect(ask()).toBeNull();
+    act(() => answer(null));
+    expect(await screen.findByRole('button', { name: 'Ask for more time' })).toBeTruthy();
+  });
+
+  it('shows the owner’s answer when it comes, and loads the new deadline once', async () => {
+    const qc = client();
+    qc.setQueryData(extensions.myExtensionKey('i1'), request());
+    const onDecided = show(qc);
+    expect(screen.getByText(/You asked for more time/)).toBeTruthy();
+    expect(onDecided).not.toHaveBeenCalled();
+    act(() => { qc.setQueryData(extensions.myExtensionKey('i1'), request({ status: 'approved', new_due_at: inDays(4) })); });
+    expect(await screen.findByText(/More time given: now due/)).toBeTruthy();
+    expect(onDecided).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing about a request that closed by itself, and lets her ask again', () => {
+    const qc = client();
+    qc.setQueryData(extensions.myExtensionKey('i1'), request({ status: 'closed' }));
+    show(qc);
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(ask()).toBeTruthy();
   });
 });
 

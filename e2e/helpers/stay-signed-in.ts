@@ -17,6 +17,8 @@ type Phone = { state: Awaited<ReturnType<BrowserContext['storageState']>> | unde
 /** The sign-ins Supabase knows for this member, one per device. */
 export class Account {
   live = new Set<string>();
+  /** The devices our server would push to. */
+  pushTo = new Set<string>();
   private made = 0;
   next(old?: string) { if (old) this.live.delete(old); this.made += 1; const token = `refresh-${this.made}`; this.live.add(token); return token; }
 }
@@ -30,10 +32,12 @@ export class Member {
   /** Reads sent without the member's own sign-in, which the database would answer with nothing. */
   anonymousReads = 0;
   private live = '';
+  /** Set to give this device notifications. The subscription is the browser's, so it outlives the app. */
+  push: { endpoint: string; here: boolean } | null = null;
   private phone: Phone = { state: undefined, now: Date.parse('2027-01-04T08:00:00Z') };
   private context: BrowserContext | null = null;
 
-  constructor(private browser: Browser, private baseURL: string, private account = new Account()) {}
+  constructor(private browser: Browser, private baseURL: string, readonly account = new Account()) {}
 
   private session() {
     const exp = Math.floor(this.phone.now / 1000) + 3600;
@@ -49,6 +53,12 @@ export class Member {
     this.phone.now += later;
     this.context = await this.browser.newContext({ baseURL: this.baseURL, viewport: { width: 390, height: 844 }, serviceWorkers: 'block', storageState: this.phone.state });
     const page = await this.context.newPage();
+    await this.context.exposeFunction('wmtPush', (end: boolean) => { if (end && this.push) this.push.here = false; return this.push?.here ? this.push.endpoint : null; });
+    await page.addInitScript(() => {
+      const device = (window as unknown as { wmtPush: (end: boolean) => Promise<string | null> }).wmtPush;
+      const getSubscription = async () => { const endpoint = await device(false); return endpoint && { endpoint, unsubscribe: async () => { await device(true); return true; } }; };
+      navigator.serviceWorker.getRegistration = async () => ({ pushManager: { getSubscription } }) as unknown as ServiceWorkerRegistration;
+    });
     await page.clock.install({ time: this.phone.now });
     await page.route('**/auth/v1/**', async (route) => {
       const request = route.request();
@@ -80,6 +90,8 @@ export class Member {
       if (this.mode === 'offline') return route.abort('internetdisconnected');
       const mine = (request.headers().authorization ?? '').includes(b64({ alg: 'HS256', typ: 'JWT' }) + '.' ) && (request.headers().authorization ?? '').endsWith('.test');
       if (endpoint.endsWith('/rpc/verify_certificate')) return route.fulfill({ status: 200, headers: cors, json: null });
+      if (mine && endpoint.endsWith('/rpc/remove_push_subscription')) { this.account.pushTo.delete((request.postDataJSON() as { p_endpoint: string }).p_endpoint); return route.fulfill({ status: 204, headers: cors }); }
+      if (mine && endpoint.endsWith('/push_subscriptions')) return route.fulfill({ status: 200, headers: cors, json: [...this.account.pushTo].map((to) => ({ endpoint: to, p256dh: 'k', auth: 'a', user_agent: null })) });
       if (!mine) { this.anonymousReads += 1; return route.fulfill({ status: 200, headers: cors, json: [] }); }
       const day = new Date(this.phone.now).toISOString().slice(0, 10);
       let value: unknown = request.headers().accept?.includes('object+json') ? null : [];
@@ -108,6 +120,7 @@ export class Member {
     return page;
   }
 
+  turnOnPush(name: string) { this.push = { endpoint: `https://push.example.test/${name}`, here: true }; this.account.pushTo.add(this.push.endpoint); }
   async onToday(page: Page) { await expect(page.getByRole('checkbox', { name: /Read a page/ })).toBeVisible({ timeout: 20_000 }); }
   async asksToSignIn(page: Page) { await expect(page).toHaveURL(/\/signin/, { timeout: 40_000 }); }
   /** The phone itself knows it has no connection, as in flight mode. */
