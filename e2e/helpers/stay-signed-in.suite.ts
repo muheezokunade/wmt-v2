@@ -71,13 +71,19 @@ export function staySignedIn(only: string) {
         try {
           await laptop.signIn();
           const page = await phone.signIn();
+          phone.turnOnPush('phone');
+          laptop.turnOnPush('laptop');
           await page.goto(everywhere ? '/you/settings' : '/you');
           await page.getByRole('button', { name: everywhere ? 'Sign out everywhere' : 'Sign out', exact: true }).click();
           if (everywhere) await page.getByRole('dialog', { name: 'Sign out everywhere?' }).getByRole('button', { name: 'Sign out everywhere' }).click();
           await phone.asksToSignIn(page);
+          // SESS-01b: our server already has no device to push to that is signed out, before the laptop is opened again.
+          expect([...account.pushTo]).toEqual(everywhere ? [] : ['https://push.example.test/laptop']);
+          await expect.poll(() => phone.push?.here).toBe(false);
           const other = await laptop.open(DAY);
           if (everywhere) await laptop.asksToSignIn(other);
           else await laptop.onToday(other);
+          await expect.poll(() => laptop.push?.here).toBe(!everywhere);
         } finally { await phone.close(); await laptop.close(); }
       });
     }
@@ -87,12 +93,15 @@ export function staySignedIn(only: string) {
       await page.goto('/you');
       const out = page.getByRole('button', { name: 'Sign out' });
       await expect(out).toBeVisible();
+      member.turnOnPush('phone');
       await member.flightMode();
       await page.clock.fastForward('03:00:00');
       const from = Date.now();
       await out.click();
       await member.asksToSignIn(page);
       expect(Date.now() - from).toBeLessThan(15_000);
+      // SESS-01b: the browser's own subscription ends without a connection, so a push can't arrive later.
+      await expect.poll(() => member.push?.here).toBe(false);
     });
 
     test('signing out from the Reconnecting screen', async () => {
