@@ -1,13 +1,14 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
-  adminPaymentsCsv, adminPaymentsKey, amountLabel, paymentLabel, startRefund, useAdminPayments, writeAdminPayment,
+  adminPaymentsCsv, adminPaymentsKey, amountLabel, filterPayments, openDuplicate, paymentLabel, type PaymentFilter, startRefund, useAdminPayments, writeAdminPayment,
   type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
 } from '../../lib/adminPayments';
 import s from './Payments.module.css';
+import a from './Admin.module.css';
 import { formatDateTimeIn } from '../../lib/time';
 
 type Actions = {
@@ -52,12 +53,12 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
   </form>;
 }
 
-function PaymentHistory({ payment, actions }: { payment: AdminPayment; actions: Actions }) {
+function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment; duplicate: boolean; actions: Actions }) {
   const canRefund = payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
-    {payment.possible_duplicate && <p>Possible duplicate payment.</p>}
+    {duplicate && <p>Possible duplicate payment.</p>}
     {payment.after_cancel && <p>Paid after the member cancelled. It didn't restart her membership: refund it by hand.</p>}
     {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
     {payment.refund && <p>Refund · {paymentLabel(payment.refund)}</p>}
@@ -105,6 +106,7 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
   if (report === undefined) return null;
   const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos', false);
   const statuses = report?.status_mismatch ?? [];
+  const duplicates = report?.possible_duplicate ?? [];
   const word = (status: string | null | undefined) => status === 'success' ? 'paid' : status ?? 'no record';
   const list = (title: string, line: string, items: Reconciliation['missing_in_wmt'], amount: (item: Reconciliation['missing_in_wmt'][number]) => string) =>
     items.length > 0 && <>
@@ -117,7 +119,7 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
     {report === null ? <p>No check has run yet. It runs every night at 1:30am.</p> : <>
       <p role="status">{when(report.run_at)} · {report.ok
         ? `Everything matches: ${report.paystack_count} on Paystack, ${report.wmt_count} in WMT.`
-        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length + statuses.length} to look at.`}</p>
+        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length + statuses.length + duplicates.length} to look at.`}</p>
       {list('Paid on Paystack, missing in WMT', 'The member may be without access. Check the reference in Paystack, then record it with Mark paid.',
         report.missing_in_wmt, (item) => amountLabel(item.amount_kobo ?? 0))}
       {list('Paid in WMT, missing on Paystack', 'Check the reference in Paystack before doing anything.',
@@ -127,18 +129,37 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
       {list('Different status', 'Paystack and WMT disagree on whether it was paid, or WMT has it paid but its invoice isn\'t. Check the reference in Paystack before doing anything.',
         statuses, (item) => `Paystack ${word(item.paystack_status)}, WMT ${word(item.wmt_status)}`
           + (item.invoice_status && item.invoice_status !== 'paid' ? `, invoice ${item.invoice_status}` : ''))}
+      {list('Possible duplicates', 'The member may have paid twice. If so, refund one of the two from the member\'s payments.',
+        duplicates, (item) => `${amountLabel(item.amount_kobo ?? 0)}, after ${item.other_reference ?? 'another payment'}`)}
     </>}
   </section>;
 }
+
+// A-03: what the list on the left shows: the members, or the payments across all of them.
+const LISTS: Array<['members' | PaymentFilter, string]> = [
+  ['members', 'Members'], ['all', 'All payments'], ['duplicates', 'Possible duplicates'], ['refunds', 'Refunds'],
+  ['disputes', 'Disputes'], ['unpaid', 'Pending or failed'],
+];
+const PAGE = 20;
 
 export function PaymentsScreen({ data, owner, actions, onExport }: {
   data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
+  const [list, setList] = useState<'members' | PaymentFilter>('members');
+  const [pages, setPages] = useState(1);
+  const detail = useRef<HTMLElement>(null);
+  // On a phone the member's payments open below the list, out of sight.
+  useEffect(() => { if (selected) detail.current?.scrollIntoView?.({ block: 'nearest' }); }, [selected]);
   const member = data.members.find((item) => item.id === selected);
   const members = data.members.filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const payments = data.payments.filter((payment) => payment.user === member?.id);
+  const names = new Map(data.members.map((item) => [item.id, item.name]));
+  const nameOf = (payment: AdminPayment) => (payment.user && names.get(payment.user)) || 'A former member';
+  const wanted = search.trim().toLowerCase();
+  const listed = list === 'members' ? [] : filterPayments(data.payments, list).filter((payment) =>
+    nameOf(payment).toLowerCase().includes(wanted) || payment.reference.toLowerCase().includes(wanted));
   const exits = data.exits.filter((exit) => exit.user === member?.id);
   // F18-11: payments that arrived after the member cancelled, waiting for a refund by hand.
   const afterCancel = data.payments.filter((payment) => payment.after_cancel && payment.refundable && !payment.refund);
@@ -146,7 +167,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
   return <div className={s.body}>
     <div className={s.toolbar}>
       <div>
-        <FieldHelp label={<label htmlFor="payment-member-search">Find a member</label>} help="Search by first name to see membership fees, refunds and early-exit charges." />
+        <FieldHelp label={<label htmlFor="payment-member-search">Find a member</label>} help="Search by first name to see membership fees, refunds and early-exit charges. In the payment lists you can also search by reference." />
         <input type="search" id="payment-member-search" value={search} onChange={(event) => setSearch(event.target.value)} />
       </div>
       <Button variant="secondary" onClick={onExport}>Download CSV</Button>
@@ -154,15 +175,34 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
     {afterCancel.length > 0 && <p role="status">
       {afterCancel.length === 1 ? '1 payment' : `${afterCancel.length} payments`} arrived after the member cancelled. Refund {afterCancel.length === 1 ? 'it' : 'them'} by hand from the member's payments.
     </p>}
+    <div className={a.filters} role="group" aria-label="Show" style={{ margin: '0 0 1rem' }}>
+      {LISTS.map(([id, label]) => <button key={id} type="button" aria-pressed={list === id}
+        className={`${a.filter} ${list === id ? a.filterOn : ''}`} onClick={() => { setList(id); setPages(1); }}>
+        {label} {id === 'members' ? data.members.length : filterPayments(data.payments, id).length}
+      </button>)}
+    </div>
     <div className={s.grid}>
-      <section aria-label="Members">
+      {list !== 'members' && <section aria-label="Payments">
+        <h2>{LISTS.find(([id]) => id === list)?.[1]}</h2>
+        {listed.slice(0, pages * PAGE).map((payment) => <Row key={payment.id}
+          title={`${nameOf(payment)} · ${amountLabel(payment.amount, payment.currency)}`}
+          subline={`${formatDate(payment.recorded_at)} · ${paymentLabel(payment.status)}`
+            + (payment.refund ? ` · Refund: ${paymentLabel(payment.refund)}` : '') + (payment.dispute ? ` · Dispute: ${payment.dispute}` : '')
+            + (openDuplicate(payment, data.payments) ? ' · Possible duplicate' : '')}
+          onClick={payment.user && names.has(payment.user) ? () => setSelected(payment.user ?? undefined) : undefined} />)}
+        {listed.length === 0 && <p>{wanted ? 'No payments match this search.' : 'Nothing here.'}</p>}
+        {listed.length > pages * PAGE && <Button variant="secondary" onClick={() => setPages((n) => n + 1)}>
+          Show {Math.min(PAGE, listed.length - pages * PAGE)} more of {listed.length - pages * PAGE}
+        </Button>}
+      </section>}
+      {list === 'members' && <section aria-label="Members">
         <h2>Members</h2>
         {members.map((item) => <Row key={item.id} title={item.name}
           subline={item.membership === 'active' ? item.subscription ? paymentLabel(item.subscription) : 'No paid plan' : paymentLabel(item.membership)}
           onClick={() => setSelected(item.id)} />)}
         {members.length === 0 && <p>No members match this search.</p>}
-      </section>
-      {member && <section className={s.member} key={member.id} aria-label={member.name + ' payments'}>
+      </section>}
+      {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <h2>{member.name}</h2>
         {member.paid_until && <p>Paid through {formatDate(member.paid_until)}</p>}
         {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
@@ -175,7 +215,8 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
             }} />
         </details>}
         <h3>Payments</h3>
-        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} />)}
+        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions}
+          duplicate={openDuplicate(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
         <h3>Early-exit charges</h3>
         {exits.map((exit) => <ExitFee key={exit.id} exit={exit} owner={owner} actions={actions} />)}
