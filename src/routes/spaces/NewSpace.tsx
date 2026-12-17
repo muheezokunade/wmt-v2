@@ -135,7 +135,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
                   aria-describedby={`${id}-price-n${problem ? ` ${id}-price-e` : ''}`} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))} />
                 <FieldError id={`${id}-price-e`}>{problem}</FieldError>
                 <Pills label="Free trial" value={trial} options={TRIALS.map((n) => [n, n ? `${n} days` : 'None'])} onPick={setTrial} />
-                <p id={`${id}-price-n`} className={s.note}>Your Space is free until WMT approves the price, so nobody is charged by surprise. We’ll tell you when it’s approved.</p>
+                <p id={`${id}-price-n`} className={s.note}>Your Space is free until WMT approves the price, so nobody is charged by surprise.</p>
               </>
             )}
           </>
