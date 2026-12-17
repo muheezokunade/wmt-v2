@@ -1,7 +1,7 @@
 name: A-05 one checkout at a time
 # A-05 (#334): two checkouts started at once must not open two payments. Two SQL sessions on a LOCAL
-# disposable database call the real begin_membership_payment at the same time: on main's schema both
-# get a pending payment (red); with the migration the second is refused and one remains (green).
+# disposable database call the real begin_membership_payment at the same time: the second is refused and one
+# remains. The job that showed main opening two was dropped on 17 Dec: main has had the fix since A-05 merged.
 # No Paystack call, no staging or production connection, no secrets.
 on:
   pull_request:
@@ -14,35 +14,6 @@ on:
 permissions:
   contents: read
 jobs:
-  before:
-    name: A-05 race on main's schema (expect two pending payments)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.122.1
-      - run: supabase db start
-      # The race test is in the PR, so take only that script from the PR's head; the schema stays main's.
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: pr
-          sparse-checkout: supabase/tests/a05_two_checkouts_local.sh
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-      - name: Two checkouts at once on main
-        run: |
-          set +e -uo pipefail
-          out=$(bash pr/supabase/tests/a05_two_checkouts_local.sh 2>&1); rc=$?
-          printf '%s\n' "$out"
-          { echo '### A-05 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          [ $rc -ne 0 ] && grep -q '^ok 1 ' <<<"$out" \
-            && grep -q '^not ok 2 - A-05: two checkouts at once leave one pending payment: got 2$' <<<"$out"
   after:
     name: A-05 race and rules with the migration
     runs-on: ubuntu-latest
