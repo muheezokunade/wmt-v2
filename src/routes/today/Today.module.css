@@ -158,3 +158,11 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .arcSub {
   color: var(--look-on-sky-muted);
 }
+
+/* Prayer-time fallback still needs a readable backing over the skyline. */
+:global(html[data-look="dawn"]) .zoneNote {
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.78);
+}

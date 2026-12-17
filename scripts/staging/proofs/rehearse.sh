@@ -117,19 +117,24 @@ for row in "f9r-clean|" "f9r-ours-only|" "f9r-reversed-there|" "f9r-invoice-open
   q -c "insert into public.payments (space_id, user_id, reference, amount_kobo, status, paid_at, verified_at, invoice_id)
         values ('$space', '$moved_id', '$ref', 500000, 'success', now() - interval '1 hour', now() - interval '1 hour', nullif('$inv', '')::uuid)" >/dev/null
 done
+# PAY-05: a second payment, paid five minutes later, as a webhook records it (pending, then paid).
+q -c "insert into public.payments (space_id, user_id, reference, amount_kobo, status) values ('$space', '$moved_id', 'f9r-second', 500000, 'pending');
+      update public.payments set status = 'success', paid_at = now() - interval '55 minutes', verified_at = now() - interval '55 minutes' where reference = 'f9r-second'" >/dev/null
 listing=$(q -c "select jsonb_build_object('from', now() - interval '48 hours', 'to', now() + interval '1 minute', 'transactions', jsonb_build_array(
   jsonb_build_object('reference', 'f9r-clean', 'status', 'success', 'amount', 500000, 'currency', 'NGN'),
   jsonb_build_object('reference', 'f9r-theirs-only', 'status', 'success', 'amount', 500000, 'currency', 'NGN'),
   jsonb_build_object('reference', 'f9r-reversed-there', 'status', 'reversed', 'amount', 500000, 'currency', 'NGN'),
+  jsonb_build_object('reference', 'f9r-second', 'status', 'success', 'amount', 500000, 'currency', 'NGN'),
   jsonb_build_object('reference', 'f9r-invoice-open', 'status', 'success', 'amount', 500000, 'currency', 'NGN')))")
 reports_before=$(q -c "select count(*) from public.payment_reconciliations")
 out=$(psql "$DB" -X -qAt -v ON_ERROR_STOP=1 -v listing="$listing" -f f09-reconcile.sql); echo "$out"
-grep -q '^SUMMARY|.*|listed=4|.*|ok=false|' <<< "$out" || fail "F-09 summary"
+grep -q '^SUMMARY|.*|listed=5|.*|ok=false|' <<< "$out" || fail "F-09 summary"
 grep -qx 'ITEM|missing_in_wmt|f9r-theirs-only|ours=none' <<< "$out" || fail "F-09 didn't flag the one paid at Paystack but missing here"
 grep -qx 'ITEM|missing_in_paystack|f9r-ours-only' <<< "$out" || fail "F-09 didn't flag the one here but not at Paystack"
 grep -qx 'ITEM|status_mismatch|f9r-reversed-there|paystack=reversed|wmt=success|invoice=none' <<< "$out" || fail "F-09 didn't flag the reversal at Paystack"
 grep -qx 'ITEM|status_mismatch|f9r-invoice-open|paystack=success|wmt=success|invoice=open' <<< "$out" || fail "F-09 didn't flag the open invoice"
-if grep -q 'f9r-clean' <<< "$out"; then fail "F-09 flagged a payment that matches"; fi
+grep -q '^ITEM|possible_duplicate|f9r-second|other=' <<< "$out" || fail "PAY-05 didn't flag the second payment"
+if grep -q '^ITEM|[a-z_]*|f9r-clean' <<< "$out"; then fail "F-09 flagged a payment that matches"; fi
 grep -qx 'KEPT|reports=0|audit=0' <<< "$out" || fail "F-09 kept a report or audit row"
 [ "$(q -c "select count(*) from public.payment_reconciliations")" = "$reports_before" ] || fail "F-09 left a report behind"
 

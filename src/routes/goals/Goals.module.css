@@ -341,3 +341,6 @@
   padding-inline: .875rem;
   margin-bottom: .5rem;
 }
+
+/* Keep long unbroken goal titles inside the themed card and its summary. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .goalTitle { overflow-wrap: anywhere; }

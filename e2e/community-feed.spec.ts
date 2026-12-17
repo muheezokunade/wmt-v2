@@ -42,7 +42,7 @@ test('a sample Rant can attach and display a photo without uploading to staging'
   });
   await expect(page.getByText('Photo attached.')).toBeVisible();
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await page.getByRole('button', { name: 'Show photo' }).click();
+  await expect(page.getByRole('button', { name: /Show/ })).toHaveCount(0); // G-01: photos load by themselves
   const image = page.getByRole('img', { name: 'Photo attached to this Rant' });
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(1);
@@ -50,7 +50,7 @@ test('a sample Rant can attach and display a photo without uploading to staging'
   expect(errors).toEqual([]);
 });
 
-test('Dec-54: a sample Rant can post 3 photos and show them as a gallery', async ({ page }) => {
+test('Dec-54: a sample Rant can post 3 photos and swipe between them', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
@@ -75,12 +75,62 @@ test('Dec-54: a sample Rant can post 3 photos and show them as a gallery', async
   await expect(page.getByRole('img', { name: 'Photo 3 of 3' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await page.getByRole('button', { name: 'Show 3 photos' }).click();
+  const photos = page.getByRole('group', { name: /^3 photos/ });
   for (const n of [1, 2, 3]) {
-    const image = page.getByRole('img', { name: `Photo ${n} of 3 attached to this Rant` });
+    if (n > 1) await photos.press('ArrowRight');
+    const image = photos.getByRole('img', { name: `Photo ${n} of 3` });
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate((node) => (node as HTMLImageElement).naturalWidth)).toBe(40);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('G-01: photo Rants load in view, swipe, and open the caption in place', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/dev/community/photos');
+  const post = page.getByRole('article').first();
+  const photos = post.getByRole('group', { name: /^2 photos/ });
+  await expect(photos.getByRole('img', { name: 'Photo 1 of 2' })).toBeVisible();
+  const box = (await photos.boundingBox())!;
+  expect(Math.abs(box.height / box.width - 1.25)).toBeLessThan(0.01); // 4:5
+  // The second photo, and the posts further down, wait for their turn.
+  await expect(photos.getByRole('img', { name: 'Photo 2 of 2' })).toHaveCount(0);
+  await expect(page.getByRole('article').last().getByRole('img', { name: 'Photo 1 of 4' })).toHaveCount(0);
+  await expect(post.getByText('1/2', { exact: true })).toBeVisible();
+  // A sideways swipe.
+  await photos.evaluate((node) => node.scrollBy({ left: node.clientWidth * 0.8 }));
+  await expect(post.getByText('2/2', { exact: true })).toBeVisible();
+  await expect(photos.getByRole('img', { name: 'Photo 2 of 2' })).toBeVisible();
+  await expect.poll(() => photos.evaluate((node) => Math.round(node.scrollLeft / node.clientWidth * 100))).toBe(100);
+  await photos.press('ArrowLeft');
+  await expect(post.getByText('1/2', { exact: true })).toBeVisible();
+  // Two lines, then all of it, without leaving the feed.
+  const caption = post.getByText('Sat in traffic for 3 hours');
+  const before = (await caption.boundingBox())!.height;
+  await post.getByRole('button', { name: /more of Aisha/ }).click();
+  await expect(post.getByRole('button', { name: /more of Aisha/ })).toHaveCount(0);
+  expect((await caption.boundingBox())!.height).toBeGreaterThan(before);
+  await expect(page).toHaveURL(/\/photos$/);
+  // Further down: four photos, and quick key presses add up.
+  const last = page.getByRole('article').last();
+  const four = last.getByRole('group', { name: /^4 photos/ });
+  await four.scrollIntoViewIfNeeded();
+  await expect(four.getByRole('img', { name: 'Photo 1 of 4' })).toBeVisible();
+  await four.press('ArrowRight');
+  await four.press('ArrowRight');
+  await four.press('ArrowRight');
+  await expect(last.getByText('4/4', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('G-01: a photo that fails says so in its frame and can be tried again', async ({ page }) => {
+  await page.goto('/dev/community/photos?state=error');
+  const post = page.getByRole('article').first();
+  await expect(post.getByText('This attachment couldn’t be opened.')).toBeVisible();
+  await post.getByRole('button', { name: 'Try again' }).click();
+  await expect(post.getByRole('img', { name: 'Photo 1 of 2' })).toBeVisible();
 });

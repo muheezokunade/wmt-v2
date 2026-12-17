@@ -380,6 +380,11 @@ try {
       if (onlyWidth && onlyWidth !== width) continue;
       const row = { slug, pathname, width, looks: {} };
       const useSession = slug.startsWith('member-');
+      // Signed in, Today and Close your day count down on the local database's clock, which can't be pinned.
+      // Start early in a minute, so every picture of them shows the same one.
+      if (['member-today', 'member-close'].includes(slug) && new Date().getSeconds() > 25) {
+        await new Promise((resolve) => setTimeout(resolve, 60_500 - (Date.now() % 60_000)));
+      }
       try {
         const prior = await capture({ origin: ref, pathname, steps, label: 'plain', expected: null, size, checkAxe: true, useSession });
         row.baselineContrast = prior.violations;

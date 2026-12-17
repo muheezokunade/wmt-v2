@@ -109,3 +109,8 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="you"]) .since {
   color: var(--look-on-sky-muted);
 }
+
+/* A larger browser text setting may require another row of belts. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .bars {
+  grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
+}
