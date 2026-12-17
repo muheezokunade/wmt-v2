@@ -1,3 +1,4 @@
+import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -33,6 +34,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    // MT-07: ?whatsapp=off, waiting or on.
+    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
     qc.setQueryData(['my-family', SPACE.id, USER.id], { id: 'fam-1', name: 'Ihsan', members: [], pairs: [] });
     const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
