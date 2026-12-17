@@ -262,6 +262,10 @@ insert into public.move_requests (space_id, user_id) values
 insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00');
+-- CARD-02: a goal for the year each.
+insert into public.year_goals (space_id, user_id, year, position, pillar, title) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2027, 1, 'faith', 'Fixture year goal'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2027, 1, 'faith', 'Fixture year goal');
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
