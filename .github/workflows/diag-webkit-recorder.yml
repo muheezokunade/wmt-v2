@@ -7,7 +7,7 @@ permissions:
 jobs:
   diag:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -21,5 +21,5 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: |
           nohup scripts/looks/states/serve.sh looks-main > servers.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/ && break; sleep 1; done
-          node scripts/looks/states/diag.mjs; tail -30 servers.log
+          for i in $(seq 1 180); do curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/ && break; sleep 1; done
+          LOOKS_ROUTE_FILTER="^voice" node scripts/looks/states/webkit.mjs; tail -5 servers.log
