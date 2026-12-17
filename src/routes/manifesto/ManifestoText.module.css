@@ -1,0 +1,117 @@
+/* MAN-01: a reading column of about 65 characters a line, with room between sections. */
+/* The website sets the --manifesto-* colours for its dark page; the app uses its own (Plain, Dawn, Dusk). */
+.manifesto {
+  color: var(--manifesto-ink, var(--ink));
+}
+
+.hero {
+  max-width: 65ch;
+  margin: 0 auto;
+  padding: 24px 0 28px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-title);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.motto {
+  margin: 8px 0 0;
+  font-size: var(--fs-subtitle);
+  line-height: 1.4;
+  color: var(--manifesto-soft, var(--ink-soft));
+}
+
+.column {
+  max-width: 65ch;
+  margin: 0 auto;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+}
+
+.section + .section,
+.column > .section:first-child {
+  margin-top: 32px;
+}
+
+.heading {
+  margin: 0 0 8px;
+  font-size: var(--fs-row);
+  font-weight: var(--fw-row);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.text {
+  margin: 0 0 12px;
+}
+
+/* Set apart like the ayah sheet, with the source small underneath. */
+.quote {
+  margin: 16px 0;
+  padding: 16px 18px;
+  border-left: 3px solid var(--manifesto-accent, var(--accent));
+  border-radius: 0 12px 12px 0;
+  background: var(--manifesto-quote, var(--tint-quran));
+}
+
+.quoteText {
+  margin: 0;
+}
+
+.quoteText p {
+  margin: 0;
+}
+
+.credit {
+  margin-top: 6px;
+  font-size: var(--fs-small);
+  color: var(--manifesto-muted, var(--ink-muted));
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.list li + li {
+  margin-top: 8px;
+}
+
+.closing {
+  margin-top: 40px;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--manifesto-rule, var(--line));
+  text-align: center;
+}
+
+.line {
+  margin: 0;
+  font-size: var(--fs-subtitle);
+  line-height: 1.4;
+}
+
+.closing .motto {
+  margin-top: 12px;
+}
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .quote {
+  background: var(--surface);
+  border-top: 1px solid var(--look-card-border);
+  border-right: 1px solid var(--look-card-border);
+  border-bottom: 1px solid var(--look-card-border);
+  border-left-color: var(--look-gold);
+  box-shadow: var(--look-card-shadow);
+}
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .closing {
+  border-top-color: var(--look-card-border, var(--line));
+}
+
+/* Smooth scrolling while reading, unless the member asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:has(article[aria-labelledby="manifesto-title"])) { scroll-behavior: smooth; }
+}
