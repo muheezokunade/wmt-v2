@@ -181,3 +181,5 @@
 }
 
 
+/* The same short, centred line as under the other big numbers (Hero.module.css). */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) [data-sky-end] .track { width: min(100%, 15rem); margin-inline: auto; }
