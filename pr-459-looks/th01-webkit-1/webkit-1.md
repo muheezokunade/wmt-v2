@@ -1,15 +1,15 @@
 | State | Width | Look | Result |
 | --- | --- | --- | --- |
 | today-first-day | 390 | dawn | ✅ |
-| today-overdue | 390 | dusk | ✅ |
 | today | 390 | dawn | ✅ |
-| goals-plan | 390 | dawn | ✅ |
+| today-overdue | 390 | dusk | ✅ |
 | goals | 390 | dusk | ✅ |
+| goals-plan | 390 | dawn | ✅ |
 | community | 390 | dusk | ✅ |
 | family | 390 | dusk | ✅ |
 | settings | 390 | dawn | ✅ |
-| you | 390 | dawn | ✅ |
 | notifications | 390 | dusk | ✅ |
+| you | 390 | dawn | ✅ |
 | signin | 390 | dawn | ✅ |
 | signin-code | 390 | dusk | ✅ |
 | quran-index | 390 | dawn | ✅ |
@@ -40,8 +40,8 @@
 | welcome-4 | 390 | dusk | ✅ |
 | welcome-6 | 390 | dawn | ✅ |
 | welcome-1-empty | 390 | dusk | ✅ |
-| welcome-2-chosen | 390 | dawn | ✅ |
 | welcome-3-chosen | 390 | dusk | ✅ |
+| welcome-2-chosen | 390 | dawn | ✅ |
 | welcome-6-family | 390 | dawn | ✅ |
 | welcome-6-long | 390 | dusk | ✅ |
 | not-found-menu | 390 | dawn | ✅ |
@@ -58,13 +58,13 @@
 | quran-index-none | 390 | dusk | ✅ |
 | quran-reader-verses | 390 | dawn | ✅ |
 | quran-ayah-words | 390 | dawn | ✅ |
-| quran-reader-tracked | 390 | dusk | ✅ |
 | quran-memorise | 390 | dusk | ✅ |
+| quran-reader-tracked | 390 | dusk | ✅ |
 | quran-focus | 390 | dawn | ✅ |
 | quran-focus-journal | 390 | dusk | ✅ |
 | learn-course | 390 | dawn | ✅ |
-| learn-course-forms | 390 | dusk | ✅ |
 | learn-course-long | 390 | dawn | ✅ |
+| learn-course-forms | 390 | dusk | ✅ |
 | learn-add | 390 | dusk | ✅ |
 | learn-loading | 390 | dawn | ✅ |
 | learn-failed | 390 | dusk | ✅ |
@@ -72,8 +72,8 @@
 | money-empty | 390 | dusk | ✅ |
 | money-failed | 390 | dawn | ✅ |
 | money-long | 390 | dusk | ✅ |
-| money-entry | 390 | dusk | ✅ |
 | money-new-error | 390 | dawn | ✅ |
+| money-entry | 390 | dusk | ✅ |
 | money-goals-empty | 390 | dusk | ✅ |
 | money-goals-open | 390 | dawn | ✅ |
 | money-zakat-result | 390 | dawn | ✅ |
@@ -106,8 +106,8 @@
 | feed-reply | 390 | dusk | ✅ |
 | membership-unpaid | 390 | dawn | ✅ |
 | membership-owner | 390 | dusk | ✅ |
-| you-move | 390 | dusk | ✅ |
 | membership-cancel-error | 390 | dawn | ✅ |
+| you-move | 390 | dusk | ✅ |
 | you-move-queued | 390 | dawn | ✅ |
 | you-move-kept | 390 | dusk | ✅ |
 | you-report-error | 390 | dawn | ✅ |
@@ -124,9 +124,9 @@
 | admin-problems-error | 390 | dusk | ✅ |
 | admin-problems-loading | 390 | dawn | ✅ |
 | admin-problems-failed | 390 | dusk | ✅ |
-| voice: recording | 390 | dawn | ✅ |
-| voice: recorded, ready to send | 390 | dusk | ✅ |
-| voice: uploading | 390 | dawn | ✅ |
+| voice: recording | 390 | dawn | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
+| voice: recorded, ready to send | 390 | dusk | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
+| voice: uploading | 390 | dawn | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
 | voice: voice rant, ready | 390 | dawn | ✅ |
 | voice: voice rant, playing | 390 | dusk | ✅ |
 | photo: four photos, before posting | 390 | dawn | ✅ |
@@ -144,7 +144,7 @@
 | certificate: earned, opened | 390 | dawn | ✅ |
 | recap: month recap | 390 | dusk | ✅ |
 | recap: month recap, review filled | 390 | dawn | ✅ |
-| voice: upload failed | 390 | dusk | ✅ |
+| voice: upload failed | 390 | dusk | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
 | recap: month recap, couldn’t save | 390 | dusk | ✅ |
 | recap: year Wrapped, big numbers | 390 | dawn | ✅ |
 | long text: goals | 390 | dusk | ✅ |
@@ -152,9 +152,9 @@
 | long text: family and thread | 390 | dusk | ✅ |
 | long text: a post and reply | 390 | dusk | ✅ |
 | offline and errors: goal not saved | 390 | dawn | ✅ |
-| long text: Today | 390 | dawn | ✅ |
 | offline and errors: certificates didn’t load | 390 | dusk | ✅ |
 | offline and errors: bail-out refused | 390 | dawn | ✅ |
+| long text: Today | 390 | dawn | ✅ |
 | today | 820 | dusk | ✅ |
 | today-locked | 820 | dawn | ✅ |
 | today-first-day | 820 | dusk | ✅ |
@@ -196,13 +196,13 @@
 | welcome-6 | 820 | dusk | ✅ |
 | welcome-1-moved | 820 | dawn | ✅ |
 | welcome-2-chosen | 820 | dusk | ✅ |
-| welcome-6-family | 820 | dusk | ✅ |
 | welcome-4-error | 820 | dawn | ✅ |
+| welcome-6-family | 820 | dusk | ✅ |
 | welcome-6-waiting | 820 | dawn | ✅ |
 | quran-grow | 820 | dusk | ✅ |
 | quran-grow-error | 820 | dawn | ✅ |
-| quran-grow-circle | 820 | dusk | ✅ |
 | quran-grow-empty | 820 | dawn | ✅ |
+| quran-grow-circle | 820 | dusk | ✅ |
 | quran-grow-loading | 820 | dusk | ✅ |
 | quran-grow-long | 820 | dawn | ✅ |
 | quran-revision-saved | 820 | dusk | ✅ |
@@ -213,8 +213,8 @@
 | quran-reader-tracked | 820 | dusk | ✅ |
 | quran-reader-verses | 820 | dawn | ✅ |
 | quran-ayah-words | 820 | dawn | ✅ |
-| quran-memorise | 820 | dusk | ✅ |
 | quran-focus | 820 | dawn | ✅ |
+| quran-memorise | 820 | dusk | ✅ |
 | quran-focus-journal | 820 | dusk | ✅ |
 | learn-course | 820 | dawn | ✅ |
 | learn-course-long | 820 | dawn | ✅ |
@@ -228,24 +228,24 @@
 | money-long | 820 | dusk | ✅ |
 | money-new-error | 820 | dawn | ✅ |
 | money-entry | 820 | dusk | ✅ |
-| money-goals-open | 820 | dawn | ✅ |
 | money-goals-empty | 820 | dusk | ✅ |
+| money-goals-open | 820 | dawn | ✅ |
 | money-zakat-result | 820 | dawn | ✅ |
 | grace | 820 | dusk | ✅ |
 | grace-sheet | 820 | dawn | ✅ |
 | grace-error | 820 | dusk | ✅ |
 | grace-loading | 820 | dawn | ✅ |
 | grace-long | 820 | dusk | ✅ |
-| grace-comeback-full | 820 | dawn | ✅ |
 | grace-comeback-empty | 820 | dusk | ✅ |
+| grace-comeback-full | 820 | dawn | ✅ |
 | grace-pause-error | 820 | dawn | ✅ |
 | grace-paused | 820 | dusk | ✅ |
 | missed-buddy | 820 | dawn | ✅ |
 | missed-donation | 820 | dusk | ✅ |
 | missed-submitted | 820 | dawn | ✅ |
 | missed-gone | 820 | dusk | ✅ |
-| donations-history-empty | 820 | dusk | ✅ |
 | donations-history-real | 820 | dawn | ✅ |
+| donations-history-empty | 820 | dusk | ✅ |
 | donations-history-failed | 820 | dawn | ✅ |
 | certificates | 820 | dusk | ✅ |
 | certificates-failed | 820 | dawn | ✅ |
@@ -274,13 +274,13 @@
 | admin-payments-check-empty | 820 | dawn | ✅ |
 | admin-payments-exit | 820 | dusk | ✅ |
 | admin-problems | 820 | dusk | ✅ |
-| admin-problems-handled | 820 | dawn | ✅ |
 | admin-problems-error | 820 | dusk | ✅ |
+| admin-problems-handled | 820 | dawn | ✅ |
 | admin-problems-loading | 820 | dawn | ✅ |
 | admin-problems-failed | 820 | dusk | ✅ |
-| voice: recording | 820 | dawn | ✅ |
-| voice: recorded, ready to send | 820 | dusk | ✅ |
-| voice: uploading | 820 | dawn | ✅ |
+| voice: recording | 820 | dawn | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
+| voice: recorded, ready to send | 820 | dusk | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
+| voice: uploading | 820 | dawn | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
 | voice: voice rant, ready | 820 | dawn | ✅ |
 | voice: voice rant, playing | 820 | dusk | ✅ |
 | photo: four photos, before posting | 820 | dawn | ✅ |
@@ -298,7 +298,7 @@
 | certificate: earned, opened | 820 | dawn | ✅ |
 | recap: month recap | 820 | dusk | ✅ |
 | recap: month recap, review filled | 820 | dawn | ✅ |
-| voice: upload failed | 820 | dusk | ✅ |
+| voice: upload failed | 820 | dusk | ❌ WebKit could not reach it: expect(locator).toBeVisible() failed; main: expect(locator).toBeVisible() failed |
 | recap: month recap, couldn’t save | 820 | dusk | ✅ |
 | recap: year Wrapped, big numbers | 820 | dawn | ✅ |
 | long text: editing a goal | 820 | dawn | ✅ |
