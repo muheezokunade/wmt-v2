@@ -108,17 +108,25 @@ const squeezed = () => {
 
 const lum = (r, g, b) => [r, g, b].map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
 /** Tabs through the page. For each stop, the pixels that focus changed: how many changed by 3:1 or more, against the edge's length. */
-async function rings(page, limit = 45) {
+async function rings(page, keep, limit = 45) {
   const weak = [];
   let stops = 0;
   await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
   for (let i = 0; i < limit; i += 1) {
     await page.keyboard.press('Tab');
-    const at = await page.evaluate(() => {
+    const at = await page.evaluate(async () => {
       const el = document.activeElement;
       if (!el || el === document.body || el.dataset.seenFocus) return null;
       el.dataset.seenFocus = '1';
-      el.scrollIntoView({ block: 'center' });
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      // Until it holds still: a slow machine can still be scrolling or laying out, and a box measured then is the wrong spot.
+      for (let still = 0, last = '', frames = 0; still < 3 && frames < 120; frames += 1) {
+        await new Promise((done) => requestAnimationFrame(done));
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const now = [x, y, width, height].join();
+        still = now === last ? still + 1 : 0;
+        last = now;
+      }
       // A control drawn by another element (a hidden radio inside its label) shows its ring there.
       const own = el.getBoundingClientRect();
       const box = own.width < 4 || Number(getComputedStyle(el).opacity) === 0 ? (el.closest('label') ?? el.parentElement).getBoundingClientRect() : own;
@@ -145,7 +153,11 @@ async function rings(page, limit = 45) {
       if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) >= 3) strong += 1;
     }
     const edge = 2 * (Math.min(at.w, view.width) + Math.min(at.h, view.height));
-    if (strong < edge * 0.8) weak.push(`${at.tag} "${at.name}" ${any ? `${Math.round((strong / edge) * 100)}% of its edge at 3:1` : 'shows nothing'}`);
+    if (strong < edge * 0.8) {
+      await keep(`${stops}-focused`, focused);
+      await keep(`${stops}-resting`, resting);
+      weak.push(`${at.tag} "${at.name}" ${any ? `${Math.round((strong / edge) * 100)}% of its edge at 3:1` : 'shows nothing'}`);
+    }
   }
   return { stops, weak };
 }
@@ -183,7 +195,7 @@ async function visit(area, name, pathname, width) {
           const over = await sideways(page);
           if (over > 1) found.push(`${over}px wider than the screen`);
         } else {
-          const result = await rings(page);
+          const result = await rings(page, (stop, png) => save(`focus-${width}-${slug(name)}-${view}-${stop}`, png));
           stops = result.stops;
           found = result.weak;
           if (!stops) found.push('nothing took focus');
@@ -194,7 +206,8 @@ async function visit(area, name, pathname, width) {
     found = [...new Set(found)];
     seen[view] = found;
     if (view === 'main') continue;
-    const both = found.filter((f) => seen.main.includes(f));
+    // A check that didn't really run is never "also on main": both sides failing that way means nothing was checked.
+    const both = found.filter((f) => seen.main.includes(f) && !/^(could read only|could not check|nothing took focus)/.test(f));
     rows.push({ state: `${area}: ${name}`, width, look: view, problems: found.filter((f) => !both.includes(f)), mainToo: both, stops });
   }
 }

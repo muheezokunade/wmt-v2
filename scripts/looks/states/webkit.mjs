@@ -119,11 +119,12 @@ async function check(item, look, width) {
         // Class names carry a hash that differs between the two, so the blocks named after a height are left out.
         const plain = (p) => p.replace(/ \([^()]*\.[^()]*\)$/, '').replace(/[\d.]+/g, '#');
         const before = new Set(problemsOf(wm, cm, 'plain').map(plain));
+        // A screen where hardly any text was read wasn't checked, so it's never set aside as main's too.
         // As different on main, give or take a third: the same engine difference, not the look.
         const was = await apart(wm, cm);
         if (gap !== null && gap > 9 && was > gap * 0.67) before.add(plain(`looks different from Chromium (${gap})`));
-        for (let i = 0; i < problems.length; i += 1) if (before.has(plain(problems[i]))) problems[i] = 'main too: ' + problems[i];
-      } catch (error) { if (problems[0].startsWith('WebKit could not')) problems[0] = 'main too: ' + problems[0]; else problems.push('main: ' + error.message.split('\n')[0]); }
+        for (let i = 0; i < problems.length; i += 1) if (!problems[i].startsWith('could read only') && before.has(plain(problems[i]))) problems[i] = 'main too: ' + problems[i];
+      } catch (error) { problems.push('main: ' + error.message.split('\n')[0]); }
     }
   } catch (error) { problems.push('Chromium could not reach it: ' + error.message.split('\n')[0]); }
   rows.push({ state: item.name, width, look, problems: problems.filter((p) => !p.startsWith('main too')), mainToo: problems.filter((p) => p.startsWith('main too')), gap });
