@@ -42,7 +42,7 @@ create function pg_temp.money() returns text language sql as $$
     (select string_agg(r::text, ',' order by r.id) from public.refunds r)))
 $$;
 create temp table before as select pg_temp.money() as money, (select count(*) from public.audit_log) as audit,
-  (select count(*) from public.payment_reconciliations) as reports;
+  (select count(*) from public.payment_reconciliations where space_id is null) as reports;
 
 create temp table night as
 select * from public.reconcile_payments('2027-05-09 00:30+00', '2027-05-11 00:30+00', jsonb_build_array(
@@ -62,7 +62,8 @@ select is((select ok from night), false, 'PAY-05: that night is not ok');
 
 select is(pg_temp.money(), (select money from before), 'PAY-05: no payment, invoice, membership or refund changed');
 select is((select count(*) from public.audit_log) - (select audit from before), 1::bigint, 'PAY-05: one audit row added');
-select is((select count(*) from public.payment_reconciliations) - (select reports from before), 1::bigint, 'PAY-05: one report added');
+select is((select count(*) from public.payment_reconciliations where space_id is null) - (select reports from before), 1::bigint,
+  'PAY-05: one platform report added (and one for each Space, AUD-06)');
 
 -- A duplicate alone makes the night not ok; refunding either one settles it.
 create function pg_temp.pair() returns public.payment_reconciliations language sql as $$

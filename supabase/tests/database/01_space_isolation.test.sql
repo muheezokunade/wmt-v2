@@ -77,6 +77,10 @@ insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, s
 insert into public.billing_customers (id, space_id, user_id, email) values
   ('0000000a-0000-0000-0000-0000000000c1', '0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'a1@example.test'),
   ('0000000b-0000-0000-0000-0000000000c1', '0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'b1@example.test');
+-- AUD-06: each Space's nightly Paystack report.
+insert into public.payment_reconciliations (space_id, window_from, window_to, paystack_count, wmt_count, ok) values
+  ('0000000a-0000-0000-0000-000000000000', '2030-01-01 00:00+00', '2030-01-02 00:00+00', 0, 0, true),
+  ('0000000b-0000-0000-0000-000000000000', '2030-01-01 00:00+00', '2030-01-02 00:00+00', 0, 0, true);
 insert into public.member_plans (id, space_id, name, amount_kobo, trial_days) values
   ('0000000a-0000-0000-0000-0000000000c2', '0000000a-0000-0000-0000-000000000000', 'Plan A', 500000, 10),
   ('0000000b-0000-0000-0000-0000000000c2', '0000000b-0000-0000-0000-000000000000', 'Plan B', 500000, 10);
