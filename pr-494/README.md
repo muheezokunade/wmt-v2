@@ -1,6 +1,6 @@
 # Pull request #494
 
-Commit `7b3d03d80dd82a0dbcf5ba9437ab00857642d160`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50083004658
+Commit `2cc0e8fca75b0e38aa57cda066dd1f3647de7329`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50103114304
 
 ## 390 px
 
@@ -52,6 +52,15 @@ Commit `7b3d03d80dd82a0dbcf5ba9437ab00857642d160`, run https://github.com/muheez
 - [extensions](390/extensions.png)
 - [ivory-cards](390/ivory-cards.png)
 - [leave-booked](390/leave-booked.png)
+- [medals-case-dawn](390/medals-case-dawn.png)
+- [medals-case-dusk](390/medals-case-dusk.png)
+- [medals-case-plain](390/medals-case-plain.png)
+- [medals-none-dawn](390/medals-none-dawn.png)
+- [medals-none-dusk](390/medals-none-dusk.png)
+- [medals-none-plain](390/medals-none-plain.png)
+- [medals-one-dawn](390/medals-one-dawn.png)
+- [medals-one-dusk](390/medals-one-dusk.png)
+- [medals-one-plain](390/medals-one-plain.png)
 - [membership-more-time](390/membership-more-time.png)
 - [membership-paid](390/membership-paid.png)
 - [membership](390/membership.png)
@@ -146,6 +155,15 @@ Commit `7b3d03d80dd82a0dbcf5ba9437ab00857642d160`, run https://github.com/muheez
 - [coin-shop-used-plain](820/coin-shop-used-plain.png)
 - [extensions](820/extensions.png)
 - [ivory-cards](820/ivory-cards.png)
+- [medals-case-dawn](820/medals-case-dawn.png)
+- [medals-case-dusk](820/medals-case-dusk.png)
+- [medals-case-plain](820/medals-case-plain.png)
+- [medals-none-dawn](820/medals-none-dawn.png)
+- [medals-none-dusk](820/medals-none-dusk.png)
+- [medals-none-plain](820/medals-none-plain.png)
+- [medals-one-dawn](820/medals-one-dawn.png)
+- [medals-one-dusk](820/medals-one-dusk.png)
+- [medals-one-plain](820/medals-one-plain.png)
 - [membership-more-time](820/membership-more-time.png)
 - [membership-paid](820/membership-paid.png)
 - [membership](820/membership.png)
@@ -230,6 +248,15 @@ Commit `7b3d03d80dd82a0dbcf5ba9437ab00857642d160`, run https://github.com/muheez
 - [coin-shop-used-plain](1440/coin-shop-used-plain.png)
 - [extensions](1440/extensions.png)
 - [ivory-cards](1440/ivory-cards.png)
+- [medals-case-dawn](1440/medals-case-dawn.png)
+- [medals-case-dusk](1440/medals-case-dusk.png)
+- [medals-case-plain](1440/medals-case-plain.png)
+- [medals-none-dawn](1440/medals-none-dawn.png)
+- [medals-none-dusk](1440/medals-none-dusk.png)
+- [medals-none-plain](1440/medals-none-plain.png)
+- [medals-one-dawn](1440/medals-one-dawn.png)
+- [medals-one-dusk](1440/medals-one-dusk.png)
+- [medals-one-plain](1440/medals-one-plain.png)
 - [membership-more-time](1440/membership-more-time.png)
 - [membership-paid](1440/membership-paid.png)
 - [membership](1440/membership.png)
