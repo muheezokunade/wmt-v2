@@ -603,6 +603,12 @@ export function Component() {
                 {locked ? `locked at ${lockLabel}` : blocked ? (feeOverdue && !miss?.blocked ? 'paused until your membership is renewed' : 'paused until your overdue item is done') : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
               </span>
             </span>
+            {/* TH-01: the designs' progress ring, in Dawn and Dusk (the line above says the same in words). */}
+            <svg className={s.listRing} width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+              <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" className={s.listRingTrack} />
+              <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" strokeLinecap="round" className={s.listRingFill}
+                pathLength={100} strokeDasharray={`${total ? Math.round((done / total) * 100) : 0} 100`} transform="rotate(-90 20 20)" />
+            </svg>
             <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
               <path d="M9 6l6 6-6 6" />
             </svg>
