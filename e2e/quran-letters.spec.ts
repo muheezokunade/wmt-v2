@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { EVERY_CLUSTER, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
+import { asMembersSeeIt, EVERY_CLUSTER, fontsThatDrew, readerWithout, wordsInAnotherFont } from './helpers/quran-letters';
 
 // #27, 17 Dec: on page 604, قُلۡ showed as قُ. The text was right; the machine's own Arabic font had drawn it, and has no shape
 // for a letter with the Qur'an's sukun. No font of the machine's may ever draw the Qur'an, whatever happens to the network.
@@ -19,17 +19,15 @@ for (const how of ['refused', 'slow'] as const) {
   });
 }
 
-test('the same verse by verse, in IndoPak, in the ayah’s sheet, in Memorise and while opening', async ({ page }) => {
+test('the same verse by verse, in the ayah’s sheet, in Memorise and while opening', async ({ page }) => {
   await readerWithout(page, 'refused');
   await page.getByRole('button', { name: 'Reading settings' }).click();
   const settings = page.getByRole('dialog', { name: 'Reading settings' });
   await settings.getByRole('radio', { name: 'Verse by verse' }).click();
-  await settings.getByLabel('Arabic script', { exact: true }).selectOption('indopak');
   await page.keyboard.press('Escape');
   const ayat = page.getByRole('list', { name: 'Page 604 ayat' }).locator('p[lang="ar"]');
   await expect(ayat.first()).toBeVisible();
-  // IndoPak's own font is refused here, so the Uthmani text stays.
-  await expect(ayat.first()).toHaveAttribute('data-script', 'uthmani');
+  await asMembersSeeIt(page);
   expect(await machineFonts(page, 'li p[lang="ar"]')).toEqual([]);
   await page.goto('/dev/quran/share?ayah=112:1');
   await expect(page.locator('[lang="ar"]').first()).toBeVisible();
@@ -63,10 +61,14 @@ test('with Quran Foundation’s own Hafs font, page 604 is whole too', async ({ 
     new Promise<boolean>((done) => { setTimeout(() => done(false), 20_000); }),
   ]));
   test.skip(!came, 'Quran Foundation’s font host can’t be reached from here');
+  await asMembersSeeIt(page);
   await page.evaluate(() => document.fonts.ready);
   const printed = await fontsThatDrew(page, WORDS);
   await info.attach('fonts on the printed page', { body: JSON.stringify(printed, null, 1), contentType: 'application/json' });
   expect(printed.filter((f) => !f.own)).toEqual([]);
+  expect(printed.map((f) => f.family), 'and the font that stands in isn’t needed').not.toContain('Amiri Quran');
+  const size = page.viewportSize()!;   // the lines are fitted to the width again when it changes
+  await page.setViewportSize({ ...size, width: size.width - 2 });
   await page.screenshot({ path: `test-results/screens/${info.project.name}/quran-604-own-fonts.png`, fullPage: true });
   // And every letter, mark and sign of the whole text.
   await page.evaluate((clusters) => {

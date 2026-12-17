@@ -54,9 +54,18 @@ export async function fontsThatDrew(page: Page, selector: string): Promise<Array
   return [...found.values()];
 }
 
+/**
+ * The preview pages skip Quran Foundation's fonts (`data-preview` in Reader.module.css), and go straight to the font that stands in.
+ * Members get theirs first, then that one. This takes the mark off, so the page is drawn as it is for members.
+ */
+export async function asMembersSeeIt(page: Page): Promise<void> {
+  await page.evaluate(() => { for (const el of document.querySelectorAll('[data-preview]')) el.removeAttribute('data-preview'); });
+}
+
 /** The reader on a page, with Quran Foundation's fonts refused or left hanging. */
 export async function readerWithout(page: Page, how: 'refused' | 'slow', address = '/dev/quran/read?page=604'): Promise<void> {
   await page.route(FONT_HOST, (route) => (how === 'refused' ? route.abort() : new Promise(() => undefined)));
   await page.goto(address);
   await expect(page.locator('[data-line] [data-key]').first()).toBeVisible();
+  await asMembersSeeIt(page);
 }
