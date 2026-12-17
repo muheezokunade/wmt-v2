@@ -136,3 +136,8 @@
   background: var(--look-primary); color: var(--look-primary-ink); box-shadow: none;
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .pastRow { border: 0; text-align: center; }
+/* High contrast drops backgrounds and shadows, so the chosen one needs a border the others don't have. */
+@media (forced-colors: active) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"]) { border: 1px solid ButtonText; }
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"][aria-checked="true"]) { border: 3px solid Highlight; }
+}
