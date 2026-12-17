@@ -41,6 +41,16 @@ describe('TH-01: what differs from Plain in more than style', () => {
     expect(container.innerHTML).toBe(plain);
   });
 
+  it('keeps late prayers out of the middle of the arc: no label just before the lock, nothing after it', () => {
+    root.dataset.look = 'dawn';
+    const { container } = render(<DayArc startHour={5} endHour={23} nowHour={10} pct={100} subline="of today" lockLabel="11:00pm" tasks={[]}
+      prayers={[{ label: 'Fajr', hour: 5, time: '05:00' }, { label: 'Maghrib', hour: 21.4, time: '21:24' }, { label: 'Isha', hour: 23.2, time: '23:12' }]} />);
+    expect(container.textContent).toContain('Lock11:00pm');
+    expect(container.textContent).not.toMatch(/Maghrib|Isha/);
+    // Fajr, Maghrib's dot, the lock and now.
+    expect(container.querySelectorAll('circle')).toHaveLength(4);
+  });
+
   it('shows the logo on Today only, and not in Plain', async () => {
     const { container } = render(<MemoryRouter><TabHeader logo title="Today" unread={0} /><TabHeader title="Goals" unread={0} /></MemoryRouter>);
     expect(container.querySelector('img')).toBeNull();

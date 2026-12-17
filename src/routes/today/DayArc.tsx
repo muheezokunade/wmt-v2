@@ -152,8 +152,11 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, lockLabel }
         return <circle key={i} cx={p.x} cy={p.y} r="3.5" className={t.done ? s.arcTask : s.arcTaskOpen} />;
       })}
       {first && <PrayerLabel {...at(first.hour)} name={first.label} time={first.time} place="under" />}
-      {rest.map((p) => {
+      {/* A prayer after the lock isn't on this arc. One just before it keeps its dot, but its label would run into
+          "of today" in the middle; the list below has its time. */}
+      {rest.filter((p) => p.hour < endHour).map((p) => {
         const q = at(p.hour);
+        if (q.u > 0.88) return <circle key={p.label} cx={q.x} cy={q.y} r="6" className={s.arcDot} />;
         return <PrayerLabel key={p.label} {...q} name={p.label} time={p.time} place={q.u < 0.25 ? 'right' : q.u < 0.7 ? 'over' : 'left'} />;
       })}
       <PrayerLabel x={end.x} y={end.y} name="Lock" time={lockLabel} place="under" />
