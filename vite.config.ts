@@ -2,8 +2,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { cspPlugin } from './scripts/security/csp';
 
 let looksEnabled = false;
+let buildEnv: Record<string, string | undefined> = {};
 
 export default defineConfig({
   plugins: [
@@ -12,6 +14,7 @@ export default defineConfig({
       name: 'wmt-looks-flag',
       configResolved(config) {
         looksEnabled = config.env.VITE_LOOKS === 'true';
+        buildEnv = { ...config.env, CSP_MODE: process.env.CSP_MODE };
       },
       transformIndexHtml: {
         order: 'pre',
@@ -28,6 +31,7 @@ export default defineConfig({
           : [];
       },
     },
+    cspPlugin(() => buildEnv),
     // Service worker (F-04): precaches the app shell so it opens offline and installs as an app.
     // The manifest is our own public/manifest.webmanifest (DS-02), so the plugin does not write one.
     VitePWA({
