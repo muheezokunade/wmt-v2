@@ -8,7 +8,7 @@ import s from './Store.module.css';
 
 const STEPS: Array<[OrderStatus, string]> = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'On its way'], ['delivered', 'Delivered']];
 const TOP: Record<OrderStatus, { title: string; line: string }> = {
-  pending: { title: 'Checking your payment', line: 'This usually takes a few seconds. You can leave this page; we’ll email your receipt.' },
+  pending: { title: 'Checking your payment', line: 'This usually takes a few seconds. You can leave this page. Paystack emails your receipt.' },
   paid: { title: 'Thank you, it’s paid', line: 'We’ll pack it next. Keep this page’s link to follow your order.' },
   packed: { title: 'It’s packed', line: 'It goes out next.' },
   sent: { title: 'It’s on its way', line: 'We’ll call if we need anything.' },
@@ -37,7 +37,7 @@ export function Component() {
         <div className={s.state} role="alert"><h1>We couldn’t load your order</h1><p>Check your connection. Your order is safe.</p>
           <Button variant="secondary" disabled={order.isFetching} onClick={() => void order.refetch()}>Try again</Button></div>
       )}
-      {o === null && <div className={s.state}><h1>We can’t find that order</h1><p>Check the link in your receipt email.</p><ButtonLink to={base} variant="secondary">See the store</ButtonLink></div>}
+      {o === null && <div className={s.state}><h1>We can’t find that order</h1><p>Check the link and try again.</p><ButtonLink to={base} variant="secondary">See the store</ButtonLink></div>}
       {o && (
         <div className={s.receipt}>
           <div role="status"><h1 className={s.name}>{TOP[o.status].title}</h1><p className={s.about}>{TOP[o.status].line}</p></div>
