@@ -1,6 +1,6 @@
 name: F18-12 two checkouts paid
 # A-05 follow-up (#27, 15 Dec): two checkouts open at once, both paid, gave her two months.
-# Before: main's schema with this PR's two-session test must give both. After: this
+# Before: main's schema without the F18-12 migration must give both. After: this
 # PR's schema must pass them. Disposable local databases only.
 on:
   pull_request:
@@ -22,6 +22,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      # The fix is on main now, so it's taken out here: this job shows the bug the fix is for.
+      - run: rm -f supabase/migrations/*_f18_12_duplicate_checkout.sql
       - run: supabase db start
       # The test is in the PR, so take only that script from the PR's head; the schema stays main's.
       - uses: actions/checkout@v4
