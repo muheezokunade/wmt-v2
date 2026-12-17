@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
-const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Loaded with page.evaluate, not addScriptTag: an inserted inline script is refused by the
+// Content-Security-Policy (AUD-07), and the page should keep running under it.
+const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const LOOKS = ['plain', 'dawn', 'dusk'] as const;
 /** The preview's missed day is yesterday (UTC), as /dev/today seeds it. */
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -17,7 +20,7 @@ async function shown(page: Page): Promise<string> {
 }
 
 async function noContrastFailures(page: Page) {
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(axeSource);
   const violations = await page.evaluate(async () =>
     (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string }> }> } }).axe.run({ runOnly: ['color-contrast'] })).violations.map((v) => v.id));
   expect(violations).toEqual([]);
