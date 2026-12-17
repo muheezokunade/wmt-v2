@@ -31,7 +31,11 @@ Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 1
 6. **T+25, one app build.**
    - The production VAPID pair is already set (`VAPID_PUBLIC_KEY` variable, `VAPID_PRIVATE_KEY` secret; checked 17 Dec). It must be there **before** this build: the app takes `VITE_VAPID_PUBLIC_KEY` at build time.
    - Set `LIVE_WORKERS` to `quran,registration,notify`.
-   - Merge the looks switch PR on Muheez's yes. That merge is the main build that carries all three.
+   - Merge the looks switch PR ([#522](https://github.com/muheezokunade/wmt-v2/pull/522)) on Muheez's yes. That merge is the main build that carries all three. **If it isn't a yes,** leave #522 open and re-run the newest **Deploy to Cloudflare Pages** run on `main` instead, so the other two still go out. Members then see Plain, as now.
+   - Wait for **Deploy to Cloudflare Pages** on `main` to go green. Its "Which build this is" step says `Looks: true`.
+   - In a private window, open the production app's sign-in page: Dawn by day, Dusk by night. The public website looks as it did.
+   - Signed in on a phone, Settings → Look says **Auto**. Pick **Plain**, close the app, open it again: it's still Plain. Then pick Auto again.
+   - **What members get:** Auto until they choose, so Dawn from Fajr and Dusk from Maghrib, by the city in their profile. Without a city it's 06:00 and 18:30. The choice is kept on each phone, so a new phone starts in Auto. Turning the looks off: "If something goes wrong", below.
 7. **T+35, `move`** Falah, Himmah, Sabr with the cutover date (about 2 min). The 17 Dec dry run on `main`, run as Go live's move ([50133355081](https://github.com/muheezokunade/wmt-v2/actions/runs/50133355081)): members 29 = 29, coins 4,383 = 4,383, belts changed 0, check-ins unexplained 0 (71 left out with a reason), streaks 29 = 29, "MG-02 gate: every gated check matches".
    - **Then an admin makes 10 buddy pairs by hand** in Falah, Himmah and Sabr: 9 where the old app had no gender for one of the two, and 1 with different genders.
    - Also on the 17 Dec list: **1 active buddy pair leaves the three families** (its other member isn't moved yet), and **2 support pairs across families aren't made**.
@@ -88,12 +92,6 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
    Then set the repository variable **`LIVE_WORKERS`** to `quran,registration,notify`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
-   **The looks (19 Dec, only on Muheez's yes; no workflow to run).** Do it before step 6, so the owner and the beta families see them from their first screen.
-   - Merge the pull request marked **for go-live** (TH-01). Merging it builds production with Dawn, Dusk and Auto on.
-   - Wait for **Deploy to Cloudflare Pages** on `main` to go green. Its "Which build this is" step says `Looks: true`.
-   - Open the production app in a private window: the sign-in page shows Dawn by day and Dusk by night. The public website stays as it was.
-   - After step 6, on a phone: Settings → Look says **Auto**. Pick **Plain**, close the app, open it again: it's still Plain. Then pick Auto again.
-   - **What members get:** Auto until they choose: Dawn from Fajr, Dusk from Maghrib, by their own city. Without a city it's 06:00 and 18:30. The choice is kept on each phone, so a new phone starts in Auto.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name. The run summary shows that account's **email domain only** (for example `gmail.com`) and when it was created, so Muheez can confirm it picked his account.
 7. **The beta families.** Go live → **`move`**, families `Falah, Himmah, Sabr`, cutover date (docs/runbooks/migration-switch.md, "The beta"). It needs `OLD_APP_DB_URL` in the production environment. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
    - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 17 Dec dry run had 10 such pairs: 9 where the old app had no gender for one of the two, and 1 with different genders. The move isn't re-run for pairs.
