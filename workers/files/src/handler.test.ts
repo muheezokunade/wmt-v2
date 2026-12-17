@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { oggOpusToWebm } from '../../../src/lib/opus/container';
 import { LINK_SECONDS, handle, type Env, type Storage } from './handler';
 
 const env: Env = {
   SUPABASE_URL: 'https://db.example.test',
   SUPABASE_ANON_KEY: 'anon',
+  SUPABASE_SERVICE_KEY: 'service',
   R2_ACCOUNT_ID: 'acct',
   R2_BUCKET: 'wmt-v2-files-staging',
   ALLOWED_ORIGINS: 'http://localhost:5173',
@@ -16,18 +18,33 @@ const env: Env = {
 const SPACE = '11111111-1111-4111-8111-111111111111';
 const FILE = '22222222-2222-4222-8222-222222222222';
 const KEY = `${SPACE}/reflection_note/${FILE}`;
+const MEMBER = '33333333-3333-4333-8333-333333333333';
+const OUTSIDER = '44444444-4444-4444-8444-444444444444';
 
-/** Stands in for Supabase: a "member" token sees the file; anyone else gets what RLS gives them. */
+/**
+ * Stands in for Supabase: Auth knows "member" and "outsider"; the Worker's service-role functions
+ * record a file only for a member of the Space (AUD-02); a "member" token sees the file.
+ */
 function fakeSupabase(fetchMock: ReturnType<typeof vi.fn>) {
   fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const auth = new Headers(init?.headers).get('Authorization');
-    if (auth === 'Bearer expired') return new Response('{"code":"PGRST301"}', { status: 401 });
-    if (init?.method === 'POST') {
-      if (auth !== 'Bearer member') return new Response('{"code":"42501"}', { status: 403 });
-      const body = JSON.parse(String(init.body));
-      return new Response(JSON.stringify([{ id: FILE, r2_key: KEY, ...body }]), { status: 201 });
+    if (url.endsWith('/auth/v1/user')) {
+      if (auth === 'Bearer member') return new Response(JSON.stringify({ id: MEMBER }), { status: 200 });
+      if (auth === 'Bearer outsider') return new Response(JSON.stringify({ id: OUTSIDER }), { status: 200 });
+      return new Response('{"msg":"invalid JWT"}', { status: 401 });
     }
+    if (url.includes('/rest/v1/rpc/create_uploaded_file')) {
+      if (auth !== 'Bearer service') return new Response('{"code":"42501"}', { status: 403 });
+      const a = JSON.parse(String(init?.body));
+      if (a.p_owner !== MEMBER) return new Response('{"code":"42501","message":"not_allowed"}', { status: 403 });
+      return new Response(JSON.stringify({ id: FILE, r2_key: KEY, kind: a.p_kind, mime: a.p_mime, size_bytes: a.p_size,
+        duration_seconds: a.p_seconds, visibility: a.p_visibility }), { status: 200 });
+    }
+    if (url.includes('/rest/v1/rpc/file_stored') || url.includes('/rest/v1/rpc/discard_uploaded_file')) {
+      return new Response(null, { status: auth === 'Bearer service' ? 204 : 403 });
+    }
+    if (auth === 'Bearer expired') return new Response('{"code":"PGRST301"}', { status: 401 });
     if (url.includes(`files?id=eq.${FILE}`)) {
       return new Response(JSON.stringify(auth === 'Bearer member' ? [{ id: FILE, r2_key: KEY }] : []), { status: 200 });
     }
@@ -68,6 +85,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** The database refuses the next upload record with this answer. */
+function refuseCreate(answer: Response) {
+  const real = fetchMock.getMockImplementation() as (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+  fetchMock.mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).includes('/rpc/create_uploaded_file') ? answer : real(input, init));
+}
+
 describe('upload', () => {
   it('stores a 5-minute note under the key the database chose, for a member of the Space', async () => {
     const r2 = storage();
@@ -94,8 +118,7 @@ describe('upload', () => {
   });
 
   it('F-11: passes the database rate limit on as 429 with Retry-After, and stores nothing', async () => {
-    fetchMock.mockImplementationOnce(async () =>
-      new Response(JSON.stringify({ code: 'PT429', message: 'slow_down', details: 'file_upload_member', hint: 'Try again in 3600 seconds' }), { status: 429 }));
+    refuseCreate(new Response(JSON.stringify({ code: 'PT429', message: 'slow_down', details: 'file_upload_member', hint: 'Try again in 3600 seconds' }), { status: 429 }));
     const store = storage();
     const res = await handle(uploadRequest('member'), env, store);
     expect(res.status).toBe(429);
@@ -106,8 +129,7 @@ describe('upload', () => {
   });
 
   it('F-13: when uploads are paused, says so with 503 and stores nothing', async () => {
-    fetchMock.mockImplementationOnce(async () =>
-      new Response(JSON.stringify({ code: 'PT503', message: 'feature_paused', details: 'file_uploads' }), { status: 503 }));
+    refuseCreate(new Response(JSON.stringify({ code: 'PT503', message: 'feature_paused', details: 'file_uploads' }), { status: 503 }));
     const store = storage();
     const res = await handle(uploadRequest('member'), env, store);
     expect(res.status).toBe(503);
@@ -129,15 +151,15 @@ describe('a voice note for the whole Space', () => {
   const upload = (query: string, type = 'audio/webm') => handle(new Request(`https://files.example.test/v1/files?space=${SPACE}&seconds=300&${query}`, {
     method: 'POST', headers: { Authorization: 'Bearer member', 'Content-Type': type, Origin: 'http://localhost:5173' }, body: fiveMinuteNote,
   }), env, storage());
-  const saved = () => JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body)) as Record<string, unknown>;
+  const saved = () => JSON.parse(String(vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes('/rpc/create_uploaded_file')).at(-1)?.[1]?.body)) as Record<string, unknown>;
 
   it('is saved as one only when the app asks, and only for the two missed-day notes', async () => {
     expect((await upload('kind=reflection_note&visibility=space')).status).toBe(201);
-    expect(saved()).toMatchObject({ kind: 'reflection_note', visibility: 'space' });
+    expect(saved()).toMatchObject({ p_kind: 'reflection_note', p_visibility: 'space' });
     expect((await upload('kind=buddy_note&visibility=space')).status).toBe(201);
-    expect(saved()).toMatchObject({ kind: 'buddy_note', visibility: 'space' });
+    expect(saved()).toMatchObject({ p_kind: 'buddy_note', p_visibility: 'space' });
     expect((await upload('kind=reflection_note')).status).toBe(201);
-    expect(saved()).not.toHaveProperty('visibility');
+    expect(saved()).toMatchObject({ p_visibility: 'private' });
     expect((await upload('kind=journal_note&visibility=space')).status).toBe(400);
     expect((await upload('kind=community_voice_note&visibility=space')).status).toBe(400);
     expect((await upload('kind=reflection_note&visibility=everyone')).status).toBe(400);
@@ -182,9 +204,9 @@ describe('F-19: an upload must be the kind of file it says it is', () => {
       ['post_image', 'image/jpeg', withHeader(JPEG)],
       ['post_image', 'image/webp', withHeader(WEBP)],
       ['donation_proof', 'application/pdf', withHeader('%PDF-1.7')],
-      ['reflection_note', 'audio/webm', withHeader(WEBM)],
-      ['buddy_note', 'audio/ogg', withHeader('OggS')],
-      ['journal_note', 'audio/mp4', withHeader(MP4)],
+      ['reflection_note', 'audio/webm', withHeader(WEBM, 30 * 600)],
+      ['buddy_note', 'audio/ogg', withHeader('OggS', 30 * 600)],
+      ['journal_note', 'audio/mp4', withHeader(MP4, 30 * 600)],
     ];
     for (const [kind, type, body] of real) expect((await handle(send(kind, type, body), env, r2)).status, `${kind} as ${type}`).toBe(201);
     expect(r2.put).toHaveBeenCalledTimes(real.length);
@@ -311,9 +333,9 @@ describe('Bug 4 (6 Dec): health proves the Supabase key', () => {
       R2_BUCKET: 'b', ALLOWED_ORIGINS: '', ALLOW_PREVIEW_ORIGINS: 'true' } as unknown as Parameters<typeof handle>[1];
     const r2 = { put: async () => true, get: async () => null, signedGetUrl: async () => '' };
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
-    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toEqual({ ok: true, db_key: true });
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toMatchObject({ ok: true, db_key: true });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"Invalid API key"}', { status: 401 })));
-    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toEqual({ ok: true, db_key: false });
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, r2)).json()).toMatchObject({ ok: true, db_key: false });
     vi.unstubAllGlobals();
   });
 });
@@ -336,5 +358,86 @@ describe('Dec-54: photo n of a Community post', () => {
     expect(calls.at(-1)?.url).toBe('https://db.example.test/rest/v1/rpc/community_media');
     expect((await get('4')).status).toBe(404);
     vi.unstubAllGlobals();
+  });
+});
+
+/** An Ogg Opus recording of `seconds`, 20 ms packets of `packetBytes` each. */
+function oggOpus(seconds: number, packetBytes = 60): Uint8Array {
+  const page = (granule: bigint, body: Uint8Array, seq: number) => {
+    const p = new Uint8Array(28 + body.length);
+    p.set([0x4f, 0x67, 0x67, 0x53, 0, 0]);
+    new DataView(p.buffer).setBigUint64(6, granule, true);
+    new DataView(p.buffer).setUint32(18, seq, true);
+    p[26] = 1; p[27] = body.length; p.set(body, 28);
+    return p;
+  };
+  const head = new Uint8Array(19); head.set([...'OpusHead'].map((c) => c.charCodeAt(0))); head[8] = 1; head[9] = 1;
+  new DataView(head.buffer).setUint16(10, 312, true); new DataView(head.buffer).setUint32(12, 48000, true);
+  const tags = new Uint8Array([...'OpusTags'].map((c) => c.charCodeAt(0)).concat([0, 0, 0, 0, 0, 0, 0, 0]));
+  const pages = [page(0n, head, 0), page(0n, tags, 1)];
+  const n = Math.round(seconds * 50);
+  for (let i = 1; i <= n; i += 1) { const b = new Uint8Array(packetBytes); b[0] = 0xf8; pages.push(page(BigInt(312 + i * 960), b, i + 1)); }
+  const out = new Uint8Array(pages.reduce((t, p) => t + p.length, 0));
+  let at = 0; for (const p of pages) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+describe('AUD-02: an upload is recorded by the Worker, with a length it can trust', () => {
+  const created = () => vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes('/rpc/create_uploaded_file'));
+  const called = (name: string) => vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes(`/rpc/${name}`)).length;
+
+  it('records it with the service key, for the member Supabase Auth says she is, then marks it stored', async () => {
+    const r2 = storage();
+    expect((await handle(uploadRequest('member'), env, r2)).status).toBe(201);
+    const [url, init] = created()[0]!;
+    expect(String(url)).toBe('https://db.example.test/rest/v1/rpc/create_uploaded_file');
+    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer service');
+    expect(JSON.parse(String(init?.body))).toMatchObject({ p_owner: MEMBER, p_space: SPACE, p_kind: 'reflection_note', p_size: 912_000, p_seconds: 300 });
+    expect(called('file_stored')).toBe(1);
+    expect(called('discard_uploaded_file')).toBe(0);
+  });
+
+  it('refuses the re-audit\'s note: a tiny file that says it is 5 minutes, and records nothing', async () => {
+    const r2 = storage();
+    const response = await handle(uploadRequest('member', { body: withHeader(WEBM, 1_000) }), env, r2);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'too_small_for_length' });
+    expect(created()).toHaveLength(0);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+
+  it('takes the length from the file, not from ?seconds=', async () => {
+    const { webm } = oggOpusToWebm(oggOpus(12.5));
+    const response = await handle(uploadRequest('member', { body: webm, seconds: '300' }), env, storage());
+    expect(response.status).toBe(201);
+    const seconds = JSON.parse(String(created()[0]![1]?.body)).p_seconds as number;
+    expect(seconds).toBeGreaterThanOrEqual(12);
+    expect(seconds).toBeLessThanOrEqual(13); // the file's 12.5 s, never the claimed 300
+    // An Ogg file's own length too.
+    const ogg = await handle(uploadRequest('member', { body: oggOpus(20), seconds: '300', type: 'audio/ogg' }), env, storage());
+    expect(ogg.status).toBe(201);
+    expect(JSON.parse(String(created()[1]![1]?.body)).p_seconds).toBe(20);
+  });
+
+  it('removes the record if the bytes don\'t store', async () => {
+    const r2 = storage();
+    r2.put.mockResolvedValueOnce(false);
+    expect((await handle(uploadRequest('member'), env, r2)).status).toBe(502);
+    expect(called('discard_uploaded_file')).toBe(1);
+    expect(called('file_stored')).toBe(0);
+  });
+
+  it('refuses uploads, storing nothing, when the Worker has no service key', async () => {
+    const r2 = storage();
+    const response = await handle(uploadRequest('member'), { ...env, SUPABASE_SERVICE_KEY: undefined }, r2);
+    expect(response.status).toBe(503);
+    expect(r2.put).not.toHaveBeenCalled();
+  });
+
+  it('health says whether the service key works, as a boolean', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), env, storage())).json()).toMatchObject({ service_key: true });
+    expect(await (await handle(new Request('https://files.example.test/v1/health'), { ...env, SUPABASE_SERVICE_KEY: undefined }, storage())).json())
+      .toMatchObject({ service_key: false });
   });
 });
