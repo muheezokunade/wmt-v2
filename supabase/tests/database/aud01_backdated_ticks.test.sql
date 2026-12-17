@@ -3,23 +3,26 @@
 --   a tick stamped before the cutoff counts only if it syncs within 2 hours of that day's lock;
 --   "overdue" is judged when the tick reaches us (rules_now()), not at the time the phone claims;
 --   older days reopen only through I slept off.
--- Space S (WMT rules, I slept off on): u1 and u2 (Lagos) are buddies; u3 (Lagos) has nothing owed.
+-- Space S (WMT rules, I slept off on): u1 and u2 (Lagos) are buddies; u3 (Lagos) has nothing owed;
+-- u4 (Lagos, nothing owed) moves to Honolulu after her day has closed (review, Claude 4).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(16);
+select plan(19);
 
 insert into auth.users (id, email) values
   ('a0100000-0000-4000-8000-0000000000e1', 'aud01-u1@example.test'),
   ('a0100000-0000-4000-8000-0000000000e2', 'aud01-u2@example.test'),
-  ('a0100000-0000-4000-8000-0000000000e3', 'aud01-u3@example.test');
+  ('a0100000-0000-4000-8000-0000000000e3', 'aud01-u3@example.test'),
+  ('a0100000-0000-4000-8000-0000000000e4', 'aud01-u4@example.test');
 insert into public.spaces (id, slug, name) values ('a0100000-0000-4000-8000-0000000000a1', 'aud01', 'Backdated');
 insert into public.space_settings (space_id, miss_pledge_kobo, slept_off) values ('a0100000-0000-4000-8000-0000000000a1', 500000, true);
 insert into public.memberships (space_id, user_id, role, created_at) values
   ('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e1', 'member', '2027-03-01 06:00+00'),
   ('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e2', 'member', '2027-03-01 06:00+00'),
-  ('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', 'member', '2027-03-01 06:00+00');
+  ('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', 'member', '2027-03-01 06:00+00'),
+  ('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e4', 'member', '2027-03-01 06:00+00');
 insert into public.buddy_families (id, space_id, name) values
   ('a0100000-0000-4000-8000-0000000000f1', 'a0100000-0000-4000-8000-0000000000a1', 'Backdated family');
 insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, started_on) values
@@ -27,11 +30,13 @@ insert into public.buddy_pairs (space_id, family_id, member_a, member_b, kind, s
    'a0100000-0000-4000-8000-0000000000e1', 'a0100000-0000-4000-8000-0000000000e2', 'buddy', '2027-03-01');
 insert into public.goals (id, space_id, owner_id, month, pillar, title, target_value, target_unit) values
   ('a0100000-0000-4000-8000-0000000000b1', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e1', '2027-03-01', 'faith', 'Salah', 150, 'prayers'),
-  ('a0100000-0000-4000-8000-0000000000b3', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', '2027-03-01', 'faith', 'Salah', 150, 'prayers');
+  ('a0100000-0000-4000-8000-0000000000b3', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', '2027-03-01', 'faith', 'Salah', 150, 'prayers'),
+  ('a0100000-0000-4000-8000-0000000000b4', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e4', '2027-03-01', 'faith', 'Salah', 150, 'prayers');
 insert into public.tasks (id, space_id, owner_id, goal_id, title, must, effective_from) values
   ('a0100000-0000-4000-8000-0000000000c1', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e1', 'a0100000-0000-4000-8000-0000000000b1', 'Fajr', true, '2027-03-10'),
   ('a0100000-0000-4000-8000-0000000000c2', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e1', 'a0100000-0000-4000-8000-0000000000b1', 'Quran', false, '2027-03-10'),
-  ('a0100000-0000-4000-8000-0000000000c3', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', 'a0100000-0000-4000-8000-0000000000b3', 'Fajr', true, '2027-03-10');
+  ('a0100000-0000-4000-8000-0000000000c3', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', 'a0100000-0000-4000-8000-0000000000b3', 'Fajr', true, '2027-03-10'),
+  ('a0100000-0000-4000-8000-0000000000c4', 'a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e4', 'a0100000-0000-4000-8000-0000000000b4', 'Fajr', true, '2027-03-10');
 
 create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
 begin
@@ -54,10 +59,11 @@ $$;
 select pg_temp.at('2027-03-10 22:05+00');
 select private.close_member_day('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e1', '2027-03-10');
 select private.close_member_day('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e3', '2027-03-10');
+select private.close_member_day('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e4', '2027-03-10');
 select is(pg_temp.status('a0100000-0000-4000-8000-0000000000e1', '2027-03-10'), 'missed', 'AUD-01: u1''s 10th closes as missed');
 -- u3 has nothing owed (her items were confirmed), so only the lock can refuse her ticks.
 update public.miss_items set status = 'confirmed', submitted_at = '2027-03-10 22:10+00', confirmed_at = '2027-03-10 22:10+00'
- where member_id = 'a0100000-0000-4000-8000-0000000000e3';
+ where member_id in ('a0100000-0000-4000-8000-0000000000e3', 'a0100000-0000-4000-8000-0000000000e4');
 
 -- Within 2 hours of the lock: a tick made before the cutoff still counts (DEC-22's offline case) ----
 select pg_temp.at('2027-03-10 23:55+00');
@@ -109,6 +115,21 @@ select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c1
                        where member_id = 'a0100000-0000-4000-8000-0000000000e1' and day = '2027-03-10')) $$,
   'P0001', 'ticking_blocked', 'AUD-01: a tick stamped a minute before her items fell due is still blocked once they are overdue');
 reset role;
+
+-- A time-zone change after the lock doesn't move it (review, Claude 4) ------------------------------
+-- u4's 10th closed as missed at 22:05 UTC. She then moves to Honolulu, where the 10th locks at 09:00 UTC
+-- on the 11th. At 10:30 UTC, 12h30 after her real lock, she syncs a tick stamped 08:50 UTC.
+select pg_temp.at('2027-03-11 10:30+00');
+update public.profiles set time_zone = 'Pacific/Honolulu', time_zone_next = null, time_zone_from = null
+ where id = 'a0100000-0000-4000-8000-0000000000e4';
+select is(private.lock_at('a0100000-0000-4000-8000-0000000000a1', 'a0100000-0000-4000-8000-0000000000e4', '2027-03-10'),
+  '2027-03-11 09:00+00'::timestamptz, 'AUD-01: (setup) in Honolulu her 10th would now lock at 09:00 UTC on the 11th');
+select pg_temp.act_as('a0100000-0000-4000-8000-0000000000e4');
+select throws_ok($$ select pg_temp.tick_at('a0100000-0000-4000-8000-0000000000c4', '2027-03-10', '2027-03-11 08:50+00') $$,
+  'P0001', 'day_locked', 'AUD-01: after moving west, a tick 12h30 after her real lock is still refused');
+reset role;
+select is(pg_temp.status('a0100000-0000-4000-8000-0000000000e4', '2027-03-10'), 'missed',
+  'AUD-01: and her 10th stays missed');
 
 -- Older days reopen only through I slept off -----------------------------------------------------
 select pg_temp.at('2027-03-13 10:00+00');

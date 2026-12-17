@@ -4,7 +4,55 @@
 --   1. A tick stamped before the cutoff counts only if it syncs within 2 hours of that day's lock.
 --   2. "Overdue" is judged at rules_now(), when the tick reaches us, not at the claimed time.
 --   3. Older days reopen only through I slept off (D-21), as before.
+--   4. Review (Claude 4): once a day has locked, a later time-zone change can't move its lock. The lock
+--      is remembered when the day is first closed, and the 2 hours run from the earliest lock we know of.
 -- Both functions are otherwise as 20270221440000 (task_days_lock) and 20270221220000 (set_task_done) left them.
+
+-- 4. The lock each day had when it was first closed, in the member's time zone at that moment.
+create table private.day_lock_marks (
+  space_id uuid not null,
+  user_id uuid not null,
+  day date not null,
+  lock_at timestamptz not null,
+  primary key (space_id, user_id, day)
+);
+revoke all on private.day_lock_marks from public, anon, authenticated, service_role;
+
+create function private.mark_day_lock()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into private.day_lock_marks (space_id, user_id, day, lock_at)
+  values (new.space_id, new.user_id, new.day, private.lock_at(new.space_id, new.user_id, new.day))
+  on conflict do nothing;
+  return null;
+end;
+$$;
+revoke execute on function private.mark_day_lock() from public, anon, authenticated, service_role;
+
+create trigger day_results_mark_lock
+  after insert on public.day_results
+  for each row execute function private.mark_day_lock();
+
+-- The earliest lock we know of for a day: today's time zone, the one the closer queued it with, or the
+-- one it was first closed with. Moving west after the lock can't start the 2 hours again.
+create function private.effective_lock_at(p_space uuid, p_user uuid, p_day date)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select least(private.lock_at(p_space, p_user, p_day),
+               (select q.lock_due from private.day_close_queue q
+                 where q.space_id = p_space and q.user_id = p_user and q.day = p_day),
+               (select m.lock_at from private.day_lock_marks m
+                 where m.space_id = p_space and m.user_id = p_user and m.day = p_day))
+$$;
+revoke execute on function private.effective_lock_at(uuid, uuid, date) from public, anon, authenticated, service_role;
 
 create or replace function private.task_days_lock()
 returns trigger
@@ -14,7 +62,7 @@ set search_path = ''
 as $$
 declare
   v_now timestamptz := private.rules_now();
-  v_lock timestamptz := private.lock_at(new.space_id, new.owner_id, new.day);
+  v_lock timestamptz := private.effective_lock_at(new.space_id, new.owner_id, new.day);
 begin
   if new.ticked_at > v_now then
     new.ticked_at := v_now;                       -- a phone's clock can't tick in the future
@@ -60,7 +108,7 @@ begin
     raise exception 'task_not_on_day' using errcode = 'P0001';
   end if;
 
-  v_lock_at := private.lock_at(v_task.space_id, v_user, p_day);
+  v_lock_at := private.effective_lock_at(v_task.space_id, v_user, p_day);
   perform private.lock_member_day(v_task.space_id, v_user, p_day);
   if not exists (select 1 from public.task_days where mutation_id = p_mutation) then
     insert into public.task_days as d (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
@@ -84,3 +132,10 @@ begin
                             'pct', case when v_total = 0 then 0 else floor(v_done * 100.0 / v_total) end);
 end;
 $$;
+
+-- Days closed in the last few days, before this ran, get their mark too (from today's time zone, the best we have).
+insert into private.day_lock_marks (space_id, user_id, day, lock_at)
+select r.space_id, r.user_id, r.day, private.lock_at(r.space_id, r.user_id, r.day)
+  from public.day_results r
+ where r.day >= (now() at time zone 'UTC')::date - 3
+on conflict do nothing;
