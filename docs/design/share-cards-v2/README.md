@@ -1,31 +1,26 @@
-# Share cards v2 (17 Dec 2026)
+# Share cards v2: Strava style (Muheez's pick, 17 Dec 2026)
 
-Muheez asked for every share card to be redesigned. These 15 pictures (1080 × 1920) are the design to build. They replace the ivory G-11 look, and the decision of 12 Dec ("ivory for every card") is superseded.
+There are 15 pictures (1080 × 1920). They replace the ivory G-11 cards. Muheez chose this "your photo, personal" direction over a sky-only design and a minimal one.
 
 ## The system
+- **Photo:** the member's own photo fills the card. The Share sheet offers "Add your photo" (camera or library). It's optional: with no photo, the card uses the app's sky (sunrise `dawn-sunrise`, day `dawn-day`, dusk `sign-in`), as in the pictures. The photo never leaves the phone except in the image the member shares.
+- **Scrim:** a dark gradient over the lower 1,560 px: 0% → 50% at 22% → 82% at 48% → 95% at the bottom (`#080a14`). Every word sits on it, so any photo stays readable.
+- **Top bar:** at 64 px sides and 84 px top.
+  - Left: a pill on 38% black, with the member's initials circle (teal ring), name and "family · belt".
+  - Right: `wmt-coloured.svg`, 170 px wide.
+  - Community cards (giving, manifesto) show an "All WMT members" pill instead.
+- **The stat block:** anchored to the bottom (120 px), with a 44 px gap between parts.
+  1. A teal CAPS label: `#2fbf9f`, 32/40, 800, 0.16em.
+  2. The big number: 380 px, **800**, -0.06em, tabular. Use 280–300 for words or "₦245k". The unit is 96 px, 700.
+  3. The line: 56/66, 700.
+  4. A visual for the card: the week's tick circles, the belt journey bar, 30 month dots, 12 month bars, a progress bar, family circles, or the goal list.
+  5. A 3-stat row under a 2 px rule: 60 px light numbers, 26 px labels at 78% white.
+  6. "One day. One goal. One another.": 28 px, 700.
+- **Arabic** is in Amiri Quran (ayah, khatm). **Naira** comes from `manrope-naira.woff2`.
+- **Samples:** names, numbers and `[CODE]` in the pictures are samples.
 
-- **Sky:** the card is the app's own sky, full bleed, with the mosque skyline at the bottom. There are three skies, from `public/img/theme/` and `public/img/sign-in-*.webp`:
-  - **sunrise** (`dawn-sunrise-2x.webp`): beginnings. Belt, ayah, 2027 goals, invite, khatm.
-  - **day** (`dawn-day-2x.webp`): results. Perfect day, month, season, goal achieved, family week.
-  - **dusk** (`sign-in-2x.webp`): looking back. Streak, Wrapped, your week, WMT's giving, manifesto.
-- **Logo:** top left at 88 × 104 px, 210 px wide. Use `wmt-coloured-on-light.svg` on sunrise and day, and `wmt-coloured.svg` on dusk.
-- **Content** starts at 340 px from the top (320 for the list cards), with 88 px side margins and a 40 px gap. Nothing may sit on the skyline: the content must end above about 1,300 px.
-  1. A 96 × 8 px rule. It is the label colour, or the meaning colour: the belt's colour, or the pillar colour for goals.
-  2. A CAPS label: 30/38, 800, 0.14em.
-  3. The hero: 300 px, weight 300, -0.05em, tabular figures. The unit is 84 px, weight 400. Drop the hero to 220–240 px when the unit is long ("of 330 days").
-  4. The line: 62/74, 700.
-  5. The sub: 38/50, 500.
-- **Colours:**
+## The rules (Muheez)
+- **Worship cards:** humble wording, never shared automatically. "Don't offer me worship share cards" turns them off. No prayer stats anywhere on any card.
+- **Giving:** the community total only. **Family:** first names or initials only.
 
-  | Sky | Ink | Label | Sub |
-  | --- | --- | --- | --- |
-  | sunrise | `#171a20` | `#8a3a12` | `#3d4146` |
-  | day | `#10223a` | `#0b2f5c` | `#26364d` |
-  | dusk | `#ffffff` | `#f6a95c` | white at 80% |
-
-- **Footer:** sits in the dark ground band, white, 76 px from the bottom. "One day. One goal. One another." is 32 px, 700. "We Move Tomorrow" is 26 px, 500, at 78%.
-- **Arabic** is in Amiri Quran: the ayah card and khatm.
-- **Naira:** the ₦ comes from `manrope-naira.woff2` (unicode-range U+20A6).
-- **Samples:** names, numbers and the invite `[CODE]` in the pictures are samples. Real values come from the member's data.
-
-`reference-markup.py` is the HTML the pictures were drawn from, so exact sizes and colours can be lifted from it. The canvas version is on Muheez's design canvas, "WMT share cards, redesigned".
+`reference-markup.py` is the HTML the pictures were drawn from.
