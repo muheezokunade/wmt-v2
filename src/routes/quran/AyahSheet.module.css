@@ -56,7 +56,7 @@
 }
 
 .credit a {
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 
 .actions {

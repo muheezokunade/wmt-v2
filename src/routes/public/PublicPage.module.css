@@ -88,3 +88,21 @@
 }
 .channels a[href]:hover { background: #ffffff12; }
 .channels span { color: #c1ccdc; }
+
+/* Only the app's route boundaries opt in. Actual public pages keep the site styling. */
+.appError { display: contents; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError > div {
+  background: var(--look-page);
+  color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError :is(.lead, .detail, footer p, footer a) { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .eyebrow { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appPrimary {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .appError .appSecondary {
+  background: var(--look-secondary);
+  color: var(--look-secondary-ink);
+  border-color: var(--look-secondary-border);
+}

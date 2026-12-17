@@ -12,6 +12,7 @@ import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
 import { MoveMe } from './MoveMe';
+import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
 import s from './You.module.css';
 
@@ -212,6 +213,8 @@ export function Component() {
             ))}
           </section>
         )}
+
+        <LookPicker />
 
         <section className={s.section} aria-labelledby="prayer-h">
           <h2 id="prayer-h">Prayer times</h2>

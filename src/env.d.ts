@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
+  /** TH-01 device looks are off unless explicitly enabled for this build. */
+  readonly VITE_LOOKS?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;

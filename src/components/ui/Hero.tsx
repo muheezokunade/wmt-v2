@@ -5,6 +5,7 @@ export type HeroTint = 'today' | 'quran' | 'learn' | 'money' | 'rewards' | 'neut
 
 type HeroProps = {
   label: string;
+  headingDecoration?: ReactNode;
   value: ReactNode;
   unit?: string;
   line?: ReactNode;
@@ -19,10 +20,11 @@ type HeroProps = {
 };
 
 /** One tinted panel per screen carrying the number that matters (07 A3). Runs full width. */
-export function Hero({ label, value, unit, line, progress, progressLabel, tint = 'today', large, children }: HeroProps) {
+export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, tint = 'today', large, children }: HeroProps) {
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   return (
     <section className={`${s.hero} ${s[tint]}`} aria-label={label}>
+      {headingDecoration}
       <p className={s.label}>{label}</p>
       <p className={`${s.number} ${large ? s.large : ''}`}>
         {value}

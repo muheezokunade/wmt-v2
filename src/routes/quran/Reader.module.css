@@ -81,7 +81,7 @@
 }
 
 .credit a {
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 
 
@@ -365,20 +365,56 @@
 .proseNumber { margin-inline-end: .2em; color: var(--label-quran); font-size: .7em; font-weight: 700; }
 
 /* G-15c c1: sepia and dark, for the whole screen while the reader is open (no black-and-gold). */
-:global(html[data-reader-theme='sepia']) {
+:global(html:not([data-look='dawn'], [data-look='dusk'])[data-reader-theme='sepia']) {
   --surface: #f6efe1; --ink: #3b2f20; --ink-soft: #4b3d2b; --ink-muted: #6e5d45; --line: #e4d8c1;
   --field-border: #cdbd9f; --chip: #ece0c6; --tint-quran: #ece0c6; --label-quran: #6b4f1d;
   color: var(--ink);
 }
-:global(html[data-reader-theme='dark']) {
+:global(html:not([data-look='dawn'], [data-look='dusk'])[data-reader-theme='dark']) {
   --surface: #15181c; --ink: #e8e6e3; --ink-soft: #d0cdc8; --ink-muted: #a3a09b; --line: #2c3036;
   --field-border: #4a4f57; --chip: #23272d; --tint-quran: #1f3a35; --label-quran: #8fd3c4;
   color: var(--ink); color-scheme: dark;
 }
-:global(html[data-reader-theme='sepia']) body,
-:global(html[data-reader-theme='dark']) body { background: var(--surface); color: var(--ink); }
+:global(html:not([data-look='dawn'], [data-look='dusk'])[data-reader-theme='sepia']) body,
+:global(html:not([data-look='dawn'], [data-look='dusk'])[data-reader-theme='dark']) body { background: var(--surface); color: var(--ink); }
 .footer[hidden], .audio[hidden] { display: none; }
 /* The select chevron in the dark theme (base.css draws it in ink). */
-:global(html[data-reader-theme='dark']) select {
+:global(html:not([data-look='dawn'], [data-look='dusk'])[data-reader-theme='dark']) select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e8e6e3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
 }
+
+/* TH-01: the member's separate reading preference colours the paper only.
+   Reading settings, sheets, navigation and audio bars inherit the app look. */
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .reader > :is(.swipe, .readingPage) {
+  --surface: var(--reader-paper, #fff);
+  --look-accent-text: var(--reader-quran-label, #0b5a50);
+  --ink: var(--reader-ink, #171a20);
+  --ink-soft: var(--reader-ink-soft, #3d4146);
+  --ink-muted: var(--reader-ink-muted, #5c5e62);
+  --line: var(--reader-line, #ececec);
+  --tint-quran: var(--reader-quran-tint, #e3f1ed);
+  --label-quran: var(--reader-quran-label, #0b5a50);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius-button);
+}
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .reader[data-theme='sepia'] {
+  --reader-paper: #f6efe1;
+  --reader-ink: #3b2f20;
+  --reader-ink-soft: #4b3d2b;
+  --reader-ink-muted: #6e5d45;
+  --reader-line: #e4d8c1;
+  --reader-quran-tint: #ece0c6;
+  --reader-quran-label: #6b4f1d;
+}
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .reader[data-theme='dark'] {
+  --reader-paper: #15181c;
+  --reader-ink: #e8e6e3;
+  --reader-ink-soft: #d0cdc8;
+  --reader-ink-muted: #a3a09b;
+  --reader-line: #2c3036;
+  --reader-quran-tint: #1f3a35;
+  --reader-quran-label: #8fd3c4;
+}
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .reader > :is(.swipe, .readingPage) { color-scheme: light; }
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .reader[data-theme='dark'] > :is(.swipe, .readingPage) { color-scheme: dark; }

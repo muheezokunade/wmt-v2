@@ -267,3 +267,38 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .screen {
+  background: var(--look-page);
+  color: var(--ink);
+  --on-photo-muted: var(--ink-soft);
+  --glass: var(--look-glass);
+  --glass-strong: var(--look-secondary);
+  --glass-border: var(--field-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .photo {
+  background-image: var(--look-sky);
+  background-position: center 78%;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .shade { background: var(--look-sky-contrast), var(--look-sky-fade); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.footer a, .footer button, .input, .codeInput, .remember span, .paste) {
+  color: var(--ink);
+  caret-color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.or, .codeTip, .codeInput::placeholder) { color: var(--ink-soft); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .button, .codeInput, .paste, .footer a, .footer button):focus-visible {
+  outline-color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .button {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .glassButton {
+  background: var(--look-secondary);
+  color: var(--look-secondary-ink);
+  box-shadow: inset 0 0 0 1px var(--look-secondary-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
+  background: var(--surface);
+  color: var(--danger);
+}

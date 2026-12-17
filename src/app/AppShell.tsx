@@ -19,7 +19,7 @@ export function AppShell() {
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
       {admin && <AdminNav />}
-      <main className={s.main} id="main">
+      <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
           <Outlet />
         </Suspense>
