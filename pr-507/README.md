@@ -1,6 +1,6 @@
 # Pull request #507
 
-Commit `94a87795f51b5e3cf72cb414e9f026656a8a91bf`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50115018877
+Commit `c3f15c42704c4378560a742298cd06e422972dd7`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50133537703
 
 ## 390 px
 
@@ -108,6 +108,8 @@ Commit `94a87795f51b5e3cf72cb414e9f026656a8a91bf`, run https://github.com/muheez
 - [quran-112-1-story](390/quran-112-1-story.png)
 - [quran-2-255-feed](390/quran-2-255-feed.png)
 - [quran-2-255-story](390/quran-2-255-story.png)
+- [quran-604-fonts-refused](390/quran-604-fonts-refused.png)
+- [quran-604-own-fonts](390/quran-604-own-fonts.png)
 - [quran-65-3-feed](390/quran-65-3-feed.png)
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
@@ -247,6 +249,8 @@ Commit `94a87795f51b5e3cf72cb414e9f026656a8a91bf`, run https://github.com/muheez
 - [public-privacy](820/public-privacy.png)
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
+- [quran-604-fonts-refused](820/quran-604-fonts-refused.png)
+- [quran-604-own-fonts](820/quran-604-own-fonts.png)
 - [signin-code](820/signin-code.png)
 - [slept-off-admin-dawn](820/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](820/slept-off-admin-dusk.png)
@@ -381,6 +385,8 @@ Commit `94a87795f51b5e3cf72cb414e9f026656a8a91bf`, run https://github.com/muheez
 - [public-privacy](1440/public-privacy.png)
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
+- [quran-604-fonts-refused](1440/quran-604-fonts-refused.png)
+- [quran-604-own-fonts](1440/quran-604-own-fonts.png)
 - [signin-code](1440/signin-code.png)
 - [slept-off-admin-dawn](1440/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](1440/slept-off-admin-dusk.png)
