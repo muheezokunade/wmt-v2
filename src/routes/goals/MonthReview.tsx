@@ -46,6 +46,8 @@ export function Component() {
       const onTime = await saveMonthReview(space.id, month, { worked, fellShort, change });
       setNotice(onTime ? 'Saved. +50 XP for your month review.' : 'Saved.');
       if (userId) void queryClient.invalidateQueries({ queryKey: monthRecapKey(space.id, userId, month) });
+      // G-04: its XP can earn a belt, so Today reads both again.
+      if (onTime) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
     } catch (err) {
       setNotice(String((err as { message?: string }).message ?? '').includes('too_early')
         ? 'Your review opens 3 days before the month ends.'
