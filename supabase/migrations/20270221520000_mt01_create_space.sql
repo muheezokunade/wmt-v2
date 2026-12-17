@@ -55,6 +55,26 @@ revoke execute on function private.space_fee_guard() from public, anon, authenti
 create trigger space_settings_fee_guard before insert or update of membership_fee_kobo on public.space_settings
   for each row execute function private.space_fee_guard();
 
+-- A Space's name, tidied, or the reason it can't be used. Nobody else's Space can pass for WMT's own.
+create function private.space_name(p_name text, p_is_wmt boolean default false)
+returns text
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
+  v_plain text := regexp_replace(lower(v_name), '[^a-z0-9]', '', 'g');
+begin
+  if char_length(v_name) not between 3 and 60 then raise exception 'bad_name' using errcode = '22023'; end if;
+  if not p_is_wmt and (v_plain like 'wemovetomorrow%' or v_plain ~ '^wmt(official|app|team|admin|support)?[0-9]*$') then
+    raise exception 'name_taken' using errcode = '22023';
+  end if;
+  return v_name;
+end;
+$$;
+revoke execute on function private.space_name(text, boolean) from public, anon, authenticated;
+
 -- An address from the name: "Ihsan Circle, Lagos" is ihsan-circle-lagos.
 create function private.slug_from(p_name text)
 returns text
@@ -77,8 +97,7 @@ set search_path = ''
 as $$
 declare
   v_user uuid := private.current_user_id();
-  v_name text := regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g');
-  v_plain text := regexp_replace(lower(v_name), '[^a-z0-9]', '', 'g');
+  v_name text;
   v_base text;
   v_space public.spaces;
   v_code text;
@@ -86,9 +105,7 @@ declare
 begin
   if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
   if not public.feature_enabled('create_space') then perform private.feature_refuse('create_space'); end if;
-  if char_length(v_name) not between 3 and 60 then raise exception 'bad_name' using errcode = '22023'; end if;
-  -- Nobody else's Space can pass for WMT's own.
-  if v_plain like 'wemovetomorrow%' or v_plain ~ '^wmt(official|app|team|admin|support)?[0-9]*$' then raise exception 'name_taken' using errcode = '22023'; end if;
+  v_name := private.space_name(p_name);
   if p_rules is null or jsonb_typeof(p_rules) <> 'object'
      or exists (select 1 from jsonb_object_keys(p_rules) k where k not in ('daily_standard_pct', 'lock_time', 'miss_reflection_note', 'miss_buddy_note', 'miss_pledge_kobo', 'leave_credits_per_month')) then
     raise exception 'bad_rules' using errcode = '22023';
