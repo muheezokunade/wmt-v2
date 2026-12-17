@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, storyStatus, SubHeader, VoiceNote } from '../../components/ui';
+import { Button, Hero, StoryCircle, storyStatus, SubHeader, VoiceNote, skyEnd, useThemed } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -47,6 +47,7 @@ export function Component() {
   const [recording, setRecording] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const themed = useThemed();
   const [notice, setNotice] = useState<string | null>(null);
 
   if (family.isLoading) {
@@ -139,7 +140,7 @@ export function Component() {
         <div className={s.heroBleed}>
           <Hero label="THIS WEEK" value={String(week)} unit="%" line={`Family target ${FAMILY_TARGET}%`} progress={week} progressLabel="Family this week" />
         </div>
-        <ul className={s.circles} aria-label="Family members">
+        <ul data-sky-end="" ref={skyEnd} className={s.circles} aria-label="Family members">
           {ordered.map((m) => {
             const isMe = m.userId === me;
             const name = isMe ? 'You' : (m.firstName ?? 'Member');
@@ -148,7 +149,7 @@ export function Component() {
             const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS });
             return (
               <li key={m.userId} className={s.person}>
-                <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" />
+                <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />
                 <span className={s.pct} aria-label={pct === null ? `${name}: no percentage to show` : `${name}: ${pct}% today`}>
                   {pct === null ? '—' : `${pct}%`}
                 </span>
@@ -165,7 +166,7 @@ export function Component() {
                 <span>
                   <strong>{m.first_name ?? 'A member'}</strong> hasn&apos;t ticked anything for {m.quiet_days} days.
                 </span>
-                <Button variant="secondary" disabled={busy} onClick={() => void nudge(m.user_id)}>
+                <Button variant={themed ? 'primary' : 'secondary'} disabled={busy} onClick={() => void nudge(m.user_id)}>
                   Nudge
                 </Button>
               </div>
