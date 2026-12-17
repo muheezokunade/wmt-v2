@@ -110,7 +110,7 @@ It flags each of those, and doesn't flag DEC-32 retention (no member), card upda
     3. Not in the Reviewer's list: a checkout older than 30 minutes is neither reused nor abandoned, so a window left open that long stays payable next to a new one.
   - **Size:** low frequency, real money: one month's fee charged twice. Cases 1 and 2 are rare. Case 3 needs a forgotten tab, and paying it means entering a card a second time. There are no member payments on production yet to count.
   - **Recommendation: yes, flag it the way F18-11 does.** In `apply_payment_success`: when the payment being applied is not her newest membership checkout and a newer one already succeeded, record the money (status success, invoice paid), add **no** second period, and write `payment.duplicate_checkout`. That shows in the admin payments view for a manual refund, with no automatic refund and no member message. It's a small migration with the same shape as #416.
-  - **Decided and built (Muheez, 15 Dec): F18-12,** `20270221370000_f18_12_duplicate_checkout.sql`. Both payments are recorded, one month is given, and the second is flagged as `payment.duplicate` for a refund by hand. Proofs: `f18_12_duplicate_checkout.test.sql` and the two-session `f18_12_duplicate_checkout_local.sh`.
+  - **Decided and built (Muheez, 15 Dec): F18-12,** `20270221410000_f18_12_duplicate_checkout.sql`. Both payments are recorded, one month is given, and the second is flagged as `payment.duplicate` for a refund by hand. Proofs: `f18_12_duplicate_checkout.test.sql` and the two-session `f18_12_duplicate_checkout_local.sh`.
 - **What's left before F-18 can close:**
   - The Reviewer verifies this map against main.
   - AP-05 (#388) decides whether to adopt the orphan counts.
