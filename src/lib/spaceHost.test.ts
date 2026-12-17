@@ -68,7 +68,7 @@ describe('the Workers', () => {
     expect(paymentsOrigin('https://app.wemovetomorrow.com', payments)).toBe('https://app.wemovetomorrow.com');
     expect([quranOrigin(space), quranOrigin(space, true), quranOrigin('https://api.wemovetomorrow.com', true)]).toEqual([false, true, false]);
     const ask = async (on?: string) => (await files(new Request('https://files.example.test/v1/files', { method: 'OPTIONS', headers: { Origin: space } }),
-      { ALLOWED_ORIGINS: 'https://app.wemovetomorrow.com', ALLOW_SPACE_ORIGINS: on } as never)).headers.get('Access-Control-Allow-Origin');
+      { ALLOWED_ORIGINS: 'https://app.wemovetomorrow.com', ALLOW_SPACE_ORIGINS: on } as never, {} as never)).headers.get('Access-Control-Allow-Origin');
     expect([await ask(), await ask('true')]).toEqual([null, space]);
   });
 });
