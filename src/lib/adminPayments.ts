@@ -10,6 +10,8 @@ export type AdminPayment = {
   recorded_at: string; manual: boolean; refundable: boolean; refund: string | null; dispute: string | null; possible_duplicate: boolean;
   /** F18-11: paid after the member cancelled; refund it by hand. */
   after_cancel?: boolean;
+  /** F18-12: the second of two checkouts open at once. It gave no month; refund it by hand. */
+  duplicate?: boolean;
 };
 export type MembershipExit = {
   id: string; user: string; amount: number; days: number; voice_notes: number; settled_at: string | null;
@@ -68,8 +70,9 @@ const DAY_MS = 86_400_000;
  * while both payments stand: once either one is refunded or charged back there's nothing left to do.
  */
 export function openDuplicate(payment: AdminPayment, payments: AdminPayment[]): boolean {
+  if (payment.duplicate) return payment.status === 'success';
   return payment.possible_duplicate && payment.status === 'success' && payments.some((other) =>
-    other.id !== payment.id && other.user === payment.user && other.kind === 'membership' && other.status === 'success'
+    other.id !== payment.id && other.user === payment.user && other.kind === 'membership' && other.status === 'success' && !other.duplicate
     && Date.parse(other.recorded_at) > Date.parse(payment.recorded_at) - DAY_MS);
 }
 

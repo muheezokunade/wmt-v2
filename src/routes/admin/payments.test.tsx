@@ -88,3 +88,19 @@ describe('F18-11: a payment that arrived after the member cancelled', () => {
     expect(screen.getByText('Refund payment')).toBeTruthy();
   });
 });
+
+describe('F18-12: two checkouts open at once, both paid', () => {
+  it('says which payment to refund, and clears once it is refunded', async () => {
+    const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
+    const data = { ...samplePayments, payments: samplePayments.payments.map((p) => ({ ...p, possible_duplicate: true, duplicate: true })) };
+    const view = render(<PaymentsScreen data={data} owner={false} actions={actions} onExport={vi.fn()} />);
+    expect(screen.getByRole('status').textContent).toBe("1 payment was made twice for the same month. Refund the second by hand from the member's payments.");
+    await userEvent.setup().click(screen.getByRole('button', { name: /Mariam/ }));
+    expect(screen.getByText("Paid twice: two checkouts were open. This one didn't add a month: refund it by hand.")).toBeTruthy();
+    expect(screen.queryByText('Possible duplicate payment.')).toBeNull();
+    expect(screen.getByText('Refund payment')).toBeTruthy();
+    view.rerender(<PaymentsScreen data={{ ...data, payments: data.payments.map((p) => ({ ...p, status: 'reversed', refundable: false, refund: 'processed' })) }} owner={false} actions={actions} onExport={vi.fn()} />);
+    expect(screen.queryByText(/made twice for the same month/)).toBeNull();
+    expect(screen.queryByText(/Paid twice/)).toBeNull();
+  });
+});

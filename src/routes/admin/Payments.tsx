@@ -58,7 +58,8 @@ function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
-    {duplicate && <p>Possible duplicate payment.</p>}
+    {payment.duplicate ? payment.status === 'success' && <p>Paid twice: two checkouts were open. This one didn&apos;t add a month: refund it by hand.</p>
+      : duplicate && <p>Possible duplicate payment.</p>}
     {payment.after_cancel && <p>Paid after the member cancelled. It didn't restart her membership: refund it by hand.</p>}
     {payment.dispute && <p>Paystack dispute · {payment.dispute}</p>}
     {payment.refund && <p>Refund · {paymentLabel(payment.refund)}</p>}
@@ -163,6 +164,8 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
   const exits = data.exits.filter((exit) => exit.user === member?.id);
   // F18-11: payments that arrived after the member cancelled, waiting for a refund by hand.
   const afterCancel = data.payments.filter((payment) => payment.after_cancel && payment.refundable && !payment.refund);
+  // F18-12: the second of two checkouts open at once, the same.
+  const paidTwice = data.payments.filter((payment) => payment.duplicate && payment.refundable && !payment.refund);
 
   return <div className={s.body}>
     <div className={s.toolbar}>
@@ -174,6 +177,9 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
     </div>
     {afterCancel.length > 0 && <p role="status">
       {afterCancel.length === 1 ? '1 payment' : `${afterCancel.length} payments`} arrived after the member cancelled. Refund {afterCancel.length === 1 ? 'it' : 'them'} by hand from the member's payments.
+    </p>}
+    {paidTwice.length > 0 && <p role="status">
+      {paidTwice.length === 1 ? '1 payment was' : `${paidTwice.length} payments were`} made twice for the same month. Refund the second by hand from the member&apos;s payments.
     </p>}
     <div className={a.filters} role="group" aria-label="Show" style={{ margin: '0 0 1rem' }}>
       {LISTS.map(([id, label]) => <button key={id} type="button" aria-pressed={list === id}
@@ -188,7 +194,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
           title={`${nameOf(payment)} · ${amountLabel(payment.amount, payment.currency)}`}
           subline={`${formatDate(payment.recorded_at)} · ${paymentLabel(payment.status)}`
             + (payment.refund ? ` · Refund: ${paymentLabel(payment.refund)}` : '') + (payment.dispute ? ` · Dispute: ${payment.dispute}` : '')
-            + (openDuplicate(payment, data.payments) ? ' · Possible duplicate' : '')}
+            + (openDuplicate(payment, data.payments) ? payment.duplicate ? ' · Paid twice' : ' · Possible duplicate' : '')}
           onClick={payment.user && names.has(payment.user) ? () => setSelected(payment.user ?? undefined) : undefined} />)}
         {listed.length === 0 && <p>{wanted ? 'No payments match this search.' : 'Nothing here.'}</p>}
         {listed.length > pages * PAGE && <Button variant="secondary" onClick={() => setPages((n) => n + 1)}>
