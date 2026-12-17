@@ -14,6 +14,9 @@ export function familyTitle(name: string): string {
   return /\bfamily$/i.test(name.trim()) ? name.trim() : `${name.trim()} family`;
 }
 
+/** "Ihsan", from "Ihsan" or "Ihsan family": where the word "family" is already beside it. */
+export const familyShortName = (name: string): string => name.trim().replace(/\s+family$/i, '') || name.trim();
+
 export function initials(name: string | null): string {
   const clean = (name ?? '').trim();
   if (!clean) return '?';

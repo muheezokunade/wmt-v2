@@ -6,7 +6,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
 import { useShareCard } from '../../components/useShareCard';
-import { useMyFamily } from '../../lib/families';
+import { familyShortName, useMyFamily } from '../../lib/families';
 import {
   leaderboardKey,
   ordinal,
@@ -152,7 +152,7 @@ export function Component() {
           <div className={s.actions}>
             <Button
               block
-              onClick={() => share(seasonCard(st, family.data?.name))}
+              onClick={() => share(seasonCard(st, family.data && familyShortName(family.data.name)))}
             >
               Share my season
             </Button>

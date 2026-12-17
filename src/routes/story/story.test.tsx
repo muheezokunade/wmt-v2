@@ -17,7 +17,7 @@ afterEach(() => {
 it('formats weeks crossing a month and shares only the member’s weekly score', () => {
   expect(storyWeek(story.week_start, story.week_end)).toBe('30 Nov to 6 Dec');
   expect(weeklyStoryCard(story)).toEqual({
-    sky: 'dusk', label: 'MY WEEK · 30 NOV TO 6 DEC', value: '5', unit: '/7', line: 'days on track out of 7.', stats: [{ value: '84%', label: 'my average' }],
+    sky: 'dusk', label: 'MY WEEK · 30 NOV TO 6 DEC', value: '5', line: 'days on track this week.', stats: [{ value: '84%', label: 'my average' }],
   });
 });
 

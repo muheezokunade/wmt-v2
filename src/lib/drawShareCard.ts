@@ -113,9 +113,9 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
         height: 108,
         draw: (y) => v.days.forEach((d, i) => {
           const cx = X + 32 + (i * (ROOM - 64)) / Math.max(1, v.days.length - 1);
-          dot(ctx, cx, y + 32, 32, d.on ? CARD.teal : white(0.16));
-          if (d.on) tick(ctx, cx, y + 32, 30);
-          else {
+          dot(ctx, cx, y + 32, 32, d.day === 'on' ? CARD.teal : white(d.day === 'missed' ? 0.16 : 0.08));
+          if (d.day === 'on') tick(ctx, cx, y + 32, 30);
+          else if (d.day === 'missed') {
             ctx.strokeStyle = CARD.white;
             ctx.lineWidth = 3.25;
             ctx.lineCap = 'round';

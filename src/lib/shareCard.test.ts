@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CARD, contrast, luminance, scrimFor } from './cardCanvas';
+import { CARD, contrast, luminance, photoFit, scrimFor } from './cardCanvas';
 import { cardPerson, addDays, daysBetween, lastOfMonth } from './cardData';
 import {
   MANIFESTO_LINES, beltCard, canShareImages, familyWeekCard, givingCard, goalAchievedCard, inviteCard, khatmCard, manifestoCard, monthCard, perfectDayCard,
-  shareImage, shortNaira, streakCard, streakRun, wrappedCard, yearGoalsCard, type CardDay,
+  shareImage, shortNaira, streakCard, streakRun, wrappedCard, yearGoalsCard, type CardDay, type ShareCard, type WeekDay,
 } from './shareCard';
 import { weeklyStoryCard } from './weeklyStory';
 
@@ -48,9 +48,25 @@ describe('share cards (CARD-02)', () => {
     const story = { week_start: '2026-12-07', week_end: '2026-12-13', days_on_track: 6, average: 88, best_day: null, prayers_done: 34, prayers_total: 35, family_average: 84, has_family: true, best_moment: 'Private gratitude.' };
     const card = weeklyStoryCard(story, days('2026-12-07', '1210121'));
     expect(card).toMatchObject({ label: 'MY WEEK · 7 TO 13 DEC', value: '6', unit: '/7' });
-    expect((card.visual as { days: { letter: string; on: boolean }[] }).days.map((d) => (d.on ? d.letter : '-')).join('')).toBe('MTW-FSS');
+    expect((card.visual as { days: WeekDay[] }).days.map((d) => (d.day === 'on' ? d.letter : '-')).join('')).toBe('MTW-FSS');
     expect(JSON.stringify(card)).not.toMatch(/pray|34|35|gratitude/i);
-    expect(weeklyStoryCard(story, days('2026-12-07', '11')).visual).toBeUndefined();
+    expect(weeklyStoryCard(story, days('2026-12-07', '11'))).not.toHaveProperty('visual');
+  });
+  it('never makes a day off look like a miss: not counted, and not crossed out', () => {
+    const story = { week_start: '2026-12-07', week_end: '2026-12-13', days_on_track: 5, average: 90, best_day: null, prayers_done: 0, prayers_total: 0, family_average: null, has_family: false, best_moment: null };
+    const marks = (card: ShareCard) => (card.visual as { days: WeekDay[] }).days.map((d) => d.day);
+    const onLeave = weeklyStoryCard(story, days('2026-12-07', '11--111'));
+    expect(onLeave).toMatchObject({ value: '5', unit: '/5', line: 'days on track out of 5.' });
+    expect(marks(onLeave)).toEqual(['on', 'on', 'off', 'off', 'on', 'on', 'on']);
+    for (const status of ['leave', 'free', 'paused', 'pardoned', 'no_tasks']) {
+      const week = days('2026-12-07', '1111101').map((d, i) => (i === 3 ? { ...d, status } : d));
+      const card = weeklyStoryCard(story, week);
+      expect(card.unit, status).toBe('/6');
+      expect(marks(card), status).toEqual(['on', 'on', 'on', 'off', 'on', 'missed', 'on']);
+    }
+    // Her results can't be read: the figure alone, and no "of 7" that would count her leave against her.
+    expect(weeklyStoryCard(story)).toMatchObject({ value: '5', line: 'days on track this week.' });
+    expect(weeklyStoryCard(story)).not.toHaveProperty('unit');
   });
 
   it('keeps the year’s goals to five', () => {
@@ -101,6 +117,23 @@ describe('the scrim', () => {
     }
     expect(scrimFor([10, 10, 20], teal, 4.5, 0)).toBe(0);
     expect(scrimFor([10, 10, 20], teal, 4.5, 0.82)).toBe(0.82);
+  });
+});
+
+describe('her photo', () => {
+  it('is cut and shrunk to what a card needs, whatever the camera', () => {
+    // A 48-megapixel iPhone photo, both ways up; a panorama; a screenshot; a small old photo.
+    for (const [w, h] of [[8064, 6048], [6048, 8064], [16_000, 3000], [1290, 2796], [640, 480]] as const) {
+      const fit = photoFit(w, h);
+      expect(fit.w * fit.h * 4, `${w}x${h}`).toBeLessThanOrEqual(1536 * 1920 * 4);
+      expect(fit.sx + fit.sw).toBeLessThanOrEqual(w);
+      expect(fit.sy + fit.sh).toBeLessThanOrEqual(h);
+      expect(Math.abs(fit.w / fit.h - fit.sw / fit.sh), 'not stretched').toBeLessThan(0.01);
+      // Enough to fill the card without enlarging it, when the photo has that much.
+      if (w >= 1080 && h >= 1920) expect([fit.w >= 1080, fit.h >= 1920]).toEqual([true, true]);
+    }
+    expect(photoFit(640, 480)).toMatchObject({ w: 384, h: 480 });
+    expect(photoFit(1, 1)).toMatchObject({ w: 1, h: 1 });
   });
 });
 

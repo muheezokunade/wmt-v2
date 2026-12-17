@@ -10,9 +10,11 @@ import type { Pillar } from './goals';
  *
  * What a card may say (Muheez): nothing about prayers; no other member's full name, coins, misses or donations.
  */
+/** A day off (leave, a free day, a pardon, a pause) is neither on track nor missed, and never looks like a miss. */
+export type WeekDay = { letter: string; day: 'on' | 'missed' | 'off' };
 export type CardVisual =
   | { kind: 'ticks'; count: number }
-  | { kind: 'week'; days: { letter: string; on: boolean }[] }
+  | { kind: 'week'; days: WeekDay[] }
   | { kind: 'belts'; reached: number }
   | { kind: 'dots'; on: boolean[] }
   | { kind: 'bars'; values: { letter: string; pct: number }[] }
@@ -58,7 +60,7 @@ const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? 
 
 /** A day as the cards need it: the member's own result. */
 export type CardDay = { day: string; status: string };
-const onTrack = (status: string) => status === 'perfect' || status === 'met';
+export const onTrack = (status: string) => status === 'perfect' || status === 'met';
 
 export function perfectDayCard(day: string, done: number, me: { streak?: number; xp?: number } = {}): ShareCard {
   return {
@@ -71,7 +73,7 @@ export function perfectDayCard(day: string, done: number, me: { streak?: number;
 }
 
 /** Her last seven tracked days, oldest first, and the day the streak began. Days off don't break it or count. */
-export function streakRun(days: CardDay[], streak: number): { since: string | null; week: { letter: string; on: boolean }[]; perfect: number } {
+export function streakRun(days: CardDay[], streak: number): { since: string | null; week: WeekDay[]; perfect: number } {
   const newest = [...days].sort((a, b) => (a.day < b.day ? 1 : -1));
   const run: CardDay[] = [];
   for (const d of newest) {
@@ -80,7 +82,7 @@ export function streakRun(days: CardDay[], streak: number): { since: string | nu
   }
   return {
     since: run.length === streak ? run[run.length - 1]?.day ?? null : null,
-    week: run.slice(0, 7).reverse().map((d) => ({ letter: shortDay(d.day)[0]!, on: true })),
+    week: run.slice(0, 7).reverse().map((d) => ({ letter: shortDay(d.day)[0]!, day: 'on' as const })),
     perfect: run.filter((d) => d.status === 'perfect').length,
   };
 }

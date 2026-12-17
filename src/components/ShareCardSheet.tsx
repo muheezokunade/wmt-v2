@@ -3,7 +3,7 @@ import { Button, Sheet } from './ui';
 import { useSpace } from '../app/space';
 import { useAuth } from '../lib/auth';
 import { beltByKey, useMyBelt } from '../lib/belts';
-import { readPhoto, type Backdrop, type CardPerson } from '../lib/cardCanvas';
+import { dropPhoto, readPhoto, type CardPerson } from '../lib/cardCanvas';
 import { cardPerson } from '../lib/cardData';
 import { familyTitle, useMyFamily } from '../lib/families';
 import { drawShareCard } from '../lib/drawShareCard';
@@ -27,36 +27,57 @@ export function MyShareCardSheet({ source, onClose }: { source: CardSource; onCl
   return <ShareCardSheet source={source} person={person} ready={!profile.isLoading && !family.isLoading && !belt.isLoading} onClose={onClose} />;
 }
 
-/**
- * CARD-02: the card as it will look, "Add your photo", and Share. The picture is ready before Share is tapped,
- * because an iPhone opens its share sheet only straight after a tap. The photo is read on this device, kept only
- * while the sheet is open, and goes nowhere but the picture she shares.
- */
+/** One of the share cards, from its description or from the member's own numbers. */
 export function ShareCardSheet({ source, person, ready = true, onClose }: {
   source: CardSource; person: CardPerson | null; ready?: boolean; onClose: () => void;
 }) {
   const [card, setCard] = useState<ShareCard | null>(typeof source === 'function' ? null : source);
-  const [photo, setPhoto] = useState<Backdrop | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (typeof source !== 'function') return;
+    let live = true;
+    source().then((c) => { if (live) setCard(c); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [source]);
+  const picture = useMemo((): CardPicture | null => card && ready ? {
+    words: [card.label, card.title, card.value && `${card.value}${card.unit ?? ''}`, card.line].filter(Boolean).join('. '),
+    fileName: 'wmt-card.png', text: 'We Move Tomorrow', draw: (photo) => drawShareCard(card, { person, photo }),
+  } : null, [card, person, ready]);
+  return <CardSheet picture={picture} failed={failed} onClose={onClose} />;
+}
+
+export type CardPicture = {
+  /** What the card says, for a screen reader. */
+  words: string;
+  fileName: string;
+  /** Sent beside the picture to apps that take words too. */
+  text: string;
+  draw: (photo: HTMLCanvasElement | null) => Promise<Blob>;
+};
+
+/**
+ * CARD-02: the card as it will look, "Add your photo", and Share. The picture is ready before Share is tapped,
+ * because a phone opens its share sheet only straight after a tap. The photo is read on this device, kept only
+ * while the sheet is open, and goes nowhere but the picture she shares.
+ */
+export function CardSheet({ picture, failed = false, onSaved, onClose }: {
+  picture: CardPicture | null; failed?: boolean; onSaved?: () => void; onClose: () => void;
+}) {
+  const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const hint = useId();
+  const problem = error || (failed ? "We couldn't make the card. Check your connection and try again." : '');
 
   useEffect(() => {
-    if (typeof source !== 'function') return;
-    let live = true;
-    source().then((c) => { if (live) setCard(c); }, () => { if (live) setError("We couldn't make the card. Check your connection and try again."); });
-    return () => { live = false; };
-  }, [source]);
-
-  useEffect(() => {
-    if (!card || !ready) return;
+    if (!picture) return;
     let live = true;
     let url = '';
     setMade(null);
-    drawShareCard(card, { person, photo }).then((blob) => {
+    picture.draw(photo).then((blob) => {
       if (!live) return;
       url = URL.createObjectURL(blob);
       setMade({ blob, url });
@@ -65,9 +86,8 @@ export function ShareCardSheet({ source, person, ready = true, onClose }: {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [card, person, photo, ready]);
-  // A photo is several megabytes: let it go when it's replaced or the sheet closes.
-  useEffect(() => () => { if (photo && 'close' in photo) (photo as ImageBitmap).close(); }, [photo]);
+  }, [picture, photo]);
+  useEffect(() => () => dropPhoto(photo), [photo]);
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -81,13 +101,13 @@ export function ShareCardSheet({ source, person, ready = true, onClose }: {
   }
 
   async function send() {
-    if (!made) return;
+    if (!made || !picture) return;
     setBusy(true);
     setError('');
     setNote('');
     try {
-      const outcome = await shareImage(made.blob, 'wmt-card.png', 'We Move Tomorrow');
-      if (outcome === 'saved') setNote('Card saved to your device.');
+      const outcome = await shareImage(made.blob, picture.fileName, picture.text);
+      if (outcome === 'saved') { setNote('Card saved to your device.'); onSaved?.(); }
       if (outcome === 'shared') onClose();
     } catch {
       setError("We couldn't share the card. Try again.");
@@ -96,11 +116,10 @@ export function ShareCardSheet({ source, person, ready = true, onClose }: {
     }
   }
 
-  const words = card ? [card.label, card.title, card.value && `${card.value}${card.unit ?? ''}`, card.line].filter(Boolean).join('. ') : '';
   return (
     <Sheet title="Share your card" closeLabel="Close" onClose={onClose}>
-      <div className={s.card} aria-busy={!made && !error}>
-        {made ? <img src={made.url} alt={`Your card: ${words}`} width={1080} height={1920} /> : !error && <p role="status">Making your card…</p>}
+      <div className={s.card} aria-busy={!made && !problem}>
+        {made && picture ? <img src={made.url} alt={`Your card: ${picture.words}`} /> : !problem && <p role="status">Making your card…</p>}
       </div>
       <div className={s.actions}>
         <Button block disabled={!made || busy} onClick={() => void send()}>{canShareImages() ? 'Share' : 'Save the picture'}</Button>
@@ -113,7 +132,7 @@ export function ShareCardSheet({ source, person, ready = true, onClose }: {
       </div>
       <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>
       {note && <p role="status" className={s.hint}>{note}</p>}
-      {error && <p role="alert" className={s.error}>{error}</p>}
+      {problem && <p role="alert" className={s.error}>{problem}</p>}
     </Sheet>
   );
 }
