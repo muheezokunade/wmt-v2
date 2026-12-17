@@ -8,8 +8,8 @@
 --   * Stock is taken when the order starts and held for 45 minutes. Unpaid by then, it goes back.
 --   * An order is paid only when the Worker has checked the payment with Paystack (apply_store_payment).
 --   * Nothing here touches coins or XP, and there is no link from an order to a member.
---   * A buyer's name, email, phone and address are kept on the order and nowhere else. Admins of the WMT Space read them
---     through store_admin. The receipt (store_order) never has them. An order nobody paid loses them after 7 days.
+--   * A buyer's name, email, phone and address are kept on the order and nowhere else. Only an approver on platform_staff
+--     (Muheez, 17 Dec) reads them, through store_admin: other admins see the order without them. The receipt (store_order) never has them. An order nobody paid loses them after 7 days.
 
 -- MT-04's function: one more allowed name, off, and every other flag stays as it is.
 select private.allow_feature_flag('merch_store', 'G-05b: off until Muheez sets the products and prices and opens the store');
@@ -365,14 +365,16 @@ $$;
 create function private.store_open_only() returns void language plpgsql stable security definer set search_path = ''
 as $$ begin if not private.store_on() then raise exception 'feature_paused' using errcode = 'P0001'; end if; end; $$;
 
+-- Who bought is for approvers on platform_staff (MT-03) and nobody else: buyer is null for other admins.
 create function public.store_admin(p_space uuid) returns jsonb language plpgsql stable security definer set search_path = ''
 as $$
+declare v_buyers boolean := private.is_platform_staff('{approver}');
 begin
   perform private.store_admin_only(p_space);
-  return jsonb_build_object('open', private.store_on(),
+  return jsonb_build_object('open', private.store_on(), 'buyers', v_buyers,
     'products', coalesce((select jsonb_agg(private.store_product_json(p) || jsonb_build_object('shown', p.shown, 'cost_kobo', p.cost_kobo) order by p.created_at, p.id) from public.store_products p where p.space_id = p_space), '[]'),
     'delivery', coalesce((select jsonb_agg(to_jsonb(d) - 'space_id' order by d.position, d.id) from public.store_delivery d where d.space_id = p_space), '[]'),
-    'orders', coalesce((select jsonb_agg(private.store_order_json(o) || jsonb_build_object('id', o.id, 'buyer', o.buyer, 'note', o.note) order by o.placed_at desc)
+    'orders', coalesce((select jsonb_agg(private.store_order_json(o) || jsonb_build_object('id', o.id, 'buyer', case when v_buyers then o.buyer end, 'note', o.note) order by o.placed_at desc)
                 from (select * from public.store_orders where space_id = p_space order by (status in ('paid', 'packed', 'sent')) desc, placed_at desc limit 300) o), '[]'),
     'contributed', (select jsonb_build_object('total_kobo', coalesce(sum(contribution_kobo), 0), 'undecided', count(*) filter (where contribution_kobo is null),
         'quarters', coalesce((select jsonb_agg(jsonb_build_object('quarter', to_char(q.q, 'FMMon') || ' to ' || to_char(q.q + interval '2 months', 'FMMon YYYY'), 'sales_kobo', q.sales, 'contributed_kobo', q.given) order by q.q desc)

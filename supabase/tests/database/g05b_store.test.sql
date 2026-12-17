@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(75);
+select plan(78);
 set local wmt.test_now = '2027-03-01T09:00:00Z';
 
 insert into auth.users (id, email) values ('d0500000-0000-4000-8000-000000000001', 'g05b-owner@example.test'), ('d0500000-0000-4000-8000-000000000002', 'g05b-member@example.test'), ('d0500000-0000-4000-8000-000000000003', 'g05b-other@example.test');
@@ -129,7 +129,13 @@ select is(pg_temp.left_of('tee-charcoal'), 1, 'G-05b: without taking stock that 
 -- Sending and refunding
 select pg_temp.sign_in('1');
 create function pg_temp.order_id(c text) returns uuid language sql as $$ select (o ->> 'id')::uuid from jsonb_array_elements(public.store_admin((select wmt from ids)) -> 'orders') o where o ->> 'code' = c $$;
-select ok(public.store_admin((select wmt from ids))::text like '%5 Sample Street%', 'G-05b: an admin sees where to send it');
+select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800|Sample Street)', 'G-05b: a WMT admin who isn''t on the staff list sees no buyer''s details');
+select is(public.store_admin((select wmt from ids)) ->> 'buyers', 'false', 'G-05b: and the page is told so');
+reset role; insert into public.platform_staff (user_id, role) values ('d0500000-0000-4000-8000-000000000001', 'preparer'); select pg_temp.sign_in('1');
+select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800|Sample Street)', 'G-05b: nor does someone who only prepares payouts');
+reset role; insert into public.platform_staff (user_id, role) values ('d0500000-0000-4000-8000-000000000001', 'approver'); select pg_temp.sign_in('1');
+select ok(public.store_admin((select wmt from ids))::text like '%5 Sample Street%', 'G-05b: an approver sees where to send it');
+reset role; delete from public.platform_staff where user_id = 'd0500000-0000-4000-8000-000000000001'; select pg_temp.sign_in('1');
 select throws_ok($$ select public.move_store_order(pg_temp.order_id((select r ->> 'order_code' from a)), 'delivered', null) $$, 'P0001', 'wrong_step', 'G-05b: one step at a time');
 select throws_ok($$ select public.move_store_order(pg_temp.order_id((select r ->> 'order_code' from a)), 'refunded', null) $$, 'P0001', 'wrong_step', 'G-05b: refunded is never set by hand');
 select lives_ok($$ select public.move_store_order(pg_temp.order_id((select r ->> 'order_code' from a)), 'packed', null) $$, 'G-05b: packed');

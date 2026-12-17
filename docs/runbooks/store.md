@@ -23,7 +23,8 @@
 ## Who sees what
 
 - **Anyone:** what's on sale, and one receipt if they have its link. A receipt never has a name, email, phone or address.
-- **Owner and admins of the WMT Space,** with the second sign-in step: orders, with where to send them.
+- **Owner and admins of the WMT Space,** with the second sign-in step: products, stock and orders, without who bought them. Everyone here sees an order's note, so never write a buyer's details in it.
+- **Approvers on the platform's staff list** (`platform_staff`, only Muheez for now): the buyer's name, email, phone and address. An approver also has to be an owner or admin of the WMT Space to open the page.
 - **Paystack:** the buyer's email and the total.
 - A buyer's details are only on the order, never in the audit log. An order nobody paid for loses them after 7 days.
 
