@@ -17,7 +17,10 @@ test.describe('Belts, signed in', () => {
     await expect(page.locator('h1').first()).toBeVisible();
     await expect(page.getByRole('dialog', { name: /belt$/ }), 'no celebration before the crossing').toHaveCount(0);
 
-    await page.goto('/today/close');
+    await expect(page.getByText('3,995', { exact: true })).toBeVisible();
+
+    // Through the app, with no reload: a reload would hide numbers the app forgot to read again.
+    await page.getByRole('link', { name: /Close your day/ }).click();
     await page.getByRole('radio').first().click();
     await page.getByLabel('One thing you are grateful for').fill('Showing up today.');
     await page.getByRole('button', { name: 'Close my day' }).click();
@@ -28,6 +31,7 @@ test.describe('Belts, signed in', () => {
     const sheet = page.getByRole('dialog', { name: 'Green belt' });
     await expect(sheet).toBeVisible({ timeout: 15_000 });
     await expect(sheet).toContainText("Alhamdulillah, you've reached the Green belt.");
+    await expect(page.getByText('4,000', { exact: true }), 'the XP that earned it').toBeVisible();
     await checkScreen(page, testInfo, seen, 'belt-green-celebration');
     await sheet.getByRole('button', { name: 'Alhamdulillah' }).click();
     await expect(sheet).toBeHidden();
