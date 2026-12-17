@@ -17,3 +17,13 @@ The clock advances between operations. This is a burst at each checkpoint, not a
 ## Interpreting failures
 
 A-01 counts missing 8/10 outcomes after a scheduler retry. Compare with the count of accepted offline ticks. F-04 counts overdrawn members and validates the number and distribution of debits. Both checks run before the final assertion. A red result is evidence of an unresolved race. Rerun the same workflow on the merged fixes before accepting either gate. The half-second overlap windows deliberately hold transactions open and are included in the reported elapsed time.
+
+## L-02 phase 2: arrivals over 30 minutes at production's connection count
+
+The burst above starts all 1,000 members in the same second, so most of its p95 is waiting for a database connection. Phase 2 keeps the same members, history and checks, but sets `LOAD_POOL=15` (Supavisor's transaction pool on Micro, the planned production size in [scale gates](../../docs/engineering/scale-gates.md)) and `SPREAD_MINUTES=30`, so each member opens Today and ticks at some point between 22:30 and 22:59 in real time:
+
+- `ARRIVALS=rush` (default): arrivals rise from none at the start to twice the average rate at the lock.
+- `ARRIVALS=even`: the same number each minute.
+- `SPREAD_MINUTES=0` with `LOAD_POOL=15`: the one-second burst again, at 15 connections, for comparison.
+
+The workflow runs all three as the "L-02 phase 2" jobs. Besides the overall p95, it prints the p95 for each five-minute window (`by window`), so the busiest minutes before the lock are visible. The 23:00 close and the 23:15–23:30 checks run as before. Like phase 1, it measures database work through a local adapter, not PostgREST, sign-in, the hosted pooler or a phone's network.
