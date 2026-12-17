@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { callbackError, callbackFailure, forgetGoogleStart, useAuth } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { NotConfigured } from './Gate';
+import { NotConfigured, Reconnecting } from './Gate';
 import s from './AuthScreen.module.css';
 
 /** Google (and any old email link) sends members back here. The Supabase client finishes sign-in from the address. */
@@ -17,6 +17,7 @@ export function Component() {
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
+  if (auth.status === 'reconnecting' && !error) return <Reconnecting />;
   if (auth.status === 'loading' && !error) {
     return <AuthScreen documentTitle="Signing in" title="Signing you in…" />;
   }

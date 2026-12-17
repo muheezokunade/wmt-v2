@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { lastSpaceId, pickSpace, useMySpaces } from '../lib/spaces';
 import { useProfile } from '../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, SendToSignIn, Waiting } from '../routes/auth/Gate';
+import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
@@ -32,6 +32,7 @@ export function AppGate() {
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'loading') return <Waiting />;
+  if (auth.status === 'reconnecting') return <Reconnecting />;
   if (auth.status === 'signed-out') return <SendToSignIn from={`${location.pathname}${location.search}`} />;
   // Data already loaded wins over a failed refresh: a dropped connection should not lock the app.
   if (!spaces.data) {

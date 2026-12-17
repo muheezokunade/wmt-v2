@@ -65,8 +65,11 @@ async function current() {
   return response.json();
 }
 
+/** SESS-01: a session limit that was never set can come back as null, which is off, the same as 0. */
+const LIMITS = ['sessions_timebox', 'sessions_inactivity_timeout'];
+
 function differences(want, have) {
-  return Object.keys(want).filter((key) => want[key] !== have[key]);
+  return Object.keys(want).filter((key) => want[key] !== (LIMITS.includes(key) && have[key] === null ? 0 : have[key]));
 }
 
 const want = desiredSettings();
@@ -93,6 +96,8 @@ if (mode === 'health') {
     // A-07: 8-digit codes. A pull request that changes the length can't match staging until it merges.
     [`codes are ${want.mailer_otp_length} digits`, before.mailer_otp_length === want.mailer_otp_length
       || (process.env.SKIP_TEMPLATE_MATCH === '1' && changed.includes('mailer_otp_length'))],
+    // SESS-01: either limit would sign members out, whatever the app does.
+    ['members stay signed in (no session time limit)', !before.sessions_timebox && !before.sessions_inactivity_timeout],
     ['new members can sign up', before.disable_signup === false],
     ['email sign-in is on', before.external_email_enabled === true],
     ['Google sign-in is on', before.external_google_enabled === true],

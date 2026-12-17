@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
-import { REMEMBER_DAYS, SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
+import { SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import {
@@ -34,7 +34,7 @@ export function Component() {
   const navigate = useNavigate();
   const pending = useRef(pendingEmail());
   const [code, setCode] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [stay, setStay] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function Component() {
     setError(null);
     setNotice(null);
     try {
-      await verifyCode(email, value, remember);
+      await verifyCode(email, value, stay);
       clearPendingEmail();
       navigate(peekNext(), { replace: true });
     } catch (err) {
@@ -181,7 +181,7 @@ export function Component() {
           </button>
         )}
         <div className={s.remember}>
-          <Toggle title={`Remember this phone for ${REMEMBER_DAYS} days`} checked={remember} onChange={setRemember} />
+          <Toggle title="Stay signed in on this phone" checked={stay} onChange={setStay} />
         </div>
         {error && (
           <p className={s.error} role="alert">

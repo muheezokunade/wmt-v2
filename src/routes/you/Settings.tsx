@@ -14,6 +14,7 @@ import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, 
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
+import { SignOutEverywhere } from './SignOutEverywhere';
 import s from './You.module.css';
 
 /**
@@ -383,6 +384,7 @@ export function Component() {
 
         <section className={s.section} aria-labelledby="account-h">
           <h2 id="account-h">Account</h2>
+          <SignOutEverywhere />
           <Link to="/you/delete" className={`${s.help} ${s.dangerLink}`}>
             Delete my account
           </Link>

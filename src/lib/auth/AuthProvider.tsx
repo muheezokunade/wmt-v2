@@ -14,7 +14,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isSupabaseConfigured) return undefined;
-    return watchUser((user) => {
+    return watchUser((now) => {
+      if (now === 'reconnecting') {
+        // An open app stays open: its next refresh may work, and nothing has ended.
+        setState((previous) => (previous.status === 'signed-in' ? previous : { status: 'reconnecting', user: null }));
+        return;
+      }
+      const user = now;
       setMonitoringUser(user?.id ?? null);
       setState((previous) => {
         if (!user) {
