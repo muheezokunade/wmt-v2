@@ -5,6 +5,9 @@
 --   * Pause a Space, with a reason. Nothing in it is ticked, missed or charged, and nobody joins. Opening it again
 --     makes the days it was closed free for everyone, and moves every open deadline on by the time it was closed.
 --   * Let a Space charge the price it asked for (MT-01), say no, or take that back while nobody is paying.
+--   * When a free Space gets a price (Muheez, #27, 17 Dec), the people already in it get 30 days' notice and keep free
+--     access through it. They pay or leave; nobody is ever charged without paying themselves. After it, they're asked to
+--     pay like any member whose fee is due. Whoever joins from then on pays the price.
 --   * Each of these is written to the audit log with who and why, and the Space's owner is told.
 
 -- One more allowed name on both flag tables, off, keeping whatever is already allowed. A migration that retypes
@@ -45,6 +48,148 @@ revoke execute on function private.is_platform_operator() from public, anon;
 grant execute on function private.is_platform_operator() to authenticated, service_role;
 
 alter table public.spaces add column paused_at timestamptz;
+
+-- The notice --------------------------------------------------------------------------------------------------------
+-- A member under notice holds an ordinary subscription that is free until trial_ends_at, so pausing, leaving, paying and
+-- running out all work as they do for a trial. price_notice only changes the words.
+alter table public.subscriptions add column price_notice boolean not null default false;
+-- Not the owner's to change (no grant): a Space can't shorten its own members' notice.
+alter table public.space_settings add column price_notice_days smallint not null default 30 check (price_notice_days between 7 and 90);
+-- When a Space that was free last got a price. Empty for WMT and every Space that always had one: nothing changes there.
+alter table public.spaces add column priced_at timestamptz;
+
+create function private.give_price_notice(p_space uuid, p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.member_plans;
+  v_sub public.subscriptions;
+  v_name text := (select name from public.spaces where id = p_space);
+  v_days integer := (select price_notice_days from public.space_settings where space_id = p_space);
+begin
+  if exists (select 1 from public.subscriptions where space_id = p_space and user_id = p_user and status not in ('cancelled', 'ended')) then return; end if;
+  select * into v_plan from public.member_plans where space_id = p_space and active order by created_at desc limit 1;
+  if v_plan.id is null or v_plan.amount_kobo = 0 then return; end if;
+  insert into public.subscriptions (space_id, user_id, plan_id, status, trial_ends_at, price_notice)
+  values (p_space, p_user, v_plan.id, 'trialing', private.lock_at(p_space, p_user, private.member_date(p_space, p_user) + v_days), true)
+  returning * into v_sub;
+  perform private.queue_notification(p_space, p_user, 'system', v_name || ' is getting a price',
+    'It’s ' || private.money_text(v_plan.amount_kobo, v_plan.currency) || ' a month after ' || to_char(v_sub.trial_ends_at at time zone private.member_time_zone(p_space, p_user), 'FMDay FMDD FMMonth')
+      || '. It’s free for you until then. Pay or leave from Membership: you’re never charged unless you pay.',
+    '/you/membership', 'price-notice:' || v_sub.id);
+end;
+$$;
+revoke execute on function private.give_price_notice(uuid, uuid) from public, anon, authenticated;
+
+-- However the price is set: approved in the console, or by an owner who may charge. Runs after space_settings_plan.
+create function private.free_space_priced()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.membership_fee_kobo = 0 and new.membership_fee_kobo > 0 then
+    update public.spaces set priced_at = private.rules_now() where id = new.space_id;
+    perform private.give_price_notice(new.space_id, m.user_id) from public.memberships m
+      where m.space_id = new.space_id and m.status = 'active' and m.role not in ('owner', 'admin');
+  elsif old.membership_fee_kobo > 0 and new.membership_fee_kobo = 0 then
+    -- Free again: nobody who never paid owes anything, and nobody stays blocked over it.
+    update public.subscriptions set status = 'ended', ended_at = private.rules_now()
+     where space_id = new.space_id and status in ('trialing', 'past_due', 'blocked') and current_period_end is null;
+    update public.spaces set priced_at = null where id = new.space_id;
+  end if;
+  return null;
+end;
+$$;
+revoke execute on function private.free_space_priced() from public, anon, authenticated;
+create trigger space_settings_price_notice after update of membership_fee_kobo on public.space_settings
+  for each row execute function private.free_space_priced();
+
+-- Whoever joins after that pays the price: after the Space's free trial, if it has one and they haven't been here
+-- before (start_trial), otherwise before they can tick. Someone who stops being an admin was already here: notice.
+create function private.joined_priced_space()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_plan public.member_plans;
+  v_id uuid;
+begin
+  if new.status <> 'active' or new.role in ('owner', 'admin') then return null; end if;
+  if not exists (select 1 from public.spaces where id = new.space_id and priced_at is not null) then return null; end if;
+  if tg_op = 'UPDATE' and old.status = 'active' then
+    if old.role in ('owner', 'admin') then perform private.give_price_notice(new.space_id, new.user_id); end if;
+    return null;
+  end if;
+  if exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.user_id and status not in ('cancelled', 'ended')) then return null; end if;
+  select * into v_plan from public.member_plans where space_id = new.space_id and active order by created_at desc limit 1;
+  if v_plan.id is null or v_plan.amount_kobo = 0 then return null; end if;
+  if v_plan.trial_days > 0 and not exists (select 1 from public.subscriptions where space_id = new.space_id and user_id = new.user_id) then return null; end if;
+  insert into public.subscriptions (space_id, user_id, plan_id, status, grace_ends_at)
+  values (new.space_id, new.user_id, v_plan.id, 'past_due', private.rules_now()) returning id into v_id;
+  perform private.queue_notification(new.space_id, new.user_id, 'system', 'Pay to get started',
+    (select name from public.spaces where id = new.space_id) || ' is ' || private.money_text(v_plan.amount_kobo, v_plan.currency) || ' a month. Pay from Membership to start ticking.',
+    '/you/membership', 'join-pay:' || v_id);
+  return null;
+end;
+$$;
+revoke execute on function private.joined_priced_space() from public, anon, authenticated;
+create trigger memberships_priced_space after insert or update of role, status on public.memberships
+  for each row execute function private.joined_priced_space();
+
+-- As 20270221124000 left it, with words of its own for a member under notice.
+create or replace function private.trial_payments()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  s record;
+  v_now timestamptz := private.rules_now();
+  v_count integer := 0;
+  v_fee text;
+  v_end text;
+  v_name text;
+begin
+  for s in
+    select x.*, p.amount_kobo, p.currency, private.member_time_zone(x.space_id, x.user_id) as tz
+      from public.subscriptions x
+      join public.member_plans p on p.id = x.plan_id
+     where x.status = 'trialing' and x.trial_ends_at is not null and x.trial_ends_at - interval '3 days' <= v_now
+     for update of x
+  loop
+    v_name := (select name from public.spaces where id = s.space_id);
+    v_fee := private.money_text(s.amount_kobo, s.currency);
+    v_end := to_char(s.trial_ends_at at time zone s.tz, 'FMDay FMDD FMMonth');
+    if s.trial_ends_at > v_now then
+      perform private.queue_notification(s.space_id, s.user_id, 'system',
+        case when s.price_notice then v_name || ' is free for you until ' || v_end else 'Your free trial ends ' || v_end end,
+        case when s.price_notice then 'After that it’s ' || v_fee || ' a month. Pay or leave from Membership: you’re never charged unless you pay.'
+             else 'Pay ' || v_fee || ' from Membership to keep going. Your membership then renews on the day you pay.' end,
+        '/you/membership', 'trial-pay:' || s.id, false);
+    else
+      update public.subscriptions
+         set status = 'past_due', grace_ends_at = s.trial_ends_at + interval '5 days', next_charge_at = null
+       where id = s.id;
+      perform private.queue_notification(s.space_id, s.user_id, 'system',
+        case when s.price_notice then v_name || ' isn’t free any more' else 'Your free trial has ended' end,
+        'Pay ' || v_fee || ' from Membership within 5 days to keep ticking.', '/you/membership', 'trial-ended:' || s.id, true);
+      insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+      values (s.space_id, null, 'subscription.trial_ended', 'subscriptions', s.id,
+              jsonb_build_object('grace_ends_at', s.trial_ends_at + interval '5 days'));
+      v_count := v_count + 1;
+    end if;
+  end loop;
+  return v_count;
+end;
+$$;
 
 -- The space, locked, once the caller, the switch and the reason have been checked. WMT itself can't be paused or barred.
 create function private.platform_space(p_space uuid, p_reason text)
@@ -105,7 +250,9 @@ begin
                          join auth.users u on u.id = m.user_id where m.space_id = s.id and m.role = 'owner' and m.status = 'active'),
              'members', (select count(*) from public.memberships m where m.space_id = s.id and m.status = 'active'),
              'active_week', (select count(distinct d.owner_id) from public.task_days d where d.space_id = s.id and d.done and d.day > (private.rules_now())::date - 7),
-             'paying', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status in ('active', 'past_due')),
+             'paying', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status in ('active', 'past_due') and x.current_period_end is not null),
+             'deciding', (select count(*) from public.subscriptions x where x.space_id = s.id and x.status = 'trialing' and x.price_notice),
+             'notice_days', (select c.price_notice_days from public.space_settings c where c.space_id = s.id),
              'charging', s.charging, 'fee_kobo', (select c.membership_fee_kobo from public.space_settings c where c.space_id = s.id),
              'asked_fee_kobo', s.asked_fee_kobo, 'asked_trial_days', s.asked_trial_days, 'plan', v_plans ->> s.id::text,
              'last', (select jsonb_build_object('action', l.action, 'reason', l.details ->> 'reason', 'at', l.created_at) from public.audit_log l
@@ -227,7 +374,7 @@ $$;
 revoke execute on function public.why_paused(uuid) from public, anon;
 grant execute on function public.why_paused(uuid) to authenticated;
 
--- p_allow: yes to the price it asked for, or no. No also takes charging back, but only while nobody is paying or on trial.
+-- p_allow: yes to the price it asked for, or no. No also takes charging back, but only while nobody there has paid.
 create function public.platform_charging(p_space uuid, p_allow boolean, p_reason text)
 returns jsonb
 language plpgsql
@@ -241,10 +388,11 @@ begin
     update public.spaces set charging = 'allowed', asked_fee_kobo = null, asked_trial_days = null where id = p_space;
     update public.space_settings set membership_fee_kobo = s.asked_fee_kobo, trial_days = s.asked_trial_days where space_id = p_space;
     perform private.platform_did(p_space, 'platform.charging_allowed', p_reason, 'Your price is approved',
-      s.name || ' now costs ' || private.money_text(s.asked_fee_kobo, 'NGN') || ' a month.', jsonb_build_object('fee_kobo', s.asked_fee_kobo));
+      s.name || ' now costs ' || private.money_text(s.asked_fee_kobo, 'NGN') || ' a month for anyone who joins. The people already in it have '
+        || (select price_notice_days from public.space_settings where space_id = p_space) || ' days to choose.', jsonb_build_object('fee_kobo', s.asked_fee_kobo));
   else
     if s.charging = 'off' then raise exception 'nothing_asked' using errcode = 'P0001'; end if;
-    if s.charging = 'allowed' and exists (select 1 from public.subscriptions where space_id = p_space and status not in ('ended', 'cancelled')) then
+    if s.charging = 'allowed' and exists (select 1 from public.subscriptions where space_id = p_space and status not in ('ended', 'cancelled') and current_period_end is not null) then
       raise exception 'has_paying_members' using errcode = 'P0001';
     end if;
     update public.spaces set charging = 'off', asked_fee_kobo = null, asked_trial_days = null where id = p_space;

@@ -18,7 +18,7 @@ afterEach(() => { rpc.mockReset(); window.localStorage.clear(); });
 
 const space = (id: string, extra: Partial<PlatformSpace> = {}): PlatformSpace => ({
   id, name: `Sample ${id}`, slug: id, status: 'active', created_at: '2026-12-01T09:00:00Z', paused_at: null, is_wmt: false, owner: { first_name: 'Amina', email: 'a@example.test' },
-  members: 3, active_week: 2, paying: 0, charging: 'off', fee_kobo: 0, asked_fee_kobo: null, asked_trial_days: null, plan: null, last: null, ...extra,
+  members: 3, active_week: 2, paying: 0, deciding: 0, notice_days: 30, charging: 'off', fee_kobo: 0, asked_fee_kobo: null, asked_trial_days: null, plan: null, last: null, ...extra,
 });
 function answers(list: PlatformSpace[] | null, calls: Record<string, (args: Record<string, unknown>) => unknown> = {}) {
   rpc.mockImplementation((name: string, args: Record<string, unknown> = {}) => {
@@ -69,7 +69,7 @@ describe('MT-05: what it does', () => {
     expect(screen.queryByRole('button', { name: /Sample wmt/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Approve the price: Sample two' }));
     const form = within(screen.getByRole('form'));
-    expect(form.getByText(/₦3,000 a month, paid into WMT’s account. Anyone in it starts their 7-day trial/)).toBeTruthy();
+    expect(form.getByText(/₦3,000 a month for anyone who joins, after a 7-day trial, paid into WMT’s account. The people already in it have 30 days to choose/)).toBeTruthy();
     await userEvent.type(form.getByRole('textbox'), 'Fine');
     await userEvent.click(form.getByRole('button', { name: 'Approve the price' }));
     expect((await form.findByRole('alert')).textContent).toMatch(/already been answered/);

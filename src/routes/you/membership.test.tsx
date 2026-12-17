@@ -57,6 +57,19 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull();
   });
 
+  it('MT-05: here before the Space had a price: free until the date, pay or leave, and no card asked for', async () => {
+    const user = userEvent.setup();
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue({ in_trial: true, access_until: inDays(20), days_remaining: 0, fee_kobo: 300000, amount_kobo: 0, voice_notes: 0 });
+    open({ subscription: { id: 's1', status: 'trialing', price_notice: true, trial_ends_at: inDays(20), current_period_end: null, next_charge_at: null }, plan: { ...PLAN, amount_kobo: 300000 }, card: null, payments: [] });
+    expect(await screen.findByText('MEMBERSHIP · FREE FOR NOW')).toBeTruthy();
+    expect(screen.getByText(/never charged unless you pay/)).toBeTruthy();
+    expect(screen.queryByText(/trial/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Pay ₦3,000' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a card' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
+    expect(await screen.findByText(/It’s still free for you, so there's nothing to pay/)).toBeTruthy();
+  });
+
   it('paid up for more than a week: no Pay button', async () => {
     open(ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();

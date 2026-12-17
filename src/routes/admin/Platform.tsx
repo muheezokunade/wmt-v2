@@ -46,11 +46,10 @@ export function Component() {
 
 /** What each does, said before it's done. */
 function says(action: PlatformAction, x: PlatformSpace): { go: string; what: string } {
-  const trial = x.asked_trial_days ? `Anyone in it starts their ${x.asked_trial_days}-day trial with their next tick.` : 'There’s no free trial.';
   return {
     pause: { go: 'Pause it', what: 'Its members see that it’s paused. Nothing is ticked, missed or charged, and nobody can join.' },
     open: { go: 'Open it', what: 'The days it was paused won’t count for anyone, and paid time, trials and deadlines move on by as long as it was closed.' },
-    allow: { go: 'Approve the price', what: `It will cost ${naira(x.asked_fee_kobo ?? 0)} a month, paid into WMT’s account. ${trial}` },
+    allow: { go: 'Approve the price', what: `It will cost ${naira(x.asked_fee_kobo ?? 0)} a month for anyone who joins${x.asked_trial_days ? `, after a ${x.asked_trial_days}-day trial` : ''}, paid into WMT’s account. The people already in it have ${x.notice_days ?? 30} days to choose, and stay free until then. Nobody is charged unless they pay.` },
     refuse: x.charging === 'waiting' ? { go: 'Say no', what: 'It stays free. The owner can ask again.' } : { go: 'Make it free', what: 'It can’t charge until it asks again and you approve it.' },
   }[action];
 }
@@ -74,7 +73,7 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
     setBusy(false);
   }
   const price = x.charging === 'waiting' ? `Free. Asking for ${naira(x.asked_fee_kobo ?? 0)} a month${x.asked_trial_days ? `, ${x.asked_trial_days}-day trial` : ''}`
-    : x.fee_kobo ? `${naira(x.fee_kobo)} a month, ${x.paying} paying` : 'Free';
+    : x.fee_kobo ? `${naira(x.fee_kobo)} a month, ${x.paying} paying${x.deciding ? `, ${x.deciding} still choosing` : ''}` : 'Free';
   return (
     <li className={p.item} aria-labelledby={`${id}-n`}>
       <div className={p.top}>

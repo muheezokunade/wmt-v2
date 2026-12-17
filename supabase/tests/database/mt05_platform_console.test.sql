@@ -42,7 +42,7 @@ select throws_ok($$ select public.platform_spaces() $$, '42501', 'not_allowed', 
 select pg_temp.act_as(1);
 create function pg_temp.row() returns jsonb language sql as $$ select x from jsonb_array_elements(public.platform_spaces()) x where x ->> 'slug' = 'mt05-one' $$;
 select is(pg_temp.row() - array['id', 'created_at', 'plan', 'last', 'paused_at'],
-  '{"name": "Mt05 One", "slug": "mt05-one", "status": "active", "is_wmt": false, "owner": {"first_name": "Synth2", "email": "mt05-2@example.test"}, "members": 3, "active_week": 0, "paying": 0, "charging": "waiting", "fee_kobo": 0, "asked_fee_kobo": 300000, "asked_trial_days": 7}'::jsonb,
+  '{"name": "Mt05 One", "slug": "mt05-one", "status": "active", "is_wmt": false, "owner": {"first_name": "Synth2", "email": "mt05-2@example.test"}, "members": 3, "active_week": 0, "paying": 0, "deciding": 0, "notice_days": 30, "charging": "waiting", "fee_kobo": 0, "asked_fee_kobo": 300000, "asked_trial_days": 7}'::jsonb,
   'MT-05: each Space with its owner, counts and price');
 select is(public.platform_spaces() -> 0 ->> 'slug', 'wmt', 'MT-05: WMT first');
 select throws_ok($$ select public.platform_pause_space((select id from public.spaces where slug = 'wmt'), 'testing') $$, '22023', 'not_wmt', 'MT-05: WMT itself can''t be paused');
@@ -59,6 +59,8 @@ select lives_ok($$ select public.platform_charging(pg_temp.sp(), true, 'Looks go
 select is((select s.charging || ' ' || c.membership_fee_kobo || ' ' || c.trial_days || ' ' || p.amount_kobo from public.spaces s join public.space_settings c on c.space_id = s.id join public.member_plans p on p.space_id = s.id and p.active where s.id = pg_temp.sp()),
   'allowed 300000 7 300000', 'MT-05: and is what new members pay');
 
+-- (What the price does to the people already in it is in mt05_price_notice.test.sql.)
+delete from public.subscriptions where space_id = pg_temp.sp();
 -- A week of dates to protect: Synth3 pays and has an open donation and a request for more time; Synth4 is on trial.
 insert into public.subscriptions (id, space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
   select '05000000-0000-4000-8000-0000000000b3', pg_temp.sp(), pg_temp.u(3), id, 'active', '2027-02-12 09:00+00', '2027-03-12 09:00+00', '2027-03-12 09:00+00' from public.member_plans where space_id = pg_temp.sp() and active;
