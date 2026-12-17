@@ -1,0 +1,25 @@
+name: Diagnosis, recorder in Safari's engine (never merged)
+on:
+  push:
+    branches: [diag-webkit-recorder]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: looks-main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: looks-main
+      - run: npx playwright install --with-deps webkit
+      - run: |
+          nohup scripts/looks/states/serve.sh looks-main > servers.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/ && break; sleep 1; done
+          node scripts/looks/states/diag.mjs; tail -30 servers.log
