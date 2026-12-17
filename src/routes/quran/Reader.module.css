@@ -438,3 +438,30 @@
 
 /* Dawn's chips are white, like the sheet the reading settings sit on. */
 :global(html[data-look="dawn"]) .sheetStack { --chip: var(--line); }
+
+/* G-15d: the opening while the reader loads: the isti'adha, then the Bismillah as the API last sent it.
+   Plain follows the reading colours; Dawn and Dusk use their own Bismillah colour on the look's background. */
+.opening {
+  min-height: clamp(24rem, 105vw, 36rem);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.125rem;
+  margin-block: .75rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card, 1rem);
+}
+.opening > [lang='ar'] { margin: 0; line-height: 2; color: var(--label-quran); }
+.openingIstiadha { font-family: var(--font-arabic); font-size: clamp(1.125rem, 4.5vw, 1.5rem); }
+.openingBismillah { font-family: 'Quran Foundation Hafs', var(--font-arabic); font-size: clamp(1.625rem, 7vw, 2.5rem); }
+.openingStatus { margin: .25rem 0 0; color: var(--ink-muted); font-size: var(--fs-meta); }
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .opening { border: 0; }
+:global(html:is([data-look='dawn'], [data-look='dusk'])) .opening > [lang='ar'] { color: var(--look-bismillah); }
+@media (prefers-reduced-motion: no-preference) {
+  .opening > * { animation: openingIn .7s ease-out both; }
+  .opening > .openingBismillah { animation-delay: .3s; }
+  .opening > .openingStatus { animation-delay: .6s; }
+}
+@keyframes openingIn { from { opacity: 0; transform: translateY(.25rem); } }

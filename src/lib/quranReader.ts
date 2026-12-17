@@ -53,3 +53,18 @@ export async function readerContent<T>(path: string, signal: AbortSignal): Promi
   if (!response.ok) throw new Error('reader_unavailable');
   return response.json() as Promise<T>;
 }
+
+/** G-15d: the Bismillah exactly as the reader API last sent it, kept for the opening screen. */
+const BISMILLAH_KEY = 'wmt-reader-bismillah';
+export function pageBismillah(page: MushafPage): string | null {
+  return page.headings?.find((heading) => heading.kind === 'bismillah')?.text
+    ?? page.surahs?.find((surah) => surah.bismillah)?.bismillah ?? null;
+}
+export function rememberBismillah(page: MushafPage) {
+  const text = pageBismillah(page);
+  if (!text) return;
+  try { window.localStorage.setItem(BISMILLAH_KEY, text); } catch { /* private window: shown from the next page that has it */ }
+}
+export function lastBismillah(): string | null {
+  try { return window.localStorage.getItem(BISMILLAH_KEY) || null; } catch { return null; }
+}
