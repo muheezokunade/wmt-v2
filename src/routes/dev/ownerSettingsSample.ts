@@ -8,9 +8,10 @@ export function seedOwnerSettings(qc: QueryClient, space: string, params: URLSea
   const waiting = params.has('waiting');
   const sample: OwnerSettings = {
     name: 'Sample Circle', slug: 'sample-circle', charging: waiting ? 'waiting' : params.has('free') ? 'off' : 'allowed',
+    takes_donations: !waiting && !params.has('free'),
     asked_fee_kobo: waiting ? 300_000 : null, asked_trial_days: waiting ? 7 : null,
     settings: {
-      daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, miss_pledge_kobo: 500_000, leave_credits_per_month: 1, slept_off: true,
+      daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, miss_pledge_kobo: waiting || params.has('free') ? null : 500_000, leave_credits_per_month: 1, slept_off: true,
       miss_notes_whatsapp: false, module_quran: true, module_courses: true, module_money: false, membership_fee_kobo: waiting || params.has('free') ? 0 : 500_000, trial_days: 10,
     },
     invites: fresh ? [] : [

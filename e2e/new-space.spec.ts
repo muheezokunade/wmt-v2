@@ -30,8 +30,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await check('1-name', 'Name your Space');
     await page.getByRole('textbox', { name: 'Name' }).fill('Sample Circle');
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('switch', { name: /A donation/ }).click();
-    await expect(page.getByRole('group', { name: 'How much' })).toBeVisible();
+    await expect(page.getByText(/donation/i)).toHaveCount(0);
     await check('2-rules', 'Set the rules');
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByText('Paid', { exact: true }).click();

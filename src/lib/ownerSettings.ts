@@ -17,6 +17,8 @@ export type OwnerSettings = {
   /** allowed: can charge its members. waiting: has asked for a price. off: free. */
   charging: 'allowed' | 'waiting' | 'off';
   asked_fee_kobo: number | null; asked_trial_days: number | null;
+  /** Only a Space with a price may ask for a donation after a missed day (Muheez, 17 Dec). */
+  takes_donations: boolean;
   settings: SpaceSettings; invites: SpaceInvite[]; changes: SpaceChange[];
 };
 export type SettingsDraft = SpaceSettings & { name: string };
@@ -60,6 +62,7 @@ const MESSAGES: Record<string, string> = {
   feature_paused: 'Settings are closed at the moment. Nothing was saved.',
   not_allowed: 'Only the owner can change these, after their second sign-in step. Nothing was saved.',
   closing_now: 'Someone’s day would close at once, or a day that just closed would open again. Change the closing time a few hours from now. Nothing was saved.',
+  donations_off: 'A free Space can’t ask for donations. Nothing was saved.',
   bad_name: 'The name has to be 3 to 60 letters. Nothing was saved.',
   name_taken: 'That name is too close to We Move Tomorrow’s. Nothing was saved.',
   bad_price: 'The price has to be ₦100 or more. Nothing was saved.',

@@ -16,7 +16,7 @@ vi.mock('../../lib/auth', async (importOriginal) => {
 afterEach(() => rpc.mockReset());
 
 const base: OwnerSettings = {
-  name: 'Sample Circle', slug: 'sample', charging: 'allowed', asked_fee_kobo: null, asked_trial_days: null,
+  name: 'Sample Circle', slug: 'sample', charging: 'allowed', takes_donations: true, asked_fee_kobo: null, asked_trial_days: null,
   settings: {
     daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, miss_pledge_kobo: null, leave_credits_per_month: 1, slept_off: false,
     miss_notes_whatsapp: false, module_quran: true, module_courses: true, module_money: true, membership_fee_kobo: 500_000, trial_days: 10,
@@ -68,6 +68,12 @@ describe('MT-02: saving', () => {
     expect(await screen.findByText('Saved.')).toBeTruthy();
     expect(said('save_owner_settings')).toEqual([{ p_space: TEST_SPACE.id, p_changes: { name: 'New Name', daily_standard_pct: 70 } }]);
     expect(save().disabled).toBe(true);
+  });
+  it('a free Space isn’t offered donations', async () => {
+    answers({ ...base, charging: 'off', takes_donations: false, settings: { ...base.settings, membership_fee_kobo: 0 } });
+    open();
+    expect(await screen.findByText(/A free Space can’t ask for donations/)).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: /A donation/ })).toBeNull();
   });
   it('refused near closing time: says why, and keeps what she chose', async () => {
     answers(base, { save_owner_settings: () => { throw { message: 'closing_now' }; } });

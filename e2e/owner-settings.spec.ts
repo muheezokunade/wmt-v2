@@ -42,6 +42,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/you/space?new&free');
     await expect(page.getByText(/No links are working right now/)).toBeVisible();
     await expect(page.getByText(/it stays free until WMT approves it/)).toBeVisible();
+    await expect(page.getByRole('switch', { name: /A donation/ })).toHaveCount(0);
     await check('new');
   });
 }

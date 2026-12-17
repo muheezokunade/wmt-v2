@@ -5,6 +5,7 @@
 --     just closed.
 --   * A price goes straight in where the Space can charge (MT-01, spaces.charging); anywhere else it's only asked for.
 --     Members who already pay keep the price they started on (PAY-07).
+--   * Donations for a missed day only where the Space has a price (MT-01's space_fee_guard): a free one never asks.
 
 -- One more allowed name on both flag tables, off, keeping whatever is already allowed. A migration that retypes
 -- the whole list wipes out any flag merged after it was written. The coin shop (G-05) makes the same function.
@@ -55,7 +56,7 @@ begin
   perform private.assert_owner_settings(p_space);
   return (
     select jsonb_build_object(
-      'name', s.name, 'slug', s.slug, 'charging', s.charging, 'asked_fee_kobo', s.asked_fee_kobo, 'asked_trial_days', s.asked_trial_days,
+      'name', s.name, 'slug', s.slug, 'charging', s.charging, 'takes_donations', s.takes_donations, 'asked_fee_kobo', s.asked_fee_kobo, 'asked_trial_days', s.asked_trial_days,
       'settings', (select to_jsonb(x) from (
         select c.daily_standard_pct, to_char(c.lock_time, 'HH24:MI') as lock_time, c.miss_reflection_note, c.miss_buddy_note, c.miss_pledge_kobo, c.leave_credits_per_month,
                c.slept_off, c.miss_notes_whatsapp, c.module_quran, c.module_courses, c.module_money, c.membership_fee_kobo, c.trial_days) x),

@@ -96,11 +96,11 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
 
       <section className={p.section} aria-labelledby={`${id}-miss`}>
         <h2 id={`${id}-miss`}>After a missed day</h2>
-        <p className={s.muted}>What’s already owed stays as it is.</p>
+        <p className={s.muted}>What’s already owed stays as it is.{!data.takes_donations && ' A free Space can’t ask for donations.'}</p>
         <Toggle title="A voice note" checked={now.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
         <Toggle title="A note from their buddy" checked={now.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
-        <Toggle title="A donation" subline="To a charity they choose" checked={now.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? (was.miss_pledge_kobo ?? 200_000) : null })} />
-        {now.miss_pledge_kobo !== null && <Pills label="How much" value={now.miss_pledge_kobo} options={withNow(PLEDGES, was.miss_pledge_kobo).map((n) => [n, naira(n)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
+        {data.takes_donations && <Toggle title="A donation" subline="To a charity they choose" checked={now.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? (was.miss_pledge_kobo ?? 200_000) : null })} />}
+        {data.takes_donations && now.miss_pledge_kobo !== null && <Pills label="How much" value={now.miss_pledge_kobo} options={withNow(PLEDGES, was.miss_pledge_kobo).map((n) => [n, naira(n)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
         <Toggle title="I slept off" subline="Once a month, reopen a missed day to tick" checked={now.slept_off} onChange={(v) => set({ slept_off: v })} />
         <Toggle title="Voice notes on WhatsApp" subline="They send it in your group, and an admin confirms" checked={now.miss_notes_whatsapp} onChange={(v) => set({ miss_notes_whatsapp: v })} />
       </section>

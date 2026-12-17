@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(46);
+select plan(48);
 
 insert into auth.users (id, email) select ('02000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt02-' || n || '@example.test' from generate_series(1, 4) n;
 insert into public.spaces (id, slug, name, charging) values
@@ -19,6 +19,7 @@ create function pg_temp.sp(n int) returns uuid language sql as $$ select ('02000
 create function pg_temp.save(p jsonb, n int default 1) returns jsonb language sql as $$ select public.save_owner_settings(pg_temp.sp(n), p) $$;
 -- Noon in Lagos on a quiet day: nobody's closing time is near.
 select set_config('wmt.test_now', '2027-03-10 11:00:00+00', true);
+update public.spaces set takes_donations = false where id = pg_temp.sp(1);   -- as create_space makes it
 
 -- Off, and owner only.
 select is((select enabled from public.platform_flags where key = 'owner_settings'), false, 'MT-02: it''s made switched off');
@@ -43,10 +44,10 @@ select throws_ok($$ select public.owner_settings(pg_temp.sp(1)) $$, '42501', 'no
 select pg_temp.act_as(1);
 select is((public.owner_settings(pg_temp.sp(1)) -> 'settings') - array['trial_days', 'membership_fee_kobo', 'slept_off', 'miss_notes_whatsapp', 'module_quran', 'module_courses', 'module_money'],
   '{"daily_standard_pct": 80, "lock_time": "23:00", "miss_reflection_note": true, "miss_buddy_note": true, "miss_pledge_kobo": null, "leave_credits_per_month": 1}'::jsonb, 'MT-02: it opens with what''s set');
-select is(pg_temp.save('{"daily_standard_pct": 70, "miss_pledge_kobo": 500000, "miss_buddy_note": false, "leave_credits_per_month": 2, "module_money": false}') -> 'settings' ->> 'daily_standard_pct', '70', 'MT-02: she changes some rules, and gets them back');
-select is((select daily_standard_pct || ' ' || miss_pledge_kobo || ' ' || miss_buddy_note || ' ' || leave_credits_per_month || ' ' || leave_credits_max || ' ' || module_money || ' ' || miss_reflection_note || ' ' || lock_time
-            from public.space_settings where space_id = pg_temp.sp(1)), '70 500000 false 2 4 false true 23:00:00', 'MT-02: those are saved, and only those');
-select is(pg_temp.save('{"miss_pledge_kobo": null}') -> 'settings' -> 'miss_pledge_kobo', 'null'::jsonb, 'MT-02: a donation can be turned off again');
+select is(pg_temp.save('{"daily_standard_pct": 70, "miss_buddy_note": false, "leave_credits_per_month": 2, "module_money": false}') -> 'settings' ->> 'daily_standard_pct', '70', 'MT-02: she changes some rules, and gets them back');
+select is((select daily_standard_pct || ' ' || coalesce(miss_pledge_kobo, 0) || ' ' || miss_buddy_note || ' ' || leave_credits_per_month || ' ' || leave_credits_max || ' ' || module_money || ' ' || miss_reflection_note || ' ' || lock_time
+            from public.space_settings where space_id = pg_temp.sp(1)), '70 0 false 2 4 false true 23:00:00', 'MT-02: those are saved, and only those');
+select throws_ok($$ select pg_temp.save('{"miss_pledge_kobo": 500000}') $$, 'P0001', 'donations_off', 'MT-02: a free Space can''t ask for donations');
 select is((select count(*)::int from public.space_settings where space_id = pg_temp.sp(2) and daily_standard_pct = 80 and miss_buddy_note), 1, 'MT-02: the other Space is as it was');
 select throws_ok($$ select pg_temp.save('{"daily_standard_pct": 20}') $$, '22023', 'bad_change', 'MT-02: not below the lowest standard');
 select throws_ok($$ select pg_temp.save('{"daily_standard_pct": "lots"}') $$, '22023', 'bad_change', 'MT-02: not a word for a number');
@@ -84,6 +85,8 @@ select pg_temp.act_as(4);
 select lives_ok($$ select pg_temp.save('{"membership_fee_kobo": 500000, "trial_days": 10}', 2) $$, 'MT-02: a Space that can charge sets its price');
 insert into public.subscriptions (space_id, user_id, plan_id, status) select space_id, '02000000-0000-4000-8000-0000000000e4', id, 'active' from public.member_plans where space_id = pg_temp.sp(2);
 select lives_ok($$ select pg_temp.save('{"membership_fee_kobo": 700000}', 2) $$, 'MT-02: and changes it');
+select is(pg_temp.save('{"miss_pledge_kobo": 500000}', 2) -> 'settings' ->> 'miss_pledge_kobo', '500000', 'MT-02: with a price, it can ask for a donation');
+select is(pg_temp.save('{"miss_pledge_kobo": null}', 2) -> 'settings' -> 'miss_pledge_kobo', 'null'::jsonb, 'MT-02: and stop');
 select is((select p.amount_kobo || ' ' || (select amount_kobo || ' ' || trial_days from public.member_plans where space_id = pg_temp.sp(2) and active)
              from public.subscriptions s join public.member_plans p on p.id = s.plan_id where s.space_id = pg_temp.sp(2)), '500000 700000 10', 'MT-02: members keep the price they started on; new ones pay the new one');
 

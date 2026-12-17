@@ -63,8 +63,8 @@ describe('MT-01: the four steps', () => {
     await userEvent.click(next());
     await pick('A day counts when this much is done', '70%');
     await pick('The day closes at', '10pm');
-    await userEvent.click(screen.getByRole('switch', { name: /A donation/ }));
-    await pick('How much', '₦5,000');
+    expect(screen.queryByText(/donation/i)).toBeNull();
+    await userEvent.click(screen.getByRole('switch', { name: /buddy/ }));
     await pick('Leave days each month', '2');
     await userEvent.click(next());
     await pick('Membership', 'Paid');
@@ -82,7 +82,7 @@ describe('MT-01: the four steps', () => {
     expect(await screen.findByRole('heading', { name: 'a b circle is ready' })).toBeTruthy();
     expect(sent()).toEqual([{
       p_name: 'a b circle', p_fee_kobo: 250_000, p_trial_days: 7, p_invite_uses: 100,
-      p_rules: { ...STARTING_RULES, daily_standard_pct: 70, lock_time: '22:00', miss_pledge_kobo: 500_000, leave_credits_per_month: 2 },
+      p_rules: { ...STARTING_RULES, daily_standard_pct: 70, lock_time: '22:00', miss_buddy_note: false, leave_credits_per_month: 2 },
     }]);
     expect((screen.getByLabelText('Invite link') as HTMLInputElement).value).toBe(`${window.location.origin}/invite/abc123`);
     expect(screen.getByText(/free until we approve it/)).toBeTruthy();
