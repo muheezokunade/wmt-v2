@@ -53,6 +53,23 @@ Same rule as above: merged means on `main` at [`fb0cc22`](https://github.com/muh
 | Rewards and seasons | Earned belts show at once, with the no-demotion backfill audited ([#399](https://github.com/muheezokunade/wmt-v2/pull/399)); the ended-season e2e ([#372](https://github.com/muheezokunade/wmt-v2/pull/372)). | **Pending [#375](https://github.com/muheezokunade/wmt-v2/pull/375):** crossing 4,000 XP in the e2e. |
 | Architecture | — | **Pending [#377](https://github.com/muheezokunade/wmt-v2/pull/377):** architecture page and the CI checks that keep it current. |
 
+### Re-audit fixes AUD-01 to AUD-08 (17 December, Builder (Claude 1))
+
+From the Reviewer's re-audit on [#27](https://github.com/muheezokunade/wmt-v2/issues/27) (17 Dec, 13:40 Lagos). The state is as of 17 December, 17:35 Lagos. As above, merged means on `main`, and an open PR is not a pass. Where it says "browser run red", it's the run from before #500 fixed `main`'s WhatsApp test; the PR needs `main` merged in and a re-run.
+
+| Fix | What it closes | PR | State | Before |
+| --- | --- | --- | --- | --- |
+| **AUD-01** Backdated ticks | `set_task_done` trusted the phone's tick time, so ticks sent days later turned a missed day perfect | [#501](https://github.com/muheezokunade/wmt-v2/pull/501) (Claude 3), `454000` | Open. Browser run red, the rest green | Beta |
+| **AUD-02** Fake voice notes | Members could write a `files` row with no upload and a made-up length, and hand it in | [#505](https://github.com/muheezokunade/wmt-v2/pull/505) (Claude 1), `455000` | Open. Claude 4's two must-fixes are done; CI is re-running | Beta |
+| **AUD-03** Notify CPU | 48 pushes took about 65 ms of CPU locally, against Workers Free's 10 ms a run | Drill [#481](https://github.com/muheezokunade/wmt-v2/pull/481) merged; [#478](https://github.com/muheezokunade/wmt-v2/pull/478) (F-02 step 2) open | **Not measured yet.** CPU per run from the staging drill, then a cached VAPID token. See [scale-gates](../engineering/scale-gates.md) | Beta |
+| **AUD-04** Money tests red on `main` | Two coin-path races failed on a test clock; race tests didn't run on every migration | [#485](https://github.com/muheezokunade/wmt-v2/pull/485) | **Merged**: 20 of 20; every race test runs on every migration | Beta |
+| **AUD-05** Watchdog | Scheduled GitHub checks ran only once or twice a day, and no Worker recorded its runs | [#487](https://github.com/muheezokunade/wmt-v2/pull/487) (Claude 4), `452500` | Open. Browser run red. Production with Muheez on 19 Dec | Beta |
+| **AUD-06** Payment reports by Space | `payment_reconciliations` wasn't limited to a Space | [#489](https://github.com/muheezokunade/wmt-v2/pull/489) | **Merged** | 1 Jan |
+| **AUD-07** Content-Security-Policy | The browser would run code from anywhere | [#490](https://github.com/muheezokunade/wmt-v2/pull/490) | **Merged**. Every `checkScreen` fails on anything the policy refuses | 1 Jan |
+| **AUD-08** Trim `cron.job_run_details` | pg_cron's run history grew without end | [#506](https://github.com/muheezokunade/wmt-v2/pull/506) (Claude 3) | Open. Browser run red | 1 Jan |
+
+Still for Muheez: the [1 February renewals](renewals-1-feb.md) and [sign-in within 100 emails a day](sign-in-plan.md) drafts.
+
 ### Original launch checklist (seven gates)
 
 | Launch gate from the prompts | Evidence and remaining action |

@@ -176,11 +176,11 @@ select results_eq(
   $$ values ('2027-03-09'::date, 'no_tasks'), ('2027-03-10'::date, 'perfect') $$,
   'the 00:15 run closes the 10th (and the joining day), not the 11th');
 
--- 11 March, 09:00: a tick made offline before the cutoff syncs late (DEC-22) ----------------
-select pg_temp.at('2027-03-11 08:00+00');
+-- 11 March, 00:55 Lagos: a tick made offline before the cutoff syncs late, within 2 hours (DEC-22, AUD-01)
+select pg_temp.at('2027-03-10 23:55+00');
 select pg_temp.act_as('d3000000-0000-4000-8000-0000000000e1');
 select is(pg_temp.tick(5, '2027-03-10', true, '2027-03-10 21:30+00') ->> 'pct', '100',
-  'an offline tick made before the cutoff is accepted the next morning');
+  'an offline tick made before the cutoff is accepted when it syncs within 2 hours');
 select throws_ok($$ select pg_temp.tick(1, '2027-03-10', false, '2027-03-10 22:30+00') $$, 'P0001', 'day_locked',
   'but one made after the cutoff is not');
 reset role;

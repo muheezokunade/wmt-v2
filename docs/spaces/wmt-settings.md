@@ -41,7 +41,7 @@ F-10 seeds the WMT Space (`slug = 'wmt'`). The values come from 07 App Spec Part
 | C6: stand-in pardon cost | 10 coins, refunded with +5 if granted; strict majority of a panel of at least 3 (DEC-18) | D-06 |
 | C6: leave booking | At least a day ahead, current or next month only | D-06 |
 | C6, DEC-24: pause | Once in 6 months, 7 to 30 days | D-06 |
-| C1, DEC-22: late offline ticks | Accepted up to 14 days if made before the cutoff | D-03 |
+| C1, DEC-22: late offline ticks | Accepted up to 2 hours after the cutoff if made before it (AUD-01, was 14 days); older days only through I slept off | D-03, AUD-01 |
 | C1, DEC-19: time zone change | Applies from the next day, at most once in 30 days, logged | D-12 |
 | C1, DEC-17: free days | List kept by admins | D-12 |
 | C19, DEC-20: payment | Asked from day 8; renews on the payment date; 5 days' grace | PAY-* |
