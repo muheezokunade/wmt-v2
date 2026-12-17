@@ -22,6 +22,8 @@ export const STARTING_RULES: SpaceRules = {
   daily_standard_pct: 80, lock_time: '23:00', miss_reflection_note: true, miss_buddy_note: true, miss_pledge_kobo: null, leave_credits_per_month: 1,
 };
 export const STANDARDS = [60, 70, 80, 90, 100];
+export const PLEDGES = [100_000, 200_000, 500_000];
+export const TRIALS = [0, 7, 10, 14, 30];
 export const LOCK_TIMES = [['21:00', '9pm'], ['22:00', '10pm'], ['23:00', '11pm'], ['00:00', 'Midnight']] as const;
 
 export const createSpaceFlagKey = ['create-space-open'] as const;

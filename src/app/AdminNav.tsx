@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useOwnerSettingsOpen } from '../lib/ownerSettings';
 import { useSpace } from './space';
 import s from './AppShell.module.css';
 
@@ -17,6 +18,7 @@ const LINKS = [
 export function AdminNav() {
   const space = useSpace();
   const moderator = space.role === 'moderator';
+  const settings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
   return (
     <nav className={s.adminNav} aria-label="Admin">
       <p className={s.adminTitle}>Admin</p>
@@ -25,6 +27,7 @@ export function AdminNav() {
           {l.label}
         </NavLink>
       ))}
+      {settings && <NavLink to="/admin/space" className={s.adminLink}>Space settings</NavLink>}
       <NavLink to="/community/moderation" className={s.adminLink}>Moderation queue</NavLink>
       <NavLink to="/you" end className={`${s.adminLink} ${s.adminBack}`}>Back to the app</NavLink>
     </nav>

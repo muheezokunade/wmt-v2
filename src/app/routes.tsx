@@ -74,6 +74,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
+          // MT-02: the owner's settings for the Space (behind the owner_settings flag).
+          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],
@@ -183,6 +185,7 @@ export const routes: RouteObject[] = [
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      { path: 'space', lazy: () => import('../routes/admin/Space') },
     ],
   },
   // G-02 slice 2: the Seasons tab and a season page with sample data.

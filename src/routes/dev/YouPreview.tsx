@@ -6,6 +6,7 @@ import { AuthContext } from '../../lib/auth';
 import { membershipKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
 import { profileKey, type Profile } from '../../lib/you';
+import { seedOwnerSettings } from './ownerSettingsSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -119,6 +120,7 @@ export function YouPreview() {
       { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah' },
       { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
     ]);
+    if (window.location.pathname.endsWith('/space')) seedOwnerSettings(qc, SPACE.id, params);
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });

@@ -47,6 +47,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
+| `owner_settings`, `save_owner_settings`, `make_space_invite`, `stop_space_invite` (MT-02) | one Space's settings, name, asked price and invite links | `private.assert_owner_settings`: that Space's owner at aal2, while the `owner_settings` flag is on | OK |
 | `create_space` (MT-01) | makes the Space; nothing in an existing one | any signed-in person while the `create_space` flag is on; up to 3 each, always free until the platform allows a price | OK |
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
 | `set_feature_flag` | p_space | owner | R5 |

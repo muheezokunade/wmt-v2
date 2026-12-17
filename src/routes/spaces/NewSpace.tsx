@@ -5,7 +5,8 @@ import { Button, FieldError, Toggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { naira } from '../../lib/membership';
 import { rememberSpace } from '../../lib/spaces';
-import { createSpace, createSpaceMessage, inviteUrl, LOCK_TIMES, STANDARDS, STARTING_RULES, useCanCreateSpace, type MadeSpace, type SpaceRules } from '../../lib/createSpace';
+import { Pills } from './Pills';
+import { createSpace, createSpaceMessage, inviteUrl, LOCK_TIMES, PLEDGES, STANDARDS, STARTING_RULES, TRIALS, useCanCreateSpace, type MadeSpace, type SpaceRules } from '../../lib/createSpace';
 import { NotConfigured, Reconnecting, SendToSignIn, Waiting } from '../auth/Gate';
 import s from './NewSpace.module.css';
 
@@ -35,8 +36,6 @@ function Closed({ failed, again }: { failed: boolean; again: () => void }) {
 }
 
 const STEPS = ['Name', 'Rules', 'Price', 'Invite'] as const;
-const PLEDGES = [1000, 2000, 5000];
-const TRIALS = [0, 7, 10, 14, 30];
 const SIZES = [10, 30, 100];
 
 /** Name, rules, price, invite; then it's made and the link is ready. Going back keeps every answer. */
@@ -119,7 +118,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
               <Toggle title="A voice note" subline="5 minutes on what happened, by 9am" checked={rules.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
               <Toggle title="A note from their buddy" subline="2 minutes, by 9am" checked={rules.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
               <Toggle title="A donation" subline="To a charity they choose, within 3 days" checked={rules.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? 200_000 : null })} />
-              {rules.miss_pledge_kobo !== null && <Pills label="How much" value={rules.miss_pledge_kobo} options={PLEDGES.map((n) => [n * 100, naira(n * 100)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
+              {rules.miss_pledge_kobo !== null && <Pills label="How much" value={rules.miss_pledge_kobo} options={PLEDGES.map((n) => [n, naira(n)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
             </div>
             <Pills label="Leave days each month" value={rules.leave_credits_per_month} options={[0, 1, 2].map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
           </>
@@ -157,20 +156,6 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         <Button block disabled={busy} onClick={() => void next()}>{busy ? 'Making your Space…' : step < STEPS.length - 1 ? 'Next' : 'Make my Space'}</Button>
       </main>
     </div>
-  );
-}
-
-function Pills<T extends string | number | boolean>({ label, value, options, onPick }: { label: string; value: T; options: ReadonlyArray<readonly [T, string]>; onPick: (value: T) => void }) {
-  const name = useId();
-  return (
-    <fieldset className={s.pills}>
-      <legend>{label}</legend>
-      {options.map(([v, words]) => (
-        <label key={String(v)} className={v === value ? s.on : undefined}>
-          <input type="radio" name={name} checked={v === value} onChange={() => onPick(v)} />{words}
-        </label>
-      ))}
-    </fieldset>
   );
 }
 
