@@ -9,6 +9,8 @@ import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
 import { familyTitle, initials } from '../../lib/families';
 import { useClosedToday } from '../../lib/journal';
 import { missCard, useMyMissItems } from '../../lib/missed';
+import { useSleptOff } from '../../lib/sleptOff';
+import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { naira, useMembership } from '../../lib/membership';
@@ -106,6 +108,7 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
+  const sleptOff = useSleptOff(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
   // G-13: around the month's end, its review (read only in that window).
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
@@ -314,6 +317,9 @@ export function Component() {
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
   const blocked = Boolean(miss?.blocked) || feeOverdue;
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
+  const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
+  const sleptOffDay = ownMiss && sleptOff.data?.enabled && sleptOff.data.available ? ownMiss.day : null;
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership.data?.plan ? naira(membership.data.plan.amount_kobo) : null;
@@ -531,6 +537,9 @@ export function Component() {
           <section className={s.alert} aria-label="Ticking is paused">
             <p className={s.alertText}>{card.text}</p>
             <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>
+            {sleptOffDay && card.id.startsWith('miss:') && userId && (
+              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
+            )}
           </section>
         )}
 
@@ -717,6 +726,9 @@ export function Component() {
                 <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
               ) : (
                 <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+              )}
+              {sleptOffDay && card.id.startsWith('miss:') && userId && (
+                <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
               )}
               <Button
                 variant="soft"

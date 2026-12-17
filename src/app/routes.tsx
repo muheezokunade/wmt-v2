@@ -38,6 +38,8 @@ export const routes: RouteObject[] = [
       // D-05: one missed-day item (voice note or donation proof).
       { handle: { title: "Notifications" }, path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
       { handle: { title: "Missed day" }, path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
+      // D-21: a missed day reopened by "I slept off".
+      { handle: { title: "I slept off" }, path: '/today/slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { handle: { title: "Goals" }, path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { handle: { title: "Year · Goals" }, path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { handle: { title: "Past goals" }, path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
@@ -68,6 +70,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
+          // D-21: every "I slept off" in the Space.
+          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
@@ -157,6 +161,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
+      { path: 'slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
       // D-18: Close your day with past entries.
       { path: 'close', lazy: () => import('../routes/close/Close') },
@@ -173,6 +178,7 @@ export const routes: RouteObject[] = [
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
+      { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },
