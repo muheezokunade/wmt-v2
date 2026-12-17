@@ -166,7 +166,7 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 18px; padding: 0 .875rem .5rem; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .alert { margin-top: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert > a { flex: 1 1 100%; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert > :is(a, button) { flex: 1 1 100%; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .quickIcon {
   background: var(--look-round);
   box-shadow: inset 0 0 0 1px var(--look-round-border), var(--look-round-shadow);

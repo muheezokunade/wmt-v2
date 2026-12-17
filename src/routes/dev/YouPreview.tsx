@@ -10,12 +10,8 @@ import { profileKey, type Profile } from '../../lib/you';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
-<<<<<<< HEAD
- * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days and /dev/you/members. Nothing talks to Supabase.
  * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
-=======
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
->>>>>>> 37d43201d0e2473dbcc57206f88780d3a430a8e0
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
