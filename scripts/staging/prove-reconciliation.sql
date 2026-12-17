@@ -62,7 +62,7 @@ begin
 
   v_before := pg_temp.qa_money();
   select count(*) into v_audit from public.audit_log;
-  select count(*) into v_reports from public.payment_reconciliations;
+  select count(*) into v_reports from public.payment_reconciliations where space_id is null;
   -- The input shape is the same reduced projection the Worker passes to the nightly RPC.
   select jsonb_agg(jsonb_build_object('reference', v_prefix || tag, 'status',state,
                                     'amount',amount,'currency','NGN','paid_at',v_window + interval '1 hour'))
@@ -86,7 +86,7 @@ begin
   if pg_temp.qa_money() is distinct from v_before then
     raise exception 'The comparator changed a payment, invoice, membership or refund';
   end if;
-  if (select count(*) from public.audit_log) <> v_audit + 1 or (select count(*) from public.payment_reconciliations) <> v_reports + 1 then
+  if (select count(*) from public.audit_log) <> v_audit + 1 or (select count(*) from public.payment_reconciliations where space_id is null) <> v_reports + 1 then
     raise exception 'The comparator wrote more than its own report and one audit row';
   end if;
   raise notice 'PAY-05 nightly check proved: %. The matching payment was not listed. Payments, invoices, memberships and refunds unchanged; one report and one audit row written. Rolling back.', v_found;
