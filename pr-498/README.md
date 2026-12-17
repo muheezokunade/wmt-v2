@@ -1,6 +1,6 @@
 # Pull request #498
 
-Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50079842406
+Commit `32b30f05b87903b846b06c23c34fd48910eb74a2`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50097819724
 
 ## 390 px
 
@@ -55,9 +55,15 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
 - [reading-goal-verse](390/reading-goal-verse.png)
 - [signin-code](390/signin-code.png)
+- [slept-off-admin-dawn](390/slept-off-admin-dawn.png)
+- [slept-off-admin-dusk](390/slept-off-admin-dusk.png)
 - [slept-off-admin-plain](390/slept-off-admin-plain.png)
+- [slept-off-day-dawn](390/slept-off-day-dawn.png)
+- [slept-off-day-dusk](390/slept-off-day-dusk.png)
 - [slept-off-day-plain](390/slept-off-day-plain.png)
 - [slept-off-member-day](390/slept-off-member-day.png)
+- [slept-off-sheet-dawn](390/slept-off-sheet-dawn.png)
+- [slept-off-sheet-dusk](390/slept-off-sheet-dusk.png)
 - [slept-off-sheet-plain](390/slept-off-sheet-plain.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
@@ -65,7 +71,18 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [today-tick-sheet](390/today-tick-sheet.png)
 - [verify-certificate](390/verify-certificate.png)
 - [weekly-story-member](390/weekly-story-member.png)
+- [whatsapp-admin-dawn](390/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](390/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](390/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](390/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](390/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](390/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](390/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](390/whatsapp-two-ways-dusk.png)
 - [whatsapp-two-ways-plain](390/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](390/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](390/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](390/whatsapp-waiting-plain.png)
 
 ## 820 px
 
@@ -108,8 +125,14 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [public-signin](820/public-signin.png)
 - [public-terms](820/public-terms.png)
 - [signin-code](820/signin-code.png)
+- [slept-off-admin-dawn](820/slept-off-admin-dawn.png)
+- [slept-off-admin-dusk](820/slept-off-admin-dusk.png)
 - [slept-off-admin-plain](820/slept-off-admin-plain.png)
+- [slept-off-day-dawn](820/slept-off-day-dawn.png)
+- [slept-off-day-dusk](820/slept-off-day-dusk.png)
 - [slept-off-day-plain](820/slept-off-day-plain.png)
+- [slept-off-sheet-dawn](820/slept-off-sheet-dawn.png)
+- [slept-off-sheet-dusk](820/slept-off-sheet-dusk.png)
 - [slept-off-sheet-plain](820/slept-off-sheet-plain.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
@@ -117,7 +140,18 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [today-tick-sheet](820/today-tick-sheet.png)
 - [verify-certificate](820/verify-certificate.png)
 - [weekly-story-member](820/weekly-story-member.png)
+- [whatsapp-admin-dawn](820/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](820/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](820/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](820/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](820/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](820/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](820/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](820/whatsapp-two-ways-dusk.png)
 - [whatsapp-two-ways-plain](820/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](820/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](820/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](820/whatsapp-waiting-plain.png)
 
 ## 1440 px
 
@@ -160,8 +194,14 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [public-signin](1440/public-signin.png)
 - [public-terms](1440/public-terms.png)
 - [signin-code](1440/signin-code.png)
+- [slept-off-admin-dawn](1440/slept-off-admin-dawn.png)
+- [slept-off-admin-dusk](1440/slept-off-admin-dusk.png)
 - [slept-off-admin-plain](1440/slept-off-admin-plain.png)
+- [slept-off-day-dawn](1440/slept-off-day-dawn.png)
+- [slept-off-day-dusk](1440/slept-off-day-dusk.png)
 - [slept-off-day-plain](1440/slept-off-day-plain.png)
+- [slept-off-sheet-dawn](1440/slept-off-sheet-dawn.png)
+- [slept-off-sheet-dusk](1440/slept-off-sheet-dusk.png)
 - [slept-off-sheet-plain](1440/slept-off-sheet-plain.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
@@ -169,5 +209,16 @@ Commit `f3e3e202f0d1b38f2540830a04c1e2fa67658ef9`, run https://github.com/muheez
 - [today-tick-sheet](1440/today-tick-sheet.png)
 - [verify-certificate](1440/verify-certificate.png)
 - [weekly-story-member](1440/weekly-story-member.png)
+- [whatsapp-admin-dawn](1440/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](1440/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](1440/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](1440/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](1440/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](1440/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](1440/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](1440/whatsapp-two-ways-dusk.png)
 - [whatsapp-two-ways-plain](1440/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](1440/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](1440/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](1440/whatsapp-waiting-plain.png)
 
