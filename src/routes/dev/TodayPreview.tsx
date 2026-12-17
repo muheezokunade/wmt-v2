@@ -19,7 +19,7 @@ import { previewClock } from './todayPreviewClock';
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
- * /dev/today/item/dev-reflection, dev-buddy and dev-donation. Ticks stay in this browser's queue
+ * /dev/today/item/dev-reflection, dev-buddy, dev-donation and dev-heard. Ticks stay in this browser's queue
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
@@ -115,6 +115,8 @@ function missItems(): MissItem[] {
     { ...base, id: 'dev-reflection', member_id: USER.id, kind: 'reflection_note', due_at: new Date(nineAm).toISOString(), min_seconds: 300, amount_kobo: null, member: { first_name: 'Muheez', gender: 'brother' } },
     { ...base, id: 'dev-buddy', member_id: 'u1', kind: 'buddy_note', due_at: new Date(nineAm + 86_400_000).toISOString(), min_seconds: 120, amount_kobo: null, member: { first_name: 'Abdullah', gender: 'brother' } },
     { ...base, id: 'dev-donation', member_id: USER.id, kind: 'donation', due_at: new Date(Date.now() + 3 * 86_400_000).toISOString(), min_seconds: null, amount_kobo: 500000, member: { first_name: 'Muheez', gender: 'brother' } },
+    // The note my buddy sent me, as I open it from Leave and grace.
+    { ...base, id: 'dev-heard', owner_id: 'u1', member_id: USER.id, kind: 'buddy_note', due_at: new Date(nineAm).toISOString(), min_seconds: 120, amount_kobo: null, status: 'submitted' as const, file_id: 'dev-note', member: { first_name: 'Muheez', gender: 'brother' } },
   ];
 }
 
@@ -179,10 +181,11 @@ export function TodayPreview() {
       // "dev-donation" (not a uuid), gets a 400, and the console error fails e2e/donations.spec.ts.
       qc.setQueryData(myExtensionKey(item.id), null);
     }
+    qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
     qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note') : [],
+      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,

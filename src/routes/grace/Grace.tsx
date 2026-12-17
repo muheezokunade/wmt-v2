@@ -191,6 +191,7 @@ export function Component() {
         <h2 className={s.h2}>Recent</h2>
         {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
         {(g?.recent ?? []).map((r) => {
+          const note = (g?.buddyNotes ?? []).find((n) => n.day === r.day);
           const st = STATUS[r.status] ?? { word: r.status.toUpperCase(), tone: '' };
           return (
             <div key={r.day} className={s.row}>
@@ -198,6 +199,7 @@ export function Component() {
                 <span className={s.rowTitle}>
                   {shortDay(r.day)} · {r.status}
                 </span>
+                {note && <Link to={`/today/item/${note.id}?from=grace`} className={s.link}>Hear your buddy&apos;s note</Link>}
               </span>
               <span className={`${s.tag} ${st.tone === 'ok' ? s.tagOk : st.tone === 'bad' ? s.tagBad : ''}`}>{st.word}</span>
             </div>

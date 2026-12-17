@@ -18,6 +18,8 @@ export type MissItem = {
   status: MissStatus;
   note: string | null;
   submitted_at: string | null;
+  /** What was sent for it. Whether you may play it is the file's own rule. */
+  file_id?: string | null;
   /** A pardon for that day is being decided: what I owe for it doesn't block ticking meanwhile (Muheez, 16 Dec). */
   held?: boolean;
   /** The member whose day was missed (for a buddy note): first name and Brother/Sister. */
@@ -26,7 +28,7 @@ export type MissItem = {
 
 export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100, donation: 50, buddy_note: null };
 
-const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at';
+const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, file_id';
 
 async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
   const ids = [...new Set(rows.map((r) => r.member_id))];

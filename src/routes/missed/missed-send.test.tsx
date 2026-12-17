@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FileError, uploadFile } from '../../lib/files';
+import { FileError, uploadFile, useFileLink } from '../../lib/files';
 import { submitMissItem, type MissItem } from '../../lib/missed';
 import { TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -11,18 +11,22 @@ import { TEST_USER, renderApp } from '../../test/renderApp';
 const db = vi.hoisted(() => ({ item: vi.fn() }));
 const seconds = vi.hoisted(() => ({ value: 300, asked: [0, 0] }));
 vi.mock('../../components/VoiceRecorder', () => ({
-  VoiceRecorder: ({ targetSeconds, minSeconds, onSend, sendError }: {
-    targetSeconds: number; minSeconds: number; sendError?: string | null;
+  VoiceRecorder: ({ targetSeconds, minSeconds, onSend, audience, sendError }: {
+    targetSeconds: number; minSeconds: number; audience?: string; sendError?: string | null;
     onSend: (r: { blob: Blob; seconds: number; type: string }) => Promise<void>;
   }) => {
     seconds.asked = [targetSeconds, minSeconds];
     return <>
+      <p>{audience}</p>
       <button type="button" onClick={() => void onSend({ blob: new Blob(['note']), seconds: seconds.value, type: 'audio/ogg' }).catch(() => undefined)}>Send note</button>
       {sendError && <p role="alert">{sendError}</p>}
     </>;
   },
 }));
-vi.mock('../../lib/files', async (original) => ({ ...await original<typeof import('../../lib/files')>(), uploadFile: vi.fn() }));
+vi.mock('../../lib/files', async (original) => {
+  const real = await original<typeof import('../../lib/files')>();
+  return { ...real, uploadFile: vi.fn(), useFileLink: vi.fn(real.useFileLink) };
+});
 vi.mock('../../lib/missed', async (original) => ({ ...await original<typeof import('../../lib/missed')>(), submitMissItem: vi.fn() }));
 // Only this screen's own read is answered; anything else behaves as in a test with no Supabase.
 vi.mock('../../lib/supabase', async (original) => {
@@ -67,10 +71,12 @@ describe('D-05: sending a voice note', () => {
     const user = userEvent.setup();
     seconds.value = length;
     const view = open(item({ kind, min_seconds: length, member_id: member }));
+    // The whole Space can play it, so the recorder says so first, and only then is it sent that way.
+    expect(await screen.findByText('Everyone in WMT can hear this.')).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(seconds.asked).toEqual([length, length]);
-    expect(uploadFile).toHaveBeenCalledWith({ spaceId: 'space-wmt', kind, blob: expect.any(Blob), seconds: length });
+    expect(uploadFile).toHaveBeenCalledWith({ spaceId: 'space-wmt', kind, blob: expect.any(Blob), seconds: length, visibility: 'space' });
     expect(submitMissItem).toHaveBeenCalledWith('i1', 'file-1');
   });
 
@@ -87,6 +93,31 @@ describe('D-05: sending a voice note', () => {
     expect(view.router.state.location.pathname).toBe('/today/item/i1');
     await user.click(screen.getByRole('button', { name: 'Send note' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+});
+
+describe('hearing the note that was sent', () => {
+  const buddyNote = { kind: 'buddy_note', min_seconds: 120, owner_id: 'u2', member_id: TEST_USER.id, file_id: 'f1' } as const;
+
+  it('the member a buddy note is for can play it, and is never asked to record it', async () => {
+    const view = open(item({ ...buddyNote, status: 'submitted' }));
+    view.queryClient.setQueryData(['file-link', 'f1'], 'https://files.example.test/f1');
+    expect(await screen.findByRole('button', { name: 'Play the voice note' })).toBeTruthy();
+    expect(screen.getByText('From your buddy')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+    expect(screen.queryByText(/An admin will confirm it/)).toBeNull();
+  });
+
+  it('before it is sent, says so', async () => {
+    open(item({ ...buddyNote, file_id: null }));
+    expect(await screen.findByText("Your buddy hasn't sent it yet.")).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send note' })).toBeNull();
+  });
+
+  it('an older, private note says it is private instead of failing', async () => {
+    vi.mocked(useFileLink).mockReturnValue({ data: undefined, isPending: false, isFetching: false, error: new FileError('not_allowed') } as unknown as ReturnType<typeof useFileLink>);
+    open(item({ ...buddyNote, status: 'confirmed' }));
+    expect(await screen.findByText('This voice note is private.')).toBeTruthy();
   });
 });
 
