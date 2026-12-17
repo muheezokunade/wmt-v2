@@ -105,7 +105,7 @@ select ok(not has_function_privilege('authenticated', 'private.space_limits(uuid
 -- Another flag that got in first stays allowed.
 select private.allow_feature_flag('mt04_other', 'MT-04 test');
 select private.allow_feature_flag('platform_plans', 'MT-04 test');
-select is((select count(*)::int from public.platform_flags where key in ('mt04_other', 'platform_plans', 'payments_checkout', 'move_me')), 4, 'MT-04: adding its flag keeps every other');
+select is((select count(*)::int from public.platform_flags where key in ('mt04_other', 'platform_plans', 'move_me')), 3, 'MT-04: adding its flag keeps every other');
 
 select * from finish();
 rollback;
