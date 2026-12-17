@@ -7,7 +7,7 @@
 [data-look="dawn"] {
   --look-base: #f6f1e8;
   --look-on-sky-muted: rgba(28,36,51,.90);
-  --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.18) 0%, rgba(246,241,232,.16) 66%, transparent 100%);
+  --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.34) 0%, rgba(246,241,232,.20) 66%, transparent 90%);
   --look-badge-bg: #f7dfb5;
   --look-badge-fg: #632d02;
   --look-rant-label: #692f07;
@@ -28,6 +28,19 @@
   --look-glass-border: transparent;
   --look-glass-blur: 10px;
   --look-glass-shadow: 0 8px 28px rgba(40,50,70,.12);
+  --look-glass-line: rgba(28,36,51,.12);
+  --look-round: rgba(255,255,255,.92);
+  --look-round-border: rgba(28,36,51,.06);
+  --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
+  --look-box: #fff;
+  --look-box-past: rgba(28,36,51,.07);
+  --look-box-ink: #fff;
+  --look-face: #fff;
+  --look-face-me: #fff;
+  --look-face-me-ink: #1c2433;
+  --look-arc-track: rgba(28,36,51,.28);
+  --look-arc-dot: #1c2433;
+  --look-arc-dot-edge: transparent;
   --look-primary: #1c2433;
   --look-primary-ink: #fff;
   --look-secondary: rgba(255,255,255,.72);
@@ -37,7 +50,7 @@
   /* The exact artwork orange misses AA on the cream background; keep it as a swatch,
      but use the darker neighbouring tone for small text. */
   --look-label-swatch: #b45a0e;
-  --look-label: #974909;
+  --look-label: #8f4407;
   --look-accent-text: #0c6d5b;
   --look-bismillah: #8a4a12;
   --look-nav: rgba(250,247,241,.94);
@@ -51,7 +64,7 @@
 [data-look="dusk"] {
   --look-base: #141118;
   --look-on-sky-muted: rgba(255,255,255,.88);
-  --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 53%, rgba(20,17,24,.25) 83%, transparent 100%);
+  --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 50%, transparent 80%);
   --look-badge-bg: #392917;
   --look-badge-fg: #ffd497;
   --look-rant-label: #ffe2b8;
@@ -72,6 +85,19 @@
   --look-glass-border: rgba(255,255,255,.22);
   --look-glass-blur: 8px;
   --look-glass-shadow: none;
+  --look-glass-line: rgba(255,255,255,.18);
+  --look-round: rgba(255,255,255,.12);
+  --look-round-border: rgba(255,255,255,.28);
+  --look-round-shadow: 0 0 transparent;
+  --look-box: rgba(255,255,255,.06);
+  --look-box-past: rgba(255,255,255,.14);
+  --look-box-ink: #141118;
+  --look-face: rgba(255,255,255,.20);
+  --look-face-me: #fff;
+  --look-face-me-ink: #171a20;
+  --look-arc-track: rgba(255,255,255,.40);
+  --look-arc-dot: #141118;
+  --look-arc-dot-edge: #fff;
   --look-primary: #fff;
   --look-primary-ink: #171a20;
   --look-secondary: transparent;
@@ -112,13 +138,22 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-progress: linear-gradient(90deg, var(--accent), var(--look-gold), var(--look-orange));
   --look-sky-height: clamp(19rem, 73vw, 26rem);
 }
-html[data-look-sky="today"] { --look-sky-height: clamp(25rem, 89vw, 31rem); }
-html[data-look-sky="community"] { --look-sky-height: 15rem; }
-html[data-look-sky="family"] { --look-sky-height: clamp(21rem, 80vw, 28rem); }
-html[data-look-sky="close"] { --look-sky-height: 18rem; }
-html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="quran"], [data-look-sky="grow"]) {
-  --look-sky-height: clamp(30rem, 131vw, 34rem);
+/* Until the screen has drawn its top section (components/ui/sky.ts measures it). */
+html[data-look-sky="today"] { --look-sky-height: 32rem; }
+html[data-look-sky="community"] { --look-sky-height: 16rem; }
+html:is([data-look-sky="quran"], [data-look-sky="grow"]) { --look-sky-height: 32rem; }
+
+/* The skyline is a band at the bottom of the sky, below the words and above the first card. In the photo the rooftops are
+   15% up from the bottom and the minaret's tip 26%: the photo is moved down until the rooftops are 50px above the edge. */
+html:is([data-look="dawn"], [data-look="dusk"]) {
+  /* For the heroes that carry their own sky, one tap behind a tab. Their photo is the fifth layer. */
+  --look-band-at: center, center, center, center, bottom calc(-1 * var(--look-sky-drop)) center;
+  --look-skyline: 7.5rem;
+  --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
+  --look-ground: linear-gradient(0deg, var(--look-base) 4px, transparent 64px);
 }
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* Learn and Money put longer, smaller labels over the lower sky than Qur’an. */
 html[data-look="dawn"][data-look-sky="grow"] {
   --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.25) 0%, rgba(246,241,232,.34) 48%, rgba(246,241,232,.66) 70%, rgba(246,241,232,.45) 86%, transparent 100%);
@@ -135,12 +170,14 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   position: absolute;
   inset: 0 0 auto;
   z-index: -1;
-  height: min(100%, var(--look-sky-height));
+  height: calc(min(100%, var(--look-sky-height)) + var(--look-sky-drop));
+  clip-path: inset(0 0 var(--look-sky-drop) 0);
   content: '';
   pointer-events: none;
-  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: center 78%;
-  background-size: cover;
+  background-image: var(--look-ground), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: top center, top center, top center, bottom center;
+  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+  background-repeat: no-repeat;
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
@@ -191,6 +228,9 @@ html:is([data-look="dawn"], [data-look="dusk"])
     --surface: Canvas;
     --tint-today: Canvas;
     --accent: Highlight;
+    --look-arc-track: GrayText;
+    --look-arc-dot: CanvasText;
+    --look-arc-dot-edge: Canvas;
     --look-gold: Highlight;
     --look-orange: Highlight;
     --look-progress: Highlight;

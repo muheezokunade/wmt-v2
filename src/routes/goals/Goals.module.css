@@ -344,3 +344,9 @@
 
 /* Keep long unbroken goal titles inside the themed card and its summary. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .goalTitle { overflow-wrap: anywhere; }
+
+/* --ink is white in Dusk, where the chosen answer's label was white too. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice[aria-checked='true'] {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
