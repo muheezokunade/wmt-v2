@@ -62,7 +62,7 @@ export async function paymentSweepOutageScenario() {
   let stillPending = true;
   let writes = 0;
   return withFakeFetch(url => {
-    if (url.origin === DB && url.pathname === '/rest/v1/rpc/pending_payments_to_verify') {
+    if (url.origin === DB && url.pathname === '/rest/v1/rpc/claim_pending_payments') {
       return Response.json(stillPending ? [{ reference: REF }] : []);
     }
     // The genuine Worker constructs this URL, but it is handled locally by this fake.

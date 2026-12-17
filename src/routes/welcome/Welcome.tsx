@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui';
@@ -263,7 +263,7 @@ export function Component() {
                 <span className={s.planText}>
                   <span className={s.planTitle}>{a.label}</span>
                   <span className={s.planMeta}>
-                    <span className={s.pillar} style={{ color: `var(--${a.pillar})` }}>
+                    <span className={s.pillar} style={{ '--pillar': `var(--${a.pillar})` } as CSSProperties}>
                       {a.pillar.toUpperCase()}
                     </span>{' '}
                     · {a.when}
@@ -322,7 +322,7 @@ export function Component() {
       <Frame step={5} onBack={back}>
         <h1 className={s.title}>WMT works because we don&apos;t just say &ldquo;I&apos;ll try.&rdquo;</h1>
         <p className={s.lead}>We agree on what counts as showing up. Here it is, straight.</p>
-        <div style={{ marginTop: 10 }}>
+        <div className={s.rules}>
           {rules.map(([title, text]) => (
             <div key={title} className={s.rule}>
               <div className={s.ruleTitle}>{title}</div>

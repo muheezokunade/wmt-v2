@@ -29,3 +29,31 @@
   margin-top: 16px; padding: 16px; border-radius: 4px; background: var(--tint-money);
 }
 .dueText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; color: var(--ink); }
+
+/* TH-01 */
+.lookGroup { display: contents; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookGroup {
+  display: block;
+  padding: .125rem .875rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookGroup > :last-child { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .donations {
+  padding: .875rem;
+  border-bottom: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .dueCard {
+  margin-top: .25rem;
+  background: var(--look-alert);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-alert-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .paging { margin-top: 1rem; }
+
+/* Dawn's chips are white, like the card they sit on here. */
+:global(html[data-look="dawn"]) .donations { --chip: var(--line); }

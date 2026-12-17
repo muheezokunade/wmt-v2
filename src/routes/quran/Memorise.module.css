@@ -54,3 +54,12 @@
 .practice[data-preview] .arabic {
   font-family: var(--font-arabic);
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card {
+  padding: .875rem;
+  border-top: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .words button[aria-pressed='true'] { border-color: var(--accent); }

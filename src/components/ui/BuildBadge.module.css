@@ -19,3 +19,8 @@
   background: rgba(0, 0, 0, 0.45);
   color: #ffffff;
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .badge {
+  color: var(--look-badge-fg);
+  background: var(--look-badge-bg);
+}

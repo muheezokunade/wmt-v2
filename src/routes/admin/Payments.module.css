@@ -79,3 +79,23 @@
     justify-content: space-between;
   }
 }
+
+/* TH-01 */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .member {
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel {
+  padding: .875rem .875rem .125rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel > h2 { margin-top: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookPanel > :last-child { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .record {
+  background: var(--tint-quran);
+  border-color: var(--look-card-border);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .body [role='alert'] { color: var(--danger); }

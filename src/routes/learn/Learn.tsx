@@ -27,7 +27,7 @@ export function LearnView({ courses, base, today, save, preview }: {
         </section>
       )}
       {courses.length > 0 && (
-        <section aria-label="Your courses">
+        <section className={s.lookPanel} aria-label="Your courses">
           {courses.map((item) => {
             const { percent, finished, lessons, next: nextLesson } = courseProgress(item);
             return <Row key={item.id} title={item.title} to={base + '/' + item.id}

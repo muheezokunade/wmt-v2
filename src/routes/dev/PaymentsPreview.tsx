@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { SubHeader } from '../../components/ui';
 import { PaymentsScreen } from '../admin/Payments';
-import { samplePayments } from './paymentsFixture';
+import { previewPayments } from './paymentsFixture';
 
 export function Component() {
-  const [data, setData] = useState(samplePayments);
+  const [data, setData] = useState(previewPayments);
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" />
     <PaymentsScreen owner data={data} onExport={() => undefined} actions={{

@@ -10,11 +10,18 @@
  *
  * Managed mode with appearance "interaction-only": most members never see it. When Cloudflare does
  * want a click, the box shows at the bottom of the screen and goes away once it's done.
+ *
+ * P1 (Muheez's phones, 15 Dec): "Send me a code" was slow because the script was loaded and the check
+ * run only after the tap (2 s for the script alone on slow 4G, then the check, then Supabase). The
+ * sign-in screen now calls prepareCaptcha() when it opens, so the token is usually ready by the time
+ * the member has typed her email, and a click Cloudflare asks for happens then, not after the tap.
+ * Same site key, same Managed check, one token per code request: nothing about the check is weaker.
  */
 
 type TurnstileApi = {
   render: (el: HTMLElement, options: Record<string, unknown>) => string;
   remove: (id: string) => void;
+  reset?: (id: string) => void;
 };
 
 declare global {
@@ -52,19 +59,138 @@ function loadTurnstile(): Promise<TurnstileApi> {
   return loading;
 }
 
+/** A token is good for 300 s at Cloudflare; use a prepared one only well inside that. */
+export const FRESH_MS = 270_000;
+
+function makeSlot(): HTMLElement {
+  const slot = document.createElement('div');
+  slot.setAttribute('data-turnstile-slot', '');
+  slot.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000';
+  document.body.appendChild(slot);
+  return slot;
+}
+
+type Waiter = { resolve: (token: string) => void; reject: (error: Error) => void };
+type Warm = { api: TurnstileApi; id: string; slot: HTMLElement; ready: { token: string; at: number } | null; waiters: Waiter[] };
+let warm: Warm | null = null;
+
+function dropWarm(why: string) {
+  if (!warm) return;
+  const w = warm;
+  warm = null;
+  try {
+    w.api.remove(w.id);
+  } catch {
+    // Already gone.
+  }
+  w.slot.remove();
+  for (const waiter of w.waiters.splice(0)) waiter.reject(new Error(`turnstile: ${why}`));
+}
+
+/**
+ * Start the Turnstile check as soon as the sign-in screen opens, so a token is ready before the tap.
+ * Returns the screen's cleanup. Does nothing when this build has no site key. Failures are quiet:
+ * captchaToken() then falls back to checking on the tap, as before.
+ */
+export function prepareCaptcha(): () => void {
+  const sitekey = turnstileSiteKey();
+  if (!sitekey || warm) return () => undefined;
+  let cancelled = false;
+  loadTurnstile()
+    .then((api) => {
+      if (cancelled || warm) return;
+      const slot = makeSlot();
+      const state: Warm = { api, id: '', slot, ready: null, waiters: [] };
+      const deliver = (token: string) => {
+        const waiter = state.waiters.shift();
+        if (waiter) {
+          waiter.resolve(token);
+          try {
+            api.reset?.(state.id);
+          } catch {
+            // The next token comes when Cloudflare refreshes it.
+          }
+        } else {
+          state.ready = { token, at: Date.now() };
+        }
+      };
+      try {
+        state.id = api.render(slot, {
+          sitekey,
+          action: 'sign-in-code',
+          appearance: 'interaction-only',
+          'refresh-expired': 'auto',
+          callback: deliver,
+          'expired-callback': () => {
+            state.ready = null;
+          },
+          'error-callback': () => {
+            state.ready = null;
+            if (warm === state) dropWarm('check failed');
+          },
+          'timeout-callback': () => {
+            state.ready = null;
+          },
+        });
+        warm = state;
+      } catch {
+        slot.remove();
+      }
+    })
+    .catch(() => undefined);
+  return () => {
+    cancelled = true;
+    dropWarm('left the screen');
+  };
+}
+
 /**
  * A fresh one-use Turnstile token for one code request, or undefined when this build has no site key.
- * Rejects (with a plain Error) when Cloudflare can't be reached or the check fails.
+ * Uses the token prepareCaptcha() got ready, or waits for the check it already started; otherwise
+ * checks now. Rejects (with a plain Error) when Cloudflare can't be reached or the check fails.
  */
 export async function captchaToken(): Promise<string | undefined> {
   const sitekey = turnstileSiteKey();
   if (!sitekey) return undefined;
+  if (warm) {
+    const w = warm;
+    if (w.ready && Date.now() - w.ready.at < FRESH_MS) {
+      const { token } = w.ready;
+      w.ready = null;
+      try {
+        w.api.reset?.(w.id); // the next token, for a resend or a retry
+      } catch {
+        // Cloudflare refreshes it on its own.
+      }
+      return token;
+    }
+    w.ready = null;
+    return new Promise<string>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        w.waiters = w.waiters.filter((x) => x !== waiter);
+        reject(new Error('turnstile: timed out'));
+      }, WAIT_MS);
+      const waiter: Waiter = {
+        resolve: (token) => {
+          window.clearTimeout(timer);
+          resolve(token);
+        },
+        reject: (error) => {
+          window.clearTimeout(timer);
+          reject(error);
+        },
+      };
+      w.waiters.push(waiter);
+      try {
+        w.api.reset?.(w.id); // a stale or missing token: ask for a fresh one now
+      } catch {
+        // Cloudflare refreshes it on its own.
+      }
+    });
+  }
   const api = await loadTurnstile();
   return new Promise<string>((resolve, reject) => {
-    const slot = document.createElement('div');
-    slot.setAttribute('data-turnstile-slot', '');
-    slot.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000';
-    document.body.appendChild(slot);
+    const slot = makeSlot();
     let id: string | undefined;
     let settled = false;
     const finish = (fn: () => void) => {
