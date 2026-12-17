@@ -29,3 +29,27 @@
   gap: 10px;
   margin-top: 24px;
 }
+
+/* TH-01 */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list {
+  padding: .125rem .875rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list > :last-child > * { border-bottom: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed {
+  text-align: center;
+  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: center 78%;
+  background-size: cover;
+  padding-bottom: 2rem;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed > * { background: transparent; }
+
+/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
+@media (min-width: 700px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .heroBleed {
+    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
+  }
+}

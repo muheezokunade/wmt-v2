@@ -31,6 +31,7 @@
 .planMeta { display: block; font-size: 0.8125rem; color: var(--ink-muted); letter-spacing: 0.02em; }
 .box { width: 26px; height: 26px; box-sizing: border-box; flex: none; border-radius: var(--radius-pill); border: 2px solid var(--field-border); display: grid; place-items: center; color: var(--surface); }
 .boxOn { background: var(--ink); border-color: var(--ink); }
+.rules { margin-top: 10px; }
 .rule { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .ruleTitle { font-size: 1.1875rem; line-height: 1.5625rem; font-weight: 700; }
 .ruleText { margin-top: 4px; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
@@ -41,7 +42,7 @@
 .pillOn { background: var(--ink); color: var(--surface); }
 .pill:disabled { cursor: default; }
 .pill:disabled:not(.pillOn) { opacity: 0.5; }
-.pillar { font-weight: 700; }
+.pillar { font-weight: 700; color: var(--look-pillar, var(--pillar)); }
 .planFoot { margin-top: 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 0.875rem; font-weight: 700; }
 .planFoot .link { margin: 0; }
 .link { margin-bottom: 12px; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
@@ -54,3 +55,44 @@
 .me { border-color: var(--ink); }
 .face { width: 100%; height: 100%; border-radius: var(--radius-pill); background: var(--chip); display: grid; place-items: center; font-size: 0.8125rem; font-weight: 700; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
+
+/* TH-01: Dawn and Dusk. The step sits on the look's page; chosen answers use the primary pair. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .page { background: transparent; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.dotDone, .dotNow) { background: var(--look-primary); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .dot:not(.dotDone, .dotNow) { background: var(--field-border); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .choice) {
+  background: var(--surface);
+  border-color: var(--field-border);
+  color: var(--ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice.on { border-color: var(--look-primary); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pill:not(.pillOn) { box-shadow: inset 0 0 0 1px var(--field-border); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pillOn {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .boxOn {
+  background: var(--look-primary);
+  border-color: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .check input { accent-color: var(--accent); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.plan, .rules) {
+  padding: .125rem .875rem;
+  border: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .plan > :last-child,
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .rules > :last-child { border-bottom: 0; }
+/* A pillar's own colour, moved toward the ink so its name reads at 13px on the page. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pillar { --look-pillar: color-mix(in srgb, var(--pillar) 45%, var(--ink)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .familyLabel { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .family {
+  margin-inline: 0;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .face { background: var(--chip); }

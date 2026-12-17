@@ -37,3 +37,14 @@
   text-decoration: none;
   cursor: pointer;
 }
+
+/* The Qur'an reader keeps its own reading mode. Its separate chrome inherits the look. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .primary {
+  background: var(--look-primary);
+  color: var(--look-primary-ink);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .secondary {
+  background: var(--look-secondary);
+  color: var(--look-secondary-ink);
+  border-color: var(--look-secondary-border);
+}

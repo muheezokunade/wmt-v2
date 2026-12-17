@@ -11,3 +11,24 @@ export const samplePayments: AdminPayments = {
   }],
   exits: [{ id: 'exit-test', user: 'yusuf', amount: 1_000_000, days: 2, voice_notes: 2, settled_at: null, settlement: null }],
 };
+
+const paid = samplePayments.payments[0]!;
+
+/** A-03: one of everything the lists and filters show, for /dev/admin-payments. Synthetic names and references only. */
+export const previewPayments: AdminPayments = {
+  ...samplePayments,
+  members: [
+    ...samplePayments.members,
+    { id: 'halimah', name: 'Halimah', membership: 'active', subscription: 'active', paid_until: '2027-01-12', next_payment: '2027-01-12' },
+    { id: 'abdullah', name: 'Abdullah', membership: 'left', subscription: 'cancelled', paid_until: null, next_payment: null },
+  ],
+  payments: [
+    ...samplePayments.payments,
+    { ...paid, id: 'twice-2', user: 'halimah', reference: 'fixture-second', recorded_at: '2026-12-12T09:05:00Z', possible_duplicate: true },
+    { ...paid, id: 'twice-1', user: 'halimah', reference: 'fixture-first', recorded_at: '2026-12-12T09:00:00Z' },
+    { ...paid, id: 'failed', user: 'yusuf', reference: 'fixture-failed', recorded_at: '2026-12-11T08:00:00Z', status: 'failed', refundable: false },
+    { ...paid, id: 'disputed', user: 'yusuf', reference: 'fixture-disputed', recorded_at: '2026-11-11T08:00:00Z', dispute: 'awaiting-merchant-feedback' },
+    { ...paid, id: 'refunded', user: 'abdullah', reference: 'fixture-refunded', recorded_at: '2026-11-02T08:00:00Z', status: 'reversed',
+      refundable: false, refund: 'processed' },
+  ],
+};

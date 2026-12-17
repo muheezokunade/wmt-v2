@@ -47,7 +47,7 @@
   color: var(--ink-muted);
   white-space: nowrap;
 }
-.onTrack .word { color: var(--accent); }
+.onTrack .word { color: var(--look-accent-text, var(--accent)); }
 .missed .word { color: var(--danger); }
 .onTrack .ring { border-color: var(--accent); }
 .behind .ring { border-color: var(--field-border); }

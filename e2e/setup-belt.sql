@@ -1,7 +1,7 @@
 -- G-04: the belt test member (e2e/setup-belt.mjs): a WMT member who has finished the welcome, at 3,995 XP
 -- with the belts below Green already seen, so closing their day in the app (+5 XP, close_day) crosses
--- 4,000. STAGING ONLY. Only a qa-belt address made by this run.
---   psql "$DB_URL" -q -v email=qa-belt+pr123-xyz@example.test -f e2e/setup-belt.sql
+-- 4,000. LOCAL SUPABASE ONLY, and only a qa-belt address made by this run.
+--   psql "$DB_URL" -q -v email=qa-belt+local-xyz@example.test -f e2e/setup-belt.sql
 \set ON_ERROR_STOP on
 begin;
 select set_config('wmt.e2e_belt_email', :'email', true);

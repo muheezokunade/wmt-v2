@@ -58,7 +58,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   return (
     <div className={s.body}>
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} />
-      <section className={s.block}>
+      <section className={`${s.block} ${s.lookCircle}`}>
         <h2>Qur’an Circle</h2>
         {circle && !browse ? <>
           {details.isError && <p role="alert">Could not load this circle.</p>}

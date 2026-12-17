@@ -4,6 +4,7 @@ import { BottomNav, TabHeader } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
+import { PhotoRantsPreview } from './PhotoRantsPreview';
 
 const base = '/dev/community';
 const sample: CommunityPost = {
@@ -55,8 +56,10 @@ export function Component() {
       setPost((p) => ({ ...p, images: (p.images ?? 0) + (args.p_files as string[]).length }));
   };
   return (
-    <div style={{ maxWidth: 850, margin: '0 auto' }}>
-      {screen === 'new' ? (
+    <div style={{ maxWidth: screen === 'photos' ? 600 : 850, margin: '0 auto' }}>
+      {screen === 'photos' ? (
+        <PhotoRantsPreview />
+      ) : screen === 'new' ? (
         <NewPostView space="sample" canModerate save={write} base={base}
           storeFile={async ({ blob, kind }) => {
             const n = stored.current.push(blob) - 1;

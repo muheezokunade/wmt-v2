@@ -22,7 +22,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
     <>
       <div className={s.hero}>
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
-        <Hero tint="quran" label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
+        <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
           line="of 604 in your khatm"
           progress={progress.page / 604 * 100} progressLabel="Khatm progress">
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
@@ -33,7 +33,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         </Hero>
       </div>
       {reading && (
-        <section id="quran-reading-form" aria-label="Log today’s pages">
+        <section id="quran-reading-form" className={s.lookPanel} aria-label="Log today’s pages">
           <QuranForm button="Save pages" save={(data) => save('log_quran_pages', { p_pages: Number(readForm(data, 'pages')) })}>
             <Field label="Pages read today" help="Enter today’s full total. You can come back and update it after reading more.">
               {(id) => <input id={id} name="pages" type="number" min={0} max={604} defaultValue={progress.today_pages} required />}
@@ -41,13 +41,13 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </QuranForm>
         </section>
       )}
-      {bookmarks.length > 0 && <section aria-label="Bookmarks">
+      {bookmarks.length > 0 && <section className={s.lookPanel} aria-label="Bookmarks">
         <h2>Bookmarks</h2>
         <ul>{bookmarks.map(([ayah, page]) => <li key={ayah}>
           <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>Ayah {ayah} · Page {page}</TextLink>
         </li>)}</ul>
       </section>}
-      <section aria-label="Memorisation">
+      <section className={`${s.lookPanel} ${s.lookRows}`} aria-label="Memorisation">
         <Row title={progress.focus ? 'Memorising ' + progress.focus : 'Memorisation'} value={progress.focus ? figure + '%' : undefined}
           subline={progress.memorised + ' of ' + progress.target + ' ' + progress.unit + ' · '
             + (progress.streak > 0 ? progress.streak + '-day practice streak' : 'No practice streak yet.')} />
@@ -128,7 +128,7 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
       <Hero tint="quran" label="Today’s revision" value={due.length} unit={due.length === 1 ? ' portion' : ' portions'}
         line={due.length ? due.map((portion) => portion.portion).join(' · ') : 'You’re caught up on planned revision.'} />
     </div>
-    {latestChecks.size > 0 && <section>
+    {latestChecks.size > 0 && <section className={s.lookPanel}>
       <h2>Recitation</h2>
       {[...latestChecks.values()].map((check) => <Row key={check.id} title={check.portion} to={practiceLink(check.portion)}
         subline={check.rating === null ? 'Recitation due' : check.rating === 3 ? 'Passed recitation'

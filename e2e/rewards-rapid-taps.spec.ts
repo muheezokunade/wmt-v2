@@ -41,6 +41,29 @@ async function balances(page: Page, headers: Record<string, string>, origin: str
 test.describe('Rewards under rapid tapping', () => {
   test.skip(!hasMember(), 'No staging test member (e2e/setup-member.mjs has not run)');
 
+  // A-01 / F-18 (#27, 15 Dec): at 390 this test times out waiting for the confirm sheet, also on a
+  // quiet staging, and the trace can't be read from the PR. On a failure, print what the page shows
+  // (its accessibility tree: which sheet is open, whether the action is paused) into the job log.
+  const calls: string[] = [];
+  test.beforeEach(({ page }) => {
+    calls.length = 0;
+    page.on('response', (r) => {
+      const path = new URL(r.url()).pathname;
+      if (/\/rest\/v1\/rpc\//.test(path)) calls.push(`${new Date().toISOString().slice(11, 23)} ${r.status()} ${path.split('/rpc/')[1]}`);
+    });
+  });
+  test.afterEach(async ({ page }, testInfo) => {
+    if (testInfo.status === testInfo.expectedStatus) return;
+    console.log(`[rapid-taps] last calls:\n${calls.slice(-40).join('\n')}`);
+    const dialogs = await page.getByRole('dialog').evaluateAll((els) => els.map((e) => e.getAttribute('aria-labelledby')));
+    const action = page.getByRole('checkbox', { name: /Read 2 pages of Qur'an/ });
+    const state = (await action.count())
+      ? { checked: await action.getAttribute('aria-checked'), disabled: await action.getAttribute('aria-disabled') }
+      : null;
+    console.log(`[rapid-taps] url=${page.url()} dialogs=${JSON.stringify(dialogs)} action=${JSON.stringify(state)}`);
+    console.log(`[rapid-taps] page:\n${await page.locator('body').ariaSnapshot().catch((e) => String(e))}`);
+  });
+
   test('20 quick ticks and unticks: balances rebuild from the ledgers, nothing is awarded twice', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'runs once');
     await signIn(page);

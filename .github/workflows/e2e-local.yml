@@ -1,0 +1,286 @@
+name: End-to-end (local Supabase)
+# AP-04 (#27, 15 Dec): run the pull request's browser tests against a Supabase that lives only in this
+# runner, so they never touch staging and two pull requests can't get in each other's way.
+#   - Supabase: `supabase start` in the runner (every migration on this branch, then supabase/seed.sql).
+#   - The app: this branch built against that Supabase, served by `wrangler pages dev` (no Cloudflare
+#     account: it serves dist/ with its _headers and _redirects, like the Pages preview).
+#   - The test members: the same e2e/setup-*.mjs and .sql as the staging run, against the local stack.
+# No secret, no staging key, no environment. Since AP-04's last step (15 Dec) this is the only browser
+# run on a pull request: deploy.yml no longer runs one against staging. The `report` job below posts
+# the <!-- wmt-e2e --> result comment and publishes the screenshots to the e2e-screens branch.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: e2e-local-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  e2e:
+    name: End-to-end on a local Supabase (390, 820, 1440)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PROJECT_REF: local
+      E2E_EMAIL: qa-e2e@example.test
+      SIGNUP_TAG: local
+      PREVIEW_URL: http://127.0.0.1:8788
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Start Supabase in this runner
+        timeout-minutes: 10
+        run: |
+          # A pull of Supabase's images can hit the registry's rate limit ("Rate exceeded", 15 Dec on
+          # #341). Stop what came up and try once more after a minute.
+          up() { supabase start -x studio,imgproxy,vector,logflare,supavisor; }
+          if ! up; then
+            echo "::warning::supabase start failed; stopping and trying once more in 60s."
+            supabase stop --no-backup || true
+            sleep 60
+            up
+          fi
+          status=$(supabase status -o json)
+          pick() { echo "$status" | jq -r "$1 // empty"; }
+          url=$(pick '.API_URL'); anon=$(pick '.ANON_KEY'); service=$(pick '.SERVICE_ROLE_KEY'); db=$(pick '.DB_URL')
+          if [ -z "$url" ] || [ -z "$anon" ] || [ -z "$service" ] || [ -z "$db" ]; then
+            echo "::error::supabase status gave no API URL, keys or database URL"; exit 1
+          fi
+          {
+            echo "SUPABASE_URL=$url"
+            echo "SUPABASE_ANON_KEY=$anon"
+            echo "SUPABASE_SERVICE_KEY=$service"
+            echo "DB_URL=$db"
+            echo "VITE_SUPABASE_URL=$url"
+            echo "VITE_SUPABASE_ANON_KEY=$anon"
+            echo "VITE_WMT_BUILD=staging"
+            echo "VITE_FILES_URL=http://127.0.0.1:8789"
+            echo "VITE_QURAN_READER_URL=/__reader"
+          } >> "$GITHUB_ENV"
+          echo "Local Supabase at $url"
+      - name: Build the app against it
+        run: npm run build
+      - name: Serve the build (wrangler pages dev, like the Pages preview)
+        run: |
+          nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS -o /dev/null "$PREVIEW_URL/"; then echo "Serving on $PREVIEW_URL"; exit 0; fi
+            sleep 2
+          done
+          cat wrangler.log; echo "::error::The build didn't come up on $PREVIEW_URL"; exit 1
+      - name: Files Worker (the real handler, files kept in memory)
+        run: |
+          # e2e/local/files-worker.ts: sign-in, RLS and file checks as in workers/files; no R2, no account.
+          nohup npx --yes wrangler@4 dev --config e2e/local/files-worker.toml --ip 127.0.0.1 --port 8789 \
+            --var "SUPABASE_URL:$SUPABASE_URL" --var "SUPABASE_ANON_KEY:$SUPABASE_ANON_KEY" \
+            --var "ALLOWED_ORIGINS:$PREVIEW_URL" > files-worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8789/v1/health; then echo; echo "Files Worker on :8789"; exit 0; fi
+            sleep 2
+          done
+          cat files-worker.log; echo "::error::The files Worker didn't come up on :8789"; exit 1
+      - name: Browser for Playwright
+        run: npx playwright install --with-deps chromium webkit
+      - name: Test members (the same setup as the staging run)
+        run: |
+          node e2e/setup-member.mjs
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-missed-day.sql
+          node e2e/setup-signup.mjs
+          psql "$DB_URL" -q -v code="$(jq -r .invite e2e/.auth/signup.json)" -f e2e/setup-signup.sql
+          marked=$(psql "$DB_URL" -qAt -v moved="$(jq -r .moved.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-moved.sql | tail -1)
+          if [ "$marked" = "1" ]; then jq '.moved.ready = true' e2e/.auth/signup.json > e2e/.auth/s.json && mv e2e/.auth/s.json e2e/.auth/signup.json; fi
+          psql "$DB_URL" -q -v member="$(jq -r .family.member.userId e2e/.auth/signup.json)" \
+            -v quiet="$(jq -r .family.quiet.userId e2e/.auth/signup.json)" -v tag="$SIGNUP_TAG" -f e2e/setup-family.sql
+          node e2e/setup-belt.mjs   # G-04: a member at 3,995 XP, for e2e/belt.spec.ts
+          psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/belt.json)" -f e2e/setup-belt.sql
+      - name: Playwright
+        timeout-minutes: 30
+        run: npx playwright test
+      - name: Check whether this PR changes visual looks
+        id: looks_scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -f scripts/looks/check.mjs ] && ! git diff --quiet "$BASE_SHA" HEAD -- src/styles/looks.css scripts/looks docs/design/themes; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.looks_scope.outputs.run == 'true'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: looks-main
+          persist-credentials: false
+      - name: TH-01 signed-in visual checks on the same isolated Supabase
+        if: steps.looks_scope.outputs.run == 'true'
+        timeout-minutes: 15
+        env:
+          LOOKS_AUTHENTICATED: '1'
+          LOOKS_ROUTE_FILTER: '^member-'
+          LOOKS_OUTPUT: test-results/looks-authenticated
+        run: |
+          case "$SUPABASE_URL" in http://127.0.0.1:*|http://localhost:*) ;; *) exit 1;; esac
+          export LOOKS_LOCAL_SUPABASE_URL="$SUPABASE_URL"
+          # Read the IDs of records owned by the existing isolated synthetic fixture only.
+          case "$DB_URL" in postgres://*@127.0.0.1:*/*|postgresql://*@127.0.0.1:*/*) ;; *) exit 1;; esac
+          LOOKS_GOAL_ID=$(psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -v email="$E2E_EMAIL" <<'SQL'
+          select g.id from public.goals g join auth.users u on u.id=g.owner_id
+          where u.email=:'email' and g.title='Pray all five on time'
+          order by g.month desc, g.id limit 1;
+          SQL
+          )
+          LOOKS_MISS_ID=$(psql "$DB_URL" -XqAt -v ON_ERROR_STOP=1 -v email="$E2E_EMAIL" <<'SQL'
+          select m.id from public.miss_items m join auth.users u on u.id=m.owner_id
+          where u.email=:'email' order by m.due_at desc, m.id limit 1;
+          SQL
+          )
+          export LOOKS_GOAL_ID LOOKS_MISS_ID
+          (cd looks-main && npm ci --no-audit --no-fund)
+          (cd looks-main && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) > looks-base.log 2>&1 &
+          base=$!
+          VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort > looks-candidate.log 2>&1 &
+          candidate=$!
+          VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort > looks-off.log 2>&1 &
+          off=$!
+          trap 'kill "$base" "$candidate" "$off" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5174/ >/dev/null &&
+               curl -fsS http://127.0.0.1:5175/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/looks/check.mjs
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f test-results/results.json ]; then
+            node -e "const s=require('./test-results/results.json').stats;console.log(s.expected+' passed, '+s.unexpected+' failed, '+s.flaky+' flaky, '+s.skipped+' skipped')" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          tail -n 20 wrangler.log || true
+      - name: Requests the local Supabase refused (method, path, status; no query strings)
+        if: failure()
+        run: |
+          # Kong's access log: which API calls got a 4xx or 5xx during the tests, with counts.
+          docker logs supabase_kong_wmt-v2 2>&1 \
+            | sed -nE 's/.*"(GET|POST|PATCH|PUT|DELETE|HEAD) ([^ ?"]*)[^"]*" ([45][0-9][0-9]) .*/\1 \2 \3/p' \
+            | sort | uniq -c | sort -rn | head -40
+          echo "--- files Worker"
+          grep -E ' [45][0-9][0-9] ' files-worker.log | sed -E 's/\?[^ ]*//' | sort | uniq -c | sort -rn | head -20 || true
+          echo "--- database errors"
+          docker logs supabase_db_wmt-v2 2>&1 | grep -E 'ERROR' | sed -E 's/^.*ERROR: +//' | sort | uniq -c | sort -rn | head -30 || true
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-local-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            test-results
+            playwright-report
+          retention-days: 14
+
+  # QA-01 and AP-04: the result comment and the screenshots, for the Reviewer, who can't download
+  # artifacts. A separate job that runs none of the pull request's code holds the write token; it only
+  # reads results.json and copies the PNGs. Moved here from deploy.yml's staging e2e (15 Dec).
+  report:
+    name: Result comment and screenshots to the e2e-screens branch
+    needs: e2e
+    if: always() && github.event_name == 'pull_request' && needs.e2e.result != 'skipped' && needs.e2e.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: e2e-screens-branch
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: This run's report
+        id: report
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: e2e-local-${{ github.event.pull_request.head.sha }}
+          path: artifact
+      - name: Comment the result on the pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let stats = null;
+            try { stats = JSON.parse(fs.readFileSync('artifact/test-results/results.json', 'utf8')).stats; } catch {}
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const marker = '<!-- wmt-e2e -->';
+            const n = (v) => (Number.isInteger(v) ? v : '?');
+            const line = stats
+              ? `${stats.unexpected ? '❌' : '✅'} ${n(stats.expected)} passed, ${n(stats.unexpected)} failed, ${n(stats.flaky)} flaky, ${n(stats.skipped)} skipped`
+              : '❌ The end-to-end run stopped before Playwright finished';
+            const body = `${marker}\n**End-to-end on a local Supabase (390, 820, 1440):** ${line}\n\nScreenshots of every main screen at each width: the \`e2e-local-…\` artifact on [this run](${run}).`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+      - name: Push the screenshots to the e2e-screens branch
+        id: push
+        if: steps.report.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! compgen -G "artifact/test-results/screens/*/*.png" >/dev/null; then echo "No screenshots in this run."; exit 0; fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          for attempt in 1 2 3 4; do
+            rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
+            if git fetch -q --depth 1 origin e2e-screens 2>/dev/null; then git checkout -q -b e2e-screens FETCH_HEAD
+            else git checkout -q --orphan e2e-screens
+              printf '# e2e screenshots\n\nOne folder per pull request: the latest end-to-end run'"'"'s screenshot of every main screen at 390, 820 and 1440 px. Written by the local e2e workflow; nothing here is app code.\n' > README.md
+            fi
+            rm -rf "pr-$PR" && mkdir -p "pr-$PR" && cp -R ../artifact/test-results/screens/. "pr-$PR/"
+            {
+              echo "# Pull request #$PR"; echo
+              echo "Commit \`$SHA\`, run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo
+              for width in 390 820 1440; do
+                [ -d "pr-$PR/$width" ] || continue
+                echo "## $width px"; echo
+                for f in $(cd "pr-$PR/$width" && ls *.png 2>/dev/null); do echo "- [${f%.png}]($width/$f)"; done
+                echo
+              done
+            } > "pr-$PR/README.md"
+            git add -A
+            git commit -q -m "Screenshots for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
+            if git push -q origin e2e-screens; then echo "published=true" >> "$GITHUB_OUTPUT"; echo "Pushed to e2e-screens/pr-$PR."; exit 0; fi
+            cd .. && echo "Another run pushed first; trying again." && sleep $((attempt * 5))
+          done
+          echo "::error::Couldn't push the screenshots to the e2e-screens branch."; exit 1
+      - name: Link them in the e2e comment
+        if: steps.push.outputs.published == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const link = `${context.serverUrl}/${owner}/${repo}/tree/e2e-screens/pr-${issue_number}`;
+            const line = `Open them on GitHub: [e2e-screens/pr-${issue_number}](${link}).`;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.includes('<!-- wmt-e2e -->'));
+            if (existing && !existing.body.includes(line)) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: existing.body + '\n\n' + line });
+            }

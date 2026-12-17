@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './tokens-extra.css';
+@import './looks.css';
 
 @font-face {
   font-family: 'Manrope';

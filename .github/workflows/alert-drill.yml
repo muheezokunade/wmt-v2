@@ -1,0 +1,33 @@
+name: Alert drill
+
+# F-07: prove that a failing check on main reaches Muheez. Run it by hand from main with
+# outcome "fail": AP-06 opens one "[check] Alert drill / Alert drill" issue assigned to
+# muheezokunade, and GitHub emails the assignment. Run it again with "pass" and AP-06 closes it.
+# It touches no staging data, uses no secrets and costs nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      outcome:
+        description: 'fail opens the drill issue; pass closes it'
+        type: choice
+        options: [fail, pass]
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: Alert drill
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Drill outcome
+        env:
+          OUTCOME: ${{ inputs.outcome }}
+        run: |
+          echo "Alert drill outcome: $OUTCOME"
+          if [ "$OUTCOME" = fail ]; then
+            echo "::error::Alert drill: failing on purpose so AP-06 opens an assigned issue."
+            exit 1
+          fi

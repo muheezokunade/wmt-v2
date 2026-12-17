@@ -1,19 +1,16 @@
-// G-04 (Reviewer, #27, 13 Dec 16:10): "a member crossing 4,000 XP is promoted to Green at once, with the
-// celebration and certificate", as an e2e on staging with a fixture member. STAGING ONLY.
-// Belts are never taken away, so each run needs a member who has never been Green: this makes a fresh
-// one (qa-belt+pr<N>-<time>@example.test, email confirmed, nothing sent) and signs them in without email,
-// like e2e/setup-member.mjs. e2e/setup-belt.sql gives them a membership and 3,995 XP; e2e/belt.spec.ts
-// closes their day in the app (+5 XP) and expects the Green belt at once. e2e/cleanup-belt.mjs deletes
-// exactly this account after the run.
+// G-04: "a member crossing 4,000 XP is promoted to Green at once, with the celebration and certificate".
+// LOCAL SUPABASE ONLY (the runner's throwaway one, .github/workflows/e2e-local.yml): makes a fresh
+// synthetic member, qa-belt+<tag>-<time>@example.test, with a confirmed email and nothing sent, and signs
+// them in like e2e/setup-member.mjs. A belt is never taken away, so each run needs a member who has never
+// been Green. e2e/setup-belt.sql then puts them at 3,995 XP, and e2e/belt.spec.ts closes their day (+5 XP).
 //   Writes e2e/.auth/belt.json { email, userId } and the session e2e/.auth/fixture-belt.json.
-// Needs SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and PROJECT_REF. Refuses production.
+// Needs SUPABASE_URL, SUPABASE_SERVICE_KEY and SUPABASE_ANON_KEY. Refuses anything that isn't on this machine.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 
-const PRODUCTION_REF = 'hnrqxljywcecfucvtyrh';
-const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, SUPABASE_ANON_KEY: anon, PROJECT_REF: ref } = process.env;
-if (!url || !service || !anon || !ref) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_ANON_KEY and PROJECT_REF are needed');
-if (ref === PRODUCTION_REF || url.includes(PRODUCTION_REF)) throw new Error('Refusing to run against production');
+const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, SUPABASE_ANON_KEY: anon } = process.env;
+if (!url || !service || !anon) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY and SUPABASE_ANON_KEY are needed');
+if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('The belt test member is for a local Supabase only');
 const tag = (process.env.SIGNUP_TAG ?? 'local').replace(/[^a-z0-9]/gi, '').slice(0, 20) || 'local';
 const email = `qa-belt+${tag}-${Date.now().toString(36)}@example.test`;
 
