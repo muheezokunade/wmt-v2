@@ -9,7 +9,7 @@ import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
-import { axe, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { axe, blind, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
 
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: anon, SUPABASE_SERVICE_KEY: service, DB_URL: db } = process.env;
 if (!url || !anon || !service || !db) throw new Error('SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_KEY and DB_URL are needed');
@@ -55,7 +55,6 @@ const unfold = (page, text) => page.locator('details:not([open]) > summary', { h
 const tone = { '/link': { url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' } };
 /** New on #456 (A-03); these run once it is merged. */
 const filters = ['All payments', 'Possible duplicates', 'Refunds', 'Disputes', 'Pending or failed'];
-const hasFilters = async (page) => (await page.getByRole('button', { name: /^All payments/ }).count()) > 0;
 
 const states = [
   ['Members', '/admin/members', async (page) => { await expect(page.getByText('Halimah').first()).toBeVisible(); }],
@@ -84,7 +83,7 @@ const states = [
     const csv = await readFile(await file.path(), 'utf8');
     if (!/^﻿?"Record","Member"/.test(csv) || !csv.includes('"th01-first"')) throw new Error('The CSV is missing its header or a payment');
   }],
-  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', async (page) => { if (await hasFilters(page)) await press(page, new RegExp('^' + name)); else return 'skip'; return undefined; }]),
+  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', (page) => press(page, new RegExp('^' + name))]),
   ['Second step, code asked', '/admin/members', async (page) => { await expect(page.getByLabel(/code/i).first()).toBeVisible(); }, 'first'],
 ];
 
@@ -92,7 +91,6 @@ const now = new Date();
 const only = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
 const browser = await launch();
 const rows = [];
-const skipped = new Set();
 async function state(name, pathname, steps, who, width) {
   const session = who === 'first' ? sessions.owner.first : sessions[who].both;
   const file = `${width}-admin-${name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
@@ -101,23 +99,23 @@ async function state(name, pathname, steps, who, width) {
     try {
       if (new URL(page.url()).pathname !== pathname) throw new Error('sent to ' + new URL(page.url()).pathname);
       if (who !== 'first') await expect(page.getByRole('heading', { name: 'Two-step sign-in' })).toHaveCount(0);
-      if (await steps(page) === 'skip') return null;
+      await steps(page);
       await page.waitForTimeout(300);
       await page.mouse.move(0, 0);
       await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
       const image = await shoot(page);
       const low = [];
+      let texts = 0;
       const marks = read ? await axe(page) : [];
       if (read) {
         const height = await page.evaluate(() => document.documentElement.scrollHeight);
-        for (let y = 0; y < height; y += 600) { await page.evaluate((top) => window.scrollTo(0, top), y); low.push(...(await painted(page)).low); }
+        for (let y = 0; y < height; y += 600) { await page.evaluate((top) => window.scrollTo(0, top), y); const ink = await painted(page); texts += ink.read; low.push(...ink.low); }
       }
-      return { image, errors, axe: marks, low: [...new Set(low)], over: await sideways(page), shown: await page.locator('html').getAttribute('data-look') };
+      return { image, errors, texts, axe: marks, low: [...new Set(low)], over: await sideways(page), shown: await page.locator('html').getAttribute('data-look') };
     } finally { await ctx.close(); }
   };
   let main;
   try { main = await capture(origins.main, 'plain', true); } catch (error) { rows.push({ state: name, width, look: 'main', problems: ['could not reach: ' + error.message.split('\n')[0]] }); return; }
-  if (!main) { skipped.add(name); return; }
   await save(file + '-main', main.image);
   for (const [look, origin, choice] of [['plain (off)', origins.off, 'dusk'], ['plain', origins.on, 'plain'], ['dawn', origins.on, 'dawn'], ['dusk', origins.on, 'dusk']]) {
     const problems = [];
@@ -128,7 +126,7 @@ async function state(name, pathname, steps, who, width) {
       if (look.startsWith('plain')) {
         const changed = await diff(main.image, got.image);
         if (changed.changed) problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${(await diff(main.image, (await capture(origins.main, 'plain', false)).image)).changed}`);
-      } else problems.push(...got.low.map((l) => 'painted contrast ' + l));
+      } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, main.texts));
       problems.push(...got.axe.map((a) => 'axe ' + a), ...got.errors.filter((e) => !main.errors.includes(e)).map((e) => 'page error ' + e));
       if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
     } catch (error) { problems.push('could not reach: ' + error.message.split('\n')[0]); }
@@ -138,5 +136,4 @@ async function state(name, pathname, steps, who, width) {
 const jobs = widths().flatMap((width) => states.filter(([name]) => only.test(name)).map(([name, pathname, steps, who = 'owner']) => () => state(name, pathname, steps, who, width)));
 await Promise.all(Array.from({ length: 3 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
 await browser.close();
-if (skipped.size) console.log('Waiting for #456, not checked here: ' + [...skipped].join('; '));
 await report('admin', rows);

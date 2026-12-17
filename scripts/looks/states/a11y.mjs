@@ -6,7 +6,7 @@
  *   focus            Tab through each screen: the ring has 3:1 contrast with what it covers, along most of the edge
  */
 import sharp from 'sharp';
-import { launch, legible, open, origins, report, save, shoot, sideways, SIZES } from './harness.mjs';
+import { blind, launch, legible, open, origins, report, save, shoot, sideways, SIZES } from './harness.mjs';
 
 const only = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
 const screens = [
@@ -162,10 +162,15 @@ async function visit(area, name, pathname, width) {
       try {
         if (area === 'forced') {
           const height = await page.evaluate(() => document.documentElement.scrollHeight);
+          let texts = 0;
           for (let y = 0; y < height; y += 600) {
             await page.evaluate((top) => window.scrollTo(0, top), y);
-            found.push(...(await legible(page)).map((l) => 'hard to read: ' + l));
+            const ink = await legible(page);
+            texts += ink.read;
+            found.push(...ink.low.map((l) => 'hard to read: ' + l));
           }
+          if (view === 'main') seen.texts = texts;
+          found.push(...blind(texts, seen.texts));
           found.push(...(await page.evaluate(unmarked)).map((l) => `chosen looks like the rest: "${l}"`));
           await page.evaluate(() => window.scrollTo(0, 0));
           const drawings = await page.evaluate(faint);

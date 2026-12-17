@@ -2,7 +2,7 @@
  * Safari's engine: every route and state in Dawn and Dusk at 390 and 820 in WebKit, with Chromium beside it. A problem
  * counts only when Chromium doesn't have it; one that WebKit also shows on main is marked "main too".
  */
-import { launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { blind, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
 import { listedElsewhere, runSteps, secondHalf } from '../second-half.mjs';
 import { areas } from './states.mjs';
 import sharp from 'sharp';
@@ -51,7 +51,7 @@ async function capture(engine, item, look, width, origin = origins.on) {
     // The picture first: measuring the text hides it, and WebKit can still be showing it hidden in the next picture.
     const image = await shoot(page, { fullPage: false });
     const ink = await painted(page);
-    return { facts, errors, low: ink.low, over: await sideways(page), image };
+    return { facts, errors, read: ink.read, low: ink.low, over: await sideways(page), image };
   } finally { await ctx.close(); }
 }
 const apart = async (w, c) => {
@@ -73,6 +73,7 @@ const problemsOf = (w, c, look) => {
   if (w.facts.glass !== c.facts.glass) out.push(`frosted glass on ${w.facts.glass} elements, Chromium ${c.facts.glass}`);
   if (w.facts.nav !== c.facts.nav) out.push(`bottom nav ${w.facts.nav}px from the bottom, Chromium ${c.facts.nav}`);
   if (Math.abs(w.facts.height - c.facts.height) > Math.max(24, c.facts.height * 0.03)) out.push(`page ${w.facts.height}px tall, Chromium ${c.facts.height}${taller(w.facts.blocks, c.facts.blocks)}`);
+  out.push(...blind(w.read, c.read));
   if (w.over > c.over + 1) out.push(`${w.over}px wider than the screen`);
   // A reading a hair under the limit in one engine only is letter shape, not colour.
   const seen = new Set(c.low.map((l) => l.replace(/ [\d.]+ of .*/, '')));

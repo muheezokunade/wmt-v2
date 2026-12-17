@@ -20,4 +20,6 @@ scripts/looks/states/serve.sh ../wmt-main          # leave it running: main, loo
 node scripts/looks/states/run.mjs                  # LOOKS_WIDTHS=390 and LOOKS_ROUTE_FILTER='^voice' narrow it
 ```
 
+In CI, `th01-states.yml` runs on a pull request that changes the looks, these scripts or their previews. It doesn't run for a change to one screen's own `.module.css`: run `run.mjs` by hand for those. The three Safari jobs take about 30 minutes each.
+
 `auto.mjs` also needs the build its first lines describe. Captures and tables go to `test-results/looks-states`.

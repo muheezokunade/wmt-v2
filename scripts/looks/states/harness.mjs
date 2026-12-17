@@ -225,6 +225,12 @@ export async function painted(page) {
 }
 
 /**
+ * A check that found little or no text to read hasn't passed. `read` is how many pieces of text it read on the whole
+ * screen, `main` how many on main's (left out where main isn't read the same way).
+ */
+export const blind = (read, main = 0) => (read === 0 || read < main / 2 ? [`could read only ${read} pieces of text${main ? `, main ${main}` : ''}`] : []);
+
+/**
  * Forced colours: the browser recolours text itself, so hiding it to see behind it doesn't work. Instead, the darkest
  * and lightest pixels where each piece of text sits. Thin letters never quite reach their own colour, hence 0.8.
  */
@@ -257,7 +263,7 @@ export async function legible(page) {
     }
     if ((light + 0.05) / (dark + 0.05) < need * 0.8) low.push(`"${value}"`);
   }
-  return low;
+  return { read: texts.length, low };
 }
 
 /** Pixels that differ between two captures; 0 means identical. */

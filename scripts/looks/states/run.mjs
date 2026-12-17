@@ -1,6 +1,6 @@
 /** Every state in states.mjs: Plain against main (looks off, and on with Plain chosen), then Dawn and Dusk for contrast, width and errors. */
 import { areas } from './states.mjs';
-import { axe, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
+import { axe, blind, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
 
 const filter = new RegExp(process.env.LOOKS_ROUTE_FILTER ?? '');
 const browser = await launch();
@@ -60,7 +60,7 @@ async function state(area, name, pathname, { steps, ...options }, width) {
         }
       } else {
         read = got.ink.read;
-        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems);
+        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(read, main.ink.read));
         if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
       }
       for (const error of got.errors) if (!main.errors.includes(error)) problems.push('page error ' + error);

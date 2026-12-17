@@ -25,7 +25,7 @@ async function recorded(page, seconds) {
   await expect(button(page, 'Play your note')).toBeVisible();
 }
 const note = { clock: 'run' };
-// Until #454 is in, Reduce motion can leave the printed page too wide on some loads, on main too. Same on every side.
+// No fades on the printed page, so each picture is taken of the finished page. Same on every side.
 const still = { init: () => document.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style'); style.textContent = '* { transition: none !important; }'; document.head.append(style);
 }) };
@@ -69,8 +69,6 @@ export const areas = {
       await alertSays(page, 'Couldn’t prepare that photo');
     } }],
     ...[1, 2, 4].map((n) => [`${n} in a post`, S + 'post/photo-' + n, { steps: async (page) => {
-      const show = page.getByRole('button', { name: /^Show (photo|\d photos)$/ });
-      if (await show.count()) await show.click(); // Gone once photos load by themselves (#27, 16 Dec).
       const photos = page.getByRole('img', { name: /^Photo/ });
       await expect(photos.first()).toBeVisible();
       await page.waitForTimeout(200);
