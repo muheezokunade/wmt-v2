@@ -290,3 +290,39 @@ jobs:
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
+
+  push-sink:
+    # F-02 step 2 drill (#478): a fake push service on staging, so the drill's 1,000 synthetic reminders
+    # reach no real phone (workers/push-sink). Staging only: it has no production environment.
+    name: Fake push service for the drill (staging)
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: worker-push-sink-staging
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Fake push service tests
+        run: npx vitest run workers/push-sink
+      - name: Deploy (staging, from main)
+        if: github.event_name != 'pull_request'
+        run: |
+          if grep -q '^\[env\.production' workers/push-sink/wrangler.toml; then echo "::error::The fake push service is staging only."; exit 1; fi
+          npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/push-sink/wrangler.toml --env staging
+          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          if [ -n "$sub" ]; then
+            for i in 1 2 3 4 5 6; do
+              curl -fsS --max-time 15 "https://wmt-push-sink-staging.${sub}.workers.dev/v1/health" && { echo; echo "::notice::Fake push service answers on staging."; exit 0; }
+              sleep 10
+            done
+            echo "::warning::The fake push service didn't answer its health check yet."
+          fi

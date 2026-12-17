@@ -109,7 +109,8 @@ jobs:
       - name: Playwright
         timeout-minutes: 30
         run: npx playwright test
-      - name: "D-21 and G-18: I slept off and medals in Plain, Dawn and Dusk (a dev server with Looks on)"
+      # Any test named "... screens in plain", "... in dawn" or "... in dusk" runs here too: nothing to add to this list.
+      - name: "Screens in Plain, Dawn and Dusk (a dev server with Looks on)"
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5176
@@ -120,7 +121,7 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
-          npx playwright test e2e/slept-off.spec.ts e2e/medals.spec.ts --grep "I slept off screens in|medal screens in" --reporter=list --output=test-results/slept-off-looks
+          npx playwright test --grep "screens in (plain|dawn|dusk)" --reporter=list --output=test-results/slept-off-looks
       - name: Check whether this PR changes visual looks
         id: looks_scope
         if: github.event_name == 'pull_request'
