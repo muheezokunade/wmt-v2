@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test } from '@playwright/test';
 import { checkScreen, fixtureSession, hasFixture, signIn, watch } from './support';
 
-const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 // D-20: Ask for more time (a renewal in its grace) and the owner's Extensions screen, with sample data.
 test('Extensions: a member asks for more time; the owner decides, an admin only sees', async ({ page }, testInfo) => {
@@ -64,7 +66,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
     const check = async (name: string, heading: string) => {
       await checkScreen(page, testInfo, seen, `more-time-${name}-${look}`, heading);
-      await page.addScriptTag({ path: axePath });
+      await page.evaluate(axe);
       expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({
         // The previews stand alone, without the app's own <main>.
         rules: { region: { enabled: false }, 'landmark-one-main': { enabled: false } },
