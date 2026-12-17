@@ -1,0 +1,48 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * TH-01: where a screen's top section ends, for the sky photo behind it in Dawn and Dusk.
+ * Put `ref={skyEnd}` and `data-sky-end=""` on that section. looks.css keeps room for the skyline under its content, and
+ * the sky stops at its bottom edge, so the first card always starts below the skyline, at any text size.
+ */
+let stop: (() => void) | undefined;
+
+export function skyEnd(el: HTMLElement | null): void {
+  stop?.();
+  stop = undefined;
+  if (!el) return;
+  const root = document.documentElement;
+  const page = el.closest('[data-wmt-app-main]') ?? document.getElementById('root') ?? document.body;
+  const measure = () => {
+    const area = page.getBoundingClientRect();
+    const height = el.getBoundingClientRect().bottom - area.top;
+    if (height <= 0) return;
+    root.style.setProperty('--look-sky-height', `${Math.round(height)}px`);
+    // The photo is as wide as the page, so how far it moves down depends on that (looks.css).
+    root.style.setProperty('--look-sky-drop', `${Math.max(0, Math.round(area.width * 0.2667 - 50))}px`);
+  };
+  measure();
+  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+  observer?.observe(el);
+  observer?.observe(page);
+  stop = () => {
+    observer?.disconnect();
+    root.style.removeProperty('--look-sky-height');
+    root.style.removeProperty('--look-sky-drop');
+  };
+}
+
+const shown = () => {
+  const look = document.documentElement.dataset.look;
+  return look === 'dawn' || look === 'dusk' ? look : null;
+};
+function subscribe(update: () => void) {
+  const observer = new MutationObserver(update);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look'] });
+  return () => observer.disconnect();
+}
+
+/** 'dawn' or 'dusk' while one of them shows, null in Plain: for the few places where the pictures differ from Plain in more than style. */
+export function useThemed(): 'dawn' | 'dusk' | null {
+  return useSyncExternalStore(subscribe, shown, () => null);
+}

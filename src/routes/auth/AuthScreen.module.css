@@ -314,7 +314,7 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .or::before,
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .or::after { background: var(--ink-faint); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .codeInput, .glassButton, .error) { -webkit-backdrop-filter: blur(var(--look-glass-blur)); backdrop-filter: blur(var(--look-glass-blur)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.input, .codeInput, .glassButton, .error) { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(var(--look-glass-blur)); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .error {
   background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
   box-shadow: inset 0 0 0 1px var(--look-card-border);

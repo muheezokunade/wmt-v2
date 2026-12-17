@@ -9,7 +9,8 @@ import { hasMember, signIn } from './support';
 //   - an even number of taps leaves both balances where they started (nothing awarded twice);
 //   - no ledger key appears twice.
 // Read with the member's own session (RLS lets members read their own ledgers). Once, at 390, on an
-// action no other spec ticks. Leaves the action as it found it.
+// action no other spec ticks: quran-reader-member.spec.ts reads for 25 s while this runs, and waits for "Read 2 pages of
+// Qur'an" to be ticked, so this one used to untick it under its feet. Leaves the action as it found it.
 type Row = Record<string, number | string>;
 
 async function api(page: Page, headers: Record<string, string>, origin: string, path: string): Promise<Row[]> {
@@ -56,7 +57,7 @@ test.describe('Rewards under rapid tapping', () => {
     if (testInfo.status === testInfo.expectedStatus) return;
     console.log(`[rapid-taps] last calls:\n${calls.slice(-40).join('\n')}`);
     const dialogs = await page.getByRole('dialog').evaluateAll((els) => els.map((e) => e.getAttribute('aria-labelledby')));
-    const action = page.getByRole('checkbox', { name: /Read 2 pages of Qur'an/ });
+    const action = page.getByRole('checkbox', { name: /Pray Fajr on time/ });
     const state = (await action.count())
       ? { checked: await action.getAttribute('aria-checked'), disabled: await action.getAttribute('aria-disabled') }
       : null;
@@ -74,7 +75,7 @@ test.describe('Rewards under rapid tapping', () => {
     const origin = new URL(req.url()).origin;
     const headers = { apikey: req.headers().apikey ?? '', authorization: req.headers().authorization ?? '' };
 
-    const action = page.getByRole('checkbox', { name: /Read 2 pages of Qur'an/ });
+    const action = page.getByRole('checkbox', { name: /Pray Fajr on time/ });
     await expect(action).toBeVisible();
     test.skip(await action.getAttribute('aria-disabled') === 'true', 'the day has locked or ticking is paused');
 
