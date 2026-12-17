@@ -65,27 +65,117 @@
   margin-block: 8px;
 }
 
-/* Dec-54: up to 4 photos on a Rant, two to a row. */
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-block: 8px;
+/* G-01: a post with photos (Dec-54: up to 4) puts the photo first, like Instagram. On a phone it runs
+   to the edges of the screen; in the wider column it keeps the width of the other posts. */
+.photoPost { padding-top: 10px; min-width: 0; }
+.photoPost .photos { margin-top: 10px; }
+@media (max-width: 600px) {
+  .photoPost { margin-inline: calc(-1 * var(--page-x)); }
 }
-.gallery[data-count='3'] .galleryPhoto:first-child {
-  grid-column: 1 / -1;
+.photos { display: grid; gap: 8px; min-width: 0; }
+.stage { position: relative; min-width: 0; }
+.track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
 }
-.galleryPhoto {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 8px;
-  background: var(--chip);
+.track::-webkit-scrollbar { display: none; }
+.track:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.frame {
+  position: relative;
+  flex: 0 0 100%;
+  min-width: 0;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: var(--look-rant-orange, var(--tint-money));
 }
-.gallery[data-count='3'] .galleryPhoto:first-child {
-  aspect-ratio: 2;
+.frame > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 64px;
+  text-align: center;
+  color: var(--ink);
 }
+.failed p { margin: 0; }
+/* Nearly solid, so the numbers stay readable over any photo. */
+.badge,
+.arrow {
+  position: absolute;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--look-base, var(--surface)) 88%, transparent);
+  border-radius: var(--radius-pill);
+}
+.badge {
+  top: 12px;
+  right: 12px;
+  padding: 2px 8px;
+  font-size: var(--fs-nav);
+  line-height: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  pointer-events: none;
+}
+/* Only where there's a mouse: everyone else swipes or uses the arrow keys. */
+.arrow { display: none; top: calc(50% - 22px); width: var(--tap); height: var(--tap); padding: 0; border: 0; place-items: center; cursor: pointer; }
+.back { left: 12px; }
+.back svg { transform: scaleX(-1); }
+.next { right: 12px; }
+@media (hover: hover) and (pointer: fine) {
+  .arrow { display: grid; }
+}
+.dots { display: flex; justify-content: center; gap: 4px; }
+.dots > span { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--ink-faint); opacity: .6; }
+.dots > [data-current] { background: var(--look-orange, #ff742c); opacity: 1; }
+.said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.caption { --caption-line: 1.375rem; position: relative; margin: 0; line-height: var(--caption-line); max-height: calc(2 * var(--caption-line)); overflow: hidden; }
+.caption[data-open] { max-height: none; }
+.caption[data-open]:focus { outline: none; }
+/* Two empty floats keep the end of line two free for "… more", with no background behind it. */
+.lineOne { float: right; width: 0; height: var(--caption-line); }
+.lineTwo { float: right; clear: both; width: 3.75rem; height: var(--caption-line); }
+.showMore {
+  position: absolute;
+  right: 0;
+  top: var(--caption-line);
+  height: var(--caption-line);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font: inherit;
+  line-height: var(--caption-line);
+  cursor: pointer;
+}
+.showMore:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.caption[data-measuring] :is(.lineOne, .lineTwo, .showMore) { display: none; }
+.pill {
+  display: inline-block;
+  margin-inline: 2px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--label-money) 45%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--label-money);
+  font-size: var(--fs-tag);
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.newest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ago { color: var(--ink-muted); font-size: var(--fs-nav); line-height: 1rem; }
 .thumbs {
   display: flex;
   flex-wrap: wrap;
