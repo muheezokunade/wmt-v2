@@ -93,6 +93,7 @@
   border: 1px solid var(--look-glass-border);
   border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: var(--look-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--look-glass-blur));
   backdrop-filter: blur(var(--look-glass-blur));
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:has(:checked) {

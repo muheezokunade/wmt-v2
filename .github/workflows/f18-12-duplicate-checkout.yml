@@ -1,0 +1,58 @@
+name: F18-12 two checkouts paid
+# A-05 follow-up (#27, 15 Dec): two checkouts open at once, both paid, gave her two months.
+# Before: main's schema with this PR's two-session test must give both. After: this
+# PR's schema must pass them. Disposable local databases only.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/f18-12-duplicate-checkout.yml'
+      - 'supabase/tests/f18_12_duplicate_checkout_local.sh'
+      - 'supabase/migrations/20270221410000_f18_12_duplicate_checkout.sql'
+permissions:
+  contents: read
+jobs:
+  before:
+    name: Base schema gives two months (expected)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      # The test is in the PR, so take only that script from the PR's head; the schema stays main's.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          sparse-checkout: supabase/tests/f18_12_duplicate_checkout_local.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: F18-12 on the base schema (expect two months)
+        run: |
+          set +e -uo pipefail
+          out=$(bash pr/supabase/tests/f18_12_duplicate_checkout_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-12 on the base schema'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 1 ] && grep -q '^not ok 1 - F18-12' <<<"$out"
+  after:
+    name: PR schema gives one month and one flag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: F18-12 two sessions (expect one month and one flag)
+        run: |
+          set +e -uo pipefail
+          out=$(bash supabase/tests/f18_12_duplicate_checkout_local.sh 2>&1); rc=$?
+          printf '%s\n' "$out"
+          { echo '### F18-12 with the migration'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          [ $rc -eq 0 ] && grep -q '^ok 1 - F18-12' <<<"$out"

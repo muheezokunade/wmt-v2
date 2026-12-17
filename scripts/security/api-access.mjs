@@ -58,6 +58,18 @@ async function rest(path, { method = 'GET', token, key = anonKey, body, prefer }
   return { status: res.status, data };
 }
 
+// ---- Nothing else writes while this runs --------------------------------------------------------------
+// Each check compares a Space's rows before and after one call. The scheduled jobs write too
+// (wmt-close-due-days runs every minute), and one landing between the two looked like a leak. So the jobs
+// are paused first, on this throwaway database only: then any change was made by the call being checked.
+sql('select cron.alter_job(jobid, active := false) from cron.job');
+for (let i = 0; sql("select count(*) from cron.job_run_details where status in ('starting', 'running', 'connecting', 'sending')") !== '0'; i += 1) {
+  if (i >= 60) throw new Error('A scheduled job is still running after a minute');
+  await new Promise((done) => setTimeout(done, 1000));
+}
+if (sql('select count(*) from cron.job where active') !== '0') throw new Error('The scheduled jobs could not be paused');
+console.log(`# ${sql('select count(*) from cron.job')} scheduled jobs paused`);
+
 // ---- People and Spaces -------------------------------------------------------------------------
 const run = Date.now().toString(36);
 // RFC 6238 TOTP, 30-second steps, 6 digits, SHA-1 (what Supabase Auth uses), as in mfa-api.mjs.
@@ -439,7 +451,7 @@ async function attack(A, V) {
       const after = snapshot(V);
       const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
       check(before === after && !wrote.length, `write: ${whoName(who)} can't change, delete or add Space ${V.key} rows in ${t}`,
-        `${wrote.join(', ') || `Space ${V.key} changed`}`);
+        `${wrote.join(', ') || `Space ${V.key} changed: ${diff(before, after)}`}`);
       if (before !== after || wrote.includes('insert')) resetExtras(V, t);
     }
   }
@@ -492,7 +504,7 @@ console.log('# ---- The two-Space member');
     const after = snapshot(C);
     const wrote = tries.filter(([, r]) => r.status < 300 && Array.isArray(r.data) && r.data.length > 0).map(([k]) => k);
     check(before === after && !wrote.length, `write: the two-Space member can't change, delete or add Space C rows in ${t}`,
-      `${wrote.join(', ') || 'Space C changed'}`);
+      `${wrote.join(', ') || `Space C changed: ${diff(before, after)}`}`);
     if (before !== after || wrote.includes('insert')) resetExtras(C, t);
   }
   // Calls aimed at Space C, from each of the two Spaces they belong to.

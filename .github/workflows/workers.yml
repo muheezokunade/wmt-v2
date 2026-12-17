@@ -214,6 +214,8 @@ jobs:
           trap 'rm -f "$secrets"' EXIT
           chmod 600 "$secrets"
           PK="$PAYSTACK_SECRET_KEY" SK="$service" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
+          # The Worker bundles @sentry/cloudflare: install packages before wrangler builds it.
+          npm ci --silent
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env staging \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
