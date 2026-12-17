@@ -40,6 +40,7 @@ it) on 13 Dec 2026.
 | `space_settings` column defaults | WMT's values | Defaults for a new row. Each Space sets its own. |
 | `src/routes/tabs/You.tsx:68` | Shows "WMT" for "We Move Tomorrow" | A display shortening for one name. Other Spaces show their own name. |
 | `src/routes/website/*`, `src/routes/public/Terms.tsx` | WMT's public website and terms | They are WMT's own site, not the app. |
+| `public.reconcile_payments` (AUD-06) | Money on Paystack with no payment of ours goes in WMT's report | Every Space's money goes to WMT's one Paystack account (Dec-55), and nobody else could look into it |
 | CORS origins, VAPID subject, `wmt_` payment references | WMT domains and prefix | Platform identifiers, the same for every Space. |
 
 ## Still fixed numbers (a new Space can't change them without code)

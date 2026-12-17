@@ -76,16 +76,3 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
   border-radius: var(--look-card-radius);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="family"]) .pct {
-  border-radius: var(--radius-pill);
-  padding-inline: .25rem;
-  color: var(--ink);
-  background: var(--look-glass);
-}
-
-/* Dawn skyline label contrast. */
-:global(html[data-look="dawn"][data-look-sky="family"]) .tag {
-  padding: 1px 5px;
-  border-radius: var(--radius-pill);
-  background: rgba(255,255,255,.85);
-}

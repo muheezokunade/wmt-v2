@@ -1,9 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BottomNav, TabHeader } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
+import { VoiceNotes } from '../community/VoiceNotes';
+import { voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
 
 const base = '/dev/community';
@@ -21,6 +24,29 @@ const sample: CommunityPost = {
   reacted: false,
   reply_count: 1,
 };
+/** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. */
+function VoiceNotesPreview() {
+  const qc = useQueryClient();
+  const params = new URLSearchParams(window.location.search);
+  const note = (id: string, name: string, kind: SpaceVoiceNote['kind'], seconds: number, recorded_at: string, for_name: string | null = null, mine = false): SpaceVoiceNote =>
+    ({ id, name, kind, seconds, recorded_at, for_name, mine });
+  const notes = params.has('empty') ? [] : [
+    note('n1', 'Halimah', 'reflection_note', 312, '2026-12-16T07:40:00Z'),
+    note('n2', 'Muheez', 'buddy_note', 125, '2026-12-16T07:05:00Z', 'Halimah', params.get('as') !== 'admin'),
+    note('n3', 'Abdulrahman-Oluwaseun Ajibola', 'reflection_note', 300, '2026-12-14T06:20:00Z'),
+    note('n4', 'Aisha', 'buddy_note', 131, '2026-12-12T08:15:00Z', 'Abdulrahman-Oluwaseun Ajibola'),
+  ];
+  qc.setQueryDefaults(voiceNotesKey('sample'), { staleTime: Infinity });
+  if (!qc.getQueryData(voiceNotesKey('sample'))) {
+    qc.setQueryData(voiceNotesKey('sample'), { pages: [{ notes, more: false, can_remove: params.get('as') === 'admin' }], pageParams: [null] });
+  }
+  return (
+    <>
+      <TabHeader title="Community" subline="Your family and all of WMT" unread={0} />
+      <div style={{ padding: '16px var(--page-x) 96px' }}><VoiceNotes spaceId="sample" /></div>
+    </>
+  );
+}
 export function Component() {
   const { screen } = useParams();
   const navigate = useNavigate();
@@ -59,6 +85,8 @@ export function Component() {
     <div style={{ maxWidth: screen === 'photos' ? 600 : 850, margin: '0 auto' }}>
       {screen === 'photos' ? (
         <PhotoRantsPreview />
+      ) : screen === 'voices' ? (
+        <VoiceNotesPreview />
       ) : screen === 'new' ? (
         <NewPostView space="sample" canModerate save={write} base={base}
           storeFile={async ({ blob, kind }) => {

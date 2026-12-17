@@ -2,7 +2,7 @@ import type { Device, VapidKeys } from './webpush';
 
 /**
  * The notification sender (D-08, 01 Engineering Design 10). Every few minutes: claim the due
- * notifications from the database (claim_notifications applies dedupe, the daily cap and "no
+ * notifications from the database (claim_notification_batch applies dedupe, the daily cap and "no
  * device"), push each to the member's devices, and report back (devices that are gone are
  * removed). Until SEND_ENABLED is "true" it only counts what is due and sends nothing.
  */
@@ -36,30 +36,40 @@ async function rpc(env: Env, name: string, args: Record<string, unknown>): Promi
   return text ? JSON.parse(text) : null;
 }
 
-export type RunResult = { mode: 'dry-run' | 'sent'; claimed: number; sent: number; failed: number; gone: number };
+export type RunResult = { mode: 'dry-run' | 'sent'; claimed: number; sent: number; failed: number; gone: number; requests: number };
 
-export async function run(env: Env, push: Push): Promise<RunResult> {
+/** Workers Free: 50 outside requests per invocation (claim, pushes and report all count). */
+export const REQUEST_BUDGET = 50;
+
+type Report = { id: string; sent: boolean; error: string | null; gone: string[] };
+
+/**
+ * One run (F-02): claim a batch that fits the run's request budget, push each to its devices, and
+ * report the whole batch in one call. That is 1 claim + 1 push per device + 1 report, so up to 48
+ * single-device reminders a run instead of the 15 that one report per notification allowed (A-03).
+ * If the report fails, the claims stay "sending" and are reclaimed after 10 minutes.
+ */
+export async function run(env: Env, push: Push, budget = REQUEST_BUDGET): Promise<RunResult> {
   if (env.SEND_ENABLED !== 'true' || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
-    return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0 };
+    return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0 };
   }
+  const limit = Math.max(3, Math.min(REQUEST_BUDGET, Math.floor(budget)));
   const keys: VapidKeys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
-  const due = ((await rpc(env, 'claim_notifications', { p_limit: 15 })) ?? []) as Claimed[];
-  const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0 };
+  const due = ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
+  const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1 };
+  if (due.length === 0) return result;
 
-  let requests = 1; // claim RPC
-  let reportFailed = false;
+  const reports: Report[] = [];
   for (const n of due) {
-    // Reserve one report call plus one provider request per device before sending.
-    // Normally the DB returns only rows that fit. On a response that exceeds the
-    // budget, leave unprocessed claims for lease recovery instead of over-running.
-    const cost = n.devices.length + 1;
-    if (requests + cost > 50) break;
-    requests += cost;
+    // The database fills the claim to the budget. Should a response ever hold more, stop and leave
+    // the rest unreported, so they are reclaimed later rather than over-running the run's limit.
+    if (result.requests + n.devices.length + 1 > limit) break;
     const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id });
     const gone: string[] = [];
     let delivered = false;
     let error: string | null = null;
     for (const device of n.devices) {
+      result.requests += 1;
       try {
         const status = await push(device, payload, keys, n.urgent);
         if (status === 404 || status === 410) gone.push(device.endpoint);
@@ -69,17 +79,17 @@ export async function run(env: Env, push: Push): Promise<RunResult> {
         error = err instanceof Error ? err.message : 'send failed';
       }
     }
-    try {
-      await rpc(env, 'report_notification', { p_id: n.id, p_sent: delivered, p_error: delivered ? null : error ?? 'no device took it', p_gone_endpoints: gone });
-    } catch {
-      // Record the failed run after serving the remaining claims; unacknowledged
-      // rows remain reclaimable. Never log arguments or recipient details.
-      reportFailed = true;
-    }
+    // Never log or report recipient details beyond what the database already holds.
+    reports.push({ id: n.id, sent: delivered, error: delivered ? null : error ?? 'no device took it', gone });
     if (delivered) result.sent += 1;
     else result.failed += 1;
     result.gone += gone.length;
   }
-  if (reportFailed) throw new Error('Notification delivery report failed; unacknowledged claims can be retried');
+  result.requests += 1;
+  try {
+    await rpc(env, 'report_notifications', { p_reports: reports });
+  } catch {
+    throw new Error('Notification delivery report failed; unacknowledged claims can be retried');
+  }
   return result;
 }

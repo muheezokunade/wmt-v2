@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle } from '../../components/ui';
+import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -130,6 +130,8 @@ export function Component() {
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
+    // Closing earns XP, and that can earn a belt: Today shows both when the member goes back, not up to a minute later.
+    if (!result.offline) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
     if (result.refused) {
       setError(result.refusedReason === 'wrong_file'
         ? "Your voice note couldn't be attached. Record it again, or write it instead."
@@ -144,17 +146,19 @@ export function Component() {
       <>
         <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
         <div className={`${s.body} ${s.done}`}>
-          <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
-          <p className={s.doneLine} role="status">
-            {closed.offline
-              ? "Saved on this phone. It'll sync when you're back online."
-              : closed.streak
-                ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`
-                : 'Your day is closed.'}
-          </p>
-          <ButtonLink to="/today" block>
-            Back to Today
-          </ButtonLink>
+          <div data-sky-end="" ref={skyEnd}>
+            <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
+            <p className={s.doneLine} role="status">
+              {closed.offline
+                ? "Saved on this phone. It'll sync when you're back online."
+                : closed.streak
+                  ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`
+                  : 'Your day is closed.'}
+            </p>
+            <ButtonLink to="/today" block>
+              Back to Today
+            </ButtonLink>
+          </div>
           <PastEntries spaceId={space.id} userId={userId} today={d.day} />
         </div>
       </>
@@ -165,7 +169,7 @@ export function Component() {
     <>
       <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
       <div className={s.body}>
-        <section className={s.hero} aria-label="Today so far">
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label="Today so far">
           <div className={s.heroLabel}>TODAY · {timeLine}</div>
           <div className={s.heroPct}>
             {sc.pct}

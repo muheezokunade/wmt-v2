@@ -6,6 +6,8 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
 import { useMyMissItems } from '../../lib/missed';
+import { canSleptOff, useSleptOff } from '../../lib/sleptOff';
+import { SleptOffButton } from './SleptOffButton';
 import s from './Grace.module.css';
 
 const shortDay = (day: string) =>
@@ -29,6 +31,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const grace = useGrace(space.id, userId);
   const items = useMyMissItems(space.id, userId);
+  const sleptOff = useSleptOff(space.id, userId);
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState('');
   const [busy, setBusy] = useState(false);
@@ -168,6 +171,13 @@ export function Component() {
         <RuleRow title="Use coins instead" summary="Clear your own voice note or a donation.">
           Your own voice note: 100 coins. A donation: 50 coins. Your buddy&apos;s note can&apos;t be cleared with coins.
         </RuleRow>
+        {sleptOff.data?.enabled && (
+          <RuleRow title="I slept off" summary="Once a month, reopen a missed day.">
+            Slept through and missed a day? Once a calendar month you can reopen one missed day and tick it as if it were before 11pm.
+            Anything still owed for it (voice notes, a donation) is cleared, and your buddy is told. It doesn&apos;t carry over to the
+            next month.
+          </RuleRow>
+        )}
         <Link to="/you/grace/comeback" className={s.row}>
           <span className={s.rowText}>
             <span className={s.rowTitle}>Comeback mode</span>
@@ -194,7 +204,8 @@ export function Component() {
         {(g?.recent ?? []).length === 0 && <p className={s.help}>Nothing in the last 30 days.</p>}
         {(g?.recent ?? []).length > 0 && <div className={s.lookGroup}>{(g?.recent ?? []).map((r) => {
           const note = (g?.buddyNotes ?? []).find((n) => n.day === r.day);
-          const st = STATUS[r.status] ?? { word: r.status.toUpperCase(), tone: '' };
+          const used = sleptOff.data?.used?.day === r.day ? sleptOff.data.used : null;
+          const st = used && r.status === 'missed' ? { word: 'I SLEPT OFF', tone: '' as const } : (STATUS[r.status] ?? { word: r.status.toUpperCase(), tone: '' });
           return (
             <div key={r.day} className={s.row}>
               <span className={s.rowText}>
@@ -202,6 +213,10 @@ export function Component() {
                   {shortDay(r.day)} · {r.status}
                 </span>
                 {note && <Link to={`/today/item/${note.id}?from=grace`} className={s.link}>Hear your buddy&apos;s note</Link>}
+                {used?.open && <Link to={`/today/slept-off/${r.day}`} className={s.link}>Tick this day</Link>}
+                {!used && userId && canSleptOff(sleptOff.data, r.status) && (
+                  <SleptOffButton spaceId={space.id} userId={userId} day={r.day} to={`/today/slept-off/${r.day}`} variant="secondary" />
+                )}
               </span>
               <span className={`${s.tag} ${st.tone === 'ok' ? s.tagOk : st.tone === 'bad' ? s.tagBad : ''}`}>{st.word}</span>
             </div>

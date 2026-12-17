@@ -75,6 +75,17 @@ describe('Admin missed-day queue (A-01)', () => {
     await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('i1', true, undefined));
   });
 
+  it('D-05c: a note sent on WhatsApp has no player, says where to look, and is confirmed the same way', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    const sent = { ...ITEMS[0]!, id: 'w1', file_id: null, file: null, submitted_via: 'whatsapp' as const };
+    view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items: [sent], blocked3: [] });
+    expect((await screen.findAllByText(/Sent on WhatsApp: check the group/)).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Play the voice note' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Confirm voice note/ }));
+    await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('w1', true, undefined));
+  });
+
   it('pages the groups, 20 at a time', async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 25 }, (_, n) => ({ ...ITEMS[1]!, id: `o${n}`, member_id: `x${n}`, owner_id: `x${n}` }));

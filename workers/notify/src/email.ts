@@ -41,9 +41,13 @@ async function rpc(env: EmailEnv, name: string, args: Record<string, unknown>): 
 
 type Claimed = { id: string; email: string; title: string; body: string; url: string };
 
+/** F-02: one email run's outside requests (1 claim + a send and a report per email), kept out of the push run's budget. */
+export const EMAIL_BATCH = 10;
+export const EMAIL_REQUESTS = 1 + 2 * EMAIL_BATCH;
+
 export async function runEmail(env: EmailEnv, send: EmailTransport | null): Promise<EmailResult> {
   if (env.EMAIL_SEND !== 'true' || !send) return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0 };
-  const due = ((await rpc(env, 'claim_emails', { p_limit: 10 })) ?? []) as Claimed[];
+  const due = ((await rpc(env, 'claim_emails', { p_limit: EMAIL_BATCH })) ?? []) as Claimed[];
   const origin = (env.APP_ORIGIN ?? 'https://app.wemovetomorrow.com').replace(/\/$/, '');
   const result: EmailResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0 };
   for (const n of due) {

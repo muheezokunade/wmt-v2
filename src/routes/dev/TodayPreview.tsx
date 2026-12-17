@@ -10,6 +10,7 @@ import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { isFriday } from '../../lib/prayer';
 import { membershipKey, type Membership } from '../../lib/membership';
 import { missItemsKey, type MissItem } from '../../lib/missed';
+import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
@@ -23,6 +24,7 @@ import { previewClock } from './todayPreviewClock';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
  * arc once prayer times load); ?at=HH:MM sets the clock in Lagos. A Ramadan night (the same dates as
  * private.ramadan_periods) adds Taraweeh, and without ?at the clock is then 21:30, after Isha, so it
@@ -187,6 +189,23 @@ export function TodayPreview() {
       missItemsKey(SPACE.id, USER.id),
       params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
+    // D-21: ?slept offers "I slept off" on the missed-day card (with ?overdue); the reopened day is at
+    // /dev/today/slept-off/<yesterday>. Without ?slept the Space has it off, so nothing else changes.
+    const missedDay = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    qc.setQueryData(sleptOffKey(SPACE.id), {
+      enabled: params.has('slept'), month: `${missedDay.slice(0, 7)}-01`, available: true, used: null,
+    } satisfies SleptOffState);
+    qc.setQueryData(sleptOffDayKey(SPACE.id, missedDay), {
+      day: missedDay, open_until: new Date(Date.parse(`${new Date().toISOString().slice(0, 10)}T22:00:00Z`)).toISOString(), open: true,
+      status: 'missed', pct: 40, standard_pct: 80,
+      tasks: [
+        { id: 'r1', title: 'Pray Fajr on time', must: true, builtin: null, done: true },
+        { id: 'r2', title: "Read 2 pages of Qur'an", must: false, builtin: null, done: true },
+        { id: 'r3', title: 'Morning adhkar', must: false, builtin: null, done: false },
+        { id: 'r4', title: '90-minute deep work', must: true, builtin: null, done: false },
+        { id: 'r5', title: 'Evening muhasabah', must: false, builtin: null, done: false },
+      ],
+    } satisfies SleptOffDay);
     qc.setQueryData(profileKey(USER.id), {
       id: 'me', first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother', time_zone: 'Africa/Lagos', family_visibility_at: null,
       ...(new URLSearchParams(window.location.search).has('nocity')
@@ -200,7 +219,7 @@ export function TodayPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

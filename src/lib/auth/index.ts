@@ -12,10 +12,10 @@ export {
   sendCode,
   signInWithGoogle,
   signOut,
+  signOutEverywhere,
   verifyCode,
   type AuthFailure,
   type CallbackFailure,
   type AuthUser,
 } from './session';
-export { REMEMBER_DAYS } from './storage';
 export { MfaError, assuranceLevel, startTotpSetup, verifiedTotpFactor, verifyTotp, type Assurance, type TotpSetup } from './mfa';

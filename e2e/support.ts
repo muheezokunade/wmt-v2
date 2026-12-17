@@ -21,12 +21,16 @@ export async function signIn(page: Page, sessionFile: string = SESSION_FILE): Pr
   );
 }
 
-/** Uncaught page errors fail the test; console errors are attached for the reviewer. */
-export function watch(page: Page): { pageErrors: string[]; consoleErrors: string[] } {
-  const seen = { pageErrors: [] as string[], consoleErrors: [] as string[] };
+/**
+ * Uncaught page errors fail the test; console errors are attached for the reviewer. Anything the
+ * Content-Security-Policy refuses (AUD-07) fails the test too: checkScreen checks `cspBlocked`.
+ */
+export function watch(page: Page): { pageErrors: string[]; consoleErrors: string[]; cspBlocked: string[] } {
+  const seen = { pageErrors: [] as string[], consoleErrors: [] as string[], cspBlocked: [] as string[] };
   page.on('pageerror', (err) => seen.pageErrors.push(err.message));
   page.on('console', (msg) => {
     if (msg.type() === 'error') seen.consoleErrors.push(msg.text());
+    if (/Content Security Policy/i.test(msg.text())) seen.cspBlocked.push(msg.text());
   });
   return seen;
 }
@@ -63,4 +67,5 @@ export async function checkScreen(
     await testInfo.attach('console-errors', { body: seen.consoleErrors.join('\n'), contentType: 'text/plain' });
   }
   expect(seen.pageErrors, `uncaught errors on ${name}`).toEqual([]);
+  expect(seen.cspBlocked, `refused by the Content-Security-Policy on ${name} (AUD-07)`).toEqual([]);
 }

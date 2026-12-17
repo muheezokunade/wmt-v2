@@ -5,7 +5,7 @@ import { useAuth } from '../../lib/auth';
 import { JoinError, joinSpace, rememberSpace, type JoinFailure } from '../../lib/spaces';
 import { clearNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
-import { NotConfigured, SendToSignIn, Waiting } from './Gate';
+import { NotConfigured, Reconnecting, SendToSignIn, Waiting } from './Gate';
 import s from './AuthScreen.module.css';
 
 const WHY: Record<JoinFailure, string> = {
@@ -24,6 +24,7 @@ export function Component() {
   const auth = useAuth();
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'loading') return <Waiting />;
+  if (auth.status === 'reconnecting') return <Reconnecting />;
   if (auth.status === 'signed-out') return <SendToSignIn from={`/invite/${encodeURIComponent(code)}`} />;
   return <Join code={code} />;
 }

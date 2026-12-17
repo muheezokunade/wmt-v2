@@ -56,7 +56,7 @@ Each finding has its own PR with a regression test, titled with its ID, that fai
 **Scope:** the payment paths, due 22 Dec, run the same way as the coin paths: a disposable local Postgres with every migration from main, synthetic members only, and nothing on staging. Paystack is replaced by the verified payload the payments Worker passes on. **Claude 2** owns the staging end-to-end proofs in Paystack test mode (PAY-03, 04, 05, 08 and admin payments); these are the local integrity proofs.
 
 - Single session, in CI: `f18_p1_lifecycle.test.sql` (42 checks), `f18_p2_payments_refunds.test.sql` (37) and `f18_p3_drift_orphans.test.sql` (16).
-- Two real sessions, local only: `supabase/tests/f18_coin_paths_local.sh p` (7 races). On main before #416 race 20 failed (F18-11); on main today all 20 races pass, coins and payments.
+- Two real sessions, local only: `supabase/tests/f18_coin_paths_local.sh p` (7 races). On main before #416 race 20 failed (F18-11); on main today all 20 races pass, coins and payments. They now run with every other race test on each migration (`scripts/races/run.sh`, `race-tests.yml`, AUD-04).
 
 | Operation | Authorisation | Locking (two sessions) | Repeats | Audit | Reconstruction |
 | --- | --- | --- | --- | --- | --- |

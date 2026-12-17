@@ -1,0 +1,19 @@
+/* G-18: medals. */
+.flat, .still { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.flat { transform: scale(0.9); }
+.gold { fill: #e0ac48; } .silver { fill: #c3c8cf; } .bronze { fill: #c08356; } .graphite { fill: #6a7079; }
+.flat .inner { fill: none; stroke: rgb(255 255 255 / 0.55); stroke-width: 1.2; }
+.flat text { fill: #fff; font-weight: 800; }
+.ahead path:first-child { fill: none; stroke: var(--ink-muted); stroke-width: 1.4; stroke-dasharray: 3 3; }
+.flat.ahead .inner { display: none; }
+.ahead .field { stroke: var(--line); stroke-width: 1.2; }
+.flat.ahead text { fill: var(--ink-muted); font-weight: 700; }
+
+.stage { display: grid; justify-items: center; }
+.frame { width: min(86vw, 380px); aspect-ratio: 1; border-radius: 50%; }
+.frame:focus-visible { outline: 2px solid var(--accent); outline-offset: -8px; }
+.canvas { display: block; width: 100%; height: 100%; opacity: 0; cursor: grab; touch-action: pan-y; transition: opacity 180ms ease-out; }
+.canvas.ready { opacity: 1; }
+.canvas:active { cursor: grabbing; }
+.shadow { width: min(48vw, 210px); height: 14px; margin-top: -4px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.26), transparent); }
+.turn { min-height: 44px; margin-top: 10px; padding: 0 18px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }

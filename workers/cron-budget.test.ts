@@ -1,7 +1,8 @@
 // @vitest-environment node
 // A-03 (#333): Cloudflare Workers Free allows 5 cron triggers per account, and staging and production
 // share the account. The repo defined 8. Production gets one cron per Worker (the Worker chooses the
-// job inside its handler), and staging Workers get none (run on demand from staging-jobs.yml).
+// job inside its handler), and staging Workers get none (run on demand from staging-jobs.yml), except the
+// watchdog (AUD-05), which has to run by itself on staging too. That makes 4 of the 5.
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -41,8 +42,9 @@ describe('A-03 cron count on Workers Free', () => {
     expect(Object.keys(all).sort()).toEqual(expect.arrayContaining(['notify', 'payments']));
   });
 
-  it('staging Workers have no crons (they run on demand)', () => {
-    expect(count('staging')).toBe(0);
+  it('staging Workers have no crons (they run on demand), except the watchdog', () => {
+    expect(count('staging')).toBe(1);
+    expect(all.watchdog.staging).toEqual(['*/5 * * * *']);
     expect(count('')).toBe(0); // a top-level cron would apply to every environment
   });
 
@@ -52,8 +54,9 @@ describe('A-03 cron count on Workers Free', () => {
     expect(total).toBeLessThanOrEqual(ACCOUNT_CRON_LIMIT);
   });
 
-  it('notify and payments run every minute in production', () => {
+  it('notify and payments run every minute in production, the watchdog every 5', () => {
     expect(all.notify.production).toEqual(['* * * * *']);
     expect(all.payments.production).toEqual(['* * * * *']);
+    expect(all.watchdog.production).toEqual(['*/5 * * * *']);
   });
 });

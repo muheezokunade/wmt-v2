@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ButtonLink, FieldHelp, Hero, Row } from '../../components/ui';
+import { ButtonLink, FieldHelp, Hero, Row, skyEnd } from '../../components/ui';
 import { labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
 import s from './Money.module.css';
 
@@ -14,7 +14,7 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
   const link = (part: string) => base + '/' + part + '?month=' + money.month;
   return (
     <div className={s.body}>
-      <div className={s.hero}>
+      <div data-sky-end="" ref={skyEnd} className={s.hero}>
         <Hero tint="money" label={monthName + (left < 0n ? (budget === null ? ' · over income' : ' · over budget') : ' · left to spend')}
           value={naira(left < 0n ? -left : left)} progress={used} progressLabel="Spending budget used"
           line={used === undefined ? (budget === null ? 'After spending and saving' : 'Monthly budget is ₦0') : used + '% of budget used'}>

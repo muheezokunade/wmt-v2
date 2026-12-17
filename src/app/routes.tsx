@@ -38,6 +38,8 @@ export const routes: RouteObject[] = [
       // D-05: one missed-day item (voice note or donation proof).
       { handle: { title: "Notifications" }, path: '/notifications', lazy: () => import('../routes/notifications/Notifications') },
       { handle: { title: "Missed day" }, path: '/today/item/:id', lazy: () => import('../routes/missed/MissItem') },
+      // D-21: a missed day reopened by "I slept off".
+      { handle: { title: "I slept off" }, path: '/today/slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { handle: { title: "Goals" }, path: '/goals', lazy: () => import('../routes/tabs/Goals') },
       { handle: { title: "Year · Goals" }, path: '/goals/year', lazy: () => import('../routes/tabs/Goals') },
       { handle: { title: "Past goals" }, path: '/goals/archive', lazy: () => import('../routes/tabs/Goals') },
@@ -68,6 +70,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
+          // D-21: every "I slept off" in the Space.
+          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
@@ -93,6 +97,9 @@ export const routes: RouteObject[] = [
       // G-06: certificates, each printable with its public code.
       { handle: { title: "Certificates" }, path: '/you/certificates', lazy: () => import('../routes/certificates/Certificates') },
       { handle: { title: "Certificate" }, path: '/you/certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
+      // G-18: a medal for each certificate, to turn over in 3D (behind VITE_MEDALS).
+      { handle: { title: "Medals" }, path: '/you/medals', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalsRoute })) },
+      { handle: { title: "Medal" }, path: '/you/medals/:id', lazy: () => import('../routes/medals/Medals').then((m) => ({ Component: m.MedalRoute })) },
       { handle: { title: "Delete account" }, path: '/you/delete', lazy: () => import('../routes/you/DeleteAccount') },
       // D-06: leave and grace (07 C6).
       { handle: { title: "Leave and grace" }, path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
@@ -115,6 +122,7 @@ export const routes: RouteObject[] = [
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
+  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
   { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
   { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
@@ -133,6 +141,8 @@ export const routes: RouteObject[] = [
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [
       { index: true, lazy: () => import('../routes/tabs/Goals') },
+      { path: 'year', lazy: () => import('../routes/tabs/Goals') },
+      { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
@@ -157,6 +167,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/today/Today') },
       { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
+      { path: 'slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
       { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
       // D-18: Close your day with past entries.
       { path: 'close', lazy: () => import('../routes/close/Close') },
@@ -173,6 +184,7 @@ export const routes: RouteObject[] = [
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
+      { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
     ],
   },
@@ -185,6 +197,7 @@ export const routes: RouteObject[] = [
       { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
     ],
   },
+  { path: '/dev/medals/:id?', lazy: () => import('../routes/dev/MedalsPreview') },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
   { path: '*', element: <NotFound /> },

@@ -43,6 +43,9 @@ function line(item: QueueItem): string {
   if (item.status === 'confirmed') return 'Confirmed';
   if (item.status === 'open') return item.note ? `Asked again: ${item.note}` : item.kind === 'donation' ? 'No proof yet' : 'Not recorded yet';
   if (item.kind === 'donation') return `Proof uploaded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
+  if (item.submitted_via === 'whatsapp') return `Sent on WhatsApp: check the group · ${clock(item.submitted_at ?? item.due_at, tz)}`;
+  // The member can delete her note, and an admin can remove it, from Community → Voice notes.
+  if (!item.file_id) return `Voice note deleted · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
   return `${mmss(item.file?.duration_seconds ?? null)} recorded · sent ${clock(item.submitted_at ?? item.due_at, tz)}`;
 }
 
@@ -222,7 +225,11 @@ export function Component() {
                 {clock(current.submitted_at ?? current.due_at, current.owner.time_zone)}
                 {current.min_seconds ? ` · needs at least ${Math.round(current.min_seconds / 60)} minutes` : ''}
               </p>
-              {current.kind !== 'donation' ? (
+              {current.submitted_via === 'whatsapp' ? (
+                <p className={s.detailLine}>
+                  <strong>Sent on WhatsApp: check the group.</strong> {current.owner.first_name ?? 'The member'} can&apos;t tick past the deadline until you confirm it.
+                </p>
+              ) : current.kind !== 'donation' ? (
                 link ? (
                   <VoiceNotePlayer src={link} label="the voice note" />
                 ) : (
