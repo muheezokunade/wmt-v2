@@ -17,7 +17,6 @@ triggers = { crons = [] }
 
 # D-08: who may ask for "Send a test" (POST /v1/test): the app, and on staging its pull request previews.
 [env.staging.vars]
-DRILL_SINK_ORIGIN = "https://wmt-push-sink-staging.muheezadedejiokunade.workers.dev"
 ALLOWED_ORIGINS = "http://localhost:5173"
 ALLOW_PREVIEW_ORIGINS = "true"
 SENTRY_ENVIRONMENT = "staging"
