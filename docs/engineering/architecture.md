@@ -228,6 +228,7 @@ Every Worker, every workflow and every app area must be named on this page (chec
 **Workers:** `workers/files` (signed R2 uploads and downloads), `workers/payments` (Paystack: checkout,
 webhook, renewals, retries, sweep, reconcile, refunds), `workers/notify` (web push sender, Send a test),
 `workers/watchdog` (is every scheduled job on time?),
+`workers/push-sink` (staging only: a fake push service for the F-02 delivery drill, stores nothing),
 `workers/quran` (Mushaf reader proxy to the Quran Foundation API), `workers/registration` (website sign-ups
 for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 

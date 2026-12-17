@@ -23,6 +23,9 @@
       "path": "./workers/watchdog"
     },
     {
+      "path": "./workers/push-sink"
+    },
+    {
       "path": "./workers/registration"
     },
     {
