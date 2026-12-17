@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp } from '../../components/ui';
+import { Button, skyEnd } from '../../components/ui';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
 import { yearGoalsCard } from '../../lib/shareCard';
@@ -19,8 +19,18 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   const [error, setError] = useState('');
   const saved = query.data;
 
-  if (query.isError) return <p className={s.empty} role="alert">We couldn&apos;t load your {year} goals. Check your connection.</p>;
-  if (!saved) return <div aria-busy="true" style={{ minHeight: 160 }} />;
+  // Only the title sits over the sky: the photo grows with what's on it, and a long form would stretch the skyline.
+  const screen = (content: ReactNode) => (
+    <>
+      <div data-sky-end="" ref={skyEnd}>
+        <h2 className={s.yearTitle}>My {year} goals</h2>
+        <p className={s.yearNote}>Up to five. Only you see them.</p>
+      </div>
+      {content}
+    </>
+  );
+  if (query.isError) return screen(<p className={s.empty} role="alert">We couldn&apos;t load your {year} goals. Check your connection.</p>);
+  if (!saved) return screen(<div aria-busy="true" style={{ minHeight: 160 }} />);
 
   const change = (i: number, part: Partial<YearGoal>) => setDraft((d) => (d ?? []).map((g, n) => (n === i ? { ...g, ...part } : g)));
   const written = (draft ?? []).map((g) => ({ ...g, title: g.title.trim() })).filter((g) => g.title);
@@ -41,7 +51,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   }
 
   if (draft) {
-    return (
+    return screen(
       <form aria-label={`Your ${year} goals`} onSubmit={(e) => { e.preventDefault(); void save(); }}>
         {draft.map((g, i) => (
           <fieldset key={i} className={s.yearGoal}>
@@ -56,30 +66,28 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
         {draft.length < MAX_YEAR_GOALS && (
           <Button variant="secondary" block onClick={() => setDraft([...draft, { title: '', pillar: 'faith' }])}>Add another goal</Button>
         )}
-        <p className={s.empty}>Up to {MAX_YEAR_GOALS}. Clear a goal to remove it. Only you see these.</p>
+        <p className={s.empty}>Clear a goal to remove it.</p>
         {tooShort && <p className={s.empty} role="status">A goal needs at least 3 letters.</p>}
         {error && <p className={s.empty} role="alert">{error}</p>}
         <div className={s.reviewActions}>
           <Button type="submit" block disabled={busy || tooShort}>{busy ? 'Saving…' : 'Save my goals'}</Button>
           <Button variant="secondary" block disabled={busy} onClick={() => { setDraft(null); setError(''); }}>Cancel</Button>
         </div>
-      </form>
+      </form>,
     );
   }
 
   if (!saved.length) {
-    return (
+    return screen(
       <>
-        <FieldHelp label={<h2 className={s.yearTitle}>My {year} goals</h2>} help="Up to five goals for the year, each for one part of your life. Each month's goals feed them." />
-        <p className={s.empty}>What do you want {year} to be? Write up to five goals, at Goal-Setting Night or now.</p>
+        <p className={s.empty}>What do you want {year} to be? Write your goals at Goal-Setting Night, or now.</p>
         <Button block onClick={() => setDraft([{ title: '', pillar: 'faith' }])}>Write my {year} goals</Button>
-      </>
+      </>,
     );
   }
-  return (
-    <section aria-labelledby="year-goals-h">
-      <h2 id="year-goals-h" className={s.yearTitle}>My {year} goals</h2>
-      <ol className={s.yearList}>
+  return screen(
+    <>
+      <ol className={s.yearList} aria-label={`My ${year} goals`}>
         {saved.map((g, i) => (
           <li key={i}>
             <span className={s.goalTitle}>{g.title}</span>
@@ -91,6 +99,6 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
         <Button block onClick={() => share(yearGoalsCard(year, saved))}>Share my {year} goals</Button>
         <Button variant="secondary" block onClick={() => setDraft(saved)}>Change them</Button>
       </div>
-    </section>
+    </>,
   );
 }

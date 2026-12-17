@@ -386,6 +386,12 @@
 
 /* CARD-02: goals for the year. */
 .yearTitle { margin: 16px 0 4px; font-size: var(--fs-subtitle); line-height: 1.625rem; font-weight: 700; color: var(--ink); }
+.yearNote { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
 .yearGoal { margin: 0 0 4px; padding: 0; border: 0; display: grid; gap: 8px; }
 .yearList { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
 .yearList li { display: grid; gap: 2px; padding: 14px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .yearList { border: 0; display: grid; gap: .5rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .yearList li {
+  padding: 14px .875rem; border: 0; border-radius: var(--look-card-radius); background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}

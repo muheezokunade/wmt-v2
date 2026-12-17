@@ -20,6 +20,7 @@ const PLACES: { name: string; path: string; share: () => string | RegExp; card: 
   { name: 'khatm', path: '/dev/quran', share: () => 'Share your khatm', card: () => /KHATM COMPLETE\. Alhamdulillah, I finished the Qur’an/ },
   { name: 'family-week', path: '/dev/family', share: () => 'Share your family’s week', card: () => /IHSAN FAMILY · LAST WEEK\. 86%/ },
   { name: 'giving', path: '/dev/donations', share: () => 'Share what WMT members gave', card: () => /GIVING · DECEMBER\. ₦245k/ },
+  { name: 'manifesto', path: '/dev/you/manifesto', share: () => 'Share our manifesto', card: () => /THE WMT MANIFESTO\. We move tomorrow, but we act today\./ },
 ];
 
 for (const look of ['plain', 'dawn', 'dusk'] as const) {

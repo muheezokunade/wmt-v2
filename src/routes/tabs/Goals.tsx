@@ -51,6 +51,15 @@ export function Component() {
   const cards = useMyShareCards(space.id, auth.user?.id);
   const { share, sheet } = useShareCard();
 
+  // G-13: the year Wrapped.
+  const wrapped = (
+    <p className={s.empty}>
+      <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
+        Your {today.getFullYear()} Wrapped
+      </Link>
+    </p>
+  );
+
   return (
     <>
       <TabHeader
@@ -63,19 +72,17 @@ export function Component() {
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
         {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
-        {view === '/goals/year' && (
+        {view === '/goals/year' && (cards.on ? (
+          <>
+            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
+            {wrapped}
+          </>
+        ) : (
           <div data-sky-end="" ref={skyEnd} >
-            {cards.on
-              ? <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
-              : <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month&apos;s goals feed them.</p>}
-            {/* G-13: the year Wrapped. */}
-            <p className={s.empty}>
-              <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
-                Your {today.getFullYear()} Wrapped
-              </Link>
-            </p>
+            <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month&apos;s goals feed them.</p>
+            {wrapped}
           </div>
-        )}
+        ))}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
       {sheet}
