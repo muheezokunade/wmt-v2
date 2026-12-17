@@ -9,7 +9,7 @@
  * platform flag merch_store is off; a payment already made is still recorded.
  */
 import { allowedOrigin, cors, reply, UUID } from './checkout';
-import { rpc, verify, type Env } from './handler';
+import { rpc, verify, type Env } from './backend';
 import { batchSize, bounds, SUBREQUEST_BUDGET } from './limits';
 
 /** Our references for orders. Memberships use wmt_…, so one can never be taken for the other. */

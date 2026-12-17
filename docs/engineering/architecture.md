@@ -187,11 +187,8 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 
 From the codebase review for F-16 (13 Dec). Each has a file reference; the first two have a guard in CI.
 
-1. **Import cycle in the payments Worker:** `handler.ts` imports `checkout.ts` and `adminRefund.ts`, which
-   import `rpc`, `serviceHeaders` and `verify` back from `handler.ts`. It works (ES modules resolve it) but
-   makes the order of initialisation fragile. Fix: move those helpers into their own module. Left for the
-   payments owner (open PRs touch these files); `scripts/engineering/import-cycles.mjs` carries it as the
-   only known cycle and fails on any new one.
+1. **Import cycle in the payments Worker: fixed (MT-03).** `rpc`, `serviceHeaders`, `verify` and `Env` moved to `backend.ts`.
+   `scripts/engineering/import-cycles.mjs` carries no known cycle now and fails on any new one.
 2. **Belt thresholds in two places:** `src/lib/beltDefinitions.ts` and `private.belt_lines()`. Guarded by
    `src/lib/belts.contract.test.ts`, which fails when they differ.
 3. **The day score is computed twice:** `score()` in `src/lib/today.ts` for the instant ring and
