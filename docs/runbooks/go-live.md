@@ -55,6 +55,12 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
    Then set the repository variable **`LIVE_WORKERS`** to `quran,registration,notify`. The next main build (any merge) points the app and the website at them. Payments aren't in the beta. Add `payments` to `LIVE_WORKERS` only after the `payments` step and the Paystack webhook are set.
    - Then `check`: the Workers listed.
+   **The looks (19 Dec, only on Muheez's yes; no workflow to run).** Do it before step 6, so the owner and the beta families see them from their first screen.
+   - Merge the pull request marked **for go-live** (TH-01). Merging it builds production with Dawn, Dusk and Auto on.
+   - Wait for **Deploy to Cloudflare Pages** on `main` to go green. Its "Which build this is" step says `Looks: true`.
+   - Open the production app in a private window: the sign-in page shows Dawn by day and Dusk by night. The public website stays as it was.
+   - After step 6, on a phone: Settings → Look says **Auto**. Pick **Plain**, close the app, open it again: it's still Plain. Then pick Auto again.
+   - **What members get:** Auto until they choose: Dawn from Fajr, Dusk from Maghrib, by their own city. Without a city it's 06:00 and 18:30. The choice is kept on each phone, so a new phone starts in Auto.
 6. **Owner.** Muheez signs in on production and gives his name on the welcome screen. Go live → step `owner`, first name `Muheez`. It stops unless exactly one profile has that first name. The run summary shows that account's **email domain only** (for example `gmail.com`) and when it was created, so Muheez can confirm it picked his account.
 7. **The beta families.** Go live → **`move`**, families `Falah, Himmah, Sabr`, cutover date (docs/runbooks/migration-switch.md, "The beta"). It needs `OLD_APP_DB_URL` in the production environment. The dry run is Actions → Migration dry run → families `Falah, Himmah, Sabr`; the 12 Dec run was clean.
    - **Then an admin pairs the unpaired members in Falah, Himmah and Sabr** (Dec-57). Buddies stay one-to-one. In Admin → Members, each family lists its unpaired members first, with Brother/Sister. The 12 Dec dry run had 9 such pairs: the old app had no gender for one of the two. The move isn't re-run for pairs.
@@ -70,4 +76,5 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
 - A Worker step failed: nothing else changed. Read the run's error (it never prints a key), fix the secret it names, and run the step again.
 - A bad Worker version is live: take its name out of `LIVE_WORKERS` (the next build stops using it). Then revert the change through a pull request and run the step again from `main`. Go live runs only from `main`.
+- **The looks need to go off:** set the repository variable `LOOKS_OFF` to `true`, then open the newest **Deploy to Cloudflare Pages** run on `main` and choose **Re-run all jobs**. Everyone sees Plain once the app updates itself, which it checks for every minute while it's open. What members picked is kept. To turn them back on, delete the variable and re-run again.
 - Migrations: they only go forward. A fix is a new migration through a pull request, then step 2 again.

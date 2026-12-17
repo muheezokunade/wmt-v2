@@ -28,8 +28,8 @@ test.describe('Today: built-in salah', () => {
     // take the first "N%" in it (the labels and times have no %; the number comes before the line under it).
     const ring = hero.locator('div', { hasText: '%' }).first();
     const pct = async () => ((await ring.innerText()).match(/\d+\s*%/)?.[0] ?? '').replace(/\s+/g, '');
-    // A done action's dot on the arc is filled with the ink colour (DayArc); the sun is the accent.
-    const doneDots = hero.locator('svg circle[fill="var(--ink)"]');
+    // A done action's dot on the arc, in every look.
+    const doneDots = hero.locator('svg circle[data-done]');
     const before = await asr.getAttribute('aria-checked');
     const pctBefore = await pct();
     expect(pctBefore).toMatch(/^\d+%$/);
