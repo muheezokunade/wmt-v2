@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards';
+import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 
 /**
@@ -51,6 +53,14 @@ export function GoalsPreview() {
     // ?progress: part way through the month, so the rings and the bar have something to show.
     if (new URLSearchParams(window.location.search).has('progress')) qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]]));
     qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
+    // CARD-02, ?cards: the new share cards on, with this year's goals written, or none yet (?cards=new).
+    if (askedForCards()) {
+      qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS);
+      qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['g1', 150], ['g2', 30], ['g3', 5], ['g4', 1]]));
+      qc.setQueryData(yearGoalsKey(SPACE.id, USER.id, planningYear(today)), new URLSearchParams(window.location.search).get('cards') === 'new' ? [] : [
+        { title: 'Finish the Qur’an twice', pillar: 'faith' }, { title: 'Walk 6,000 steps every day', pillar: 'health' }, { title: 'Learn data analysis', pillar: 'learning' },
+      ]);
+    }
     return qc;
   });
   return (

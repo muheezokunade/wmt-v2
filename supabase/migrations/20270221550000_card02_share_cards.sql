@@ -104,7 +104,7 @@ declare
   v_settings public.space_settings%rowtype;
   v_hidden boolean;
   v_today date;
-  v_khatm date;
+  v_khatm jsonb;
   v_sunday date;
   v_family uuid;
   v_family_card jsonb;
@@ -123,13 +123,19 @@ begin
   -- Page 604 is passed when the running count crosses a multiple of 604; correcting a day moves it, as it should.
   if not v_hidden and private.can_use_quran(p_space) then
     with days as (
-      select d.day, d.pages,
-             coalesce((select start_page from public.quran_profiles where space_id = p_space and user_id = u), 1) - 1
-               + sum(d.pages) over (order by d.day) as read_to
-        from public.quran_reading_days d
-       where d.space_id = p_space and d.user_id = u and d.day <= v_today)
-    select max(day) into v_khatm from days where read_to / 604 > (read_to - pages) / 604;
-    if v_khatm < v_today - 13 then v_khatm := null; end if;
+      select d.day, d.pages, st.start,
+             st.start - 1 + sum(d.pages) over (order by d.day) as read_to
+        from public.quran_reading_days d,
+             (select coalesce((select start_page from public.quran_profiles where space_id = p_space and user_id = u), 1) as start) st
+       where d.space_id = p_space and d.user_id = u and d.day <= v_today and d.pages > 0
+    ), done as (
+      select day, read_to / 604 as khatm, start from days where read_to / 604 > (read_to - pages) / 604 order by day desc limit 1
+    )
+    select jsonb_build_object('finished_on', done.day,
+             -- How long it took, only when her log has the whole of it: not when she began part-way through.
+             'days', case when done.khatm > 1 or done.start = 1 then
+                       done.day - (select min(d.day) from days d where d.read_to > (done.khatm - 1) * 604) + 1 end)
+      into v_khatm from done where done.day >= v_today - 13;
   end if;
 
   v_family := private.current_family(u, p_space);
@@ -173,7 +179,7 @@ begin
   end if;
 
   return jsonb_build_object('on', true, 'worship_hidden', v_hidden,
-    'khatm', case when v_khatm is not null then jsonb_build_object('finished_on', v_khatm) end,
+    'khatm', v_khatm,
     'family', v_family_card, 'giving', v_giving);
 end;
 $$;

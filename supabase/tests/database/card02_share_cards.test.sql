@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(50);
 
 -- A: Aisha Bello (me), Bilqis, Cada (in my family, no consent), Dina (other family). O owns Space 1. Z is only in Space 2.
 insert into auth.users (id, email) select ('ca020000-0000-4000-8000-0000000000' || n)::uuid, 'card02-' || n || '@example.test'
@@ -87,6 +87,19 @@ reset role;
 insert into public.quran_reading_days (space_id, user_id, day, pages) values (pg_temp.s(1), pg_temp.u('0a'), '2026-12-12', 1), (pg_temp.s(1), pg_temp.u('0a'), '2026-12-15', 20);
 set local role authenticated;
 select is(pg_temp.cards() -> 'khatm' ->> 'finished_on', '2026-12-12', 'The day page 604 was read, not the last day of reading');
+select is(pg_temp.cards() -> 'khatm' -> 'days', 'null'::jsonb, 'Begun on page 301: how long it took isn''t claimed');
+reset role;
+update public.quran_profiles set start_page = 1 where user_id = pg_temp.u('0a');
+update public.quran_reading_days set pages = pages + 300 where user_id = pg_temp.u('0a') and day = '2026-12-01';
+set local role authenticated;
+select is(pg_temp.cards() -> 'khatm', '{"finished_on":"2026-12-12","days":12}'::jsonb, 'Begun on page 1: the first day to the last');
+reset role;
+insert into public.quran_reading_days (space_id, user_id, day, pages) values (pg_temp.s(1), pg_temp.u('0a'), '2026-12-17', 600);
+set local role authenticated;
+select is(pg_temp.cards() -> 'khatm', '{"finished_on":"2026-12-17","days":3}'::jsonb, 'A second khatm counts from where the first one ended');
+reset role;
+delete from public.quran_reading_days where user_id = pg_temp.u('0a') and day = '2026-12-17';
+set local role authenticated;
 select is(pg_temp.cards(2) -> 'khatm', 'null'::jsonb, 'Only in the Space it was read in');
 select pg_temp.at('2026-12-25T12:00:00Z');
 select is(pg_temp.cards() -> 'khatm' ->> 'finished_on', '2026-12-12', 'Offered for 14 days');

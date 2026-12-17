@@ -11,6 +11,7 @@ import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, ty
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
@@ -34,6 +35,7 @@ export function Component() {
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
+  const cards = useMyShareCards(space.id, userId);
 
   const [firstName, setFirstName] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -363,6 +365,24 @@ export function Component() {
             To leave your family, ask an admin.
           </p>
         </section>
+
+        {cards.on && (
+          <section className={s.section} aria-labelledby="cards-h">
+            <h2 id="cards-h">Share cards</h2>
+            <Toggle
+              title="Don’t offer me worship share cards"
+              subline="Hides Share for khatm, Faith goals and ayat. Nothing is ever shared unless you tap Share."
+              checked={cards.worship_hidden}
+              disabled={busy !== null}
+              onChange={(hidden) =>
+                void run('cards', async () => {
+                  await setWorshipCardsHidden(userId as string, hidden);
+                  await queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, userId) });
+                }, hidden ? 'You won’t be offered worship share cards.' : 'You’ll be offered worship share cards again.')
+              }
+            />
+          </section>
+        )}
 
         <section className={s.section} aria-labelledby="data-h">
           <h2 id="data-h">Your data</h2>

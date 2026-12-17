@@ -4,6 +4,7 @@ import {
   beltCard, familyWeekCard, givingCard, goalAchievedCard, inviteCard, khatmCard, manifestoCard, monthCard, perfectDayCard, streakCard,
   wrappedCard, yearGoalsCard, type CardDay, type ShareCard,
 } from '../../lib/shareCard';
+import type { MyShareCards } from '../../lib/shareCards';
 import { seasonCard, type SeasonStandings } from '../../lib/seasons';
 import { weeklyStoryCard } from '../../lib/weeklyStory';
 
@@ -73,6 +74,15 @@ export const EDGES: Sample[] = [
   { id: 'giving-large', name: 'Giving, millions', where: 'Money → Donations', card: givingCard({ month: '2026-09-01', totalKobo: 12_849_900_000 }) },
   { id: 'giving-small', name: 'Giving, under ₦10,000', where: 'Money → Donations', card: givingCard({ month: '2026-09-01', totalKobo: 950_000 }) },
 ];
+
+/** What my_share_cards gives a member with every new card to offer, for the previews' ?cards. */
+export const SAMPLE_CARDS: MyShareCards = {
+  on: true, worship_hidden: false,
+  khatm: { finished_on: '2026-11-28', days: 47 },
+  family: { name: 'Ihsan', from: '2026-12-07', to: '2026-12-13', target: 80, pct: 86, people: 5, names: ['Muheez', 'Abdullah', 'Halimah', 'Yusuf', 'Zainab'] },
+  giving: { month: '2026-12-01', total_kobo: '24500000', givers: 12 },
+};
+export const askedForCards = () => new URLSearchParams(window.location.search).has('cards');
 
 /** Pictures drawn here to stand in for a member's photo: one glaring white, one busy, one dark. */
 export function samplePhoto(kind: 'bright' | 'busy' | 'dark'): Backdrop {
