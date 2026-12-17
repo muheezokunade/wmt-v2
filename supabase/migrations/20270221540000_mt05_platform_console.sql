@@ -1,7 +1,7 @@
 -- MT-05 (#27, 17 Dec): the platform console (/admin/platform), for WMT's owner after the second sign-in step. Off until
 -- the platform flag `platform_console` is turned on.
---   * Every Space: its owner, how many members, how active, its price and whether it's open. Counts only: no names but
---     the owner's, and nothing anyone wrote.
+--   * Every Space: its owner, how many members, how active, its price and whether it's open. Counts only: no names or emails
+--     but the owner's, and nothing anyone wrote.
 --   * Pause a Space, with a reason. Nothing in it is ticked, missed or charged, and nobody joins. Opening it again
 --     makes the days it was closed free for everyone, and moves every open deadline on by the time it was closed.
 --   * Let a Space charge the price it asked for (MT-01), say no, or take that back while nobody is paying.
