@@ -1,6 +1,6 @@
 # Pull request #492
 
-Commit `4a33fb14acddc2aa21758598f5c73e6d9b66e51b`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50074727823
+Commit `6e334e8dd03eaa658fa75ce4b757d5bf0de189db`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50083003038
 
 ## 390 px
 
@@ -88,6 +88,18 @@ Commit `4a33fb14acddc2aa21758598f5c73e6d9b66e51b`, run https://github.com/muheez
 - [today-tick-sheet](390/today-tick-sheet.png)
 - [verify-certificate](390/verify-certificate.png)
 - [weekly-story-member](390/weekly-story-member.png)
+- [whatsapp-admin-dawn](390/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](390/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](390/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](390/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](390/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](390/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](390/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](390/whatsapp-two-ways-dusk.png)
+- [whatsapp-two-ways-plain](390/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](390/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](390/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](390/whatsapp-waiting-plain.png)
 
 ## 820 px
 
@@ -162,6 +174,18 @@ Commit `4a33fb14acddc2aa21758598f5c73e6d9b66e51b`, run https://github.com/muheez
 - [today-tick-sheet](820/today-tick-sheet.png)
 - [verify-certificate](820/verify-certificate.png)
 - [weekly-story-member](820/weekly-story-member.png)
+- [whatsapp-admin-dawn](820/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](820/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](820/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](820/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](820/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](820/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](820/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](820/whatsapp-two-ways-dusk.png)
+- [whatsapp-two-ways-plain](820/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](820/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](820/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](820/whatsapp-waiting-plain.png)
 
 ## 1440 px
 
@@ -236,4 +260,16 @@ Commit `4a33fb14acddc2aa21758598f5c73e6d9b66e51b`, run https://github.com/muheez
 - [today-tick-sheet](1440/today-tick-sheet.png)
 - [verify-certificate](1440/verify-certificate.png)
 - [weekly-story-member](1440/weekly-story-member.png)
+- [whatsapp-admin-dawn](1440/whatsapp-admin-dawn.png)
+- [whatsapp-admin-dusk](1440/whatsapp-admin-dusk.png)
+- [whatsapp-admin-plain](1440/whatsapp-admin-plain.png)
+- [whatsapp-question-dawn](1440/whatsapp-question-dawn.png)
+- [whatsapp-question-dusk](1440/whatsapp-question-dusk.png)
+- [whatsapp-question-plain](1440/whatsapp-question-plain.png)
+- [whatsapp-two-ways-dawn](1440/whatsapp-two-ways-dawn.png)
+- [whatsapp-two-ways-dusk](1440/whatsapp-two-ways-dusk.png)
+- [whatsapp-two-ways-plain](1440/whatsapp-two-ways-plain.png)
+- [whatsapp-waiting-dawn](1440/whatsapp-waiting-dawn.png)
+- [whatsapp-waiting-dusk](1440/whatsapp-waiting-dusk.png)
+- [whatsapp-waiting-plain](1440/whatsapp-waiting-plain.png)
 
