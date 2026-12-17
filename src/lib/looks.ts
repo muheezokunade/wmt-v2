@@ -15,7 +15,7 @@ export function parseLook(value: unknown): LookChoice {
 
 export function isPublicLookRoute(pathname: string): boolean {
   const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  return ['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
+  return ['/', '/about', '/how-it-works', '/rules', '/manifesto', '/2027', '/dev/website'].includes(path)
     || /^(?:\/dev)?\/join(?:\/|$)/.test(path)
     || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path);
 }
@@ -93,10 +93,12 @@ const skyRoutes: Record<string, string> = {
   '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
   '/goals/year': 'goals', '/goals/archive': 'goals',
   '/you': 'you', '/community/family': 'family', '/today/close': 'close',
+  '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto',
   '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
   '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
   '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
   '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
+  '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto',
 };
 
 let pending: Look | undefined;
