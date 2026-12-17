@@ -289,6 +289,27 @@ describe('SESS-01: signed in until they sign out', () => {
     expect(screen.getByText(/You're still signed in/)).toBeTruthy();
     expect(screen.queryByLabelText('Email')).toBeNull();
   });
+
+  it('gives the same way out on the page Google comes back to', async () => {
+    renderApp('/auth/callback', { auth: { status: 'reconnecting', user: null } });
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('tries again once a connection has held, not each time it flickers', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    renderApp('/goals', { auth: { status: 'reconnecting', user: null } });
+    await screen.findByRole('heading', { level: 1, name: 'Reconnecting…' });
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 3; i += 1) { window.dispatchEvent(new Event('online')); vi.advanceTimersByTime(500); window.dispatchEvent(new Event('offline')); vi.advanceTimersByTime(5000); }
+      expect(reload).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('online'));
+      vi.advanceTimersByTime(2000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
 });
 
 describe('the sign-in callback says which sign-in failed (#27 item 7)', () => {

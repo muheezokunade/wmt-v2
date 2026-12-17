@@ -98,6 +98,9 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** How long a connection has to hold before the Reconnecting screen tries again by itself. */
+const STEADY_MS = 1500;
+
 /**
  * SESS-01: the member is signed in, but the app couldn't reach Supabase to carry on. It carries on by itself when the
  * connection is back. A reload starts a fresh attempt; the client would otherwise wait a minute after a failed one.
@@ -106,9 +109,13 @@ export function Reconnecting() {
   const navigate = useNavigate();
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    const again = () => window.location.reload();
-    window.addEventListener('online', again);
-    return () => window.removeEventListener('online', again);
+    // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
+    let held: number | undefined;
+    const back = () => { window.clearTimeout(held); held = window.setTimeout(() => window.location.reload(), STEADY_MS); };
+    const gone = () => window.clearTimeout(held);
+    window.addEventListener('online', back);
+    window.addEventListener('offline', gone);
+    return () => { gone(); window.removeEventListener('online', back); window.removeEventListener('offline', gone); };
   }, []);
   return (
     <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
