@@ -129,6 +129,7 @@
   background: var(--look-glass);
   border: 1px solid var(--look-glass-border);
   box-shadow: var(--look-glass-shadow);
+  -webkit-backdrop-filter: blur(var(--look-glass-blur));
   backdrop-filter: blur(var(--look-glass-blur));
   border-radius: var(--look-card-radius);
   padding: .625rem .25rem;
