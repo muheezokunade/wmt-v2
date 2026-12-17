@@ -1,11 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
 import { checkScreen, hasMember, signIn, watch } from './support';
 
-const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+// Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 
 async function noAxeFailures(page: Page, name: string) {
-  await page.addScriptTag({ path: axePath });
+  await page.evaluate(axe);
   expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({
     // The previews stand alone, without the app's own <main>.
     rules: { region: { enabled: false }, 'landmark-one-main': { enabled: false } },
