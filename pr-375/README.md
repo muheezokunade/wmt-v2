@@ -1,6 +1,6 @@
 # Pull request #375
 
-Commit `797d9a9dc151ec0dbbf6e17400d86b132ea9964b`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49993137842
+Commit `0b8932c2444f4da86b3c250da9d154d6f982181c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/49994796006
 
 ## 390 px
 
@@ -31,7 +31,6 @@ Commit `797d9a9dc151ec0dbbf6e17400d86b132ea9964b`, run https://github.com/muheez
 - [app-you-settings](390/app-you-settings.png)
 - [app-you](390/app-you.png)
 - [ayah-sources](390/ayah-sources.png)
-- [belt-green-celebration](390/belt-green-celebration.png)
 - [close-your-day-history](390/close-your-day-history.png)
 - [extensions](390/extensions.png)
 - [ivory-cards](390/ivory-cards.png)
