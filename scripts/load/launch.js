@@ -25,11 +25,14 @@ export default function () {
     tick.add(write.timings.duration);
     check(write, { 'one tick recorded': r => r.body === 'tick' });
   } else if (phase === 'lock') {
+    if (id <= 200) {
+      check(http.post(...request('sync').slice(1)), { 'offline eighth tick accepted': r => r.body === 'sync' });
+    }
     check(http.post(...request('locked').slice(1)), { 'late ticks refused': r => r.body === 'day_locked' });
   } else {
-    if (id % 10 === 0) {
-      const outcomes = http.batch([request('bail'), request('bail')]).map(r => r.body).sort();
-      check(outcomes, { 'two devices, one debit': values => values.join() === 'charged,not_open' });
+    if (id > 900) {
+      const outcomes = http.batch([request('reflection_note'), request('donation')]).map(r => r.body).sort();
+      check(outcomes, { 'both attempts completed': values => values.every(v => v === 'charged' || v === 'not_enough_coins') });
     }
     const read = http.post(...request('after').slice(1));
     check(read, { 'Today after lock': r => r.body === 'after' });

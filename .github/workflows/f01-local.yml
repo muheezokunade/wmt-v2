@@ -51,6 +51,6 @@ jobs:
             echo '### F-01 · 1,000 local synthetic members'
             echo 'Compressed rule clock. Local database RPCs only. No hosted capacity, email delivery or real payments tested.'
             echo '~~~'
-            grep -E 'today_ms|tick_ms|checks|iterations|http_req_failed|first batch|23:00|23:30|resources' "$RUNNER_TEMP/launch.log" || true
+            grep -E 'today_ms|tick_ms|checks|iterations|http_req_failed|first batch|23:00|23:30|resources|p95 pool|A-01|batches' "$RUNNER_TEMP/launch.log" || true
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
