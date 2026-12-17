@@ -18,4 +18,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm exec -- vitest run scripts/resilience/f17-scenarios.test.mjs --reporter=verbose
+      - run: npm exec -- vitest run scripts/resilience/f17-scenarios.test.mjs workers/payments/src/handler.test.ts src/routes/auth/signInEmail.test.tsx --reporter=verbose
+      - run: node --test scripts/testing/f13-preview-smoke.node.mjs
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - run: supabase test db supabase/tests/database/a03_notification_claim.test.sql
+      - run: python3 scripts/resilience/postgres.py

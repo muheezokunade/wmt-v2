@@ -73,6 +73,14 @@ describe('A-03: the duplicate flag', () => {
     const refunded = { ...second, status: 'reversed' };
     expect(openDuplicate(refunded, [refunded, first])).toBe(false);
   });
+  it('stands for a payment flagged as the second of two open checkouts, however far apart, and only for that one', () => {
+    const [second, first] = pair;
+    const flagged = { ...second, possible_duplicate: false, duplicate: true };
+    const older = { ...first, recorded_at: '2026-11-12T09:00:00Z' };
+    expect(openDuplicate(flagged, [flagged, older])).toBe(true);
+    expect(openDuplicate({ ...older, possible_duplicate: true }, [flagged, older])).toBe(false);
+    expect(openDuplicate({ ...flagged, status: 'reversed' }, [flagged, older])).toBe(false);
+  });
   it('ignores another member, another kind of payment and an older month', () => {
     const [second, first] = pair;
     for (const other of [{ ...first, user: 'mariam' }, { ...first, kind: 'donation' }, { ...first, recorded_at: '2026-11-12T09:00:00Z' }]) {
