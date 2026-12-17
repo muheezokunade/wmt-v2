@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
 import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
-import { dropPushHere } from '../pushOff';
+import { dropPushHere, keepPushHere } from '../pushOff';
 import { watchUser } from './session';
 
 /** Keeps the signed-in user in React state. Clears cached data when someone signs out. */
@@ -38,14 +38,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // SESS-01b: a browser nobody is signed in on gets no notifications, however the sign-in ended (here, from another
   // device, or by an admin). Tried again when the connection is back, in case signing out happened without one.
-  const signedOut = state.status === 'signed-out';
+  // Signed in, the other way round: our server is told again about a device whose notifications are on, in case it lost it.
+  // Known gap, for after the beta: with "Stay signed in" off, a second tab is signed out on its own and ends the one
+  // subscription both tabs share. The first tab would have to be asked (BroadcastChannel).
+  const push = state.status === 'signed-out' ? 'drop' : state.status === 'signed-in' ? 'keep' : null;
+  const userId = state.user?.id ?? null;
   useEffect(() => {
-    if (!signedOut) return undefined;
-    const drop = () => void dropPushHere();
-    drop();
-    window.addEventListener('online', drop);
-    return () => window.removeEventListener('online', drop);
-  }, [signedOut]);
+    if (!push) return undefined;
+    const settle = () => void (push === 'drop' ? dropPushHere() : keepPushHere());
+    settle();
+    window.addEventListener('online', settle);
+    return () => window.removeEventListener('online', settle);
+  }, [push, userId]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

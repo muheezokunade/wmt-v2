@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const rpc = vi.fn();
 const select = vi.fn();
 vi.mock('./supabase', () => ({ supabase: () => ({ rpc, from: () => ({ select }) }) }));
-const { TELL_MS, dropPushHere, stopPushEverywhere, stopPushHere } = await import('./pushOff');
+const { TELL_MS, doneLeaving, dropPushHere, keepPushHere, stopPushEverywhere, stopPushHere } = await import('./pushOff');
 
 const unsubscribe = vi.fn();
-const here = (subscribed: boolean) => Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
-  getRegistration: async () => ({ pushManager: { getSubscription: async () => (subscribed ? { endpoint: 'https://push.test/phone', unsubscribe } : null) } }),
+const subscription = (name: string) => ({ endpoint: `https://push.test/${name}`, unsubscribe, toJSON: () => ({ endpoint: `https://push.test/${name}`, keys: { p256dh: 'k', auth: 'a' } }) });
+const here = (subscribed: boolean, name = 'phone') => Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {
+  getRegistration: async () => ({ pushManager: { getSubscription: async () => (subscribed ? subscription(name) : null) } }),
 } });
 const device = (name: string) => ({ endpoint: `https://push.test/${name}`, p256dh: 'k', auth: 'a', user_agent: name });
 
-beforeEach(() => { rpc.mockReset().mockResolvedValue({ error: null }); select.mockReset(); unsubscribe.mockReset().mockResolvedValue(true); here(true); });
+beforeEach(() => { doneLeaving(); rpc.mockReset().mockResolvedValue({ error: null }); select.mockReset(); unsubscribe.mockReset().mockResolvedValue(true); here(true); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
 
 describe('SESS-01b: signing out stops notifications', () => {
@@ -69,5 +70,60 @@ describe('SESS-01b: signing out stops notifications', () => {
     expect(rpc.mock.calls.filter(([name]) => name === 'save_push_subscription')).toHaveLength(2);
     select.mockResolvedValue({ data: null, error: new Error('offline') });
     await expect(stopPushEverywhere()).rejects.toThrow('offline');
+  });
+
+  it('never waits for the browser either', async () => {
+    vi.useFakeTimers();
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: () => new Promise(() => undefined) } });
+    let left = false;
+    void stopPushHere().then(() => { left = true; });
+    await vi.advanceTimersByTimeAsync(TELL_MS);
+    expect(left).toBe(true);
+  });
+
+  it('the connection drops halfway through signing out everywhere: every device is back once it opens again', async () => {
+    const server = new Map(['phone', 'laptop'].map((name) => [`https://push.test/${name}`, name]));
+    let up = true;
+    rpc.mockImplementation(async (name: string, args: { p_endpoint: string }) => {
+      if (!up) throw new TypeError('Failed to fetch');
+      if (name === 'save_push_subscription') server.set(args.p_endpoint, 'back'); else server.delete(args.p_endpoint);
+      return { error: null };
+    });
+    select.mockResolvedValue({ data: [device('phone'), device('laptop')], error: null });
+    const putBack = await stopPushEverywhere();
+    up = false;                     // signOut is called now, and fails
+    await putBack();
+    doneLeaving();
+    expect(server.size, 'lost on the server, while both browsers still say "on"').toBe(0);
+    await keepPushHere();           // still no connection: nothing breaks
+    up = true;
+    await keepPushHere();           // the phone, when it's back online
+    here(true, 'laptop');
+    await keepPushHere();           // the laptop, when WMT is next opened there
+    expect([...server.keys()].sort()).toEqual(['https://push.test/laptop', 'https://push.test/phone']);
+  });
+
+  it('a save on its way when she signs out can\'t bring the device back', async () => {
+    const order: string[] = [];
+    let finish = () => undefined as void;
+    rpc.mockImplementation((name: string) => {
+      if (name === 'save_push_subscription') return new Promise((resolve) => { finish = () => { order.push('saved'); resolve({ error: null }); }; });
+      order.push('removed');
+      return Promise.resolve({ error: null });
+    });
+    void keepPushHere();
+    await vi.waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    const leaving = stopPushHere();
+    void keepPushHere();            // the connection blinks while she's signing out
+    finish();
+    await leaving;
+    expect(order).toEqual(['saved', 'removed']);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps nothing for a browser with notifications off', async () => {
+    here(false);
+    await keepPushHere();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

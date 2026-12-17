@@ -1,5 +1,5 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
-import { stopPushEverywhere, stopPushHere } from '../pushOff';
+import { doneLeaving, stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
 import { setStaySignedIn } from './storage';
@@ -137,6 +137,7 @@ export async function signOut(): Promise<void> {
     await supabase().auth.signOut({ scope: 'local' });
   } finally {
     window.clearTimeout(enough);
+    doneLeaving();
     letSignInGo(false);
   }
   setStaySignedIn(true);
@@ -149,11 +150,16 @@ export async function signOut(): Promise<void> {
  */
 export async function signOutEverywhere(): Promise<void> {
   if (!navigator.onLine) throw new SignInError('network', 'offline');
-  const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
-  const { error } = await supabase().auth.signOut({ scope: 'global' });
-  if (error) {
-    await putPushBack();
-    throw toSignInError(error);
+  try {
+    const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
+    const { error } = await supabase().auth.signOut({ scope: 'global' });
+    if (error) {
+      // If the connection has gone this fails too. Then each device saves itself again when it next opens (keepPushHere).
+      await putPushBack();
+      throw toSignInError(error);
+    }
+  } finally {
+    doneLeaving();
   }
   setStaySignedIn(true);
 }

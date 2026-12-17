@@ -27,17 +27,45 @@ export async function dropPushHere(): Promise<void> {
   }
 }
 
+/** Set while this device is signing out, so a save can't land after the removal and bring its notifications back. */
+let leaving = false;
+let saving: Promise<void> = Promise.resolve();
+
+/**
+ * Signed in, with notifications on in this browser: make sure our server still knows the device. Its record can be lost
+ * when the connection drops halfway through "Sign out everywhere", and nothing else would save it again. Asked each time
+ * the app opens and when the connection is back, so every device puts itself right. One that really was signed out has
+ * no sign-in to ask with.
+ */
+export function keepPushHere(): Promise<void> {
+  if (leaving || !navigator.onLine) return saving;
+  saving = (async () => {
+    const device = (await thisDevice())?.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } } | undefined;
+    if (leaving || !device?.endpoint || !device.keys?.p256dh || !device.keys.auth) return;
+    await supabase().rpc('save_push_subscription', {
+      p_endpoint: device.endpoint, p_p256dh: device.keys.p256dh, p_auth: device.keys.auth, p_user_agent: navigator.userAgent.slice(0, 300),
+    });
+  })().catch(() => undefined);   // asked again next time
+  return saving;
+}
+
 /** Before this device signs out, while its sign-in still works: no more pushes to it. Never stops the sign-out. */
 export async function stopPushHere(): Promise<void> {
-  const device = await thisDevice();
-  if (!device) return;
-  if (navigator.onLine) {
-    const tell = async () => { await supabase().rpc('remove_push_subscription', { p_endpoint: device.endpoint }); };
-    await Promise.race([tell().catch(() => undefined), new Promise((resolve) => { setTimeout(resolve, TELL_MS); })]);
-  }
+  leaving = true;
+  const tell = async () => {
+    if (!navigator.onLine) return;
+    await saving;
+    const device = await thisDevice();
+    if (device) await supabase().rpc('remove_push_subscription', { p_endpoint: device.endpoint });
+  };
+  // The whole of it is cut short, the browser's own part too: signing out never waits longer than this.
+  await Promise.race([tell().catch(() => undefined), new Promise((resolve) => { setTimeout(resolve, TELL_MS); })]);
   // Not waited for: with no connection a browser can take its time, and it finishes by itself.
   void dropPushHere();
 }
+
+/** The sign-out is over, done or not: the next sign-in here may keep its notifications. */
+export function doneLeaving(): void { leaving = false; }
 
 type Device = { endpoint: string; p256dh: string; auth: string; user_agent: string | null };
 
@@ -46,6 +74,8 @@ type Device = { endpoint: string; p256dh: string; auth: string; user_agent: stri
  * the others put back. Returns a way to put them all back, for when the sign-out itself then fails.
  */
 export async function stopPushEverywhere(): Promise<() => Promise<void>> {
+  leaving = true;
+  await saving;
   const { data, error } = await supabase().from('push_subscriptions').select('endpoint,p256dh,auth,user_agent');
   if (error) throw error;
   const devices = (data ?? []) as Device[];
