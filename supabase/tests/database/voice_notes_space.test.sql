@@ -25,24 +25,37 @@ create function pg_temp.sees(p_mime text) returns text language sql as $$
   select coalesce(string_agg(kind || ' ' || visibility, ', ' order by kind, visibility), 'nothing') from public.files
    where mime = p_mime and space_id::text like 'd7a00000-%' $$;
 
+-- AUD-02: the files Worker records each upload for the member (members can't write file rows).
+create function pg_temp.record(p_space text, p_kind text, p_mime text, p_seconds smallint, p_visibility text) returns void
+language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  r := public.create_uploaded_file(gen_random_uuid(), 'd7a00000-0000-4000-8000-0000000000e1', p_space::uuid, p_kind, p_mime, 1000, p_seconds, p_visibility);
+  perform public.file_stored((r ->> 'id')::uuid);
+end $$;
+
 -- Recorded before the change, or by the older app: nothing asked for (audio/ogg here).
+select lives_ok($$ select pg_temp.record('d7a00000-0000-4000-8000-0000000000a1', 'reflection_note', 'audio/ogg', 300::smallint, 'private'),
+                          pg_temp.record('d7a00000-0000-4000-8000-0000000000a1', 'buddy_note', 'audio/ogg', 120::smallint, 'private') $$,
+  'a note uploaded without asking for more');
 select pg_temp.act_as('d7a00000-0000-4000-8000-0000000000e1');
-select lives_ok($$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds) values
-  ('d7a00000-0000-4000-8000-0000000000a1', 'reflection_note', 'audio/ogg', 1000, 300),
-  ('d7a00000-0000-4000-8000-0000000000a1', 'buddy_note', 'audio/ogg', 1000, 120) $$, 'a note uploaded without asking for more');
 select is(pg_temp.sees('audio/ogg'), 'buddy_note private, reflection_note private', 'is private, and its owner can play it');
+reset role;
 -- Recorded after being told that everyone can hear it (audio/webm here).
-select lives_ok($$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds, visibility) values
-  ('d7a00000-0000-4000-8000-0000000000a1', 'reflection_note', 'audio/webm', 1000, 300, 'space'),
-  ('d7a00000-0000-4000-8000-0000000000a1', 'buddy_note', 'audio/webm', 1000, 120, 'space') $$, 'a reflection and a buddy note can be for the whole Space');
+select lives_ok($$ select pg_temp.record('d7a00000-0000-4000-8000-0000000000a1', 'reflection_note', 'audio/webm', 300::smallint, 'space'),
+                          pg_temp.record('d7a00000-0000-4000-8000-0000000000a1', 'buddy_note', 'audio/webm', 120::smallint, 'space') $$,
+  'a reflection and a buddy note can be for the whole Space');
 
 -- Nothing else can be opened this way.
-select throws_ok(format($$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds, visibility) values
-  ('d7a00000-0000-4000-8000-0000000000a1', %L, %L, 1000, %s, 'space') $$, k, m, d), '23514', null, k || ' can''t be opened to the Space here')
+select throws_ok(format($$ select pg_temp.record('d7a00000-0000-4000-8000-0000000000a1', %L, %L, %s::smallint, 'space') $$, k, m, d),
+  '23514', null, k || ' can''t be opened to the Space here')
   from (values ('donation_proof', 'image/jpeg', 'null'), ('journal_note', 'audio/webm', '60'), ('community_voice_note', 'audio/webm', '60'), ('post_voice_note', 'audio/webm', '60')) v(k, m, d);
+select pg_temp.act_as('d7a00000-0000-4000-8000-0000000000e1');
 select throws_ok($$ update public.files set visibility = 'space' where mime = 'audio/ogg' $$, '42501', null, 'an older note can''t be opened afterwards');
-select throws_ok($$ insert into public.files (space_id, kind, mime, size_bytes, duration_seconds, visibility) values
-  ('d7a00000-0000-4000-8000-0000000000a2', 'reflection_note', 'audio/webm', 1000, 300, 'space') $$, '42501', null, 'nor can one be put in another Space');
+reset role;
+select throws_ok($$ select pg_temp.record('d7a00000-0000-4000-8000-0000000000a2', 'reflection_note', 'audio/webm', 300::smallint, 'space') $$,
+  '42501', null, 'nor can one be put in another Space');
 
 -- Who can play them.
 select pg_temp.act_as('d7a00000-0000-4000-8000-0000000000e2');
