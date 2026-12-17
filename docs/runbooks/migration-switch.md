@@ -11,6 +11,7 @@ The move itself is built and rehearsed every week (MG-02's dry run). This page i
   - obligations, pardons and plans as expected
 - [ ] **Read access** for `wmt_migration_ro` on the 16 tables plus `pardon_requests`, `pardon_request_reviewers`, `pardon_votes`, `comeback_plans`, `pip_plans` and `rants` (each export file is empty, not failing, without it), and read-only access to the old app's media files: the journal voice note and the rant images and voice note (Dec-49, Dec-53).
 - [ ] **Production is ready:** every item in `docs/production-checklist.md` ticked, migrations applied, the WMT owner set.
+- [ ] **Every older account has a profile (MG-02b).** Applying migrations runs `20270221380000_mg02b_profiles_backfill`, which prints `profiles added for older accounts: N`. Then this must print 0: `select count(*) from auth.users u where not exists (select 1 from public.profiles p where p.id = u.id);`
 - [ ] **A backup** of production from that night (F-09), and its restore test green.
 - [ ] **Free day:** the switch day is a free day in both apps, so nobody's day is cut in half.
 
