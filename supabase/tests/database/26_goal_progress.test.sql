@@ -34,6 +34,7 @@ insert into public.tasks (id, space_id, owner_id, goal_id, title, must, effectiv
    'd1500000-0000-4000-8000-0000000000b2', 'Read 10 pages', false, '2027-03-01', null),
   ('d1500000-0000-4000-8000-0000000000c4', 'd1500000-0000-4000-8000-0000000000a1', 'd1500000-0000-4000-8000-0000000000e2',
    'd1500000-0000-4000-8000-0000000000b3', 'Walk', false, '2027-03-01', null);
+alter table public.task_days disable trigger task_days_lock;   -- AUD-01: history is seeded, not ticked
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
 select 'd1500000-0000-4000-8000-0000000000a1', t::uuid, o::uuid, d::date, done, now(), gen_random_uuid()
   from (values
@@ -45,6 +46,7 @@ select 'd1500000-0000-4000-8000-0000000000a1', t::uuid, o::uuid, d::date, done, 
     ('d1500000-0000-4000-8000-0000000000c3', 'd1500000-0000-4000-8000-0000000000e1', '2027-02-28', true),   -- another month
     ('d1500000-0000-4000-8000-0000000000c4', 'd1500000-0000-4000-8000-0000000000e2', '2027-03-02', true)
   ) v (t, o, d, done);
+alter table public.task_days enable trigger task_days_lock;
 
 create function pg_temp.act_as(p_user text) returns void language plpgsql as $$
 begin

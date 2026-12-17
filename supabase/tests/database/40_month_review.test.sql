@@ -23,12 +23,16 @@ insert into public.tasks (id, space_id, owner_id, goal_id, title, must, effectiv
   ('a1300000-0000-4000-8000-0000000000c1', 'a1300000-0000-4000-8000-0000000000a1', 'a1300000-0000-4000-8000-0000000000e1', 'a1300000-0000-4000-8000-0000000000b1', 'Read', false, '2027-03-01'),
   ('a1300000-0000-4000-8000-0000000000c2', 'a1300000-0000-4000-8000-0000000000a1', 'a1300000-0000-4000-8000-0000000000e1', 'a1300000-0000-4000-8000-0000000000b2', 'Walk', false, '2027-03-01');
 -- Read ticked 8 days (80% of 10: HIT); Walk 5 (25% of 20: MISSED). Ticks made the evening of each day.
+alter table public.task_days disable trigger task_days_lock;   -- AUD-01: history is seeded, not ticked
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
 select 'a1300000-0000-4000-8000-0000000000a1', 'a1300000-0000-4000-8000-0000000000c1', 'a1300000-0000-4000-8000-0000000000e1', d, true, d + time '18:00', gen_random_uuid()
   from generate_series('2027-03-20'::date, '2027-03-27'::date, interval '1 day') d;
+alter table public.task_days enable trigger task_days_lock;
+alter table public.task_days disable trigger task_days_lock;   -- AUD-01: history is seeded, not ticked
 insert into public.task_days (space_id, task_id, owner_id, day, done, ticked_at, mutation_id)
 select 'a1300000-0000-4000-8000-0000000000a1', 'a1300000-0000-4000-8000-0000000000c2', 'a1300000-0000-4000-8000-0000000000e1', d, true, d + time '18:00', gen_random_uuid()
   from generate_series('2027-03-20'::date, '2027-03-24'::date, interval '1 day') d;
+alter table public.task_days enable trigger task_days_lock;
 -- Her days: 18 met, 4 perfect, 6 missed, 2 on leave.
 insert into public.day_results (space_id, user_id, day, status, tasks_total, tasks_done, pct)
 select 'a1300000-0000-4000-8000-0000000000a1', 'a1300000-0000-4000-8000-0000000000e1', '2027-03-01'::date + n,

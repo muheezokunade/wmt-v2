@@ -33,10 +33,12 @@ insert into public.journal_entries (space_id,user_id,day,gratitude,mood,client_i
   ('00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000011','2026-11-24','My gratitude',4,gen_random_uuid()),
   ('00000000-0000-0000-0000-000000000021','00000000-0000-0000-0000-000000000012','2026-11-24','Someone else’s gratitude',5,gen_random_uuid());
 select set_config('wmt.test_now','2026-11-29T16:00:00Z',true);
+alter table public.task_days disable trigger task_days_lock;   -- AUD-01: history is seeded, not ticked
 insert into public.task_days (space_id,task_id,owner_id,day,done,ticked_at,mutation_id)
 select space_id,id,owner_id,logged.day,true,logged.day + time '15:00',gen_random_uuid()
   from public.tasks cross join (values ('2026-11-24'::date),('2026-11-29'::date)) logged(day)
  where owner_id='00000000-0000-0000-0000-000000000011' and builtin is not null;
+alter table public.task_days enable trigger task_days_lock;
 
 select ok(not has_function_privilege('anon','public.my_weekly_story(uuid)','EXECUTE'),'Signed-out visitors cannot request stories');
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000011","role":"authenticated"}',true);
