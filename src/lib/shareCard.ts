@@ -1,174 +1,218 @@
-import logoOnLightUrl from '../assets/brand/wmt-coloured-on-light.svg';
+import { BELTS } from './beltDefinitions';
+import type { Sky } from './cardCanvas';
+import type { Pillar } from './goals';
 
 /**
- * G-11: share cards (9:16, 1080 by 1920) in the app's story style (canvas "Weekly story"): an ivory
- * panel (Muheez, 12 Dec: #f8f4ea for every card, the belt included; no black-and-gold), a CAPS label, a big light number, a bold line and a muted line, the official logo and
- * "One day. One goal. One another." Drawn on a canvas in Manrope, then shared through the phone's
- * share sheet (WhatsApp status is in it) or saved on a computer. No data leaves the phone except
- * what the member chooses to share.
+ * CARD-02 (Muheez, 17 Dec; docs/design/share-cards-v2): share cards, 1080 by 1920. The member's own photo, or the
+ * app's sky, under a dark scrim; her name, family and belt top left and the logo top right; then a big figure, a
+ * line, a picture of it (the week, the month, the belts) and up to three figures, from the bottom up. Drawn on the
+ * phone and shared through its share sheet, or saved on a computer. The photo is never stored or sent by the app.
+ *
+ * What a card may say (Muheez): nothing about prayers; no other member's full name, coins, misses or donations.
  */
+export type CardVisual =
+  | { kind: 'ticks'; count: number }
+  | { kind: 'week'; days: { letter: string; on: boolean }[] }
+  | { kind: 'belts'; reached: number }
+  | { kind: 'dots'; on: boolean[] }
+  | { kind: 'bars'; values: { letter: string; pct: number }[] }
+  | { kind: 'progress'; pct: number }
+  | { kind: 'people'; names: string[] }
+  | { kind: 'goals'; goals: { title: string; pillar: Pillar }[] }
+  | { kind: 'code'; label: string; code: string }
+  | { kind: 'lines'; lines: string[] };
+
 export type ShareCard = {
+  sky: Sky;
   /** CAPS label, e.g. "PERFECT DAY". */
   label: string;
-  /** The big figure, e.g. "100" or "30". */
-  value: string;
-  /** Next to the figure, e.g. "%" or "days". */
+  /** The big figure, e.g. "100", "22" or "Green". */
+  value?: string;
+  /** Next to the figure, e.g. "%" or "/30". */
   unit?: string;
+  /** Words in place of the figure, e.g. "Bismillah." */
+  title?: string;
+  titleSize?: number;
+  /** Arabic in place of the figure (khatm). */
+  arabic?: string;
   /** The bold line under it. */
-  line: string;
-  /** The muted line, e.g. the date. */
+  line?: string;
+  /** A quieter line after that. */
   sub?: string;
-  /** Panel colours (tokens: tint and label of the area). */
-  tint?: string;
-  accent?: string;
+  visual?: CardVisual;
+  /** Up to three figures under a rule. */
+  stats?: { value: string; label: string }[];
+  /** A community card has no one member's name on it. */
+  community?: boolean;
+  /** Khatm, ayat and Faith goals: hidden by "Don't offer me worship share cards". */
+  worship?: boolean;
 };
 
-/** Cards the app offers. */
-export function perfectDayCard(day: string, done: number): ShareCard {
+const n = (x: number) => x.toLocaleString('en-GB');
+const dateIn = (options: Intl.DateTimeFormatOptions) => (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+const shortDay = dateIn({ weekday: 'short' });
+const dayMonth = dateIn({ day: 'numeric', month: 'long' });
+const stats = (...items: (false | null | undefined | 0 | '' | { value: string; label: string })[]) => items.filter(Boolean) as { value: string; label: string }[];
+const plural = (count: number, one: string, many = `${one}s`) => (count === 1 ? one : many);
+
+/** A day as the cards need it: the member's own result. */
+export type CardDay = { day: string; status: string };
+const onTrack = (status: string) => status === 'perfect' || status === 'met';
+
+export function perfectDayCard(day: string, done: number, me: { streak?: number; xp?: number } = {}): ShareCard {
   return {
-    label: 'PERFECT DAY',
-    value: '100',
-    unit: '%',
-    line: `All ${done} actions done. Alhamdulillah.`,
-    sub: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)),
-  };
-}
-export function streakCard(days: number): ShareCard {
-  return { label: 'STREAK', value: String(days), unit: days === 1 ? 'day' : 'days', line: 'On track every day, in a row.', sub: 'Keep going, one day at a time.' };
-}
-export function beltCard(belt: string, nextName?: string, nextXp?: number): ShareCard {
-  return {
-    label: 'NEW BELT',
-    value: belt,
-    line: `I reached the ${belt} belt.`,
-    sub: nextName && nextXp ? `Next: ${nextName} at ${nextXp.toLocaleString('en-GB')} XP` : 'The highest belt there is.',
+    sky: 'day', label: 'PERFECT DAY', value: '100', unit: '%',
+    line: `${done === 1 ? 'My action is' : `All ${done} actions`} done. Alhamdulillah.`,
+    visual: { kind: 'ticks', count: done },
+    stats: stats(me.streak ? { value: n(me.streak), label: 'day streak' } : null, me.xp ? { value: n(me.xp), label: 'XP' } : null,
+      { value: shortDay(day), label: dayMonth(day) }),
   };
 }
 
-/** G-13: a month, after its review ("March", 22 of 28 days, 4 perfect, 3 of 4 goals hit). */
-export function monthCard(name: string, onTrack: number, counted: number, perfect: number, hit: number, goals: number): ShareCard {
-  const extras = [perfect ? `${perfect} perfect` : '', goals ? `${hit} of ${goals} goals hit` : ''].filter(Boolean).join(' · ');
+/** Her last seven tracked days, oldest first, and the day the streak began. Days off don't break it or count. */
+export function streakRun(days: CardDay[], streak: number): { since: string | null; week: { letter: string; on: boolean }[]; perfect: number } {
+  const newest = [...days].sort((a, b) => (a.day < b.day ? 1 : -1));
+  const run: CardDay[] = [];
+  for (const d of newest) {
+    if (run.length === streak || d.status === 'missed') break;
+    if (onTrack(d.status)) run.push(d);
+  }
   return {
-    label: name.toUpperCase(),
-    value: String(onTrack),
-    unit: `of ${counted} days`,
-    line: 'On track this month.',
-    sub: extras || 'One day at a time.',
+    since: run.length === streak ? run[run.length - 1]?.day ?? null : null,
+    week: run.slice(0, 7).reverse().map((d) => ({ letter: shortDay(d.day)[0]!, on: true })),
+    perfect: run.filter((d) => d.status === 'perfect').length,
+  };
+}
+export function streakCard(streak: number, days: CardDay[] = [], me: { xp?: number; best?: number } = {}): ShareCard {
+  const run = streakRun(days, streak);
+  return {
+    sky: 'dusk', label: 'DAY STREAK', value: n(streak),
+    line: run.since ? `On track every day since ${dayMonth(run.since)}.` : 'On track every day, in a row.',
+    ...(run.week.length >= 7 ? { visual: { kind: 'week' as const, days: run.week } } : {}),
+    stats: stats(run.since && run.perfect > 0 && { value: n(run.perfect), label: `perfect ${plural(run.perfect, 'day')}` },
+      me.best && me.best > streak && { value: n(me.best), label: 'longest run' }, me.xp && { value: n(me.xp), label: 'XP' }),
+  };
+}
+
+export function beltCard(belt: string, me: { xp?: number; daysWithWmt?: number } = {}): ShareCard {
+  const reached = BELTS.findIndex((b) => b.name === belt);
+  const next = BELTS[reached + 1];
+  return {
+    sky: 'sunrise', label: 'NEW BELT', title: belt, titleSize: 280, line: `I reached the ${belt} belt.`,
+    visual: { kind: 'belts', reached },
+    stats: stats(me.xp && { value: n(me.xp), label: 'XP' },
+      next ? { value: n(next.xp), label: `XP for ${next.name}` } : { value: 'Highest', label: 'belt there is' },
+      me.daysWithWmt && { value: n(me.daysWithWmt), label: `${plural(me.daysWithWmt, 'day')} with WMT` }),
+  };
+}
+
+const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+/** G-13: a month, after its review. `days` are her results in it, for the dots: a day off has none. */
+export function monthCard(month: string, r: { onTrack: number; counted: number; perfect: number; hit: number; goals: number }, days: CardDay[] = []): ShareCard {
+  const counted = days.filter((d) => onTrack(d.status) || d.status === 'missed').sort((a, b) => (a.day < b.day ? -1 : 1));
+  return {
+    sky: 'day', label: new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${month.slice(0, 7)}-01T12:00:00Z`)).toUpperCase(),
+    value: n(r.onTrack), unit: `/${n(r.counted)}`, line: `${plural(r.onTrack, 'day')} on track out of ${n(r.counted)}.`,
+    ...(counted.length && counted.length === r.counted ? { visual: { kind: 'dots' as const, on: counted.map((d) => onTrack(d.status)) } } : {}),
+    stats: stats({ value: n(r.perfect), label: `perfect ${plural(r.perfect, 'day')}` }, r.goals > 0 && { value: `${r.hit} of ${r.goals}`, label: 'goals hit' },
+      r.counted > 0 && { value: `${percent(r.onTrack, r.counted)}%`, label: 'on track' }),
   };
 }
 
 /** G-13: the year Wrapped. */
-export function wrappedCard(year: number, onTrack: number, counted: number, bestStreak: number, perfect: number): ShareCard {
+export function wrappedCard(w: { year: number; onTrack: number; counted: number; bestStreak: number; perfect: number; belt?: string }, days: CardDay[] = []): ShareCard {
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const mine = days.filter((d) => Number(d.day.slice(0, 4)) === w.year && Number(d.day.slice(5, 7)) === i + 1 && (onTrack(d.status) || d.status === 'missed'));
+    return { letter: 'JFMAMJJASOND'[i]!, pct: percent(mine.filter((d) => onTrack(d.status)).length, mine.length) };
+  });
   return {
-    label: `${year} WRAPPED`,
-    value: onTrack.toLocaleString('en-GB'),
-    unit: `of ${counted.toLocaleString('en-GB')} days`,
-    line: 'On track this year.',
-    sub: `Longest run ${bestStreak.toLocaleString('en-GB')} days · ${perfect.toLocaleString('en-GB')} perfect days`,
+    sky: 'dusk', label: `MY ${w.year} WRAPPED`, value: n(w.onTrack), line: `${plural(w.onTrack, 'day')} on track out of ${n(w.counted)}.`,
+    ...(months.some((m) => m.pct > 0) ? { visual: { kind: 'bars' as const, values: months } } : {}),
+    stats: stats({ value: n(w.bestStreak), label: 'longest run' }, { value: n(w.perfect), label: `perfect ${plural(w.perfect, 'day')}` }, w.belt && { value: w.belt, label: 'belt' }),
   };
+}
+
+export const PILLAR: Record<Pillar, { name: string; colour: string }> = {
+  faith: { name: 'FAITH', colour: '#2fbf9f' },
+  health: { name: 'HEALTH', colour: '#7fd17a' },
+  learning: { name: 'LEARNING', colour: '#7fb2ee' },
+  work: { name: 'WORK', colour: '#c49be0' },
+};
+
+/** Goals for the year, from Goal-Setting Night: up to five. */
+export function yearGoalsCard(year: number, goals: { title: string; pillar: Pillar }[]): ShareCard {
+  return { sky: 'sunrise', label: `MY ${year} GOALS`, title: 'Bismillah.', titleSize: 150, line: 'Hold me to it.', visual: { kind: 'goals', goals: goals.slice(0, 5) } };
+}
+
+export function inviteCard(code: string, me: { streak?: number; belt?: string; family?: string } = {}): ShareCard {
+  return {
+    sky: 'sunrise', label: 'JOIN ME ON WMT', title: 'Move with me.', titleSize: 150, sub: 'A faith-centred accountability community for Muslims.',
+    visual: { kind: 'code', label: 'MY INVITE CODE', code },
+    stats: stats(me.streak && { value: n(me.streak), label: 'day streak' }, me.belt && { value: me.belt, label: 'belt' }, me.family && { value: me.family, label: 'family' }),
+  };
+}
+
+/** Shown only when she taps Share. `days` is how long it took, when her log has the whole of it. */
+export function khatmCard(days?: number | null): ShareCard {
+  return {
+    sky: 'sunrise', worship: true, label: 'KHATM COMPLETE', arabic: 'ٱلْحَمْدُ لِلَّهِ', line: 'Alhamdulillah, I finished the Qur’an.',
+    visual: { kind: 'progress', pct: 100 },
+    stats: stats({ value: '604', label: 'pages' }, { value: '30', label: 'juz' }, days && { value: n(days), label: plural(days, 'day') }),
+  };
+}
+
+export function goalAchievedCard(g: { title: string; pillar: Pillar; target: number; unit: string; month: string }, done: { hit: number; of: number }): ShareCard {
+  const monthName = dateIn({ month: 'long' })(`${g.month.slice(0, 7)}-01`);
+  return {
+    sky: 'day', worship: g.pillar === 'faith', label: `GOAL ACHIEVED · ${PILLAR[g.pillar].name}`, value: n(g.target), unit: `/${n(g.target)}`,
+    line: `${g.title.replace(/[.!?]+$/, '')}. Goal done for ${monthName}.`,
+    visual: { kind: 'progress', pct: 100 },
+    stats: stats({ value: '100%', label: 'of target' }, { value: dateIn({ month: 'short' })(`${g.month.slice(0, 7)}-01`), label: g.month.slice(0, 4) },
+      done.of > 1 && { value: `${done.hit} of ${done.of}`, label: 'goals done' }),
+  };
+}
+
+/** Last week, only at the target or above. First names only; nobody's own result is shown, so every ring is the same. */
+export function familyWeekCard(f: { title: string; pct: number; target: number; people: number; names: string[] }): ShareCard {
+  return {
+    sky: 'day', label: `${f.title.toUpperCase()} · LAST WEEK`, value: n(f.pct), unit: '%',
+    line: f.pct > f.target ? `Our family beat our ${f.target}% target.` : `Our family hit our ${f.target}% target.`,
+    visual: { kind: 'people', names: f.names },
+    stats: stats({ value: `${f.target}%`, label: 'target' }, { value: n(f.people), label: 'of us' }),
+  };
+}
+
+/** "₦245k", "₦1.2m", "₦5,000": short enough to be the big figure, and never rounded up. */
+export function shortNaira(kobo: number): string {
+  const x = Math.floor(kobo / 100);
+  const cut = (by: number, letter: string) => `₦${(Math.floor((x / by) * 10) / 10).toLocaleString('en-GB')}${letter}`;
+  if (x >= 1_000_000) return cut(1_000_000, 'm');
+  return x >= 10_000 ? cut(1000, 'k') : `₦${n(x)}`;
+}
+/** The whole community's total, never one member's. Where the money goes is Muheez's wording (#27). */
+export function givingCard(g: { month: string; totalKobo: number }): ShareCard {
+  const month = dateIn({ month: 'long' })(`${g.month.slice(0, 7)}-01`);
+  return { sky: 'dusk', community: true, label: `GIVING · ${month.toUpperCase()}`, value: shortNaira(g.totalKobo), line: `given to charity by WMT members in ${month}.` };
+}
+
+export const MANIFESTO_LINES = [
+  'We name the reason, then we move anyway.',
+  'We measure what we did, not what we meant to do.',
+  'When we miss, we own it. Not the excuse.',
+  'We show each other mercy and still hold the standard.',
+  'We choose progress over perfection.',
+];
+export function manifestoCard(): ShareCard {
+  return { sky: 'dusk', community: true, label: 'THE WMT MANIFESTO', title: 'We move tomorrow, but we act today.', titleSize: 112, visual: { kind: 'lines', lines: MANIFESTO_LINES } };
 }
 
 export const STREAK_MILESTONES = [7, 30, 100, 365];
 
-const W = 1080;
-const H = 1920;
-/** The card colours: ivory behind, and text that passes WCAG AA on it (checked in the tests). */
-export const CARD_COLOURS = { ivory: '#f8f4ea', label: '#0b5a50', ink: '#171a20', soft: '#3d4146' } as const;
-const TINT = CARD_COLOURS.ivory;
-const LABEL = CARD_COLOURS.label;
-const INK = CARD_COLOURS.ink;
-const SOFT = CARD_COLOURS.soft;
-
-/** Wraps text into lines that fit a width. */
-function lines(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const out: string[] = [];
-  let line = '';
-  for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > width && line) {
-      out.push(line);
-      line = word;
-    } else line = next;
-  }
-  if (line) out.push(line);
-  return out;
-}
-
-async function logo(): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = logoOnLightUrl; // the official logo for light backgrounds
-  });
-}
-
-/** Draws the card and returns it as a PNG. */
-export async function drawShareCard(card: ShareCard): Promise<Blob> {
-  await Promise.all(['300', '600', '700'].map((w) => document.fonts?.load(`${w} 64px Manrope`).catch(() => undefined)));
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('no_canvas');
-  ctx.fillStyle = card.tint ?? TINT;
-  ctx.fillRect(0, 0, W, H);
-
-  const mark = await logo();
-  if (mark) ctx.drawImage(mark, 96, 110, 220, 220 * (275 / 372));
-
-  const x = 96;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = card.accent ?? LABEL;
-  ctx.font = '700 40px Manrope, sans-serif';
-  ctx.fillText(card.label.split('').join(String.fromCharCode(8202)), x, 760);
-
-  ctx.fillStyle = INK;
-  const big = card.value.length > 4 ? 200 : 320;
-  ctx.font = `300 ${big}px Manrope, sans-serif`;
-  ctx.fillText(card.value, x - 12, 760 + big * 0.95);
-  let below = 0;
-  if (card.unit) {
-    const w = ctx.measureText(card.value).width;
-    ctx.font = '400 96px Manrope, sans-serif';
-    if (x + w + 8 + ctx.measureText(card.unit).width <= W - x) {
-      ctx.fillText(card.unit, x + w + 8, 760 + big * 0.95);
-    } else {
-      // A long unit ("of 330 days") goes under the figure rather than off the card.
-      below = 120;
-      ctx.fillText(card.unit, x, 760 + big * 0.95 + below);
-    }
-  }
-
-  let y = 760 + big * 0.95 + 150 + below;
-  ctx.font = '700 64px Manrope, sans-serif';
-  for (const l of lines(ctx, card.line, W - 2 * x)) {
-    ctx.fillText(l, x, y);
-    y += 84;
-  }
-  if (card.sub) {
-    y += 24;
-    ctx.fillStyle = SOFT;
-    ctx.font = '400 44px Manrope, sans-serif';
-    for (const l of lines(ctx, card.sub, W - 2 * x)) {
-      ctx.fillText(l, x, y);
-      y += 62;
-    }
-  }
-
-  ctx.fillStyle = SOFT;
-  ctx.font = '500 36px Manrope, sans-serif';
-  ctx.fillText('We Move Tomorrow · One day. One goal. One another.', x, H - 120);
-
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no_image'))), 'image/png'));
-}
-
-/**
- * Shares the card: the phone's share sheet when it can share images (WhatsApp status, Instagram,
- * …), else the image is saved. Returns what happened; a member closing the sheet is 'cancelled'.
- */
-export async function shareCard(card: ShareCard, draw: (c: ShareCard) => Promise<Blob> = drawShareCard): Promise<'shared' | 'saved' | 'cancelled'> {
-  return shareImage(await draw(card), 'wmt-card.png', 'We Move Tomorrow');
+/** Whether this device's share sheet takes pictures. Where it doesn't, as on most computers, the card is saved. */
+export function canShareImages(): boolean {
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+  return typeof nav.share === 'function' && Boolean(nav.canShare?.({ files: [new File([''], 'wmt-card.png', { type: 'image/png' })] }));
 }
 
 /**

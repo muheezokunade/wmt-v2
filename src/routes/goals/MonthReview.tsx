@@ -5,14 +5,16 @@ import { Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../compone
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthFromParam, monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
-import { monthCard, shareCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { lastOfMonth, myDays } from '../../lib/cardData';
+import { monthCard } from '../../lib/shareCard';
 import s from './Goals.module.css';
 
 /**
  * G-13: Month review (07 C7 step 3; DEC-11): the month's days on track, each goal HIT (80% of its
  * target or more) or MISSED, three questions, Save review and Share. Open from the last 3 days of
- * the month; saved by the 3rd of the next it earns the month-review XP. (Its Share card comes with
- * G-11's share cards, #85.)
+ * the month; saved by the 3rd of the next it earns the month-review XP. Share my month makes
+ * a card (CARD-02).
  */
 export function Component() {
   const { month: param = '' } = useParams();
@@ -30,6 +32,7 @@ export function Component() {
   const [change, setChange] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { share, sheet } = useShareCard();
 
   useEffect(() => {
     if (r?.review) {
@@ -115,14 +118,14 @@ export function Component() {
               <Button block disabled={busy} onClick={() => void save()}>
                 {busy ? 'Saving…' : 'Save review'}
               </Button>
-              {/* G-11: the month as a card for WhatsApp status. */}
+              {/* CARD-02: the month as a card for WhatsApp status. */}
               <Button
                 block
                 variant="secondary"
                 onClick={() =>
-                  void shareCard(monthCard(monthLabel(month).split(' ')[0]!, r.days_on_track, r.days_counted, r.perfect_days, hit, r.goals.length)).catch(() =>
-                    setNotice("We couldn't make the card on this phone. Try again later."),
-                  )
+                  share(async () => monthCard(month,
+                    { onTrack: r.days_on_track, counted: r.days_counted, perfect: r.perfect_days, hit, goals: r.goals.length },
+                    await myDays(space.id, userId, month, lastOfMonth(month))))
                 }
               >
                 Share my month
@@ -136,6 +139,7 @@ export function Component() {
           </>
         )}
       </div>
+      {sheet}
     </>
   );
 }
