@@ -105,6 +105,7 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
   if (report === undefined) return null;
   const when = (iso: string) => formatDateTimeIn(new Date(iso), 'Africa/Lagos', false);
   const statuses = report?.status_mismatch ?? [];
+  const duplicates = report?.possible_duplicate ?? [];
   const word = (status: string | null | undefined) => status === 'success' ? 'paid' : status ?? 'no record';
   const list = (title: string, line: string, items: Reconciliation['missing_in_wmt'], amount: (item: Reconciliation['missing_in_wmt'][number]) => string) =>
     items.length > 0 && <>
@@ -117,7 +118,7 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
     {report === null ? <p>No check has run yet. It runs every night at 1:30am.</p> : <>
       <p role="status">{when(report.run_at)} · {report.ok
         ? `Everything matches: ${report.paystack_count} on Paystack, ${report.wmt_count} in WMT.`
-        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length + statuses.length} to look at.`}</p>
+        : `${report.missing_in_wmt.length + report.missing_in_paystack.length + report.amount_mismatch.length + statuses.length + duplicates.length} to look at.`}</p>
       {list('Paid on Paystack, missing in WMT', 'The member may be without access. Check the reference in Paystack, then record it with Mark paid.',
         report.missing_in_wmt, (item) => amountLabel(item.amount_kobo ?? 0))}
       {list('Paid in WMT, missing on Paystack', 'Check the reference in Paystack before doing anything.',
@@ -127,6 +128,8 @@ export function ReconciliationReport({ report }: { report: Reconciliation | null
       {list('Different status', 'Paystack and WMT disagree on whether it was paid, or WMT has it paid but its invoice isn\'t. Check the reference in Paystack before doing anything.',
         statuses, (item) => `Paystack ${word(item.paystack_status)}, WMT ${word(item.wmt_status)}`
           + (item.invoice_status && item.invoice_status !== 'paid' ? `, invoice ${item.invoice_status}` : ''))}
+      {list('Possible duplicates', 'The member may have paid twice. If so, refund one of the two from the member\'s payments.',
+        duplicates, (item) => `${amountLabel(item.amount_kobo ?? 0)}, after ${item.other_reference ?? 'another payment'}`)}
     </>}
   </section>;
 }
