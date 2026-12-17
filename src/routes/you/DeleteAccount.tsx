@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, SubHeader } from '../../components/ui';
-import { signOut } from '../../lib/auth';
+import { signOut, signOutEverywhere } from '../../lib/auth';
 import { requestAccountDeletion } from '../../lib/you';
 import s from './You.module.css';
 
@@ -17,7 +17,8 @@ export function Component() {
     setError(null);
     try {
       await requestAccountDeletion();
-      await signOut();
+      // The account is going, so every sign-in ends now. If that can't be done, this one still does.
+      await signOutEverywhere().catch(signOut);
       navigate('/signin', { replace: true });
     } catch {
       setError('Something went wrong on our side. Nothing was deleted. Please try again.');

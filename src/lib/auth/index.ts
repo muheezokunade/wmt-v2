@@ -12,6 +12,7 @@ export {
   sendCode,
   signInWithGoogle,
   signOut,
+  signOutEverywhere,
   verifyCode,
   type AuthFailure,
   type CallbackFailure,

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DAY, Member } from './stay-signed-in';
+import { Account, DAY, Member } from './stay-signed-in';
 
 /** SESS-01 (Muheez, 15 Dec): members stay signed in until they sign out, "like Instagram". Run in Chromium and in Safari's engine. */
 export function staySignedIn(only: string) {
@@ -61,6 +61,24 @@ export function staySignedIn(only: string) {
         expect(await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) => key === 'wmt-auth'))).toEqual([]);
         member.mode = 'ok';
         await member.asksToSignIn(await member.open());
+      });
+    }
+
+    for (const everywhere of [false, true]) {
+      test(everywhere ? '"Sign out everywhere" ends it on the other device too' : 'signing out leaves the other device signed in', async ({ browser, baseURL }) => {
+        const account = new Account();
+        const [phone, laptop] = [new Member(browser, baseURL!, account), new Member(browser, baseURL!, account)];
+        try {
+          await laptop.signIn();
+          const page = await phone.signIn();
+          await page.goto(everywhere ? '/you/settings' : '/you');
+          await page.getByRole('button', { name: everywhere ? 'Sign out everywhere' : 'Sign out', exact: true }).click();
+          if (everywhere) await page.getByRole('dialog', { name: 'Sign out everywhere?' }).getByRole('button', { name: 'Sign out everywhere' }).click();
+          await phone.asksToSignIn(page);
+          const other = await laptop.open(DAY);
+          if (everywhere) await laptop.asksToSignIn(other);
+          else await laptop.onToday(other);
+        } finally { await phone.close(); await laptop.close(); }
       });
     }
 

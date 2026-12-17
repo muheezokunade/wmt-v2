@@ -5,7 +5,7 @@ const onAuthStateChange = vi.fn();
 const signOutOfSupabase = vi.fn();
 let saved = false;
 vi.mock('../supabase', () => ({ supabase: () => ({ auth: { onAuthStateChange, signOut: signOutOfSupabase } }), isSignInSaved: () => saved }));
-const { LEAVE_MS, SLOW_MS, signOut, watchUser } = await import('./session');
+const { LEAVE_MS, SLOW_MS, signOut, signOutEverywhere, watchUser } = await import('./session');
 
 const REFRESH = 'https://x.supabase.co/auth/v1/token?grant_type=refresh_token';
 const READ = 'https://x.supabase.co/rest/v1/memberships';
@@ -100,13 +100,22 @@ describe('SESS-01: who is signed in', () => {
     expect(quick.seen).toHaveLength(1);
   });
 
-  it('signs out on this device even when Supabase cannot be reached', async () => {
-    signOutOfSupabase.mockResolvedValueOnce({ error: new Error('offline') }).mockResolvedValueOnce({ error: null });
+  it('signs out on this device only', async () => {
+    signOutOfSupabase.mockResolvedValue({ error: new Error('offline') }); // The client removes the session here even so.
     await signOut();
-    expect(signOutOfSupabase.mock.calls).toEqual([[], [{ scope: 'local' }]]);
-    signOutOfSupabase.mockReset().mockResolvedValueOnce({ error: null });
-    await signOut();
-    expect(signOutOfSupabase.mock.calls).toEqual([[]]);
+    expect(signOutOfSupabase.mock.calls).toEqual([[{ scope: 'local' }]]);
+  });
+
+  it('signs out everywhere, and says so when that could not be done', async () => {
+    signOutOfSupabase.mockResolvedValueOnce({ error: null });
+    await signOutEverywhere();
+    signOutOfSupabase.mockResolvedValueOnce({ error: new Error('Failed to fetch') });
+    await expect(signOutEverywhere()).rejects.toMatchObject({ kind: 'network' });
+    expect(signOutOfSupabase.mock.calls).toEqual([[{ scope: 'global' }], [{ scope: 'global' }]]);
+    const line = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await expect(signOutEverywhere()).rejects.toMatchObject({ kind: 'network' });
+    expect(signOutOfSupabase).toHaveBeenCalledTimes(2);
+    line.mockRestore();
   });
 
   it.each([[true, LEAVE_MS], [false, 0]])('when the phone says online is %s, stops waiting for a refresh after %i ms', async (online, wait) => {

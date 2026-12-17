@@ -14,6 +14,13 @@ const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('bas
 type Mode = 'ok' | 'offline' | 'busy' | 'refused';
 type Phone = { state: Awaited<ReturnType<BrowserContext['storageState']>> | undefined; now: number };
 
+/** The sign-ins Supabase knows for this member, one per device. */
+export class Account {
+  live = new Set<string>();
+  private made = 0;
+  next(old?: string) { if (old) this.live.delete(old); this.made += 1; const token = `refresh-${this.made}`; this.live.add(token); return token; }
+}
+
 export class Member {
   /** How Supabase answers: normally, not at all, "too many requests", or that this sign-in has been ended. */
   mode: Mode = 'ok';
@@ -22,11 +29,11 @@ export class Member {
   signOuts = 0;
   /** Reads sent without the member's own sign-in, which the database would answer with nothing. */
   anonymousReads = 0;
-  private live = 'refresh-0';
+  private live = '';
   private phone: Phone = { state: undefined, now: Date.parse('2027-01-04T08:00:00Z') };
   private context: BrowserContext | null = null;
 
-  constructor(private browser: Browser, private baseURL: string) {}
+  constructor(private browser: Browser, private baseURL: string, private account = new Account()) {}
 
   private session() {
     const exp = Math.floor(this.phone.now / 1000) + 3600;
@@ -49,14 +56,19 @@ export class Member {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       if (this.mode === 'offline') return route.abort('internetdisconnected');
       if (url.pathname.endsWith('/otp')) { this.codesAsked += 1; return route.fulfill({ status: 200, headers: cors, json: {} }); }
-      if (url.pathname.endsWith('/verify')) return route.fulfill({ status: 200, headers: cors, json: this.session() });
-      if (url.pathname.endsWith('/logout')) { this.signOuts += 1; this.live = 'ended'; return route.fulfill({ status: 204, headers: cors }); }
+      if (url.pathname.endsWith('/verify')) { this.live = this.account.next(); return route.fulfill({ status: 200, headers: cors, json: this.session() }); }
+      if (url.pathname.endsWith('/logout')) {
+        this.signOuts += 1;
+        if (url.searchParams.get('scope') === 'local') this.account.live.delete(this.live);
+        else this.account.live.clear();
+        return route.fulfill({ status: 204, headers: cors });
+      }
       if (url.pathname.endsWith('/token')) {
         if (this.mode === 'busy') return route.fulfill({ status: 429, headers: cors, json: { code: 429, error_code: 'over_request_rate_limit', msg: 'Request rate limit reached' } });
         const sent = (request.postDataJSON() as { refresh_token?: string }).refresh_token;
-        if (this.mode === 'refused' || sent !== this.live) return route.fulfill({ status: 400, headers: cors, json: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' } });
+        if (this.mode === 'refused' || !sent || !this.account.live.has(sent)) return route.fulfill({ status: 400, headers: cors, json: { code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' } });
         this.refreshes += 1;
-        this.live = `refresh-${this.refreshes}`;
+        this.live = this.account.next(sent);
         return route.fulfill({ status: 200, headers: cors, json: this.session() });
       }
       return route.fulfill({ status: 200, headers: cors, json: user });
