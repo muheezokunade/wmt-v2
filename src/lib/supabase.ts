@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { authStorage, dropExpiredRememberedSession } from './auth/storage';
+import { memberFetch } from './auth/fetch';
+import { authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
 
 /**
  * The one Supabase client. Data code uses it for tables and functions (RLS protects every row).
@@ -19,7 +20,7 @@ export function supabase(): SupabaseClient {
     throw new Error('Supabase is not configured: VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are missing from this build.');
   }
   if (!client) {
-    dropExpiredRememberedSession(STORAGE_KEY);
+    honourOldChoice(STORAGE_KEY);
     client = createClient(url, key, {
       auth: {
         storage: authStorage,
@@ -29,7 +30,11 @@ export function supabase(): SupabaseClient {
         detectSessionInUrl: true,
         flowType: 'pkce',
       },
+      global: { fetch: memberFetch(STORAGE_KEY, key) },
     });
   }
   return client;
 }
+
+/** SESS-01: a sign-in is saved on this device, whether or not it could be refreshed just now. */
+export const isSignInSaved = () => hasSavedSession(STORAGE_KEY);

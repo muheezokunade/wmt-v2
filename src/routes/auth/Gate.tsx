@@ -97,3 +97,24 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
     </AuthScreen>
   );
 }
+
+/**
+ * SESS-01: the member is signed in, but the app couldn't reach Supabase to carry on. It carries on by itself when the
+ * connection is back. A reload starts a fresh attempt; the client would otherwise wait a minute after a failed one.
+ */
+export function Reconnecting() {
+  useEffect(() => {
+    const again = () => window.location.reload();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, []);
+  return (
+    <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as your connection is back.">
+      <div className={s.actions}>
+        <button type="button" className={s.button} onClick={() => window.location.reload()}>
+          Try again
+        </button>
+      </div>
+    </AuthScreen>
+  );
+}

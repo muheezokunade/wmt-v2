@@ -1,6 +1,6 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
-import { supabase } from '../supabase';
-import { setRemember } from './storage';
+import { isSignInSaved, supabase } from '../supabase';
+import { setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 
 /**
@@ -93,8 +93,8 @@ export async function sendCode(email: string): Promise<void> {
   }
 }
 
-export async function verifyCode(email: string, code: string, remember: boolean): Promise<void> {
-  setRemember(remember);
+export async function verifyCode(email: string, code: string, stay: boolean): Promise<void> {
+  setStaySignedIn(stay);
   const { error } = await supabase().auth.verifyOtp({ email, token: code, type: 'email' });
   if (error) throw toSignInError(error);
 }
@@ -103,7 +103,7 @@ export async function verifyCode(email: string, code: string, remember: boolean)
 const GOOGLE_STARTED = 'wmt.google-sign-in-started';
 
 export async function signInWithGoogle(): Promise<void> {
-  setRemember(true);
+  setStaySignedIn(true);
   // So the callback can tell a Google sign-in from an email link (#27 item 7).
   try {
     window.sessionStorage.setItem(GOOGLE_STARTED, String(Date.now()));
@@ -117,9 +117,14 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw toSignInError(error);
 }
 
+/**
+ * Ends the sign-in, here and on the member's other devices. If Supabase can't be reached, it still ends on this
+ * device at once: the session is removed here, though its record at Supabase stays until the member signs out again.
+ */
 export async function signOut(): Promise<void> {
-  setRemember(false);
-  await supabase().auth.signOut();
+  const { error } = await supabase().auth.signOut();
+  if (error) await supabase().auth.signOut({ scope: 'local' });
+  setStaySignedIn(true);
 }
 
 /** The member's current access token, for our own Workers (they pass it to Supabase so RLS applies). */
@@ -139,13 +144,30 @@ export async function currentUser(): Promise<AuthUser | null> {
   return toAuthUser(data.session);
 }
 
+/** SESS-01: 'reconnecting' is a member whose sign-in is saved but couldn't be refreshed yet. They are not signed out. */
+export type SessionNow = AuthUser | 'reconnecting' | null;
+
+/** A refresh this slow gets a screen that says so, instead of a blank one. */
+export const SLOW_MS = 4000;
+
 /**
  * Calls back with the signed-in user (or null) at once (Supabase's INITIAL_SESSION event)
  * and on every change. Returns an unsubscribe.
  */
-export function watchUser(callback: (user: AuthUser | null) => void): () => void {
-  const { data } = supabase().auth.onAuthStateChange((_event, session) => callback(toAuthUser(session)));
-  return () => data.subscription.unsubscribe();
+export function watchUser(callback: (now: SessionNow) => void): () => void {
+  // With no connection the client keeps trying for up to 30 seconds before it says anything, then says "nobody".
+  // Either way the sign-in is still saved; it is removed only when it has really ended.
+  const slow = window.setTimeout(() => {
+    if (isSignInSaved()) callback('reconnecting');
+  }, SLOW_MS);
+  const { data } = supabase().auth.onAuthStateChange((_event, session) => {
+    window.clearTimeout(slow);
+    callback(toAuthUser(session) ?? (isSignInSaved() ? 'reconnecting' : null));
+  });
+  return () => {
+    window.clearTimeout(slow);
+    data.subscription.unsubscribe();
+  };
 }
 
 /** An error Supabase put in the address after a failed Google sign-in, if any. */

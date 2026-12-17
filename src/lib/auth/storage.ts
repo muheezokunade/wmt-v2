@@ -1,14 +1,15 @@
 /**
- * Where the sign-in session is kept: "Remember this phone for 60 days" (07 C20).
+ * Where the sign-in session is kept. SESS-01 (Muheez, 15 Dec): members stay signed in until they sign out.
  *
- * Remembered: localStorage, until 60 days after sign-in. Not remembered: sessionStorage,
- * so the session ends when the browser or installed app is closed.
+ * Normally: localStorage, with no end date. With "Stay signed in on this phone" off (a shared phone):
+ * sessionStorage, so the session ends when the browser or installed app is closed.
  * Every storage call is wrapped: private windows and blocked storage must not break sign-in.
  */
 
-export const REMEMBER_KEY = 'wmt.remember_until';
-export const REMEMBER_DAYS = 60;
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** In sessionStorage, so the choice ends with the session it's about. */
+const SESSION_ONLY = 'wmt.session_only';
+/** Before SESS-01 a sign-in ended 60 days after it was made, at this time. No longer read. */
+const OLD_END_DATE = 'wmt.remember_until';
 
 type Store = Storage;
 
@@ -29,18 +30,17 @@ function attempt<T>(fn: () => T, fallback: T): T {
 }
 
 /** Call before signing in, so the new session lands in the right place. */
-export function setRemember(remember: boolean, now = Date.now()): void {
-  const local = store('local');
-  if (!local) return;
+export function setStaySignedIn(stay: boolean): void {
   attempt(() => {
-    if (remember) local.setItem(REMEMBER_KEY, String(now + REMEMBER_DAYS * DAY_MS));
-    else local.removeItem(REMEMBER_KEY);
+    if (stay) store('session')?.removeItem(SESSION_ONLY);
+    else store('session')?.setItem(SESSION_ONLY, '1');
   }, undefined);
+  attempt(() => store('local')?.removeItem(OLD_END_DATE), undefined);
 }
 
-export function isRemembered(now = Date.now()): boolean {
-  const until = Number(attempt(() => store('local')?.getItem(REMEMBER_KEY) ?? null, null));
-  return Number.isFinite(until) && until > now;
+/** True when the session must not outlive the open app, because the member chose that. */
+function endsWithTheApp(): boolean {
+  return attempt(() => store('session')?.getItem(SESSION_ONLY) === '1', false);
 }
 
 /**
@@ -49,37 +49,34 @@ export function isRemembered(now = Date.now()): boolean {
  */
 export const authStorage = {
   getItem(key: string): string | null {
-    return attempt(() => store('local')?.getItem(key) ?? store('session')?.getItem(key) ?? null, null);
+    return attempt(() => store('local')?.getItem(key) ?? null, null) ?? attempt(() => store('session')?.getItem(key) ?? null, null);
   },
   setItem(key: string, value: string): void {
-    const [keep, drop] = isRemembered() ? [store('local'), store('session')] : [store('session'), store('local')];
+    const [keep, drop] = endsWithTheApp() ? [store('session'), store('local')] : [store('local'), store('session')];
     attempt(() => {
       keep?.setItem(key, value);
       drop?.removeItem(key);
     }, undefined);
   },
   removeItem(key: string): void {
-    attempt(() => {
-      store('local')?.removeItem(key);
-      store('session')?.removeItem(key);
-    }, undefined);
+    attempt(() => store('local')?.removeItem(key), undefined);
+    attempt(() => store('session')?.removeItem(key), undefined);
   },
 };
 
 /**
- * After 60 days a remembered session is dropped, so the member signs in again.
- * Runs once before the Supabase client starts.
+ * A session made before SESS-01 with "Remember this phone" off sits in sessionStorage with no note of the choice.
+ * Note it, so the next token refresh doesn't move it to localStorage and quietly keep it. Runs once, before the client starts.
  */
-export function dropExpiredRememberedSession(storageKeyPrefix: string, now = Date.now()): void {
-  const local = store('local');
-  if (!local) return;
+export function honourOldChoice(key: string): void {
   attempt(() => {
-    const raw = local.getItem(REMEMBER_KEY);
-    if (raw === null || Number(raw) > now) return;
-    local.removeItem(REMEMBER_KEY);
-    for (let i = local.length - 1; i >= 0; i -= 1) {
-      const key = local.key(i);
-      if (key?.startsWith(storageKeyPrefix)) local.removeItem(key);
-    }
+    const session = store('session');
+    if (session?.getItem(key) && !store('local')?.getItem(key)) session.setItem(SESSION_ONLY, '1');
   }, undefined);
+}
+
+/** Is a sign-in saved on this device? The Supabase client removes it only when it has really ended. */
+export function hasSavedSession(key: string): boolean {
+  const raw = authStorage.getItem(key);
+  return attempt(() => Boolean(raw && (JSON.parse(raw) as { refresh_token?: string } | null)?.refresh_token), false);
 }

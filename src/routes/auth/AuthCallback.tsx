@@ -17,7 +17,7 @@ export function Component() {
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
-  if (auth.status === 'loading' && !error) {
+  if ((auth.status === 'loading' || auth.status === 'reconnecting') && !error) {
     return <AuthScreen documentTitle="Signing in" title="Signing you in…" />;
   }
   return (
