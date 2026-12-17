@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { startInstallListener } from './app/installPrompt';
 import { startMonitoring } from './lib/monitoring';
+import { watchPolicy } from './lib/policyReports';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -17,6 +18,7 @@ const appRoot = createRoot(root);
 const landing = window.location.pathname === '/' && !navigator.serviceWorker?.controller
   && !window.matchMedia('(display-mode: standalone)').matches;
 startMonitoring();
+watchPolicy();
 
 async function boot() {
   const Screen = landing

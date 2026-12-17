@@ -181,6 +181,11 @@ insert into public.audit_log (space_id, action) values
   ('0000000a-0000-0000-0000-000000000000', 'test.fixture'),
   ('0000000b-0000-0000-0000-000000000000', 'test.fixture');
 
+-- AUD-06: each Space has its own nightly check with Paystack.
+insert into public.payment_reconciliations (space_id, window_from, window_to, paystack_count, wmt_count, ok) values
+  ('0000000a-0000-0000-0000-000000000000', now() - interval '1 day', now(), 0, 0, true),
+  ('0000000b-0000-0000-0000-000000000000', now() - interval '1 day', now(), 0, 0, true);
+
 -- G-07: each Space has its own course, schedule, lesson, log, break and milestone.
 insert into public.learn_courses (space_id, user_id, title, starts_on)
 select space_id, user_id, 'Course isolation', current_date from public.memberships
