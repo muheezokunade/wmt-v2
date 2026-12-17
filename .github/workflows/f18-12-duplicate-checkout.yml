@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/f18-12-duplicate-checkout.yml'
       - 'supabase/tests/f18_12_duplicate_checkout_local.sh'
-      - 'supabase/migrations/20270221370000_f18_12_duplicate_checkout.sql'
+      - 'supabase/migrations/20270221410000_f18_12_duplicate_checkout.sql'
 permissions:
   contents: read
 jobs:
