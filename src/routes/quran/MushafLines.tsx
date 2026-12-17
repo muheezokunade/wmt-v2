@@ -30,16 +30,24 @@ export function MushafLines({ data, renderLine, text = false, fitKey = '' }: {
       width = available;
       el.style.setProperty('--fit', '1');
       const rows = Array.from(el.querySelectorAll<HTMLElement>('[data-line]'));
-      const naturals = rows.map((line) => {
+      const lineWidths = () => rows.map((line) => {
         let natural = 0;
         for (const word of Array.from(line.children) as HTMLElement[]) natural += word.getBoundingClientRect().width;
         const gap = parseFloat(getComputedStyle(line).columnGap) || 0;
         return natural + gap * Math.max(0, line.children.length - 1);
       });
-      const widest = Math.max(0, ...naturals);
+      const naturals = lineWidths();
+      let widest = Math.max(0, ...naturals);
       // A short line (the end of a surah) is centred, not stretched across the page.
       rows.forEach((line, i) => line.toggleAttribute('data-short', naturals[i]! < widest * 0.75));
-      el.style.setProperty('--fit', String(widest > available ? Math.floor((available / widest) * 1000) / 1000 : 1));
+      // Where the browser rounds letters to whole pixels, text doesn't shrink exactly in step with its
+      // size, so measure the scaled lines too and take off the few pixels left.
+      let scale = 1;
+      for (let pass = 0; pass < 4 && widest > available; pass += 1) {
+        scale = Math.floor(scale * (available / widest) * 1000) / 1000;
+        el.style.setProperty('--fit', String(scale));
+        widest = Math.max(0, ...lineWidths());
+      }
     };
     fit();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => fit());
