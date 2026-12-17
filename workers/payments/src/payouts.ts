@@ -3,7 +3,7 @@
  * platform_flags.owner_payouts is on (the database decides).
  *
  *   POST /v1/payouts/account   { space, bank_code, account_number }   the Space's owner sets their bank account
- *   POST /v1/payouts/send      { payout }                             WMT staff send an approved payout
+ *   POST /v1/payouts/send      { payout }                             an approver on platform_staff sends an approved payout
  *
  * Both need the second sign-in step. The full account number goes to Paystack and nowhere else: it is never logged,
  * stored or sent back. A transfer has one reference for its whole life, and the payout is marked as being sent before

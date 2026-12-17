@@ -4,8 +4,12 @@
 --     less refunds, seven days after it was paid. What earlier payouts covered is taken off, so a payment is paid
 --     out once, and a refund or chargeback that comes later is taken from the next payout.
 --   * A fee recorded by hand isn't owed: that money never reached Paystack. WMT's own Space isn't paid out.
---   * One person prepares, another approves. Both are owners or admins of the WMT Space at the second sign-in step, and
---     neither can be an owner of the Space being paid.
+--   * One person prepares, another approves (Muheez, 17 Dec: "Shukrah prepares, I approve"). Who may is a list of named
+--     people, platform_staff, not a role in any Space: a WMT admin who isn't on it can do neither, nor see a payout.
+--     A preparer can only prepare. An approver approves and sends, and can prepare, but never approves their own.
+--     Both need the second sign-in step, and neither can be an owner of the Space being paid.
+--   * The list starts empty and nothing in the app writes to it. Muheez adds people himself, in the SQL editor:
+--     insert into public.platform_staff (user_id, role) values ('<their user id>', 'approver');   or 'preparer'
 --   * One payout at a time per Space. A failed or reversed transfer, or a cancelled payout, puts the money back to owed.
 --   * Never stored: a full account number. Paystack keeps it; here there's its last four digits and Paystack's code.
 --     A new account can't be paid for 24 hours, so a hijacked sign-in can't redirect a payout at once.
@@ -18,10 +22,39 @@ create function private.payouts_on() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.platform_flags where key = 'owner_payouts' and enabled)
 $$;
-create function private.is_platform_staff() returns boolean
+create table public.platform_staff (
+  user_id   uuid not null references public.profiles (id) on delete cascade,
+  role      text not null check (role in ('approver', 'preparer')),
+  added_at  timestamptz not null default now(),
+  primary key (user_id, role)
+);
+alter table public.platform_staff enable row level security;
+revoke all on public.platform_staff from public, anon, authenticated, service_role;
+
+create function private.staff_is(p_user uuid, p_roles text[]) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.spaces s where s.slug = 'wmt' and private.has_role(s.id, '{owner,admin}'))
+  select exists (select 1 from public.platform_staff where user_id = p_user and role = any (p_roles))
 $$;
+-- The signed-in person, at the second sign-in step.
+create function private.is_platform_staff(p_roles text[]) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select private.mfa_verified() and private.staff_is(private.current_user_id(), p_roles)
+$$;
+-- Who was put on the list or taken off, and when. WMT's own Space's log.
+create function private.platform_staff_log() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r public.platform_staff := case when tg_op = 'INSERT' then new else old end;
+begin
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values ((select id from public.spaces where slug = 'wmt'), private.current_user_id(), case when tg_op = 'INSERT' then 'platform_staff.added' else 'platform_staff.removed' end,
+          'platform_staff', r.user_id, jsonb_build_object('role', r.role));
+  return null;
+end;
+$$;
+create trigger platform_staff_log after insert or delete on public.platform_staff for each row execute function private.platform_staff_log();
+create function private.platform_staff_fixed() returns trigger
+language plpgsql set search_path = '' as $$ begin raise exception 'remove the row and add a new one' using errcode = 'P0001'; end; $$;
+create trigger platform_staff_fixed before update on public.platform_staff for each row execute function private.platform_staff_fixed();
 
 -- The payout would go to this person: they own the Space, whatever else they are.
 create function private.owns_space(p_space uuid, p_user uuid) returns boolean
@@ -85,11 +118,11 @@ grant select (id, space_id, reference, amount_kobo, currency, status, prepared_b
 grant select on public.space_payout_items to authenticated;
 grant all on public.space_payout_accounts, public.space_payouts, public.space_payout_items to service_role;
 create policy space_payout_accounts_select on public.space_payout_accounts for select to authenticated
-  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff()));
+  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff('{approver,preparer}')));
 create policy space_payouts_select on public.space_payouts for select to authenticated
-  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff()));
+  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff('{approver,preparer}')));
 create policy space_payout_items_select on public.space_payout_items for select to authenticated
-  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff()));
+  using (private.has_role(space_id, '{owner}') or (select private.is_platform_staff('{approver,preparer}')));
 
 -- Payment by payment: what's still owed (or to take back) now.
 create function private.payout_owed(p_space uuid, p_at timestamptz)
@@ -125,7 +158,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not (private.has_role(p_space, '{owner}') or private.is_platform_staff()) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if not (private.has_role(p_space, '{owner}') or private.is_platform_staff('{approver,preparer}')) then raise exception 'not_allowed' using errcode = '42501'; end if;
   if not private.payouts_on() then return null; end if;
   return jsonb_build_object(
     'owed_kobo', (select coalesce(sum(amount_kobo), 0) from private.payout_owed(p_space, private.rules_now())),
@@ -145,7 +178,7 @@ declare
   v_id uuid;
   v_total bigint;
 begin
-  if not private.is_platform_staff() then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if not private.is_platform_staff('{approver,preparer}') then raise exception 'not_allowed' using errcode = '42501'; end if;
   if not private.payouts_on() then raise exception 'payouts_off' using errcode = 'P0001'; end if;
   if (select slug from public.spaces where id = p_space) is not distinct from 'wmt' then raise exception 'own_space' using errcode = 'P0001'; end if;
   if private.owns_space(p_space, private.current_user_id()) then raise exception 'own_payout' using errcode = 'P0001'; end if;
@@ -183,7 +216,8 @@ declare
   v_user uuid := private.current_user_id();
   o public.space_payouts;
 begin
-  if not private.is_platform_staff() then raise exception 'not_allowed' using errcode = '42501'; end if;
+  -- Cancelling only puts the money back to owed, so whoever prepares can do that too.
+  if not private.is_platform_staff(case when p_approve is false then '{approver,preparer}'::text[] else '{approver}'::text[] end) then raise exception 'not_allowed' using errcode = '42501'; end if;
   if p_approve and not private.payouts_on() then raise exception 'payouts_off' using errcode = 'P0001'; end if;
   select * into o from public.space_payouts where id = p_payout for update;
   if o.id is null then raise exception 'payout_not_found' using errcode = 'P0001'; end if;
@@ -259,10 +293,7 @@ declare
   a public.space_payout_accounts;
   v_again boolean := false;
 begin
-  if not exists (select 1 from public.memberships m join public.spaces s on s.id = m.space_id
-                  where s.slug = 'wmt' and m.user_id = p_actor and m.status = 'active' and m.role in ('owner', 'admin')) then
-    raise exception 'not_allowed' using errcode = '42501';
-  end if;
+  if not private.staff_is(p_actor, '{approver}') then raise exception 'not_allowed' using errcode = '42501'; end if;
   select * into o from public.space_payouts where id = p_payout for update;
   if o.id is null then raise exception 'payout_not_found' using errcode = 'P0001'; end if;
   if o.status = 'sending' then
@@ -313,9 +344,10 @@ begin
 end;
 $$;
 
-revoke execute on function private.payouts_on(), private.payout_owed(uuid, timestamptz), private.owns_space(uuid, uuid) from public, anon, authenticated;
-revoke execute on function private.is_platform_staff() from public, anon;
-grant execute on function private.is_platform_staff() to authenticated;
+revoke execute on function private.payouts_on(), private.payout_owed(uuid, timestamptz), private.owns_space(uuid, uuid), private.staff_is(uuid, text[]),
+  private.platform_staff_log(), private.platform_staff_fixed() from public, anon, authenticated;
+revoke execute on function private.is_platform_staff(text[]) from public, anon;
+grant execute on function private.is_platform_staff(text[]) to authenticated;
 revoke execute on function public.payout_balance(uuid), public.prepare_payout(uuid), public.decide_payout(uuid, boolean, text),
   public.check_payout_account(uuid, uuid), public.save_payout_account(uuid, uuid, text, text, text, text), public.claim_payout(uuid, uuid), public.record_payout_result(text, text, bigint, text, text) from public, anon, authenticated;
 grant execute on function public.payout_balance(uuid), public.prepare_payout(uuid), public.decide_payout(uuid, boolean, text) to authenticated;

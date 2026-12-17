@@ -1,17 +1,18 @@
 -- MT-03: what a Space is owed and paying it out. Own rows only; rolls back. Nothing here reaches Paystack.
--- Space A: a0 owner, a1 admin, a2 payer. f0 owns the WMT Space, f1 and f2 are its admins, f3 a member.
+-- Space A: a0 owner, a1 admin, a2 payer. On the platform's staff list: f0 and f2 approve, f1 prepares. f3 is a member of the
+-- WMT Space, and f4 its owner, who isn't on the list. f5 is an admin there, and isn't either.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(69);
+select plan(85);
 
-insert into auth.users (id, email) select ('d0300000-0000-4000-8000-0000000000' || x)::uuid, 'mt03-' || x || '@example.test' from unnest(array['a0','a1','a2','f0','f1','f2','f3']) x;
+insert into auth.users (id, email) select ('d0300000-0000-4000-8000-0000000000' || x)::uuid, 'mt03-' || x || '@example.test' from unnest(array['a0','a1','a2','f0','f1','f2','f3','f4','f5']) x;
 insert into public.spaces (id, slug, name) values ('d0300000-0000-4000-8000-000000000001', 'mt03-a', 'Payouts A'), ('d0300000-0000-4000-8000-000000000002', 'mt03-b', 'Payouts B');
 insert into public.memberships (space_id, user_id, role) values
   ('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0', 'owner'), ('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a1', 'admin'), ('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a2', 'member'), ('d0300000-0000-4000-8000-000000000002', 'd0300000-0000-4000-8000-0000000000a2', 'member');
 update public.memberships set role = 'member' where role = 'owner' and space_id = (select id from public.spaces where slug = 'wmt');
 insert into public.memberships (space_id, user_id, role)
-  select id, ('d0300000-0000-4000-8000-0000000000' || u)::uuid, r::public.space_role from public.spaces, (values ('f0', 'owner'), ('f1', 'admin'), ('f2', 'admin'), ('f3', 'member')) t(u, r) where slug = 'wmt';
+  select id, ('d0300000-0000-4000-8000-0000000000' || u)::uuid, r::public.space_role from public.spaces, (values ('f0', 'member'), ('f1', 'member'), ('f2', 'admin'), ('f3', 'member'), ('f4', 'owner'), ('f5', 'admin')) t(u, r) where slug = 'wmt';
 
 -- Paid on 1 March: 5,000 less a 175 fee. Paid on 2 March: 5,000, of which 1,000 was refunded. On 9 March: too new on the 10th.
 -- By hand, still pending, and another Space's: never owed here.
@@ -34,6 +35,19 @@ create function pg_temp.owed() returns bigint language sql security definer as $
 create function pg_temp.last() returns public.space_payouts language sql security definer as $$ select * from public.space_payouts where space_id = 'd0300000-0000-4000-8000-000000000001' order by prepared_at desc, (status in ('prepared','approved','sending')) desc limit 1 $$;
 create function pg_temp.result(p_status text, p_amount bigint default null) returns text language sql security definer as $$
   select public.record_payout_result((pg_temp.last()).reference, p_status, coalesce(p_amount, (pg_temp.last()).amount_kobo), 'TRF_test') $$;
+
+-- The staff list ------------------------------------------------------------------------------------------
+select is((select count(*)::int from public.platform_staff), 0, 'MT-03: the staff list starts empty');
+insert into public.platform_staff (user_id, role) values ('d0300000-0000-4000-8000-0000000000f0', 'approver'), ('d0300000-0000-4000-8000-0000000000f1', 'preparer'), ('d0300000-0000-4000-8000-0000000000f2', 'approver');
+select is((select count(*)::int from public.audit_log where action = 'platform_staff.added' and target_id::text like 'd0300000-%'), 3, 'MT-03: adding someone is in the audit log');
+select throws_ok($$ update public.platform_staff set role = 'approver' where role = 'preparer' $$, 'P0001', null, 'MT-03: a role is never quietly changed');
+select pg_temp.act_as('f4');
+select throws_ok($$ insert into public.platform_staff (user_id, role) values ('d0300000-0000-4000-8000-0000000000f4', 'approver') $$, '42501', null, 'MT-03: not even WMT''s owner can add themselves in the app');
+select throws_ok($$ select * from public.platform_staff $$, '42501', null, 'MT-03: nor read the list');
+reset role;
+set local role service_role;
+select throws_ok($$ insert into public.platform_staff (user_id, role) values ('d0300000-0000-4000-8000-0000000000f4', 'approver') $$, '42501', null, 'MT-03: nor can the Workers');
+reset role;
 
 -- Switched off --------------------------------------------------------------------------------------------
 select pg_temp.at('2027-03-10 12:00+00');
@@ -76,6 +90,12 @@ select throws_ok($$ update public.space_payout_accounts set account_last4 = '999
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: an owner can''t prepare their own');
 select pg_temp.act_as('f3');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: nor can a WMT member');
+select pg_temp.act_as('f5');
+select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: nor a WMT admin who isn''t on the list');
+select throws_ok($$ select public.payout_balance('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: who can''t see what''s owed');
+select is((select count(*)::int from public.space_payout_accounts), 0, 'MT-03: nor a bank account');
+select pg_temp.act_as('f4');
+select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: nor WMT''s owner, unless on the list');
 select pg_temp.act_as('f1', 'aal1');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, '42501', 'not_allowed', 'MT-03: staff need the second step');
 -- f2 is WMT staff and owns the Space being paid too.
@@ -86,18 +106,23 @@ select pg_temp.act_as('f2');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'P0001', 'own_payout', 'MT-03: staff who own the Space can''t prepare its payout');
 select pg_temp.act_as('f1');
 select throws_ok($$ select public.prepare_payout((select id from public.spaces where slug = 'wmt')) $$, 'P0001', 'own_space', 'MT-03: WMT''s own money isn''t paid out');
-select lives_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'MT-03: a WMT admin prepares it');
+select lives_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'MT-03: a preparer prepares it');
 select is((pg_temp.last()).amount_kobo, 865000::bigint, 'MT-03: for what''s owed');
 select is(pg_temp.owed(), 0::bigint, 'MT-03: which is then spoken for');
 select throws_ok($$ select public.prepare_payout('d0300000-0000-4000-8000-000000000001') $$, 'P0001', 'payout_open', 'MT-03: one at a time');
-select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, 'P0001', 'needs_second_person', 'MT-03: who prepared it can''t approve it');
+select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, '42501', 'not_allowed', 'MT-03: a preparer can''t approve');
+select pg_temp.act_as('f5');
+select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, '42501', 'not_allowed', 'MT-03: nor a WMT admin who isn''t on the list');
+select throws_ok($$ select public.decide_payout((pg_temp.last()).id, false) $$, '42501', 'not_allowed', 'MT-03: who can''t cancel one either');
+select pg_temp.act_as('f0', 'aal1');
+select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, '42501', 'not_allowed', 'MT-03: an approver needs the second step');
 select pg_temp.act_as('f2');
 select throws_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, 'P0001', 'own_payout', 'MT-03: nor can they be its second person');
 reset role;
 delete from public.memberships where space_id = 'd0300000-0000-4000-8000-000000000001' and user_id = 'd0300000-0000-4000-8000-0000000000f2';
 update public.memberships set role = 'owner' where space_id = 'd0300000-0000-4000-8000-000000000001' and user_id = 'd0300000-0000-4000-8000-0000000000a0';
 select throws_ok($$ select public.check_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0') $$, 'P0001', 'payout_open', 'MT-03: an open payout stops a new account before Paystack is asked');
-select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f1') $$, 'P0001', 'payout_not_approved', 'MT-03: unapproved, it can''t be sent');
+select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f0') $$, 'P0001', 'payout_not_approved', 'MT-03: unapproved, it can''t be sent');
 select throws_ok($$ select public.save_payout_account('d0300000-0000-4000-8000-000000000001', 'd0300000-0000-4000-8000-0000000000a0', 'Other Bank', 'Owner A', '5678', 'RCP_otheraccount') $$, 'P0001', 'payout_open', 'MT-03: the account can''t change under an open payout');
 select pg_temp.act_as('f0');
 select lives_ok($$ select public.decide_payout((pg_temp.last()).id, true) $$, 'MT-03: a second person approves');
@@ -105,9 +130,11 @@ reset role;
 
 -- Sending ---------------------------------------------------------------------------------------------------
 select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000a0') $$, '42501', 'not_allowed', 'MT-03: the Space''s owner can''t send it');
-select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f1') $$, 'P0001', 'account_too_new', 'MT-03: not within 24 hours of a new account');
+select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f1') $$, '42501', 'not_allowed', 'MT-03: nor a preparer');
+select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f5') $$, '42501', 'not_allowed', 'MT-03: nor a WMT admin');
+select throws_ok($$ select public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f0') $$, 'P0001', 'account_too_new', 'MT-03: not within 24 hours of a new account');
 select pg_temp.at('2027-03-11 13:00+00');
-select is(public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f1') - 'reference', '{"amount_kobo":865000,"currency":"NGN","recipient":"RCP_testaccount","again":false}'::jsonb, 'MT-03: after that, the Worker gets what to send');
+select is(public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f0') - 'reference', '{"amount_kobo":865000,"currency":"NGN","recipient":"RCP_testaccount","again":false}'::jsonb, 'MT-03: after that, the Worker gets what to send');
 select is(public.claim_payout((pg_temp.last()).id, 'd0300000-0000-4000-8000-0000000000f2') ->> 'again', 'true', 'MT-03: asked again, it''s told a transfer may already exist');
 select pg_temp.act_as('f0');
 select throws_ok($$ select public.decide_payout((pg_temp.last()).id, false) $$, 'P0001', 'payout_already_sent', 'MT-03: too late to cancel');
@@ -138,6 +165,7 @@ select is(pg_temp.owed(), 232500::bigint, 'MT-03: and what it covered is owed ag
 
 -- A failed transfer, then one that's paid and reversed ------------------------------------------------------------
 select public.prepare_payout('d0300000-0000-4000-8000-000000000001');
+select throws_ok($$ select public.decide_payout((select id from public.space_payouts where space_id = 'd0300000-0000-4000-8000-000000000001' and status = 'prepared'), true) $$, 'P0001', 'needs_second_person', 'MT-03: an approver who prepared it can''t approve it');
 select pg_temp.act_as('f2');
 select public.decide_payout((select id from public.space_payouts where space_id = 'd0300000-0000-4000-8000-000000000001' and status = 'prepared'), true);
 reset role;
