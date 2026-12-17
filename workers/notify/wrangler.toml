@@ -22,6 +22,12 @@ ALLOW_PREVIEW_ORIGINS = "true"
 SENTRY_ENVIRONMENT = "staging"
 SENTRY_TEST_ROUTE = "true"
 
+# F-02 step 2: the sender's own binding, so a run whose claim came back full can start the next run
+# (workers/notify/src/extraRuns.ts). Free, and no extra cron.
+[[env.staging.services]]
+binding = "NOTIFY_SELF"
+service = "wmt-notify-staging"
+
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
 triggers = { crons = ["* * * * *"] }
@@ -29,3 +35,7 @@ triggers = { crons = ["* * * * *"] }
 [env.production.vars]
 ALLOWED_ORIGINS = "https://app.wemovetomorrow.com,https://wmt-v2.pages.dev"
 SENTRY_ENVIRONMENT = "production"
+
+[[env.production.services]]
+binding = "NOTIFY_SELF"
+service = "wmt-notify-production"
