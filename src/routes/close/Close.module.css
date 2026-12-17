@@ -63,11 +63,16 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="close"]) .hero {
   background: transparent;
   text-align: center;
-  padding-bottom: 5rem;
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .heroLabel,
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tWhen { color: var(--look-label); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .mood {
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--field-border);
+}
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .moodOn {
+  box-shadow: none;
   background: var(--look-primary);
   color: var(--look-primary-ink);
 }

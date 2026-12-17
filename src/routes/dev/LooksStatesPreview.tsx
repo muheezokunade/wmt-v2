@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { BottomNav } from '../../components/ui';
 import { AuthContext } from '../../lib/auth';
-import type { CommunityPost } from '../../lib/community';
+import { communitySession, type CommunityFeed, type CommunityPost } from '../../lib/community';
 import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { monthRecapKey, type MonthRecap } from '../../lib/monthReview';
 import { defaultReaderSettings, type readerContent } from '../../lib/quranReader';
@@ -20,6 +20,7 @@ import { PREVIEW_LAYOUT, PREVIEW_PAGES, PREVIEW_SURAHS } from './quranPreviewPag
  *   recap/2026-11-01 and wrapped/2026   the month recap and the year's Wrapped (?long, ?review, ?early)
  *   goals, goals/g1/edit, goals/n1/edit long goal and action titles (n1: next month's)
  *   family                              long names in the family space and thread
+ *   community                           Community with the family's circles and the tabs
  *   reader                              the recitation player, with a reciter chosen (?silent: none for this page)
  *   post/:media                         a rant with photo-1, photo-2, photo-4, voice, or failed media
  */
@@ -34,6 +35,7 @@ const MonthReview = screen(() => import('../goals/MonthReview'));
 const WrappedScreen = screen(() => import('../goals/Wrapped'));
 const Goals = screen(() => import('../tabs/Goals'));
 const GoalEditor = screen(() => import('../goals/GoalEditor'));
+const Community = screen(() => import('../tabs/Community'));
 const FamilySpace = screen(() => import('../community/FamilySpace'));
 
 const iso = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
@@ -93,6 +95,13 @@ function seed(qc: QueryClient, params: URLSearchParams) {
       user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: i === 1, pct: [100, 80, null, 40][i] ?? null, quiet_days: i === 3 ? 4 : 0,
     })),
   });
+  qc.setQueryData(['community', SPACE.id, USER.id, 'rant', 1, communitySession()], {
+    more: false, can_moderate: false, prompt: "What's weighing on you today?",
+    posts: [{
+      id: 'sample', kind: 'rant', author: 'Aisha', anonymous: false, family: false, created_at: iso(1), me: false, followed: false,
+      body: 'Work ate my whole day. Missed my walk again. Starting fresh tomorrow.', reaction_count: 14, reacted: false, reply_count: 5,
+    }],
+  } satisfies CommunityFeed);
   qc.setQueryData(['family-thread', 'fam-1'], [
     { id: 'p1', author_id: null, kind: 'prompt', body: "Monday check-in: what's the one thing you're focusing on this week?", created_at: iso(30) },
     { id: 'p2', author_id: 'u1', kind: 'text', body: LONG_TITLE + '. ' + LONG_WORD, created_at: iso(28) },
@@ -195,6 +204,7 @@ function Screens() {
       <Route path="goals" element={<><Goals /><BottomNav /></>} />
       <Route path="goals/:id/edit" element={<GoalEditor />} />
       <Route path="family" element={<FamilySpace />} />
+      <Route path="community" element={<><Community /><BottomNav /></>} />
     </Routes>
   );
 }

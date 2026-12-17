@@ -134,6 +134,8 @@ export const routes: RouteObject[] = [
     lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
     children: [
       { index: true, lazy: () => import('../routes/tabs/Goals') },
+      { path: 'year', lazy: () => import('../routes/tabs/Goals') },
+      { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },

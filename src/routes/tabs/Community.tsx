@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs } from '../../components/ui';
+import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
@@ -52,7 +52,7 @@ export function Component() {
       {/* UI audit finding 16: the story row keeps its 104px while it loads, so the tabs don't jump. */}
       {(family.isLoading || family.data) && (
         <div className={s.body}>
-          <div className={s.families} aria-busy={family.isLoading || live.isLoading}>
+          <div data-sky-end="" ref={skyEnd} className={s.families} aria-busy={family.isLoading || live.isLoading}>
             {family.data && !live.isLoading
               ? family.data.members.slice(0, 5).map((member) => {
                   const stat = live.data?.members.find((m) => m.user_id === member.userId);
@@ -60,6 +60,7 @@ export function Component() {
                     <StoryCircle
                       key={member.userId}
                       size="sm"
+                      me={member.userId === user}
                       name={member.userId === user ? 'You' : (member.firstName ?? 'Member')}
                       face={initials(member.firstName)}
                       status={storyStatus({ pct: stat?.pct, target: 80, quietDays: member.userId === user ? 0 : stat?.quiet_days, quietAfter: QUIET_DAYS })}

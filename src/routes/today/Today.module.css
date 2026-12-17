@@ -123,17 +123,22 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"]) .hero {
   background: transparent;
-  padding-bottom: 6rem;
+  margin-top: 0;
+  padding-top: 20px;
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats {
   background: var(--look-glass);
   border: 1px solid var(--look-glass-border);
   box-shadow: var(--look-glass-shadow);
-  -webkit-backdrop-filter: blur(var(--look-glass-blur));
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(var(--look-glass-blur));
   border-radius: var(--look-card-radius);
-  padding: .625rem .25rem;
+  padding: 0;
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats { margin-top: 14px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div { padding: .625rem .25rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div + div { border-left: 1px solid var(--look-glass-line); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .statValue { font-weight: 300; font-size: min(1.625rem, 7vw); gap: 6px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .alert {
   background: var(--look-alert);
   box-shadow: inset 0 0 0 1px var(--look-alert-border);
@@ -142,14 +147,30 @@
 .arcTeal { stop-color: var(--accent); }
 .arcGold { stop-color: var(--look-gold); }
 .arcOrange { stop-color: var(--look-orange); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .arcSvg polyline { --look-arc-enabled: var(--look-arc-gradient); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.list, .quick) {
+/* The arc as in the pictures: compact and centred, small dark dots, the point you're at in orange. */
+.arcLookSvg { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: 358 / 214; overflow: visible; font-size: 11.5px; }
+.arcTrack { fill: none; stroke: var(--look-arc-track); stroke-width: 2; }
+.arcDone { fill: none; stroke-width: 4; stroke-linecap: round; }
+.arcDot { fill: var(--look-arc-dot); stroke: var(--look-arc-dot-edge); stroke-width: 2; }
+.arcTask { fill: var(--ink); }
+.arcTaskOpen { fill: var(--ink); opacity: .45; }
+.arcNow { fill: var(--look-orange); stroke: #fff; stroke-width: 2.5; }
+.arcName { fill: var(--ink); font-weight: 700; }
+.arcTime { fill: var(--look-on-sky-muted); font-size: 11px; font-weight: 400; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list {
   background: var(--surface);
   border-radius: var(--look-card-radius);
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { padding: 0 .875rem .5rem; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .quick { padding-block: .875rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 18px; padding: 0 .875rem .5rem; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert { margin-top: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert > a { flex: 1 1 100%; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .quickIcon {
+  background: var(--look-round);
+  box-shadow: inset 0 0 0 1px var(--look-round-border), var(--look-round-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .arcCenter { padding-top: 32%; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pct { font-size: min(3.75rem, 16vw); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .groupHead { color: var(--look-label); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .checkOn {
   background: var(--look-primary);
@@ -167,3 +188,5 @@
   border-radius: 8px;
   background: rgba(255,255,255,.78);
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .status { color: var(--look-on-sky-muted); }
