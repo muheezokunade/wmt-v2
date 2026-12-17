@@ -39,6 +39,13 @@ const UPLOAD_FAILED: Record<string, string> = {
   paused: 'Uploads are paused for a little while. Your recording is still here; try again later.',
 };
 
+/** The recording messages, for a donation's photo or PDF. */
+const PROOF_UPLOAD_FAILED: Record<string, string> = {
+  ...UPLOAD_FAILED,
+  network: 'No connection. Your file is still here; try again.',
+  paused: 'Uploads are paused for a little while. Your file is still here; try again later.',
+};
+
 export function Component() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -66,7 +73,13 @@ export function Component() {
     return (
       <>
         <SubHeader title="Missed day" backTo={back} />
-        {item.isLoading ? <div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={3} /></div> : <p className={s.body}>This item wasn&apos;t found. It may have been dealt with already.</p>}
+        {item.isLoading ? <div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={3} /></div>
+          : item.isSuccess ? <p className={s.body}>This item wasn&apos;t found. It may have been dealt with already.</p>
+            : <div className={s.body}>
+                {/* Failed, or waiting for a connection. Not "dealt with": it may still be due. */}
+                <p role="alert">Couldn&apos;t load this item. It may still be due. Check your connection and try again.</p>
+                <Button variant="secondary" disabled={item.isFetching} onClick={() => void item.refetch()}>Try again</Button>
+              </div>}
       </>
     );
   }
@@ -99,7 +112,7 @@ export function Component() {
       await submitMissItem(it.id, file.id);
       await done();
     } catch (err) {
-      setError(err instanceof FileError ? (UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
+      setError(err instanceof FileError ? (PROOF_UPLOAD_FAILED[err.reason] ?? missMessage(err)) : missMessage(err));
       setBusy(false);
     }
   }
