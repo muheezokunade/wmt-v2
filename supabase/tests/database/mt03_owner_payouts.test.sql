@@ -139,7 +139,7 @@ select is(pg_temp.owed(), 1097500::bigint, 'MT-03: and everything it covered is 
 update public.payments set status = 'reversed' where id = 'd0300000-0000-4000-8000-000000000092';
 select is(pg_temp.owed(), 715000::bigint, 'MT-03: a payment charged back is no longer owed');
 select ok(not exists (select 1 from public.space_payouts o where o.amount_kobo <> (select sum(i.amount_kobo) from public.space_payout_items i where i.payout_id = o.id) and o.space_id = 'd0300000-0000-4000-8000-000000000001'), 'MT-03: every payout is the sum of what it covers');
-select is((select string_agg(distinct action, ',' order by action) from public.audit_log where space_id = 'd0300000-0000-4000-8000-000000000001' and action like 'payout%'),
+select is((select string_agg(distinct action collate "C", ',' order by action collate "C") from public.audit_log where space_id = 'd0300000-0000-4000-8000-000000000001' and action like 'payout%'),
   'payout.approved,payout.cancelled,payout.failed,payout.paid,payout.prepared,payout.reversed,payout.sending,payout.unexpected,payout_account.saved', 'MT-03: every step is in the audit log');
 select pg_temp.act_as('a0');
 select is((select count(*)::int from public.space_payouts), 3, 'MT-03: the owner sees their payouts');
