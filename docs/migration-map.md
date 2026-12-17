@@ -51,6 +51,7 @@ Old-app source: `muheezokunade/wmt` (read-only), and its engineering docs `data-
 | 5b | `run_history` | **Free days** (read from the old check-in rule's date list) and **booked leave**, so those days don't close as missed. |
 | 6 | `run_history` | **Closes every migrated day** with v2's own engine, oldest first. History raises no new obligations, and day coins are settled back to 0 because the old coin history comes in whole (Dec-42). |
 | 6b | `run_history` → `run_old_streaks` | **Old streaks (Dec-50).** A run of 30, 100 or 365 days by v2's rule gets a streak certificate dated the day it was reached, "Reached in WMT before the new app", with no XP. |
+| 6c | `run_history` → `run_carried_streaks` | **The current streak carries over** (Reviewer's ruling, #27, 13 Dec). A moved member starts v2 with the old app's current streak number, read from the old app's own scoreboard as of the day before the export (`migration.old_streaks`). It is not recomputed under v2's rules. It's stored as `member_stats.carried_streak` and `carried_at`. From the next day v2's rules apply: each on-track day adds to the carried number, and a v2 missed day after `carried_at` ends the carry, after which the streak is v2's own count. No milestone XP for a carried streak (Dec-45). |
 | 7 | `run_history` | **Coins**: every old transaction once (`legacy:<old id>`). |
 | 8 | `run_history` | **Belts (Dec-45)**: the old belt and those below it, reached and seen, with 0 XP. |
 | 9 | `run_history` | **Obligations still open** in the old app (own voice note, donation) come back open with their due times. An open buddy note → `open_buddy_note`. |
@@ -89,6 +90,7 @@ own tables.
 
 ## Running it
 
+- **The compare fails on a mismatch (MG-02).** `migration.assert_compare(scope)` ends the dry run, and Go live's compare, in red unless: every member in scope moved, the coin sums match, no belt changed at the switch, XP is 0, every old check-in is in v2 or reported with a reason, every active old member's streak was read, and each carried streak equals the old app's number. `migration.compare_totals(scope)` prints each check.
 - **Dry run (MG-02):** Actions → Migration dry run, Mondays 03:00 Lagos and on demand. It can run
   everyone, only some families (`families`), only those families exactly as Go live does
   (`as_production`), or those families and then everyone else, as on 1 Jan (`then_rest`). The log
@@ -98,6 +100,27 @@ own tables.
   the runner. Muheez runs it (`docs/runbooks/go-live.md`, `docs/runbooks/migration-switch.md`).
 - **1 Jan:** the same step with families empty and `moved_before` set, so the beta families are
   left out. Then their payments are re-run, then the media copy.
+
+## MG-04: "Move me to the new app"
+
+For the opt-in phase (late Jan to early Feb, 01 Engineering Design 14.5). Members move one at a time,
+on their own request; the beta and the switch still use `move.sql`.
+
+0. **Off until Muheez starts it.** The button is hidden and `request_move` refuses (`not_open`) while the
+   `move_me` platform flag is off, which it is by default. Starting the moves turns that platform row on.
+1. **The tap.** You → Settings → "Move me to the new app" (WMT members only) calls `public.request_move`.
+   It queues one request; tapping again returns the same one. A member already moved is told so.
+2. **The run.** Muheez says yes on #27, then runs **Move me (MG-04, production)** in GitHub Actions,
+   one member per run at first. It exports the old app with its read-only role (nothing is ever
+   written to the old app), loads it, and runs `scripts/migration/move-me.sql`.
+3. **One member, all or nothing.** `migration.move_one` runs steps 1-11 for her alone, then MG-02's
+   `compare_totals` scoped to her. If any gated check differs, everything rolls back and she stays
+   on the old app (`kept_on_old_app`, with the names of the checks, and she sees "We couldn't move you
+   yet"). If all match, she's moved and `public.old_app_accounts` marks her old account read-only on
+   the v2 side. A member moved before the cutover day is never run again (the `moved_before` rule).
+4. **Afterwards.** The run checks MG-02's totals again for everyone moved this way, and fails if any
+   differs. Each outcome is audited (`migration.move_requested`, `migration.moved`,
+   `migration.kept_on_old_app`, `migration.no_old_account`).
 
 ## Decisions this map follows
 

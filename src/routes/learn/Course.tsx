@@ -119,7 +119,7 @@ export function CourseView({ course, base, today, plan, save }: {
           {next && <Button onClick={() => bringIntoView(lessonId(next))}>Continue: {next.title}</Button>}
         </Hero></div>
         <div className={s.grid}>
-          <section>
+          <section className={s.lookPanel}>
             <h2>Week {week} lessons</h2>
             {error && <p role="alert">Could not save the lesson. Please try again.</p>}
             {thisWeek.length ? thisWeek.map(lessonItem) : <p>No lessons planned for this week.</p>}
@@ -130,7 +130,7 @@ export function CourseView({ course, base, today, plan, save }: {
               </section>
             )}
           </section>
-          <section>
+          <section className={s.lookPanel}>
             <h2>{percent === 100 ? 'Course finished' : 'When you finish'}</h2>
             <Row title="Certificate and medal" subline={percent === 100 ? 'Course completion medal earned. Certificates will be available once verification launches.' : 'Complete every lesson to earn your course medal.'} />
             <CoursePlan plan={plan} today={today} course={course} save={save} />

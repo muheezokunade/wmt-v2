@@ -1,5 +1,6 @@
 # Capacity plan for 1,000 members
 
+See the [F-15 monthly budget and alert thresholds](f15-cost.md) for the $0 and $10 cases and modeled usage charges.
 **13 December 2026 · A-06 / L-02 · Staging remains on Free.** Muheez plans to transfer production to the existing paid organisation for 19 December before go-live. Confirm the transfer in the go-live review. Until confirmed, retain the Free limits in launch decisions. No load tests on either hosted project.
 
 ## Storage and traffic thresholds
@@ -19,7 +20,7 @@ Each job checks the database threshold on its first run. It compares two network
 
 **Billing check.** Database network traffic includes internal transfers and omits some hosted services. Check [organisation Usage](https://supabase.com/dashboard/org/_/usage) daily during beta for actual cached and uncached egress, each with its own allowance. [Supabase gateway logs](https://supabase.com/docs/guides/platform/manage-your-usage/egress) omit response bytes. Record the period and totals on #27 without identifiers. At 70% investigate large downloads, retries and overlapping backups. Avoid more CI reruns until usage stabilizes.
 
-The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. No data is removed. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
+The check counts settled notifications older than 30 days, completed webhook payloads older than 90 days and job runs older than 14 days. This inventory removes no data. Keep audit logs, financial records, webhook deduplication keys and unresolved retries. Deletion requires Muheez’s approval. No R2 history archive is planned.
 
 Workers Free allows 100,000 requests/day and 10 ms CPU per HTTP invocation. At 1,000 active members that is at most 100 dynamic requests per member per day before background activity and other account traffic. Check CPU and subrequests per invocation separately from request counts. Static assets are excluded.
 
@@ -39,6 +40,7 @@ No load on shared staging, production or a paid service. No live messages, charg
 | Daily close | [Heartbeat schedule](../../supabase/migrations/20270221101000_f07_heartbeat.sql) runs every 15 minutes. A missed invocation consumes the entire deadline. | Measure from the actual Lagos cutoff to the last committed close. About 1.12 completed members/s sustained over 900 seconds, more with startup delay. Validate bounded batches and catch-up under F-03 before relying on them. |
 | Reminders | [Sender](../../workers/notify/src/sender.ts) claims 200 every five minutes. A burst of 1,000 needs five full claims with no retries. | Require the oldest due item to drain within one interval. Check F-02, Worker CPU, wall time, subrequests, push subscriptions per member and retries before raising concurrency. |
 | Renewals | [Payments](../../workers/payments/src/renewals.ts) claims 20 every five minutes. At most 240 claims/hour, so a simultaneous 1,000 needs 50 full runs. | Measure age of oldest due renewal, retries and duplicate protection. Model actual due-time distribution. Use local synthetic responses and never charge a card. |
+| Payments claim sizes | AP-08 ([#296](https://github.com/muheezokunade/wmt-v2/issues/296)): [limits.ts](../../workers/payments/src/limits.ts) sets each claim size from `RENEWALS_BATCH_SIZE` (default 20, max 24), `RETRIES_BATCH_SIZE` (default 15, max 16) and `SWEEP_BATCH_SIZE` (default 20, max 24). Each max is the most a run can claim and stay inside Workers Free's 50 subrequests. Every run logs `payments_job` with its claim size, how many it claimed, the oldest due item's wait (`payment_queue_age`) and its duration. | Raise capacity as a config change only up to the max. Above it, move to a paid Workers plan or spend fewer subrequests per item, then change the budget in `limits.ts` and its tests. Read queue age from the `payments_job` logs. |
 | Database | Micro lists 60 DB connections and 200 pooler clients with a default pool of 15. A browser session is not a dedicated DB connection. | Use the API for member traffic. Inspect pool waits, active backends, disk IO budget, locks and slow statements separately. Keep direct maintenance traffic apart from pooled request traffic. |
 
 ## Acceptance run after approval

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
 import { lastScreen, problemMessage, reportProblem } from '../../lib/problems';
 import s from './You.module.css';
+import look from './Account.module.css';
 
 /**
  * Dec-58: "Report a problem" in You → Settings. A short message; the app adds the screen the member
@@ -57,7 +58,7 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
           </label>
           <textarea
             id={fieldId}
-            className={s.problemField}
+            className={`${s.problemField} ${look.field}`}
             maxLength={1000}
             rows={5}
             placeholder="For example: I ticked Fajr, but it wasn't ticked after I opened the app again."

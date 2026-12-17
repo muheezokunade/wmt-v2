@@ -56,3 +56,19 @@
   font-size: 1rem;
 }
 .focus progress { accent-color: var(--label-quran); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.goal, .card, .summary) {
+  border-color: var(--look-card-border);
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .focus > details {
+  padding-inline: .875rem;
+  background: var(--surface);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .focus > details > summary { border: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .focus progress { accent-color: var(--accent); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .focus [role='alert'] { color: var(--danger); }

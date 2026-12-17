@@ -31,7 +31,7 @@
   font-size: 0.625rem;
   letter-spacing: 0.04em;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--look-accent-text, var(--accent));
 }
 .empty {
   margin: 24px var(--page-x);
@@ -65,3 +65,27 @@
 }
 .send:disabled { opacity: 0.4; cursor: default; }
 .send:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .quietRow {
+  background: var(--look-alert);
+  box-shadow: inset 0 0 0 1px var(--look-alert-border);
+  border-radius: var(--look-card-radius);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.post, .prompt) {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+  border-radius: var(--look-card-radius);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="family"]) .pct {
+  border-radius: var(--radius-pill);
+  padding-inline: .25rem;
+  color: var(--ink);
+  background: var(--look-glass);
+}
+
+/* Dawn skyline label contrast. */
+:global(html[data-look="dawn"][data-look-sky="family"]) .tag {
+  padding: 1px 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255,255,255,.85);
+}

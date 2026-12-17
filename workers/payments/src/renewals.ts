@@ -11,7 +11,8 @@
  * It is recorded as missed at once, so the member is told to renew from Membership, where Paystack
  * Popup can ask them for the code.
  */
-import { rpc, type Env } from './handler';
+import { queueAgeOf, rpc, type Env } from './handler';
+import { batchSize, logJob } from './limits';
 
 type Due = { subscription_id: string; reference: string; amount_kobo: number; currency: string; email: string; authorization_code: string };
 type ChargeReply = { status?: boolean; message?: string; data?: { status?: string; gateway_response?: string } };
@@ -30,7 +31,10 @@ const NEEDS_MEMBER: Record<string, string> = {
 };
 
 export async function chargeRenewals(env: Env): Promise<RenewalOutcome[]> {
-  const due = (await rpc<Due[]>(env, 'claim_renewals', { p_limit: 20 })) ?? [];
+  const started = Date.now();
+  const limit = batchSize('renewals', env);
+  const queueAge = await queueAgeOf(env, 'renewals');
+  const due = (await rpc<Due[]>(env, 'claim_renewals', { p_limit: limit })) ?? [];
   const outcomes: RenewalOutcome[] = [];
   for (const r of due) {
     let reply: ChargeReply = {};
@@ -70,5 +74,6 @@ export async function chargeRenewals(env: Env): Promise<RenewalOutcome[]> {
       outcomes.push('pending');
     }
   }
+  logJob({ job: 'renewals', limit, claimed: due.length, queue_age_s: queueAge, ms: Date.now() - started });
   return outcomes;
 }

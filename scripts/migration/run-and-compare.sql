@@ -266,3 +266,15 @@ select detail ->> 'kind' as pair_kind,
        count(*)
   from migration.issues where kind = 'pair_breaks_rules'
  group by 1, 2, 3 order by 1, 2, 3;
+
+-- MG-02: the gate. One row per check for the members in scope; the run FAILS (assert_compare raises)
+-- when one is off: members, coins, belts, XP, unexplained check-ins, old streaks read, and each carried
+-- streak equal to the old app's number (Reviewer's ruling, #27, 13 Dec).
+select to_regprocedure('migration.assert_compare(uuid[])') is not null as has_gate \gset
+\if :has_gate
+  \echo 'MG-02 checks (every row must be ok):'
+  select check_name, old_app, v2, case when ok then 'ok' else 'NOT OK' end as result
+    from migration.compare_totals((select coalesce(array_agg(id), '{}') from scope_old));
+  select migration.assert_compare((select coalesce(array_agg(id), '{}') from scope_old));
+  \echo 'MG-02 gate: every gated check matches.'
+\endif

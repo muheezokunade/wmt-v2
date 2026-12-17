@@ -1,0 +1,133 @@
+export const lookChoices = ['plain', 'dawn', 'dusk', 'auto'] as const;
+export type LookChoice = typeof lookChoices[number];
+export type Look = Exclude<LookChoice, 'auto'>;
+export type LookPrayerClock = { fajr?: string; maghrib?: string; tz?: string };
+
+export const looksEnabled = import.meta.env.VITE_LOOKS === 'true';
+export const LOOK_KEY = 'wmt.look';
+export const LOOK_CLOCK_KEY = 'wmt.look.prayers';
+export const LOOK_CHANGED_EVENT = 'wmt:look-changed';
+const bar = { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' };
+
+export function parseLook(value: unknown): LookChoice {
+  return value === 'dawn' || value === 'dusk' || value === 'auto' ? value : 'plain';
+}
+
+export function isPublicLookRoute(pathname: string): boolean {
+  const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  return ['/', '/about', '/how-it-works', '/rules', '/2027', '/dev/website'].includes(path)
+    || /^(?:\/dev)?\/join(?:\/|$)/.test(path)
+    || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path);
+}
+
+const toMinute = (value: unknown): number | null =>
+  typeof value === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)
+    ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : null;
+
+function clockMinute(now: Date, tz?: string): number {
+  if (tz) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(now);
+      return Number(parts.find((p) => p.type === 'hour')?.value) * 60
+        + Number(parts.find((p) => p.type === 'minute')?.value);
+    } catch { /* A stale or unsupported zone falls back to the device clock. */ }
+  }
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+export function resolveLook(enabled: boolean, stored: unknown, now: Date, prayers?: LookPrayerClock): Look {
+  if (!enabled) return 'plain';
+  const choice = parseLook(stored);
+  if (choice !== 'auto') return choice;
+  let start = toMinute(prayers?.fajr);
+  let end = toMinute(prayers?.maghrib);
+  if (start === null || end === null || start === end) {
+    start = 360;
+    end = 1110;
+  }
+  const current = clockMinute(now, prayers?.tz);
+  const daylight = start < end ? current >= start && current < end : current >= start || current < end;
+  return daylight ? 'dawn' : 'dusk';
+}
+
+let deviceChoice: LookChoice | undefined;
+let deviceClock: LookPrayerClock | undefined;
+
+export function readLookChoice(): LookChoice {
+  if (!looksEnabled) return 'plain';
+  try { return deviceChoice ?? parseLook(localStorage.getItem(LOOK_KEY)); }
+  catch { return deviceChoice ?? 'plain'; }
+}
+
+export function setLookChoice(choice: LookChoice): void {
+  if (!looksEnabled) return;
+  deviceChoice = choice;
+  try {
+    localStorage.setItem(LOOK_KEY, choice);
+    deviceChoice = undefined;
+  } catch { /* Keep the choice in this tab when storage is blocked. */ }
+  window.dispatchEvent(new Event(LOOK_CHANGED_EVENT));
+}
+
+function readLookClock(): LookPrayerClock | undefined {
+  if (deviceClock) return deviceClock;
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(LOOK_CLOCK_KEY) ?? 'null');
+    return data && typeof data === 'object' ? data as LookPrayerClock : undefined;
+  } catch { return undefined; }
+}
+
+export function rememberLookClock(clock: LookPrayerClock): void {
+  if (!looksEnabled || readLookChoice() !== 'auto') return;
+  const next = JSON.stringify({ fajr: clock.fajr, maghrib: clock.maghrib, tz: clock.tz });
+  if (next === JSON.stringify(readLookClock())) return;
+  deviceClock = clock;
+  try { localStorage.setItem(LOOK_CLOCK_KEY, next); } catch { /* Still available in this tab. */ }
+  window.dispatchEvent(new Event(LOOK_CHANGED_EVENT));
+}
+
+const skyRoutes: Record<string, string> = {
+  '/today': 'today', '/goals': 'goals', '/community': 'community',
+  '/grow/quran': 'quran', '/grow/learn': 'grow', '/grow/money': 'grow',
+  '/you': 'you', '/community/family': 'family', '/today/close': 'close',
+  '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
+  '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
+  '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
+};
+
+let pending: Look | undefined;
+
+export function updateDocumentLook(path: string, animate = true): void {
+  const next = resolveLook(looksEnabled && !isPublicLookRoute(path), readLookChoice(), new Date(), readLookClock());
+  const root = document.documentElement;
+  const sky = looksEnabled ? skyRoutes[path.replace(/\/+$/, '')] : undefined;
+  if (sky) root.dataset.lookSky = sky;
+  else delete root.dataset.lookSky;
+  if ((pending ?? root.dataset.look) === next) return;
+
+  const apply = () => {
+    root.dataset.look = next;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar[next]);
+  };
+  if (!animate || isPublicLookRoute(path) || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || typeof document.startViewTransition !== 'function') {
+    pending = undefined;
+    delete root.dataset.lookTransition;
+    apply();
+    return;
+  }
+  pending = next;
+  root.dataset.lookTransition = '';
+  const transition = document.startViewTransition(() => {
+    if (pending === next) apply();
+  });
+  const cleanup = () => {
+    if (pending === next) {
+      pending = undefined;
+      delete root.dataset.lookTransition;
+    }
+  };
+  void transition.finished.then(cleanup, cleanup);
+}

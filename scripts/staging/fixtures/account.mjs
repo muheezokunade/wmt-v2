@@ -1,5 +1,5 @@
 // Staging fixtures (#27, 12 Dec): makes the four fixture accounts if they don't exist yet, and gets
-// each a 6-digit sign-in code from the Auth admin API (this sends no email). STAGING ONLY.
+// each an 8-digit sign-in code (6 until staging moves, A-07) from the Auth admin API (this sends no email). STAGING ONLY.
 //
 // Writes fixture-accounts.json: [{ kind, email, userId, code }]. Prints addresses and ids only, never
 // a code or a key: the workflow puts the codes in the run's summary, so the Reviewer can sign in.
@@ -35,7 +35,7 @@ for (const { kind, email } of FIXTURES) {
   if (!link.ok) throw new Error(`A sign-in code for ${kind} failed with HTTP ${link.status}`);
   const code = link.data?.properties?.email_otp ?? link.data?.email_otp;
   const userId = made.data?.id ?? link.data?.id ?? link.data?.user?.id;
-  if (!code || !/^\d{6}$/.test(code) || !userId) throw new Error(`No sign-in code came back for ${kind}`);
+  if (!code || !/^(\d{8}|\d{6})$/.test(code) || !userId) throw new Error(`No sign-in code came back for ${kind}`);
   out.push({ kind, email, userId, code });
   console.log(`Fixture account ${made.ok ? 'made' : 'found'}: ${kind} ${email} (${userId}).`);
 }

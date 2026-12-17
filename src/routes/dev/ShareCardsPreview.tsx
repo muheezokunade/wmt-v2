@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { seasonCard, type SeasonStandings } from '../../lib/seasons';
-import { beltCard, drawShareCard, monthCard, perfectDayCard, streakCard, wrappedCard, type ShareCard } from '../../lib/shareCard';
+import { CARD_COLOURS, beltCard, drawShareCard, monthCard, perfectDayCard, streakCard, wrappedCard, type ShareCard } from '../../lib/shareCard';
 import s from './ShareCards.module.css';
 
 /**
  * /dev/share-cards (and /dev/share): every G-11 share card as the 1080×1920 PNG a member shares,
- * with sample data and edge cases, in the colours the app uses now ("mint") or an ivory candidate
- * for the acceptance test's "ivory style" (Reviewer, 12 Dec). Nothing talks to Supabase.
+ * with sample data and edge cases, on ivory (Muheez, 12 Dec). Nothing talks to Supabase.
  */
-export const IVORY = '#f8f4ea';
 
 const season = (title: string, points: number, place: number) =>
   seasonCard({
@@ -32,19 +30,16 @@ const CARDS: { name: string; where: string; card: ShareCard }[] = [
   { name: 'Season, long title', where: 'Season page, a long season title', card: season('Staging check season 2026-12-11 · 3e7a908c', 1240, 12) },
 ];
 
-type Look = 'mint' | 'ivory';
 type Size = 'fit' | 'actual';
 
 export function Component() {
-  const [look, setLook] = useState<Look>('mint');
   const [size, setSize] = useState<Size>('fit');
   const [urls, setUrls] = useState<string[]>([]);
 
   useEffect(() => {
     let live = true;
     let made: string[] = [];
-    const cards = CARDS.map(({ card }) => (look === 'ivory' ? { ...card, tint: IVORY } : card));
-    void Promise.all(cards.map(drawShareCard)).then((blobs) => {
+    void Promise.all(CARDS.map(({ card }) => drawShareCard(card))).then((blobs) => {
       made = blobs.map((b) => URL.createObjectURL(b));
       if (live) setUrls(made);
     });
@@ -52,7 +47,7 @@ export function Component() {
       live = false;
       made.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [look]);
+  }, []);
 
   const pick = <T extends string>(value: T, current: T, set: (v: T) => void, label: string) => (
     <button type="button" className={s.option} aria-pressed={value === current} onClick={() => set(value)}>
@@ -64,16 +59,10 @@ export function Component() {
     <main className={s.page}>
       <h1>Share cards (G-11)</h1>
       <p className={s.note}>
-        Each card is the 1080×1920 (9:16) image a member shares to WhatsApp status. &ldquo;Mint&rdquo; is how the app
-        draws them today; &ldquo;Ivory&rdquo; tries <code>{IVORY}</code> behind every card for the acceptance test&apos;s
-        ivory style. The real cards don&apos;t change until that&apos;s decided.
+        Each card is the 1080×1920 (9:16) image a member shares to WhatsApp status, drawn on ivory{' '}
+        <code>{CARD_COLOURS.ivory}</code>.
       </p>
       <div className={s.controls}>
-        <fieldset>
-          <legend>Colours</legend>
-          {pick<Look>('mint', look, setLook, 'Mint (now)')}
-          {pick<Look>('ivory', look, setLook, `Ivory ${IVORY}`)}
-        </fieldset>
         <fieldset>
           <legend>Size</legend>
           {pick<Size>('fit', size, setSize, 'Fit to screen')}
