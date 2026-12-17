@@ -82,9 +82,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .hero {
   text-align: center;
   background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: center 78%;
+  background-position: var(--look-band-at);
   background-size: cover;
-  padding-bottom: 2rem;
+  padding-bottom: var(--look-skyline);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .hero > * { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .summary {
@@ -93,7 +93,7 @@
   border: 1px solid var(--look-glass-border);
   border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: var(--look-glass-shadow);
-  -webkit-backdrop-filter: blur(var(--look-glass-blur));
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(var(--look-glass-blur));
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:has(:checked) {
@@ -130,5 +130,4 @@
   }
 }
 
-/* On a Grow tab the sky runs from the top of the screen; the skyline shows below the buttons, as in the pictures. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero { padding-bottom: 5rem; }
+

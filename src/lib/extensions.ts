@@ -6,7 +6,8 @@ import { supabase } from './supabase';
  * before the deadline; only the Space owner approves (with any new date) or declines.
  */
 export type ExtensionKind = 'donation' | 'renewal';
-export type ExtensionStatus = 'pending' | 'approved' | 'declined' | 'expired';
+/** 'closed': nobody answered, because the proof was sent, the renewal paid or the membership cancelled first. */
+export type ExtensionStatus = 'pending' | 'approved' | 'declined' | 'expired' | 'closed';
 export type ExtensionRequest = {
   id: string;
   kind: ExtensionKind;
@@ -30,6 +31,8 @@ export function useMyExtension(kind: ExtensionKind, target: string | undefined) 
   return useQuery({
     queryKey: myExtensionKey(target ?? 'none'),
     enabled: Boolean(target),
+    // While it waits, the owner's answer shows without reopening the screen.
+    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 60_000 : false),
     queryFn: async (): Promise<ExtensionRequest | null> => {
       const { data, error } = await supabase().from('extension_requests').select(COLUMNS)
         .eq(kind === 'donation' ? 'miss_item_id' : 'subscription_id', target!)

@@ -63,3 +63,8 @@
 .xs { width: 36px; }
 .xs .ring { width: 36px; height: 36px; padding: 2px; border-width: 2px; }
 .xs .face { font-size: 0.6875rem; }
+
+/* Dawn and Dusk: filled circles, with the orange ring on the member's own; the word under it still says the status. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .face { background: var(--look-face); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .me .ring { border-color: var(--look-orange); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .me .face { background: var(--look-face-me); color: var(--look-face-me-ink); }

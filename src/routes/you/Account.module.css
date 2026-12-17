@@ -12,9 +12,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
   text-align: center;
   background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: center 78%;
+  background-position: var(--look-band-at);
   background-size: cover;
-  padding-bottom: 2rem;
+  padding-bottom: var(--look-skyline);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero > * { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .exit {
