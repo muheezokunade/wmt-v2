@@ -1,0 +1,32 @@
+name: Diagnosis, Safari engine text colour (throwaway)
+# TH-01: one Dusk capture in about 450 painted the title in pure black. Is it the app or the picture? Delete with its branch.
+on:
+  push:
+    branches: [diag-webkit-ink]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - name: Many loads, dev server and built app
+        run: |
+          export VITE_LOOKS=true VITE_WMT_BUILD=staging VITE_SUPABASE_URL=http://127.0.0.1:5199 VITE_SUPABASE_ANON_KEY=local-stub
+          npx vite build --outDir "$RUNNER_TEMP/b" --emptyOutDir > /dev/null
+          nohup npx vite preview --outDir "$RUNNER_TEMP/b" --host 127.0.0.1 --port 5176 --strictPort > p.log 2>&1 &
+          nohup npx vite --host 127.0.0.1 --port 5173 --strictPort > d.log 2>&1 &
+          sleep 10
+          node scripts/looks/states/diag.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: diag, path: diag-out, retention-days: 3 }

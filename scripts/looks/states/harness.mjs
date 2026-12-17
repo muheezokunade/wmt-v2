@@ -66,7 +66,7 @@ export async function open(browser, {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const allowed = new Set([...Object.values(origins), ...(session ? [loopback(process.env.LOOKS_LOCAL_SUPABASE_URL)] : [])]);
+  const allowed = new Set(['http://127.0.0.1:5176', ...Object.values(origins), ...(session ? [loopback(process.env.LOOKS_LOCAL_SUPABASE_URL)] : [])]);
   await ctx.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
