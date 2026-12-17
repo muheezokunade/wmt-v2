@@ -50,8 +50,8 @@ async function capture(engine, item, look, width, origin = origins.on) {
     });
     // The picture first: measuring the text hides it, and WebKit can still be showing it hidden in the next picture.
     const image = await shoot(page, { fullPage: false });
-    const ink = await painted(page);
-    return { facts, errors, read: ink.read, low: ink.low, over: await sideways(page), image };
+    const ink = await painted(page, image);
+    return { facts, errors, read: ink.read, low: ink.low, wrong: ink.wrong, over: await sideways(page), image };
   } finally { await ctx.close(); }
 }
 const apart = async (w, c) => {
@@ -78,6 +78,7 @@ const problemsOf = (w, c, look) => {
   // A reading a hair under the limit in one engine only is letter shape, not colour.
   const seen = new Set(c.low.map((l) => l.replace(/ [\d.]+ of .*/, '')));
   for (const l of w.low) if (!seen.has(l.replace(/ [\d.]+ of .*/, ''))) out.push('painted contrast ' + l);
+  for (const t of w.wrong) if (!c.wrong.includes(t)) out.push(t);
   for (const e of w.errors) if (!c.errors.includes(e)) out.push('page error ' + e);
   return out;
 };
