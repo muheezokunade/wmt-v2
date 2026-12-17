@@ -70,6 +70,11 @@ describe('AUD-02: a voice note\'s length comes from the file', () => {
     expect(voiceSeconds('audio/mp4', mp4(125, 1))).toBe(125);
   });
 
+  it('treats a length of 0 as "doesn\'t say" (older iPhones\' Safari writes 0 in its MP4s)', () => {
+    expect(voiceSeconds('audio/mp4', mp4(0))).toBeNull();
+    expect(voiceSeconds('audio/mp4', mp4(0, 1))).toBeNull();
+  });
+
   it('says nothing (null) about a file that doesn\'t say, or isn\'t what it claims', () => {
     // MediaRecorder's live WebM: an EBML header and a Segment of unknown size with no Info.
     const live = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, 0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x1f, 0x43, 0xb6, 0x75, 0x80]);

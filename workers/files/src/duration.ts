@@ -11,13 +11,22 @@
  */
 
 /** A fifth of the 24 kbps the app records at (3,000 bytes a second): quiet speech stays well above it. */
+/**
+ * The audio in a file is always a little shorter than the app's clock (the last part-filled buffer is
+ * dropped, a busy phone drops more). Within this many seconds, the app's figure stands, so a full 5:00
+ * note isn't refused as 4:59. Faking still needs real audio of nearly that length.
+ */
+export const CLOCK_SLACK_SECONDS = 3;
+
 export const MIN_VOICE_BYTES_PER_SECOND = 600;
 
 export function voiceSeconds(mime: string, bytes: Uint8Array): number | null {
+  // A length of 0 means the file doesn't say (older iPhones' Safari writes 0 in its MP4s).
+  const said = (seconds: number | null) => (seconds !== null && seconds > 0 ? seconds : null);
   try {
-    if (mime === 'audio/webm') return webmSeconds(bytes);
-    if (mime === 'audio/ogg') return oggSeconds(bytes);
-    if (mime === 'audio/mp4') return mp4Seconds(bytes);
+    if (mime === 'audio/webm') return said(webmSeconds(bytes));
+    if (mime === 'audio/ogg') return said(oggSeconds(bytes));
+    if (mime === 'audio/mp4') return said(mp4Seconds(bytes));
   } catch {
     // A file we can't read says nothing about its length.
   }

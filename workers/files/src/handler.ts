@@ -17,7 +17,7 @@
  * A voice note's length is read from the file (duration.ts), never taken on trust: it also needs
  * enough bytes for that length.
  */
-import { MIN_VOICE_BYTES_PER_SECOND, voiceSeconds } from './duration';
+import { CLOCK_SLACK_SECONDS, MIN_VOICE_BYTES_PER_SECOND, voiceSeconds } from './duration';
 
 export interface Env {
   SUPABASE_URL: string;
@@ -202,7 +202,10 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   let seconds: number | null = null;
   if (isVoice) {
     const measured = voiceSeconds(mime, new Uint8Array(body));
-    seconds = measured === null ? claimed : Math.round(measured);
+    // The file's own length, unless the app's clock is only a little longer (CLOCK_SLACK_SECONDS).
+    seconds = measured === null || (claimed !== null && claimed >= measured && claimed - measured <= CLOCK_SLACK_SECONDS)
+      ? claimed
+      : Math.round(measured);
     if (seconds === null || seconds < 1 || seconds > MAX_VOICE_SECONDS) return fail(400, 'bad_duration', origin);
     if (body.byteLength < seconds * MIN_VOICE_BYTES_PER_SECOND) return fail(400, 'too_small_for_length', origin);
   }

@@ -419,6 +419,29 @@ describe('AUD-02: an upload is recorded by the Worker, with a length it can trus
     expect(JSON.parse(String(created()[1]![1]?.body)).p_seconds).toBe(20);
   });
 
+  it('keeps the app\'s clock when the file is a little shorter: a full 5:00 note measured at 299.4 s still counts', async () => {
+    const { webm } = oggOpusToWebm(oggOpus(299.4));
+    expect((await handle(uploadRequest('member', { body: webm, seconds: '300' }), env, storage())).status).toBe(201);
+    expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(300);
+    // But never more than a few seconds over what the file holds.
+    const { webm: short } = oggOpusToWebm(oggOpus(290));
+    expect((await handle(uploadRequest('member', { body: short, seconds: '300' }), env, storage())).status).toBe(201);
+    expect(JSON.parse(String(created()[1]![1]?.body)).p_seconds).toBe(290);
+  });
+
+  it('takes the app\'s clock for an older iPhone\'s MP4 that says its length is 0, if the size fits', async () => {
+    const header = new Uint8Array([0, 0, 0, 0x0c, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+    const moov = new Uint8Array(8 + 8 + 100);
+    const v = new DataView(moov.buffer);
+    v.setUint32(0, moov.length); moov.set([0x6d, 0x6f, 0x6f, 0x76], 4);
+    v.setUint32(8, 108); moov.set([0x6d, 0x76, 0x68, 0x64], 12); v.setUint32(16 + 12, 1000); // timescale 1000, duration 0
+    const body = new Uint8Array(header.length + moov.length + 30 * 3_000);
+    body.set(header); body.set(moov, header.length);
+    const response = await handle(uploadRequest('member', { body, seconds: '30', type: 'audio/mp4' }), env, storage());
+    expect(response.status).toBe(201);
+    expect(JSON.parse(String(created()[0]![1]?.body)).p_seconds).toBe(30);
+  });
+
   it('removes the record if the bytes don\'t store', async () => {
     const r2 = storage();
     r2.put.mockResolvedValueOnce(false);
