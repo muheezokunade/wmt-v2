@@ -9,7 +9,7 @@ import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences, type Reciter } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
-import { pageForAyah, readerPage } from '../../lib/quranIndex';
+import { neighbourAyah, pageForAyah, readerPage } from '../../lib/quranIndex';
 import { myDayKey } from '../../lib/today';
 import { surahName } from '../../lib/surahNames';
 import { quranLanguages, quranLanguageKey, quranRevisionAyahsKey, useQuranLanguage, useRevisionAyahs, type QuranLanguage } from '../../lib/quranAyah';
@@ -228,6 +228,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
     }
   }, [qpcFonts, page, face, hasPage, awaitFacing, nextPage]);
   const locked = saveState === 'saving' || saveState === 'saved' || saveState === 'changed';
+
+  // G-15c: the sheet's Next and Previous ayah. The page holding it is usually loaded already (this page or the
+  // next one); otherwise it is fetched like any page. Only the newest press opens, if presses overlap.
+  const stepRequest = useRef(0);
+  async function stepAyah(key: string) {
+    const at = pageForAyah(key);
+    if (!at) return;
+    const request = ++stepRequest.current;
+    const loaded = await queryClient.fetchQuery(contentQuery(at.page)).catch(() => null);
+    if (request !== stepRequest.current) return;
+    setOpenAyah({ key, page: at.page, arabic: loaded?.verses.find((item) => item.key === key)?.text ?? '' });
+  }
 
   function showAyah(key: string, page: MushafPage) {
     const verse = page.verses.find((item) => item.key === key);
@@ -519,7 +531,9 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onSave={async () => { await onSaveAyah?.(openAyah.key, openAyah.page); }}
         bookmarked={Boolean(bookmarks?.[openAyah.key])}
         onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
-        onClose={() => setOpenAyah(null)} />}
+        previous={neighbourAyah(openAyah.key, -1)} next={neighbourAyah(openAyah.key, 1)}
+        onStep={(key) => void stepAyah(key)}
+        onClose={() => { stepRequest.current++; setOpenAyah(null); }} />}
 
       {memoriseTo && reading.data && !immersive && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
       <div className={s.footer} hidden={immersive}>
