@@ -1,0 +1,34 @@
+name: Space business races
+# MT-04 and the items after it (#27, 17 Dec): what two people do at the same moment, in two real sessions on a
+# disposable local database. Every supabase/tests/mt*_race_local.sh must pass.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/space-business-races.yml'
+      - 'supabase/tests/mt*_race_local.sh'
+      - 'supabase/migrations/**'
+permissions:
+  contents: read
+jobs:
+  races:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - run: supabase db start
+      - name: Two real sessions at once
+        run: |
+          set +e -uo pipefail
+          failed=0
+          for script in supabase/tests/mt*_race_local.sh; do
+            out=$(bash "$script" 2>&1) || failed=1
+            printf '%s\n' "$out"
+            grep -q '^ok 1 - ' <<<"$out" || failed=1
+            { echo "### $(basename "$script")"; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit $failed
