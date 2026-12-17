@@ -136,7 +136,7 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

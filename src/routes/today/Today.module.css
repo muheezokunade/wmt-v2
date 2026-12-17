@@ -192,3 +192,4 @@
 }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .status { color: var(--look-on-sky-muted); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .statLabel { color: var(--look-on-sky-muted); }

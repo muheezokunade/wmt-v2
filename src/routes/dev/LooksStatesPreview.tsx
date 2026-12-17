@@ -187,7 +187,7 @@ export function Component() {
             <Routes>
               <Route path="reader" element={<Reader />} />
               {['photo-1', 'photo-2', 'photo-4', 'voice', 'failed'].map((media) => <Route key={media} path={'post/' + media} element={<Post media={media} />} />)}
-              <Route path="*" element={<div style={{ maxWidth: 600, margin: '0 auto' }}><Screens /></div>} />
+              <Route path="*" element={<div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}><Screens /></div>} />
             </Routes>
           </Suspense>
         </SpaceContext.Provider>

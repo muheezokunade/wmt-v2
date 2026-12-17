@@ -55,7 +55,7 @@ export function GoalsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div style={{ maxWidth: 600, margin: '0 auto' }}>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

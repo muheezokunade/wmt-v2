@@ -57,7 +57,7 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers
  */
 export async function open(browser, {
   origin, pathname, look, width = 390, size = SIZES[width], api = {}, session = null, signedOut = false, reducedMotion = 'reduce', clock = 'fixed',
-  now = FIXED, context = {}, init, sky, wait = true,
+  now = FIXED, context = {}, init, sky, wait = true, prayers = true,
 }) {
   const ctx = await browser.newContext({
     viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1, locale: 'en-GB', timezoneId: 'Africa/Lagos',
@@ -71,6 +71,11 @@ export async function open(browser, {
     const request = route.request();
     const url = new URL(request.url());
     if (allowed.has(url.origin) || ['data:', 'blob:'].includes(url.protocol)) return route.continue();
+    // Steady prayer times (Lagos, 16 Dec). Refused, "Prayer times couldn't load" turned up after a few tries and moved the
+    // page while it was being measured; and the arc was never checked with its prayers.
+    if (url.hostname === 'api.aladhan.com' && prayers) {
+      return route.fulfill({ status: 200, headers: CORS, json: { data: { timings: { Fajr: '05:34', Dhuhr: '12:42', Asr: '16:03', Maghrib: '18:34', Isha: '19:46' }, meta: { timezone: 'Africa/Lagos' } } } });
+    }
     if (!Object.values(stub).includes(url.origin)) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const key = Object.keys(api).find((name) => url.pathname.includes(name));

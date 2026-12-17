@@ -130,3 +130,5 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .bars {
   grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
 }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .lookProfile .statLabel { color: var(--look-on-sky-muted); }

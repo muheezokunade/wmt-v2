@@ -115,7 +115,7 @@ export const areas = {
     ['editing a goal', S + 'goals/g1/edit', {}],
     ['family and thread', S + 'family', { sky: 'family' }],
     ['month recap', S + 'recap/2026-11-01?long', {}],
-    ['Today', '/dev/today?long', { steps: (page) => expect(page.getByText("Prayer times couldn't load.")).toBeVisible({ timeout: 20_000 }) }],
+    ['Today', '/dev/today?long', { prayers: false, steps: (page) => expect(page.getByText("Prayer times couldn't load.")).toBeVisible({ timeout: 20_000 }) }],
     ['a post and reply', S + 'post/voice', {}],
   ],
   'offline and errors': [
