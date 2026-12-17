@@ -62,10 +62,7 @@ const visit = (v) => {
 for (const v of graph.keys()) if (!idx.has(v)) visit(v);
 
 // Known cycles, each with the issue that removes it. Nothing new may join this list without a reason.
-const KNOWN = new Map([
-  ['workers/payments/src/adminRefund.ts <-> workers/payments/src/checkout.ts <-> workers/payments/src/handler.ts',
-   'F-16 known debt: move rpc/serviceHeaders/verify out of handler.ts (payments owner)'],
-]);
+const KNOWN = new Map([]);
 const found = cycles.map((c) => c.join(' <-> '));
 const fresh = found.filter((c) => !KNOWN.has(c));
 for (const c of found.filter((c) => KNOWN.has(c))) console.warn(`Known import cycle (${KNOWN.get(c)}): ${c}`);
