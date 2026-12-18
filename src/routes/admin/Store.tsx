@@ -43,9 +43,10 @@ export function Component() {
       <div className={`${s.body} ${s.wide}`}>
         {store.isPending && <ScreenSkeleton label="Loading the store" hero={false} rows={4} />}
         {store.isError && <p className={s.empty} role="alert">Couldn’t load the store. Check your connection.</p>}
-        {data && (
+        {/* Reviewer (18 Dec): switched off (merch_store), the database refuses every change, so the page offers none. */}
+        {data && !data.open && <p className={s.summary} role="status">The store is switched off. Muheez turns it on when it’s ready.</p>}
+        {data && data.open && (
           <>
-            {!data.open && <p className={s.summary} role="status">The store is closed, so nobody can see it or buy. You can still get it ready.</p>}
             <div className={s.sectionHead}><h2>Orders to do</h2><span className={s.badge}>{live.length}</span></div>
             {live.length === 0 && <p className={s.empty}>Nothing to pack or send.</p>}
             {live.map((o) => <OrderCard key={o.id} order={o} onMove={async (to) => { await api.moveOrder(o.id, to, ''); await refresh(); }} />)}
