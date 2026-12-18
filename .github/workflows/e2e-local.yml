@@ -113,6 +113,8 @@ jobs:
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/time.json)" -v owner="$(jq -r .email e2e/.auth/timeowner.json)" -f e2e/setup-more-time.sql
           psql "$DB_URL" -q -f e2e/setup-share-cards.sql   # CARD-02: for e2e/new-share-cards.spec.ts
           echo "SHARE_CARDS=1" >> "$GITHUB_ENV"
+          psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-shop.sql   # G-05: for e2e/coin-shop.spec.ts
+          echo "COIN_SHOP=1" >> "$GITHUB_ENV"
       - name: Playwright
         timeout-minutes: 30
         run: npx playwright test

@@ -49,6 +49,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
 | `my_share_cards` (CARD-02) | `is_member`; every read filters on p_space | self; the family's figures only from members who share their days, giving as one total from at least three givers | OK |
 | `save_year_goals` (CARD-02) | `is_member`, and the `more_share_cards` flag | self; own list only | OK |
+| `redeem_reward`, `cancel_redemption` (G-05) | from the reward or the redemption; `is_member` to redeem, and the shop must be open | self; price, stock, belt and one a month checked under the reward's and the balance's locks | OK |
+| `decide_redemption`, `save_shop_reward` (G-05) | from the row; p_space, and the update filters on it | owner or admin; never their own request | OK |
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `space_plan` (MT-04) | p_space | owner or admin of it, or a platform operator (an owner of the WMT Space at aal2) | OK |

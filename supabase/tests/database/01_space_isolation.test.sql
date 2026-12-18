@@ -266,6 +266,13 @@ insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_
 insert into public.year_goals (space_id, user_id, year, position, pillar, title) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2027, 1, 'faith', 'Fixture year goal'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2027, 1, 'faith', 'Fixture year goal');
+-- G-05: a reward and a redemption each.
+insert into public.shop_rewards (id, space_id, name, coins) values
+  ('0000000a-0000-0000-0000-000000000905', '0000000a-0000-0000-0000-000000000000', 'Fixture reward', 1000),
+  ('0000000b-0000-0000-0000-000000000905', '0000000b-0000-0000-0000-000000000000', 'Fixture reward', 1000);
+insert into public.shop_redemptions (space_id, user_id, reward_id, reward_name, coins, month) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01');
 -- MT-04: a platform plan each.
 insert into public.space_platform_plans (space_id, plan_key) values
   ('0000000a-0000-0000-0000-000000000000', 'starter'),

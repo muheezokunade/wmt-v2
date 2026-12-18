@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, Row, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -50,9 +50,15 @@ export function Component() {
   const count = goals.data?.length ?? 0;
   const cards = useMyShareCards(space.id, auth.user?.id);
   const { share, sheet } = useShareCard();
+  const themed = useThemed();
 
-  // G-13: the year Wrapped.
-  const wrapped = (
+  // G-13: the year Wrapped. UI-03: in Dawn and Dusk a card with a chevron, so it reads as something to tap; Plain and
+  // looks-off keep main's link.
+  const wrapped = themed ? (
+    <div className={s.wrappedRow}>
+      <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
+    </div>
+  ) : (
     <p className={s.empty}>
       <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
         Your {today.getFullYear()} Wrapped
