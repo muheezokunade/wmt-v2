@@ -8,6 +8,13 @@ import { Home, Info as WebsiteInfo, ManifestoPage } from '../routes/website/Webs
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
 
+const storeRoutes = (base: string): RouteObject[] => [
+  { path: base, lazy: () => import('../routes/store/Store') },
+  { path: `${base}/bag`, lazy: () => import('../routes/store/Bag') },
+  { path: `${base}/order/:code`, lazy: () => import('../routes/store/Order') },
+  { path: `${base}/:slug`, lazy: () => import('../routes/store/Product') },
+];
+
 // Member routes, including Today, load their own chunks; the public website does not need them.
 export const routes: RouteObject[] = [
   { path: '/', Component: Home, errorElement: <RouteError /> },
@@ -74,6 +81,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
+          { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
@@ -125,6 +134,9 @@ export const routes: RouteObject[] = [
   // G-06: anyone can check a certificate's code.
   { path: '/verify/:code', lazy: () => import('../routes/certificates/Verify') },
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
+  // G-05b: the merch store, open to everyone once the merch_store flag is on.
+  ...storeRoutes('/store'),
+  { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
   { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
   { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
@@ -190,6 +202,7 @@ export const routes: RouteObject[] = [
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
     ],
