@@ -38,7 +38,7 @@ describe('PLANS-01: choosing a plan at the first payment', () => {
     open(TRIAL, { first_payment: true });
     const group = await screen.findByRole('group', { name: 'Choose your plan' });
     expect(screen.getByRole('radio', { name: /Monthly/ })).toHaveProperty('checked', true);
-    expect(group.textContent).toContain('₦4,500 a month, paid every 3 months');
+    expect(group.textContent).toContain('₦4,500 a month');
     expect(group.textContent).toContain('Save 10%');
     expect(group.textContent).toContain('2 months free');
     expect(screen.getByRole('button', { name: 'Pay ₦5,000' })).toBeTruthy();

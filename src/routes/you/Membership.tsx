@@ -307,15 +307,18 @@ export function Component() {
             <h2 id="choose-h">Choose your plan</h2>
             <PlanPicker legend="Choose your plan" plans={choices!.plans} monthlyKobo={monthly.amount_kobo}
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
-            <p className={s.help}>Your free trial comes first, whatever you choose. Leaving early isn&apos;t refunded.</p>
-            <div className={s.actions}>
+            {/* PLANS-UI: one strong Pay button for the chosen amount, its reason beside it when it can't be used,
+                and the fine print in one calm line under it. */}
+            <div className={`${s.actions} ${s.payChoice}`}>
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
+              {!isPaymentsConfigured && <p className={s.payOff}>{FAILURE.unavailable}</p>}
+              <p className={s.finePrint}>Free trial first. Leaving early isn&apos;t refunded.</p>
             </div>
           </section>
         )}
-        {!isPaymentsConfigured && canPay && <p className={s.help}>{FAILURE.unavailable}</p>}
+        {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && (
           <p className={s.notice} role="status">
             {notice}
