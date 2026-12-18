@@ -9,8 +9,10 @@ export const LOOK_CLOCK_KEY = 'wmt.look.prayers';
 export const LOOK_CHANGED_EVENT = 'wmt:look-changed';
 const bar = { plain: '#ffffff', dawn: '#f6f1e8', dusk: '#141118' };
 
+/** Nothing chosen on this device: Auto (Muheez, for go-live). Plain is a choice like any other, and is kept. */
+export const DEFAULT_LOOK: LookChoice = 'auto';
 export function parseLook(value: unknown): LookChoice {
-  return value === 'dawn' || value === 'dusk' || value === 'auto' ? value : 'plain';
+  return lookChoices.find((choice) => choice === value) ?? DEFAULT_LOOK;
 }
 
 export function isPublicLookRoute(pathname: string): boolean {
@@ -58,7 +60,7 @@ let deviceClock: LookPrayerClock | undefined;
 export function readLookChoice(): LookChoice {
   if (!looksEnabled) return 'plain';
   try { return deviceChoice ?? parseLook(localStorage.getItem(LOOK_KEY)); }
-  catch { return deviceChoice ?? 'plain'; }
+  catch { return deviceChoice ?? DEFAULT_LOOK; }
 }
 
 export function setLookChoice(choice: LookChoice): void {

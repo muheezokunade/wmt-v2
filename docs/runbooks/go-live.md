@@ -31,7 +31,11 @@ Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 1
 6. **T+25, one app build.**
    - The production VAPID pair is already set (`VAPID_PUBLIC_KEY` variable, `VAPID_PRIVATE_KEY` secret; checked 17 Dec). It must be there **before** this build: the app takes `VITE_VAPID_PUBLIC_KEY` at build time.
    - Set `LIVE_WORKERS` to `quran,registration,notify`.
-   - Merge the looks switch PR on Muheez's yes. That merge is the main build that carries all three.
+   - Merge the looks switch PR ([#522](https://github.com/muheezokunade/wmt-v2/pull/522)) on Muheez's yes. That merge is the main build that carries all three. **If it isn't a yes,** leave #522 open and re-run the newest **Deploy to Cloudflare Pages** run on `main` instead, so the other two still go out. Members then see Plain, as now.
+   - Wait for **Deploy to Cloudflare Pages** on `main` to go green. Its "Which build this is" step says `Looks: true`.
+   - In a private window, open the production app's sign-in page: Dawn by day, Dusk by night. The public website looks as it did.
+   - Signed in on a phone, Settings → Look says **Auto**. Pick **Plain**, close the app, open it again: it's still Plain. Then pick Auto again.
+   - **What members get:** Auto until they choose, so Dawn from Fajr and Dusk from Maghrib, by the city in their profile. Without a city it's 06:00 and 18:30. The choice is kept on each phone, so a new phone starts in Auto. Turning the looks off: "If something goes wrong", below.
 7. **T+35, `move`** Falah, Himmah, Sabr with the cutover date (about 2 min). The 17 Dec dry run on `main`, run as Go live's move ([50133355081](https://github.com/muheezokunade/wmt-v2/actions/runs/50133355081)): members 29 = 29, coins 4,383 = 4,383, belts changed 0, check-ins unexplained 0 (71 left out with a reason), streaks 29 = 29, "MG-02 gate: every gated check matches".
    - **Then an admin makes 10 buddy pairs by hand** in Falah, Himmah and Sabr: 9 where the old app had no gender for one of the two, and 1 with different genders.
    - Also on the 17 Dec list: **1 active buddy pair leaves the three families** (its other member isn't moved yet), and **2 support pairs across families aren't made**.
@@ -103,4 +107,5 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
 - A Worker step failed: nothing else changed. Read the run's error (it never prints a key), fix the secret it names, and run the step again.
 - A bad Worker version is live: take its name out of `LIVE_WORKERS` (the next build stops using it). Then revert the change through a pull request and run the step again from `main`. Go live runs only from `main`.
+- **The looks need to go off:** set the repository variable `LOOKS_OFF` to `true`, then open the newest **Deploy to Cloudflare Pages** run on `main` and choose **Re-run all jobs**. Everyone sees Plain once the app updates itself, which it checks for every minute while it's open. What members picked is kept. To turn them back on, delete the variable and re-run again.
 - Migrations: they only go forward. A fix is a new migration through a pull request, then step 2 again.
