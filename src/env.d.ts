@@ -5,6 +5,10 @@ interface ImportMetaEnv {
   readonly VITE_LOOKS?: string;
   /** UI-MOTION: "true" turns the small animations on (previews; production only with MOTION_ON). */
   readonly VITE_MOTION?: string;
+  /** B-17: "true" shows Google's own sign-in button (production only with GOOGLE_BUTTON_ON, or the test preview). */
+  readonly VITE_GOOGLE_BUTTON?: string;
+  /** B-17: the Google web client ID (public), the same one Supabase's Google provider uses. */
+  readonly VITE_GOOGLE_CLIENT_ID?: string;
   /** G-18: 3D medals on You, off unless "true". */
   readonly VITE_MEDALS?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */

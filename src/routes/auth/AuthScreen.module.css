@@ -324,3 +324,7 @@
 
 /* Over Dusk's bright horizon (a laptop puts it behind this button) the clear button needs the glass fill. */
 :global(html[data-look="dusk"]) .glassButton { background: var(--look-glass); }
+
+/* B-17: Google's own button (drawn by Google in an iframe), centred where today's button sits. */
+.googleSlot { display: flex; justify-content: center; min-height: 44px; }
+.googleSlot[hidden] { display: none; }

@@ -4,6 +4,8 @@
 
 **18 Dec update: infrastructure must cost $0** (Muheez), so A below is out. The $0 route is **D, Google's own sign-in button**, with B alongside it. See "D" and "What I suggest now".
 
+**18 Dec: Muheez chose D, with B alongside.** D is built and **switched off**. It goes on after the real-phone test, using the "Switching D on" steps below.
+
 ## Why
 
 On Google's sign-in page, members see "to continue to hnrqxljywcecfucvtyrh.supabase.co", which looks like someone else's site, and the address bar shows that address for a moment on the way. With our own address they'd see `auth.wemovetomorrow.com`.
@@ -48,6 +50,23 @@ The app shows Google's button (or One Tap). Google gives the app an ID token, an
 - **Undo:** switch it off. Nothing on Supabase or Google has to be removed.
 
 **Why not before Sunday:** every Google sign-in goes through this address from the moment it's switched on. A mistake in step 2 would stop Google sign-in for everyone. Email codes would still work.
+
+## Switching D on (after the beta, after the phone test)
+
+The build decides, so a change takes a deploy (re-run the last `main` deploy).
+
+| Repository variable | What it does |
+| --- | --- |
+| `GOOGLE_WEB_CLIENT_ID` | The web client's ID (public): the same client Supabase's Google provider uses. Without it the button stays off. |
+| `GOOGLE_BUTTON_TEST_BRANCH` | One branch whose PR preview has the button, for the phone test (for example `google-button-test`, at `https://google-button-test.wmt-v2.pages.dev`). Every other preview keeps today's button. |
+| `GOOGLE_BUTTON_ON` = `true` | Production has the button. Unset or anything else: off. |
+
+1. **Muheez, Google Cloud console → Clients → our web client → Authorised JavaScript origins:** add `https://app.wemovetomorrow.com` and the test preview's address. Keep the redirect URIs, so today's button keeps working.
+2. **Muheez, Supabase (production and staging) → Authentication → Sign In / Providers → Google:** the web client ID is already in "Client IDs". Leave **"Skip nonce check" off**.
+3. **Phone test** on the test preview, on an iPhone (in Safari and from the home screen) and on an Android: sign in with Google, sign out, sign in again. Each time it should be the same member.
+4. Set `GOOGLE_BUTTON_ON` to `true` and re-run the last `main` deploy. **To undo it,** delete the variable and re-run the deploy; today's button comes back.
+
+The app loads Google's script only on the sign-in page, and only in a build with the button on. Google's addresses are in the Content-Security-Policy only then. If the script is blocked or takes over 6 seconds, today's button stays.
 
 ## A: what changes and what doesn't (parked)
 
