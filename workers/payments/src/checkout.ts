@@ -9,8 +9,8 @@
  * starts only when the verified webhook applies the payment. The secret key never leaves the Worker.
  */
 import { isSpaceOrigin } from '../../shared/spaceHost';
-import type { Env } from './handler';
-import { rpc, serviceHeaders, verify } from './handler';
+import type { Env } from './backend';
+import { rpc, serviceHeaders, verify } from './backend';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;

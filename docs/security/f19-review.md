@@ -50,6 +50,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `space_plan` (MT-04) | p_space | owner or admin of it, or a platform operator (an owner of the WMT Space at aal2) | OK |
+| `payout_balance` (MT-03) | p_space | its owner, or platform staff (an owner or admin of the WMT Space at aal2) | OK |
+| `prepare_payout`, `decide_payout` (MT-03) | p_space, or from the payout | platform staff; whoever prepared it can't approve it | OK |
 | `platform_set_space_plan`, `platform_save_plan` (MT-04) | p_space must exist; plans belong to no Space | platform operator | OK |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
