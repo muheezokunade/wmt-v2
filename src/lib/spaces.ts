@@ -11,6 +11,9 @@ export type JoinFailure =
   | 'invite_expired'
   | 'invite_used_up'
   | 'space_closed'
+  /** MT-04: the Space's plan has no place left, or has ended. */
+  | 'space_full'
+  | 'space_plan_ended'
   | 'removed'
   /** The request never reached the server. */
   | 'network'
@@ -26,7 +29,7 @@ export class JoinError extends Error {
   }
 }
 
-const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'removed'];
+const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'space_full', 'space_plan_ended', 'removed'];
 
 /**
  * supabase-js reports a request that never reached the server with status 0 and the browser's
