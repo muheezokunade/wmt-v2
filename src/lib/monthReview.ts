@@ -12,6 +12,8 @@ export type MonthRecap = {
   perfect_days: number;
   goals: RecapGoal[];
   review: { worked: string | null; fell_short: string | null; change: string | null; saved_at: string } | null;
+  /** G-WR: the weekly reviews of the weeks that ended this month; null while the Space has them off. */
+  weekly?: { done: number; of: number; answers: { week: string; reflection: string }[] } | null;
 };
 
 export const monthRecapKey = (spaceId: string, userId: string, month: string) => ['month-recap', spaceId, userId, month] as const;
