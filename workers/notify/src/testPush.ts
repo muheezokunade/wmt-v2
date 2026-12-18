@@ -1,3 +1,4 @@
+import { isSpaceOrigin } from '../../shared/spaceHost';
 import type { Env, Push } from './sender';
 import type { Device } from './webpush';
 
@@ -16,6 +17,8 @@ export interface TestEnv extends Env {
   ALLOWED_ORIGINS?: string;
   /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
   ALLOW_PREVIEW_ORIGINS?: string;
+  /** "true" only once Spaces have their own addresses (MT-08): also allow https://<space>.wemovetomorrow.com. */
+  ALLOW_SPACE_ORIGINS?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,6 +28,7 @@ function allowedOrigin(origin: string | null, env: TestEnv): string | null {
   if (!origin) return null;
   const listed = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
   if (listed.includes(origin)) return origin;
+  if (env.ALLOW_SPACE_ORIGINS === 'true' && isSpaceOrigin(origin)) return origin;
   return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
 }
 

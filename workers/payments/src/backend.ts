@@ -10,6 +10,8 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
   /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
   ALLOW_PREVIEW_ORIGINS?: string;
+  /** "true" only once Spaces have their own addresses (MT-08): also allow https://<space>.wemovetomorrow.com. */
+  ALLOW_SPACE_ORIGINS?: string;
   /** AP-08 (#296): claim sizes per run, bounded by limits.ts (unset: the default). */
   RETRIES_BATCH_SIZE?: string;
   RENEWALS_BATCH_SIZE?: string;

@@ -27,12 +27,13 @@ checks() {
     f18_11_cancel_race) echo 1 ;;
     f18_12_duplicate_checkout) echo 1 ;;
     f18_coin_paths) echo 20 ;;
+    g05b_last_item_race) echo 1 ;;
     mt03_two_payouts_race) echo 1 ;;
     mt04_last_place_race) echo 1 ;;
     *) echo 0 ;;
   esac
 }
-known="a01_day_close_race a05_two_checkouts d21_slept_off_race f03_day_close_race f04_coin_lock f18_01_buddy_lock f18_03_miss_item_lock f18_05_leave_lock f18_11_cancel_race f18_12_duplicate_checkout f18_coin_paths mt04_last_place_race mt03_two_payouts_race"
+known="a01_day_close_race a05_two_checkouts d21_slept_off_race f03_day_close_race f04_coin_lock f18_01_buddy_lock f18_03_miss_item_lock f18_05_leave_lock f18_11_cancel_race f18_12_duplicate_checkout f18_coin_paths mt04_last_place_race mt03_two_payouts_race g05b_last_item_race"
 
 # The tests set their own clock, and the scheduled jobs use the real one: paused, they can't join in.
 if [ "$(psql "$db" -X -qAt -c "select to_regclass('cron.job') is not null")" = t ]; then
