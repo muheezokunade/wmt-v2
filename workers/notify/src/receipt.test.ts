@@ -34,8 +34,8 @@ describe('AUD-05: the sender leaves a receipt', () => {
     expect(receipt.map((c) => [c.body.p_job, c.body.p_ok, c.body.p_error_code])).toEqual([['notify_sender', false, 'FAILED']]);
   });
 
-  it('caps the claim at four devices plus claim and report, leaving room for the receipt', async () => {
+  it('caps the claim at three devices plus claim and report, leaving room for the receipt', async () => {
     const claim = (await minute(() => Response.json([]))).find((c) => c.name === 'claim_notification_batch');
-    expect(claim!.body).toEqual({ p_budget: 6 });
+    expect(claim!.body).toEqual({ p_budget: 5 });
   });
 });

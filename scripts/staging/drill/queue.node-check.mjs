@@ -23,12 +23,12 @@ for (const total of [80, 1000]) {
       assert.equal(p256dh.length, 87);
       assert.equal(auth.length, 22);
       const offset = delivered;
-      const sent = Math.min(12, total - offset);
+      const sent = Math.min(9, total - offset);
       delivered += sent;
       return Response.json({ tag, sent, offset, first: offset + 1, last: delivered });
     }, skip, line => lines.push(line));
     assert.equal(delivered, total);
-    assert.equal(lines.length, Math.ceil(total / 12) + 1);
+    assert.equal(lines.length, Math.ceil(total / 9) + 1);
   });
 }
 test('no retries or queue advancement after an ambiguous receipt', async () => {
@@ -37,7 +37,7 @@ test('no retries or queue advancement after an ambiguous receipt', async () => {
     if (url.endsWith('/health')) return Response.json({ok:true});
     if (!options.method) return new Response(null, {status:405});
     calls++;
-    return Response.json({ tag:'456', sent:12, offset:0, first:1, last:2 });
+    return Response.json({ tag:'456', sent:9, offset:0, first:1, last:2 });
   }, skip, skip), /Invalid receipt/);
   assert.equal(calls, 1);
 });

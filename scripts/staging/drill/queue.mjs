@@ -24,7 +24,7 @@ export async function drain({ tag, total, sink, sender, service }, request = fet
   while (queue.length) {
     const tick = Date.now();
     const offset = queue[0];
-    const count = Math.min(queue.length, 12);
+    const count = Math.min(queue.length, 9);
     const response = await request(route + offset, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(60000),
       headers: { 'x-notify-drain': token, 'x-notify-hop': '1', 'content-type': 'application/json' },

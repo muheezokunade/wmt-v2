@@ -33,8 +33,8 @@ it('keeps synthetic device destinations and reports bound to the run across all 
   const { call, push } = await fixture();
   const response = await call();
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ tag, offset: 0, sent: 12 });
-  expect(push.mock.calls.map(([d]) => d.endpoint)).toEqual(Array.from({length:12},(_,i)=>sink+'/drill/'+tag+'/'+i));
+  expect(await response.json()).toMatchObject({ tag, offset: 0, sent: 9 });
+  expect(push.mock.calls.map(([d]) => d.endpoint)).toEqual(Array.from({length:9},(_,i)=>sink+'/drill/'+tag+'/'+i));
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -51,9 +51,9 @@ it('rejects wrong tags, fake sink lookalikes, wrong hops and non-staging environ
 
 it.each([80, 1000])('drains %i synthetic reminders exactly once, including a partial last tick', async total => {
   const { call, push } = await fixture();
-  for (let offset = 0; offset < total; offset += 12) {
+  for (let offset = 0; offset < total; offset += 9) {
     const res = await call({ ...batch, total }, '/v1/drill/12345/' + offset);
-    expect(await res.json()).toMatchObject({ tag, offset, sent: Math.min(12, total - offset) });
+    expect(await res.json()).toMatchObject({ tag, offset, sent: Math.min(9, total - offset) });
   }
   expect(push).toHaveBeenCalledTimes(total);
   expect(new Set(push.mock.calls.map(([d]) => d.endpoint)).size).toBe(total);
@@ -77,15 +77,16 @@ it('AUD-03 uses only the staging service binding for encrypted synthetic POSTs',
     requests.push(req);
     return new Response(null, { status: 201 });
   } } };
-  const request = new Request('https://example.test/v1/drill/12345/76', {
-    method: 'POST', headers: { 'x-notify-drain': await drainToken('fixture'), 'x-notify-hop': '2' },
+  const request = new Request('https://example.test/v1/drill/12345/72', {
+    method: 'POST', headers: { 'x-notify-drain': await drainToken('fixture'), 'x-notify-hop': '1' },
     body: JSON.stringify({ ...batch, p256dh: (await key()).pub }),
   });
+  bound.NOTIFY_SELF = { fetch: req => worker.fetch(req, bound) };
   const result = await worker.fetch(request.clone(), bound);
   expect(result.status).toBe(200);
-  expect(requests).toHaveLength(4);
+  expect(requests).toHaveLength(8);
   for (const [i, req] of requests.entries()) {
-    expect(req.url).toBe(sink + '/drill/12345/' + (76 + i));
+    expect(req.url).toBe(sink + '/drill/12345/' + (72 + i));
     expect(req.method).toBe('POST');
     expect(req.headers.get('Content-Encoding')).toBe('aes128gcm');
     expect(req.headers.get('Authorization')).toMatch(/^vapid /);

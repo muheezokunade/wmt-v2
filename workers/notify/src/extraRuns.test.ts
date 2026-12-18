@@ -87,14 +87,14 @@ describe('F-02 step 2: extra runs within the minute', () => {
     const queued = fixture(1000);
     const { state, invocations, minute } = fakeRuntime(queued);
     const first = await minute();
-    expect(first).toMatchObject({ claimed: 4, requests: 6, full: true });
-    expect(state.claimBudgets).toEqual([6, 6, 6, 6]);
+    expect(first).toMatchObject({ claimed: 3, requests: 5, full: true });
+    expect(state.claimBudgets).toEqual([5, 5, 5, 5]);
     expect(invocations).toHaveLength(1 + EXTRA_RUNS);
-    expect(invocations).toEqual([8, 7, 7, 6]);
-    expect(state.sent).toBe(16);
+    expect(invocations).toEqual([7, 6, 6, 5]);
+    expect(state.sent).toBe(12);
   });
 
-  it.each([[80, 5], [1000, 63]])('drains %i one-device reminders in %i ticks', async (count, ticks) => {
+  it.each([[80, 7], [1000, 84]])('drains %i one-device reminders in %i ticks', async (count, ticks) => {
     const queued = fixture(count);
     const { state, invocations, minute } = fakeRuntime(queued);
     for (let i = 0; i < ticks - 1; i++) await minute();
@@ -104,24 +104,24 @@ describe('F-02 step 2: extra runs within the minute', () => {
     expect(Math.max(...invocations)).toBeLessThanOrEqual(REQUEST_BUDGET);
   });
 
-  it('counts devices, including a member with four subscriptions', async () => {
-    const { state, minute } = fakeRuntime(fixture(20, 4));
-    expect(await minute()).toMatchObject({ claimed: 1, requests: 6, full: true });
-    expect(state.sent).toBe(16);
+  it('counts devices, including a member with three subscriptions', async () => {
+    const { state, minute } = fakeRuntime(fixture(20, 3));
+    expect(await minute()).toMatchObject({ claimed: 1, requests: 5, full: true });
+    expect(state.sent).toBe(12);
   });
 
   it('reserves the watchdog and the email run even with a shared 50-request limit', async () => {
     const { state, minute, invocations } = fakeRuntime(fixture(100), { ownBudget: false });
     await minute(EMAIL_REQUESTS);
-    expect(state.sent).toBe(16);
-    expect(invocations).toEqual([49]); // 4 × 6, 3 bindings, 21 email and 1 receipt
+    expect(state.sent).toBe(12);
+    expect(invocations).toEqual([45]); // 4 × 5, 3 bindings, 21 email and 1 receipt
   });
 
   it('F-02 step 2: no extra run when the claim is not full', async () => {
-    const queued = fixture(3);
+    const queued = fixture(2);
     const { state, invocations, minute } = fakeRuntime(queued);
     const result = await minute();
-    expect(result).toMatchObject({ claimed: 3, full: false });
+    expect(result).toMatchObject({ claimed: 2, full: false });
     expect(invocations).toHaveLength(1);
     expect(state.runs).toBe(1);
   });
@@ -129,9 +129,9 @@ describe('F-02 step 2: extra runs within the minute', () => {
   it('still sends the first batch when the self binding is unavailable', async () => {
     const { env, state, invocations, minute } = fakeRuntime(fixture(100));
     const result = await minute(0, { ...env, NOTIFY_SELF: undefined });
-    expect(result).toMatchObject({ claimed: 4, requests: 6, full: true });
-    expect(state.claimBudgets).toEqual([6]);
-    expect(invocations).toEqual([7]);
+    expect(result).toMatchObject({ claimed: 3, requests: 5, full: true });
+    expect(state.claimBudgets).toEqual([5]);
+    expect(invocations).toEqual([6]);
   });
 
   it('F-02 step 2: the drain route refuses anyone without the Worker\'s own token, and run numbers past three', async () => {
@@ -156,8 +156,8 @@ describe('F-02 step 2: extra runs within the minute', () => {
     const { env, state, minute } = fakeRuntime(fixture(8));
     Object.assign(env, { SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: 'https://sink.test' });
     await minute();
-    // First four are from the simulated cron. The staging drain itself refuses these endpoints.
-    expect(state.sent).toBe(4);
+    // First three are from the simulated cron. The staging drain itself refuses these endpoints.
+    expect(state.sent).toBe(3);
   });
 
   it('an untagged staging drain cannot claim even a fake-looking subscription', async () => {
@@ -166,8 +166,8 @@ describe('F-02 step 2: extra runs within the minute', () => {
     const { env, state, minute } = fakeRuntime(queued);
     Object.assign(env, { SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: 'https://sink.test' });
     await minute();
-    expect(state.sent).toBe(4);
-    expect(queued).toHaveLength(4);
+    expect(state.sent).toBe(3);
+    expect(queued).toHaveLength(5);
   });
 
   it('F-02 step 2: never starts a run past the third, and a failed call only logs', async () => {
@@ -181,4 +181,10 @@ describe('F-02 step 2: extra runs within the minute', () => {
     expect(calls).toEqual(['1']);
     expect(errors).toEqual(['notify extra run 1: binding unavailable']);
   });
+});
+
+it('AUD-03: no scheduled or chained claim budgets more than three device pushes', async () => {
+  const { state, minute } = fakeRuntime(fixture(80));
+  await minute();
+  expect(state.claimBudgets).toEqual([5, 5, 5, 5]);
 });
