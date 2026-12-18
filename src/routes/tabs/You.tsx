@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
-import { Hero, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
@@ -157,16 +157,16 @@ export function Component() {
 
         <InstallCard alwaysOffer />
 
-        <button
-          type="button"
+        {/* UI-MOTION: press and hold to sign out (an ordinary tap with the motion switch off). */}
+        <HoldButton
+          bare
           className={s.signOut}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
+          onConfirm={() => {
+            void signOut().then(() => navigate('/signin', { replace: true }));
           }}
         >
           Sign out
-        </button>
+        </HoldButton>
       </div>
     </>
   );

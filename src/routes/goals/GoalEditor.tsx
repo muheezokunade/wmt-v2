@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, SubHeader, Toggle } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, HoldButton, SubHeader, Toggle } from '../../components/ui';
+import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -77,6 +78,8 @@ export function Component() {
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const motion = useMotion();
+  const tick = useTick();
 
   useEffect(() => {
     if (existing && !draft) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
@@ -109,6 +112,11 @@ export function Component() {
     try {
       await saveGoal(space.id, draft);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
+      // UI-MOTION: the button's tick shows for a moment before Goals opens.
+      if (motion) {
+        tick.flash();
+        await new Promise((done) => window.setTimeout(done, 450));
+      }
       navigate('/goals', { replace: true });
     } catch (err) {
       setProblems([WHY[err instanceof GoalError ? err.reason : 'invalid'] ?? WHY.invalid ?? '']);
@@ -116,9 +124,10 @@ export function Component() {
     }
   }
 
-  async function onDelete() {
+  // UI-MOTION: with the motion switch on, holding Delete is the confirmation; otherwise the dialog stays.
+  async function onDelete(held = false) {
     if (!draft?.id) return;
-    if (!window.confirm(`Delete "${draft.title}"? Its daily actions stop tomorrow. Your history stays.`)) return;
+    if (!held && !window.confirm(`Delete "${draft.title}"? Its daily actions stop tomorrow. Your history stays.`)) return;
     setBusy(true);
     try {
       await dropGoal(draft.id);
@@ -140,9 +149,9 @@ export function Component() {
       <div className={s.body}>
         {draft.id && (
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="button" className={`${s.textLink} ${s.danger}`} onClick={() => void onDelete()} disabled={busy || !change.allowed}>
+            <HoldButton bare className={`${s.textLink} ${s.danger}`} onConfirm={() => void onDelete(motion)} disabled={busy || !change.allowed}>
               Delete
-            </button>
+            </HoldButton>
           </div>
         )}
 
@@ -274,7 +283,7 @@ export function Component() {
         )}
 
         <div className={s.save}>
-          <Button block onClick={() => void onSave()} disabled={busy || !change.allowed}>
+          <Button block onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
             {busy ? 'Saving…' : 'Save goal'}
           </Button>
         </div>

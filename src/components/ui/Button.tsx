@@ -1,14 +1,35 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
+import { useMotion } from '../../lib/motion';
+import { buttonClass, type Variant } from './buttonClass';
 import s from './Button.module.css';
 
-type Variant = 'primary' | 'secondary' | 'soft';
+/** UI-MOTION: a submit button's own progress: filling while it works, then a tick. */
+export type Progress = 'busy' | 'done' | undefined;
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean; progress?: Progress };
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; block?: boolean };
-
-/** Nearly square buttons, at least 46px tall (07 A3). One primary per screen. */
-export function Button({ variant = 'primary', block, className, type = 'button', ...rest }: ButtonProps) {
-  return <button type={type} className={[s.btn, s[variant], block ? s.block : '', className].filter(Boolean).join(' ')} {...rest} />;
+/**
+ * Nearly square buttons, at least 46px tall (07 A3). One primary per screen. UI-MOTION: with the
+ * motion switch on (and reduce-motion off), `progress` fills the button while it works and shows a
+ * tick when it's done, in place of a separate spinner; otherwise it's ignored.
+ */
+export function Button({ variant = 'primary', block, className, type = 'button', progress, children, ...rest }: ButtonProps) {
+  const motion = useMotion();
+  const shown = motion ? progress : undefined;
+  return (
+    <button type={type} className={buttonClass(variant, block, className)} data-progress={shown} aria-busy={progress === 'busy' || undefined} {...rest}>
+      {shown === 'done' ? (
+        <>
+          <svg className={s.tick} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} />
+          </svg>
+          <span className={s.srOnly}>Done</span>
+        </>
+      ) : (
+        children
+      )}
+    </button>
+  );
 }
 
 /** A Link styled as a button, for actions that navigate. */

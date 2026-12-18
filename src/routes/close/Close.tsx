@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
+import { useTick } from '../../lib/motion';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -51,6 +52,8 @@ export function Component() {
   // Bug 4: a note recorded but not sent yet is sent by Close my day, never dropped.
   const [voiceState, setVoiceState] = useState<{ recording: boolean; unsent: Recording | null }>({ recording: false, unsent: null });
   const [closing, setClosing] = useState(false);
+  // UI-MOTION: Close my day shows its own progress, then a tick.
+  const tick = useTick();
   const [error, setError] = useState<string | null>(null);
   const [closed, setClosed] = useState<{ streak: number | null; offline: boolean } | null>(null);
 
@@ -266,9 +269,9 @@ export function Component() {
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
-          <Button className={s.closeButton} block disabled={closing} onClick={() => {
+          <Button className={s.closeButton} block disabled={closing} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
             setClosing(true);
-            void close().catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
+            void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
           }}>
             {closing ? 'Closing…' : 'Close my day'}
           </Button>

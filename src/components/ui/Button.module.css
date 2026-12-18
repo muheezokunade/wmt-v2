@@ -48,3 +48,31 @@
   color: var(--look-secondary-ink);
   border-color: var(--look-secondary-border);
 }
+
+/* UI-MOTION (off until Muheez turns it on; nothing moves with reduce-motion). A progress button fills
+   while it works (300 ms to 85%), then fills and shows a tick drawn in 250 ms. */
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+:global(html[data-motion="on"]) .btn[data-progress] { position: relative; overflow: hidden; isolation: isolate; }
+:global(html[data-motion="on"]) .btn[data-progress]:disabled { opacity: 1; cursor: progress; }
+:global(html[data-motion="on"]) .btn[data-progress]::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(0);
+  background: color-mix(in srgb, currentColor 22%, transparent); transition: transform 300ms cubic-bezier(.2, .7, .3, 1);
+}
+:global(html[data-motion="on"]) .btn[data-progress="busy"]::before { transform: scaleX(.85); }
+:global(html[data-motion="on"]) .btn[data-progress="done"]::before { transform: scaleX(1); transition-duration: 150ms; }
+.tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: tick-draw 250ms ease-out forwards; }
+@keyframes tick-draw { to { stroke-dashoffset: 0; } }
+
+/* Hold to confirm: the fill grows for as long as she holds (600 ms) and falls back fast if she lets go. */
+:global(html[data-motion="on"]) .hold { position: relative; overflow: hidden; isolation: isolate; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+:global(html[data-motion="on"]) .hold::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; transform-origin: left center; transform: scaleX(0);
+  background: color-mix(in srgb, currentColor 28%, transparent); transition: transform 150ms ease-out;
+}
+:global(html[data-motion="on"]) .hold[data-hold="on"]::before { transform: scaleX(1); transition: transform var(--hold-ms, 600ms) linear; }
+.holdHint { display: block; margin-top: 6px; font-size: var(--fs-small, .8125rem); color: var(--ink-muted); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[data-progress]::before, .hold::before { transition: none !important; }
+  .tick path { animation: none; stroke-dashoffset: 0; }
+}
