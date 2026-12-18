@@ -1,5 +1,6 @@
 import { handle, retryDue, sweepPending, type Env } from './handler';
 import { reconcile } from './reconcile';
+import { storeRoom, sweepStore } from './store';
 import { chargeRenewals } from './renewals';
 import { recordRun, type WorkerJob } from '../../shared/jobRun';
 
@@ -9,7 +10,7 @@ import { recordRun, type WorkerJob } from '../../shared/jobRun';
  *   00:32 UTC            reconcile with Paystack (PAY-05), in a sweep slot so no retry run is lost
  *   minutes 0, 5, 10…    retry webhook events whose verify failed for a passing reason (PAY-03)
  *   minutes 1, 6, 11…    charge the renewals that are due (PAY-04)
- *   every other minute   apply payments Paystack has that we missed (PAY-08)
+ *   every other minute   apply payments Paystack has that we missed (PAY-08), then the store's (G-05b)
  * Staging has no cron: .github/workflows/staging-jobs.yml runs a job there on demand.
  */
 export const PAYMENTS_CRON = '* * * * *';
@@ -24,7 +25,7 @@ export function jobAt(scheduledTime: number): PaymentsJob {
 
 /** Runs one job; resolves false (and logs cron_failed) when it fails, never rejects. */
 export function runJob(job: PaymentsJob, env: Env): Promise<boolean> {
-  const work: Promise<unknown> = job === 'reconcile' ? reconcile(env) : job === 'retries' ? retryDue(env) : job === 'renewals' ? chargeRenewals(env) : sweepPending(env);
+  const work: Promise<unknown> = job === 'reconcile' ? reconcile(env) : job === 'retries' ? retryDue(env) : job === 'renewals' ? chargeRenewals(env) : sweepPending(env).then(() => sweepStore(env, storeRoom(env)));
   return work.then(() => true, (error: unknown) => {
     // Audit (6 Dec): a failing run was dropped silently; log it.
     console.error(JSON.stringify({ event: 'cron_failed', job, message: error instanceof Error ? error.message.slice(0, 200) : 'error' }));

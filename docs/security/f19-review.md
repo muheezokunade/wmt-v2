@@ -56,6 +56,8 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `choose_next_plan` (PLANS-01) | p_space; the caller's own subscription, and a plan of that Space | the member herself; the flag must be on; longer only | OK |
 | `membership_plans`, `member_plan_history` (PLANS-01) | p_space | a member reads the Space's plans and her own; the history needs an owner or admin | OK |
 | `platform_set_space_plan`, `platform_save_plan` (MT-04) | p_space must exist; plans belong to no Space | platform operator | OK |
+| `save_store_product`, `save_store_delivery` (G-05b) | p_space, and the product must be in it | `private.store_admin_only`: owner or admin of the WMT Space at aal2 | OK |
+| `move_store_order` (G-05b) | from the order | the same; one step forward at a time, never to paid or refunded | OK |
 | `set_member_gender` | p_space for the change; not for the pairs it ends | owner or admin | R4 |
 | `set_member_role` | p_space; the target is active, row locked | owner; never to or from owner | OK |
 | `set_pardon_reviewer`, `start_support_plan` | p_space; the people involved are active there | owner or admin | OK |
