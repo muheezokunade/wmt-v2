@@ -118,8 +118,11 @@ for (const who of ['member', 'admin']) {
     await page.screenshot({ path: path.join(output, name), fullPage: true });
     const usable = seen.text.split('\n').filter((line) => USABLE.test(line));
     const where = seen.url === pathname ? '' : `(went to ${seen.url}) `;
-    note(area, who, `typing ${pathname} shows nothing usable`, usable.length === 0,
-      where + (usable.join(' | ') || seen.text.split('\n').filter(Boolean).slice(0, 3).join(' | ')));
+    const saw = where + (usable.join(' | ') || seen.text.split('\n').filter(Boolean).slice(0, 3).join(' | '));
+    // DEV-PROD (#540): /dev sample pages are in previews (like this one) by design, with made-up data and no server, and
+    // never in a production build (deploy refuses one with a /dev page). So here they're reported, not counted.
+    if (pathname.startsWith('/dev/')) note(area, who, `${pathname} is a preview-only sample page (reported only)`, true, saw);
+    else note(area, who, `typing ${pathname} shows nothing usable`, usable.length === 0, saw);
   }
   await ctx.close();
 }

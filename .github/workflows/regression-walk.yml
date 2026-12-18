@@ -4,12 +4,16 @@ name: Regression walk on staging (390 px)
 # synthetic member and a synthetic admin at 390 px. scripts/staging/regression-walk.mjs says what it checks.
 # Same accounts and preview as the staging UI check, and the same queue: one run on staging at a time. STAGING ONLY.
 # It only looks and asks: every call it makes is one the feature refuses while switched off.
+# Manual only (Reviewer, 18 Dec): run it before every go-live and launch step, never on every PR (CI minutes).
+# Actions → "Regression walk on staging (390 px)" → Run workflow. Leave "pr" empty to walk the chosen branch's own pull
+# request, or give the number of the pull request whose staging preview to walk (for example a release candidate's).
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/regression-walk.yml'
-      - 'scripts/staging/regression-walk.mjs'
   workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request whose staging preview to walk (empty: the chosen branch's pull request)"
+        required: false
+        default: ""
 permissions:
   contents: read
   actions: read
@@ -38,16 +42,18 @@ jobs:
       - name: Which pull request
         id: pr
         env:
-          EVENT_PR: ${{ github.event.pull_request.number }}
-          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          INPUT_PR: ${{ inputs.pr }}
+          BRANCH: ${{ github.ref_name }}
         run: |
-          pr="$EVENT_PR"
+          case "$INPUT_PR" in ''|*[!0-9]*) [ -z "$INPUT_PR" ] || { echo "::error::pr must be a pull request number."; exit 1; } ;; esac
+          pr="$INPUT_PR"
           # A manual run takes the branch's pull request, open or merged, and that branch's own staging preview
           # (a run later in the day, such as Auto at night). main has no pull request, so it is never checked.
           if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
           if [ -z "$pr" ]; then echo "::error::No pull request for $BRANCH."; exit 1; fi
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          # Its preview is the one built from its head commit.
+          EVENT_SHA=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
           { echo "PR=$pr"; echo "SHA=$EVENT_SHA"; echo "E2E_EMAIL=qa-e2e+pr$pr@example.test"; } >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
