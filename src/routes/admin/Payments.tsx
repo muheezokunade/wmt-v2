@@ -61,26 +61,31 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
 }
 
 /**
- * Mark membership paid. PLANS-01: with longer plans on, it first says what it records ("₦50,000 for 12 months") and
- * sends that amount, so a transfer for a different plan is refused rather than recorded as the wrong length.
+ * Mark membership paid. PLANS-01: when the Space can tell (admin_membership_due), it first says what it records
+ * ("₦50,000 for 12 months"), whether or not longer plans are switched on now, and sends that amount, so a transfer for a
+ * different plan is refused rather than recorded as the wrong length. Mark paid waits for that answer; if the question
+ * fails it says so and doesn't record.
  */
-function MarkPaid({ member, actions, longPlans }: { member: string; actions: Actions; longPlans: boolean }) {
-  const [due, setDue] = useState<Due | null>(null);
+function MarkPaid({ member, actions }: { member: string; actions: Actions }) {
+  const [due, setDue] = useState<Due | null | 'failed' | 'asking'>(actions.due ? 'asking' : null);
   const [asked, setAsked] = useState(false);
   function opened(event: React.SyntheticEvent<HTMLDetailsElement>) {
-    if (!event.currentTarget.open || asked || !longPlans || !actions.due) return;
+    if (!event.currentTarget.open || asked || !actions.due) return;
     setAsked(true);
-    void actions.due(member).then(setDue).catch(() => setDue(null));
+    void actions.due(member).then((answer) => setDue(answer ?? null)).catch(() => setDue('failed'));
   }
+  const known = due !== null && typeof due === 'object' ? due : null;
   return <details onToggle={opened}>
     <summary>Mark membership paid</summary>
-    {due && <p>This records {amountLabel(due.amount_kobo, due.currency)} for {due.months === 1 ? '1 month' : `${due.months} months`}. Check it matches the
-      payment you received.</p>}
-    <PaymentForm label="Payment reference" help="Enter the reference from the payment already received, with at least six characters."
+    {known && <p>This records {amountLabel(known.amount_kobo, known.currency)} for {known.months === 1 ? '1 month' : `${known.months} months`}. Check it
+      matches the payment you received.</p>}
+    {due === 'failed' && <p role="alert">Couldn’t check what this records. Close it and open it again.</p>}
+    {due === 'asking' && asked && <p role="status">Checking what this records…</p>}
+    {due === 'asking' || due === 'failed' ? null : <PaymentForm label="Payment reference" help="Enter the reference from the payment already received, with at least six characters."
       min={6} max={100} button="Mark paid" submit={async (reference) => {
-        await (due ? actions.mark(member, reference, due.amount_kobo) : actions.mark(member, reference));
+        await (known ? actions.mark(member, reference, known.amount_kobo) : actions.mark(member, reference));
         return 'Membership payment recorded.';
-      }} />
+      }} />}
   </details>;
 }
 
@@ -246,7 +251,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
         <h2>{member.name}</h2>
         {member.paid_until && <p>Paid through {formatDate(member.paid_until)}</p>}
         {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
-        {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} longPlans={longPlans} />}
+        {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} />}
         <h3>Payments</h3>
         {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans}
           duplicate={openDuplicate(payment, data.payments)} />)}

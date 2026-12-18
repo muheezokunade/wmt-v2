@@ -80,15 +80,32 @@ describe('PLANS-01: Mark membership paid says what it records', () => {
     expect(mark).toHaveBeenCalledWith('mariam', 'receipt-12m', 5000000);
   });
 
-  it('switched off, it is as before', async () => {
+  it('switched off, it still says what it records (a member already on 12 months)', async () => {
     const { PaymentsScreen } = await import('./Payments');
     const { samplePayments } = await import('../dev/paymentsFixture');
     const user = userEvent.setup();
-    const due = vi.fn();
-    render(<PaymentsScreen data={samplePayments} owner actions={{ mark: vi.fn(), due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    const mark = vi.fn(async () => undefined);
+    const due = vi.fn(async () => ({ amount_kobo: 5000000, currency: 'NGN', months: 12 }));
+    render(<PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: /Mariam/ }));
     await user.click(screen.getByText('Mark membership paid'));
-    expect(screen.queryByText(/This records/)).toBeNull();
-    expect(due).not.toHaveBeenCalled();
+    expect(await screen.findByText(/for 12 months/)).toBeTruthy();
+    await user.type(screen.getByLabelText('Payment reference'), 'receipt-off');
+    await user.click(screen.getByRole('button', { name: 'Mark paid' }));
+    expect(mark).toHaveBeenCalledWith('mariam', 'receipt-off', 5000000);
+  });
+
+  it('waits for the answer, and records nothing if it can\'t check', async () => {
+    const { PaymentsScreen } = await import('./Payments');
+    const { samplePayments } = await import('../dev/paymentsFixture');
+    const user = userEvent.setup();
+    const mark = vi.fn();
+    const due = vi.fn(async () => { throw new Error('offline'); });
+    render(<PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /Mariam/ }));
+    await user.click(screen.getByText('Mark membership paid'));
+    expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t check what this records');
+    expect(screen.queryByRole('button', { name: 'Mark paid' })).toBeNull();
+    expect(mark).not.toHaveBeenCalled();
   });
 });
