@@ -63,12 +63,20 @@ async function looksRight(page: Page, look: string) {
 }
 
 for (const look of LOOKS) {
-  test(`SALAH-LOC: Use my location in Settings, rounded, in ${look}`, async ({ page, context }, testInfo) => {
+  test(`SALAH-LOC: Use my location in Settings, rounded, in ${look}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'SALAH-LOC runs at 390 px');
     const watched = watch(page);
     const seen: Seen = { aladhan: [], saved: [], location: null };
-    await context.grantPermissions(['geolocation']);
-    await context.setGeolocation(HERE);
+    // The phone's answer: a position in Lagos with more decimals than may ever leave the phone. Given directly, so the
+    // test is about our code, not the browser's own location plumbing (which never answers in CI's headless browser).
+    await page.addInitScript((here) => {
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+        getCurrentPosition: (ok: (p: { coords: { latitude: number; longitude: number } }) => void, _fail: unknown, options?: { enableHighAccuracy?: boolean }) => {
+          (window as unknown as { __askedHigh?: boolean }).__askedHigh = Boolean(options?.enableHighAccuracy);
+          ok({ coords: here });
+        },
+      } });
+    }, HERE);
     await signedIn(page, look, seen);
     await page.goto('/you/settings');
     await looksRight(page, look);
@@ -76,6 +84,7 @@ for (const look of LOOKS) {
     await expect(section).toContainText('Your location is used only to work out prayer times.');
     await section.getByRole('button', { name: 'Use my location' }).click();
     await expect(section.getByRole('status')).toContainText('Using your location: Near you · Lagos time');
+    expect(await page.evaluate(() => (window as unknown as { __askedHigh?: boolean }).__askedHigh)).toBe(false);
     // Only 2 decimals ever left the phone: to Aladhan, and to our database.
     expect(seen.aladhan.some((u) => u.includes('/v1/timings/') && u.includes('latitude=6.52&longitude=3.38&method=3'))).toBe(true);
     expect(seen.aladhan.join(' ')).not.toMatch(/6\.524|3\.379/);
