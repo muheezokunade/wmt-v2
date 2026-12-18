@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # AUD2-10 (#27, 18 Dec): production-readiness.yml checks production and must never change it. Fails on main before
 # AUD2-10 (the workflow doesn't exist) and passes after. Run in CI on every pull request.
-set -uo pipefail
+# No pipefail: in `code | grep -q x`, grep stops at the first match and sed can then die of SIGPIPE. With pipefail
+# that made a found line look like a failure, so a check flaked (about 1 run in 10) and a `! code | grep -q` guard
+# could pass with the forbidden line present. Each pipeline's result is its last grep's, which is what is meant.
+set -u
 cd "$(dirname "$0")/../.." || exit 1
 wf=.github/workflows/production-readiness.yml
 fail=0
