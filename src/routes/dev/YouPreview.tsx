@@ -9,6 +9,7 @@ import { mySpacesKey } from '../../lib/spaces';
 import { StoreContext } from '../../lib/store';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
+import { seedShop } from './shopSample';
 import { makeStore } from './storeSample';
 
 /**
@@ -16,6 +17,7 @@ import { makeStore } from './storeSample';
  * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
+ * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
@@ -137,6 +139,7 @@ export function YouPreview() {
       { id: 's1', user_id: 'u1', day: inDays(-2).slice(0, 10), used_at: inDays(-1), open_until: inDays(-0.6), first_name: 'Halimah' },
       { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
     ]);
+    if (params.has('shop') || window.location.pathname.includes('/shop')) seedShop(qc, SPACE.id, USER.id, params);
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });

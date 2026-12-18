@@ -6,6 +6,7 @@ import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
+import { count, useShop } from '../../lib/shop';
 import { medalsEnabled } from '../../lib/medals';
 import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
@@ -32,6 +33,8 @@ export function Component() {
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
+  // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
+  const shop = useShop(space.id, auth.user?.id ?? null);
   const xp = day.data?.stats.xp ?? 0;
   const streak = day.data?.stats.streak ?? 0;
   // Dec-45: the belt reached, which can be below what XP says for a member held at their old belt.
@@ -138,7 +141,9 @@ export function Component() {
         <div className={s.rows}>
           <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
           {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
-          <Row title="Coins" subline="Balance, spend and send" tag="soon" />
+          {shop.data?.open
+            ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
+            : <Row title="Coins" subline="Balance, spend and send" tag="soon" />}
           <Row title="History and insights" subline="Every day since you joined" tag="soon" />
           <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
           {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
@@ -154,6 +159,7 @@ export function Component() {
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
           {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
         </div>
