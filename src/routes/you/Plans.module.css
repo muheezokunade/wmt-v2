@@ -1,0 +1,26 @@
+/* PLANS-01: choosing a plan. Each plan is a whole-row radio, at least 56 px tall. */
+.options { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; border: 0; min-width: 0; text-align: left; }
+.options legend { padding: 0; margin: 0 0 4px; font-size: var(--fs-meta); font-weight: 700; color: var(--ink-muted); }
+/* When the section's own heading names it, the legend stays for screen readers only. */
+.quiet legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.option {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; min-height: 56px; box-sizing: border-box;
+  padding: 10px 14px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface);
+  color: var(--ink); cursor: pointer;
+}
+.option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.option:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.option input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.name { font-weight: 700; font-size: var(--fs-body); }
+.price { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.detail { grid-column: 2 / 4; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+.saving { white-space: nowrap; font-weight: 700; color: var(--look-accent-text, var(--accent)); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .option {
+  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
+  border-color: var(--look-card-border, var(--field-border));
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .option:has(input:checked) {
+  border-color: var(--look-primary, var(--ink)); box-shadow: inset 0 0 0 1px var(--look-primary, var(--ink));
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .option input { accent-color: var(--look-primary, var(--ink)); }

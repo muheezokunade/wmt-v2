@@ -64,7 +64,7 @@ create function pg_temp.audits(p_action text) returns integer language sql as $$
 grant execute on all functions in schema pg_temp to authenticated;
 
 -- ---- Authorisation
-select ok(not has_function_privilege('authenticated', 'public.begin_membership_payment(uuid,uuid,text)', 'execute')
+select ok(not has_function_privilege('authenticated', 'public.begin_membership_payment(uuid,uuid,text,uuid)', 'execute')
       and not has_function_privilege('authenticated', 'public.apply_payment_success(text,jsonb)', 'execute')
       and not has_function_privilege('authenticated', 'public.claim_renewals(integer)', 'execute')
       and not has_function_privilege('authenticated', 'public.renewal_failed(text,text)', 'execute')

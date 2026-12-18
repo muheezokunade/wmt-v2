@@ -10,6 +10,8 @@ import {
 import s from './Payments.module.css';
 import a from './Admin.module.css';
 import { formatDateTimeIn } from '../../lib/time';
+import { usePlanChoices } from '../../lib/membership';
+import { MemberPlans } from './MemberPlans';
 
 type Actions = {
   mark: (member: string, reference: string) => Promise<void>;
@@ -53,7 +55,7 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
   </form>;
 }
 
-function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment; duplicate: boolean; actions: Actions }) {
+function PaymentHistory({ payment, duplicate, actions, longPlans = false }: { payment: AdminPayment; duplicate: boolean; actions: Actions; longPlans?: boolean }) {
   const canRefund = payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
@@ -66,6 +68,9 @@ function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment
     {canRefund && <details>
       <summary>{payment.refund === 'reserved' ? 'Retry refund request' : 'Refund payment'}</summary>
       <p>Send a full refund to the original payment method.</p>
+      {/* PLANS-01 (Muheez, 18 Dec): no refunds for leaving early, on any plan. */}
+      {longPlans && <p>Leaving early isn&apos;t refunded, on any plan: a member who cancels keeps access to the end of what she paid for.
+        Refund only a mistake, such as a payment made twice.</p>}
       <PaymentForm label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
         submit={async (value) => {
           const result = await actions.refund(payment.id, value);
@@ -143,8 +148,8 @@ const LISTS: Array<['members' | PaymentFilter, string]> = [
 ];
 const PAGE = 20;
 
-export function PaymentsScreen({ data, owner, actions, onExport }: {
-  data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void;
+export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false }: {
+  data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void; longPlans?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
@@ -221,7 +226,7 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
             }} />
         </details>}
         <h3>Payments</h3>
-        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions}
+        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans}
           duplicate={openDuplicate(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
         <h3>Early-exit charges</h3>
@@ -239,6 +244,8 @@ export function Component() {
   const allowed = space.role === 'owner' || space.role === 'admin';
   const overview = useAdminPayments(space.id, user, allowed);
   const reconciliation = useLatestReconciliation(space.id, allowed);
+  // PLANS-01: switched off, nothing below changes.
+  const longPlans = Boolean(usePlanChoices(space.id, allowed ? user ?? null : null).data?.on);
   const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
   const actions: Actions = {
     mark: async (member, reference) => {
@@ -281,7 +288,8 @@ export function Component() {
                 </Button>
               </section>
             : <ReconciliationReport report={reconciliation.data} />}
-          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
+          {longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />}
+          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;
