@@ -1,26 +1,64 @@
-/* PLANS-01: choosing a plan. Each plan is a whole-row radio, at least 56 px tall. */
-.options { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; border: 0; min-width: 0; text-align: left; }
-.options legend { padding: 0; margin: 0 0 4px; font-size: var(--fs-meta); font-weight: 700; color: var(--ink-muted); }
+/* PLANS-01, redesigned (PLANS-UI, Muheez 18 Dec): the plans as cards. Two across on a phone, four when there's room.
+   Each card is a label around a real radio (visually hidden), so a tap anywhere picks it and screen readers still
+   hear a radio group. The chosen card has a teal border, a check and a small lift. */
+.options { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; text-align: left; }
+.options legend { padding: 0; margin: 0 0 8px; font-size: var(--fs-meta); font-weight: 700; color: var(--ink-muted); }
 /* When the section's own heading names it, the legend stays for screen readers only. */
 .quiet legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.option {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; min-height: 56px; box-sizing: border-box;
-  padding: 10px 14px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface);
-  color: var(--ink); cursor: pointer;
-}
-.option:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.option:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.option input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
-.name { font-weight: 700; font-size: var(--fs-body); }
-.price { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
-.detail { grid-column: 2 / 4; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
-.saving { white-space: nowrap; font-weight: 700; color: var(--look-accent-text, var(--accent)); }
 
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .option {
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+
+.card {
+  --pick: var(--look-accent-text, var(--accent));
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  min-height: 132px; box-sizing: border-box; padding: 22px 14px 14px;
+  border: 1.5px solid var(--field-border); border-radius: 14px; background: var(--surface); color: var(--ink);
+  cursor: pointer; transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.card:hover { border-color: color-mix(in srgb, var(--pick) 55%, var(--field-border)); }
+.card:has(.radio:checked) {
+  border-color: var(--pick);
+  box-shadow: 0 0 0 1px var(--pick), 0 6px 18px -8px color-mix(in srgb, var(--pick) 55%, transparent);
+  transform: translateY(-2px);
+}
+.card:has(.radio:focus-visible) { outline: 2px solid var(--pick); outline-offset: 3px; }
+.options:disabled .card { cursor: default; opacity: .7; }
+@media (prefers-reduced-motion: reduce) {
+  .card { transition: none; }
+  .card:has(.radio:checked) { transform: none; }
+}
+
+/* The radio itself: kept for the keyboard and screen readers, drawn by the card. */
+.radio { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+
+.tag {
+  position: absolute; top: -10px; left: 12px; padding: 2px 8px; border-radius: 999px;
+  background: var(--pick); color: var(--surface); font-size: .6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+.card[data-tag="6"] .tag { background: var(--ink); }
+
+.check {
+  position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  box-sizing: border-box; border: 1.5px solid var(--field-border); color: transparent; background: var(--surface);
+}
+.card:has(.radio:checked) .check { border-color: var(--pick); background: var(--pick); color: var(--surface); }
+
+.name { font-weight: 700; font-size: var(--fs-meta); color: var(--ink-soft); padding-right: 24px; }
+.price { margin-top: 4px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.detail { font-size: var(--fs-meta); color: var(--ink-muted); }
+.saving, .savingNone { margin-top: auto; padding-top: 10px; }
+.saving {
+  display: inline-block; align-self: flex-start; margin-top: auto; padding: 3px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--pick) 14%, transparent); color: var(--pick);
+  font-size: .75rem; font-weight: 700; white-space: nowrap;
+}
+/* Keeps monthly's card the same height as the rest, with nothing to read. */
+.savingNone { display: block; height: calc(.75rem * 1.5 + 6px); }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card {
   background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
   border-color: var(--look-card-border, var(--field-border));
 }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .option:has(input:checked) {
-  border-color: var(--look-primary, var(--ink)); box-shadow: inset 0 0 0 1px var(--look-primary, var(--ink));
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .option input { accent-color: var(--look-primary, var(--ink)); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .card:has(.radio:checked) { border-color: var(--pick); }
+:global(html[data-look="dusk"]) .tag, :global(html[data-look="dusk"]) .card:has(.radio:checked) .check { color: #0b1220; }
+:global(html[data-look="dusk"]) .card[data-tag="6"] .tag { background: var(--ink); color: #0b1220; }

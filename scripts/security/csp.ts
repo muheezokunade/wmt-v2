@@ -24,6 +24,16 @@ const TURNSTILE = 'https://challenges.cloudflare.com';
 const PAYSTACK = ['https://js.paystack.co', 'https://checkout.paystack.com'];
 const WALLETS = ['https://applepay.cdn-apple.com', 'https://pay.google.com'];
 const QURAN_FONTS = 'https://verses.quran.foundation';
+/**
+ * B-17 route D: Google's own sign-in button, as Google's setup page lists it (script, its iframe, its calls and its
+ * styles). Only in a build with the button switched on.
+ */
+export const GOOGLE_SIGN_IN = {
+  script: ['https://accounts.google.com/gsi/client'],
+  frame: ['https://accounts.google.com/gsi/'],
+  connect: ['https://accounts.google.com/gsi/'],
+  style: ['https://accounts.google.com/gsi/style'],
+};
 /** The hosts workers/quran lets a recitation come from. */
 export const RECITATIONS = ['https://verses.quran.foundation', 'https://verses.quran.com', 'https://audio.qurancdn.com',
   'https://download.quranicaudio.com', 'https://quranicaudio.com'];
@@ -46,19 +56,20 @@ export function inlineScripts(html: string): string[] {
 export function contentSecurityPolicy(env: Env, html: string): string {
   const supabase = origin(env.VITE_SUPABASE_URL);
   const files = origin(env.VITE_FILES_URL);
+  const google = env.VITE_GOOGLE_BUTTON === 'true' ? GOOGLE_SIGN_IN : { script: [], frame: [], connect: [], style: [] };
   const policy: Policy = {
     'default-src': [SELF],
-    'script-src': [SELF, ...inlineScripts(html), ...PAYSTACK, ...WALLETS, TURNSTILE],
+    'script-src': [SELF, ...inlineScripts(html), ...PAYSTACK, ...WALLETS, TURNSTILE, ...google.script],
     // React and Paystack set styles in the page. A style can't run code.
-    'style-src': [SELF, "'unsafe-inline'"],
+    'style-src': [SELF, "'unsafe-inline'", ...google.style],
     'img-src': [SELF, 'data:', 'blob:', ...files, FILES],
     'font-src': [SELF, 'data:', QURAN_FONTS],
     'media-src': [SELF, 'blob:', ...files, FILES, ...RECITATIONS],
     'connect-src': [SELF, ...supabase, ...supabase.map((url) => url.replace(/^http/, 'ws')), ...files,
       ...origin(env.VITE_PAYMENTS_URL), ...origin(env.VITE_QURAN_READER_URL), ...origin(env.VITE_NOTIFY_URL),
       ...origin(env.VITE_WEBSITE_REGISTRATION_URL), ...origin(env.VITE_SENTRY_DSN),
-      'https://api.aladhan.com', 'https://api.paystack.co', 'https://standard.paystack.co', 'https://checkout.paystack.com'],
-    'frame-src': ['https://checkout.paystack.com', 'https://standard.paystack.co', 'https://pay.google.com', TURNSTILE],
+      'https://api.aladhan.com', 'https://api.paystack.co', 'https://standard.paystack.co', 'https://checkout.paystack.com', ...google.connect],
+    'frame-src': ['https://checkout.paystack.com', 'https://standard.paystack.co', 'https://pay.google.com', TURNSTILE, ...google.frame],
     'worker-src': [SELF],
     'manifest-src': [SELF],
     'object-src': ["'none'"],

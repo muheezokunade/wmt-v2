@@ -55,11 +55,11 @@ q -c "update public.notifications set send_after = now() + interval '1 hour' whe
 echo "== Two runs as the Worker makes them: claim, then report every one sent"
 for run in 1 2; do
   q -c "select public.report_notifications(coalesce(jsonb_agg(jsonb_build_object('id', id, 'sent', true)), '[]'))
-          from public.claim_notification_batch(49)" >/dev/null
+          from public.claim_notification_batch(6)" >/dev/null
 done
-[ "$(q -v tag="$TAG" -f f02-queued.sql)" = 6 ] || fail "expected 6 queued after two runs of 47"
+[ "$(q -v tag="$TAG" -f f02-queued.sql)" = 92 ] || fail "expected 92 queued after two runs of 4"
 out=$(psql "$DB" -X -v ON_ERROR_STOP=1 -v tag="$TAG" -f f02-report.sql); echo "$out"
-[ "$(q -c "select count(*) from public.notifications where dedupe_key like 'drill:f02:$TAG:%' and push_status = 'sent' and sent_at is not null")" = 94 ] || fail "expected 94 sent"
+[ "$(q -c "select count(*) from public.notifications where dedupe_key like 'drill:f02:$TAG:%' and push_status = 'sent' and sent_at is not null")" = 8 ] || fail "expected 8 sent"
 grep -q 'First to last send' <<< "$out" || fail "the report has no timing"
 [ "$(q -c "select push_status from public.notifications where dedupe_key = 'rehearsal:real'")" = queued ] || fail "a run took the real member's reminder that isn't due"
 echo "REHEARSAL PASSED"

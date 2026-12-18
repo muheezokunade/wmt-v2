@@ -11,6 +11,7 @@ export {
   freshAccessToken,
   sendCode,
   signInWithGoogle,
+  signInWithGoogleIdToken,
   signOut,
   signOutEverywhere,
   verifyCode,
@@ -19,3 +20,4 @@ export {
   type AuthUser,
 } from './session';
 export { MfaError, assuranceLevel, startTotpSetup, verifiedTotpFactor, verifyTotp, type Assurance, type TotpSetup } from './mfa';
+export { GOOGLE_SCRIPT, googleClientId, loadGoogleScript, makeNonce, type GoogleId } from './googleButton';

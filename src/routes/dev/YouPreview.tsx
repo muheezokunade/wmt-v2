@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
-import { membershipKey } from '../../lib/membership';
+import { membershipKey, planChoicesKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
 import { StoreContext } from '../../lib/store';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -22,6 +22,8 @@ import { makeStore } from './storeSample';
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
+ * PLANS-UI: /dev/you/membership?plans (in the trial: choose a 3, 6 or 12-month plan at the first payment, as once
+ *   long_plans is on); ?plans&paid (an active monthly member: move to a longer plan from the next payment).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -65,6 +67,8 @@ export function YouPreview() {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
             plan, card: null, payments: [],
           }
+        : params.has('plans') && !params.has('paid')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
         ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
         : params.has('paid')
@@ -76,6 +80,12 @@ export function YouPreview() {
           }
         : { subscription: null, plan, card: null, payments: [] },
     );
+    if (params.has('plans')) {
+      // WMT's prices (Muheez, 18 Dec): N5,000 a month, 3 months N13,500, 6 months N26,000, 12 months N50,000.
+      const option = (months: number, amount_kobo: number) => ({ id: `plan-${months}`, months, amount_kobo, currency: 'NGN' });
+      const plans = [option(1, 500000), option(3, 1350000), option(6, 2600000), option(12, 5000000)];
+      qc.setQueryData(planChoicesKey(SPACE.id, USER.id), { on: true, plans, mine: plans[0], next: null, first_payment: !params.has('paid') });
+    }
     const ahead = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
     qc.setQueryData(['free-days', SPACE.id], [
       { day: ahead(-20), reason: 'Independence Day', created_at: '' },

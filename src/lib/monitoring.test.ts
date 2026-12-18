@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isChunkErrorReport, isMonitoringOn, withoutQuery } from './monitoring';
+import { appSampleRate, isChunkErrorReport, isMonitoringOn, isNoiseReport, isRepeatReport, withoutQuery } from './monitoring';
 
 describe('error reporting (F-08)', () => {
   it('never reports query strings or hashes, where sign-in codes and tokens can be', () => {
@@ -27,5 +27,62 @@ describe('error reporting (F-08)', () => {
     expect(isChunkErrorReport({ exception: { values: [{ value: 'NetworkError when attempting to fetch resource.' }] } })).toBe(false);
     expect(isChunkErrorReport({ exception: { values: [{}] } }, { originalException: 'a string' })).toBe(false);
     expect(isChunkErrorReport({})).toBe(false);
+  });
+});
+
+// AUD2-11 (re-audit, #27, 18 Dec): the watchdog alerts through Sentry, and Sentry's free monthly quota can be used up by
+// noisy app errors, after which alerts stop. The app samples its own errors, drops known noise and sends the same error from
+// the same device once per 10 minutes. The Workers' job and watchdog alerts are never sampled (workers/shared/sentry.test.ts).
+describe('AUD2-11: app errors leave Sentry quota for real alarms', () => {
+  const report = (value: string, type = 'Error', frames: { filename?: string }[] = []) => ({
+    exception: { values: [{ type, value, stacktrace: { frames } }] },
+  });
+
+  it('AUD2-11: samples a quarter of app errors in production and all of them elsewhere', () => {
+    expect(appSampleRate('production')).toBe(0.25);
+    expect(appSampleRate('staging')).toBe(1);
+    expect(appSampleRate(undefined)).toBe(1);
+  });
+
+  it('AUD2-11: drops known noise: offline, aborted fetches, browser extensions and the ResizeObserver loop', () => {
+    expect(isNoiseReport(report('Failed to fetch', 'TypeError'))).toBe(true);
+    expect(isNoiseReport(report('Load failed', 'TypeError'))).toBe(true);
+    expect(isNoiseReport(report('NetworkError when attempting to fetch resource.', 'TypeError'))).toBe(true);
+    expect(isNoiseReport(report('The Internet connection appears to be offline.'))).toBe(true);
+    expect(isNoiseReport({}, { originalException: new DOMException('The user aborted a request.', 'AbortError') })).toBe(true);
+    expect(isNoiseReport(report('signal is aborted without reason', 'AbortError'))).toBe(true);
+    expect(isNoiseReport(report('ResizeObserver loop completed with undelivered notifications.'))).toBe(true);
+    expect(isNoiseReport(report('ResizeObserver loop limit exceeded'))).toBe(true);
+    expect(isNoiseReport(report('x is not a function', 'TypeError', [{ filename: 'chrome-extension://abcdef/content.js' }]))).toBe(true);
+    expect(isNoiseReport(report('oops', 'Error', [{ filename: 'moz-extension://1234/inject.js' }]))).toBe(true);
+    expect(isNoiseReport(report('oops', 'Error', [{ filename: 'safari-web-extension://1234/inject.js' }]))).toBe(true);
+  });
+
+  it('AUD2-11: keeps every real error, including one thrown by our own code after an extension frame', () => {
+    expect(isNoiseReport(report("Cannot read properties of undefined (reading 'id')", 'TypeError'))).toBe(false);
+    expect(isNoiseReport(report('oops', 'Error', [{ filename: 'chrome-extension://abc/x.js' }, { filename: 'https://app.test/assets/Today.js' }]))).toBe(false);
+    expect(isNoiseReport({}, { originalException: new Error('Payment failed') })).toBe(false);
+    expect(isNoiseReport({})).toBe(false);
+    expect(isNoiseReport(report('Payment aborted by the bank'))).toBe(false);
+  });
+
+  it('AUD2-11: sends the same error from the same device once per 10 minutes', () => {
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const event = report('Payment failed', 'Error', [{ filename: 'https://app.test/assets/Pay.js' }]);
+    const other = report('Goal not saved', 'Error', [{ filename: 'https://app.test/assets/Goals.js' }]);
+    const t0 = 1_000_000;
+    expect(isRepeatReport(event, t0, storage)).toBe(false);
+    expect(isRepeatReport(event, t0 + 60_000, storage)).toBe(true);
+    expect(isRepeatReport(other, t0 + 60_000, storage)).toBe(false);
+    expect(isRepeatReport(event, t0 + 9 * 60_000, storage)).toBe(true);
+    expect(isRepeatReport(event, t0 + 10 * 60_000 + 1, storage)).toBe(false);
+  });
+
+  it('AUD2-11: a device whose storage is blocked still de-duplicates, for this page', () => {
+    const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
+    const event = report('Only once', 'Error');
+    expect(isRepeatReport(event, 5_000, blocked)).toBe(false);
+    expect(isRepeatReport(event, 6_000, blocked)).toBe(true);
   });
 });

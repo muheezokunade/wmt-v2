@@ -136,3 +136,9 @@
 .whatsappAgree input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookProfile .statLabel { color: var(--look-on-sky-muted); }
+
+/* PLANS-UI (Muheez, 18 Dec): the Pay area under the plan cards. */
+.payChoice { display: grid; gap: 8px; margin-top: 16px; }
+.payChoice > button { min-height: 52px; font-size: 1.0625rem; font-weight: 700; border-radius: 12px; }
+.payOff { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); text-align: center; }
+.finePrint { margin: 0; font-size: .75rem; color: var(--ink-muted); text-align: center; }
