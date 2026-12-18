@@ -1,4 +1,6 @@
-# Draft sign-in plan for Muheez: within 100 emails a day
+# Sign-in plan: within 100 emails a day
+
+**Signed off by Muheez, 18 Dec 2026.**
 
 **Status: updated with Muheez's numbers, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed.
 

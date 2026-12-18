@@ -15,9 +15,17 @@ export function parseLook(value: unknown): LookChoice {
   return lookChoices.find((choice) => choice === value) ?? DEFAULT_LOOK;
 }
 
+/**
+ * The /dev sample pages are left out of production builds (DEV-PROD, #540), and so are their paths here: a production
+ * build names no /dev page at all (scripts/build/dev-pages.mjs checks). index.html's list keeps /dev/website, which
+ * is only ever a page in previews.
+ */
+const devOnly = import.meta.env.VITE_WMT_BUILD !== 'production';
+const devPublic: readonly string[] = devOnly ? ['/dev/website'] : [];
+
 export function isPublicLookRoute(pathname: string): boolean {
   const path = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  return ['/', '/about', '/how-it-works', '/rules', '/manifesto', '/2027', '/dev/website'].includes(path)
+  return ['/', '/about', '/how-it-works', '/rules', '/manifesto', '/2027'].includes(path) || devPublic.includes(path)
     || /^(?:\/dev)?\/join(?:\/|$)/.test(path)
     || /^\/(?:privacy|terms|contact|verify)(?:\/|$)/.test(path);
 }
@@ -96,12 +104,18 @@ const skyRoutes: Record<string, string> = {
   '/goals/year': 'goals', '/goals/archive': 'goals',
   '/you': 'you', '/community/family': 'family', '/today/close': 'close',
   '/you/manifesto': 'manifesto', '/welcome/manifesto': 'manifesto',
-  '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
-  '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
-  '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
-  '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
-  '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto',
+  ...(devOnly ? devSkyRoutes() : {}),
 };
+/** The same skies for the /dev sample pages, in previews only. */
+function devSkyRoutes(): Record<string, string> {
+  return {
+    '/dev/today': 'today', '/dev/goals': 'goals', '/dev/community': 'community',
+    '/dev/quran': 'quran', '/dev/learn': 'grow', '/dev/money': 'grow',
+    '/dev/goals/year': 'goals', '/dev/goals/archive': 'goals', '/dev/looks-states/community': 'community',
+    '/dev/you': 'you', '/dev/family': 'family', '/dev/today/close': 'close',
+    '/dev/you/manifesto': 'manifesto', '/dev/welcome/manifesto': 'manifesto',
+  };
+}
 
 let pending: Look | undefined;
 

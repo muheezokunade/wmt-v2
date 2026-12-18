@@ -1,0 +1,131 @@
+name: Regression walk on staging (390 px)
+# Regression walk (#27, Reviewer 18 Dec): after the day's merges, the switched-off features (platform plans, owner
+# payouts, a Space's own address, WhatsApp reminders, the merch store) must be out of sight and out of reach for a
+# synthetic member and a synthetic admin at 390 px. scripts/staging/regression-walk.mjs says what it checks.
+# Same accounts and preview as the staging UI check, and the same queue: one run on staging at a time. STAGING ONLY.
+# It only looks and asks: every call it makes is one the feature refuses while switched off.
+# Manual only (Reviewer, 18 Dec): run it before every go-live and launch step, never on every PR (CI minutes).
+# Actions → "Regression walk on staging (390 px)" → Run workflow. Leave "pr" empty to walk the chosen branch's own pull
+# request, or give the number of the pull request whose staging preview to walk (for example a release candidate's).
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request whose staging preview to walk (empty: the chosen branch's pull request)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+jobs:
+  check:
+    name: Switched-off features stay hidden, member and admin
+    runs-on: ubuntu-latest
+    # The UI check's queue (as ui-check-staging.yml): one run on staging at a time, none cancelled or dropped.
+    concurrency:
+      group: ui-check-staging
+      queue: max
+      cancel-in-progress: false
+    timeout-minutes: 45
+    environment: staging
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PGCONNECT_TIMEOUT: "30"
+      PGOPTIONS: "-c lock_timeout=60s"
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Which pull request
+        id: pr
+        env:
+          INPUT_PR: ${{ inputs.pr }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          case "$INPUT_PR" in ''|*[!0-9]*) [ -z "$INPUT_PR" ] || { echo "::error::pr must be a pull request number."; exit 1; } ;; esac
+          pr="$INPUT_PR"
+          # A manual run takes the branch's pull request, open or merged, and that branch's own staging preview
+          # (a run later in the day, such as Auto at night). main has no pull request, so it is never checked.
+          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
+          if [ -z "$pr" ]; then echo "::error::No pull request for $BRANCH."; exit 1; fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          # Its preview is the one built from its head commit.
+          EVENT_SHA=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          { echo "PR=$pr"; echo "SHA=$EVENT_SHA"; echo "E2E_EMAIL=qa-e2e+pr$pr@example.test"; } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: This pull request's preview (waits for its deploy)
+        timeout-minutes: 25
+        run: |
+          for i in $(seq 1 50); do
+            id=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+            run=$([ -n "$id" ] && gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name == "deploy") | "\(.status) \(.conclusion)"' || true)
+            case "$run" in
+              "completed success") break ;;
+              completed*) echo "::error::This commit's preview deploy didn't succeed ($run)."; exit 1 ;;
+            esac
+            echo "Preview deploy: ${run:-not started}; waiting 30s."; sleep 30
+          done
+          url=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | contains("<!-- wmt-pages-preview -->")) | .body' \
+            | grep -oE 'This commit: https://[a-z0-9-]+\.wmt-v2\.pages\.dev' | tail -1 | sed 's/This commit: //')
+          if [ -z "$url" ]; then echo "::error::No preview link on this pull request."; exit 1; fi
+          echo "BASE_URL=$url" >> "$GITHUB_ENV"
+          echo "This commit's preview: $url"
+      - name: Staging keys
+        timeout-minutes: 5
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+            echo "::error::The UI check runs on staging only."; exit 1
+          fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          bash scripts/backup/db-url.sh
+          {
+            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
+            echo "SUPABASE_SERVICE_KEY=${service}"
+            echo "SUPABASE_ANON_KEY=${anon}"
+          } >> "$GITHUB_ENV"
+      - name: Synthetic member and admin
+        timeout-minutes: 10
+        env:
+          RUN_ID: ${{ github.run_id }}${{ github.run_attempt }}
+        run: |
+          again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
+          node e2e/setup-member.mjs
+          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          echo "ADMIN_SESSION_FILE=$RUNNER_TEMP/ui-admin.json" >> "$GITHUB_ENV"
+          ADMIN_SESSION_FILE="$RUNNER_TEMP/ui-admin.json" node scripts/looks/staging-ui-admin.mjs
+      - name: The walk
+        timeout-minutes: 20
+        run: node scripts/staging/regression-walk.mjs
+      - name: The admin back to an ordinary member
+        if: always() && env.DB_URL != ''
+        run: psql "$DB_URL" -X -q -v mode=demote -f scripts/looks/staging-ui-admin.sql && echo "The walk's admin is an ordinary member again."
+      - name: Table
+        if: always()
+        run: cat test-results/regression-walk/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-walk-${{ github.run_id }}
+          path: test-results/regression-walk
+          retention-days: 14

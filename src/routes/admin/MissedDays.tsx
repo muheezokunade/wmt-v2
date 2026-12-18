@@ -227,7 +227,8 @@ export function Component() {
               </p>
               {current.submitted_via === 'whatsapp' ? (
                 <p className={s.detailLine}>
-                  <strong>Sent on WhatsApp: check the group.</strong> {current.owner.first_name ?? 'The member'} can&apos;t tick past the deadline until you confirm it.
+                  <strong>Sent on WhatsApp: check the group.</strong> {current.owner.first_name ?? 'The member'} can&apos;t tick past the deadline until you confirm it. Confirm
+                  before 11pm: a confirmation after a day has locked doesn&apos;t change that day.
                 </p>
               ) : current.kind !== 'donation' ? (
                 link ? (

@@ -51,7 +51,8 @@ select throws_ok($$ insert into public.platform_flags (key, enabled, reason) val
   '42501', null, 'F-13: signed-in people, even an owner, cannot write a switch directly');
 reset role;
 set local role service_role;
-insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident drill');
+insert into public.platform_flags (key, enabled, reason) values ('payments_checkout', false, 'Paystack incident drill')
+on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason;  -- AUD2-08: the row exists now
 reset role;
 select is(public.feature_enabled('payments_checkout', 'f1300000-0000-4000-8000-0000000000aa'), false,
   'F-13: the all-Spaces switch turns checkouts off without a deploy');

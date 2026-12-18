@@ -44,7 +44,8 @@ insert into public.feature_flags (space_id, key, enabled, reason) values
   ('f19a5000-0000-4000-8000-0000000000bb', 'file_uploads', true, 'Space B set this before the incident');
 insert into public.platform_flags (key, enabled, reason) values
   ('payments_checkout', false, 'F19-R5 incident drill'),
-  ('file_uploads', false, 'F19-R5 incident drill');
+  ('file_uploads', false, 'F19-R5 incident drill')
+on conflict (key) do update set enabled = excluded.enabled, reason = excluded.reason;  -- AUD2-08: the rows exist now
 
 -- 1. The owner's re-enable is refused while the platform pause is on.
 select pg_temp.act_as('a0');
