@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import {
   cancelMembership,
   CheckoutError,
+  chooseNextPlan,
   fetchExitQuote,
   fetchMembership,
   isPaymentsConfigured,
@@ -13,15 +14,21 @@ import {
   naira,
   openPopup,
   paidUp,
+  planChoicesKey,
+  planName,
   startCardUpdate,
   startCheckout,
   useMembership,
+  usePlanChoices,
   verifyPayment,
   waitForActive,
   type CancelFailure,
   type ExitQuote,
   type Membership,
+  type NextPlanFailure,
+  type PlanOption,
 } from '../../lib/membership';
+import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
 import s from './You.module.css';
@@ -53,7 +60,11 @@ const FAILURE: Record<string, string> = {
   network: "We couldn't reach the payment service. Check your connection and try again.",
   server: "Paystack couldn't start the payment just now. Nothing was charged. Try again in a minute.",
   popup: "Paystack's payment window couldn't open. Check your connection and try again.",
+  plan: "That plan can't be chosen right now. Nothing was charged. Reload the page and choose again.",
 };
+
+/** PLANS-01: "a month", or "for 12 months". */
+const per = (plan: { months: number }) => (plan.months === 1 ? ' a month' : ` for ${plan.months} months`);
 
 /** The hero's CAPS status and the line under the price. */
 function statusOf(m: Membership | undefined): { word: string; line: string } {
@@ -99,8 +110,19 @@ export function Component() {
   const m = membership.data;
   // Dec-46: owners and admins never get a trial or a membership fee.
   const exempt = space.role === 'owner' || space.role === 'admin';
+  // PLANS-01: switched off (long_plans), this page is exactly as it was.
+  const choices = usePlanChoices(space.id, userId).data;
+  const plansOn = !exempt && Boolean(choices?.on) && (choices?.plans.length ?? 0) > 1;
+  const monthly = choices?.plans.find((plan) => plan.months === 1) ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
   const { word, line } = exempt ? { word: 'EXEMPT', line: '' } : statusOf(m);
   const canPay = !exempt && Boolean(m?.plan) && !paidUp(m?.subscription ?? null) && m?.subscription?.status !== 'cancelled';
+  // Her first payment (after the trial, or on joining) is where she chooses; after that it's her plan, or the longer
+  // one she moves to from her next payment.
+  const choosing = plansOn && canPay && Boolean(choices?.first_payment);
+  const chosen: PlanOption | null = choosing ? choices!.plans.find((plan) => plan.id === (picked ?? choices!.mine?.id ?? monthly?.id)) ?? null : null;
+  const owed: { months: number; amount_kobo: number } | null =
+    chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, with the early-exit charge shown first.
@@ -108,6 +130,8 @@ export function Component() {
   const [cancelPhase, setCancelPhase] = useState<'idle' | 'loading' | 'asking' | 'cancelling' | 'done'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancellable = !exempt && Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
+  // PLANS-01: a 3, 6 or 12-month plan has no early-exit charge (Muheez, option B).
+  const longExit = Boolean(quote && !quote.in_trial && (quote.plan_months ?? 1) > 1);
 
   async function askToCancel() {
     setCancelError(null);
@@ -185,7 +209,7 @@ export function Component() {
     let access: string;
     let reference: string;
     try {
-      ({ access_code: access, reference } = await startCheckout(space.id));
+      ({ access_code: access, reference } = await (chosen ? startCheckout(space.id, fetch, '/v1/checkout', chosen.id) : startCheckout(space.id)));
     } catch (e) {
       setError(FAILURE[e instanceof CheckoutError ? e.reason : 'server'] ?? FAILURE.server!);
       setPhase('idle');
@@ -210,6 +234,7 @@ export function Component() {
     const before = m.subscription?.status === 'active' ? m.subscription.current_period_end : null;
     pending.current = { reference, before };
     const now = await waitForActive(() => fetchMembership(space.id, userId), before);
+    void queryClient.invalidateQueries({ queryKey: planChoicesKey(space.id, userId) });
     if (now) {
       queryClient.setQueryData(membershipKey(space.id, userId), now);
       setPhase('done');
@@ -235,8 +260,8 @@ export function Component() {
   }, [phase, membership.data]);
 
   const sub = m?.subscription;
-  const choosing = sub?.status === 'trialing' && Boolean(sub.under_notice);
-  const renews = !exempt && !choosing && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
+  const underNotice = sub?.status === 'trialing' && Boolean(sub.under_notice);
+  const renews = !exempt && !underNotice && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
   const notice =
     phase === 'starting'
       ? 'Opening Paystack…'
@@ -260,19 +285,36 @@ export function Component() {
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
-            value={exempt ? <span className={s.heroWords}>You don’t pay for WMT.</span> : m?.plan ? naira(m.plan.amount_kobo) : '…'}
-            unit={!exempt && m?.plan ? ' a month' : undefined}
-            line={exempt ? 'Owners and admins of a Space have no membership fee.' : line}
+            value={exempt ? <span className={s.heroWords}>You don’t pay for WMT.</span>
+              : plansOn && (chosen ?? choices?.mine) ? naira((chosen ?? choices!.mine)!.amount_kobo) : m?.plan ? naira(m.plan.amount_kobo) : '…'}
+            unit={exempt ? undefined : plansOn && (chosen ?? choices?.mine) ? ((chosen ?? choices!.mine)!.months === 1 ? ' a month' : undefined)
+              : m?.plan ? ' a month' : undefined}
+            line={exempt ? 'Owners and admins of a Space have no membership fee.'
+              : plansOn && (chosen ?? choices?.mine) && (chosen ?? choices!.mine)!.months > 1 ? `For ${(chosen ?? choices!.mine)!.months} months. ${line}` : line}
             tint="neutral"
           >
-            {canPay && m?.plan && (
+            {!choosing && canPay && m?.plan && owed && (
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
-                {busy ? 'Paying…' : `Pay ${naira(m.plan.amount_kobo)}`}
+                {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
             )}
           </Hero>
         </div>
 
+        {/* PLANS-01: the choice sits below the hero, off the sky, with its Pay button under it. */}
+        {choosing && monthly && owed && (
+          <section className={`${s.section} ${look.card}`} aria-labelledby="choose-h">
+            <h2 id="choose-h">Choose your plan</h2>
+            <PlanPicker legend="Choose your plan" plans={choices!.plans} monthlyKobo={monthly.amount_kobo}
+              value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
+            <p className={s.help}>Your free trial comes first, whatever you choose. Leaving early isn&apos;t refunded.</p>
+            <div className={s.actions}>
+              <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
+                {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
+              </Button>
+            </div>
+          </section>
+        )}
         {!isPaymentsConfigured && canPay && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && (
           <p className={s.notice} role="status">
@@ -290,11 +332,11 @@ export function Component() {
           </p>
         )}
 
-        {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && (
+        {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && owed && (
           <section className={`${s.section} ${look.card}`} aria-labelledby="next-h">
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>
-              {naira(m.plan.amount_kobo)} on {longDate(sub.next_charge_at)}
+              {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} on {longDate(sub.next_charge_at)}
               {m.card?.last4 ? `, from your card ending ${m.card.last4}.` : ". You'll get a link to pay the day before."}
             </p>
             {/* D-20: a renewal due within a week can be given more time by the owner. */}
@@ -303,6 +345,10 @@ export function Component() {
                 onDecided={() => void membership.refetch()} />
             )}
           </section>
+        )}
+        {plansOn && !choices?.first_payment && choices?.mine && sub && ['active', 'past_due'].includes(sub.status) && monthly && (
+          <YourPlan spaceId={space.id} mine={choices.mine} next={choices.next} plans={choices.plans} monthlyKobo={monthly.amount_kobo}
+            from={sub.next_charge_at} onChanged={() => void queryClient.invalidateQueries({ queryKey: planChoicesKey(space.id, userId ?? 'none') })} />
         )}
         {!exempt && sub?.status === 'past_due' && sub.grace_ends_at && (
           <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.grace_ends_at} timeZone={timeZone}
@@ -316,7 +362,8 @@ export function Component() {
           <p className={s.help}>
             {m?.card?.last4
               ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. ${
-                  renews ? 'Your membership renews on it each month.' : "It won't be charged again."}`
+                  renews ? (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
+                    : 'Your membership renews on it each month.') : "It won't be charged again."}`
               : 'No card saved yet.'}
           </p>
           {/* PAY-06 part 2 (Dec-54): Change card with a ₦50 card payment, which saves the new card for renewals. */}
@@ -358,10 +405,16 @@ export function Component() {
               quote && (
                 <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
                   <h3 id="exit-h" className={s.exitTitle}>
-                    {quote.in_trial ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
+                    {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>
                   {quote.in_trial ? (
                     <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
+                  ) : longExit ? (
+                    // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
+                    <p className={s.help}>
+                      You&apos;re on a {quote.plan_months}-month plan, so there&apos;s no early-exit charge. Your access runs to{' '}
+                      {longDate(quote.access_until)}, and nothing more is charged. What you&apos;ve already paid isn&apos;t refunded.
+                    </p>
                   ) : (
                     <>
                       <p className={s.help}>
@@ -386,7 +439,7 @@ export function Component() {
                       </ul>
                       <p className={s.help}>
                         Your access runs to {longDate(quote.access_until)}. No more membership payments are taken. An admin collects the
-                        early-exit charge.
+                        early-exit charge.{plansOn ? ' What you have already paid is not refunded.' : ''}
                       </p>
                     </>
                   )}
@@ -402,7 +455,8 @@ export function Component() {
               )
             ) : (
               <>
-                <p className={s.help}>{choosing ? 'Leaving is free, and you keep your access until the date above.' : 'Your early-exit charge is shown before you confirm. Nothing changes until you do.'}</p>
+                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'Your early-exit charge is shown before you confirm. Nothing changes until you do.'}</p>
+                {plansOn && <p className={s.help}>Leaving early isn&apos;t refunded: you keep access until the end of the period you&apos;ve paid for.</p>}
                 <Button variant="secondary" disabled={cancelPhase === 'loading'} onClick={() => void askToCancel()}>
                   {cancelPhase === 'loading' ? 'Working it out…' : 'Cancel membership'}
                 </Button>
@@ -417,5 +471,73 @@ export function Component() {
         )}
       </div>
     </>
+  );
+}
+
+const NEXT_FAILURE: Record<NextPlanFailure, string> = {
+  not_longer: 'You can only move to a longer plan.',
+  no_next_payment: "There's no next payment to change: your membership isn't renewing.",
+  payment_in_progress: 'A payment is being taken right now. Try again in a few minutes.',
+  other: "We couldn't change your plan just now. Nothing has changed. Try again in a minute.",
+};
+
+/**
+ * PLANS-01: her plan, and moving to a longer one. The move starts at her next payment: nothing is charged now and
+ * nothing is split. Before it starts she can keep her plan after all.
+ */
+function YourPlan({ spaceId, mine, next, plans, monthlyKobo, from, onChanged }: {
+  spaceId: string; mine: PlanOption; next: PlanOption | null; plans: PlanOption[]; monthlyKobo: number; from: string | null; onChanged: () => void;
+}) {
+  const longer = plans.filter((plan) => plan.months > mine.months);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const choice = longer.find((plan) => plan.id === picked) ?? null;
+
+  async function move(planId: string | null) {
+    setBusy(true);
+    setFailure(null);
+    setMessage(null);
+    try {
+      await chooseNextPlan(spaceId, planId);
+      const to = longer.find((plan) => plan.id === planId);
+      setMessage(to ? `Done. From ${from ? longDate(from) : 'your next payment'} you're on ${planName(to.months).toLowerCase()}, ${naira(to.amount_kobo)}.`
+        : `Done. You stay on ${planName(mine.months).toLowerCase()}.`);
+      setPicked(null);
+      onChanged();
+    } catch (e) {
+      setFailure(NEXT_FAILURE[(e as { reason?: NextPlanFailure }).reason ?? 'other']);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={`${s.section} ${look.card}`} aria-labelledby="plan-h">
+      <h2 id="plan-h">Your plan</h2>
+      <p className={s.help}>{planName(mine.months)}, {naira(mine.amount_kobo)}{per(mine)}.</p>
+      {next ? (
+        <>
+          <p className={s.help}>
+            From {from ? longDate(from) : 'your next payment'}: {planName(next.months).toLowerCase()}, {naira(next.amount_kobo)}. Nothing is
+            charged before then.
+          </p>
+          <Button variant="secondary" disabled={busy} onClick={() => void move(null)}>
+            {busy ? 'Saving…' : `Keep ${planName(mine.months).toLowerCase()}`}
+          </Button>
+        </>
+      ) : longer.length > 0 && (
+        <>
+          <PlanPicker legend="Move to a longer plan" plans={longer} monthlyKobo={monthlyKobo} value={picked} onChange={setPicked} disabled={busy} />
+          <p className={s.help}>It starts at your next payment{from ? `, on ${longDate(from)}` : ''}. Nothing is charged now.</p>
+          <Button variant="secondary" disabled={busy || !choice} onClick={() => choice && void move(choice.id)}>
+            {busy ? 'Saving…' : choice ? `Move to ${planName(choice.months).toLowerCase()}` : 'Choose a plan above'}
+          </Button>
+        </>
+      )}
+      {message && <p className={s.notice} role="status">{message}</p>}
+      {failure && <p className={s.error} role="alert">{failure}</p>}
+    </section>
   );
 }
