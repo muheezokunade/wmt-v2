@@ -91,6 +91,7 @@ describe('Weekly review page (G-WR)', () => {
     const view = renderApp('/goals/week');
     view.queryClient.setQueryData(KEY, OPEN);
     expect(await screen.findByText('Mon 8 – Sun 14 March')).toBeTruthy();
+    expect(screen.getByText(/^Only you can see this\./)).toBeTruthy();
     expect(screen.getByText('5 of 6 days · 83%')).toBeTruthy();
     expect(screen.getByText('Aim was 3 days: 2 done')).toBeTruthy();
     const walk = screen.getByRole('radiogroup', { name: 'Next week, Walk' });

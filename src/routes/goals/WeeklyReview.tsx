@@ -66,6 +66,8 @@ export function Component() {
           <p className={s.empty}>The weekly review isn&apos;t on in this Space yet.</p>
         ) : (
           <>
+            {/* Muheez (18 Dec): say it's private, so members feel safe being honest. */}
+            <p className={s.weekPrivate}>Only you can see this. Not your family, your buddy or admins.</p>
             {!r.open && (
               <p className={s.weekNote} role="status">
                 Your weekly review opens on Sunday. Here&apos;s your week so far.

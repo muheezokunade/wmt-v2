@@ -399,3 +399,4 @@
 .weeklyCount { margin: 0 0 8px; font-weight: 600; color: var(--ink); }
 .weeklyAnswers { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .weeklyAnswers li { display: grid; gap: 2px; color: var(--ink); }
+.weekPrivate { margin: 0 0 12px; font-size: var(--fs-meta); color: var(--ink-soft); }
