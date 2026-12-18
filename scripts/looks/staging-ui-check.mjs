@@ -1,5 +1,5 @@
 /**
- * UI check on staging (#27, 18 Dec): every page at 390 px as a member and as an admin, in Dawn, Dusk and Auto, on a
+ * UI check on staging (#27, 18 Dec): every page at 390 px as a member and as an admin, in Dawn, Dusk, Plain and Auto, on a
  * pull request's preview (staging Supabase, the looks on). STAGING PREVIEWS ONLY: production's address and the
  * production project are refused. Signed in as synthetic test accounts (e2e/setup-member.mjs and
  * scripts/looks/staging-ui-admin.mjs). It only looks: nothing is pressed that changes anything.
@@ -62,7 +62,7 @@ const adminPages = [
   ['admin-extensions', '/admin/extensions'], ['admin-free-days', '/admin/free-days'], ['admin-slept-off', '/admin/slept-off'],
   ['admin-problems', '/admin/problems'], ['admin-payments', '/admin/payments'],
 ];
-const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,auto').split(',');
+const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,plain,auto').split(',');
 const only = new RegExp(process.env.UI_PAGE_FILTER ?? '');
 const output = path.resolve(process.env.UI_OUTPUT ?? 'test-results/ui-check');
 await mkdir(output, { recursive: true });
@@ -101,7 +101,7 @@ const rows = [];
 const latest = { member: people.member?.session, admin: people.admin?.session };
 async function visit(who, look, name, pathname) {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: name === 'quran-read' ? 3 : 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
     timezoneId: 'Africa/Lagos', locale: 'en-NG',
     // axe is added as a script, which the app's CSP would refuse; the app's own worker stays on, as on a phone.
     bypassCSP: true,
@@ -146,6 +146,29 @@ async function visit(who, look, name, pathname) {
     row.file = `${who}-${look}-${name}.png`;
     await page.screenshot({ path: path.join(output, row.file), fullPage: true, animations: 'disabled',
       style: ':has(> nav[aria-label="Main"]){position:static !important}' });
+    if (name === 'quran-read') {
+      // The printed page up close (UI-03): what each word of its first lines is, in which font, and where it sits.
+      row.detail = `${who}-${look}-${name}-detail`;
+      const words = await page.evaluate(() => [...document.querySelectorAll('[data-line]')].slice(0, 4).map((line) => ({
+        line: line.getAttribute('data-line'),
+        printed: line.closest('[data-text]') ? 'text' : 'glyphs',
+        font: getComputedStyle(line).fontFamily,
+        words: [...line.children].map((w) => {
+          const box = w.getBoundingClientRect();
+          return { key: w.getAttribute('data-key'), end: w.hasAttribute('data-ayah-end'),
+            codes: [...w.textContent].map((c) => c.codePointAt(0).toString(16)).join(' '),
+            box: [box.left, box.top, box.width, box.height].map(Math.round) };
+        }),
+      })));
+      await writeFile(path.join(output, `${row.detail}.json`), JSON.stringify(words, null, 2));
+      const lines = page.locator('[data-line="1"]').first();
+      if (await lines.count()) {
+        const top = await lines.boundingBox();
+        const fourth = await page.locator('[data-line="4"]').first().boundingBox();
+        if (top && fourth) await page.screenshot({ path: path.join(output, `${row.detail}.png`), scale: 'device',
+          clip: { x: 0, y: top.y - 8, width: 390, height: fourth.y + fourth.height - top.y + 16 } });
+      }
+    }
     row.problems.push(...errors.map((e) => `page error: ${e}`));
     const now = await page.evaluate(() => localStorage.getItem('wmt-auth'));
     if (now && JSON.parse(now).refresh_token) latest[who] = now;

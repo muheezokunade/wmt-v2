@@ -1,6 +1,6 @@
 name: UI check on staging (390 px)
 # UI check (#27, 18 Dec): with the looks on for go-live (#522), every page at 390 px as a member and as an admin, in Dawn,
-# Dusk and Auto, on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
+# Dusk, Plain and Auto, on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
 # Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
 # (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
 # and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
@@ -21,9 +21,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   check:
-    name: Every page at 390 px, member and admin, Dawn, Dusk and Auto
+    name: Every page at 390 px, member and admin, Dawn, Dusk, Plain and Auto
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 95
     environment: staging
     outputs:
       pr: ${{ steps.pr.outputs.pr }}
@@ -107,7 +107,7 @@ jobs:
           echo "ADMIN_SESSION_FILE=$RUNNER_TEMP/ui-admin.json" >> "$GITHUB_ENV"
           ADMIN_SESSION_FILE="$RUNNER_TEMP/ui-admin.json" node scripts/looks/staging-ui-admin.mjs
       - name: Every page at 390 px
-        timeout-minutes: 45
+        timeout-minutes: 60
         run: node scripts/looks/staging-ui-check.mjs
       - name: The admin back to an ordinary member
         if: always() && env.DB_URL != ''
