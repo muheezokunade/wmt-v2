@@ -1,6 +1,6 @@
 {
-  "base": "https://3c27dd4a.wmt-v2.pages.dev",
-  "at": "2026-12-18T17:00:48.364Z",
+  "base": "https://56b3339f.wmt-v2.pages.dev",
+  "at": "2026-12-18T17:35:06.518Z",
   "rows": [
     {
       "who": "member",
@@ -2262,7 +2262,24 @@
       "look": "auto",
       "name": "admin-families",
       "pathname": "/admin/families",
-      "problems": [],
+      "problems": [
+        "contrast (pixels): \"Buddies (same gender) and support links\" 1.02 of 4.5",
+        "contrast (pixels): \"No pairs yet.\" 1.02 of 4.5",
+        "contrast (pixels): \"QA family pr344 132457\" 1.01 of 3",
+        "contrast (pixels): \"of 10\" 1.01 of 4.5",
+        "contrast (pixels): \"Zaynab\" 1.01 of 4.5",
+        "contrast (pixels): \"sister\" 1.00 of 4.5",
+        "contrast (pixels): \"Make\" 2.55 of 4.5",
+        "contrast (pixels): \"brother\" 2.55 of 4.5",
+        "contrast (pixels): \"Remove\" 2.55 of 4.5",
+        "contrast (pixels): \"Buddies (same gender) and support links\" 1.01 of 4.5",
+        "contrast (pixels): \"No pairs yet.\" 1.01 of 4.5",
+        "contrast (pixels): \"Today\" 1.11 of 4.5",
+        "contrast (pixels): \"Goals\" 1.11 of 4.5",
+        "contrast (pixels): \"Community\" 1.11 of 4.5",
+        "contrast (pixels): \"Grow\" 1.11 of 4.5",
+        "contrast (pixels): \"You\" 1.11 of 4.5"
+      ],
       "landed": "/admin/families",
       "shown": "dawn",
       "heading": "Families",
@@ -2275,7 +2292,7 @@
       "pathname": "/admin/missed-days",
       "problems": [],
       "landed": "/admin/missed-days",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Missed days",
       "file": "admin-auto-admin-missed-days.png"
     },
@@ -2286,7 +2303,7 @@
       "pathname": "/admin/extensions",
       "problems": [],
       "landed": "/admin/extensions",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Extensions",
       "file": "admin-auto-admin-extensions.png"
     },
@@ -2297,7 +2314,7 @@
       "pathname": "/admin/free-days",
       "problems": [],
       "landed": "/admin/free-days",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Free days",
       "file": "admin-auto-admin-free-days.png"
     },
@@ -2308,7 +2325,7 @@
       "pathname": "/admin/slept-off",
       "problems": [],
       "landed": "/admin/slept-off",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "I slept off",
       "file": "admin-auto-admin-slept-off.png"
     },
@@ -2319,7 +2336,7 @@
       "pathname": "/admin/problems",
       "problems": [],
       "landed": "/admin/problems",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Problems",
       "file": "admin-auto-admin-problems.png"
     },
@@ -2330,7 +2347,7 @@
       "pathname": "/admin/payments",
       "problems": [],
       "landed": "/admin/payments",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Payments",
       "file": "admin-auto-admin-payments.png"
     }
