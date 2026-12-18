@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path=extensions,public;
-select plan(12);
+select plan(15);
 select set_config('wmt.test_now','2026-06-01 22:30+00',true);
 insert into auth.users(id,email)
 select ('f0200000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid, 'f02-'||n||'@example.test'
@@ -55,6 +55,18 @@ select ok((select count(*)=12 and 2+sum(jsonb_array_length(devices))=50 from pub
  'F-02: a run with four-device members still stays within 50 requests (12 of 15 claimed)');
 select is((select count(*)::int from public.notifications where dedupe_key like 'f02-devices-%' and push_status='queued'),3,
  'F-02: what does not fit stays queued for the next run');
+
+-- AUD-03: the oldest subscription must not crowd out a newer one.
+update public.push_subscriptions set created_at = '2026-05-01'::timestamptz
+  + right(endpoint,1)::int * interval '1 day' where user_id=pg_temp.f02_member(1002);
+create temp table beta_claim as select * from public.claim_notification_batch(5);
+select is((select sum(jsonb_array_length(devices)) from beta_claim),3::bigint,
+  'AUD-03: a five-call run claims exactly three pushes across queued notifications');
+select is((select array_agg(right(d->>'endpoint',1) order by ord) from beta_claim,
+  lateral jsonb_array_elements(devices) with ordinality as items(d,ord)),array['4','3','2'],
+  'AUD-03: a member with four devices gets the three newest instead of expiring');
+select ok(not exists(select 1 from public.claim_notification_batch(5) c join beta_claim b using(id)),
+  'AUD-03: the capped notification cannot be claimed twice');
 
 -- One report for the batch.
 update public.notifications set push_status='off' where dedupe_key like 'f02-devices-%';
