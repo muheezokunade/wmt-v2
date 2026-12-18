@@ -52,8 +52,11 @@ describe('TH-01 look selection', () => {
   });
 
   it('leaves the same public pages alone before the first paint as after it, so none of them flashes', () => {
-    const lists = [readFileSync('index.html', 'utf8'), readFileSync('src/lib/looks.ts', 'utf8')].map((source) =>
-      [/\[('\/', '\/about'[^\]]*)\]/.exec(source)?.[1], ...[...source.matchAll(/\/\^[^\n]*?\$\)\//g)].map((m) => m[0]).slice(0, 2)]);
+    // looks.ts keeps /dev/website in a list of its own, left out of production builds (DEV-PROD).
+    const devPublic = /devOnly \? \[('[^\]]*')\]/.exec(readFileSync('src/lib/looks.ts', 'utf8'))?.[1];
+    const lists = [readFileSync('index.html', 'utf8'), readFileSync('src/lib/looks.ts', 'utf8')].map((source, i) =>
+      [[/\[('\/', '\/about'[^\]]*)\]/.exec(source)?.[1], i ? devPublic : undefined].filter(Boolean).join(', '),
+        ...[...source.matchAll(/\/\^[^\n]*?\$\)\//g)].map((m) => m[0]).slice(0, 2)]);
     expect(lists[0]).toHaveLength(3);
     expect(lists[0]).toEqual(lists[1]);
   });
