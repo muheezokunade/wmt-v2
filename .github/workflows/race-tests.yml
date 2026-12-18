@@ -1,39 +1,49 @@
 name: Race tests
-# AUD-04 (#27, 17 Dec): every two-session test (coins, payments, day close, checkouts, "I slept off") on one fresh
-# LOCAL database, whenever a migration changes. On main too: two pull requests can each pass and break one together.
-# Synthetic rows only. No staging, production or secret.
+# AUD2-05: the required check always starts. Keep the migration workflow's
+# independent local, staging and go-live checks unchanged.
 on:
   pull_request:
-    paths:
-      - 'supabase/migrations/**'
-      - 'supabase/tests/*_local.sh'
-      - 'scripts/races/**'
-      - '.github/workflows/race-tests.yml'
   push:
     branches: [main]
-    paths:
-      - 'supabase/migrations/**'
-      - 'supabase/tests/*_local.sh'
-      - 'scripts/races/**'
-      - '.github/workflows/race-tests.yml'
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: race-tests-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   races:
-    name: Two sessions at once, every test
+    name: Database gate
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: ${{ github.event_name == 'push' && '0' || '2' }}
+          filter: blob:none
           persist-credentials: false
+      - name: AUD2-05 determine database scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=$(bash scripts/races/database-scope.sh "$GITHUB_EVENT_NAME" "$BASE")
+          [[ "$changed" == true || "$changed" == false ]] || exit 1
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          if [[ "$changed" == false ]]; then echo "no database change" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - name: AUD2-05 required check regression
+        if: steps.scope.outputs.changed == 'true'
+        run: bash scripts/races/aud2-05.test.sh
       - uses: supabase/setup-cli@v1
+        if: steps.scope.outputs.changed == 'true'
         with:
           version: 2.122.1
-      - run: supabase db start
+      - name: Apply migrations to a fresh local database
+        id: db
+        if: steps.scope.outputs.changed == 'true'
+        run: supabase db start
+      - name: All database tests (pgTAP)
+        if: steps.scope.outputs.changed == 'true'
+        run: supabase test db
+      # Race tests commit synthetic fixtures, so run them last. A pgTAP
+      # failure still fails the gate even when all races subsequently pass.
       - name: Every race test (expect all to pass, none missing)
+        if: ${{ !cancelled() && steps.db.outcome == 'success' }}
         run: bash scripts/races/run.sh
