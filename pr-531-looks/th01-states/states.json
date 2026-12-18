@@ -168,9 +168,9 @@
     }
   },
   {
-    "state": "voice: upload failed",
+    "state": "voice: microphone blocked",
     "width": 390,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -180,9 +180,9 @@
     }
   },
   {
-    "state": "voice: microphone blocked",
+    "state": "voice: upload failed",
     "width": 390,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -228,18 +228,6 @@
     }
   },
   {
-    "state": "voice: uploading",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 32,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "voice: microphone blocked",
     "width": 390,
     "look": "dusk",
@@ -252,6 +240,18 @@
     }
   },
   {
+    "state": "voice: uploading",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "read": 32,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "voice: upload failed",
     "width": 390,
     "look": "dawn",
@@ -300,9 +300,9 @@
     }
   },
   {
-    "state": "voice: voice rant, playing",
+    "state": "voice: voice rant, ready",
     "width": 390,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -312,9 +312,9 @@
     }
   },
   {
-    "state": "voice: voice rant, ready",
+    "state": "voice: voice rant, playing",
     "width": 390,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -361,18 +361,6 @@
   },
   {
     "state": "voice: voice rant, ready",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 45,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, playing",
     "width": 390,
     "look": "dawn",
     "problems": [],
@@ -396,9 +384,9 @@
     }
   },
   {
-    "state": "voice: voice rant, ready",
+    "state": "voice: voice rant, playing",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 45,
     "main": {
@@ -408,7 +396,7 @@
     }
   },
   {
-    "state": "voice: voice rant, playing",
+    "state": "voice: voice rant, ready",
     "width": 390,
     "look": "dusk",
     "problems": [],
@@ -425,6 +413,18 @@
     "look": "dusk",
     "problems": [],
     "read": 32,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, playing",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 45,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -457,6 +457,18 @@
   },
   {
     "state": "photo: four photos, before posting",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: a file that isn’t a photo",
     "width": 390,
     "look": "plain",
     "problems": [],
@@ -480,35 +492,11 @@
     }
   },
   {
-    "state": "photo: a file that isn’t a photo",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: four photos, before posting",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 27,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: 1 in a post",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -528,11 +516,35 @@
     }
   },
   {
+    "state": "photo: 1 in a post",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "photo: four photos, before posting",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "read": 27,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: a file that isn’t a photo",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -545,18 +557,6 @@
     "look": "dawn",
     "problems": [],
     "read": 53,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: a file that isn’t a photo",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -601,6 +601,18 @@
   },
   {
     "state": "photo: 2 in a post",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 4 in a post",
     "width": 390,
     "look": "plain",
     "problems": [],
@@ -624,11 +636,11 @@
     }
   },
   {
-    "state": "photo: 4 in a post",
+    "state": "photo: 2 in a post",
     "width": 390,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 53,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -636,7 +648,7 @@
     }
   },
   {
-    "state": "photo: 2 in a post",
+    "state": "photo: 4 in a post",
     "width": 390,
     "look": "dawn",
     "problems": [],
@@ -660,9 +672,9 @@
     }
   },
   {
-    "state": "photo: 4 in a post",
+    "state": "photo: 2 in a post",
     "width": 390,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 53,
     "main": {
@@ -672,7 +684,7 @@
     }
   },
   {
-    "state": "photo: 2 in a post",
+    "state": "photo: 4 in a post",
     "width": 390,
     "look": "dusk",
     "problems": [],
@@ -696,18 +708,6 @@
     }
   },
   {
-    "state": "photo: 4 in a post",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "read": 53,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: photo that can’t open",
     "width": 390,
     "look": "dusk",
@@ -732,18 +732,6 @@
     }
   },
   {
-    "state": "recitation: ready",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: donation proof chosen",
     "width": 390,
     "look": "plain",
@@ -756,22 +744,12 @@
     }
   },
   {
-    "state": "recitation: playing, word marked",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "recitation: ready",
     "width": 390,
-    "look": "plain",
-    "problems": [],
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -794,21 +772,11 @@
   {
     "state": "recitation: playing, word marked",
     "width": 390,
-    "look": "plain",
-    "problems": [],
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: ready",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 11,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -828,11 +796,39 @@
     }
   },
   {
-    "state": "recitation: playing, word marked",
+    "state": "recitation: ready",
+    "width": 390,
+    "look": "plain",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: ready",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 11,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: playing, word marked",
+    "width": 390,
+    "look": "plain",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -854,7 +850,7 @@
   {
     "state": "recitation: playing, word marked",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 11,
     "main": {
@@ -867,7 +863,9 @@
     "state": "recitation: couldn’t play",
     "width": 390,
     "look": "plain (off)",
-    "problems": [],
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1165 against 390x1164; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -876,11 +874,11 @@
     }
   },
   {
-    "state": "recitation: none for this page",
+    "state": "recitation: playing, word marked",
     "width": 390,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 11,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -891,7 +889,9 @@
     "state": "recitation: couldn’t play",
     "width": 390,
     "look": "plain",
-    "problems": [],
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1165 against 390x1164; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -902,20 +902,10 @@
   {
     "state": "recitation: none for this page",
     "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: listening settings",
-    "width": 390,
     "look": "plain (off)",
-    "problems": [],
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1065 against 390x1064; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -936,10 +926,12 @@
     }
   },
   {
-    "state": "recitation: listening settings",
+    "state": "recitation: none for this page",
     "width": 390,
     "look": "plain",
-    "problems": [],
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1065 against 390x1064; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -948,11 +940,13 @@
     }
   },
   {
-    "state": "recitation: none for this page",
+    "state": "recitation: listening settings",
     "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 11,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -972,11 +966,37 @@
     }
   },
   {
-    "state": "recitation: listening settings",
+    "state": "recitation: none for this page",
     "width": 390,
     "look": "dawn",
     "problems": [],
-    "read": 20,
+    "read": 11,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: listening settings",
+    "width": 390,
+    "look": "plain",
+    "problems": [
+      "not identical to main: Infinity pixels, 390x1093 against 390x1092; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -998,7 +1018,7 @@
   {
     "state": "recitation: listening settings",
     "width": 390,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 20,
     "main": {
@@ -1010,30 +1030,6 @@
   {
     "state": "early exit: charge shown",
     "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: still in the trial",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: charge shown",
-    "width": 390,
     "look": "plain",
     "problems": [],
     "read": 0,
@@ -1044,11 +1040,11 @@
     }
   },
   {
-    "state": "early exit: still in the trial",
+    "state": "recitation: listening settings",
     "width": 390,
-    "look": "plain",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 20,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1056,7 +1052,7 @@
     }
   },
   {
-    "state": "early exit: cancelling",
+    "state": "early exit: still in the trial",
     "width": 390,
     "look": "plain (off)",
     "problems": [],
@@ -1080,23 +1076,11 @@
     }
   },
   {
-    "state": "early exit: cancelling",
+    "state": "early exit: still in the trial",
     "width": 390,
     "look": "plain",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: still in the trial",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 35,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1116,11 +1100,59 @@
     }
   },
   {
+    "state": "early exit: cancelling",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: still in the trial",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "read": 35,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: cancelling",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "early exit: still in the trial",
     "width": 390,
     "look": "dusk",
     "problems": [],
     "read": 35,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: couldn’t cancel",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1140,6 +1172,18 @@
     }
   },
   {
+    "state": "early exit: couldn’t cancel",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "early exit: cancelling",
     "width": 390,
     "look": "dusk",
@@ -1152,18 +1196,6 @@
     }
   },
   {
-    "state": "early exit: couldn’t cancel",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "early exit: cancelled",
     "width": 390,
     "look": "plain (off)",
@@ -1178,9 +1210,9 @@
   {
     "state": "early exit: couldn’t cancel",
     "width": 390,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 64,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1193,6 +1225,18 @@
     "look": "plain",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: couldn’t cancel",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 64,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1205,18 +1249,6 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: couldn’t cancel",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 64,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1248,18 +1280,6 @@
     }
   },
   {
-    "state": "early exit: couldn’t cancel",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "read": 64,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "early exit: cancelled",
     "width": 390,
     "look": "dusk",
@@ -1272,11 +1292,35 @@
     }
   },
   {
+    "state": "certificate: earned, opened",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "certificate: earned, in the list",
     "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 24,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "certificate: earned, opened",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1298,66 +1342,6 @@
   {
     "state": "certificate: earned, opened",
     "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, opened",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month so far",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, opened",
-    "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 26,
@@ -1368,9 +1352,9 @@
     }
   },
   {
-    "state": "recap: month so far",
+    "state": "recap: month recap",
     "width": 390,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -1382,9 +1366,9 @@
   {
     "state": "recap: month recap",
     "width": 390,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 80,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1406,9 +1390,45 @@
   {
     "state": "recap: month so far",
     "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap",
+    "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 80,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month so far",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, review filled",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1428,9 +1448,21 @@
     }
   },
   {
+    "state": "recap: month so far",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "read": 80,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "recap: month recap, review filled",
     "width": 390,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -1454,30 +1486,6 @@
   {
     "state": "recap: month recap, review filled",
     "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap, couldn’t save",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap, review filled",
-    "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 80,
@@ -1488,33 +1496,9 @@
     }
   },
   {
-    "state": "recap: year Wrapped",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "recap: month recap, couldn’t save",
     "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped",
-    "width": 390,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -1538,9 +1522,57 @@
   {
     "state": "recap: month recap, couldn’t save",
     "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, couldn’t save",
+    "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 70,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped, big numbers",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1553,6 +1585,18 @@
     "look": "dawn",
     "problems": [],
     "read": 40,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped, big numbers",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1586,42 +1630,6 @@
   {
     "state": "recap: year Wrapped, big numbers",
     "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: goals",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 122
-    }
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 390,
     "look": "dawn",
     "problems": [],
     "read": 40,
@@ -1629,30 +1637,6 @@
       "axe": 0,
       "painted": 0,
       "over": 0
-    }
-  },
-  {
-    "state": "long text: goals",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 122
-    }
-  },
-  {
-    "state": "long text: a goal open",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 122
     }
   },
   {
@@ -1668,6 +1652,42 @@
     }
   },
   {
+    "state": "long text: goals",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 122
+    }
+  },
+  {
+    "state": "long text: a goal open",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 122
+    }
+  },
+  {
+    "state": "long text: goals",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 122
+    }
+  },
+  {
     "state": "long text: a goal open",
     "width": 390,
     "look": "plain",
@@ -1677,6 +1697,18 @@
       "axe": 0,
       "painted": 0,
       "over": 122
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
     }
   },
   {
@@ -1689,6 +1721,18 @@
       "axe": 0,
       "painted": 0,
       "over": 122
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
     }
   },
   {
@@ -1718,21 +1762,9 @@
   {
     "state": "long text: editing a goal",
     "width": 390,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
+    "read": 34,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1752,6 +1784,18 @@
     }
   },
   {
+    "state": "long text: editing a goal",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 34,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "long text: family and thread",
     "width": 390,
     "look": "plain (off)",
@@ -1764,35 +1808,11 @@
     }
   },
   {
-    "state": "long text: editing a goal",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 34,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "long text: family and thread",
     "width": 390,
     "look": "plain",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "read": 34,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1836,6 +1856,18 @@
     }
   },
   {
+    "state": "long text: Today",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "long text: family and thread",
     "width": 390,
     "look": "dusk",
@@ -1860,6 +1892,18 @@
     }
   },
   {
+    "state": "long text: Today",
+    "width": 390,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "long text: month recap",
     "width": 390,
     "look": "dusk",
@@ -1872,18 +1916,6 @@
     }
   },
   {
-    "state": "long text: Today",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "long text: a post and reply",
     "width": 390,
     "look": "plain (off)",
@@ -1896,11 +1928,11 @@
     }
   },
   {
-    "state": "long text: a post and reply",
+    "state": "long text: Today",
     "width": 390,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 64,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1908,7 +1940,7 @@
     }
   },
   {
-    "state": "long text: Today",
+    "state": "long text: a post and reply",
     "width": 390,
     "look": "plain",
     "problems": [],
@@ -1925,6 +1957,18 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: Today",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 64,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -1956,18 +2000,6 @@
     }
   },
   {
-    "state": "long text: Today",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 64,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "long text: a post and reply",
     "width": 390,
     "look": "dusk",
@@ -1992,18 +2024,6 @@
     }
   },
   {
-    "state": "long text: Today",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "read": 64,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "offline and errors: Close your day, saved on this phone",
     "width": 390,
     "look": "dusk",
@@ -2019,19 +2039,9 @@
     "state": "offline and errors: Community, not in a family yet",
     "width": 390,
     "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Community, not in a family yet",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
+    "problems": [
+      "not identical to main: 267 pixels, delta 92, box 334,100,388,127; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -2052,30 +2062,6 @@
     }
   },
   {
-    "state": "offline and errors: certificates didn’t load",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Community, not in a family yet",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "read": 52,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "offline and errors: goal not saved",
     "width": 390,
     "look": "plain",
@@ -2090,7 +2076,7 @@
   {
     "state": "offline and errors: certificates didn’t load",
     "width": 390,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -2102,9 +2088,23 @@
   {
     "state": "offline and errors: Community, not in a family yet",
     "width": 390,
-    "look": "dusk",
+    "look": "plain",
+    "problems": [
+      "not identical to main: 267 pixels, delta 92, box 334,100,388,127; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: certificates didn’t load",
+    "width": 390,
+    "look": "plain",
     "problems": [],
-    "read": 52,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2124,6 +2124,18 @@
     }
   },
   {
+    "state": "offline and errors: Community, not in a family yet",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "read": 52,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "offline and errors: certificates didn’t load",
     "width": 390,
     "look": "dawn",
@@ -2136,11 +2148,11 @@
     }
   },
   {
-    "state": "offline and errors: certificates didn’t load",
+    "state": "offline and errors: Community, not in a family yet",
     "width": 390,
     "look": "dusk",
     "problems": [],
-    "read": 8,
+    "read": 52,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2160,23 +2172,11 @@
     }
   },
   {
-    "state": "offline and errors: early-exit charge didn’t load",
+    "state": "offline and errors: certificates didn’t load",
     "width": 390,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: early-exit charge didn’t load",
-    "width": 390,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
+    "read": 8,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2198,9 +2198,9 @@
   {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 390,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 33,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2234,9 +2234,9 @@
   {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 390,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 33,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2261,6 +2261,30 @@
     "look": "dawn",
     "problems": [],
     "read": 34,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: early-exit charge didn’t load",
+    "width": 390,
+    "look": "dawn",
+    "problems": [],
+    "read": 33,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: early-exit charge didn’t load",
+    "width": 390,
+    "look": "dusk",
+    "problems": [],
+    "read": 33,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2292,18 +2316,6 @@
     }
   },
   {
-    "state": "voice: recorded, ready to send",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "voice: recording",
     "width": 820,
     "look": "dusk",
@@ -2318,7 +2330,7 @@
   {
     "state": "voice: recorded, ready to send",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -2342,9 +2354,9 @@
   {
     "state": "voice: recorded, ready to send",
     "width": 820,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 36,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2369,6 +2381,54 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: uploading",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: recorded, ready to send",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: playing it back",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: uploading",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2390,57 +2450,9 @@
   {
     "state": "voice: playing it back",
     "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: uploading",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: uploading",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 32,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: playing it back",
-    "width": 820,
     "look": "dusk",
     "problems": [],
     "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: upload failed",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2474,7 +2486,7 @@
   {
     "state": "voice: upload failed",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -2489,6 +2501,78 @@
     "look": "plain",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, ready",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: microphone blocked",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: upload failed",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, ready",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: microphone blocked",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, ready",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 44,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2510,45 +2594,21 @@
   {
     "state": "voice: voice rant, ready",
     "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 44,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, playing",
+    "width": 820,
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: microphone blocked",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: microphone blocked",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 36,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2568,66 +2628,6 @@
     }
   },
   {
-    "state": "voice: voice rant, ready",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 44,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: one photo, before posting",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 44,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, playing",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: one photo, before posting",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "voice: voice rant, playing",
     "width": 820,
     "look": "plain",
@@ -2642,9 +2642,9 @@
   {
     "state": "photo: one photo, before posting",
     "width": 820,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 32,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2676,6 +2676,18 @@
     }
   },
   {
+    "state": "photo: one photo, before posting",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "photo: four photos, before posting",
     "width": 820,
     "look": "plain",
@@ -2690,7 +2702,7 @@
   {
     "state": "photo: one photo, before posting",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 32,
     "main": {
@@ -2724,11 +2736,11 @@
     }
   },
   {
-    "state": "photo: a file that isn’t a photo",
+    "state": "photo: one photo, before posting",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2750,6 +2762,18 @@
   {
     "state": "photo: a file that isn’t a photo",
     "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: a file that isn’t a photo",
+    "width": 820,
     "look": "plain",
     "problems": [],
     "read": 0,
@@ -2761,6 +2785,18 @@
   },
   {
     "state": "photo: 1 in a post",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 2 in a post",
     "width": 820,
     "look": "plain (off)",
     "problems": [],
@@ -2798,7 +2834,7 @@
   {
     "state": "photo: 2 in a post",
     "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -2834,9 +2870,9 @@
   {
     "state": "photo: 2 in a post",
     "width": 820,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 46,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2856,33 +2892,9 @@
     }
   },
   {
-    "state": "photo: 2 in a post",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 46,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: 4 in a post",
     "width": 820,
     "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: 4 in a post",
-    "width": 820,
-    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -2904,9 +2916,9 @@
     }
   },
   {
-    "state": "photo: photo that can’t open",
+    "state": "photo: 4 in a post",
     "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -2916,21 +2928,9 @@
     }
   },
   {
-    "state": "photo: 4 in a post",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 46,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: photo that can’t open",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -2952,11 +2952,35 @@
     }
   },
   {
+    "state": "photo: photo that can’t open",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "photo: 4 in a post",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 46,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: donation proof chosen",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -2976,11 +3000,23 @@
     }
   },
   {
+    "state": "photo: 4 in a post",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 46,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "photo: donation proof chosen",
     "width": 820,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 34,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3002,30 +3038,6 @@
   {
     "state": "photo: donation proof chosen",
     "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 34,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: ready",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: donation proof chosen",
-    "width": 820,
     "look": "dusk",
     "problems": [],
     "read": 34,
@@ -3038,8 +3050,10 @@
   {
     "state": "recitation: ready",
     "width": 820,
-    "look": "plain",
-    "problems": [],
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -3051,7 +3065,37 @@
     "state": "recitation: playing, word marked",
     "width": 820,
     "look": "plain (off)",
-    "problems": [],
+    "problems": [
+      "not identical to main: 22757 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: couldn’t play",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: ready",
+    "width": 820,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -3064,7 +3108,7 @@
     "width": 820,
     "look": "dawn",
     "problems": [],
-    "read": 22,
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3075,7 +3119,9 @@
     "state": "recitation: playing, word marked",
     "width": 820,
     "look": "plain",
-    "problems": [],
+    "problems": [
+      "not identical to main: 22757 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -3086,8 +3132,10 @@
   {
     "state": "recitation: couldn’t play",
     "width": 820,
-    "look": "plain (off)",
-    "problems": [],
+    "look": "plain",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -3100,19 +3148,7 @@
     "width": 820,
     "look": "dusk",
     "problems": [],
-    "read": 22,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: couldn’t play",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3124,7 +3160,7 @@
     "width": 820,
     "look": "dawn",
     "problems": [],
-    "read": 22,
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3136,7 +3172,7 @@
     "width": 820,
     "look": "dawn",
     "problems": [],
-    "read": 18,
+    "read": 20,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3148,31 +3184,7 @@
     "width": 820,
     "look": "dusk",
     "problems": [],
-    "read": 22,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: none for this page",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: none for this page",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3184,19 +3196,7 @@
     "width": 820,
     "look": "dusk",
     "problems": [],
-    "read": 18,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: listening settings",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
+    "read": 20,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3206,9 +3206,11 @@
   {
     "state": "recitation: none for this page",
     "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 22,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3228,23 +3230,13 @@
     }
   },
   {
-    "state": "recitation: listening settings",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "recitation: none for this page",
     "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 22,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 22546 pixels, delta 233, box 91,166,730,1004; main against itself 0"
+    ],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3266,9 +3258,23 @@
   {
     "state": "recitation: listening settings",
     "width": 820,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 1683 pixels, delta 123, box 91,265,730,883; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: none for this page",
+    "width": 820,
     "look": "dawn",
     "problems": [],
-    "read": 28,
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3288,11 +3294,49 @@
     }
   },
   {
-    "state": "early exit: still in the trial",
+    "state": "recitation: listening settings",
     "width": 820,
-    "look": "plain (off)",
-    "problems": [],
+    "look": "plain",
+    "problems": [
+      "not identical to main: 1683 pixels, delta 123, box 91,265,730,883; main against itself 0"
+    ],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: none for this page",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 24,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 69,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: listening settings",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 28,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3314,6 +3358,30 @@
   {
     "state": "early exit: still in the trial",
     "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: cancelling",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: still in the trial",
+    "width": 820,
     "look": "plain",
     "problems": [],
     "read": 0,
@@ -3324,11 +3392,23 @@
     }
   },
   {
-    "state": "early exit: charge shown",
+    "state": "early exit: cancelling",
     "width": 820,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 69,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: couldn’t cancel",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3341,66 +3421,6 @@
     "look": "dawn",
     "problems": [],
     "read": 48,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: cancelling",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: cancelling",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: still in the trial",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 48,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: couldn’t cancel",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: couldn’t cancel",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3422,9 +3442,9 @@
   {
     "state": "early exit: couldn’t cancel",
     "width": 820,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 70,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3432,11 +3452,11 @@
     }
   },
   {
-    "state": "early exit: cancelled",
+    "state": "early exit: still in the trial",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 48,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3456,11 +3476,11 @@
     }
   },
   {
-    "state": "early exit: cancelled",
+    "state": "early exit: couldn’t cancel",
     "width": 820,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 70,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3494,9 +3514,9 @@
   {
     "state": "early exit: cancelled",
     "width": 820,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 28,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3516,11 +3536,71 @@
     }
   },
   {
+    "state": "early exit: cancelled",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "certificate: earned, opened",
     "width": 820,
     "look": "plain (off)",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "certificate: earned, in the list",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 24,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: cancelled",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 28,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "certificate: earned, opened",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "certificate: earned, in the list",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 24,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3542,57 +3622,9 @@
   {
     "state": "certificate: earned, opened",
     "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, in the list",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 24,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, opened",
-    "width": 820,
     "look": "dawn",
     "problems": [],
     "read": 26,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, in the list",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 24,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3614,6 +3646,30 @@
   {
     "state": "recap: month recap",
     "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month so far",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap",
+    "width": 820,
     "look": "plain",
     "problems": [],
     "read": 0,
@@ -3625,6 +3681,18 @@
   },
   {
     "state": "recap: month so far",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, review filled",
     "width": 820,
     "look": "plain (off)",
     "problems": [],
@@ -3650,9 +3718,9 @@
   {
     "state": "recap: month so far",
     "width": 820,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 72,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3662,7 +3730,7 @@
   {
     "state": "recap: month recap, review filled",
     "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -3684,42 +3752,6 @@
     }
   },
   {
-    "state": "recap: month recap, review filled",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month so far",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 72,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap, review filled",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 72,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "recap: month so far",
     "width": 820,
     "look": "dusk",
@@ -3732,11 +3764,11 @@
     }
   },
   {
-    "state": "recap: month recap, couldn’t save",
+    "state": "recap: month recap, review filled",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 72,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3758,7 +3790,7 @@
   {
     "state": "recap: month recap, couldn’t save",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -3780,11 +3812,23 @@
     }
   },
   {
+    "state": "recap: year Wrapped",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "recap: month recap, couldn’t save",
     "width": 820,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 72,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3797,30 +3841,6 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap, couldn’t save",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 72,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3852,6 +3872,18 @@
     }
   },
   {
+    "state": "recap: month recap, couldn’t save",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 72,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "recap: year Wrapped, big numbers",
     "width": 820,
     "look": "dawn",
@@ -3865,6 +3897,30 @@
   },
   {
     "state": "recap: year Wrapped",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 40,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, couldn’t save",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 72,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped, big numbers",
     "width": 820,
     "look": "dusk",
     "problems": [],
@@ -3888,11 +3944,23 @@
     }
   },
   {
-    "state": "recap: year Wrapped, big numbers",
+    "state": "long text: a goal open",
     "width": 820,
-    "look": "dusk",
+    "look": "plain (off)",
     "problems": [],
-    "read": 40,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3901,6 +3969,30 @@
   },
   {
     "state": "long text: goals",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: a goal open",
+    "width": 820,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
     "width": 820,
     "look": "plain",
     "problems": [],
@@ -3926,9 +4018,9 @@
   {
     "state": "long text: a goal open",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 94,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3938,21 +4030,9 @@
   {
     "state": "long text: editing a goal",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: a goal open",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
+    "read": 36,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -3972,35 +4052,23 @@
     }
   },
   {
-    "state": "long text: editing a goal",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "long text: a goal open",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 94,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 36,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4013,54 +4081,6 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: a goal open",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 94,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: family and thread",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: family and thread",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 62,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4071,6 +4091,18 @@
     "state": "long text: month recap",
     "width": 820,
     "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: family and thread",
+    "width": 820,
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -4094,7 +4126,7 @@
   {
     "state": "long text: family and thread",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 62,
     "main": {
@@ -4128,11 +4160,11 @@
     }
   },
   {
-    "state": "long text: Today",
+    "state": "long text: family and thread",
     "width": 820,
-    "look": "plain",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 62,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4140,9 +4172,9 @@
     }
   },
   {
-    "state": "long text: a post and reply",
+    "state": "long text: Today",
     "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -4166,7 +4198,7 @@
   {
     "state": "long text: a post and reply",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -4188,11 +4220,23 @@
     }
   },
   {
+    "state": "offline and errors: Close your day, saved on this phone",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "long text: a post and reply",
     "width": 820,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 46,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4202,7 +4246,7 @@
   {
     "state": "offline and errors: Close your day, saved on this phone",
     "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -4226,6 +4270,30 @@
   {
     "state": "long text: a post and reply",
     "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 46,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: Close your day, saved on this phone",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 30,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: a post and reply",
+    "width": 820,
     "look": "dusk",
     "problems": [],
     "read": 46,
@@ -4238,54 +4306,6 @@
   {
     "state": "offline and errors: Close your day, saved on this phone",
     "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Close your day, saved on this phone",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 30,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Community, not in a family yet",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: goal not saved",
-    "width": 820,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Close your day, saved on this phone",
-    "width": 820,
     "look": "dusk",
     "problems": [],
     "read": 30,
@@ -4298,7 +4318,33 @@
   {
     "state": "offline and errors: Community, not in a family yet",
     "width": 820,
-    "look": "plain",
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 384 pixels, delta 92, box 654,102,709,127; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: goal not saved",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: certificates didn’t load",
+    "width": 820,
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -4322,9 +4368,23 @@
   {
     "state": "offline and errors: Community, not in a family yet",
     "width": 820,
-    "look": "dawn",
+    "look": "plain",
+    "problems": [
+      "not identical to main: 384 pixels, delta 92, box 654,102,709,127; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: certificates didn’t load",
+    "width": 820,
+    "look": "plain",
     "problems": [],
-    "read": 56,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4344,11 +4404,11 @@
     }
   },
   {
-    "state": "offline and errors: certificates didn’t load",
+    "state": "offline and errors: Community, not in a family yet",
     "width": 820,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 56,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4356,11 +4416,11 @@
     }
   },
   {
-    "state": "offline and errors: Community, not in a family yet",
+    "state": "offline and errors: certificates didn’t load",
     "width": 820,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
-    "read": 56,
+    "read": 8,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4380,11 +4440,11 @@
     }
   },
   {
-    "state": "offline and errors: certificates didn’t load",
+    "state": "offline and errors: Community, not in a family yet",
     "width": 820,
-    "look": "plain",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 56,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4394,7 +4454,7 @@
   {
     "state": "offline and errors: certificates didn’t load",
     "width": 820,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 8,
     "main": {
@@ -4428,71 +4488,11 @@
     }
   },
   {
-    "state": "offline and errors: certificates didn’t load",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 8,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 820,
     "look": "plain",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: bail-out refused",
-    "width": 820,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: early-exit charge didn’t load",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 44,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: bail-out refused",
-    "width": 820,
-    "look": "dawn",
-    "problems": [],
-    "read": 34,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: early-exit charge didn’t load",
-    "width": 820,
-    "look": "dusk",
-    "problems": [],
-    "read": 44,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4514,9 +4514,21 @@
   {
     "state": "offline and errors: bail-out refused",
     "width": 820,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 34,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: early-exit charge didn’t load",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 44,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4536,9 +4548,57 @@
     }
   },
   {
+    "state": "offline and errors: bail-out refused",
+    "width": 820,
+    "look": "dawn",
+    "problems": [],
+    "read": 34,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: early-exit charge didn’t load",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 44,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "voice: recording",
     "width": 1440,
     "look": "dawn",
+    "problems": [],
+    "read": 42,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: bail-out refused",
+    "width": 820,
+    "look": "dusk",
+    "problems": [],
+    "read": 34,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: recording",
+    "width": 1440,
+    "look": "dusk",
     "problems": [],
     "read": 42,
     "main": {
@@ -4584,11 +4644,11 @@
     }
   },
   {
-    "state": "voice: recording",
+    "state": "voice: playing it back",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 42,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4596,9 +4656,9 @@
     }
   },
   {
-    "state": "voice: playing it back",
+    "state": "voice: uploading",
     "width": 1440,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -4620,6 +4680,18 @@
     }
   },
   {
+    "state": "voice: uploading",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "voice: playing it back",
     "width": 1440,
     "look": "dawn",
@@ -4646,9 +4718,9 @@
   {
     "state": "voice: uploading",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4670,43 +4742,7 @@
   {
     "state": "voice: uploading",
     "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: microphone blocked",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: upload failed",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: uploading",
-    "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 32,
     "main": {
@@ -4716,9 +4752,21 @@
     }
   },
   {
+    "state": "voice: upload failed",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "voice: microphone blocked",
     "width": 1440,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -4731,6 +4779,30 @@
     "state": "voice: upload failed",
     "width": 1440,
     "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: microphone blocked",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, ready",
+    "width": 1440,
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -4752,11 +4824,23 @@
     }
   },
   {
-    "state": "voice: uploading",
+    "state": "voice: voice rant, ready",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 32,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: upload failed",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 38,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4776,23 +4860,11 @@
     }
   },
   {
-    "state": "voice: upload failed",
+    "state": "voice: voice rant, ready",
     "width": 1440,
     "look": "dawn",
     "problems": [],
-    "read": 38,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
+    "read": 33,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4812,47 +4884,23 @@
     }
   },
   {
+    "state": "voice: voice rant, ready",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 33,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "voice: voice rant, playing",
     "width": 1440,
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, playing",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 33,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4874,57 +4922,9 @@
   {
     "state": "voice: voice rant, playing",
     "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 33,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: one photo, before posting",
-    "width": 1440,
     "look": "plain",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, ready",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 33,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "voice: voice rant, playing",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 33,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: one photo, before posting",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 32,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4946,9 +4946,9 @@
   {
     "state": "photo: one photo, before posting",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 32,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4956,11 +4956,11 @@
     }
   },
   {
-    "state": "photo: a file that isn’t a photo",
+    "state": "voice: voice rant, playing",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 33,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -4980,11 +4980,23 @@
     }
   },
   {
-    "state": "photo: a file that isn’t a photo",
+    "state": "photo: one photo, before posting",
     "width": 1440,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 32,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "voice: voice rant, playing",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 33,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5004,21 +5016,9 @@
     }
   },
   {
-    "state": "photo: 1 in a post",
+    "state": "photo: one photo, before posting",
     "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: a file that isn’t a photo",
-    "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 32,
     "main": {
@@ -5040,11 +5040,95 @@
     }
   },
   {
+    "state": "photo: a file that isn’t a photo",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 1 in a post",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: a file that isn’t a photo",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "photo: 1 in a post",
     "width": 1440,
     "look": "plain",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 2 in a post",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: a file that isn’t a photo",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 32,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 2 in a post",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: 1 in a post",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 38,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5064,7 +5148,7 @@
     }
   },
   {
-    "state": "photo: 1 in a post",
+    "state": "photo: 2 in a post",
     "width": 1440,
     "look": "dawn",
     "problems": [],
@@ -5076,11 +5160,11 @@
     }
   },
   {
-    "state": "photo: 2 in a post",
+    "state": "photo: 1 in a post",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 38,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5088,7 +5172,7 @@
     }
   },
   {
-    "state": "photo: 1 in a post",
+    "state": "photo: 2 in a post",
     "width": 1440,
     "look": "dusk",
     "problems": [],
@@ -5112,35 +5196,11 @@
     }
   },
   {
-    "state": "photo: 2 in a post",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "photo: 4 in a post",
     "width": 1440,
     "look": "plain",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: 2 in a post",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 38,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5160,23 +5220,11 @@
     }
   },
   {
-    "state": "photo: 4 in a post",
+    "state": "photo: donation proof chosen",
     "width": 1440,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 38,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: 2 in a post",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 38,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5198,9 +5246,21 @@
   {
     "state": "photo: 4 in a post",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 38,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "photo: donation proof chosen",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5222,9 +5282,9 @@
   {
     "state": "photo: donation proof chosen",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 34,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5232,11 +5292,11 @@
     }
   },
   {
-    "state": "recitation: ready",
+    "state": "photo: 4 in a post",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 38,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5258,31 +5318,7 @@
   {
     "state": "photo: donation proof chosen",
     "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: ready",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: donation proof chosen",
-    "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 34,
     "main": {
@@ -5294,9 +5330,11 @@
   {
     "state": "recitation: ready",
     "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 17,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5307,56 +5345,10 @@
     "state": "recitation: playing, word marked",
     "width": 1440,
     "look": "plain (off)",
-    "problems": [],
+    "problems": [
+      "not identical to main: 37464 pixels, delta 234, box 160,171,1279,1010; main against itself 0"
+    ],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "photo: donation proof chosen",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 34,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: playing, word marked",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: ready",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 17,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: playing, word marked",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 17,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5367,7 +5359,9 @@
     "state": "recitation: couldn’t play",
     "width": 1440,
     "look": "plain (off)",
-    "problems": [],
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -5376,10 +5370,26 @@
     }
   },
   {
-    "state": "recitation: none for this page",
+    "state": "recitation: ready",
     "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
+    "look": "plain",
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: playing, word marked",
+    "width": 1440,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 37464 pixels, delta 234, box 160,171,1279,1010; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -5391,7 +5401,9 @@
     "state": "recitation: couldn’t play",
     "width": 1440,
     "look": "plain",
-    "problems": [],
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -5400,9 +5412,9 @@
     }
   },
   {
-    "state": "recitation: playing, word marked",
+    "state": "recitation: ready",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 17,
     "main": {
@@ -5412,11 +5424,11 @@
     }
   },
   {
-    "state": "recitation: none for this page",
+    "state": "recitation: playing, word marked",
     "width": 1440,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 17,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5436,11 +5448,11 @@
     }
   },
   {
-    "state": "recitation: none for this page",
+    "state": "recitation: ready",
     "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
-    "read": 13,
+    "read": 17,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5448,11 +5460,11 @@
     }
   },
   {
-    "state": "recitation: listening settings",
+    "state": "recitation: playing, word marked",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 17,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5474,6 +5486,134 @@
   {
     "state": "recitation: none for this page",
     "width": 1440,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: listening settings",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 22097 pixels, delta 224, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: none for this page",
+    "width": 1440,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 36915 pixels, delta 233, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 49,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: listening settings",
+    "width": 1440,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 22097 pixels, delta 224, box 160,171,1279,1010; main against itself 0"
+    ],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: none for this page",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 13,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: charge shown",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 49,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: listening settings",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 33,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recitation: none for this page",
+    "width": 1440,
     "look": "dusk",
     "problems": [],
     "read": 13,
@@ -5486,31 +5626,7 @@
   {
     "state": "recitation: listening settings",
     "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: charge shown",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: listening settings",
-    "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 33,
     "main": {
@@ -5525,78 +5641,6 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: charge shown",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: still in the trial",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recitation: listening settings",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 33,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: charge shown",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 49,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: still in the trial",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 39,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: charge shown",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 49,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5617,18 +5661,6 @@
   },
   {
     "state": "early exit: still in the trial",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 39,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "early exit: cancelling",
     "width": 1440,
     "look": "plain",
     "problems": [],
@@ -5652,9 +5684,33 @@
     }
   },
   {
-    "state": "early exit: cancelled",
+    "state": "early exit: cancelling",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: still in the trial",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 39,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: couldn’t cancel",
+    "width": 1440,
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -5676,11 +5732,11 @@
     }
   },
   {
-    "state": "early exit: couldn’t cancel",
+    "state": "early exit: still in the trial",
     "width": 1440,
-    "look": "plain",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 39,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5688,11 +5744,11 @@
     }
   },
   {
-    "state": "early exit: cancelled",
+    "state": "early exit: couldn’t cancel",
     "width": 1440,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 80,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5712,11 +5768,11 @@
     }
   },
   {
-    "state": "early exit: cancelled",
+    "state": "early exit: couldn’t cancel",
     "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
-    "read": 28,
+    "read": 80,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5724,11 +5780,23 @@
     }
   },
   {
-    "state": "early exit: couldn’t cancel",
+    "state": "early exit: cancelled",
     "width": 1440,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 80,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "early exit: cancelled",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5748,9 +5816,33 @@
     }
   },
   {
+    "state": "certificate: earned, opened",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "certificate: earned, in the list",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "early exit: cancelled",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 28,
     "main": {
@@ -5760,19 +5852,7 @@
     }
   },
   {
-    "state": "early exit: couldn’t cancel",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 80,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, in the list",
+    "state": "certificate: earned, opened",
     "width": 1440,
     "look": "plain",
     "problems": [],
@@ -5798,9 +5878,9 @@
   {
     "state": "certificate: earned, opened",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 26,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5808,11 +5888,11 @@
     }
   },
   {
-    "state": "recap: month recap",
+    "state": "early exit: cancelled",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 28,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5834,31 +5914,7 @@
   {
     "state": "certificate: earned, opened",
     "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "certificate: earned, opened",
-    "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
     "read": 26,
     "main": {
@@ -5870,9 +5926,9 @@
   {
     "state": "recap: month recap",
     "width": 1440,
-    "look": "dawn",
+    "look": "plain (off)",
     "problems": [],
-    "read": 58,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5892,11 +5948,11 @@
     }
   },
   {
-    "state": "certificate: earned, opened",
+    "state": "recap: month recap",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 26,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5904,11 +5960,11 @@
     }
   },
   {
-    "state": "recap: month recap",
+    "state": "recap: month recap, review filled",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain (off)",
     "problems": [],
-    "read": 58,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5928,7 +5984,7 @@
     }
   },
   {
-    "state": "recap: month so far",
+    "state": "recap: month recap",
     "width": 1440,
     "look": "dawn",
     "problems": [],
@@ -5942,9 +5998,69 @@
   {
     "state": "recap: month recap, review filled",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month so far",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 58,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 58,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, review filled",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 58,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month so far",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 58,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: month recap, review filled",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 58,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -5964,21 +6080,9 @@
     }
   },
   {
-    "state": "recap: month so far",
+    "state": "recap: year Wrapped",
     "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 58,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: month recap, review filled",
-    "width": 1440,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -6000,11 +6104,47 @@
     }
   },
   {
-    "state": "recap: month recap, review filled",
+    "state": "recap: year Wrapped",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped, big numbers",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped, big numbers",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "recap: year Wrapped",
     "width": 1440,
     "look": "dawn",
     "problems": [],
-    "read": 58,
+    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6024,11 +6164,11 @@
     }
   },
   {
-    "state": "recap: year Wrapped",
+    "state": "recap: year Wrapped, big numbers",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6036,11 +6176,11 @@
     }
   },
   {
-    "state": "recap: month recap, review filled",
+    "state": "recap: year Wrapped",
     "width": 1440,
     "look": "dusk",
     "problems": [],
-    "read": 58,
+    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6060,35 +6200,11 @@
     }
   },
   {
-    "state": "recap: year Wrapped",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 40,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "recap: year Wrapped, big numbers",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6101,78 +6217,6 @@
     "look": "plain (off)",
     "problems": [],
     "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 40,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: goals",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 40,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: goals",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 68,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "recap: year Wrapped, big numbers",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6183,30 +6227,6 @@
     "state": "long text: a goal open",
     "width": 1440,
     "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: goals",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 68,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: a goal open",
-    "width": 1440,
-    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -6228,9 +6248,105 @@
     }
   },
   {
+    "state": "long text: goals",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: a goal open",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: goals",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 68,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "long text: a goal open",
     "width": 1440,
     "look": "dawn",
+    "problems": [],
+    "read": 71,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: goals",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 68,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: editing a goal",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 36,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: a goal open",
+    "width": 1440,
+    "look": "dusk",
     "problems": [],
     "read": 71,
     "main": {
@@ -6252,78 +6368,6 @@
     }
   },
   {
-    "state": "long text: editing a goal",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: a goal open",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 71,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: family and thread",
-    "width": 1440,
-    "look": "plain",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: family and thread",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 51,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: editing a goal",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 36,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
     "state": "long text: month recap",
     "width": 1440,
     "look": "plain (off)",
@@ -6338,18 +6382,6 @@
   {
     "state": "long text: family and thread",
     "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "read": 51,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: month recap",
-    "width": 1440,
     "look": "plain",
     "problems": [],
     "read": 0,
@@ -6362,19 +6394,7 @@
   {
     "state": "long text: month recap",
     "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 58,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "long text: a post and reply",
-    "width": 1440,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -6396,11 +6416,11 @@
     }
   },
   {
-    "state": "long text: month recap",
+    "state": "long text: family and thread",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
-    "read": 58,
+    "read": 51,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6408,11 +6428,11 @@
     }
   },
   {
-    "state": "long text: a post and reply",
+    "state": "long text: month recap",
     "width": 1440,
-    "look": "plain",
+    "look": "dawn",
     "problems": [],
-    "read": 0,
+    "read": 58,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6432,11 +6452,11 @@
     }
   },
   {
-    "state": "long text: a post and reply",
+    "state": "long text: family and thread",
     "width": 1440,
-    "look": "dawn",
+    "look": "dusk",
     "problems": [],
-    "read": 35,
+    "read": 51,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6444,11 +6464,11 @@
     }
   },
   {
-    "state": "offline and errors: Close your day, saved on this phone",
+    "state": "long text: month recap",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 58,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6470,9 +6490,33 @@
   {
     "state": "long text: a post and reply",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain (off)",
     "problems": [],
-    "read": 35,
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: Close your day, saved on this phone",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "long text: a post and reply",
+    "width": 1440,
+    "look": "plain",
+    "problems": [],
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6504,6 +6548,18 @@
     }
   },
   {
+    "state": "long text: a post and reply",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [],
+    "read": 35,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "offline and errors: Close your day, saved on this phone",
     "width": 1440,
     "look": "dawn",
@@ -6516,11 +6572,11 @@
     }
   },
   {
-    "state": "offline and errors: Community, not in a family yet",
+    "state": "long text: a post and reply",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 35,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6542,8 +6598,10 @@
   {
     "state": "offline and errors: Community, not in a family yet",
     "width": 1440,
-    "look": "plain",
-    "problems": [],
+    "look": "plain (off)",
+    "problems": [
+      "not identical to main: 384 pixels, delta 92, box 964,102,1019,127; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -6555,30 +6613,6 @@
     "state": "offline and errors: goal not saved",
     "width": 1440,
     "look": "plain (off)",
-    "problems": [],
-    "read": 0,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: Community, not in a family yet",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "read": 56,
-    "main": {
-      "axe": 0,
-      "painted": 0,
-      "over": 0
-    }
-  },
-  {
-    "state": "offline and errors: goal not saved",
-    "width": 1440,
-    "look": "plain",
     "problems": [],
     "read": 0,
     "main": {
@@ -6600,11 +6634,11 @@
     }
   },
   {
-    "state": "offline and errors: Community, not in a family yet",
+    "state": "offline and errors: goal not saved",
     "width": 1440,
-    "look": "dusk",
+    "look": "plain",
     "problems": [],
-    "read": 56,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6616,6 +6650,20 @@
     "width": 1440,
     "look": "plain",
     "problems": [],
+    "read": 0,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: Community, not in a family yet",
+    "width": 1440,
+    "look": "plain",
+    "problems": [
+      "not identical to main: 384 pixels, delta 92, box 964,102,1019,127; main against itself 0"
+    ],
     "read": 0,
     "main": {
       "axe": 0,
@@ -6648,11 +6696,11 @@
     }
   },
   {
-    "state": "offline and errors: goal not saved",
+    "state": "offline and errors: Community, not in a family yet",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
-    "read": 44,
+    "read": 56,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6660,11 +6708,11 @@
     }
   },
   {
-    "state": "offline and errors: early-exit charge didn’t load",
+    "state": "offline and errors: goal not saved",
     "width": 1440,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": [],
-    "read": 0,
+    "read": 44,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6684,9 +6732,21 @@
     }
   },
   {
+    "state": "offline and errors: Community, not in a family yet",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 56,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 1440,
-    "look": "plain",
+    "look": "plain (off)",
     "problems": [],
     "read": 0,
     "main": {
@@ -6710,9 +6770,9 @@
   {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 1440,
-    "look": "dawn",
+    "look": "plain",
     "problems": [],
-    "read": 40,
+    "read": 0,
     "main": {
       "axe": 0,
       "painted": 0,
@@ -6734,7 +6794,7 @@
   {
     "state": "offline and errors: early-exit charge didn’t load",
     "width": 1440,
-    "look": "dusk",
+    "look": "dawn",
     "problems": [],
     "read": 40,
     "main": {
@@ -6749,6 +6809,18 @@
     "look": "dawn",
     "problems": [],
     "read": 34,
+    "main": {
+      "axe": 0,
+      "painted": 0,
+      "over": 0
+    }
+  },
+  {
+    "state": "offline and errors: early-exit charge didn’t load",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [],
+    "read": 40,
     "main": {
       "axe": 0,
       "painted": 0,
