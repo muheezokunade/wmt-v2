@@ -382,6 +382,13 @@ export function Component() {
 
         <ReportProblem spaceId={space.id} />
 
+        <section className={s.section} aria-labelledby="about-h">
+          <h2 id="about-h">About</h2>
+          <Link to="/you/manifesto" className={s.aboutLink}>
+            Our manifesto
+          </Link>
+        </section>
+
         <section className={s.section} aria-labelledby="account-h">
           <h2 id="account-h">Account</h2>
           <SignOutEverywhere />
