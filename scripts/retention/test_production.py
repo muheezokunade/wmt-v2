@@ -7,7 +7,11 @@ from production import apply_allowed, process, eligible_key
 class Retention(unittest.TestCase):
     def test_production_is_main_only_with_independent_approval(self):
         workflow = Path('.github/workflows/retention.yml').read_text()
-        self.assertIn('environment: production', workflow)
+        # Production runs in the production environment (public mode). CI-PRIVATE: in private mode there are no environments,
+        # and the job starts with the guard that allows only main, started by muheezokunade.
+        self.assertRegex(workflow, r"environment: (production|\$\{\{ vars\.CI_MODE != 'private' && 'production' \|\| '' \}\})\n")
+        if 'CI_MODE' in workflow:
+            self.assertIn('Private mode: production only from main, started by muheezokunade', workflow)
         self.assertIn('vars.RETENTION_PRODUCTION_DELETE', workflow)
         for event in ['workflow_dispatch', 'schedule']:
             with self.assertRaises(ValueError):
