@@ -1,6 +1,6 @@
 name: UI check on staging (390 px)
 # UI check (#27, 18 Dec): with the looks on for go-live (#522), every page at 390 px as a member and as an admin, in Dawn,
-# Dusk and Auto, and every sheet and pop-up in Dawn, Dusk and Plain (UI-03), on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
+# Dusk and Auto, and every sheet and pop-up in Dawn, Dusk and Plain (UI-04), on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
 # Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
 # (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
 # and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: "Pages with nothing open, the sheets and pop-ups (UI-03), or both"
+        description: "Pages with nothing open, the sheets and pop-ups (UI-04), or both"
         type: choice
         options: [both, pages, sheets]
         default: both
@@ -116,7 +116,7 @@ jobs:
         if: inputs.what != 'sheets'
         timeout-minutes: 45
         run: node scripts/looks/staging-ui-check.mjs
-      # UI-03: every sheet and pop-up in Dawn, Dusk and Plain. Nothing is sent to staging but reads (the script says how).
+      # UI-04: every sheet and pop-up in Dawn, Dusk and Plain. Nothing is sent to staging but reads (the script says how).
       - name: Every sheet and pop-up at 390 px
         if: always() && steps.pr.outcome == 'success' && env.ADMIN_SESSION_FILE != '' && inputs.what != 'pages'
         timeout-minutes: 30

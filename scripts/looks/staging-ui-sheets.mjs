@@ -1,5 +1,5 @@
 /**
- * UI-03, sheets and pop-ups (#27, 18 Dec): every sheet a member or an admin can open, in Dawn, Dusk and Plain at 390 px,
+ * UI-04, sheets and pop-ups (#27, 18 Dec): every sheet a member or an admin can open, in Dawn, Dusk and Plain at 390 px,
  * on a pull request's preview (staging Supabase, the looks on). It adds to staging-ui-check.mjs, which checks the pages
  * with nothing open. STAGING PREVIEWS ONLY: production's address and the production project are refused, and only the
  * synthetic test accounts sign in.
