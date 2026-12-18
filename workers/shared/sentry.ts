@@ -16,6 +16,9 @@ export function sentryOptions(env: SentryEnv): CloudflareOptions | undefined {
     dsn: env.SENTRY_DSN,
     environment: env.SENTRY_ENVIRONMENT ?? 'development',
     tracesSampleRate: 0,
+    // AUD2-11: every Worker error is sent. The job and watchdog alerts come through here, so they are never sampled or
+    // filtered; only the app samples its own errors (src/lib/monitoring.ts), to leave Sentry's free quota for these.
+    sampleRate: 1,
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
     beforeSend(event) {
       if (event.request) {
