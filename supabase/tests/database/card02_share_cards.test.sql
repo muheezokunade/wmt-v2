@@ -1,4 +1,4 @@
--- CARD-02: what the new share cards may show, and who can see it (20270221630000_card02_share_cards.sql).
+-- CARD-02: what the new share cards may show, and who can see it (20270221650000_card02_share_cards.sql).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
