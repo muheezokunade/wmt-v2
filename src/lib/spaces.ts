@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { spaceSlugFromHost } from './spaceHost';
+import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
@@ -95,6 +95,16 @@ export function rememberSpace(spaceId: string): void {
 }
 
 const spaceHostsOn = import.meta.env.VITE_SPACE_HOSTS === 'true';
+
+/**
+ * Where to open another Space. On a Space's own address that Space's address (the app's own if that name has no
+ * address), since this address always opens its own Space; anywhere else the path, after rememberSpace.
+ */
+export function otherSpaceUrl(other: Pick<MySpace, 'slug'>, path = '/today', onAddress = addressSlug() !== null): string {
+  if (!onAddress) return path;
+  const host = `${other.slug}.${SPACE_DOMAIN}`;
+  return `https://${spaceSlugFromHost(host) ? host : APP_HOST}${path}`;
+}
 
 /** MT-08: the Space this address is for, or null on the app's own address and while Space addresses are off. */
 export const addressSlug = (hostname = window.location.hostname, on = spaceHostsOn): string | null => (on ? spaceSlugFromHost(hostname) : null);
