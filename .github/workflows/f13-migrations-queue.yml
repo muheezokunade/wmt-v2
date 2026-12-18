@@ -7,11 +7,6 @@ on:
       - 'scripts/testing/f13-migrations-queue.node.mjs'
 permissions:
   contents: read
-# CI-PRIVATE: in private mode (CI_MODE=private) a new push cancels this pull request's older run. In public mode each
-# run has a group of its own, so nothing is cancelled or queued.
-concurrency:
-  group: ${{ (vars.CI_MODE == 'private' && github.event_name == 'pull_request') && format('{0}-pr-{1}', github.workflow, github.event.pull_request.number) || format('{0}-run-{1}', github.workflow, github.run_id) }}
-  cancel-in-progress: ${{ vars.CI_MODE == 'private' && github.event_name == 'pull_request' }}
 jobs:
   before:
     name: Before (main's migrations.yml) the check fails

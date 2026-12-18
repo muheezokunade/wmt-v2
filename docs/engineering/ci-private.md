@@ -24,7 +24,7 @@ the five CI-TRIM cuts (#535, #536, #537, #539, #542). The scripts are in the CI-
 | **The full browser matrix** | on every PR push | on **every merge to `main`** (a newer merge cancels an older run still going) |
 | **TH-01 states and browsers** (`th01-states.yml`, 7 jobs, about 57 min) | on a PR that changes the looks files | on the **merge to `main`** that changes the same files |
 | **F-01 launch rehearsal** (`f01-local.yml`, 1,000 synthetic members) | on a PR that changes `scripts/load/**` | on the **merge to `main`** that changes the same files (and by hand) |
-| **Superseded runs** | every push runs to the end | a new push to a PR **cancels its older run** in 25 local-only workflows (no environment, no secrets) |
+| **Superseded runs** | every push runs to the end | a new push to a PR **cancels its older run** in 11 local-only workflows (no environment, no secrets, and no before-the-fix proof job, since editing one of those re-runs a proof that now fails) |
 | `ci.yml`, the Database gate (`race-tests.yml`), secret scan, the PR preview deploy | every push | **unchanged** |
 | Every path-filtered gate (63 of them start their own Supabase) | when its files change | **unchanged** |
 | Scheduled jobs (backups 3× a day, retention, uptime, job health, accounts...) | as scheduled | **unchanged** |
@@ -138,10 +138,10 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 
 | Workflow | On a pull request | Also runs | Private mode (`CI_MODE=private`) |
 |---|---|---|---|
-| `a01-day-close-sync.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `a01-day-close-sync.yml` | when its files change | - | unchanged |
 | `a02-family-space.yml` | when its files change | push to a-02-*, by hand | unchanged |
 | `a03-cron-count.yml` | when its files change | push to a-03-*, by hand | unchanged |
-| `a03-notification-claim.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `a03-notification-claim.yml` | when its files change | - | unchanged |
 | `a05-one-checkout.yml` | when its files change | - | unchanged |
 | `a06-usage.yml` | when its files change | schedule, by hand | unchanged |
 | `a07-eight-digit-codes.yml` | when its files change | push to a-07-eight-digit-codes*, by hand | unchanged |
@@ -150,11 +150,11 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 | `accounts.yml` | when its files change | schedule, by hand | unchanged |
 | `alert-drill.yml` | never | by hand | unchanged |
 | `ap01-readiness.yml` | when its files change | push to ap-01-readiness*, by hand | unchanged |
-| `ap06-regression.yml` | when its files change | push to main | unchanged, and a new push cancels the PR's older run |
+| `ap06-regression.yml` | when its files change | push to main | unchanged |
 | `ap06-report.yml` | never | workflow_run | unchanged |
 | `ap08-claim-sizes.yml` | when its files change | push to ap-08-claim-*, by hand | unchanged |
 | `ap08-pending-claim.yml` | when its files change | push to ap-08-pending-*, by hand | unchanged |
-| `ap08-producers.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `ap08-producers.yml` | when its files change | - | unchanged |
 | `auth-config.yml` | when its files change | push to main, schedule, by hand | unchanged |
 | `backups.yml` | when its files change | schedule, by hand | unchanged |
 | `ci.yml` | every push | push to main | unchanged |
@@ -164,15 +164,15 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 | `deploy.yml` | every push | push to main | unchanged |
 | `e2e-local.yml` | every push | push to main, by hand | 390 px smoke on the PR (no Plain/Dawn/Dusk screens); full matrix on every merge to `main` |
 | `f01-local.yml` | when its files change | push to main, by hand | not on the PR; runs on the merge to `main` when the same files change |
-| `f03-day-close.yml` | when its files change | push to f03-batched-day-close | unchanged, and a new push cancels the PR's older run |
-| `f04-coin-guard.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `f03-day-close.yml` | when its files change | push to f03-batched-day-close | unchanged |
+| `f04-coin-guard.yml` | when its files change | - | unchanged |
 | `f05-reversal.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f06-signin-email.yml` | when its files change | push to f-06-*, by hand | unchanged |
 | `f07-first-run-grace.yml` | when its files change | push to f-07-not-due-yet*, by hand | unchanged |
 | `f07-heartbeat.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f07-job-health.yml` | when its files change | push to f-07-health-*, by hand | unchanged |
 | `f09-provider-reconciliation.yml` | when its files change | - | unchanged |
-| `f09-reconciliation-ui.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `f09-reconciliation-ui.yml` | when its files change | - | unchanged |
 | `f10-admin-mfa.yml` | when its files change | push to f-10-*, by hand | unchanged |
 | `f10-refund-aal2.yml` | when its files change | push to f-10-refund-*, by hand | unchanged |
 | `f11-abuse.yml` | when its files change | push to f-11-abuse-*, by hand | unchanged |
@@ -184,7 +184,7 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 | `f12-wmt-assumptions.yml` | when its files change | push to f-12-*, by hand | unchanged |
 | `f13-deploy-queue.yml` | when its files change | push to f-13-deploy-queue* | unchanged |
 | `f13-feature-flags.yml` | when its files change | push to f-13-feature-*, by hand | unchanged |
-| `f13-migrations-queue.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `f13-migrations-queue.yml` | when its files change | - | unchanged |
 | `f13-old-app-compat.yml` | when its files change | push to f-13-compat-*, f-13-old-app-*, by hand | unchanged |
 | `f13-release-gate.yml` | when its files change | push to f-13-release-* | unchanged |
 | `f13-rollback-drill.yml` | never | push to f-13-rollback-drill | unchanged |
@@ -192,12 +192,12 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 | `f15-budget.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f17-local-resilience.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f17-success-after-reversal.yml` | when its files change | - | unchanged |
-| `f18-01-buddy-lock.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
-| `f18-03-miss-item-lock.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
-| `f18-05-leave-lock.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `f18-01-buddy-lock.yml` | when its files change | - | unchanged |
+| `f18-03-miss-item-lock.yml` | when its files change | - | unchanged |
+| `f18-05-leave-lock.yml` | when its files change | - | unchanged |
 | `f18-08-10-regressions.yml` | when its files change | by hand | unchanged |
-| `f18-11-cancel-race.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
-| `f18-12-duplicate-checkout.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
+| `f18-11-cancel-race.yml` | when its files change | - | unchanged |
+| `f18-12-duplicate-checkout.yml` | when its files change | - | unchanged |
 | `f18-ledger-integrity.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f19-anon-execute.yml` | when its files change | - | unchanged, and a new push cancels the PR's older run |
 | `f19-api-access.yml` | when its files change | push to f-19-api-*, f-20-api-*, by hand | unchanged |

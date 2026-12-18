@@ -206,7 +206,17 @@ test('CI-PRIVATE: the cancel-superseded group cancels only in private mode, only
     assert.deepEqual(run('private', 'pull_request'), { group: 'W-pr-7', cancel: true }, f);
     assert.deepEqual(run('private', 'workflow_dispatch'), { group: 'W-run-123', cancel: false }, `${f}: a manual run is cancelled`);
   }
-  assert.ok(n >= 20, `only ${n} workflows cancel superseded pull request runs in private mode`);
+  assert.ok(n >= 10, `only ${n} workflows cancel superseded pull request runs in private mode`);
+});
+
+test('CI-PRIVATE: no before-the-fix proof workflow is edited (any edit re-runs its old proof, which now fails)', () => {
+  // A01, AP-08, F03, F04, A03 and the F18 race workflows have a job that must fail on the schema before their fix. Their own
+  // file is in their paths, so changing it re-runs that proof against today's main, which has the fix: it fails (#570).
+  for (const f of files) {
+    const { doc, src } = load(f);
+    const proof = Object.values(doc.jobs ?? {}).some((j) => /base schema|base branch|base ui|before|main's schema|\(expected\)/i.test(String(j.name ?? '')));
+    if (proof) assert.ok(!src.includes('CI_MODE'), `${f} has a before-the-fix proof job, so private mode must leave it as it is`);
+  }
 });
 
 test('CI-PRIVATE: e2e-local runs the 390 smoke only on a private pull request, and the full matrix everywhere else', () => {
