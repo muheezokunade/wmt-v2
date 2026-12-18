@@ -82,6 +82,7 @@ jobs:
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
+          MOTION_ON: ${{ vars.MOTION_ON }}
         run: |
           echo "VITE_WMT_BUILD=${TARGET}" >> "$GITHUB_ENV"
           # TH-01, go-live: Dawn, Dusk and Auto are on, in previews and production. The repository variable LOOKS_OFF
@@ -89,6 +90,11 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$LOOKS_OFF" = "true" ]; then looks=false; else looks=true; fi
           echo "VITE_LOOKS=${looks}" >> "$GITHUB_ENV"
           echo "Looks: ${looks}"
+          # UI-MOTION: the small animations are on in previews and off in production until Muheez sets the
+          # repository variable MOTION_ON to true (after the beta). Reduce-motion on a phone always wins.
+          if [ "$TARGET" = "production" ] && [ "$MOTION_ON" != "true" ]; then motion=false; else motion=true; fi
+          echo "VITE_MOTION=${motion}" >> "$GITHUB_ENV"
+          echo "Motion: ${motion}"
       - name: Files Worker address for this build (F-07)
         if: env.HAS_CF == 'true'
         env:

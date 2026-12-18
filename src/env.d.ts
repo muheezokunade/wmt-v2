@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   /** TH-01 device looks are off unless explicitly enabled for this build. */
   readonly VITE_LOOKS?: string;
+  /** UI-MOTION: "true" turns the small animations on (previews; production only with MOTION_ON). */
+  readonly VITE_MOTION?: string;
   /** G-18: 3D medals on You, off unless "true". */
   readonly VITE_MEDALS?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */

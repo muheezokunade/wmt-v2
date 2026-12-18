@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { startInstallListener } from './app/installPrompt';
 import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
+import { markMotion } from './lib/motion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
 startInstallListener();
+// UI-MOTION: <html data-motion="on"> when the build has the motion switch on.
+markMotion();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');

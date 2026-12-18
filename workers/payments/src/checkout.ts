@@ -93,6 +93,10 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
   if (!token) return reply(401, { error: 'not_signed_in' }, origin);
   const space = url.searchParams.get('space') ?? '';
   if (!UUID.test(space)) return reply(400, { error: 'bad_space' }, origin);
+  // PLANS-01: the plan she chose for her first payment (3, 6 or 12 months). The database checks it is this Space's
+  // and that longer plans are switched on; without it she pays her own plan, as before.
+  const plan = purpose === 'membership' ? url.searchParams.get('plan') : null;
+  if (plan !== null && !UUID.test(plan)) return reply(400, { error: 'bad_plan' }, origin);
 
   const check = await checkUser(env, token);
   if (!check.user) return notSignedIn(check, purpose === 'card' ? '/v1/card/update' : '/v1/checkout', origin);
@@ -101,11 +105,14 @@ export async function checkout(request: Request, url: URL, env: Env, purpose: 'm
 
   let started: Started;
   try {
-    started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment', { p_space: space, p_user: user.id, p_email: user.email });
+    started = await rpc<Started>(env, purpose === 'card' ? 'begin_card_update' : 'begin_membership_payment',
+      { p_space: space, p_user: user.id, p_email: user.email, ...(plan ? { p_plan: plan } : {}) });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
     // A-05: checkout_open (one is still opening) and renewal_pending (a card renewal is being charged).
-    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused', 'checkout_open', 'renewal_pending'].find((k) => message.includes(k));
+    // PLANS-01: plans_off, bad_plan and plan_change_at_renewal (a plan chosen after her first payment).
+    const known = ['not_allowed', 'already_paid', 'no_plan', 'exempt', 'no_membership', 'feature_paused', 'checkout_open', 'renewal_pending',
+      'plans_off', 'bad_plan', 'plan_change_at_renewal'].find((k) => message.includes(k));
     // F-13: feature_paused means a switch in public.feature_flags has paused checkouts.
     return reply(known === 'not_allowed' ? 403 : known === 'feature_paused' ? 503 : known ? 409 : 502, { error: known ?? 'database_error' }, origin);
   }

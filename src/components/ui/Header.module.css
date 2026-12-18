@@ -211,3 +211,13 @@
 
 /* The row scrolls sideways, so it would cut off a ring drawn outside the tab. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs > button:focus-visible { outline-offset: -2px; }
+
+/* UI-MOTION: the sliding tab bar (250 ms). Only with the motion switch on and reduce-motion off. */
+.tabs[data-pill] { position: relative; }
+.tabs[data-pill] .tab[aria-selected='true'] { border-bottom-color: transparent; }
+.pill {
+  position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--ink);
+  transition: transform 250ms cubic-bezier(.2, .7, .3, 1), width 250ms cubic-bezier(.2, .7, .3, 1); pointer-events: none;
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pill { background: var(--look-orange); }
+@media (prefers-reduced-motion: reduce) { .pill { transition: none; } }

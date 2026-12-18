@@ -244,5 +244,7 @@ export const routes: RouteObject[] = [
   { path: '/dev/medals/:id?', lazy: () => import('../routes/dev/MedalsPreview') },
   { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
   { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
+  // UI-MOTION: the small animations with sample actions.
+  { path: '/dev/motion', lazy: () => import('../routes/dev/MotionPreview').then((m) => ({ Component: m.default })) },
   { path: '*', element: <NotFound /> },
 ];
