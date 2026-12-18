@@ -189,7 +189,8 @@ select is((select count(*)::int from pg_temp.notes('reply:' || pg_temp.post_id(6
 select pg_temp.setting('belt', true);
 insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
 values (pg_temp.u(1), 'https://push.example.test/notif45', 'synthetic-key', 'synthetic-auth');
-update public.notifications set push_status = 'off' where push_status = 'queued';
+-- The claim takes only this test's notification: the staging restore dry run also has staging's own rows.
+update public.notifications set push_status = 'off' where push_status in ('queued', 'sending');
 insert into public.notifications (space_id, user_id, kind, title, body, dedupe_key, urgent, send_after, push_status, sent_at)
 select pg_temp.sp(), pg_temp.u(1), 'system', 'Cap fixture', 'Sent earlier today', 'notif45-cap-' || n, false,
        ('2027-03-14 0' || (6 + n) || ':00+00')::timestamptz, 'sent', ('2027-03-14 0' || (6 + n) || ':00+00')::timestamptz
