@@ -68,7 +68,7 @@ From the Reviewer's re-audit on [#27](https://github.com/muheezokunade/wmt-v2/is
 | **AUD-07** Content-Security-Policy | The browser would run code from anywhere | [#490](https://github.com/muheezokunade/wmt-v2/pull/490) | **Merged**. Every `checkScreen` fails on anything the policy refuses | 1 Jan |
 | **AUD-08** Trim `cron.job_run_details` | pg_cron's run history grew without end | [#506](https://github.com/muheezokunade/wmt-v2/pull/506) (Claude 3) | Open. Browser run red | 1 Jan |
 
-Still for Muheez: the [1 February renewals](renewals-1-feb.md) and [sign-in within 100 emails a day](sign-in-plan.md) drafts.
+Signed off by Muheez, 18 Dec 2026: the [1 February renewals](renewals-1-feb.md) and [sign-in within 100 emails a day](sign-in-plan.md) plans.
 
 ### Original launch checklist (seven gates)
 

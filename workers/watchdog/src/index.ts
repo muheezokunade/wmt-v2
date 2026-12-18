@@ -43,15 +43,19 @@ async function ask(env: WatchdogEnv): Promise<Array<{ job: string; state: string
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const rows: unknown = await response.json();
   if (!Array.isArray(rows)) throw new Error('not a list');
-  return rows as Array<{ job: string; state: string }>;
+  const skip = ignored(env.IGNORE_JOBS);
+  return rows.map((row) => {
+    if (typeof row?.job !== 'string' || !/^[a-z0-9_-]{1,100}$/.test(row.job)
+      || !['late', 'missing', 'failing'].includes(row.state)) throw new Error('invalid job health');
+    return { job: row.job as string, state: row.state as string };
+  }).filter(({ job }) => job === 'watchdog' || !skip(job));
 }
 
 /** What is wrong now, in a fixed order; empty when everything is on time. One retry, so a blip isn't an email. */
 export async function problems(env: WatchdogEnv, retryAfter = RETRY_MS): Promise<string[]> {
-  const skip = ignored(env.IGNORE_JOBS);
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return (await ask(env)).filter((row) => !skip(row.job)).map((row) => `${row.job} is ${row.state}`).sort();
+      return (await ask(env)).map((row) => `${row.job} is ${row.state}`).sort();
     } catch {
       // The reason stays out of the message: it would split one outage into many emails.
       if (attempt === 2) return ['the database did not answer'];
@@ -73,7 +77,20 @@ export default {
   async scheduled(event: { scheduledTime?: number }, env: WatchdogEnv): Promise<void> {
     await check(env, event.scheduledTime ?? Date.now());
   },
-  fetch(): Response {
-    return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
+  async fetch(request: Request, env: WatchdogEnv): Promise<Response> {
+    if (new URL(request.url).pathname !== '/') return new Response(null, { status: 404 });
+    if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
+
+    // Never call check() here. A monitor writing receipts would hide a stopped cron.
+    let issues;
+    try {
+      issues = await ask(env);
+    } catch {
+      issues = [{ job: 'watchdog', state: 'unknown' }];
+    }
+    return Response.json(issues.length ? issues : [{ job: 'watchdog', state: 'ok' }], {
+      status: issues.length ? 500 : 200,
+      headers: { 'Cache-Control': 'no-store' },
+    });
   },
 };

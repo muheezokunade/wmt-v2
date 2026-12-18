@@ -54,8 +54,8 @@ select ok(
 
 -- The owner can change the new columns; members cannot (F-05 policies still apply).
 select ok(
-  has_column_privilege('authenticated', 'public.space_settings', 'miss_notes_due_time', 'update'),
-  'authenticated may update the new columns (the owner-only policy decides who)');
+  not has_column_privilege('authenticated', 'public.space_settings', 'miss_notes_due_time', 'update'),
+  'AUD2-07: nobody signed in updates the settings directly (owners use save_owner_settings)');
 select ok(
   not has_column_privilege('anon', 'public.space_settings', 'miss_notes_due_time', 'select'),
   'anon still has nothing');

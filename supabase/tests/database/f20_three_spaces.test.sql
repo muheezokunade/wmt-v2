@@ -163,8 +163,10 @@ select results_eq($$ select schedule from cron.job where jobname = 'wmt-family-p
   'the prompt job runs every hour, so each Space''s 08:00 comes round');
 
 -- 3. Settings and permissions -------------------------------------------------------------------
+-- AUD2-07: an owner changes her rules through save_owner_settings (behind its switch), never the table itself.
+update public.platform_flags set enabled = true where key = 'owner_settings';
 select pg_temp.act_as('b1');
-update public.space_settings set lock_time = '21:30' where space_id in (pg_temp.sp('a'), pg_temp.sp('b'), pg_temp.sp('c'));
+select public.save_owner_settings(pg_temp.sp('b'), '{"lock_time": "21:30"}');
 reset role;
 select results_eq($$ select space_id, lock_time from public.space_settings
                      where space_id in (pg_temp.sp('a'), pg_temp.sp('b'), pg_temp.sp('c')) order by space_id $$,

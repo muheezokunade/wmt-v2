@@ -86,10 +86,10 @@ select private.queue_notification(pg_temp.sp('b'), pg_temp.u('b3'), 'nudge', 'St
 select is((select send_after from public.notifications where user_id = pg_temp.u('b3') and dedupe_key = 'f22-test'),
   '2027-03-11 02:00+00'::timestamptz, 'a reminder queued at 21:30 in Karachi waits for that Space''s 07:00');
 
--- 6. Only the owner changes them ----------------------------------------------------------------------
+-- 6. Nobody changes them straight through the data API (AUD2-07) ------------------------------------------------
 select pg_temp.act_as('b1');
-select lives_ok($$ update public.space_settings set quiet_start = '22:00' where space_id = 'f2200000-0000-4000-8000-00000000000b' $$,
-  'the owner can change the Space''s quiet hours');
+select throws_ok($$ update public.space_settings set quiet_start = '22:00' where space_id = 'f2200000-0000-4000-8000-00000000000b' $$,
+  '42501', null, 'AUD2-07: not even the owner changes quiet hours straight through the data API');
 select pg_temp.act_as('b3');
 do $$
 begin
@@ -97,7 +97,7 @@ begin
 exception when undefined_column or insufficient_privilege then null;
 end $$;
 reset role;
-select is(pg_temp.quiet_start('b'), '22:00:00', 'a member''s change does nothing');
+select is(pg_temp.quiet_start('b'), '21:00:00', 'a member''s change does nothing either');
 
 select * from finish();
 rollback;

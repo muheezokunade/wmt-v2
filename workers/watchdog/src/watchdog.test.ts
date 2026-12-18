@@ -74,3 +74,48 @@ describe('AUD-05: the watchdog', () => {
     expect(day('2026-12-18T10:05:00Z', 'a is late')).not.toBe(day('2026-12-18T10:10:00Z', 'a is failing'));
   });
 });
+
+describe('AUD2-02 independent alarm', () => {
+  const poll = (IGNORE_JOBS = '', path = '/', method = 'GET') =>
+    (entry.fetch as unknown as (req: Request, env: object, ctx: object) => Promise<Response>)(
+      new Request('https://watchdog.example.test' + path, { method }), { ...env, IGNORE_JOBS },
+      { waitUntil: vi.fn(), passThroughOnException: vi.fn() },
+    );
+
+  it('reports fresh health without ever recording a heartbeat', async () => {
+    health = [rows(['payments_renewals', 'missing']), rows(['watchdog', 'late'])];
+    const good = await poll('payments_*');
+    expect(good.status).toBe(200);
+    expect(good.headers.get('cache-control')).toContain('no-store');
+    expect(await good.text()).toBe('[{"job":"watchdog","state":"ok"}]');
+    const bad = await poll('*');
+    expect(bad.status).toBe(500);
+    expect(await bad.json()).toEqual([{ job: 'watchdog', state: 'late' }]);
+    expect(calls.map(c => c.url.split('/rpc/')[1])).toEqual(['read_job_health', 'read_job_health']);
+  });
+
+  it('returns only affected job names and states', async () => {
+    health = [() => Response.json([{ job: 'wmt-close-due-days', state: 'late', detail: 'private' },
+      { job: 'notify_sender', state: 'failing' }])];
+    const result = await poll();
+    expect(result.status).toBe(500);
+    expect(await result.json()).toEqual([{ job: 'wmt-close-due-days', state: 'late' },
+      { job: 'notify_sender', state: 'failing' }]);
+  });
+
+  it('fails closed on an unreadable result without returning diagnostics', async () => {
+    for (const reply of [() => new Response('private', { status: 503 }), () => Response.json([null]),
+      rows(['private detail', 'missing']), rows(['notify_sender', 'private']), () => Promise.reject(new Error('private'))]) {
+      health = [reply];
+      const result = await poll();
+      expect(result.status).toBe(500);
+      expect(await result.json()).toEqual([{ job: 'watchdog', state: 'unknown' }]);
+    }
+  });
+
+  it('does not query the database for other routes or writes', async () => {
+    expect((await poll('', '/other')).status).toBe(404);
+    expect((await poll('', '/', 'POST')).status).toBe(405);
+    expect(calls).toHaveLength(0);
+  });
+});

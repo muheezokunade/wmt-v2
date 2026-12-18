@@ -2,18 +2,14 @@ import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
 import type { RouteTitle } from './RouteFocus';
+import { devRoutes } from './devRoutes';
+import { storeRoutes } from './storeRoutes';
 
 import { Home, Info as WebsiteInfo, ManifestoPage } from '../routes/website/Website';
 
 const growTitle: RouteTitle = ({ section }) =>
   `${{ quran: "Qur'an", learn: 'Learn', money: 'Money' }[section ?? ''] ?? 'Grow'} · Grow`;
 
-const storeRoutes = (base: string): RouteObject[] => [
-  { path: base, lazy: () => import('../routes/store/Store') },
-  { path: `${base}/bag`, lazy: () => import('../routes/store/Bag') },
-  { path: `${base}/order/:code`, lazy: () => import('../routes/store/Order') },
-  { path: `${base}/:slug`, lazy: () => import('../routes/store/Product') },
-];
 
 // Member routes, including Today, load their own chunks; the public website does not need them.
 export const routes: RouteObject[] = [
@@ -25,8 +21,6 @@ export const routes: RouteObject[] = [
   { path: '/manifesto', Component: ManifestoPage },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
-  { path: '/dev/website', Component: Home },
-  { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
@@ -139,8 +133,6 @@ export const routes: RouteObject[] = [
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
   // MT-01: start a Space of your own, with or without one already (behind the create_space flag).
   { path: '/spaces/new', lazy: () => import('../routes/spaces/NewSpace') },
-  { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
-  { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
@@ -150,101 +142,8 @@ export const routes: RouteObject[] = [
   { path: '/contact', lazy: () => import('../routes/public/Contact') },
   // G-05b: the merch store, open to everyone once the merch_store flag is on.
   ...storeRoutes('/store'),
-  { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
-  { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
-  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },
-  { path: '/dev/admin-payments', lazy: () => import('../routes/dev/PaymentsPreview') },
-  { path: '/dev/quran-focus', lazy: () => import('../routes/dev/QuranFocusPreview') },
-  { path: '/dev/quran/:screen?', lazy: () => import('../routes/dev/QuranPreview') },
-  { path: '/dev/learn/:course?', lazy: () => import('../routes/dev/LearnPreview') },
-  { path: '/dev/donations/:screen?', lazy: () => import('../routes/dev/DonationsPreview') },
-  { path: '/dev/money/:screen?/:entry?', lazy: () => import('../routes/dev/MoneyPreview') },
-  { path: '/dev/community/:screen?/:id?', lazy: () => import('../routes/dev/CommunityPreview') },
-  { path: '/dev/brand', lazy: () => import('../routes/dev/Brand').then((m) => ({ Component: m.Brand })) },
-  { path: '/dev/sentry', lazy: () => import('../routes/dev/Sentry').then((m) => ({ Component: m.SentryCheck })) },
-  // The error screen (Reviewer, 12 Dec): a screen that always crashes, to see it.
-  { path: '/dev/crash', Component: () => { throw new Error('A test crash (/dev/crash)'); }, errorElement: <RouteError /> },
-  { path: '/dev/bitrate', lazy: () => import('../routes/dev/Bitrate').then((m) => ({ Component: m.Bitrate })) },
-  { path: '/dev/voice', lazy: () => import('../routes/dev/Voice').then((m) => ({ Component: m.Voice })) },
-  {
-    path: '/dev/goals',
-    lazy: () => import('../routes/dev/GoalsPreview').then((m) => ({ Component: m.GoalsPreview })),
-    children: [
-      { index: true, lazy: () => import('../routes/tabs/Goals') },
-      { path: 'year', lazy: () => import('../routes/tabs/Goals') },
-      { path: 'archive', lazy: () => import('../routes/tabs/Goals') },
-      { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
-      { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
-      { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
-      { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
-    ],
-  },
-  {
-    path: '/dev/family',
-    lazy: () => import('../routes/dev/FamilyPreview').then((m) => ({ Component: m.FamilyPreview })),
-    children: [
-      { index: true, lazy: () => import('../routes/community/FamilySpace') },
-      { path: 'admin', lazy: () => import('../routes/admin/Families') },
-    ],
-  },
-  // G-11: every share card as the image members share, mint or ivory, fitted or at 1080×1920.
-  { path: '/dev/share-cards', lazy: () => import('../routes/dev/ShareCardsPreview') },
-  { path: '/dev/share', lazy: () => import('../routes/dev/ShareCardsPreview') },
-  // Muheez (6 Dec): the ayah share card, both sizes, short and long ayah.
-  { path: '/dev/ayah-card', lazy: () => import('../routes/dev/AyahCardPreview') },
-  {
-    path: '/dev/today',
-    lazy: () => import('../routes/dev/TodayPreview').then((m) => ({ Component: m.TodayPreview })),
-    children: [
-      { index: true, lazy: () => import('../routes/today/Today') },
-      { path: 'item/:id', lazy: () => import('../routes/missed/MissItem') },
-      { path: 'slept-off/:day', lazy: () => import('../routes/grace/SleptOffDay') },
-      { path: 'notifications', lazy: () => import('../routes/notifications/Notifications') },
-      // D-18: Close your day with past entries.
-      { path: 'close', lazy: () => import('../routes/close/Close') },
-    ],
-  },
-  {
-    path: '/dev/you',
-    lazy: () => import('../routes/dev/YouPreview').then((m) => ({ Component: m.YouPreview })),
-    children: [
-      { index: true, lazy: () => import('../routes/tabs/You') },
-      { path: 'settings', lazy: () => import('../routes/you/Settings') },
-      { path: 'membership', lazy: () => import('../routes/you/Membership') },
-      { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
-      { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
-      { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
-      { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
-      { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
-      { path: 'shop', lazy: () => import('../routes/shop/Shop') },
-      { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
-      { path: 'members', lazy: () => import('../routes/admin/Members') },
-      { path: 'space', lazy: () => import('../routes/admin/Space') },
-      { path: 'platform', lazy: () => import('../routes/admin/Platform') },
-      { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
-      // MAN-01: Our manifesto.
-      { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
-    ],
-  },
-  // MAN-01: the family, then the manifesto, the last step of joining.
-  {
-    path: '/dev/welcome',
-    lazy: () => import('../routes/dev/WelcomePreview').then((m) => ({ Component: m.WelcomePreview })),
-    children: [{ path: ':step', lazy: () => import('../routes/welcome/Welcome') }],
-  },
-  // G-02 slice 2: the Seasons tab and a season page with sample data.
-  {
-    path: '/dev/seasons',
-    lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsPreview })),
-    children: [
-      { index: true, lazy: () => import('../routes/dev/SeasonsPreview').then((m) => ({ Component: m.SeasonsTabPreview })) },
-      { path: ':id', lazy: () => import('../routes/seasons/SeasonPage') },
-    ],
-  },
-  { path: '/dev/medals/:id?', lazy: () => import('../routes/dev/MedalsPreview') },
-  { path: '/dev/weekly-story', lazy: () => import('../routes/dev/StoryPreview') },
-  { path: '/dev/components', lazy: () => import('../routes/dev/Components').then((m) => ({ Component: m.Components })) },
-  // UI-MOTION: the small animations with sample actions.
-  { path: '/dev/motion', lazy: () => import('../routes/dev/MotionPreview').then((m) => ({ Component: m.default })) },
+  // DEV-PROD (#27, 18 Dec): the sample pages are in previews, staging and local builds, never in production. Vite writes
+  // the build's target in here, so the production build drops the whole branch and every /dev page's code with it.
+  ...(import.meta.env.VITE_WMT_BUILD === 'production' ? [] : devRoutes),
   { path: '*', element: <NotFound /> },
 ];

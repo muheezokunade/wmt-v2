@@ -30,12 +30,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: pr
-          sparse-checkout: supabase/tests/database/f19_r5_platform_pause.test.sql
+          sparse-checkout: |
+            supabase/tests/database/f19_r5_platform_pause.test.sql
+            supabase/migrations/20270221197000_f19_r5_platform_pause.sql
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: F19-R5 test on main
         run: |
           set -euo pipefail
+          # This job proved the test catches the owner beating the pause on a schema without F19-R5. Once main has
+          # F19-R5 itself, main's schema is fixed too, so the proof can only be checked on a PR that changes that
+          # migration. The "with the migration" job below still runs the full test on every such PR (AUD2-08).
+          m=supabase/migrations/20270221197000_f19_r5_platform_pause.sql
+          if [ -f "$m" ] && cmp -s "$m" "pr/$m"; then
+            echo "main already has F19-R5 and this PR doesn't change it: nothing to prove on main's schema." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           out=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f pr/supabase/tests/database/f19_r5_platform_pause.test.sql)
           printf '%s\n' "$out"
           { echo '### F19-R5 on main'; echo '```'; printf '%s\n' "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
