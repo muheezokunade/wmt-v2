@@ -50,6 +50,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Your year" }, path: '/goals/wrapped/:year', lazy: () => import('../routes/goals/Wrapped') },
       // G-13: the month review.
       { handle: { title: "Month review" }, path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
+      // G-WR: the weekly goals review (switched off per Space until Muheez turns it on).
+      { handle: { title: "Weekly review" }, path: '/goals/week', lazy: () => import('../routes/goals/WeeklyReview') },
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
@@ -150,6 +152,7 @@ export const routes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
     ],
   },
   {

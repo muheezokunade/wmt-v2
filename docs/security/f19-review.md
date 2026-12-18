@@ -48,6 +48,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
+| `weekly_review`, `save_weekly_review` (G-WR) | `is_member` and the Space's `weekly_review` switch | self; own goals' aims only, only the week that's open, 25 XP once a week (ledger key) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `space_plan` (MT-04) | p_space | owner or admin of it, or a platform operator (an owner of the WMT Space at aal2) | OK |
 | `payout_balance` (MT-03) | p_space | its owner, or platform staff (an owner or admin of the WMT Space at aal2) | OK |
