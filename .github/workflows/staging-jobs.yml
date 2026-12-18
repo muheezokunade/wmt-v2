@@ -9,10 +9,8 @@ name: Staging jobs
 #   payments-renewals   charge the renewals that are due, with the Paystack TEST key (PAY-04)
 #   payments-reconcile  compare with Paystack and store a report (PAY-05)
 #   deploy-notify       Reviewer only: stage the reviewed #478 sender without running it or seeding a queue.
-#   notify-drill        F-02 step 2 drill (#478): 80 or 1,000 synthetic urgent reminders to qa-proof accounts whose
-#                       only device is the fake push service (workers/push-sink), then the staging notify
-#                       Worker's extra run 1 once a minute; reports sends per minute and first-to-last time.
-#                       It stops before any reminder could reach a real device (scripts/staging/drill).
+#   notify-drill        The runner owns 80 or 1,000 synthetic reminders, without a database connection.
+#                       The staging Worker encrypts each one for the exact fake sink, 3 x 4 per tick.
 # Never production: the job uses the staging environment and stops on the production ref.
 
 on:
@@ -52,6 +50,13 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Prove tagged queue isolation and exact CPU coverage
+        run: |
+          node --test scripts/staging/drill/queue.node-check.mjs
+          bash scripts/staging/drill/test-tail.sh
       - name: Start Postgres and apply supabase/migrations
         run: supabase db start
       - name: Rehearse the drill's SQL
@@ -74,7 +79,7 @@ jobs:
       - name: Verify the dispatched revision contains exactly the reviewed sender source
         run: |
           set -euo pipefail
-          reviewed=687e9c5a53b7aae671484ce9131bb5861dc490e2
+          reviewed=e19bbc14c2e9ae0854ecfbf4a4a069ee4f84db2e
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           [[ "$(git rev-parse HEAD^)" == "$reviewed" ]]
           git diff --quiet "$reviewed" HEAD -- . ':(exclude).github/workflows/staging-jobs.yml' ||
@@ -120,7 +125,7 @@ jobs:
             --var "SENTRY_DSN:$SENTRY_DSN" --var "SEND_ENABLED:$SEND" --secrets-file "$file"
           echo "::notice::Deployed wmt-notify-staging from $GITHUB_SHA"
           for attempt in {1..10}; do
-            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://wmt-notify-staging.${sub}.workers.dev/v1/drain" || true)
+            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://wmt-notify-staging.${sub}.workers.dev/v1/drill/${GITHUB_RUN_ID}/0" || true)
             if [[ "$status" == 405 ]]; then echo "Staging drain route verified (405)"; exit 0; fi
             sleep 5
           done
@@ -162,15 +167,6 @@ jobs:
           echo "::add-mask::$service"
           SUPABASE_URL="https://${PROJECT_REF}.supabase.co" SUPABASE_SERVICE_KEY="$service" \
             npx --yes tsx@4.19.2 scripts/workers/run-job.ts "$JOB"
-      - name: "F-02 drill: database address (session pooler)"
-        if: inputs.job == 'notify-drill'
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-        run: |
-          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
-          bash scripts/backup/db-url.sh
       - name: "F-02 drill: Synthetic reminders through the staging notify Worker"
         if: inputs.job == 'notify-drill'
         env:
@@ -188,11 +184,13 @@ jobs:
           echo "::add-mask::$service"
           sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
-          if [ -z "$sub" ]; then echo "::error::Could not read the workers.dev name"; exit 1; fi
+          [[ "$sub" =~ ^[a-z0-9-]+$ ]] || exit 1
+          echo "::add-mask::$sub"
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]] || { echo "::error::Never replay a drill tag"; exit 1; }
           # Only numeric timing and success leave the pipe. Never save headers or payloads.
           export WRANGLER_SEND_METRICS=false
           npx --yes wrangler@4.170.0 tail wmt-notify-staging --format json 2>/dev/null |
-            jq --unbuffered -c -f scripts/staging/drill/tail.jq > "$RUNNER_TEMP/drain-cpu.jsonl" 2>/dev/null &
+            jq --unbuffered -c --arg tag "$TAG" -f scripts/staging/drill/tail.jq > "$RUNNER_TEMP/drain-cpu.jsonl" 2>/dev/null &
           tail_pid=$!
           trap 'kill "$tail_pid" 2>/dev/null || true' EXIT
           sleep 10
@@ -203,6 +201,8 @@ jobs:
             bash scripts/staging/drill/run-drill.sh
       - name: "F-02 drill: report"
         if: always() && inputs.job == 'notify-drill'
+        env:
+          TOTAL: ${{ inputs.reminders }}
         run: |
           if [ -f scripts/staging/drill/drill-report.txt ]; then
             { echo '### F-02 drill'; echo '```'; cat scripts/staging/drill/drill-report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -210,7 +210,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/drain-cpu.jsonl" ]; then
             cat "$RUNNER_TEMP/drain-cpu.jsonl"
             jq -s '[.[] | .cpuMs | numbers] | {samples:length, maxCpuMs:max}' "$RUNNER_TEMP/drain-cpu.jsonl"
-            jq -es 'length > 0 and all(.[]; .ok and (.cpuMs | type == "number") and .cpuMs < 10)' "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
+            jq -es --argjson total "$TOTAL" -f scripts/staging/drill/verify-tail.jq "$RUNNER_TEMP/drain-cpu.jsonl" >/dev/null ||
               { echo "::error::CPU missing or a run failed or exceeded the Free limit. No CPU sign-off."; exit 1; }
           else
             echo "::error::No per-run CPU evidence from staging tail."; exit 1
