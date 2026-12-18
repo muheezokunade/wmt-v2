@@ -228,7 +228,7 @@ export function Component() {
             <div className={s.locationNow}>
               <p className={s.help} role="status">Using your location: {locationLabel(prayerLocation.data)}. Typing a city below replaces it.</p>
               <TextButton disabled={busy !== null} onClick={() => void run('prayer-location', async () => {
-                await clearPrayerLocation(userId as string);
+                await clearPrayerLocation();
                 await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
               }, 'Your location is no longer used. Your city is used instead.')}>
                 Stop using my location

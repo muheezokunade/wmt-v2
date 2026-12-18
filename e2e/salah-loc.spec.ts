@@ -46,11 +46,12 @@ async function signedIn(page: Page, look: string, seen: Seen) {
     if (endpoint.endsWith('/memberships')) value = [{ role: 'member', space: SPACE }];
     if (endpoint.endsWith('/onboarding')) value = { step: 6, focus: [], blockers: [], completed_at: '2027-01-04T08:00:00Z' };
     if (endpoint.endsWith('/profiles')) value = { id: user.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', prayer_city: null, prayer_country: null, prayer_method: 3, created_at: '2026-12-01T09:00:00Z' };
-    if (endpoint.endsWith('/prayer_locations')) {
-      if (req.method() === 'POST') { const row = req.postDataJSON() as { lat: number; lng: number; tz: string }; seen.saved.push(row); seen.location = { ...row, label: 'Near you' }; value = []; }
-      else if (req.method() === 'DELETE') { seen.location = null; value = []; }
-      else value = seen.location;
+    if (endpoint.endsWith('/prayer_locations')) value = seen.location;
+    if (endpoint.endsWith('/rpc/save_prayer_location')) {
+      const body = req.postDataJSON() as { p_lat: number; p_lng: number; p_tz: string };
+      seen.saved.push(body); seen.location = { lat: body.p_lat, lng: body.p_lng, label: 'Near you', tz: body.p_tz }; value = null;
     }
+    if (endpoint.endsWith('/rpc/clear_prayer_location')) { seen.location = null; value = null; }
     await route.fulfill({ status: 200, json: value, headers: cors });
   });
 }
@@ -78,7 +79,7 @@ for (const look of LOOKS) {
     // Only 2 decimals ever left the phone: to Aladhan, and to our database.
     expect(seen.aladhan.some((u) => u.includes('/v1/timings/') && u.includes('latitude=6.52&longitude=3.38&method=3'))).toBe(true);
     expect(seen.aladhan.join(' ')).not.toMatch(/6\.524|3\.379/);
-    expect(seen.saved).toEqual([{ user_id: '5a100000-0000-4000-8000-0000000000e1', lat: 6.52, lng: 3.38, tz: 'Africa/Lagos' }]);
+    expect(seen.saved).toEqual([{ p_lat: 6.52, p_lng: 3.38, p_tz: 'Africa/Lagos' }]);
     await checkScreen(page, testInfo, watched, `salah-loc-settings-${look}`);
     await noAxeViolations(page);
   });

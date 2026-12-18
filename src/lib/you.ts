@@ -81,7 +81,7 @@ export async function savePrayerPlace(userId: string, city: string, country: str
     .eq('id', userId);
   if (error) throw new Error(error.message);
   if (city.trim() && country.trim()) {
-    const { error: cleared } = await supabase().from('prayer_locations').delete().eq('user_id', userId);
+    const { error: cleared } = await supabase().rpc('clear_prayer_location');
     if (cleared) throw new Error(cleared.message);
   }
 }

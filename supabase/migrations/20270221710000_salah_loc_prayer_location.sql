@@ -4,7 +4,8 @@
 -- member on every device. Never an exact position.
 --
 -- Its own table, not columns on profiles: profiles can be read by anyone who shares a Space with the member
--- (profiles_select), and a location is hers alone. Own row only, for every command. In "Download my data".
+-- (profiles_select), and a location is hers alone. She reads her own row; writes only through the two functions
+-- below, on her own row. In "Download my data".
 -- Typing a city in Settings deletes the row, so the city is used again. Deleting the account deletes it (cascade).
 
 create table public.prayer_locations (
@@ -21,16 +22,46 @@ comment on table public.prayer_locations is
   'SALAH-LOC: where a member''s prayer times are worked out, rounded to 2 decimals (about 1 km) on the phone. Own row only.';
 
 alter table public.prayer_locations enable row level security;
+-- She reads her own row. Every write goes through the two functions below, which only ever touch the caller's own
+-- row: members get no table-wide write grant at all (F19-R6; TRUNCATE isn't stopped by row-level security).
 create policy prayer_locations_select on public.prayer_locations for select to authenticated
   using (user_id = (select private.current_user_id()));
-create policy prayer_locations_insert on public.prayer_locations for insert to authenticated
-  with check (user_id = (select private.current_user_id()));
-create policy prayer_locations_update on public.prayer_locations for update to authenticated
-  using (user_id = (select private.current_user_id())) with check (user_id = (select private.current_user_id()));
-create policy prayer_locations_delete on public.prayer_locations for delete to authenticated
-  using (user_id = (select private.current_user_id()));
-revoke all on public.prayer_locations from public, anon;
-grant select, insert, update, delete on public.prayer_locations to authenticated;
+revoke all on public.prayer_locations from public, anon, authenticated;
+grant select on public.prayer_locations to authenticated;
+
+-- "Use my location": keep her rounded position and the place's time zone. Rounded again here, whatever was sent.
+create function public.save_prayer_location(p_lat numeric, p_lng numeric, p_tz text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := private.current_user_id();
+begin
+  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  insert into public.prayer_locations as l (user_id, lat, lng, label, tz)
+  values (v_user, round(p_lat, 2), round(p_lng, 2), 'Near you', nullif(btrim(p_tz), ''))
+  on conflict (user_id) do update set lat = excluded.lat, lng = excluded.lng, label = excluded.label, tz = excluded.tz;
+end;
+$$;
+
+-- "Stop using my location", or a city typed in Settings: her row goes, and her city is used again.
+create function public.clear_prayer_location()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := private.current_user_id();
+begin
+  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  delete from public.prayer_locations where user_id = v_user;
+end;
+$$;
+revoke execute on function public.save_prayer_location(numeric, numeric, text), public.clear_prayer_location() from public, anon;
+grant execute on function public.save_prayer_location(numeric, numeric, text), public.clear_prayer_location() to authenticated;
 
 create trigger prayer_locations_touch before update on public.prayer_locations
   for each row execute function private.set_updated_at();

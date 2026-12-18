@@ -95,16 +95,17 @@ export async function shareMyLocation(userId: string, method: number, day: strin
     throw new LocateError('offline');
   }
   const row = { user_id: userId, lat: roundCoord(lat), lng: roundCoord(lng), tz };
+  // Kept through save_prayer_location, which rounds again and only ever writes her own row.
   await (deps.save ?? (async (r) => {
-    const { error } = await supabase().from('prayer_locations').upsert(r, { onConflict: 'user_id' });
+    const { error } = await supabase().rpc('save_prayer_location', { p_lat: r.lat, p_lng: r.lng, p_tz: r.tz });
     if (error) throw error;
   }))(row);
   return { lat: row.lat, lng: row.lng, label: 'Near you', tz };
 }
 
-/** Back to the city: her location is removed. */
-export async function clearPrayerLocation(userId: string): Promise<void> {
-  const { error } = await supabase().from('prayer_locations').delete().eq('user_id', userId);
+/** Back to the city: her location is removed (her own row only). */
+export async function clearPrayerLocation(): Promise<void> {
+  const { error } = await supabase().rpc('clear_prayer_location');
   if (error) throw error;
 }
 
