@@ -12,6 +12,7 @@ import { storeRoutes } from './storeRoutes';
 export const devRoutes: RouteObject[] = [
   { path: '/dev/website', Component: Home },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
+  { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/dev/store', lazy: () => import('../routes/dev/StorePreview'), children: storeRoutes('/dev/store') },
   { path: '/dev/looks/*', lazy: () => import('../routes/dev/LooksPreview') },
@@ -39,6 +40,7 @@ export const devRoutes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
     ],
   },
   {
@@ -82,6 +84,7 @@ export const devRoutes: RouteObject[] = [
       { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
       { path: 'space', lazy: () => import('../routes/admin/Space') },
+      { path: 'platform', lazy: () => import('../routes/admin/Platform') },
       { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },

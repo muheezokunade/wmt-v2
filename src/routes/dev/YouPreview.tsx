@@ -10,6 +10,7 @@ import { StoreContext } from '../../lib/store';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
 import { seedOwnerSettings } from './ownerSettingsSample';
+import { seedPlatform } from './platformSample';
 import { seedShop } from './shopSample';
 import { makeStore } from './storeSample';
 
@@ -18,6 +19,7 @@ import { makeStore } from './storeSample';
  * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
+ * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
@@ -63,6 +65,8 @@ export function YouPreview() {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
             plan, card: null, payments: [],
           }
+        : params.has('notice')
+        ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
         : params.has('paid')
         ? {
             subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
@@ -141,6 +145,7 @@ export function YouPreview() {
       { id: 's2', user_id: 'u2', day: inDays(-9).slice(0, 10), used_at: inDays(-8.5), open_until: inDays(-8.1), first_name: 'Tunde' },
     ]);
     if (window.location.pathname.endsWith('/space')) seedOwnerSettings(qc, SPACE.id, params);
+    if (window.location.pathname.endsWith('/platform')) seedPlatform(qc, params);
     if (params.has('shop') || window.location.pathname.includes('/shop')) seedShop(qc, SPACE.id, USER.id, params);
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;

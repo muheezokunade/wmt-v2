@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { spaceSlugFromHost } from './spaceHost';
+import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
-export type MySpace = { id: string; slug: string; name: string; role: SpaceRole };
+export type SpaceStatus = 'active' | 'suspended' | 'archived';
+/** status: paused by WMT (suspended) or closed for good (archived), MT-05. Left out: active. */
+export type MySpace = { id: string; slug: string; name: string; role: SpaceRole; status?: SpaceStatus };
 
 /** Why joining by invite link failed. The words come from public.join_space (F-06 migration). */
 export type JoinFailure =
@@ -46,12 +48,12 @@ export const mySpacesKey = (userId: string) => ['my-spaces', userId] as const;
 export async function fetchMySpaces(userId: string): Promise<MySpace[]> {
   const { data, error } = await supabase()
     .from('memberships')
-    .select('role, space:spaces!inner(id, slug, name)')
+    .select('role, space:spaces!inner(id, slug, name, status)')
     .eq('user_id', userId)
     .eq('status', 'active')
     .order('created_at');
   if (error) throw error;
-  type Row = { role: SpaceRole; space: { id: string; slug: string; name: string } };
+  type Row = { role: SpaceRole; space: { id: string; slug: string; name: string; status: SpaceStatus } };
   return ((data ?? []) as unknown as Row[]).map((row) => ({ ...row.space, role: row.role }));
 }
 
@@ -93,6 +95,16 @@ export function rememberSpace(spaceId: string): void {
 }
 
 const spaceHostsOn = import.meta.env.VITE_SPACE_HOSTS === 'true';
+
+/**
+ * Where to open another Space. On a Space's own address that Space's address (the app's own if that name has no
+ * address), since this address always opens its own Space; anywhere else the path, after rememberSpace.
+ */
+export function otherSpaceUrl(other: Pick<MySpace, 'slug'>, path = '/today', onAddress = addressSlug() !== null): string {
+  if (!onAddress) return path;
+  const host = `${other.slug}.${SPACE_DOMAIN}`;
+  return `https://${spaceSlugFromHost(host) ? host : APP_HOST}${path}`;
+}
 
 /** MT-08: the Space this address is for, or null on the app's own address and while Space addresses are off. */
 export const addressSlug = (hostname = window.location.hostname, on = spaceHostsOn): string | null => (on ? spaceSlugFromHost(hostname) : null);
