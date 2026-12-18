@@ -28,6 +28,8 @@ Workers Free allows 100,000 requests a day, **10 ms of CPU per invocation (HTTP 
 
 ### The reminder sender today (F-02)
 
+With a five-request budget (#564 or #478), the claim and report leave room for three device pushes. A member with more subscriptions receives the reminder on the three newest registrations. The database logs only the omitted count. The fallback can reach at most three single-device members per minute. The hosted CPU limit still needs proof.
+
 | | What runs | 1,000 single-device reminders | Where it stands |
 | --- | --- | --- | --- |
 | **Step 1**, [#287](https://github.com/muheezokunade/wmt-v2/pull/287) | One cron run a minute. `claim_notification_batch` fills the run to its 50 requests: 1 claim, 1 push per device, 1 batch report. That's 48 reminders for members with one device, fewer with more devices. With email on, the push run gets 29 requests. | About **21 minutes** | Merged; on production. |
