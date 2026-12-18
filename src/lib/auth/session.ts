@@ -119,6 +119,17 @@ export async function signInWithGoogle(): Promise<void> {
   if (error) throw toSignInError(error);
 }
 
+/**
+ * B-17 route D: Google's own button gave us an ID token for this attempt's nonce. Supabase checks it against our web
+ * client ID and the raw nonce, and signs in the same member as the redirect would (Supabase matches Google's account
+ * ID, not the route). Stays signed in, like today's Google sign-in.
+ */
+export async function signInWithGoogleIdToken(token: string, nonce: string): Promise<void> {
+  setStaySignedIn(true);
+  const { error } = await supabase().auth.signInWithIdToken({ provider: 'google', token, nonce });
+  if (error) throw toSignInError(error);
+}
+
 /** How long signing out waits for a refresh. Without one, the client can't tell Supabase that this sign-in has ended. */
 export const LEAVE_MS = 5000;
 

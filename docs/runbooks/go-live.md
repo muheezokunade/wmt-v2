@@ -42,6 +42,7 @@ Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 1
    - Then the five-member spot check (launch gate 4).
 8. **T+60, notifications.** Muheez turns them on in Settings on his phones, then Go live `notify` with *send* ticked, then **Send a test** on each phone.
 9. **T+70, uptime.** The Workers' `/health` paths go into UptimeRobot.
+10. **T+75, Production readiness (read-only)** (about 3 min). Actions → **Production readiness (read-only)** → Run workflow on `main`, then approve it. It changes nothing (AUD2-10). Its summary is one table: every production secret and variable it needs (names only, `BACKUPS_PRODUCTION_ENABLED` = true), each Worker's health and the watchdog's status page (200), the newest production backup (under 26 hours), migrations (a dry run: 0 to apply) and the sign-in settings. Every row should pass; a ⚠️ (a Paystack test key, `LIVE_WORKERS` empty) is for you to judge. Attach the run's link to the Saturday audit.
 
 ## Before you start: what Muheez supplies (production environment)
 

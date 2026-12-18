@@ -18,6 +18,7 @@ AUD-07. Every page comes with a list of the addresses this app may load code, pi
 | `js.paystack.co`, `checkout.paystack.com`, `standard.paystack.co`, `api.paystack.co` | Paying. Read from Paystack's published package, `@paystack/inline-js` 2.28.4 |
 | `applepay.cdn-apple.com`, `pay.google.com` | Loaded by Paystack when a phone offers Apple Pay or Google Pay |
 | `challenges.cloudflare.com` | Turnstile, at sign-in |
+| `accounts.google.com/gsi/…` (script, frame, connect, style) | B-17: Google's own sign-in button. **Only in a build with it switched on** (`VITE_GOOGLE_BUTTON=true`); otherwise absent |
 | `verses.quran.foundation` and four recitation hosts | Quran fonts and recitations. The same hosts as `workers/quran` |
 | `api.aladhan.com` | Prayer times |
 

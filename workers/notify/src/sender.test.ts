@@ -68,7 +68,7 @@ describe('the notification sender (D-08)', () => {
     }));
     const push = vi.fn(async (d: { endpoint: string }) => (d.endpoint.endsWith('/old') ? 410 : d.endpoint.endsWith('/broken') ? 500 : 201));
     const result = await run(ENV, push);
-    expect(result).toEqual({ mode: 'sent', claimed: 2, sent: 1, failed: 1, gone: 1, requests: 5 });
+    expect(result).toEqual({ mode: 'sent', claimed: 2, sent: 1, failed: 1, gone: 1, requests: 5, full: false });
     expect(push).toHaveBeenCalledWith(expect.objectContaining({ endpoint: 'https://push.example.test/phone' }),
       JSON.stringify({ title: 'Last call', body: 'Lock in an hour', url: '/today', tag: 'n1' }), expect.anything(), true);
     expect(calls.map((c) => c.url.split('/').pop())).toEqual(['claim_notification_batch', 'report_notifications']);

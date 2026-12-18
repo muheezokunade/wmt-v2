@@ -83,6 +83,10 @@ jobs:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
           MOTION_ON: ${{ vars.MOTION_ON }}
+          GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
+          GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           echo "VITE_WMT_BUILD=${TARGET}" >> "$GITHUB_ENV"
           # TH-01, go-live: Dawn, Dusk and Auto are on, in previews and production. The repository variable LOOKS_OFF
@@ -95,6 +99,19 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$MOTION_ON" != "true" ]; then motion=false; else motion=true; fi
           echo "VITE_MOTION=${motion}" >> "$GITHUB_ENV"
           echo "Motion: ${motion}"
+          # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
+          # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
+          # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps
+          # today's button. It needs GOOGLE_WEB_CLIENT_ID (public), the client Supabase's Google provider uses.
+          google=false
+          if [ "$TARGET" = "production" ] && [ "$GOOGLE_BUTTON_ON" = "true" ]; then google=true; fi
+          if [ "$TARGET" != "production" ] && [ -n "$GOOGLE_BUTTON_TEST_BRANCH" ] && [ "$BRANCH" = "$GOOGLE_BUTTON_TEST_BRANCH" ]; then google=true; fi
+          if [ "$google" = "true" ] && [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
+            echo "::warning::GOOGLE_WEB_CLIENT_ID isn't set, so Google's own button stays off in this build"; google=false
+          fi
+          echo "VITE_GOOGLE_BUTTON=${google}" >> "$GITHUB_ENV"
+          echo "VITE_GOOGLE_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID}" >> "$GITHUB_ENV"
+          echo "Google's own sign-in button: ${google}"
       - name: Files Worker address for this build (F-07)
         if: env.HAS_CF == 'true'
         env:

@@ -168,6 +168,22 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
           npx playwright test --grep "screens in (plain|dawn|dusk)" --reporter=list --output=test-results/slept-off-looks
+      # B-17 route D: Google's own sign-in button is off in the build above (as everywhere until Muheez turns it on).
+      # Here a dev server has it on, with a made-up client ID, for every test named "B-17: switched on ...".
+      # The tests answer Google's address in the browser, so nothing reaches Google.
+      - name: "B-17 (a dev server with Google's own sign-in button on)"
+        if: steps.scope.outputs.prose != 'true'
+        timeout-minutes: 10
+        env:
+          PREVIEW_URL: http://127.0.0.1:5178
+          GOOGLE_BUTTON_ON: '1'
+        run: |
+          VITE_GOOGLE_BUTTON=true VITE_GOOGLE_CLIENT_ID=000000000000-b17test.apps.googleusercontent.com \
+            node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5178 --strictPort > google-button.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
+          npx playwright test e2e/google-button.spec.ts --grep "B-17: switched on" --reporter=list --output=test-results/google-button
       # UI-MOTION: the animations are off in the build above (as in production). Here a dev server has them
       # on, with Looks on, for every test named "UI-MOTION ...", including the reduce-motion ones.
       - name: "UI-MOTION (a dev server with Motion and Looks on)"
