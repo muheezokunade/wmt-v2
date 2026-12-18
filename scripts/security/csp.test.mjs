@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, fillHeaders, headerLine, inlineScripts, LONGEST_LINE, PLACEHOLDER, RECITATIONS, stamp } from './csp';
+import { contentSecurityPolicy, fillHeaders, GOOGLE_SIGN_IN, headerLine, inlineScripts, LONGEST_LINE, PLACEHOLDER, RECITATIONS, stamp } from './csp';
 
 const html = readFileSync('index.html', 'utf8');
 // As long as real addresses get (a 20-letter project, a long workers.dev name).
@@ -72,5 +72,17 @@ describe('AUD-07 Content-Security-Policy', () => {
   it('allows every place the Quran Worker lets a recitation come from', () => {
     const worker = readFileSync('workers/quran/src/index.ts', 'utf8').match(/audioHosts = new Set\(\[([^\]]+)\]/)?.[1] ?? '';
     expect(RECITATIONS).toEqual([...worker.matchAll(/'([^']+)'/g)].map(([, host]) => `https://${host}`));
+  });
+
+  it('B-17: allows Google\'s sign-in button only in a build that has it on, and still fits in one line', () => {
+    expect(policy).not.toContain('accounts.google.com');
+    const on = contentSecurityPolicy({ ...env, VITE_GOOGLE_BUTTON: 'true' }, html);
+    expect(rules(on)['script-src']).toEqual(expect.arrayContaining(GOOGLE_SIGN_IN.script));
+    expect(rules(on)['frame-src']).toEqual(expect.arrayContaining(GOOGLE_SIGN_IN.frame));
+    expect(rules(on)['connect-src']).toEqual(expect.arrayContaining(GOOGLE_SIGN_IN.connect));
+    expect(rules(on)['style-src']).toEqual(expect.arrayContaining(GOOGLE_SIGN_IN.style));
+    expect(rules(on)['script-src']).not.toContain('https://accounts.google.com');
+    expect(headerLine(env, on).length).toBeLessThan(LONGEST_LINE);
+    for (const value of ['false', '', undefined]) expect(contentSecurityPolicy({ ...env, VITE_GOOGLE_BUTTON: value }, html)).not.toContain('accounts.google.com');
   });
 });

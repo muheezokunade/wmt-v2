@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { SignInError, sendCode, signInWithGoogle, useAuth } from '../../lib/auth';
+import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
 import { prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
@@ -16,6 +16,55 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
+
+  // B-17 route D: Google's own button, when this build has it on. Until Google's script is in and its button is
+  // drawn, and wherever it never is, today's button stays.
+  const clientId = googleClientId();
+  const googleSlot = useRef<HTMLDivElement>(null);
+  const [googleReady, setGoogleReady] = useState(false);
+  useEffect(() => {
+    if (!clientId) return;
+    let alive = true;
+    let google: Awaited<ReturnType<typeof loadGoogleScript>> | null = null;
+    // A new nonce for every attempt: Google signs its hash into the token, and Supabase checks the raw value.
+    const arm = async () => {
+      const nonce = await makeNonce();
+      if (!alive || !google) return;
+      google.initialize({
+        client_id: clientId,
+        nonce: nonce.hashed,
+        ux_mode: 'popup',
+        itp_support: true,
+        use_fedcm_for_button: true,
+        context: 'signin',
+        callback: (response) => {
+          if (!response.credential) return;
+          setBusy('google');
+          setError(null);
+          signInWithGoogleIdToken(response.credential, nonce.raw).catch((err: unknown) => {
+            if (!alive) return;
+            setError(signInMessage(err));
+            setBusy(null);
+            void arm();
+          });
+        },
+      });
+    };
+    loadGoogleScript()
+      .then(async (id) => {
+        google = id;
+        await arm();
+        if (!alive || !googleSlot.current) return;
+        id.renderButton(googleSlot.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: 320 });
+        setGoogleReady(true);
+      })
+      .catch(() => {
+        // Blocked, failed or too slow: today's button stays.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
 
   if (auth.status === 'signed-in') return <Navigate to={peekNext()} replace />;
 
@@ -68,9 +117,13 @@ export function Component() {
       {/* F-06 (#259): Google first. Every email code comes out of a small shared allowance (Resend Free),
           and Google sign-in needs none. */}
       <div className={s.actions}>
-        <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
-          {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
-        </button>
+        {clientId && <div ref={googleSlot} className={s.googleSlot} data-google-button={googleReady ? 'ready' : 'waiting'} hidden={!googleReady || busy !== null} />}
+        {googleReady && busy === 'google' && <p className={s.codeTip} role="status">Signing you in…</p>}
+        {!googleReady && (
+          <button type="button" className={s.button} disabled={busy !== null} onClick={onGoogle}>
+            {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
+          </button>
+        )}
       </div>
       <p className={s.or}>or use your email</p>
       <form onSubmit={onSubmit} noValidate={false}>
