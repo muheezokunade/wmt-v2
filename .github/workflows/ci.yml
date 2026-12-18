@@ -44,6 +44,12 @@ jobs:
       - name: Browser tests run only on a local Supabase, with the comment and screenshots (AP-04)
         run: bash scripts/ci/e2e-local-only.test.sh
       - run: npm run build
+      # DEV-PROD (#27, 18 Dec): the /dev sample pages are in every build but production's, routes and code.
+      - name: The /dev pages are in this build and not in a production build (DEV-PROD)
+        run: |
+          node scripts/build/dev-pages.mjs dist present
+          VITE_WMT_BUILD=production npx vite build --outDir "$RUNNER_TEMP/production-build" --emptyOutDir --logLevel warn
+          node scripts/build/dev-pages.mjs "$RUNNER_TEMP/production-build" absent
       - name: First route JavaScript budget (200 KB compressed, 01 Engineering Design 12)
         run: node scripts/check-bundle-size.mjs
       - uses: actions/upload-artifact@v4
