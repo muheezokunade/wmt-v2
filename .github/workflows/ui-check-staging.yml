@@ -1,0 +1,164 @@
+name: UI check on staging (390 px)
+# UI check (#27, 18 Dec): with the looks on for go-live (#522), every page at 390 px as a member and as an admin, in Dawn,
+# Dusk, Plain and Auto, on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
+# Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
+# (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
+# and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
+# run it by hand (Run workflow, on this branch) after Maghrib to see Auto at night.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/ui-check-staging.yml'
+      - 'scripts/looks/staging-ui-*'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+# One run on staging at a time (AP-04: staging's small database).
+concurrency:
+  group: ui-check-staging
+  cancel-in-progress: false
+jobs:
+  check:
+    name: Every page at 390 px, member and admin, Dawn, Dusk, Plain and Auto
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    environment: staging
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PGCONNECT_TIMEOUT: "30"
+      PGOPTIONS: "-c lock_timeout=60s"
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Which pull request
+        id: pr
+        env:
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          EVENT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          pr="$EVENT_PR"
+          # A manual run takes the branch's pull request, open or merged, and that branch's own staging preview
+          # (a run later in the day, such as Auto at night). main has no pull request, so it is never checked.
+          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
+          if [ -z "$pr" ]; then echo "::error::No pull request for $BRANCH."; exit 1; fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          { echo "PR=$pr"; echo "SHA=$EVENT_SHA"; echo "E2E_EMAIL=qa-e2e+pr$pr@example.test"; } >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: This pull request's preview (waits for its deploy)
+        timeout-minutes: 25
+        run: |
+          for i in $(seq 1 50); do
+            id=$(gh api "repos/$REPO/actions/workflows/deploy.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+            run=$([ -n "$id" ] && gh api "repos/$REPO/actions/runs/$id/jobs" --jq '.jobs[] | select(.name == "deploy") | "\(.status) \(.conclusion)"' || true)
+            case "$run" in
+              "completed success") break ;;
+              completed*) echo "::error::This commit's preview deploy didn't succeed ($run)."; exit 1 ;;
+            esac
+            echo "Preview deploy: ${run:-not started}; waiting 30s."; sleep 30
+          done
+          url=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | contains("<!-- wmt-pages-preview -->")) | .body' \
+            | grep -oE 'This commit: https://[a-z0-9-]+\.wmt-v2\.pages\.dev' | tail -1 | sed 's/This commit: //')
+          if [ -z "$url" ]; then echo "::error::No preview link on this pull request."; exit 1; fi
+          echo "BASE_URL=$url" >> "$GITHUB_ENV"
+          echo "This commit's preview: $url"
+      - name: Staging keys
+        timeout-minutes: 5
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
+            echo "::error::The UI check runs on staging only."; exit 1
+          fi
+          keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
+          service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
+          anon=$(echo "$keys" | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
+          if [ -z "$service" ] || [ -z "$anon" ]; then echo "::error::Could not read the staging keys"; exit 1; fi
+          echo "::add-mask::$service"
+          echo "::add-mask::$anon"
+          bash scripts/backup/db-url.sh
+          {
+            echo "SUPABASE_URL=https://${PROJECT_REF}.supabase.co"
+            echo "SUPABASE_SERVICE_KEY=${service}"
+            echo "SUPABASE_ANON_KEY=${anon}"
+          } >> "$GITHUB_ENV"
+      - name: Synthetic member and admin
+        timeout-minutes: 10
+        env:
+          RUN_ID: ${{ github.run_id }}${{ github.run_attempt }}
+        run: |
+          again() { "$@" || { echo "Staging was busy; trying once more in 10s."; sleep 10; "$@"; }; }
+          node e2e/setup-member.mjs
+          again psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
+          echo "ADMIN_SESSION_FILE=$RUNNER_TEMP/ui-admin.json" >> "$GITHUB_ENV"
+          ADMIN_SESSION_FILE="$RUNNER_TEMP/ui-admin.json" node scripts/looks/staging-ui-admin.mjs
+      - name: Every page at 390 px
+        timeout-minutes: 60
+        run: node scripts/looks/staging-ui-check.mjs
+      - name: The admin back to an ordinary member
+        if: always() && env.DB_URL != ''
+        run: psql "$DB_URL" -X -q -v mode=demote -f scripts/looks/staging-ui-admin.sql && echo "UI check admins are ordinary members again."
+      - name: Table
+        if: always()
+        run: cat test-results/ui-check/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-check-${{ github.run_id }}
+          path: test-results/ui-check
+          retention-days: 14
+
+  # Runs none of the pull request's code: it copies the pictures and tables to the e2e-screens branch, in a folder of its
+  # own, so they can be opened on GitHub and linked from #27.
+  pictures:
+    name: Pictures to the e2e-screens branch
+    needs: check
+    if: always() && needs.check.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: e2e-screens-branch
+      queue: max
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      PR: ${{ needs.check.outputs.pr }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-check-${{ github.run_id }}
+          path: captures
+      - name: Push them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          for attempt in 1 2 3 4; do
+            rm -rf branch && git clone -q --depth 1 --branch e2e-screens "$url" branch && cd branch
+            rm -rf "pr-$PR-ui" && mkdir "pr-$PR-ui"
+            (cd ../captures && find . -type f \( -name '*.png' -o -name '*.md' -o -name '*.json' \) -print0 | tar --null -T - -cf -) | tar -xf - -C "pr-$PR-ui"
+            git add -A "pr-$PR-ui"
+            git commit -q -m "UI check pictures for #$PR (run ${{ github.run_id }})" || { echo "Nothing changed."; exit 0; }
+            if git push -q origin e2e-screens; then exit 0; fi
+            cd .. && sleep $((attempt * 5))
+          done
+          echo "::error::Couldn't push the pictures."; exit 1

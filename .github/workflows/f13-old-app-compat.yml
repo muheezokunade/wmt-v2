@@ -21,20 +21,6 @@ concurrency:
   group: f13-old-app-compat-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  unit:
-    name: F-13 contract reader and comparison (synthetic)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: node --test scripts/testing/f13-old-app-compat.node.mjs
   old-app:
     name: Main's app against this PR's schema
     runs-on: ubuntu-latest
@@ -55,30 +41,22 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - uses: supabase/setup-cli@v1
+        id: cli
         with:
           version: 2.122.1
+      - name: F-13 contract reader and comparison (synthetic)
+        run: node --test scripts/testing/f13-old-app-compat.node.mjs
       - name: Apply this PR's migrations to a fresh local database
+        id: db
+        if: "!cancelled() && steps.cli.outcome == 'success'"
         run: supabase db start
       - name: Main's app still works against them
+        if: "!cancelled() && steps.db.outcome == 'success'"
         run: node scripts/schema-compat/check.mjs --src base/src --allow docs/engineering/contract-steps.json
-  regression:
-    name: F-13 a migration that breaks the live app is caught
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.122.1
-      - run: supabase db start
+      # Last on this disposable database: the fixture deliberately breaks
+      # three contracts. The preceding app check only reads the catalog.
       - name: The fixture's three breaks fail the check, each named
+        if: "!cancelled() && steps.db.outcome == 'success'"
         run: |
           set +e -uo pipefail
           psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -q -v ON_ERROR_STOP=1 \

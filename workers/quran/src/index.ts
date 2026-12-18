@@ -1,9 +1,12 @@
 import { getAyahWords } from './words';
 import { encChapterTranslations, englishTranslation, englishTranslationIds, getTafsir, getTranslation, NotAvailable } from './ayah';
 import { manuscriptHeadings, surahStarts } from './layout';
+import { isSpaceOrigin } from '../../shared/spaceHost';
 import { verifyMemberToken } from './jwt';
 
 type Env = {
+  /** "true" only once Spaces have their own addresses (MT-08): also allow https://<space>.wemovetomorrow.com. */
+  ALLOW_SPACE_ORIGINS?: string;
   QF_CLIENT_ID: string;
   QF_CLIENT_SECRET: string;
   QF_CONTENT_SCOPE?: string;
@@ -221,15 +224,16 @@ async function canRead(request: Request, env: Env): Promise<SignIn> {
 
 // The app's previews and staging (Pages), and the production domains, so the switch to
 // app.wemovetomorrow.com doesn't break the reader (reviewer, #99 follow-up 3).
-export function allowedOrigin(origin: string) {
+export function allowedOrigin(origin: string, spaces = false) {
   return /^https:\/\/(?:[a-z0-9-]+\.)?wmt-v2\.pages\.dev$/.test(origin)
-    || /^https:\/\/(?:app\.|www\.)?wemovetomorrow\.com$/.test(origin);
+    || /^https:\/\/(?:app\.|www\.)?wemovetomorrow\.com$/.test(origin)
+    || (spaces && isSpaceOrigin(origin));
 }
 
 export async function handle(request: Request, env: Env, context: Context, cache: Cache) {
   const url = new URL(request.url);
   const origin = request.headers.get('Origin');
-  if (!origin || !allowedOrigin(origin)) {
+  if (!origin || !allowedOrigin(origin, env.ALLOW_SPACE_ORIGINS === 'true')) {
     return new Response(null, { status: 403 });
   }
   const headers = new Headers({

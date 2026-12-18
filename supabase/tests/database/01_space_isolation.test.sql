@@ -262,6 +262,27 @@ insert into public.move_requests (space_id, user_id) values
 insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00');
+-- G-05: a reward and a redemption each.
+insert into public.shop_rewards (id, space_id, name, coins) values
+  ('0000000a-0000-0000-0000-000000000905', '0000000a-0000-0000-0000-000000000000', 'Fixture reward', 1000),
+  ('0000000b-0000-0000-0000-000000000905', '0000000b-0000-0000-0000-000000000000', 'Fixture reward', 1000);
+insert into public.shop_redemptions (space_id, user_id, reward_id, reward_name, coins, month) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01');
+-- MT-04: a platform plan each.
+insert into public.space_platform_plans (space_id, plan_key) values
+  ('0000000a-0000-0000-0000-000000000000', 'starter'),
+  ('0000000b-0000-0000-0000-000000000000', 'starter');
+-- MT-03: a bank account, a payout and what it covers each.
+insert into public.space_payout_accounts (space_id, bank_name, account_name, account_last4, recipient_code, usable_from) values
+  ('0000000a-0000-0000-0000-000000000000', 'Test Bank', 'Space A', '0001', 'RCP_spacea01', now()),
+  ('0000000b-0000-0000-0000-000000000000', 'Test Bank', 'Space B', '0002', 'RCP_spaceb01', now());
+insert into public.space_payouts (space_id, amount_kobo, prepared_by)
+select space_id, 1000, user_id from public.memberships where role = 'owner' and space_id in (select id from pg_temp.fixture_spaces);
+insert into public.space_payout_items (payout_id, space_id, payment_id, amount_kobo)
+select o.id, o.space_id, p.id, 1000 from public.space_payouts o
+join lateral (select id from public.payments where space_id = o.space_id limit 1) p on true
+where o.space_id in (select id from pg_temp.fixture_spaces);
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),

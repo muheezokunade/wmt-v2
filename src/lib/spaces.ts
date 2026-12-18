@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { spaceSlugFromHost } from './spaceHost';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
@@ -10,6 +11,9 @@ export type JoinFailure =
   | 'invite_expired'
   | 'invite_used_up'
   | 'space_closed'
+  /** MT-04: the Space's plan has no place left, or has ended. */
+  | 'space_full'
+  | 'space_plan_ended'
   | 'removed'
   /** The request never reached the server. */
   | 'network'
@@ -25,7 +29,7 @@ export class JoinError extends Error {
   }
 }
 
-const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'removed'];
+const JOIN_FAILURES: JoinFailure[] = ['invite_not_found', 'invite_expired', 'invite_used_up', 'space_closed', 'space_full', 'space_plan_ended', 'removed'];
 
 /**
  * supabase-js reports a request that never reached the server with status 0 and the browser's
@@ -86,6 +90,19 @@ export function rememberSpace(spaceId: string): void {
   } catch {
     // Private window: the app falls back to the member's first Space.
   }
+}
+
+const spaceHostsOn = import.meta.env.VITE_SPACE_HOSTS === 'true';
+
+/** MT-08: the Space this address is for, or null on the app's own address and while Space addresses are off. */
+export const addressSlug = (hostname = window.location.hostname, on = spaceHostsOn): string | null => (on ? spaceSlugFromHost(hostname) : null);
+
+/**
+ * On a Space's own address: that Space, or none if the member isn't in it (never another one under its name).
+ * Anywhere else: the Space they used last.
+ */
+export function spaceForAddress(spaces: MySpace[], slug: string | null, preferredId: string | null): MySpace | null {
+  return slug ? (spaces.find((space) => space.slug === slug) ?? null) : pickSpace(spaces, preferredId);
 }
 
 export function pickSpace(spaces: MySpace[], preferredId: string | null): MySpace | null {

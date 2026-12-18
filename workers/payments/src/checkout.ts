@@ -8,8 +8,9 @@
  * returns its access code for Paystack Popup in the app. Nothing is granted here: the membership
  * starts only when the verified webhook applies the payment. The secret key never leaves the Worker.
  */
-import type { Env } from './handler';
-import { rpc, serviceHeaders, verify } from './handler';
+import { isSpaceOrigin } from '../../shared/spaceHost';
+import type { Env } from './backend';
+import { rpc, serviceHeaders, verify } from './backend';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
@@ -20,6 +21,7 @@ export function allowedOrigin(origin: string | null, env: Env): string | null {
   if (!origin) return null;
   const listed = (env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
   if (listed.includes(origin)) return origin;
+  if (env.ALLOW_SPACE_ORIGINS === 'true' && isSpaceOrigin(origin)) return origin;
   return env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin) ? origin : null;
 }
 

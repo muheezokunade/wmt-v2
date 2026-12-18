@@ -1,12 +1,11 @@
 name: Dependency audit
 # F-19 (#272, #304): fails when an installed package has a known high or critical advisory, so the
 # react-router and vitest findings can't come back unnoticed. Reads the public advisory database
-# only; no secrets, nothing reaches staging. Runs on every pull request, on main and weekly, since a
-# new advisory can appear without any change here.
+# only. CI runs the same audit on every PR and main push. Keep the weekly run here
+# because a new advisory can appear without any change to the lockfile.
 on:
-  pull_request:
   push:
-    branches: [main, 'f-19-dependency-*']
+    branches: ['f-19-dependency-*']
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
