@@ -97,16 +97,17 @@ begin
   select count(*) - v_before into locks from pg_locks where pid = pg_backend_pid();
 end $$;
 
--- 1. Reminder queueing, at 21:05 and 22:05 Lagos (each a separate pg_cron run) ------------------------------------
+-- 1. Reminder queueing, as pg_cron runs it: at :05, :20, :35 and :50, from 21:05 to 22:50 Lagos (8 runs). Each run
+--    checks up to 500 members (AP-08's producer_page), so 1,000 members are each checked twice an hour.
 do $$
-declare v_ts text; t record; v_total numeric := 0; v_max numeric := 0; v_locks integer := 0; v_rows integer := 0;
+declare v_ts timestamptz; t record; v_total numeric := 0; v_max numeric := 0; v_locks integer := 0; v_rows integer := 0;
 begin
-  foreach v_ts in array array['2027-03-10 20:05+00', '2027-03-10 21:05+00'] loop
-    perform set_config('wmt.test_now', v_ts, true);
+  for v_ts in select generate_series('2027-03-10 20:05+00'::timestamptz, '2027-03-10 21:50+00', interval '15 minutes') loop
+    perform set_config('wmt.test_now', v_ts::text, true);
     select * into t from pg_temp.timed('select private.queue_due_notifications()');
     v_total := v_total + t.ms; v_max := greatest(v_max, t.ms); v_locks := greatest(v_locks, t.locks); v_rows := v_rows + coalesce(t.result, 0);
   end loop;
-  insert into load_times values ('reminders queued (21:05 and 22:05)', 2, v_rows, v_total, v_max, v_locks);
+  insert into load_times values ('reminders queued (21:05 to 22:50, every 15 minutes)', 8, v_rows, v_total, v_max, v_locks);
 end $$;
 
 -- 2. The 11pm close: pg_cron calls close_due_days once a minute until nothing is left -------------------------------
