@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Sheet } from '../../components/ui';
+import { Button, HoldButton, Sheet } from '../../components/ui';
 import { signOutEverywhere } from '../../lib/auth';
 import s from './You.module.css';
 
@@ -40,9 +40,9 @@ export function SignOutEverywhere() {
             </p>
           )}
           <div className={s.actions}>
-            <Button block disabled={busy} onClick={() => void onConfirm()}>
+            <HoldButton block disabled={busy} onConfirm={() => void onConfirm()}>
               {busy ? 'Signing out…' : 'Sign out everywhere'}
-            </Button>
+            </HoldButton>
           </div>
         </Sheet>
       )}

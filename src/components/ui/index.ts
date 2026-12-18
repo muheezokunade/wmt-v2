@@ -1,7 +1,8 @@
 export { Bell } from './Bell';
 export { BuildBadge } from './BuildBadge';
 export { BottomNav } from './BottomNav';
-export { Button, ButtonLink, TextButton, TextLink } from './Button';
+export { Button, ButtonLink, TextButton, TextLink, type Progress } from './Button';
+export { HoldButton } from './HoldButton';
 export { Chip, ChipGroup, type Pillar } from './Chip';
 export { FieldError } from './FieldError';
 export { GoalRing } from './GoalRing';

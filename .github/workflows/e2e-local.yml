@@ -61,10 +61,15 @@ jobs:
         if: steps.scope.outputs.prose != 'true'
         with:
           version: 2.122.1
-      - name: Start Supabase in this runner
+      - name: Start local Supabase and install Playwright browsers
         if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         run: |
+          # The browsers need npm ci but no database or test credentials.
+          npx playwright install --with-deps chromium webkit &
+          browsers=$!
+          trap 'kill "$browsers" 2>/dev/null || true' EXIT
+
           # A pull of Supabase's images can hit the registry's rate limit ("Rate exceeded", 15 Dec on
           # #341). Stop what came up and try once more after a minute.
           up() { supabase start -x studio,imgproxy,vector,logflare,supavisor; }
@@ -74,6 +79,9 @@ jobs:
             sleep 60
             up
           fi
+          # A failed install must fail this step even if Supabase is healthy.
+          wait "$browsers"
+          trap - EXIT
           status=$(supabase status -o json)
           pick() { echo "$status" | jq -r "$1 // empty"; }
           url=$(pick '.API_URL'); anon=$(pick '.ANON_KEY'); service=$(pick '.SERVICE_ROLE_KEY'); db=$(pick '.DB_URL')
@@ -119,9 +127,6 @@ jobs:
             sleep 2
           done
           cat files-worker.log; echo "::error::The files Worker didn't come up on :8789"; exit 1
-      - name: Browser for Playwright
-        if: steps.scope.outputs.prose != 'true'
-        run: npx playwright install --with-deps chromium webkit
       - name: Test members (the same setup as the staging run)
         if: steps.scope.outputs.prose != 'true'
         run: |
@@ -163,6 +168,20 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
           npx playwright test --grep "screens in (plain|dawn|dusk)" --reporter=list --output=test-results/slept-off-looks
+      # UI-MOTION: the animations are off in the build above (as in production). Here a dev server has them
+      # on, with Looks on, for every test named "UI-MOTION ...", including the reduce-motion ones.
+      - name: "UI-MOTION (a dev server with Motion and Looks on)"
+        timeout-minutes: 10
+        env:
+          PREVIEW_URL: http://127.0.0.1:5177
+          MOTION_ON: '1'
+          LOOKS_ON: '1'
+        run: |
+          VITE_MOTION=true VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5177 --strictPort > motion.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
+          npx playwright test --grep "UI-MOTION" --reporter=list --output=test-results/motion
       - name: Check whether this PR changes visual looks
         id: looks_scope
         if: github.event_name == 'pull_request' && steps.scope.outputs.prose != 'true'

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, Row, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -117,9 +118,11 @@ function ThisMonth({
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
   const themed = useThemed();
+  const motion = useMotion();
   const name = monthName(month).toUpperCase();
 
-  if (loading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
+  // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
+  if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
 
   if (!goals?.length) {
     return (
@@ -278,9 +281,28 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
   );
 }
 
+/** UI-MOTION: the Goals loading outline: a ring and two lines per goal, in the list's own spacing. */
+function GoalsSkeleton() {
+  return (
+    <div aria-busy="true" role="status" className={s.goalsSkeleton}>
+      <span className={s.srOnlyText}>Loading your goals</span>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={s.goalSkeleton}>
+          <Skeleton className={s.goalSkeletonRing} />
+          <span className={s.goalSkeletonLines}>
+            <Skeleton width={`${62 - i * 9}%`} height={14} />
+            <Skeleton width={`${40 + i * 6}%`} height={12} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Archive({ spaceId, userId, before }: { spaceId: string; userId: string | null; before: string }) {
   const months = usePastMonths(spaceId, userId, before);
-  if (months.isLoading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
+  const motion = useMotion();
+  if (months.isLoading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
   if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>

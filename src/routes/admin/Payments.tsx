@@ -10,9 +10,15 @@ import {
 import s from './Payments.module.css';
 import a from './Admin.module.css';
 import { formatDateTimeIn } from '../../lib/time';
+import { usePlanChoices } from '../../lib/membership';
+import { supabase } from '../../lib/supabase';
+import { MemberPlans } from './MemberPlans';
 
+type Due = { amount_kobo: number; currency: string; months: number };
 type Actions = {
-  mark: (member: string, reference: string) => Promise<void>;
+  mark: (member: string, reference: string, expectedKobo?: number) => Promise<void>;
+  /** PLANS-01: what "Mark paid" would record for her (her plan, or the longer one she moves to). */
+  due?: (member: string) => Promise<Due | null>;
   refund: (payment: string, reason: string) => Promise<string>;
   settle: (exit: string, settlement: 'collected' | 'waived', reference: string) => Promise<void>;
 };
@@ -40,6 +46,7 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
       const detail = code === 'payment_reference_in_use' ? 'That reference has already been recorded.'
         : code === 'provider_confirmation_unavailable' ? 'Paystack hasn’t confirmed the request. Retrying uses the same refund reference.'
           : code === 'membership_cancel_pending' ? 'This member is scheduled to leave.'
+            : code === 'amount_changed' ? 'Her plan has changed since this opened. Close it and open it again to see what it records.'
             : code === 'second_step_required' ? 'Refunds need your authenticator code. Sign out, sign back in with the code, then try again.'
               : 'Couldn’t save this change. Check the details and try again.';
       setResult({ text: detail, error: true });
@@ -53,7 +60,36 @@ function PaymentForm({ label, help, button, submit, min = 3, max = 300 }: {
   </form>;
 }
 
-function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment; duplicate: boolean; actions: Actions }) {
+/**
+ * Mark membership paid. PLANS-01: when the Space can tell (admin_membership_due), it first says what it records
+ * ("₦50,000 for 12 months"), whether or not longer plans are switched on now, and sends that amount, so a transfer for a
+ * different plan is refused rather than recorded as the wrong length. Mark paid waits for that answer; if the question
+ * fails it says so and doesn't record.
+ */
+function MarkPaid({ member, actions }: { member: string; actions: Actions }) {
+  const [due, setDue] = useState<Due | null | 'failed' | 'asking'>(actions.due ? 'asking' : null);
+  const [asked, setAsked] = useState(false);
+  function opened(event: React.SyntheticEvent<HTMLDetailsElement>) {
+    if (!event.currentTarget.open || asked || !actions.due) return;
+    setAsked(true);
+    void actions.due(member).then((answer) => setDue(answer ?? null)).catch(() => setDue('failed'));
+  }
+  const known = due !== null && typeof due === 'object' ? due : null;
+  return <details onToggle={opened}>
+    <summary>Mark membership paid</summary>
+    {known && <p>This records {amountLabel(known.amount_kobo, known.currency)} for {known.months === 1 ? '1 month' : `${known.months} months`}. Check it
+      matches the payment you received.</p>}
+    {due === 'failed' && <p role="alert">Couldn’t check what this records. Close it and open it again.</p>}
+    {due === 'asking' && asked && <p role="status">Checking what this records…</p>}
+    {due === 'asking' || due === 'failed' ? null : <PaymentForm label="Payment reference" help="Enter the reference from the payment already received, with at least six characters."
+      min={6} max={100} button="Mark paid" submit={async (reference) => {
+        await (known ? actions.mark(member, reference, known.amount_kobo) : actions.mark(member, reference));
+        return 'Membership payment recorded.';
+      }} />}
+  </details>;
+}
+
+function PaymentHistory({ payment, duplicate, actions, longPlans = false }: { payment: AdminPayment; duplicate: boolean; actions: Actions; longPlans?: boolean }) {
   const canRefund = payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
@@ -66,6 +102,9 @@ function PaymentHistory({ payment, duplicate, actions }: { payment: AdminPayment
     {canRefund && <details>
       <summary>{payment.refund === 'reserved' ? 'Retry refund request' : 'Refund payment'}</summary>
       <p>Send a full refund to the original payment method.</p>
+      {/* PLANS-01 (Muheez, 18 Dec): no refunds for leaving early, on any plan. */}
+      {longPlans && <p>Leaving early isn&apos;t refunded, on any plan: a member who cancels keeps access to the end of what she paid for.
+        Refund only a mistake, such as a payment made twice.</p>}
       <PaymentForm label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
         submit={async (value) => {
           const result = await actions.refund(payment.id, value);
@@ -143,8 +182,8 @@ const LISTS: Array<['members' | PaymentFilter, string]> = [
 ];
 const PAGE = 20;
 
-export function PaymentsScreen({ data, owner, actions, onExport }: {
-  data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void;
+export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false }: {
+  data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void; longPlans?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
@@ -212,16 +251,9 @@ export function PaymentsScreen({ data, owner, actions, onExport }: {
         <h2>{member.name}</h2>
         {member.paid_until && <p>Paid through {formatDate(member.paid_until)}</p>}
         {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
-        {owner && member.membership === 'active' && <details>
-          <summary>Mark membership paid</summary>
-          <PaymentForm label="Payment reference" help="Enter the reference from the payment already received, with at least six characters."
-            min={6} max={100} button="Mark paid" submit={async (reference) => {
-              await actions.mark(member.id, reference);
-              return 'Membership payment recorded.';
-            }} />
-        </details>}
+        {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} />}
         <h3>Payments</h3>
-        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions}
+        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans}
           duplicate={openDuplicate(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
         <h3>Early-exit charges</h3>
@@ -239,11 +271,19 @@ export function Component() {
   const allowed = space.role === 'owner' || space.role === 'admin';
   const overview = useAdminPayments(space.id, user, allowed);
   const reconciliation = useLatestReconciliation(space.id, allowed);
+  // PLANS-01: switched off, nothing below changes.
+  const longPlans = Boolean(usePlanChoices(space.id, allowed ? user ?? null : null).data?.on);
   const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
   const actions: Actions = {
-    mark: async (member, reference) => {
-      await writeAdminPayment('admin_mark_membership_paid', { p_space: space.id, p_user: member, p_reference: reference });
+    mark: async (member, reference, expectedKobo) => {
+      await writeAdminPayment('admin_mark_membership_paid', { p_space: space.id, p_user: member, p_reference: reference,
+        ...(expectedKobo !== undefined ? { p_expected_kobo: expectedKobo } : {}) });
       await refresh();
+    },
+    due: async (member) => {
+      const { data, error } = await supabase().rpc('admin_membership_due', { p_space: space.id, p_user: member });
+      if (error) throw error;
+      return data as Due | null;
     },
     refund: async (payment, reason) => {
       try { return await startRefund(space.id, payment, reason); }
@@ -281,7 +321,8 @@ export function Component() {
                 </Button>
               </section>
             : <ReconciliationReport report={reconciliation.data} />}
-          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} />
+          {longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />}
+          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;
