@@ -302,7 +302,11 @@ jobs:
           url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           for attempt in 1 2 3 4; do
             rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
-            if git fetch -q --depth 1 origin e2e-screens 2>/dev/null; then git checkout -q -b e2e-screens FETCH_HEAD
+            # Fetch trees first, then check out only this PR's folder. No
+            # other PR's screenshots are needed to publish the replacement.
+            if git fetch -q --depth 1 --filter=blob:none origin e2e-screens 2>/dev/null; then
+              git sparse-checkout set --no-cone "/pr-$PR/"
+              git checkout -q -b e2e-screens FETCH_HEAD
             else git checkout -q --orphan e2e-screens
               printf '# e2e screenshots\n\nOne folder per pull request: the latest end-to-end run'"'"'s screenshot of every main screen at 390, 820 and 1440 px. Written by the local e2e workflow; nothing here is app code.\n' > README.md
             fi
