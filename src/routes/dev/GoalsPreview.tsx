@@ -6,11 +6,13 @@ import { AuthContext } from '../../lib/auth';
 import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
+import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 
 /**
  * /dev/goals: the D-01 screens with sample data and no sign-in, to check them against the canvas
  * (Goals, GoalEditor, PlanMonth). Nothing here talks to Supabase. The real screens are child
  * routes: /dev/goals (?progress for part way through the month), /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
+ * G-WR: ?weekly=open, done or closed shows the weekly review (card and /dev/goals/week) as if the Space had it on.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
@@ -44,6 +46,23 @@ function sampleGoals(month: string): Goal[] {
   ];
 }
 
+/** G-WR: a sample week for the weekly review: open (Sunday), done (saved) or closed (mid-week). */
+function sampleWeek(today: Date, state: string): WeeklyReview {
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  return {
+    enabled: true, open: state !== 'closed', week: iso(monday), opens_on: iso(sunday), closes_at: `${iso(sunday)}T22:00:00Z`,
+    goals: [
+      { id: 'g1', title: 'Pray all five on time', pillar: 'faith', planned: 7, done: 6, pct: 86, aim: null, next_aim: null },
+      { id: 'g2', title: 'Walk 8,000 steps a day', pillar: 'health', planned: 6, done: 3, pct: 50, aim: 4, next_aim: state === 'done' ? 4 : null },
+      { id: 'g3', title: 'Finish the Arabic course', pillar: 'learning', planned: 3, done: 2, pct: 67, aim: null, next_aim: null },
+      { id: 'g4', title: 'Ship the new website', pillar: 'work', planned: 5, done: 5, pct: 100, aim: null, next_aim: null },
+    ],
+    review: state === 'done' ? { aims: [{ goal_id: 'g2', days: 4 }], reflection: 'Walk after Asr, not after Isha.', saved_at: new Date().toISOString() } : null,
+  };
+}
+
 export function GoalsPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
@@ -61,6 +80,8 @@ export function GoalsPreview() {
         { title: 'Finish the Qur’an twice', pillar: 'faith' }, { title: 'Walk 6,000 steps every day', pillar: 'health' }, { title: 'Learn data analysis', pillar: 'learning' },
       ]);
     }
+    const weekly = new URLSearchParams(window.location.search).get('weekly');
+    qc.setQueryData(weeklyReviewKey(SPACE.id, USER.id), weekly ? sampleWeek(today, weekly) : { enabled: false });
     return qc;
   });
   return (

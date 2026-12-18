@@ -20,6 +20,8 @@ jobs:
   e2e:
     name: End-to-end on a local Supabase (390, 820, 1440)
     runs-on: ubuntu-latest
+    outputs:
+      prose: ${{ steps.scope.outputs.prose }}
     timeout-minutes: 45
     env:
       PROJECT_REF: local
@@ -31,15 +33,36 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      # Compare the PR merge tree to its base without the 300-file limit of
+      # workflow path filters. An empty or unreadable diff runs the full suite.
+      - name: Detect prose-only changes
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . \
+              ':(exclude,glob)docs/**/*.md' ':(exclude)README.md' ':(exclude)AGENTS.md' &&
+             git diff --quiet --no-renames "$BASE_SHA" HEAD -- docs/design; then
+            if git diff --quiet "$BASE_SHA" HEAD; then exit 0; else status=$?; fi
+            if [[ "$status" == 1 ]]; then
+              echo "prose=true" >> "$GITHUB_OUTPUT"
+              echo "Only prose changed. No browser tests or screenshots needed." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
       - uses: actions/setup-node@v4
+        if: steps.scope.outputs.prose != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
+        if: steps.scope.outputs.prose != 'true'
       - uses: supabase/setup-cli@v1
+        if: steps.scope.outputs.prose != 'true'
         with:
           version: 2.122.1
       - name: Start Supabase in this runner
+        if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         run: |
           # A pull of Supabase's images can hit the registry's rate limit ("Rate exceeded", 15 Dec on
@@ -72,8 +95,10 @@ jobs:
       # As production is built: Dawn, Dusk and Auto on. Nobody in these tests has chosen, so they run in Dawn or Dusk by the
       # time of day. Plain is checked in "Screens in Plain, Dawn and Dusk" below and by scripts/looks.
       - name: Build the app against it
+        if: steps.scope.outputs.prose != 'true'
         run: VITE_LOOKS=true npm run build
       - name: Serve the build (wrangler pages dev, like the Pages preview)
+        if: steps.scope.outputs.prose != 'true'
         run: |
           nohup npx --yes wrangler@4 pages dev dist --ip 127.0.0.1 --port 8788 > wrangler.log 2>&1 &
           for i in $(seq 1 60); do
@@ -82,6 +107,7 @@ jobs:
           done
           cat wrangler.log; echo "::error::The build didn't come up on $PREVIEW_URL"; exit 1
       - name: Files Worker (the real handler, files kept in memory)
+        if: steps.scope.outputs.prose != 'true'
         run: |
           # e2e/local/files-worker.ts: sign-in, RLS and file checks as in workers/files; no R2, no account.
           nohup npx --yes wrangler@4 dev --config e2e/local/files-worker.toml --ip 127.0.0.1 --port 8789 \
@@ -94,8 +120,10 @@ jobs:
           done
           cat files-worker.log; echo "::error::The files Worker didn't come up on :8789"; exit 1
       - name: Browser for Playwright
+        if: steps.scope.outputs.prose != 'true'
         run: npx playwright install --with-deps chromium webkit
       - name: Test members (the same setup as the staging run)
+        if: steps.scope.outputs.prose != 'true'
         run: |
           node e2e/setup-member.mjs
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-member.sql
@@ -113,13 +141,17 @@ jobs:
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/time.json)" -v owner="$(jq -r .email e2e/.auth/timeowner.json)" -f e2e/setup-more-time.sql
           psql "$DB_URL" -q -f e2e/setup-share-cards.sql   # CARD-02: for e2e/new-share-cards.spec.ts
           echo "SHARE_CARDS=1" >> "$GITHUB_ENV"
+          node e2e/setup-belt.mjs space   # MT-01: someone with no Space, for e2e/new-space.spec.ts
+          psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/space.json)" -f e2e/setup-new-space.sql
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-shop.sql   # G-05: for e2e/coin-shop.spec.ts
           echo "COIN_SHOP=1" >> "$GITHUB_ENV"
       - name: Playwright
+        if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 30
         run: npx playwright test
       # Any test named "... screens in plain", "... in dawn" or "... in dusk" runs here too: nothing to add to this list.
       - name: "Screens in Plain, Dawn and Dusk (a dev server with Looks on)"
+        if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5176
@@ -133,7 +165,7 @@ jobs:
           npx playwright test --grep "screens in (plain|dawn|dusk)" --reporter=list --output=test-results/slept-off-looks
       - name: Check whether this PR changes visual looks
         id: looks_scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.scope.outputs.prose != 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -186,7 +218,7 @@ jobs:
           done
           node scripts/looks/check.mjs
       - name: Summary
-        if: always()
+        if: always() && steps.scope.outputs.prose != 'true'
         run: |
           if [ -f test-results/results.json ]; then
             node -e "const s=require('./test-results/results.json').stats;console.log(s.expected+' passed, '+s.unexpected+' failed, '+s.flaky+' flaky, '+s.skipped+' skipped')" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -204,7 +236,7 @@ jobs:
           echo "--- database errors"
           docker logs supabase_db_wmt-v2 2>&1 | grep -E 'ERROR' | sed -E 's/^.*ERROR: +//' | sort | uniq -c | sort -rn | head -30 || true
       - name: Report
-        if: always()
+        if: always() && steps.scope.outputs.prose != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: e2e-local-${{ github.event.pull_request.head.sha || github.sha }}
@@ -219,7 +251,7 @@ jobs:
   report:
     name: Result comment and screenshots to the e2e-screens branch
     needs: e2e
-    if: always() && github.event_name == 'pull_request' && needs.e2e.result != 'skipped' && needs.e2e.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
+    if: always() && github.event_name == 'pull_request' && needs.e2e.outputs.prose != 'true' && needs.e2e.result != 'skipped' && needs.e2e.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:

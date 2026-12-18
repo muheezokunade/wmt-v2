@@ -170,8 +170,13 @@ export function Component() {
       );
     });
     if (result.refused.length) {
+      // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
+      const paused = result.refused.some((r) => r.reason === 'space_paused');
+      if (paused) void queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
       setNotice(
-        result.refused.some((r) => r.reason === 'ticking_blocked')
+        paused
+          ? "A tick wasn't saved: that Space is paused, and days don't count while it is."
+          : result.refused.some((r) => r.reason === 'ticking_blocked')
           ? "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed)."
           : result.refused.some((r) => r.reason === 'day_locked')
             ? "A tick wasn't saved: that day had already locked."
@@ -339,17 +344,21 @@ export function Component() {
           ? 'Ticking is paused until your membership is paid.'
           : 'Ticking is paused until your membership is renewed.'
         : afterTrial
-          ? `Your free trial has ended. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
+          ? `${sub.under_notice ? `${space.name} isn’t free any more` : 'Your free trial has ended'}. Pay${fee ? ` ${fee}` : ''}${by ? ` by ${by}` : ''} to keep ticking.`
           : `Your membership payment didn't go through. Renew${by ? ` by ${by}` : ''} to keep ticking.`,
       action: { label: afterTrial ? 'Pay' : 'Renew', to: '/you/membership' },
     });
   }
   // PAY-07 (DEC-20): from day 8 of the trial (its last 3 days), asked to pay.
-  if (sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) - 3 * 86_400_000 <= now && Date.parse(sub.trial_ends_at) > now) {
+  // MT-05: here before the Space had a price: told from the start, and again for the last 3 days.
+  const lastDays = Boolean(sub?.trial_ends_at && Date.parse(sub.trial_ends_at) - 3 * 86_400_000 <= now);
+  if (sub?.status === 'trialing' && sub.trial_ends_at && (lastDays || sub.under_notice) && Date.parse(sub.trial_ends_at) > now) {
     cards.push({
-      id: `trial-pay:${sub.trial_ends_at.slice(0, 10)}`,
-      text: `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
-      action: { label: 'Pay', to: '/you/membership' },
+      id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
+      text: sub.under_notice
+        ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
+        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
+      action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".

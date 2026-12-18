@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+async function noAxeFailures(page: Page, name: string) {
+  await page.evaluate(axe);
+  expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({
+    // The previews stand alone, without the app's own <main>.
+    rules: { region: { enabled: false }, 'landmark-one-main': { enabled: false } },
+  })).violations.map((v) => `${v.id}: ${JSON.stringify(v.nodes.map((n) => n.target))}`)), name).toEqual([]);
+}
+
+// MT-02, made-up data and no sign-in, at 390, 820 and 1440. The rules, and who may save, are in mt02_owner_settings.test.sql.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`MT-02: Space settings screens in ${look}`, async ({ page }, testInfo) => {
+    test.slow();
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    const check = async (name: string) => {
+      await checkScreen(page, testInfo, seen, `space-settings-${name}-${look}`, 'Space settings');
+      await noAxeFailures(page, name);
+    };
+    await page.goto('/dev/you/space');
+    const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
+    else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await expect(page.getByText('Day closes: 10pm to 11pm · Donation: none to ₦5,000')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    await check('full');
+    await page.getByRole('group', { name: 'The day closes at' }).getByText('9pm').click();
+    await page.getByLabel('Price a month (₦)').fill('');
+    await expect(page.getByText('2 unsaved changes')).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('Add a price of ₦100 or more.')).toBeVisible();
+    await page.getByRole('button', { name: /^Stop .*SampleInviteOne_$/ }).click();
+    await expect(page.getByRole('button', { name: 'Stop this link' })).toBeVisible();
+    await check('changing');
+    await page.goto('/dev/you/space?new&free');
+    await expect(page.getByText(/No links are working right now/)).toBeVisible();
+    await expect(page.getByText(/it stays free until WMT approves it/)).toBeVisible();
+    await expect(page.getByRole('switch', { name: /A donation/ })).toHaveCount(0);
+    await check('new');
+  });
+}
