@@ -29,7 +29,7 @@ app repeats a few rules only to answer instantly (see Known debt).
 story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`, `src/routes/learn`,
 `src/routes/money`, `src/routes/donations`), missed days and grace (`src/routes/missed`,
 `src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the inbox (`src/routes/notifications`),
-You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), sign-in (`src/routes/auth`),
+You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
 `/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
 first bundle (first route ≤ 200 KB compressed, checked in CI).
@@ -49,7 +49,7 @@ first bundle (first route ≤ 200 KB compressed, checked in CI).
 - **The day engine** (`20261209090000_day_engine.sql` and later): `task_days` hold ticks (each with a
   `mutation_id`, so a retry never counts twice); `private.close_member_day` scores a day into `day_results`
   (perfect, met at the Space standard, missed, or leave/free/no tasks), pays day coins and XP, and raises
-  missed-day items (`miss_items`). A late tick (synced within 14 days, DEC-22) re-scores with reversing rows.
+  missed-day items (`miss_items`). A late tick (synced within 2 hours of the cutoff, AUD-01; DEC-22 allowed 14 days) re-scores with reversing rows.
 - **Functions** are `security definer`, `set search_path = ''`, check the caller and revoke `public` and
   `anon` (`docs/security/f19-definer-inventory.md`; `f19-anon-execute.yml` fails if a definer function
   in `public` is executable by `anon`).
@@ -148,8 +148,9 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
   `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
   `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
   (`f13-release-gate.yml`, smoke and rollback) and `LIVE_WORKERS` control.
-- **Dawn and Dusk** (TH-01) are built into the app and switched off unless it's built with `VITE_LOOKS=true`
-  (`src/lib/looks.ts`).
+- **Dawn and Dusk** (TH-01) show when the app is built with `VITE_LOOKS=true` (`src/lib/looks.ts`), as previews and
+  production are. A member who hasn't chosen starts in Auto. The repository variable `LOOKS_OFF` set to `true`, then a new
+  `main` build, puts everyone back on Plain.
 - **Feature switches without a deploy:** `LIVE_WORKERS` (which production Workers the app uses),
   `STAGING_DISABLED_CAPABILITIES`, and per-Space pauses for checkouts and uploads (F-13, #350).
 - Runbooks: `docs/runbooks/go-live.md`, `migration-switch.md`, `backups.md`, `deployment-safety.md`,
@@ -177,8 +178,9 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 - **Free tiers until go-live** (Dec-01, Workers Free, Supabase Free on staging): 5 crons per account and
   50 subrequests per Worker run shape the jobs (A-03, AP-08); production moves to Supabase Pro.
 - **Ledgers, not balances** (G-03): exact rebuilds and audits; costs more rows (retention, A-06).
-- **Offline-first ticks with a 14-day sync window** (DEC-22): members in poor signal don't lose a day; a
-  late tick re-scores with reversing rows. Went against the review's advice; watched in the beta.
+- **Offline-first ticks with a 2-hour sync window** (DEC-22, narrowed from 14 days by AUD-01): the phone's
+  tick time can't be checked, so a 14-day window let a member backdate a missed day to perfect. A tick
+  made before the cutoff still counts if it syncs within 2 hours; older days reopen only through I slept off.
 - **Web push, not native apps:** one codebase; iPhone needs the Home Screen install (iOS 16.4+).
 - **One Paystack account, owners paid outside the app** (Dec-55): no subaccounts to manage; manual payouts.
 - **Synthetic e2e members per PR and per run** instead of shared fixtures: no races between PRs; costs
@@ -231,7 +233,7 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 
 **App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
 `src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
-`src/routes/grace`, `src/routes/learn`, `src/routes/medals`, `src/routes/missed`, `src/routes/money`,
+`src/routes/grace`, `src/routes/learn`, `src/routes/manifesto`, `src/routes/medals`, `src/routes/missed`, `src/routes/money`,
 `src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`,
 `src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
 `src/routes/you`.
