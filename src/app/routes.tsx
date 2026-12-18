@@ -81,10 +81,14 @@ export const routes: RouteObject[] = [
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).
+          { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
+          // MT-02: the owner's settings for the Space (behind the owner_settings flag).
+          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],
@@ -103,6 +107,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "You" }, path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
       { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      // G-05: rewards for earned coins (behind the coin_shop flag).
+      { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.
       { handle: { title: "Our manifesto" }, path: '/you/manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
       // PAY-02: plan, Pay with Paystack Popup, payments.
@@ -127,6 +133,9 @@ export const routes: RouteObject[] = [
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
+  // MT-01: start a Space of your own, with or without one already (behind the create_space flag).
+  { path: '/spaces/new', lazy: () => import('../routes/spaces/NewSpace') },
+  { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
@@ -201,7 +210,10 @@ export const routes: RouteObject[] = [
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
+      { path: 'shop', lazy: () => import('../routes/shop/Shop') },
+      { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      { path: 'space', lazy: () => import('../routes/admin/Space') },
       { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },

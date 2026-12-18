@@ -11,9 +11,10 @@ import { callError, retryStep, stagingFetch } from './helpers/staging-api.mjs';
 const { SUPABASE_URL: url, SUPABASE_SERVICE_KEY: service, SUPABASE_ANON_KEY: anon } = process.env;
 if (!url || !service || !anon) throw new Error('SUPABASE_URL, SUPABASE_SERVICE_KEY and SUPABASE_ANON_KEY are needed');
 if (!['127.0.0.1', 'localhost'].includes(new URL(url).hostname)) throw new Error('The belt test member is for a local Supabase only');
-// A kind of test member: belt (G-04), time (D-20, asks for more time) or timeowner (D-20, the owner who answers).
+// A kind of test member: belt (G-04), time (D-20, asks for more time), timeowner (D-20, the owner who answers)
+// or space (MT-01, who has no Space yet and starts one).
 const kind = process.argv[2] ?? 'belt';
-if (!['belt', 'time', 'timeowner'].includes(kind)) throw new Error('Unknown kind of test member');
+if (!['belt', 'time', 'timeowner', 'space'].includes(kind)) throw new Error('Unknown kind of test member');
 const tag = (process.env.SIGNUP_TAG ?? 'local').replace(/[^a-z0-9]/gi, '').slice(0, 20) || 'local';
 const email = `qa-${kind}+${tag}-${Date.now().toString(36)}@example.test`;
 
