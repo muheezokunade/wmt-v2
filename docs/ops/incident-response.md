@@ -26,7 +26,7 @@ code or password into chat, an issue, a commit or a log.
 
 | Problem | Step | Undo |
 |---|---|---|
-| Bad charges or a Paystack problem | Pause checkouts for every Space: insert `('payments_checkout', false, 'reason')` into `public.platform_flags` as the service role (exact SQL in [deployment-safety.md](../runbooks/deployment-safety.md#pausing-a-capability-without-a-deploy-f-13-feature-flags)). Members see "Payments are paused. Nothing was charged." | Set `enabled = true` or delete the row |
+| Bad charges or a Paystack problem | Pause checkouts for every Space: set `payments_checkout` to `enabled = false` in `public.platform_flags` as the service role (exact SQL in [deployment-safety.md](../runbooks/deployment-safety.md#pausing-a-capability-without-a-deploy-f-13-feature-flags)). Members see "Payments are paused. Nothing was charged." | Set `enabled = true`. Don't delete the row: a missing row means off (AUD2-08) |
 | Card renewals or retries charging wrongly | Also stop the payments Worker's schedule: Cloudflare dashboard, Workers, `wmt-payments` (production), Settings, Triggers, delete the cron | The next deploy of `workers.yml` puts the cron back |
 | Reminders sending wrongly | Cloudflare dashboard, Workers, `wmt-notify` (production), Settings, Triggers, delete the cron. Nothing more is sent | The next deploy puts it back |
 | Uploads abused | Pause `file_uploads` the same way as checkouts | Same |
