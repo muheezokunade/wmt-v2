@@ -36,13 +36,18 @@ type ReportEvent = { exception?: { values?: { type?: string; value?: string; sta
 
 /**
  * AUD2-11 (re-audit, #27, 18 Dec): the watchdog alerts through Sentry, and once noisy app errors use up Sentry's free
- * monthly quota, its alerts stop too. So the app keeps a quarter of its errors in production (all of them on previews
- * and staging, where we debug), drops known noise and sends the same error from one device once per 10 minutes.
+ * monthly quota, its alerts stop too. So the app samples its errors in production (all of them during the beta: see
+ * PRODUCTION_SAMPLE_RATE), sends all of them on previews and staging, where we debug, drops known noise and sends the
+ * same error from one device once per 10 minutes.
  * The Workers' job and watchdog alerts are never sampled: workers/shared/sentry.ts. Runbook: docs/runbooks/uptime.md.
  */
 export function appSampleRate(build: string | undefined = import.meta.env.VITE_WMT_BUILD): number {
-  return build === 'production' ? 0.25 : 1;
+  return build === 'production' ? PRODUCTION_SAMPLE_RATE : 1;
 }
+// AUD3-SENTRY (re-audit 2, #27, 18 Dec 2026): every production error during the beta, while there are few members
+// and each error matters. Go back to 0.25 after the first busy week of January 2027. The noise filter and the
+// 10-minute repeat limit stay on throughout.
+const PRODUCTION_SAMPLE_RATE = 1;
 
 const NOISE = [
   /^Failed to fetch$/i, // Chrome, offline or the connection dropped
