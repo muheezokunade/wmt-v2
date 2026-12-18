@@ -1,0 +1,72 @@
+-- AUD2-09 (#27, re-audit 18 Dec; PLANS-01 follow-up): a "renews in 7 days" reminder for 3, 6 and 12-month plans,
+-- beside the day-before one every plan gets. Monthly is unchanged. Nothing is charged or changed here.
+
+-- As 20270221570000 left it, plus the week's notice.
+create or replace function private.renewal_reminders()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  n integer := 0;
+  v_fee text;
+begin
+  for r in select s.*, p.amount_kobo, p.currency, m.last4,
+                  private.member_time_zone(s.space_id, s.user_id) as tz,
+                  (m.authorization_code is not null and coalesce(m.reusable, false) and m.disabled_at is null
+                   and c.email is not null) as by_card
+             from public.subscriptions s
+             join public.member_plans p on p.id = coalesce(case when public.feature_enabled('long_plans', s.space_id) then s.next_plan_id end, s.plan_id)
+             left join public.payment_methods m on m.id = s.payment_method_id
+             left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
+            where s.status = 'active' and not s.cancel_at_period_end and s.next_charge_at is not null
+              and s.next_charge_at > private.rules_now() + interval '12 hours'
+              and s.next_charge_at <= private.rules_now() + interval '36 hours' loop
+    v_fee := private.money_text(r.amount_kobo, r.currency);
+    if r.by_card then
+      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership renews tomorrow',
+        v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || '. To use another card, change it in Membership.',
+        '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
+    else
+      perform private.queue_notification(r.space_id, r.user_id, 'system', 'Your membership is due tomorrow',
+        'Pay ' || v_fee || ' from Membership to keep ticking.',
+        '/you/membership', 'renewal-reminder:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
+    end if;
+    n := n + 1;
+  end loop;
+
+  -- AUD2-09: a 3, 6 or 12-month plan also gets a week's notice, so a N50,000 charge is never a surprise. The plan
+  -- charged is the one the renewal uses (her move to a longer one counts only while long_plans is on). Hourly job,
+  -- a day-wide window and one message per renewal date: she gets it once, about 7 days before.
+  for r in select s.*, p.amount_kobo, p.currency, p.interval_months, m.last4,
+                  private.member_time_zone(s.space_id, s.user_id) as tz,
+                  (m.authorization_code is not null and coalesce(m.reusable, false) and m.disabled_at is null
+                   and c.email is not null) as by_card
+             from public.subscriptions s
+             join public.member_plans p on p.id = coalesce(case when public.feature_enabled('long_plans', s.space_id) then s.next_plan_id end, s.plan_id)
+             left join public.payment_methods m on m.id = s.payment_method_id
+             left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
+            where s.status = 'active' and not s.cancel_at_period_end and s.next_charge_at is not null
+              and p.interval_months > 1
+              and s.next_charge_at > private.rules_now() + interval '6 days 12 hours'
+              and s.next_charge_at <= private.rules_now() + interval '7 days 12 hours' loop
+    v_fee := private.money_text(r.amount_kobo, r.currency);
+    if r.by_card then
+      perform private.queue_notification(r.space_id, r.user_id, 'system',
+        'Your ' || r.interval_months || '-month membership renews in 7 days',
+        v_fee || ' from your card' || coalesce(' ending ' || r.last4, '') || ' on ' || to_char(r.next_charge_at at time zone r.tz, 'FMDD Mon')
+          || '. To change your card, or to cancel, open Membership.',
+        '/you/membership', 'renewal-week:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
+    else
+      perform private.queue_notification(r.space_id, r.user_id, 'system',
+        'Your ' || r.interval_months || '-month membership is due in 7 days',
+        'Pay ' || v_fee || ' from Membership by ' || to_char(r.next_charge_at at time zone r.tz, 'FMDD Mon') || ' to keep ticking.',
+        '/you/membership', 'renewal-week:' || r.id || ':' || (r.next_charge_at at time zone r.tz)::date);
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
