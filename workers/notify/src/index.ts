@@ -16,7 +16,7 @@ export default {
     const emailOn = env.EMAIL_SEND === 'true' && transportFor(env) !== null;
     const started = Date.now();
     const work =
-      run(env, sendPush, REQUEST_BUDGET - 1 - (emailOn ? EMAIL_REQUESTS : 0))
+      run(env, sendPush, Math.min(2 + 3, REQUEST_BUDGET - 1 - (emailOn ? EMAIL_REQUESTS : 0)))
         .then((r) => console.log(`notify: ${r.mode}, ${r.claimed} claimed, ${r.sent} sent, ${r.failed} failed, ${r.gone} devices gone`))
         // D-08: then urgent reminders by email for members with no phone (off until a provider is chosen).
         .finally(() => runEmail(env, transportFor(env))
