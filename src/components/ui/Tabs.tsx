@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useMotion } from '../../lib/motion';
 import s from './Header.module.css';
 import { useThemed } from './sky';
 
@@ -15,6 +16,19 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
   // scrolled into view, so members find the last ones. UI-03: the fade is wide enough to see, and the
   // left edge fades too once the row is scrolled, so a tab hidden at either end shows.
   const [more, setMore] = useState(false);
+  // UI-MOTION: one bar that slides to the chosen tab (250 ms), in place of each tab's own underline.
+  const motion = useMotion();
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!motion) return;
+    const place = () => {
+      const tab = refs.current[tabs.findIndex((t) => t.id === value)];
+      setBar(tab ? { x: tab.offsetLeft, w: tab.offsetWidth } : null);
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [motion, value, tabs]);
   const [less, setLess] = useState(false);
   const themed = useThemed();
   const measure = () => {
@@ -52,7 +66,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
     refs.current[next]?.focus();
   };
   return (
-    <div ref={list} className={s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} onScroll={measure}>
+    <div ref={list} className={s.tabs} role="tablist" aria-label={label} data-more={more || undefined} data-less={less || undefined} data-pill={(motion && bar) || undefined} onScroll={measure}>
       {tabs.map((t, i) => (
         <button
           key={t.id}
@@ -70,6 +84,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
           {t.label}
         </button>
       ))}
+      {motion && bar && <span className={s.pill} aria-hidden="true" style={{ transform: `translateX(${bar.x}px)`, width: bar.w }} />}
     </div>
   );
 }

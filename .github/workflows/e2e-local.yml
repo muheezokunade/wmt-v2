@@ -161,6 +161,20 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
           npx playwright test --grep "screens in (plain|dawn|dusk)" --reporter=list --output=test-results/slept-off-looks
+      # UI-MOTION: the animations are off in the build above (as in production). Here a dev server has them
+      # on, with Looks on, for every test named "UI-MOTION ...", including the reduce-motion ones.
+      - name: "UI-MOTION (a dev server with Motion and Looks on)"
+        timeout-minutes: 10
+        env:
+          PREVIEW_URL: http://127.0.0.1:5177
+          MOTION_ON: '1'
+          LOOKS_ON: '1'
+        run: |
+          VITE_MOTION=true VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5177 --strictPort > motion.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS -o /dev/null "$PREVIEW_URL/" && break; sleep 1; done
+          npx playwright test --grep "UI-MOTION" --reporter=list --output=test-results/motion
       - name: Check whether this PR changes visual looks
         id: looks_scope
         if: github.event_name == 'pull_request' && steps.scope.outputs.prose != 'true'

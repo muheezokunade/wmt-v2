@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, SubHeader } from '../../components/ui';
+import { HoldButton, SubHeader } from '../../components/ui';
 import { signOut, signOutEverywhere } from '../../lib/auth';
 import { requestAccountDeletion } from '../../lib/you';
 import s from './You.module.css';
@@ -50,9 +50,9 @@ export function Component() {
           </p>
         )}
         <div className={s.actions}>
-          <Button className={s.danger} disabled={busy || typed.trim() !== 'DELETE'} onClick={() => void onDelete()}>
+          <HoldButton className={s.danger} disabled={busy || typed.trim() !== 'DELETE'} onConfirm={() => void onDelete()}>
             {busy ? 'Deleting…' : 'Delete my account'}
-          </Button>
+          </HoldButton>
         </div>
       </div>
     </>

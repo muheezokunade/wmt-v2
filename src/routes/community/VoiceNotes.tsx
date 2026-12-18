@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
 import { formatDuration } from '../../components/ui/constants';
 import { PlayIcon } from '../../components/ui/icons';
 import { useFileLink } from '../../lib/files';
@@ -89,10 +89,10 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
         <Sheet title={asking.mine ? 'Delete your voice note?' : `Remove ${asking.name ?? 'this member'}'s voice note?`} closeLabel="Cancel" onClose={close}>
           <p className={s.sheetText}>It can&apos;t be brought back. Someone who already has it open can play it for up to 10 more minutes. The missed day stays as it is.</p>
           {remove.isError && <p className={s.error} role="alert">That didn&apos;t work. Check your connection and try again.</p>}
-          <Button block disabled={remove.isPending}
-            onClick={() => remove.mutate(asking.id, { onSuccess: () => { setNotice(asking.mine ? 'Your voice note was deleted.' : 'The voice note was removed.'); close(); } })}>
+          <HoldButton block disabled={remove.isPending}
+            onConfirm={() => remove.mutate(asking.id, { onSuccess: () => { setNotice(asking.mine ? 'Your voice note was deleted.' : 'The voice note was removed.'); close(); } })}>
             {remove.isPending ? 'Deleting…' : asking.mine ? 'Delete' : 'Remove'}
-          </Button>
+          </HoldButton>
         </Sheet>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, SubHeader } from '../../components/ui';
+import { Button, Hero, HoldButton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -394,9 +394,9 @@ export function Component() {
                     <Button variant="secondary" disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
                       Keep my membership
                     </Button>
-                    <Button className={s.danger} disabled={cancelPhase === 'cancelling'} onClick={() => void confirmCancel()}>
+                    <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
                       {cancelPhase === 'cancelling' ? 'Cancelling…' : quote.amount_kobo > 0 ? `Cancel and owe ${naira(quote.amount_kobo)}` : 'Cancel membership'}
-                    </Button>
+                    </HoldButton>
                   </div>
                 </div>
               )
