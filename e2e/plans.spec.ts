@@ -76,8 +76,15 @@ for (const look of LOOKS) {
     await expect(group).toBeVisible();
     await expect(page.getByRole('radio', { name: /Monthly/ })).toBeChecked();
     await expect(group).toContainText('2 months free');
+    // PLANS-UI: cards with 12 months marked Best value and 6 months Popular; a tap anywhere on a card picks it.
+    await expect(group.locator('label', { hasText: '12 months' })).toContainText('Best value');
+    await expect(group.locator('label', { hasText: '6 months' })).toContainText('Popular');
+    await group.locator('label', { hasText: '6 months' }).click({ position: { x: 24, y: 70 } });
+    await expect(page.getByRole('radio', { name: /6 months/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Pay ₦26,000' })).toBeVisible();
     await page.getByRole('radio', { name: /12 months/ }).check();
     await expect(page.getByRole('button', { name: 'Pay ₦50,000' })).toBeVisible();
+    await expect(page.getByText("Free trial first. Leaving early isn't refunded.")).toBeVisible();
     // Each choice is a full-width row a thumb can hit.
     const box = await page.getByText('12 months', { exact: true }).locator('xpath=ancestor::label').boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(56);
