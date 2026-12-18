@@ -79,7 +79,7 @@ jobs:
       - name: Verify the dispatched revision contains exactly the reviewed sender source
         run: |
           set -euo pipefail
-          reviewed=e19bbc14c2e9ae0854ecfbf4a4a069ee4f84db2e
+          reviewed=768bb4db0658a9919cec9d886808978d53252f9c
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           [[ "$(git rev-parse HEAD^)" == "$reviewed" ]]
           git diff --quiet "$reviewed" HEAD -- . ':(exclude).github/workflows/staging-jobs.yml' ||
