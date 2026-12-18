@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(50);
+select plan(54);
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email) values
@@ -160,6 +160,11 @@ select is(public.apply_payment_reversal((select v ->> 'reference' from plans_t w
   'PLANS-01: a chargeback on the 6-month payment');
 select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000b1'), now() + interval '4 days 1 hour',
   'PLANS-01: takes its 6 months back (never before now)');
+select is((select (plan_id = '91a00000-0000-4000-8000-000000000002')::text || '/' || coalesce(payment_method_id::text, 'no card')
+             from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000b1'), 'true/no card',
+  'PLANS-01: she is back on monthly, and her card isn''t used again by itself (Reviewer, decision 5)');
+select is((select count(*)::int from public.claim_renewals(50) r where r.email = 'plans-b@example.test'), 0,
+  'PLANS-01: so no renewal charges her card: she gets the renew link, at the monthly price');
 
 -- D pays by transfer: the renew link charges the next plan too.
 insert into public.subscriptions (space_id, user_id, plan_id, next_plan_id, status, current_period_start, current_period_end, next_charge_at)
@@ -201,6 +206,25 @@ values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000
 select is(public.apply_payment_reversal('plans01-old-december', 'chargeback', 500000), 'applied', 'PLANS-01: an old N5,000 payment is charged back');
 select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000c1'),
   now() + interval '14 months' - interval '1 month', 'PLANS-01: it takes back one month, not her 3-month plan''s three');
+
+-- Switched off again (Reviewer, decision 3): a move already chosen is ignored; she renews monthly.
+insert into auth.users (id, email) values ('91a00000-0000-4000-8000-0000000000a7', 'plans-g@example.test');
+insert into public.memberships (space_id, user_id, role) values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a7', 'member');
+insert into public.billing_customers (id, space_id, user_id, email)
+values ('91a00000-0000-4000-8000-0000000000a8', '91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a7', 'plans-g@example.test');
+insert into public.payment_methods (id, space_id, customer_id, authorization_code, channel, reusable, is_default)
+values ('91a00000-0000-4000-8000-0000000000a9', '91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a8',
+        'AUTH_plans01_g', 'card', true, true);
+insert into public.subscriptions (space_id, user_id, plan_id, next_plan_id, status, payment_method_id, current_period_start, current_period_end, next_charge_at)
+values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000a7', '91a00000-0000-4000-8000-000000000002',
+        pg_temp.plan_of(12), 'active', '91a00000-0000-4000-8000-0000000000a9', now() - interval '31 days', now() - interval '1 hour', now() - interval '1 hour');
+update public.platform_flags set enabled = false where key = 'long_plans';
+select is((select (to_jsonb(r) ->> 'amount_kobo')::bigint from public.claim_renewals(50) r where r.email = 'plans-g@example.test'), 500000::bigint,
+  'PLANS-01: switched off, a chosen 12-month move is ignored: her renewal charges N5,000');
+select pg_temp.as_user('91a00000-0000-4000-8000-0000000000a7');
+select is(public.membership_plans('91a00000-0000-4000-8000-000000000001') -> 'next', 'null'::jsonb, 'PLANS-01: and the app is told of no move');
+reset role;
+update public.platform_flags set enabled = true where key = 'long_plans';
 
 -- WMT's monthly fee changes: the monthly plan is replaced, the longer ones stay.
 update public.space_settings set membership_fee_kobo = 600000 where space_id = (select id from public.spaces where slug = 'wmt');

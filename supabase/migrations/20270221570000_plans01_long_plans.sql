@@ -84,7 +84,7 @@ begin
     'mine', (select jsonb_build_object('id', p.id, 'months', p.interval_months, 'amount_kobo', p.amount_kobo, 'currency', p.currency)
                from public.member_plans p where p.id = v_sub.plan_id),
     'next', (select jsonb_build_object('id', p.id, 'months', p.interval_months, 'amount_kobo', p.amount_kobo, 'currency', p.currency)
-               from public.member_plans p where p.id = v_sub.next_plan_id),
+               from public.member_plans p where p.id = case when public.feature_enabled('long_plans', v_sub.space_id) then v_sub.next_plan_id end),
     -- Her first payment chooses the plan: before it (trial, or joining) she can pick any.
     'first_payment', v_sub.id is null or v_sub.current_period_end is null);
 end;
@@ -205,7 +205,8 @@ begin
   -- not whatever the Space's plan is today. A member with no subscription yet takes the Space's plan.
   -- PLANS-01: a move to a longer plan is charged from the next payment on, so that payment is the new plan's.
   if v_sub.plan_id is not null then
-    select * into v_plan from public.member_plans where id = coalesce(v_sub.next_plan_id, v_sub.plan_id);
+    -- PLANS-01 (Reviewer): switched off, a move already chosen is ignored and her own plan is charged.
+    select * into v_plan from public.member_plans where id = coalesce(case when public.feature_enabled('long_plans', v_sub.space_id) then v_sub.next_plan_id end, v_sub.plan_id);
   end if;
   if v_plan.id is null then
     select * into v_plan from public.member_plans where space_id = p_space and active order by created_at limit 1;
@@ -529,6 +530,19 @@ begin
              set status = 'past_due', grace_ends_at = private.rules_now() + interval '5 days', failed_attempts = 0
            where id = v_sub.id and status in ('active', 'past_due');
         end if;
+        -- PLANS-01 (Reviewer, 18 Dec): a 3, 6 or 12-month payment fully refunded or charged back puts her back on the
+        -- Space's monthly plan, and her card is never charged again by itself: if she comes back she pays N5,000
+        -- through the renew link, never another N50,000 taken automatically.
+        if v_months > 1 then
+          update public.subscriptions
+             set plan_id = coalesce((select m.id from public.member_plans m where m.space_id = p.space_id and m.active
+                                      order by m.created_at limit 1), plan_id),
+                 next_plan_id = null, payment_method_id = null
+           where id = v_sub.id;
+          insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+          values (p.space_id, null, 'subscription.back_to_monthly', 'subscriptions', v_sub.id,
+                  jsonb_build_object('reference', p.reference, 'months', v_months, 'kind', p_kind));
+        end if;
       end if;
     end if;
   end if;
@@ -558,7 +572,8 @@ begin
            m.authorization_code, m.reusable, m.disabled_at, c.email
       from public.subscriptions s
       -- PLANS-01: a move to a longer plan starts with this charge.
-      join public.member_plans p on p.id = coalesce(s.next_plan_id, s.plan_id)
+      -- Switched off, a move already chosen is ignored (Reviewer, 18 Dec): she renews on her own plan.
+      join public.member_plans p on p.id = coalesce(case when public.feature_enabled('long_plans', s.space_id) then s.next_plan_id end, s.plan_id)
       left join public.payment_methods m on m.id = s.payment_method_id
       left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
      where s.status in ('active', 'past_due') and not s.cancel_at_period_end
@@ -611,7 +626,7 @@ begin
                   (m.authorization_code is not null and coalesce(m.reusable, false) and m.disabled_at is null
                    and c.email is not null) as by_card
              from public.subscriptions s
-             join public.member_plans p on p.id = coalesce(s.next_plan_id, s.plan_id)
+             join public.member_plans p on p.id = coalesce(case when public.feature_enabled('long_plans', s.space_id) then s.next_plan_id end, s.plan_id)
              left join public.payment_methods m on m.id = s.payment_method_id
              left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
             where s.status = 'active' and not s.cancel_at_period_end and s.next_charge_at is not null
@@ -665,7 +680,8 @@ begin
     and status not in ('ended', 'cancelled') for update;
   if v_sub.cancel_at_period_end then raise exception 'membership_cancel_pending' using errcode = '22023'; end if;
   if v_sub.id is not null then
-    select * into v_plan from public.member_plans where id = coalesce(v_sub.next_plan_id, v_sub.plan_id);
+    -- PLANS-01 (Reviewer): switched off, a move already chosen is ignored and her own plan is charged.
+    select * into v_plan from public.member_plans where id = coalesce(case when public.feature_enabled('long_plans', v_sub.space_id) then v_sub.next_plan_id end, v_sub.plan_id);
   else
     select * into v_plan from public.member_plans where space_id = p_space and active order by created_at, id limit 1;
   end if;
@@ -688,7 +704,7 @@ begin
     returning * into v_payment;
   update public.subscriptions set status = 'active', current_period_start = v_start, current_period_end = v_end,
     next_charge_at = v_end, failed_attempts = 0, grace_ends_at = null, trial_ends_at = null,
-    plan_id = v_plan.id, next_plan_id = null where id = v_sub.id;
+    plan_id = v_plan.id, next_plan_id = case when next_plan_id = v_plan.id then null else next_plan_id end where id = v_sub.id;
 
   insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
   values (p_space, private.current_user_id(), 'payment.marked_paid', 'payments', v_payment.id,
@@ -710,7 +726,8 @@ begin
   if not private.has_role(p_space, '{owner,admin}') then raise exception 'not_allowed' using errcode = '42501'; end if;
   select * into v_sub from public.subscriptions where space_id = p_space and user_id = p_user and status not in ('ended', 'cancelled');
   if v_sub.id is not null then
-    select * into v_plan from public.member_plans where id = coalesce(v_sub.next_plan_id, v_sub.plan_id);
+    -- PLANS-01 (Reviewer): switched off, a move already chosen is ignored and her own plan is charged.
+    select * into v_plan from public.member_plans where id = coalesce(case when public.feature_enabled('long_plans', v_sub.space_id) then v_sub.next_plan_id end, v_sub.plan_id);
   else
     select * into v_plan from public.member_plans where space_id = p_space and active order by created_at, id limit 1;
   end if;
