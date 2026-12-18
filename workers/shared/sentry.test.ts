@@ -27,6 +27,15 @@ describe('Sentry for every Worker (F-08)', () => {
     expect(event.user).toBeUndefined();
   });
 
+  it('AUD2-11: never samples or filters Worker errors, so job and watchdog alerts always reach Sentry', () => {
+    const options = sentryOptions({ SENTRY_DSN: 'https://key@o1.ingest.de.sentry.io/2', SENTRY_ENVIRONMENT: 'production' })!;
+    expect(options.sampleRate).toBe(1);
+    const alert = { exception: { values: [{ type: 'WatchdogError', value: 'WMT watchdog: wmt-close-due-days is late' }] } };
+    expect(options.beforeSend!(alert as never, {} as never)).toBe(alert);
+    const offline = { exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } };
+    expect(options.beforeSend!(offline as never, {} as never)).toBe(offline);
+  });
+
   it('wraps each Worker without changing which handlers it has', () => {
     for (const [entry, original] of [[notifyEntry, notify], [paymentsEntry, payments], [registrationEntry, registration], [quranEntry, quran]] as const) {
       expect(typeof entry.fetch).toBe('function');

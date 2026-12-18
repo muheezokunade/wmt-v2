@@ -14,6 +14,11 @@
 - **Check it works:**
   - **App:** open `/dev/sentry` on a preview and tap **Send a test error**. It shows an event id. In Sentry → `wmt-v2-app` → Issues, find "WMT test error".
   - **Worker (staging only):** open `https://wmt-files-staging.<account>.workers.dev/v1/debug/sentry`. It answers 500 on purpose. In Sentry → `wmt-v2-workers` → Issues, find "WMT files Worker test error".
+- **What is sampled, and why (AUD2-11):** Sentry's free plan has a monthly quota, and once noisy app errors use it up, the watchdog's alerts stop too. So:
+  - **App, production:** 25% of errors are sent (`appSampleRate` in `src/lib/monitoring.ts`). Previews and staging send all of them.
+  - **App, everywhere:** known noise is dropped before sending: the device going offline, aborted fetches, errors thrown by browser extensions, and `ResizeObserver loop`. The same error from the same device is sent once per 10 minutes. `src/lib/monitoring.test.ts` tests this filter.
+  - **Workers:** never sampled or filtered (`sampleRate: 1` in `workers/shared/sentry.ts`), so job failures and watchdog alerts always arrive.
+  - When checking with `/dev/sentry`, wait 10 minutes before sending the same test error from the same device again.
 - **Alerts:** Sentry emails new issues to the project's members by default. Check this under Alerts → the default "Notify on new issue" rule.
 
 ## Uptime: a scheduled check (F-07)
