@@ -45,8 +45,10 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           pr="$EVENT_PR"
-          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
-          if [ -z "$pr" ]; then echo "::error::No open pull request for $BRANCH."; exit 1; fi
+          # A manual run takes the branch's pull request, open or merged, and that branch's own staging preview
+          # (a run later in the day, such as Auto at night). main has no pull request, so it is never checked.
+          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
+          if [ -z "$pr" ]; then echo "::error::No pull request for $BRANCH."; exit 1; fi
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           { echo "PR=$pr"; echo "SHA=$EVENT_SHA"; echo "E2E_EMAIL=qa-e2e+pr$pr@example.test"; } >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
