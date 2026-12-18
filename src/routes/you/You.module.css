@@ -131,5 +131,8 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .bars {
   grid-template-columns: repeat(auto-fit, minmax(2.75rem, 1fr));
 }
+/* MT-07: the box she ticks before we may message her; the whole line can be tapped. */
+.whatsappAgree { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding-top: 12px; font-size: var(--fs-meta); line-height: 1.25rem; cursor: pointer; }
+.whatsappAgree input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookProfile .statLabel { color: var(--look-on-sky-muted); }

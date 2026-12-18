@@ -30,7 +30,8 @@ for (const u of [url, dbUrl]) {
   if (!['127.0.0.1', 'localhost'].includes(host)) throw new Error('Local stack only: refusing ' + host);
 }
 
-const ANON_ALLOWED = new Set(['verify_certificate']);
+// The merch store (G-05b) sells to people without an account: what's on sale, and one receipt by its 128-bit code.
+const ANON_ALLOWED = new Set(['verify_certificate', 'store_catalogue', 'store_order']);
 const results = [];
 let failures = 0;
 function check(ok, name, detail = '') {

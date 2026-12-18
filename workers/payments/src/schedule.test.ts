@@ -17,6 +17,7 @@ vi.mock('./handler', () => ({
   sweepPending: vi.fn(async () => { ran.push('sweep'); return 0; }),
 }));
 vi.mock('./renewals', () => ({ chargeRenewals: vi.fn(async () => { ran.push('renewals'); return []; }) }));
+vi.mock('./store', () => ({ storeRoom: () => 3, sweepStore: vi.fn(async () => ({})) }));
 vi.mock('./reconcile', () => ({ reconcile: vi.fn(async () => { ran.push('reconcile'); return {}; }) }));
 
 const { default: worker } = await import('./index');

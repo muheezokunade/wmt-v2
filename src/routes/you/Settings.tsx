@@ -16,6 +16,7 @@ import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
 import { SignOutEverywhere } from './SignOutEverywhere';
+import { WhatsappReminders } from './WhatsappReminders';
 import s from './You.module.css';
 
 /**
@@ -330,6 +331,7 @@ export function Component() {
             </>
           )}
         </section>
+        {userId && <WhatsappReminders userId={userId} />}
 
         <section className={s.section} aria-labelledby="zone-h">
           <h2 id="zone-h">Time zone</h2>
