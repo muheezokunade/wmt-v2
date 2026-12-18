@@ -39,7 +39,7 @@ describe('NOTIF: notification topics in Settings', () => {
 
   it('keeps one list, with the admins-only topic marked', () => {
     expect(topics.NOTIFICATION_TOPICS.map((t) => [t.topic, Boolean(t.adminsOnly)])).toEqual([
-      ['buddy', false], ['missed_day', false], ['voice_notes_waiting', true],
+      ['buddy', false], ['missed_day', false], ['voice_notes_waiting', true], ['belt', false], ['reply', false],
     ]);
   });
 
@@ -49,5 +49,13 @@ describe('NOTIF: notification topics in Settings', () => {
     expect(badgeFor('system', 'Your family nudged you', 'buddy')).toBe('people');
     expect(badgeFor('system', 'Yesterday was missed', 'missed_day')).toBe('mic');
     expect(badgeFor('system', 'Amina is checking on you')).toBe('people');
+  });
+
+  it('NOTIF-4/5: a belt, a medal and a reply each have a toggle and an icon (medals only while they are on)', () => {
+    expect(topics.NOTIFICATION_TOPICS.map((t) => t.topic)).toEqual(expect.arrayContaining(['belt', 'reply']));
+    expect(topics.NOTIFICATION_TOPICS.some((t) => t.topic === 'medal')).toBe(false); // VITE_MEDALS is off in tests
+    expect(badgeFor('system', "You've earned your Yellow belt 🎉", 'belt')).toBe('medal');
+    expect(badgeFor('system', 'New medal: 30-day streak', 'medal')).toBe('medal');
+    expect(badgeFor('system', 'Aisha replied to your rant', 'reply')).toBe('reply');
   });
 });
