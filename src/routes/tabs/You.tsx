@@ -7,6 +7,7 @@ import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
+import { usePlatformConsoleOpen } from '../../lib/platform';
 import { count, useShop } from '../../lib/shop';
 import { medalsEnabled } from '../../lib/medals';
 import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
@@ -34,6 +35,7 @@ export function Component() {
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
   const ownerSettings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
+  const platform = usePlatformConsoleOpen(space).data === true;
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
@@ -154,6 +156,7 @@ export function Component() {
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
+          {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
           {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}

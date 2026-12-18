@@ -72,3 +72,19 @@ describe('the Workers', () => {
     expect([await ask(), await ask('true')]).toEqual([null, space]);
   });
 });
+
+describe('opening another Space from a paused one (MT-05 with MT-08)', () => {
+  it('on a Space’s own address, goes to the other Space’s address, never back to this one', async () => {
+    const { otherSpaceUrl } = await import('./spaces');
+    expect(otherSpaceUrl({ slug: 'noor' }, '/today', true)).toBe('https://noor.wemovetomorrow.com/today');
+    expect(otherSpaceUrl({ slug: 'wmt' }, '/today', true)).toBe('https://wmt.wemovetomorrow.com/today');
+  });
+  it('a name with no address of its own opens on the app’s address', async () => {
+    const { otherSpaceUrl } = await import('./spaces');
+    expect(otherSpaceUrl({ slug: 'xn--nor-8na' }, '/today', true)).toBe('https://app.wemovetomorrow.com/today');
+  });
+  it('anywhere else, the same page, as before', async () => {
+    const { otherSpaceUrl } = await import('./spaces');
+    expect(otherSpaceUrl({ slug: 'noor' }, '/today', false)).toBe('/today');
+  });
+});
