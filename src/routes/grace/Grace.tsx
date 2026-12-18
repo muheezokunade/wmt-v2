@@ -174,7 +174,7 @@ export function Component() {
         {sleptOff.data?.enabled && (
           <RuleRow title="I slept off" summary="Once a month, reopen a missed day.">
             Slept through and missed a day? Once a calendar month you can reopen one missed day and tick it as if it were before 11pm.
-            If you get the day above 80%, anything still owed for it (voice notes, a donation) is cleared and any coins you paid to
+            If you get the day to 80% or more, anything still owed for it (voice notes, a donation) is cleared and any coins you paid to
             clear it come back. If not, it&apos;s still owed, but it doesn&apos;t count against the day you use this on. Your
             buddy is told. It doesn&apos;t carry over to the next month.
           </RuleRow>

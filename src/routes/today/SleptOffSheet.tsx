@@ -51,7 +51,7 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
         </h2>
         <p id="slept-off-text" className={s.text}>
           <strong>Allah is witness to what you say.</strong> You get one I slept off a month. It reopens {dayName} so you can tick it
-          as if it were before 11pm. If you get it above 80%, anything still owed for it (voice notes, a donation) is cleared.
+          as if it were before 11pm. If you get it to 80% or more, anything still owed for it (voice notes, a donation) is cleared.
         </p>
         {error && (
           <p className={s.text} role="alert">
