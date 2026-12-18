@@ -174,9 +174,9 @@ select pg_temp.at('2027-03-12 22:05+00');
 select private.close_member_day('d5000000-0000-4000-8000-0000000000a1', 'd5000000-0000-4000-8000-0000000000e1', '2027-03-12');
 select pg_temp.act_as('d5000000-0000-4000-8000-0000000000e1');
 select public.bail_out_miss_item((pg_temp.item('d5000000-0000-4000-8000-0000000000e1', '2027-03-12', 'donation')).id);
-select pg_temp.at('2027-03-13 09:30+00');   -- past the 12th's 9am deadline: blocked now, but not when she tapped
+select pg_temp.at('2027-03-12 23:30+00');   -- AUD-01: within 2 hours of the lock, before anything is overdue
 select is(pg_temp.tick('d5000000-0000-4000-8000-0000000000c2', '2027-03-12', '2027-03-12 21:00+00') ->> 'pct', '100',
-  'an offline tick from before the cutoff syncs the next morning (DEC-22)');
+  'an offline tick from before the cutoff syncs within 2 hours (DEC-22, AUD-01)');
 reset role;
 select is((select count(*)::int from public.miss_items where member_id = 'd5000000-0000-4000-8000-0000000000e1'
             and day = '2027-03-12' and status <> 'void'), 0, 'the day counts now, so its items are voided');

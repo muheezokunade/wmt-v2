@@ -5,6 +5,7 @@ import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '.
 import { CARD_SIZES, canUseWordCard, drawAyahCard, type CardSize } from '../../lib/ayahCard';
 import { surahName } from '../../lib/surahNames';
 import { shareImage } from '../../lib/shareCard';
+import './quranFont.css';
 import s from './AyahSheet.module.css';
 
 type Load = <T>(path: string, signal: AbortSignal) => Promise<T>;

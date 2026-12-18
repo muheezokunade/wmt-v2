@@ -78,7 +78,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, tasks, pct, 
             <g key={i}>
               {/* A ring in the panel's colour lifts the dot off the sun when they meet. */}
               <circle cx={p.x} cy={p.y} r={r + 2.5} fill="var(--tint-today)" />
-              <circle cx={p.x} cy={p.y} r={r} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
+              <circle cx={p.x} cy={p.y} r={r} data-done={allDone || undefined} fill={allDone ? 'var(--ink)' : 'var(--surface)'} stroke={allDone ? 'var(--ink)' : 'var(--ink-muted)'} strokeWidth="1.5" />
             </g>
           );
         })}
@@ -149,7 +149,7 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, lockLabel }
       {now.u > 0 && <path d={`M39 172A140 140 0 0 1 ${now.x.toFixed(1)} ${now.y.toFixed(1)}`} className={s.arcDone} stroke={`url(#${gradient})`} />}
       {points.map((t, i) => {
         const p = at(t.hour);
-        return <circle key={i} cx={p.x} cy={p.y} r="3.5" className={t.done ? s.arcTask : s.arcTaskOpen} />;
+        return <circle key={i} cx={p.x} cy={p.y} r="3.5" className={t.done ? s.arcTask : s.arcTaskOpen} data-done={t.done || undefined} />;
       })}
       {first && <PrayerLabel {...at(first.hour)} name={first.label} time={first.time} place="under" />}
       {/* A prayer after the lock isn't on this arc. One just before it keeps its dot, but its label would run into
