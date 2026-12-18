@@ -1,42 +1,42 @@
-### Sheets and pop-ups at 390 px on e146089c.wmt-v2.pages.dev
+### Sheets and pop-ups at 390 px on 1bde5146.wmt-v2.pages.dev
 
-36 sheets opened, 9 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
+36 sheets opened, 3 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
 
 | Who | Look | Sheet | Title | To look at | Changed in the browser | Not sent |
 | --- | --- | --- | --- | --- | --- | --- |
-| member | dawn | tick | Are you sure? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dawn | tick-untick | Uncheck this task? | fine | rpc/my_day | POST /api/4512523902189648/envelope/ |
-| member | dawn | belt | Yellow belt | Escape didn't close it and there's no Cancel<br>it didn't close | rpc/my_belt | POST /api/4512523902189648/envelope/, POST rpc/mark_belt_seen |
-| member | dawn | help | the built-in prayers | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dawn | slept-off-today | Did you genuinely sleep off? | fine | miss_items, space_settings, rpc/slept_off_state | POST /api/4512523902189648/envelope/ |
-| member | dawn | missed-day-whatsapp |  | could not open it: locator.click: Timeout 30000ms exceeded. | miss_items | POST /api/4512523902189648/envelope/ |
-| member | dawn | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| member | dawn | report-problem | Report a problem | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dawn | quran-settings |  | could not open it: locator.click: Timeout 30000ms exceeded. |  | POST /api/4512523902189648/envelope/, POST rpc/my_quran_reader |
-| admin | dawn | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| admin | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | tick | Are you sure? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | tick-untick | Uncheck this task? | fine | rpc/my_day | POST /api/4512523902189648/envelope/ |
-| member | dusk | belt | Yellow belt | Escape didn't close it and there's no Cancel<br>it didn't close | rpc/my_belt | POST /api/4512523902189648/envelope/, POST rpc/mark_belt_seen |
-| member | dusk | help | the built-in prayers | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | slept-off-today | Did you genuinely sleep off? | fine | rpc/slept_off_state, space_settings, miss_items | POST /api/4512523902189648/envelope/ |
-| member | dusk | missed-day-whatsapp |  | could not open it: locator.click: Timeout 30000ms exceeded. | miss_items | POST /api/4512523902189648/envelope/ |
-| member | dusk | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| member | dusk | report-problem | Report a problem | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | quran-settings |  | could not open it: locator.click: Timeout 30000ms exceeded. |  | POST /api/4512523902189648/envelope/, POST rpc/my_quran_reader |
-| admin | dusk | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| admin | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | tick | Are you sure? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | tick-untick | Uncheck this task? | fine | rpc/my_day | POST /api/4512523902189648/envelope/ |
-| member | plain | belt | Yellow belt | Escape didn't close it and there's no Cancel<br>it didn't close | rpc/my_belt | POST /api/4512523902189648/envelope/, POST rpc/mark_belt_seen |
-| member | plain | help | the built-in prayers | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | slept-off-today | Did you genuinely sleep off? | fine | rpc/slept_off_state, miss_items, space_settings | POST /api/4512523902189648/envelope/ |
-| member | plain | missed-day-whatsapp |  | could not open it: locator.click: Timeout 30000ms exceeded. | miss_items | POST /api/4512523902189648/envelope/ |
-| member | plain | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| member | plain | report-problem | Report a problem | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | quran-settings |  | could not open it: locator.click: Timeout 30000ms exceeded. |  | POST /api/4512523902189648/envelope/, POST rpc/my_quran_reader |
-| admin | plain | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
-| admin | plain | sign-out-everywhere | Sign out everywhere? | fine |  | POST /api/4512523902189648/envelope/ |
+| member | dawn | tick | Are you sure? | fine |  |  |
+| member | dawn | tick-untick | Uncheck this task? | fine | rpc/my_day |  |
+| member | dawn | belt | Yellow belt | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_belt | POST rpc/mark_belt_seen |
+| member | dawn | help | the built-in prayers | fine |  |  |
+| member | dawn | slept-off-today | Did you genuinely sleep off? | fine | miss_items, space_settings, rpc/slept_off_state |  |
+| member | dawn | missed-day-whatsapp | Sent on WhatsApp? | fine | space_settings, rpc/slept_off_state, miss_items |  |
+| member | dawn | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
+| member | dawn | report-problem | Report a problem | fine |  | POST rpc/my_whatsapp |
+| member | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |
+| member | dawn | quran-settings | Reading settings | fine |  | POST rpc/save_quran_reader_place |
+| admin | dawn | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes |  |
+| admin | dawn | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |
+| member | dusk | tick | Are you sure? | fine |  |  |
+| member | dusk | tick-untick | Uncheck this task? | fine | rpc/my_day |  |
+| member | dusk | belt | Yellow belt | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_belt | POST rpc/mark_belt_seen |
+| member | dusk | help | the built-in prayers | fine |  |  |
+| member | dusk | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state |  |
+| member | dusk | missed-day-whatsapp | Sent on WhatsApp? | fine | miss_items, space_settings, rpc/slept_off_state |  |
+| member | dusk | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
+| member | dusk | report-problem | Report a problem | fine |  | POST rpc/my_whatsapp |
+| member | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |
+| member | dusk | quran-settings | Reading settings | fine |  | POST rpc/save_quran_reader_place |
+| admin | dusk | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes |  |
+| admin | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |
+| member | plain | tick | Are you sure? | fine |  |  |
+| member | plain | tick-untick | Uncheck this task? | fine | rpc/my_day |  |
+| member | plain | belt | Yellow belt | could not open it: locator.click: Timeout 30000ms exceeded. | rpc/my_belt | POST rpc/mark_belt_seen |
+| member | plain | help | the built-in prayers | fine |  |  |
+| member | plain | slept-off-today | Did you genuinely sleep off? | fine | space_settings, rpc/slept_off_state, miss_items |  |
+| member | plain | missed-day-whatsapp | Sent on WhatsApp? | fine | space_settings, rpc/slept_off_state, miss_items |  |
+| member | plain | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
+| member | plain | report-problem | Report a problem | fine |  | POST rpc/my_whatsapp |
+| member | plain | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |
+| member | plain | quran-settings | Reading settings | fine |  | POST rpc/save_quran_reader_place |
+| admin | plain | voice-note-remove | Remove Another member's voice note? | fine | rpc/space_voice_notes |  |
+| admin | plain | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_whatsapp |

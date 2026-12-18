@@ -1,6 +1,6 @@
 {
-  "base": "https://e146089c.wmt-v2.pages.dev",
-  "at": "2026-12-18T09:06:33.647Z",
+  "base": "https://1bde5146.wmt-v2.pages.dev",
+  "at": "2026-12-18T09:53:09.021Z",
   "rows": [
     {
       "who": "member",
@@ -8,9 +8,7 @@
       "name": "tick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dawn",
@@ -23,9 +21,7 @@
       "name": "tick-untick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/my_day"
       ],
@@ -40,11 +36,9 @@
       "name": "belt",
       "path": "/today",
       "problems": [
-        "Escape didn't close it and there's no Cancel",
-        "it didn't close"
+        "could not open it: locator.click: Timeout 30000ms exceeded."
       ],
       "held": [
-        "POST /api/4512523902189648/envelope/",
         "POST rpc/mark_belt_seen"
       ],
       "changed": [
@@ -61,9 +55,7 @@
       "name": "help",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dawn",
@@ -76,9 +68,7 @@
       "name": "slept-off-today",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "miss_items",
         "space_settings",
@@ -94,17 +84,17 @@
       "look": "dawn",
       "name": "missed-day-whatsapp",
       "path": "/today/item/00000000-0000-4000-8000-00000000c0de",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "problems": [],
+      "held": [],
       "changed": [
+        "space_settings",
+        "rpc/slept_off_state",
         "miss_items"
       ],
       "native": [],
-      "shown": "dawn"
+      "shown": "dawn",
+      "title": "Sent on WhatsApp?",
+      "file": "member-dawn-missed-day-whatsapp.png"
     },
     {
       "who": "member",
@@ -112,9 +102,7 @@
       "name": "voice-note-delete",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -130,7 +118,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -145,7 +133,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -158,16 +146,15 @@
       "look": "dawn",
       "name": "quran-settings",
       "path": "/grow/quran/read",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/",
-        "POST rpc/my_quran_reader"
+        "POST rpc/save_quran_reader_place"
       ],
       "changed": [],
       "native": [],
-      "shown": "dawn"
+      "shown": "dawn",
+      "title": "Reading settings",
+      "file": "member-dawn-quran-settings.png"
     },
     {
       "who": "admin",
@@ -175,9 +162,7 @@
       "name": "voice-note-remove",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -193,7 +178,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -207,9 +192,7 @@
       "name": "tick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dusk",
@@ -222,9 +205,7 @@
       "name": "tick-untick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/my_day"
       ],
@@ -239,11 +220,9 @@
       "name": "belt",
       "path": "/today",
       "problems": [
-        "Escape didn't close it and there's no Cancel",
-        "it didn't close"
+        "could not open it: locator.click: Timeout 30000ms exceeded."
       ],
       "held": [
-        "POST /api/4512523902189648/envelope/",
         "POST rpc/mark_belt_seen"
       ],
       "changed": [
@@ -260,9 +239,7 @@
       "name": "help",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dusk",
@@ -275,13 +252,11 @@
       "name": "slept-off-today",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
-        "rpc/slept_off_state",
         "space_settings",
-        "miss_items"
+        "miss_items",
+        "rpc/slept_off_state"
       ],
       "native": [],
       "shown": "dusk",
@@ -293,17 +268,17 @@
       "look": "dusk",
       "name": "missed-day-whatsapp",
       "path": "/today/item/00000000-0000-4000-8000-00000000c0de",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "problems": [],
+      "held": [],
       "changed": [
-        "miss_items"
+        "miss_items",
+        "space_settings",
+        "rpc/slept_off_state"
       ],
       "native": [],
-      "shown": "dusk"
+      "shown": "dusk",
+      "title": "Sent on WhatsApp?",
+      "file": "member-dusk-missed-day-whatsapp.png"
     },
     {
       "who": "member",
@@ -311,9 +286,7 @@
       "name": "voice-note-delete",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -329,7 +302,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -344,7 +317,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -357,16 +330,15 @@
       "look": "dusk",
       "name": "quran-settings",
       "path": "/grow/quran/read",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/",
-        "POST rpc/my_quran_reader"
+        "POST rpc/save_quran_reader_place"
       ],
       "changed": [],
       "native": [],
-      "shown": "dusk"
+      "shown": "dusk",
+      "title": "Reading settings",
+      "file": "member-dusk-quran-settings.png"
     },
     {
       "who": "admin",
@@ -374,9 +346,7 @@
       "name": "voice-note-remove",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -392,7 +362,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -406,9 +376,7 @@
       "name": "tick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "plain",
@@ -421,9 +389,7 @@
       "name": "tick-untick",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/my_day"
       ],
@@ -438,11 +404,9 @@
       "name": "belt",
       "path": "/today",
       "problems": [
-        "Escape didn't close it and there's no Cancel",
-        "it didn't close"
+        "could not open it: locator.click: Timeout 30000ms exceeded."
       ],
       "held": [
-        "POST /api/4512523902189648/envelope/",
         "POST rpc/mark_belt_seen"
       ],
       "changed": [
@@ -459,9 +423,7 @@
       "name": "help",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "plain",
@@ -474,13 +436,11 @@
       "name": "slept-off-today",
       "path": "/today",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
+        "space_settings",
         "rpc/slept_off_state",
-        "miss_items",
-        "space_settings"
+        "miss_items"
       ],
       "native": [],
       "shown": "plain",
@@ -492,17 +452,17 @@
       "look": "plain",
       "name": "missed-day-whatsapp",
       "path": "/today/item/00000000-0000-4000-8000-00000000c0de",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "problems": [],
+      "held": [],
       "changed": [
+        "space_settings",
+        "rpc/slept_off_state",
         "miss_items"
       ],
       "native": [],
-      "shown": "plain"
+      "shown": "plain",
+      "title": "Sent on WhatsApp?",
+      "file": "member-plain-missed-day-whatsapp.png"
     },
     {
       "who": "member",
@@ -510,9 +470,7 @@
       "name": "voice-note-delete",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -528,7 +486,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -543,7 +501,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
@@ -556,16 +514,15 @@
       "look": "plain",
       "name": "quran-settings",
       "path": "/grow/quran/read",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/",
-        "POST rpc/my_quran_reader"
+        "POST rpc/save_quran_reader_place"
       ],
       "changed": [],
       "native": [],
-      "shown": "plain"
+      "shown": "plain",
+      "title": "Reading settings",
+      "file": "member-plain-quran-settings.png"
     },
     {
       "who": "admin",
@@ -573,9 +530,7 @@
       "name": "voice-note-remove",
       "path": "/community?tab=voices",
       "problems": [],
-      "held": [
-        "POST /api/4512523902189648/envelope/"
-      ],
+      "held": [],
       "changed": [
         "rpc/space_voice_notes"
       ],
@@ -591,7 +546,7 @@
       "path": "/you/settings",
       "problems": [],
       "held": [
-        "POST /api/4512523902189648/envelope/"
+        "POST rpc/my_whatsapp"
       ],
       "changed": [],
       "native": [],
