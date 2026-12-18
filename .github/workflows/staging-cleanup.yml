@@ -9,6 +9,8 @@ name: Staging cleanup
 on:
   schedule:
     - cron: '30 3 * * *'   # 04:30 Lagos, before the morning
+    # CI-PRIVATE: in private mode (CI_MODE=private) only this slower schedule runs (weekly, Sundays); the one above is public mode's.
+    - cron: '30 3 * * 0'
   workflow_dispatch:
   pull_request:
     paths:
@@ -24,6 +26,7 @@ concurrency:
 
 jobs:
   cleanup:
+    if: github.event_name != 'schedule' || (github.event.schedule == '30 3 * * *' && vars.CI_MODE != 'private') || (github.event.schedule == '30 3 * * 0' && vars.CI_MODE == 'private')
     name: Remove old e2e test members; report the queues (staging)
     runs-on: ubuntu-latest
     # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads

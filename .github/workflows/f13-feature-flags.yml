@@ -21,8 +21,11 @@ permissions:
 concurrency:
   group: f13-feature-flags-${{ github.ref }}
   cancel-in-progress: true
+# CI-PRIVATE: gate on main. In private mode (CI_MODE=private) this gate skips pull requests and runs once on the merge to
+# main instead, when its pull_request paths changed (gates-on-main.yml dispatches it). Public mode: unchanged.
 jobs:
   database:
+    if: github.event_name != 'pull_request' || vars.CI_MODE != 'private'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -41,6 +44,7 @@ jobs:
           echo "$out"
           [ $rc -eq 0 ] && grep -qx '1\.\.15' <<<"$out" && ! grep -q '^not ok' <<<"$out"
   workers-and-app:
+    if: github.event_name != 'pull_request' || vars.CI_MODE != 'private'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -8,7 +8,8 @@
 // @vitest-environment node
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
 import { spawnSync } from 'node:child_process';
@@ -24,6 +25,19 @@ const load = (f) => {
 
 // The workflows private mode moves from pull requests to the merge to main (visual and load checks, no gate).
 const MOVED = ['th01-states.yml', 'f01-local.yml'];
+const PROOF = /base schema|base branch|base ui|before|main's schema|\(expected\)|matrix\.schema/i;
+const isProof = (doc) => Object.entries(doc.jobs ?? {}).some(([key, j]) => PROOF.test(String(j.name ?? '')) || PROOF.test(key));
+// Workflows CI-PRIVATE adds, which exist only for private mode.
+const OWN = ['main-audit.yml', 'gates-on-main.yml'];
+// Gates that, in private mode, skip pull requests and run once on the merge to main (gates-on-main.yml starts them).
+const MARK = '# CI-PRIVATE: gate on main';
+// Scheduled jobs that run on a slower schedule in private mode: [workflow, public cron, private cron].
+const CADENCE = [
+  ['uptime.yml', '3,13,23,33,43,53 * * * *', '3 */6 * * *'],
+  ['job-health.yml', '*/10 * * * *', '7 */6 * * *'],
+  ['staging-cleanup.yml', '30 3 * * *', '30 3 * * 0'],
+];
+const gateOnMain = (f) => readFileSync(join(wfDir, f), 'utf8').includes('\n' + MARK);
 
 // A small evaluator for the part of GitHub's expression language these conditions use: string literals, the
 // contexts below, ==, !=, !, &&, || (returning operands, as GitHub does), parentheses and format().
@@ -92,6 +106,7 @@ const ctxFor = (mode, event) => ({
   'github.run_id': '123',
   'github.ref': event === 'pull_request' ? 'refs/pull/7/merge' : 'refs/heads/main',
   'github.event.pull_request.number': event === 'pull_request' ? '7' : '',
+  'github.event.schedule': '',
 });
 const triggers = (doc) => {
   const on = doc.on ?? doc[true];
@@ -142,7 +157,7 @@ test('CI-PRIVATE: what private mode adds on main is skipped in public mode', () 
       if (typeof job.if !== 'string' || !job.if.includes('CI_MODE')) continue;
       const pub = onlyCtx(job.if, ctxFor('', 'push'));
       assert.ok(pub.ok, `${f} ${name}: ${pub.e}`);
-      const original = MOVED.includes(f) || f === 'e2e-local.yml';
+      const original = MOVED.includes(f);
       if (original) assert.equal(truthy(pub.v), false, `${f} ${name} runs on main in public mode`);
     }
   }
@@ -160,10 +175,10 @@ test('CI-PRIVATE: private mode skips a pull request job only in the moved workfl
         assert.ok(pr.ok, `${f} ${name}: ${pr.e}`);
         if (!truthy(pr.v)) {
           skipped.add(f);
-          assert.ok(MOVED.includes(f), `${f} ${name} is skipped on pull requests in private mode, but it isn't a moved workflow`);
+          assert.ok(MOVED.includes(f) || gateOnMain(f), `${f} ${name} is skipped on pull requests in private mode, but it isn't a moved workflow`);
         }
       }
-      if (MOVED.includes(f) || f === 'e2e-local.yml') {
+      if (MOVED.includes(f)) {
         const push = on.push ?? {};
         assert.ok('push' in on && (push?.branches ?? ['main']).includes('main'), `${f} has no run on main`);
         const main = onlyCtx(job.if, ctxFor('private', 'push'));
@@ -175,15 +190,14 @@ test('CI-PRIVATE: private mode skips a pull request job only in the moved workfl
       }
     }
   }
-  assert.deepEqual([...skipped].sort(), [...MOVED].sort());
+  assert.deepEqual([...skipped].sort(), [...MOVED, ...files.filter(gateOnMain)].sort());
 });
 
 const GUARD = 'Private mode: production only from main, started by muheezokunade';
-const isProof = (doc) => Object.values(doc.jobs ?? {}).some((j) => /base schema|base branch|base ui|before|main's schema|\(expected\)/i.test(String(j.name ?? '')));
 
 test('CI-PRIVATE: no money, database or security gate is skipped or cut down on a pull request', () => {
   for (const f of files) {
-    if (MOVED.includes(f) || f === 'e2e-local.yml') continue;
+    if (MOVED.includes(f) || OWN.includes(f) || gateOnMain(f) || CADENCE.some(([w]) => w === f) || f === 'e2e-local.yml') continue;
     const { doc, src } = load(f);
     for (const [name, job] of Object.entries(doc.jobs ?? {})) {
       if (typeof job.if === 'string' && job.if.includes('CI_MODE')) {
@@ -332,23 +346,25 @@ test('CI-PRIVATE: no before-the-fix proof workflow is edited (any edit re-runs i
   // file is in their paths, so changing it re-runs that proof against today's main, which has the fix: it fails (#570).
   for (const f of files) {
     const { doc, src } = load(f);
-    const proof = Object.values(doc.jobs ?? {}).some((j) => /base schema|base branch|base ui|before|main's schema|\(expected\)/i.test(String(j.name ?? '')));
-    if (proof) assert.ok(!src.includes('CI_MODE'), `${f} has a before-the-fix proof job, so private mode must leave it as it is`);
+    if (isProof(doc)) assert.ok(!src.includes('CI_MODE'), `${f} has a before-the-fix proof job, so private mode must leave it as it is`);
   }
 });
 
 test('CI-PRIVATE: e2e-local runs the 390 smoke only on a private pull request, and the full matrix everywhere else', () => {
   const { doc } = load('e2e-local.yml');
   const job = doc.jobs.e2e;
-  // The run on main that private mode adds is skipped in public mode, where main never ran browser tests.
-  assert.equal(typeof job.if, 'string', 'e2e-local.yml has no condition for its run on main');
-  assert.equal(truthy(evaluate(job.if, ctxFor('', 'push'))), false, 'e2e-local.yml runs on main in public mode');
-  assert.equal(truthy(evaluate(job.if, ctxFor('private', 'push'))), true, "e2e-local.yml doesn't run on main in private mode");
+  // The nightly full run that private mode adds is skipped in public mode, where every PR runs the full matrix.
+  assert.ok('schedule' in triggers(doc) && !('push' in triggers(doc)), 'e2e-local.yml: a nightly run, and no run on each merge');
+  assert.equal(typeof job.if, 'string', 'e2e-local.yml has no condition for its nightly run');
+  assert.equal(truthy(evaluate(job.if, ctxFor('', 'schedule'))), false, 'e2e-local.yml runs nightly in public mode');
+  assert.equal(truthy(evaluate(job.if, ctxFor('private', 'schedule'))), true, "e2e-local.yml doesn't run nightly in private mode");
   assert.equal(truthy(evaluate(job.if, ctxFor('', 'pull_request'))), true);
+  const scope = job.steps.find((st) => st.id === 'scope');
+  assert.match(scope.run, /GITHUB_EVENT_NAME" = schedule[\s\S]*86400[\s\S]*prose=true/, 'the nightly run must skip when main is unchanged');
   const smoke = (mode, event) => evaluate(job.env.E2E_SMOKE, ctxFor(mode, event));
   assert.equal(smoke('', 'pull_request'), '');
   assert.equal(smoke('', 'workflow_dispatch'), '');
-  assert.equal(smoke('private', 'push'), '');
+  assert.equal(smoke('private', 'schedule'), '');
   assert.equal(smoke('private', 'pull_request'), '1');
   const pw = job.steps.find((s) => s.name === 'Playwright');
   assert.equal(pw.run.trim(), 'npx playwright test ${E2E_SMOKE:+--project=390}');
@@ -357,6 +373,99 @@ test('CI-PRIVATE: e2e-local runs the 390 smoke only on a private pull request, a
   // Everything else in the job (sign-in, B-17, UI-MOTION, files, members) runs in both modes.
   const others = job.steps.filter((s) => s !== screens && typeof s.if === 'string' && s.if.includes('E2E_SMOKE'));
   assert.deepEqual(others.map((s) => s.name), []);
+});
+
+test('CI-PRIVATE: the gates moved to main skip only pull requests in private mode, and can be started on main', () => {
+  const moved = files.filter(gateOnMain);
+  assert.ok(moved.length >= 25, `only ${moved.length} gates run on main in private mode`);
+  for (const f of moved) {
+    const { doc, src } = load(f);
+    assert.ok(!isProof(doc), `${f} is a before-the-fix proof workflow`);
+    assert.ok(!/^\s*environment:/m.test(src), `${f} uses an environment`);
+    assert.ok('workflow_dispatch' in triggers(doc), `${f} can't be started on main`);
+    assert.ok(Array.isArray(triggers(doc).pull_request?.paths), `${f} has no pull_request paths`);
+    for (const [name, job] of Object.entries(doc.jobs)) {
+      for (const mode of ['', 'private'])
+        for (const event of ['push', 'workflow_dispatch']) {
+          const before = job.if === "github.event_name != 'pull_request' || vars.CI_MODE != 'private'" ? true : truthy(evaluate(String(job.if ?? 'true'), ctxFor(mode, event)));
+          assert.equal(truthy(evaluate(String(job.if ?? 'true'), ctxFor(mode, event))), before, `${f} ${name}`);
+        }
+      const pub = truthy(evaluate(String(job.if ?? 'true'), ctxFor('', 'pull_request')));
+      const priv = truthy(evaluate(String(job.if ?? 'true'), ctxFor('private', 'pull_request')));
+      assert.equal(priv, false, `${f} ${name} still runs on a private pull request`);
+      if (job.if === "github.event_name != 'pull_request' || vars.CI_MODE != 'private'") assert.equal(pub, true, `${f} ${name}`);
+      assert.equal(truthy(evaluate(String(job.if ?? 'true'), ctxFor('private', 'workflow_dispatch'))) || /event_name == 'push'/.test(String(job.if)), true, `${f} ${name} doesn't run when started on main`);
+    }
+  }
+});
+
+test("CI-PRIVATE: gates-on-main reads each gate's pull_request paths and starts exactly the gates a merge touched", () => {
+  const { doc } = load('gates-on-main.yml');
+  assert.deepEqual(triggers(doc), { push: { branches: ['main'] } });
+  assert.equal(truthy(evaluate(doc.jobs.dispatch.if, ctxFor('', 'push'))), false);
+  assert.equal(truthy(evaluate(doc.jobs.dispatch.if, ctxFor('private', 'push'))), true);
+  assert.deepEqual(doc.permissions, { contents: 'read', actions: 'write' });
+  // The script's path reader agrees with a YAML parser for every gate it starts.
+  const script = join(root, 'scripts/ci/gates-on-main.sh');
+  const awk = readFileSync(script, 'utf8').match(/pr_paths\(\) \{\n  awk '([\s\S]*?)' "\$1"\n\}/)[1].replace(/'"'"'/g, "'");
+  for (const f of files.filter(gateOnMain)) {
+    const got = spawnSync('awk', [awk, join(wfDir, f)], { encoding: 'utf8' }).stdout.trim().split('\n');
+    assert.deepEqual(got, triggers(load(f).doc).pull_request.paths, f);
+  }
+  // A throwaway repository: two gates, a merge that touches one gate's files only.
+  const dir = mkdtempSync(join(tmpdir(), 'gates-'));
+  const git = (...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8' });
+  mkdirSync(join(dir, '.github/workflows'), { recursive: true });
+  mkdirSync(join(dir, 'scripts/ci'), { recursive: true });
+  mkdirSync(join(dir, 'supabase/migrations'), { recursive: true });
+  mkdirSync(join(dir, 'docs'), { recursive: true });
+  writeFileSync(join(dir, 'scripts/ci/gates-on-main.sh'), readFileSync(script));
+  const gate = (paths) => `name: G\non:\n  pull_request:\n    paths:\n${paths.map((p) => `      - '${p}'`).join('\n')}\n  workflow_dispatch:\n${MARK}\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps: [{run: 'true'}]\n`;
+  writeFileSync(join(dir, '.github/workflows/db-gate.yml'), gate(['supabase/migrations/**']));
+  writeFileSync(join(dir, '.github/workflows/docs-gate.yml'), gate(['docs/*.md']));
+  writeFileSync(join(dir, '.github/workflows/other.yml'), 'name: O\non: push\njobs: {}\n');
+  writeFileSync(join(dir, 'README.md'), 'x');
+  git('init', '-q'); git('-c', 'user.email=t@example.test', '-c', 'user.name=t', 'add', '-A'); git('-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-qm', 'a');
+  const before = git('rev-parse', 'HEAD').stdout.trim();
+  writeFileSync(join(dir, 'supabase/migrations/1_x.sql'), 'select 1;');
+  writeFileSync(join(dir, 'docs/deep'), '');
+  mkdirSync(join(dir, 'docs/sub'), { recursive: true });
+  writeFileSync(join(dir, 'docs/sub/n.md'), 'not docs/*.md');
+  git('-c', 'user.email=t@example.test', '-c', 'user.name=t', 'add', '-A'); git('-c', 'user.email=t@example.test', '-c', 'user.name=t', 'commit', '-qm', 'b');
+  const after = git('rev-parse', 'HEAD').stdout.trim();
+  const out = spawnSync('bash', [join(dir, 'scripts/ci/gates-on-main.sh'), before, after], { cwd: dir, env: { ...process.env, DRY_RUN: '1' }, encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /^db-gate\.yml \(changed: supabase\/migrations\/1_x\.sql\)$/m);
+  assert.doesNotMatch(out.stdout, /docs-gate|other/);
+  assert.match(out.stdout, /1 gate\(s\) for this merge\./);
+});
+
+test('CI-PRIVATE: three scheduled jobs run on a slower schedule in private mode, and as before in public mode', () => {
+  for (const [f, fast, slow] of CADENCE) {
+    const { doc } = load(f);
+    const crons = triggers(doc).schedule.map((c) => c.cron);
+    assert.deepEqual(crons, [fast, slow], f);
+    for (const [name, job] of Object.entries(doc.jobs)) {
+      const at = (mode, event, cron) => truthy(evaluate(job.if, { ...ctxFor(mode, event), 'github.event.schedule': cron ?? '' }));
+      assert.equal(at('', 'schedule', fast), true, `${f} ${name}: public mode lost its schedule`);
+      assert.equal(at('', 'schedule', slow), false, `${f} ${name}: public mode runs the slow schedule too`);
+      assert.equal(at('private', 'schedule', fast), false, `${f} ${name}: private mode runs the fast schedule`);
+      assert.equal(at('private', 'schedule', slow), true, `${f} ${name}: private mode never runs`);
+      assert.equal(at('', 'workflow_dispatch'), true);
+      assert.equal(at('private', 'workflow_dispatch'), true);
+    }
+  }
+});
+
+test('CI-PRIVATE: the main audit runs daily in private mode only, and by hand in either mode', () => {
+  const { doc } = load('main-audit.yml');
+  const job = doc.jobs.audit;
+  const on = triggers(doc);
+  assert.deepEqual(Object.keys(on).sort(), ['schedule', 'workflow_dispatch']);
+  assert.equal(truthy(evaluate(job.if, ctxFor('', 'schedule'))), false);
+  assert.equal(truthy(evaluate(job.if, ctxFor('private', 'schedule'))), true);
+  assert.equal(truthy(evaluate(job.if, ctxFor('', 'workflow_dispatch'))), true);
+  assert.deepEqual(doc.permissions, { contents: 'read', issues: 'write', 'pull-requests': 'read', checks: 'read', actions: 'read' });
 });
 
 test('CI-PRIVATE: the evaluator reads GitHub expressions as GitHub does', () => {

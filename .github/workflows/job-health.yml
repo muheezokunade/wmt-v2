@@ -14,6 +14,8 @@ name: Job health
 on:
   schedule:
     - cron: '*/10 * * * *'
+    # CI-PRIVATE: in private mode (CI_MODE=private) only this slower schedule runs (every 6 hours); the one above is public mode's.
+    - cron: '7 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -25,6 +27,7 @@ concurrency:
 
 jobs:
   check:
+    if: github.event_name != 'schedule' || (github.event.schedule == '*/10 * * * *' && vars.CI_MODE != 'private') || (github.event.schedule == '7 */6 * * *' && vars.CI_MODE == 'private')
     name: Scheduled jobs and ledger (staging)
     runs-on: ubuntu-latest
     # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads

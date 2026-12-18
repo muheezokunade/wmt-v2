@@ -11,9 +11,9 @@ name: End-to-end (local Supabase)
 on:
   pull_request:
   # CI-PRIVATE: in private mode (repository variable CI_MODE=private, docs/engineering/ci-private.md) pull requests run a
-  # one-width smoke and every merge to main runs the full matrix here. In public mode the push run is skipped.
-  push:
-    branches: [main]
+  # one-width smoke, and the full matrix runs here every night that main changed. In public mode the nightly run is skipped.
+  schedule:
+    - cron: '40 0 * * *'   # 01:40 Lagos
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   e2e:
     name: End-to-end on a local Supabase (390, 820, 1440)
-    if: github.event_name != 'push' || vars.CI_MODE == 'private'
+    if: github.event_name != 'schedule' || vars.CI_MODE == 'private'
     runs-on: ubuntu-latest
     outputs:
       prose: ${{ steps.scope.outputs.prose }}
@@ -44,10 +44,19 @@ jobs:
       # workflow path filters. An empty or unreadable diff runs the full suite.
       - name: Detect prose-only changes
         id: scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'schedule'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          # CI-PRIVATE: the nightly run (private mode only) skips everything, like a prose-only PR, when main didn't change
+          # in the last 24 hours.
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            if [ "$(git log -1 --format=%ct HEAD)" -lt "$(( $(date +%s) - 86400 ))" ]; then
+              echo "prose=true" >> "$GITHUB_OUTPUT"
+              echo "main didn't change in the last 24 hours: no nightly browser run." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
           if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . \
               ':(exclude,glob)docs/**/*.md' ':(exclude)README.md' ':(exclude)AGENTS.md' &&
              git diff --quiet --no-renames "$BASE_SHA" HEAD -- docs/design; then
