@@ -27,7 +27,9 @@ jobs:
   check:
     name: Scheduled jobs and ledger (staging)
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +43,8 @@ jobs:
           version: 2.122.1
       - name: Check
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           IGNORE_JOBS: 'notify_sender,payments_*'
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi

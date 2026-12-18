@@ -63,9 +63,11 @@ jobs:
     name: Fixtures on staging
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - name: Staging only
@@ -79,12 +81,12 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Database address (session pooler)
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: bash scripts/backup/db-url.sh
       - name: Staging service key
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           keys=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal)
           service=$(echo "$keys" | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')

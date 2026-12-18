@@ -43,7 +43,9 @@ jobs:
     name: Compare staging auth settings
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,15 +53,17 @@ jobs:
           node-version-file: .nvmrc
       - run: node scripts/auth-config.mjs check
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           STAGING_EMAILS_PER_HOUR: ${{ vars.STAGING_EMAILS_PER_HOUR }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
 
   health:
     name: Staging sign-in health
     if: github.event_name == 'schedule' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,9 +71,9 @@ jobs:
           node-version-file: .nvmrc
       - run: node scripts/auth-config.mjs health
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           STAGING_EMAILS_PER_HOUR: ${{ vars.STAGING_EMAILS_PER_HOUR }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           # This job runs on PRs that change the auth settings: they can't match staging until merged.
           SKIP_TEMPLATE_MATCH: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
@@ -80,17 +84,41 @@ jobs:
       (github.event_name == 'workflow_dispatch' &&
         (inputs.target == 'staging' || github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
-    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && (github.event_name == 'workflow_dispatch' && inputs.target || 'staging') || '' }}
     concurrency:
       group: auth-config-${{ github.event_name == 'workflow_dispatch' && inputs.target || 'staging' }}
       cancel-in-progress: false
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ (github.event_name == 'workflow_dispatch' && inputs.target || 'staging') }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - run: node scripts/auth-config.mjs apply
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (github.event_name == 'workflow_dispatch' && inputs.target || 'staging')) || '')] }}
           STAGING_EMAILS_PER_HOUR: ${{ (github.event_name == 'push' || inputs.target == 'staging') && vars.STAGING_EMAILS_PER_HOUR || '' }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', (github.event_name == 'workflow_dispatch' && inputs.target || 'staging')) || '')] }}

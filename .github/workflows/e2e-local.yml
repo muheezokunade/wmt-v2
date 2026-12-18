@@ -161,13 +161,15 @@ jobs:
         run: npx playwright test ${E2E_SMOKE:+--project=390}
       # Any test named "... screens in plain", "... in dawn" or "... in dusk" runs here too: nothing to add to this list.
       - name: "Screens in Plain, Dawn and Dusk (a dev server with Looks on)"
-        if: steps.scope.outputs.prose != 'true' && env.E2E_SMOKE != '1'
+        if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5176
           SLEPT_OFF_LOOKS: '1'
           LOOKS_ON: '1'
         run: |
+          # CI-PRIVATE: a private pull request runs the 390 smoke only; these screens run on the merge to main.
+          if [ "$E2E_SMOKE" = 1 ]; then echo "Private mode: the Plain, Dawn and Dusk screens run on main." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5176 --strictPort > slept-off-looks.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT

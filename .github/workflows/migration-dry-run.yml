@@ -37,12 +37,14 @@ jobs:
     runs-on: ubuntu-latest
     # Only for OLD_APP_DB_URL (a read-only role on the old app's database). Nothing here touches
     # the staging project.
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     steps:
       - uses: actions/checkout@v4
       - name: The old app's read-only address is set
         env:
-          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          OLD_APP_DB_URL: ${{ secrets[format('{0}OLD_APP_DB_URL', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           if [ -z "$OLD_APP_DB_URL" ]; then
             echo "::warning::OLD_APP_DB_URL (a read-only role on the old app's database) is not set in the staging environment, so there is nothing to move yet."
@@ -60,7 +62,7 @@ jobs:
       - name: Export the old app (read-only), load it, make scratch accounts, move and compare
         if: env.SKIP != '1'
         env:
-          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          OLD_APP_DB_URL: ${{ secrets[format('{0}OLD_APP_DB_URL', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           FAMILIES: ${{ inputs.families }}
           THEN_REST: ${{ inputs.then_rest && 'true' || 'false' }}
           AS_PRODUCTION: ${{ inputs.as_production && 'true' || 'false' }}

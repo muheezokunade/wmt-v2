@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
+import { spawnSync } from 'node:child_process';
 
 const root = process.cwd();
 const wfDir = join(root, '.github/workflows');
@@ -29,7 +30,7 @@ const MOVED = ['th01-states.yml', 'f01-local.yml'];
 export function evaluate(expr, ctx) {
   const src = expr.replace(/^\$\{\{\s*|\s*\}\}$/g, '');
   const toks = [];
-  const re = /\s*(?:('(?:[^']|'')*')|(==|!=|&&|\|\||[()!,])|([A-Za-z_][A-Za-z0-9_.-]*))/y;
+  const re = /\s*(?:('(?:[^']|'')*')|(==|!=|&&|\|\||[()!,\[\]])|([A-Za-z_][A-Za-z0-9_.-]*))/y;
   let m;
   while (re.lastIndex < src.length && (m = re.exec(src))) {
     if (m[1] !== undefined) toks.push({ s: m[1].slice(1, -1).replace(/''/g, "'") });
@@ -55,9 +56,16 @@ export function evaluate(expr, ctx) {
       if (!eat(')')) throw new Error(`missing ): ${expr}`);
       return String(args[0]).replace(/\{(\d+)\}/g, (_, n) => String(args[Number(n) + 1] ?? ''));
     }
+    if ((t.id === 'secrets' || t.id === 'vars') && eat('[')) {
+      const key = String(or()).toUpperCase();
+      if (!eat(']')) throw new Error(`missing ]: ${expr}`);
+      return t.id === 'vars' && key === 'CI_MODE' ? ctx['vars.CI_MODE'] : `${t.id === 'secrets' ? 'secret' : 'var'}:${key}`;
+    }
     if (t.id) {
-      if (!(t.id in ctx)) throw new Error(`unknown context ${t.id} in: ${expr}`);
-      return ctx[t.id];
+      if (t.id in ctx) return ctx[t.id];
+      const named = /^(secrets|vars)\.([A-Za-z0-9_]+)$/.exec(t.id);
+      if (named && ctx.$named) return `${named[1] === 'secrets' ? 'secret' : 'var'}:${named[2].toUpperCase()}`;
+      throw new Error(`unknown context ${t.id} in: ${expr}`);
     }
     throw new Error(`unexpected ${JSON.stringify(t)} in: ${expr}`);
   };
@@ -170,6 +178,9 @@ test('CI-PRIVATE: private mode skips a pull request job only in the moved workfl
   assert.deepEqual([...skipped].sort(), [...MOVED].sort());
 });
 
+const GUARD = 'Private mode: production only from main, started by muheezokunade';
+const isProof = (doc) => Object.values(doc.jobs ?? {}).some((j) => /base schema|base branch|base ui|before|main's schema|\(expected\)/i.test(String(j.name ?? '')));
+
 test('CI-PRIVATE: no money, database or security gate is skipped or cut down on a pull request', () => {
   for (const f of files) {
     if (MOVED.includes(f) || f === 'e2e-local.yml') continue;
@@ -180,13 +191,120 @@ test('CI-PRIVATE: no money, database or security gate is skipped or cut down on 
         assert.ok(pr.ok && truthy(pr.v), `${f} ${name} is skipped on a pull request in private mode`);
       }
       for (const step of job.steps ?? []) {
-        assert.ok(!(typeof step.if === 'string' && step.if.includes('CI_MODE')), `${f} ${name}: a step depends on CI_MODE`);
+        if (typeof step.if === 'string' && step.if.includes('CI_MODE')) {
+          assert.equal(step.name, GUARD, `${f} ${name}: a step other than the production guard depends on CI_MODE`);
+          assert.equal(step.if.trim(), "vars.CI_MODE == 'private'");
+        }
       }
     }
-    // Only the concurrency block may read CI_MODE in a gate workflow.
-    const lines = src.split('\n').filter((l) => l.includes('CI_MODE') && !l.trim().startsWith('#'));
-    const allowed = lines.filter((l) => /^\s*(group|cancel-in-progress):/.test(l));
-    assert.equal(lines.length, allowed.length, `${f} reads CI_MODE outside its concurrency block`);
+    // A gate workflow reads CI_MODE only to cancel superseded runs, to drop the environment, to pick the target's
+    // repository secret or variable, or to run the production guard.
+    const other = src.split('\n').filter((l) => l.includes('CI_MODE') && !l.trim().startsWith('#'))
+      .filter((l) => !/^\s*(group|cancel-in-progress|environment):/.test(l) && !/(secrets|vars)\[format\('\{0\}[A-Z0-9_]+', vars\.CI_MODE == 'private' && format\('\{0\}_', /.test(l) && !/^\s*if: vars\.CI_MODE == 'private'$/.test(l));
+    assert.deepEqual(other, [], `${f} reads CI_MODE in an unexpected place`);
+  }
+});
+
+// Every context a job with an environment can see: the events, and each target a matrix or an input can name.
+const envCtxs = () => {
+  const out = [];
+  for (const event of ['pull_request', 'push', 'workflow_dispatch', 'schedule'])
+    for (const t of ['staging', 'production']) out.push({ event, t });
+  return out;
+};
+const jobCtx = (mode, { event, t }) => ({ ...ctxFor(mode, event), 'matrix.target': t, 'inputs.target': t, $named: true });
+const exprs = (v) => (typeof v === 'string' ? [...v.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((m) => m[1]) : []);
+
+test('CI-PRIVATE: jobs with an environment keep it in public mode and drop it in private mode', () => {
+  let n = 0;
+  for (const f of files) {
+    const { doc } = load(f);
+    if (isProof(doc)) continue;
+    for (const [name, job] of Object.entries(doc.jobs ?? {})) {
+      if (!('environment' in job)) continue;
+      n++;
+      const env = String(job.environment);
+      assert.match(env, /^\$\{\{ vars\.CI_MODE != 'private' && /, `${f} ${name}: the environment doesn't depend on CI_MODE`);
+      for (const c of envCtxs()) {
+        assert.equal(evaluate(env, jobCtx('private', c)), '', `${f} ${name}: an environment in private mode`);
+        assert.ok(['staging', 'production'].includes(evaluate(env, jobCtx('', c))), `${f} ${name}: public mode lost its environment`);
+      }
+    }
+  }
+  assert.ok(n >= 40, `only ${n} jobs with an environment`);
+});
+
+test("CI-PRIVATE: in private mode a job reads its target's STAGING_ or PRODUCTION_ secret and variable; public mode reads the same names as before", () => {
+  const needed = new Set();
+  for (const f of files) {
+    const { doc } = load(f);
+    if (isProof(doc)) continue;
+    for (const [name, job] of Object.entries(doc.jobs ?? {})) {
+      if (!('environment' in job)) continue;
+      const text = yaml.dump(job, { lineWidth: -1 });
+      // No secret is read by its bare name, except the token GitHub makes and names that already say their target.
+      const bare = [...text.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]).filter((k) => k !== 'GITHUB_TOKEN' && !/(^|_)(STAGING|PRODUCTION)_/.test(k));
+      assert.deepEqual(bare, [], `${f} ${name}: a secret read by its bare name`);
+      const lookups = exprs(text).filter((e) => /(secrets|vars)\[format/.test(e));
+      for (const c of envCtxs()) {
+        const target = evaluate(String(job.environment), jobCtx('', c)).toUpperCase();
+        for (const e of lookups) {
+          for (const m of e.matchAll(/(secrets|vars)\[format\('\{0\}([A-Z0-9_]+)'/g)) {
+            const kind = m[1] === 'secrets' ? 'secret' : 'var';
+            const one = `${m[1]}[format('{0}${m[2]}'` + e.slice(m.index + m[0].length).split(')]')[0] + ')]';
+            assert.equal(evaluate(one, jobCtx('', c)), `${kind}:${m[2]}`, `${f} ${name}: public mode changed ${m[2]}`);
+            assert.equal(evaluate(one, jobCtx('private', c)), `${kind}:${target}_${m[2]}`, `${f} ${name}: private mode reads the wrong ${m[2]}`);
+            needed.add(`${kind}:${target}_${m[2]}`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(needed.size > 20, `only ${needed.size} target names`);
+  const doc = readFileSync(docPath, 'utf8');
+  const missing = [...needed].map((k) => k.split(':')[1]).filter((k) => !doc.includes('`' + k + '`'));
+  assert.deepEqual([...new Set(missing)].sort(), [], "ci-private.md's checklist doesn't name every repository secret and variable to create");
+});
+
+test('CI-PRIVATE: every job that can reach production starts with the private-mode guard', () => {
+  let n = 0;
+  for (const f of files) {
+    const { doc } = load(f);
+    if (isProof(doc)) continue;
+    for (const [name, job] of Object.entries(doc.jobs ?? {})) {
+      if (!('environment' in job)) continue;
+      const prod = envCtxs().some((c) => evaluate(String(job.environment), jobCtx('', c)) === 'production');
+      const first = (job.steps ?? [])[0] ?? {};
+      if (!prod) { assert.notEqual(first.name, GUARD, `${f} ${name}: staging only, no guard needed`); continue; }
+      n++;
+      assert.equal(first.name, GUARD, `${f} ${name} can reach production without the guard as its first step`);
+      assert.equal(first.env.CI_REF, '${{ github.ref }}');
+      assert.equal(first.env.CI_ACTOR, '${{ github.triggering_actor }}');
+      for (const c of envCtxs()) {
+        const env = String(job.environment);
+        const t = evaluate(first.env.CI_TARGET, jobCtx('', c));
+        assert.equal(t, evaluate(env, jobCtx('', c)), `${f} ${name}: the guard checks a different target from the job's`);
+      }
+    }
+  }
+  assert.ok(n >= 10, `only ${n} production jobs guarded`);
+});
+
+test('CI-PRIVATE: the guard lets production through only from main, started by muheezokunade', () => {
+  const { doc } = load('deploy.yml');
+  const step = Object.values(doc.jobs).flatMap((j) => j.steps ?? []).find((s) => s.name === GUARD);
+  const run = (CI_TARGET, CI_REF, CI_ACTOR) =>
+    spawnSync('bash', ['-c', step.run], { env: { PATH: process.env.PATH, CI_TARGET, CI_REF, CI_ACTOR }, encoding: 'utf8' }).status;
+  assert.equal(run('production', 'refs/heads/main', 'muheezokunade'), 0);
+  assert.equal(run('PRODUCTION', 'refs/heads/main', 'muheezokunade'), 0);
+  assert.equal(run('staging', 'refs/pull/7/merge', 'someone-else'), 0);
+  assert.notEqual(run('production', 'refs/heads/feature', 'muheezokunade'), 0);
+  assert.notEqual(run('production', 'refs/heads/main', 'someone-else'), 0);
+  assert.notEqual(run('production', 'refs/heads/main', ''), 0);
+  assert.notEqual(run('', 'refs/heads/main', 'muheezokunade'), 0);
+  // Every copy of the guard is the same script.
+  for (const f of files) {
+    for (const j of Object.values(load(f).doc.jobs ?? {})) for (const s of j.steps ?? []) if (s.name === GUARD) assert.equal(s.run, step.run, f);
   }
 });
 
@@ -235,7 +353,7 @@ test('CI-PRIVATE: e2e-local runs the 390 smoke only on a private pull request, a
   const pw = job.steps.find((s) => s.name === 'Playwright');
   assert.equal(pw.run.trim(), 'npx playwright test ${E2E_SMOKE:+--project=390}');
   const screens = job.steps.find((s) => /^Screens in Plain, Dawn and Dusk/.test(s.name ?? ''));
-  assert.match(screens.if, /env\.E2E_SMOKE != '1'/);
+  assert.match(screens.run, /^\s*# CI-PRIVATE[^\n]*\n\s*if \[ "\$E2E_SMOKE" = 1 \]; then [^\n]*exit 0; fi\n/);
   // Everything else in the job (sign-in, B-17, UI-MOTION, files, members) runs in both modes.
   const others = job.steps.filter((s) => s !== screens && typeof s.if === 'string' && s.if.includes('E2E_SMOKE'));
   assert.deepEqual(others.map((s) => s.name), []);

@@ -28,11 +28,13 @@ jobs:
       queue: max
       cancel-in-progress: false
     timeout-minutes: 45
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     outputs:
       pr: ${{ steps.pr.outputs.pr }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
       PGCONNECT_TIMEOUT: "30"
       PGOPTIONS: "-c lock_timeout=60s"
       GH_TOKEN: ${{ github.token }}
@@ -86,8 +88,8 @@ jobs:
       - name: Staging keys
         timeout-minutes: 5
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
             echo "::error::The UI check runs on staging only."; exit 1

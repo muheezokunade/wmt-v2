@@ -47,16 +47,40 @@ jobs:
       matrix:
         target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
     runs-on: ubuntu-latest
-    environment: ${{ matrix.target }}
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && (matrix.target) || '' }}
     concurrency:
       group: worker-files-${{ matrix.target }}
       cancel-in-progress: false
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
       OWN_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files' || 'wmt-v2-files-staging' }}
       OTHER_BUCKET: ${{ matrix.target == 'production' && 'wmt-v2-files-staging' || 'wmt-v2-files' }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ (matrix.target) }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -83,8 +107,8 @@ jobs:
           fi
       - name: R2 keys belong to this environment and reach only its bucket
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: |
           if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
             echo "::error::R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY are missing from the ${{ matrix.target }} GitHub Environment."
@@ -111,8 +135,8 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Supabase public settings
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: |
           key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.type == "publishable")] + [.[] | select(.name == "anon")]) | .[0].api_key // empty')
@@ -129,8 +153,8 @@ jobs:
       # 6 Dec: the R2 keys go in with the deploy (private temp file); `secret bulk` from stdin set nothing.
       - name: Deploy, with the R2 keys as Worker secrets
         env:
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: |
           secrets=$(mktemp)
           trap 'rm -f "$secrets"' EXIT
@@ -140,7 +164,7 @@ jobs:
             --var "SUPABASE_URL:${SUPABASE_URL}" \
             --var "SUPABASE_ANON_KEY:${SUPABASE_ANON_KEY}" \
             --var "R2_ACCOUNT_ID:${CLOUDFLARE_ACCOUNT_ID}" \
-            --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}" --secrets-file "$secrets"
       - name: Health check
         run: |
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -166,18 +190,42 @@ jobs:
       matrix:
         target: ${{ github.event_name == 'pull_request' && fromJSON('["staging"]') || fromJSON('["staging","production"]') }}
     runs-on: ubuntu-latest
-    environment: ${{ matrix.target }}
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && (matrix.target) || '' }}
     concurrency:
       group: worker-payments-${{ matrix.target }}
       cancel-in-progress: false
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ (matrix.target) }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
       - name: The key is a Paystack secret key, and a test key outside production
         env:
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: |
           case "$PAYSTACK_SECRET_KEY" in
             "") echo "::error::PAYSTACK_SECRET_KEY is missing from the ${{ matrix.target }} GitHub Environment."; exit 1 ;;
@@ -199,12 +247,12 @@ jobs:
       - name: Deploy the payments Worker (staging, from main)
         if: github.event_name != 'pull_request' && matrix.target == 'staging'
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
           # The webhook signing secret (whsec_…) for the Paystack-Signature header; until it's set,
           # the Worker checks the deprecated X-Paystack-Signature with the secret key.
-          PAYSTACK_WEBHOOK_SECRET: ${{ secrets.PAYSTACK_WEBHOOK_SECRET }}
+          PAYSTACK_WEBHOOK_SECRET: ${{ secrets[format('{0}PAYSTACK_WEBHOOK_SECRET', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
           case "$PAYSTACK_WEBHOOK_SECRET" in
@@ -225,7 +273,7 @@ jobs:
           # The Worker bundles @sentry/cloudflare: install packages before wrangler builds it.
           npm ci --silent
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env staging \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
           echo "::notice::Payments Worker on staging. Paystack test webhook URL: https://wmt-payments-staging.${sub}.workers.dev/v1/paystack/webhook"
@@ -252,14 +300,16 @@ jobs:
   notify:
     name: Notification sender (staging)
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     concurrency:
       group: worker-notify-staging
       cancel-in-progress: false
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -276,9 +326,9 @@ jobs:
       - name: Deploy (staging, from main)
         if: github.event_name != 'pull_request'
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          VAPID_PUBLIC_KEY: ${{ vars[format('{0}VAPID_PUBLIC_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          VAPID_PRIVATE_KEY: ${{ secrets[format('{0}VAPID_PRIVATE_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           SEND: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
@@ -302,7 +352,7 @@ jobs:
           echo "::add-mask::$sub"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
             --var "DRILL_SINK_ORIGIN:https://wmt-push-sink-staging.${sub}.workers.dev" \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
 
   push-sink:
@@ -310,13 +360,15 @@ jobs:
     # reach no real phone (workers/push-sink). Staging only: it has no production environment.
     name: Fake push service for the drill (staging)
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     concurrency:
       group: worker-push-sink-staging
       cancel-in-progress: false
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

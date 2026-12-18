@@ -85,6 +85,60 @@ From GitHub's docs, checked 18 Dec 2026. Go by them if they've changed since.
 
 **Recommendation: Pro.** It's Muheez's choice; see his question on #27 (18 Dec, 16:27).
 
+## Secrets and variables on private Free (CI-PRIVATE, Reviewer 18 Dec 5:05pm)
+
+Muheez chose **private on GitHub Free** (#27, 18 Dec). Free has no environments on a private repo, so in private mode:
+- **Every job that has `environment: staging/production` today runs without one** (`environment` evaluates to empty) and
+  reads its target's **repository** secrets and variables, named **`STAGING_<name>`** or **`PRODUCTION_<name>`**. There's
+  no fallback to the bare name, so a missing one fails the job instead of quietly using the other target's value.
+- **Public mode reads the same names as today**, from the environments.
+- **Not renamed:** repository-wide switches (`LOOKS_OFF`, `MOTION_ON`, `CSP_MODE`, `GOOGLE_BUTTON_ON`, `GOOGLE_WEB_CLIENT_ID`,
+  `NOTIFY_SEND`, `ACCOUNT_DELETION`, `RETENTION_*`, `BACKUPS_PRODUCTION_ENABLED`, `A06_PRODUCTION_PLAN`, `LIVE_WORKERS`,
+  `QF_CONTENT_SCOPE`, `STAGING_*`) and names that already say their target (`QF_PRODUCTION_CLIENT_ID`,
+  `QF_PRODUCTION_CLIENT_SECRET`), which stay at repository level under their own names.
+- **The production guard:** every job that can reach production starts with "Private mode: production only from main,
+  started by muheezokunade". In private mode it fails the job unless `github.ref` is `refs/heads/main` and
+  `github.triggering_actor` is `muheezokunade`. That covers `workers.yml` run by hand from a branch. A scheduled run (the
+  production backups) counts as whoever last changed its schedule, so a schedule change has to come from Muheez's account,
+  as every merge does today.
+- **Left exactly as they are:** the before-the-fix proof workflows (`reader-speed.yml`, `staging-cron.yml` and the F18 and
+  A01 races). Editing one re-runs a proof that now fails. `reader-speed.yml` and `staging-cron.yml` use the `staging`
+  environment, so on private Free they need `staging`'s names at repository level under the **bare** name, or they wait
+  until the repo is public again. They're staging-only measurements, not gates.
+
+**The names to create** (Settings → Secrets and variables → Actions, Repository). Values come from the matching
+environment, and never go in a chat or a file:
+
+| Kind | Name in the `staging`/`production` environment today | Repository name for staging | Repository name for production |
+|---|---|---|---|
+| secret | `BACKUP_AGE_IDENTITY` | `STAGING_BACKUP_AGE_IDENTITY` | `PRODUCTION_BACKUP_AGE_IDENTITY` |
+| secret | `CLOUDFLARE_ACCOUNT_ID` | `STAGING_CLOUDFLARE_ACCOUNT_ID` | `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` |
+| secret | `CLOUDFLARE_API_TOKEN` | `STAGING_CLOUDFLARE_API_TOKEN` | `PRODUCTION_CLOUDFLARE_API_TOKEN` |
+| secret | `OLD_APP_DB_URL` | `STAGING_OLD_APP_DB_URL` | `PRODUCTION_OLD_APP_DB_URL` |
+| secret | `PAYSTACK_SECRET_KEY` | `STAGING_PAYSTACK_SECRET_KEY` | `PRODUCTION_PAYSTACK_SECRET_KEY` |
+| secret | `PAYSTACK_WEBHOOK_SECRET` | `STAGING_PAYSTACK_WEBHOOK_SECRET` | `PRODUCTION_PAYSTACK_WEBHOOK_SECRET` |
+| secret | `QF_CLIENT_ID` | `STAGING_QF_CLIENT_ID` | - |
+| secret | `QF_CLIENT_SECRET` | `STAGING_QF_CLIENT_SECRET` | - |
+| secret | `R2_ACCESS_KEY_ID` | `STAGING_R2_ACCESS_KEY_ID` | `PRODUCTION_R2_ACCESS_KEY_ID` |
+| secret | `R2_BACKUPS_ACCESS_KEY_ID` | `STAGING_R2_BACKUPS_ACCESS_KEY_ID` | `PRODUCTION_R2_BACKUPS_ACCESS_KEY_ID` |
+| secret | `R2_BACKUPS_SECRET_ACCESS_KEY` | `STAGING_R2_BACKUPS_SECRET_ACCESS_KEY` | `PRODUCTION_R2_BACKUPS_SECRET_ACCESS_KEY` |
+| secret | `R2_SECRET_ACCESS_KEY` | `STAGING_R2_SECRET_ACCESS_KEY` | `PRODUCTION_R2_SECRET_ACCESS_KEY` |
+| secret | `SUPABASE_ACCESS_TOKEN` | `STAGING_SUPABASE_ACCESS_TOKEN` | `PRODUCTION_SUPABASE_ACCESS_TOKEN` |
+| secret | `SUPABASE_DB_PASSWORD` | `STAGING_SUPABASE_DB_PASSWORD` | `PRODUCTION_SUPABASE_DB_PASSWORD` |
+| secret | `VAPID_PRIVATE_KEY` | `STAGING_VAPID_PRIVATE_KEY` | `PRODUCTION_VAPID_PRIVATE_KEY` |
+| variable | `BACKUP_AGE_RECIPIENT` | `STAGING_BACKUP_AGE_RECIPIENT` | `PRODUCTION_BACKUP_AGE_RECIPIENT` |
+| variable | `CLOUDFLARE_ACCOUNT_ID` | `STAGING_CLOUDFLARE_ACCOUNT_ID` | `PRODUCTION_CLOUDFLARE_ACCOUNT_ID` |
+| variable | `SENTRY_DSN` | `STAGING_SENTRY_DSN` | `PRODUCTION_SENTRY_DSN` |
+| variable | `SUPABASE_PROJECT_REF` | `STAGING_SUPABASE_PROJECT_REF` | `PRODUCTION_SUPABASE_PROJECT_REF` |
+| variable | `VAPID_PUBLIC_KEY` | `STAGING_VAPID_PUBLIC_KEY` | `PRODUCTION_VAPID_PUBLIC_KEY` |
+| variable | `VITE_PAYSTACK_PUBLIC_KEY` | `STAGING_VITE_PAYSTACK_PUBLIC_KEY` | `PRODUCTION_VITE_PAYSTACK_PUBLIC_KEY` |
+| variable | `VITE_QURAN_READER_URL` | `STAGING_VITE_QURAN_READER_URL` | `PRODUCTION_VITE_QURAN_READER_URL` |
+| variable | `VITE_SENTRY_DSN` | `STAGING_VITE_SENTRY_DSN` | `PRODUCTION_VITE_SENTRY_DSN` |
+| variable | `VITE_TURNSTILE_SITE_KEY` | `STAGING_VITE_TURNSTILE_SITE_KEY` | `PRODUCTION_VITE_TURNSTILE_SITE_KEY` |
+| variable | `VITE_WEBSITE_REGISTRATION_URL` | `STAGING_VITE_WEBSITE_REGISTRATION_URL` | `PRODUCTION_VITE_WEBSITE_REGISTRATION_URL` |
+| variable | `VITE_WMT_2027_WHATSAPP_GROUP` | `STAGING_VITE_WMT_2027_WHATSAPP_GROUP` | `PRODUCTION_VITE_WMT_2027_WHATSAPP_GROUP` |
+
+
 ## Switch-day checklist (Muheez)
 
 Before:

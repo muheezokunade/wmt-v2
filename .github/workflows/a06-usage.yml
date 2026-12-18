@@ -27,12 +27,36 @@ jobs:
         target: [staging, production]
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: ${{ matrix.target }}
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && (matrix.target) || '' }}
     env:
       SAMPLE_TARGET: ${{ matrix.target }}
       CAPACITY_PLAN: ${{ matrix.target == 'production' && vars.A06_PRODUCTION_PLAN || 'free' }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ (matrix.target) }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -43,8 +67,8 @@ jobs:
         run: node --input-type=module -e "import { sampleConfig } from './scripts/usage/a06.mjs'; sampleConfig(process.env.SAMPLE_TARGET, process.env.PROJECT_REF, process.env.CAPACITY_PLAN)"
       - name: Resolve pooler
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         run: bash scripts/backup/db-url.sh
       - name: Measure database size and staging retention counts
         run: |
@@ -61,7 +85,7 @@ jobs:
           restore-keys: a06-${{ matrix.target }}-v1-
       - name: Check 70% thresholds
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', (matrix.target)) || '')] }}
         shell: bash
         run: node scripts/usage/a06.mjs | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@v4

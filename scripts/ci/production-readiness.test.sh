@@ -15,7 +15,8 @@ code() { sed -E 's/(^|[[:space:]])#.*$//' "$wf"; }
 ok "AUD2-10: the production readiness workflow exists" '[ -f "$wf" ]'
 ok "AUD2-10: it runs only by hand" '[ "$(code | grep -cE "^on:|^  workflow_dispatch:|^  (push|pull_request|schedule|workflow_run|issues):")" = 2 ]'
 ok "AUD2-10: only from main" 'code | grep -q "if: github.ref == '"'"'refs/heads/main'"'"'"'
-ok "AUD2-10: in the production environment, so Muheez approves each run" 'code | grep -qE "^    environment: production$"'
+ok "AUD2-10: in the production environment, so Muheez approves each run (in private mode, where there are no environments, the CI-PRIVATE guard instead)" \
+  'code | grep -qE "^    environment: production$" || { code | grep -qF "    environment: \${{ vars.CI_MODE != '"'"'private'"'"' && '"'"'production'"'"' || '"'"''"'"' }}" && code | grep -q "Private mode: production only from main, started by muheezokunade"; }'
 ok "AUD2-10: it can only read the repository" 'code | grep -qE "^  contents: read$" && ! code | grep -qE "contents: write|: write$"'
 ok "AUD2-10: no migration is applied: db push only as a dry run" \
   '! code | grep -E "db push" | grep -vq -- "--dry-run" && ! code | grep -qE "migration (up|repair)|db reset"'

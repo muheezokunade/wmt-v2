@@ -65,7 +65,9 @@ jobs:
   deploy-notify:
     if: github.event_name == 'workflow_dispatch' && inputs.job == 'deploy-notify'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     timeout-minutes: 10
     concurrency:
       group: worker-notify-staging
@@ -94,14 +96,14 @@ jobs:
           version: 2.122.1
       - name: Deploy the notification sender to staging only
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          VAPID_PUBLIC_KEY: ${{ vars[format('{0}VAPID_PUBLIC_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          VAPID_PRIVATE_KEY: ${{ secrets[format('{0}VAPID_PRIVATE_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           SEND: ${{ vars.NOTIFY_SEND }}
-          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          SENTRY_DSN: ${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           set -euo pipefail
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
@@ -135,7 +137,9 @@ jobs:
   run:
     if: github.event_name == 'workflow_dispatch' && inputs.job != 'deploy-notify'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     timeout-minutes: ${{ inputs.job == 'notify-drill' && 130 || 10 }}
     steps:
       - uses: actions/checkout@v4
@@ -153,11 +157,11 @@ jobs:
         if: inputs.job != 'notify-drill'
         env:
           JOB: ${{ inputs.job }}
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          PAYSTACK_SECRET_KEY: ${{ startsWith(inputs.job, 'payments-') && secrets.PAYSTACK_SECRET_KEY || '' }}
-          VAPID_PUBLIC_KEY: ${{ inputs.job == 'notify' && vars.VAPID_PUBLIC_KEY || '' }}
-          VAPID_PRIVATE_KEY: ${{ inputs.job == 'notify' && secrets.VAPID_PRIVATE_KEY || '' }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          PAYSTACK_SECRET_KEY: ${{ startsWith(inputs.job, 'payments-') && secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] || '' }}
+          VAPID_PUBLIC_KEY: ${{ inputs.job == 'notify' && vars[format('{0}VAPID_PUBLIC_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] || '' }}
+          VAPID_PRIVATE_KEY: ${{ inputs.job == 'notify' && secrets[format('{0}VAPID_PRIVATE_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] || '' }}
           SEND_ENABLED: ${{ vars.NOTIFY_SEND == 'true' && 'true' || 'false' }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::Staging only."; exit 1; fi
@@ -170,10 +174,10 @@ jobs:
       - name: "F-02 drill: Synthetic reminders through the staging notify Worker"
         if: inputs.job == 'notify-drill'
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
           TOTAL: ${{ inputs.reminders }}
           TAG: ${{ github.run_id }}
         run: |

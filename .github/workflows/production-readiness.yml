@@ -36,14 +36,38 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: production
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'production' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] || secrets[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ 'production' }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -69,23 +93,23 @@ jobs:
       - name: "2. Secrets and variables (names only)"
         env:
           # Each is only tested for being set. The values never reach a command line or the log.
-          S_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          S_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-          S_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          S_PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
-          S_PAYSTACK_WEBHOOK_SECRET: ${{ secrets.PAYSTACK_WEBHOOK_SECRET }}
-          S_VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          S_SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_PAYSTACK_WEBHOOK_SECRET: ${{ secrets[format('{0}PAYSTACK_WEBHOOK_SECRET', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_VAPID_PRIVATE_KEY: ${{ secrets[format('{0}VAPID_PRIVATE_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
           S_QF_PRODUCTION_CLIENT_ID: ${{ secrets.QF_PRODUCTION_CLIENT_ID }}
           S_QF_PRODUCTION_CLIENT_SECRET: ${{ secrets.QF_PRODUCTION_CLIENT_SECRET }}
-          S_R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
-          S_R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
-          S_BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
-          S_OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
-          V_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-          V_CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-          V_BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
-          V_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
-          V_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          S_R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_BACKUPS_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_BACKUPS_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_BACKUP_AGE_IDENTITY: ${{ secrets[format('{0}BACKUP_AGE_IDENTITY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          S_OLD_APP_DB_URL: ${{ secrets[format('{0}OLD_APP_DB_URL', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          V_SUPABASE_PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          V_CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] || secrets[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          V_BACKUP_AGE_RECIPIENT: ${{ vars[format('{0}BACKUP_AGE_RECIPIENT', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          V_SENTRY_DSN: ${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          V_VAPID_PUBLIC_KEY: ${{ vars[format('{0}VAPID_PUBLIC_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
           V_QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
           V_LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
           BACKUPS_PRODUCTION_ENABLED: ${{ vars.BACKUPS_PRODUCTION_ENABLED }}
@@ -144,9 +168,9 @@ jobs:
 
       - name: "4. The newest production backup"
         env:
-          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
-          R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_BACKUPS_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_BACKUPS_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
         run: |
           row=scripts/go-live/readiness-row.sh
           if [ -z "$R2_BACKUPS_ACCESS_KEY_ID" ] || [ -z "$R2_BACKUPS_SECRET_ACCESS_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then

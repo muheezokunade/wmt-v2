@@ -22,9 +22,11 @@ jobs:
   triage:
     name: Why staging Auth is timing out (read-only)
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
       PGCONNECT_TIMEOUT: "30"
       PGOPTIONS: "-c lock_timeout=60s -c statement_timeout=60s"
     steps:
@@ -35,8 +37,8 @@ jobs:
       - name: Staging keys and database address
         timeout-minutes: 5
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then
             echo "::error::Staging only."; exit 1
@@ -55,7 +57,7 @@ jobs:
         timeout-minutes: 10
         continue-on-error: true
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           # One row, a hundred rows, and one member by id: all read-only. If even one row takes
           # 90 s then the list size is not the problem and the fix is not in our scripts.
@@ -76,7 +78,7 @@ jobs:
         timeout-minutes: 10
         continue-on-error: true
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           # Reviewer, 14 Dec 03:00 Lagos: after two hours with nothing touching staging, Auth and
           # PostgREST still time out while the pooler signs in and queries run in milliseconds.
@@ -109,7 +111,7 @@ jobs:
         timeout-minutes: 10
         continue-on-error: true
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           # Reading accounts works and creating one times out, so look at the write path:
           # any Auth hook the project calls, any trigger on auth.users or public.profiles,
