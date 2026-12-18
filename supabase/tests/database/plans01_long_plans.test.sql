@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(45);
+select plan(50);
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email) values
@@ -174,13 +174,33 @@ values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000
         pg_temp.plan_of(12), 'active', now() - interval '28 days', now() + interval '2 days', now() + interval '2 days');
 select set_config('wmt.test_now', now()::text, true) is null;
 select pg_temp.as_user('91a00000-0000-4000-8000-0000000000f1');
+select is(public.admin_membership_due('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000e1') ->> 'months', '12',
+  'PLANS-01: the owner is shown that it records 12 months');
+select throws_ok($$ select public.admin_mark_membership_paid('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000e1',
+  'plans01-transfer-e', 500000) $$, 'P0001', 'amount_changed', 'PLANS-01: a N5,000 transfer can''t be recorded as her 12-month plan');
 select lives_ok($$ select public.admin_mark_membership_paid('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000e1',
-  'plans01-transfer-e') $$, 'PLANS-01: the owner records E''s transfer');
+  'plans01-transfer-e', 4800000) $$, 'PLANS-01: the owner records E''s transfer, at the amount shown');
 reset role;
 select is((select current_period_end - (now() + interval '2 days') from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000e1'),
   (now() + interval '2 days' + interval '12 months') - (now() + interval '2 days'), 'PLANS-01: E gets the 12 months of her new plan');
 select is((select amount_kobo from public.payments where reference = 'plans01-transfer-e'), 4800000::bigint,
   'PLANS-01: at today''s 12-month price, which she chose');
+
+-- Claude 1's review: a payment from before the plans (no plan_id) that is charged back takes back one month, not the
+-- 12 of the plan she is on by then.
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', pg_temp.plan_of(3), 'active',
+        now() - interval '10 days', now() + interval '14 months', now() + interval '14 months')
+on conflict do nothing;
+update public.subscriptions set plan_id = pg_temp.plan_of(3), current_period_start = now() - interval '10 days',
+       current_period_end = now() + interval '14 months', next_charge_at = now() + interval '14 months'
+ where user_id = '91a00000-0000-4000-8000-0000000000c1';
+insert into public.payments (space_id, user_id, reference, amount_kobo, currency, kind, status, paid_at, verified_at, paystack_id)
+values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', 'plans01-old-december', 500000, 'NGN', 'membership',
+        'success', now() - interval '20 days', now() - interval '20 days', 910001);
+select is(public.apply_payment_reversal('plans01-old-december', 'chargeback', 500000), 'applied', 'PLANS-01: an old N5,000 payment is charged back');
+select is((select current_period_end from public.subscriptions where user_id = '91a00000-0000-4000-8000-0000000000c1'),
+  now() + interval '14 months' - interval '1 month', 'PLANS-01: it takes back one month, not her 3-month plan''s three');
 
 -- WMT's monthly fee changes: the monthly plan is replaced, the longer ones stay.
 update public.space_settings set membership_fee_kobo = 600000 where space_id = (select id from public.spaces where slug = 'wmt');
@@ -188,6 +208,9 @@ select is((select count(*)::int from public.member_plans p join public.spaces s 
   'PLANS-01: a new monthly fee leaves the 3, 6 and 12-month plans on offer');
 
 -- Who can call what.
+select ok(not has_function_privilege('anon', 'public.admin_membership_due(uuid,uuid)', 'execute')
+          and not has_function_privilege('anon', 'public.admin_mark_membership_paid(uuid,uuid,text,bigint)', 'execute'),
+  'PLANS-01: signed-out visitors can''t see or record what a member owes');
 select ok(not has_function_privilege('authenticated', 'public.begin_membership_payment(uuid,uuid,text,uuid)', 'execute')
           and not has_function_privilege('anon', 'public.choose_next_plan(uuid,uuid)', 'execute')
           and not has_function_privilege('anon', 'public.save_member_plans(uuid,jsonb)', 'execute'),

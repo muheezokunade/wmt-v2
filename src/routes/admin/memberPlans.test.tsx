@@ -62,3 +62,33 @@ describe('PLANS-01: the owner sets the prices', () => {
     expect(screen.queryByRole('button', { name: 'Save plans' })).toBeNull();
   });
 });
+
+describe('PLANS-01: Mark membership paid says what it records', () => {
+  it('shows the plan and amount, and sends that amount', async () => {
+    const { PaymentsScreen } = await import('./Payments');
+    const { samplePayments } = await import('../dev/paymentsFixture');
+    const user = userEvent.setup();
+    const mark = vi.fn(async () => undefined);
+    const due = vi.fn(async () => ({ amount_kobo: 5000000, currency: 'NGN', months: 12 }));
+    render(<PaymentsScreen data={samplePayments} owner longPlans actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /Mariam/ }));
+    await user.click(screen.getByText('Mark membership paid'));
+    expect(await screen.findByText(/This records .*50,000\.00 for 12 months/)).toBeTruthy();
+    expect(due).toHaveBeenCalledWith('mariam');
+    await user.type(screen.getByLabelText('Payment reference'), 'receipt-12m');
+    await user.click(screen.getByRole('button', { name: 'Mark paid' }));
+    expect(mark).toHaveBeenCalledWith('mariam', 'receipt-12m', 5000000);
+  });
+
+  it('switched off, it is as before', async () => {
+    const { PaymentsScreen } = await import('./Payments');
+    const { samplePayments } = await import('../dev/paymentsFixture');
+    const user = userEvent.setup();
+    const due = vi.fn();
+    render(<PaymentsScreen data={samplePayments} owner actions={{ mark: vi.fn(), due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: /Mariam/ }));
+    await user.click(screen.getByText('Mark membership paid'));
+    expect(screen.queryByText(/This records/)).toBeNull();
+    expect(due).not.toHaveBeenCalled();
+  });
+});

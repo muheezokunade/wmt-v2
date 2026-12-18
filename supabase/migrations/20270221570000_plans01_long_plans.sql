@@ -31,7 +31,22 @@ alter table public.invoices add column plan_id uuid;
 alter table public.invoices add constraint invoices_plan_fkey foreign key (plan_id, space_id) references public.member_plans (id, space_id);
 alter table public.payments add column plan_id uuid;
 alter table public.payments add constraint payments_plan_fkey foreign key (plan_id, space_id) references public.member_plans (id, space_id);
-comment on column public.payments.plan_id is 'PLANS-01: the plan this payment was for (null: older payments, the member''s plan).';
+comment on column public.payments.plan_id is 'PLANS-01: the plan this payment was for. Null only for a payment from no plan (counted as one month).';
+
+-- Every membership payment and invoice before this was monthly. Record that plan on them, so that a refund or
+-- chargeback of one takes back one month, whatever plan she is on by then (Claude 1's review of #533).
+update public.invoices i
+   set plan_id = coalesce(
+         (select s.plan_id from public.subscriptions s where s.id = i.subscription_id),
+         (select s.plan_id from public.subscriptions s where s.space_id = i.space_id and s.user_id = i.user_id order by s.created_at desc limit 1),
+         (select m.id from public.member_plans m where m.space_id = i.space_id and m.active order by m.created_at limit 1))
+ where i.kind = 'membership' and i.plan_id is null;
+update public.payments p
+   set plan_id = coalesce(
+         (select i.plan_id from public.invoices i where i.id = p.invoice_id),
+         (select s.plan_id from public.subscriptions s where s.space_id = p.space_id and s.user_id = p.user_id order by s.created_at desc limit 1),
+         (select m.id from public.member_plans m where m.space_id = p.space_id and m.active order by m.created_at limit 1))
+ where p.kind = 'membership' and p.plan_id is null;
 
 -- WMT's prices (Muheez, 18 Dec), unseen while the flag is off: 3 months N13,500, 6 months N26,000, 12 months N50,000.
 insert into public.member_plans (space_id, name, amount_kobo, currency, interval_months, trial_days, active, offered)
@@ -287,6 +302,7 @@ declare
   v_channel public.payment_channel;
   v_cancelled public.subscriptions;
   v_first public.payments;
+  v_months integer;
 begin
   select * into p from public.payments where reference = p_reference for update;
   if p.id is null then return 'unknown'; end if;
@@ -395,22 +411,24 @@ begin
       values (p.space_id, null, 'payment.duplicate', 'payments', p.id,
               jsonb_build_object('reference', p_reference, 'amount_kobo', p.amount_kobo, 'other_reference', v_first.reference));
     elsif v_sub.id is not null then
+      -- PLANS-01: the months the payment's own plan gives. A payment with no plan (none since this migration) buys one.
+      v_months := case when p.plan_id is not null then coalesce(v_plan.interval_months, 1) else 1 end;
       v_start := greatest(v_paid_at, coalesce(v_sub.current_period_end, v_paid_at));
       update public.subscriptions
          set status = 'active', current_period_start = v_start,
-             current_period_end = v_start + make_interval(months => coalesce(v_plan.interval_months, 1)),
-             next_charge_at = v_start + make_interval(months => coalesce(v_plan.interval_months, 1)),
+             current_period_end = v_start + make_interval(months => v_months),
+             next_charge_at = v_start + make_interval(months => v_months),
              failed_attempts = 0, grace_ends_at = null, trial_ends_at = null,
              payment_method_id = coalesce(v_method, payment_method_id),
              -- PLANS-01: from this payment she is on the plan it paid for; a move it carried out is done.
-             plan_id = coalesce(v_plan.id, plan_id),
-             next_plan_id = case when next_plan_id = v_plan.id then null else next_plan_id end
+             plan_id = case when p.plan_id is not null then v_plan.id else plan_id end,
+             next_plan_id = case when p.plan_id is not null and next_plan_id = p.plan_id then null else next_plan_id end
        where id = v_sub.id;
       if p.invoice_id is not null then
         -- F18-09: record the period this payment bought on its invoice, whether or not the invoice
         -- already named the subscription (checkout during a trial, card renewals).
         update public.invoices set subscription_id = v_sub.id, period_start = v_start,
-               period_end = v_start + make_interval(months => coalesce(v_plan.interval_months, 1))
+               period_end = v_start + make_interval(months => v_months)
          where id = p.invoice_id and period_start is null;
       end if;
     end if;
@@ -483,8 +501,9 @@ begin
        where space_id = p.space_id and user_id = p.user_id and status not in ('cancelled', 'ended')
        order by created_at desc limit 1 for update;
       if v_sub.id is not null and v_sub.current_period_end is not null then
-        -- PLANS-01: the months this payment bought (12 for a 12-month plan), not the plan she is on now.
-        v_months := coalesce((select interval_months from public.member_plans where id = coalesce(p.plan_id, v_sub.plan_id)), 1);
+        -- PLANS-01: the months this payment bought (12 for a 12-month plan), never the plan she is on now. A payment
+        -- with no plan (none since this migration) counts as one month.
+        v_months := coalesce((select interval_months from public.member_plans where id = p.plan_id), 1);
         v_paid_through := greatest(private.rules_now(), v_sub.current_period_end - make_interval(months => v_months));
         -- A payment made ahead sets current_period_start to the future period.
         -- When that period is reversed, recover the retained invoice start where available;
@@ -615,7 +634,10 @@ end;
 $$;
 
 -- 6. An owner records a transfer -------------------------------------------------------------------------------------
-create or replace function public.admin_mark_membership_paid(p_space uuid, p_user uuid, p_reference text)
+drop function public.admin_mark_membership_paid(uuid, uuid, text);
+-- p_expected_kobo: the amount the owner was shown ("This records N50,000 for 12 months"). If her plan has changed since,
+-- it is refused, so a N5,000 transfer can't be recorded as a year (Claude 1's review of #533).
+create function public.admin_mark_membership_paid(p_space uuid, p_user uuid, p_reference text, p_expected_kobo bigint default null)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   v_reference text := btrim(p_reference);
@@ -648,6 +670,9 @@ begin
     select * into v_plan from public.member_plans where space_id = p_space and active order by created_at, id limit 1;
   end if;
   if v_plan.id is null or v_plan.amount_kobo <= 0 then raise exception 'membership_plan_unavailable' using errcode = '22023'; end if;
+  if p_expected_kobo is not null and p_expected_kobo <> v_plan.amount_kobo then
+    raise exception 'amount_changed' using errcode = 'P0001';
+  end if;
   if v_sub.id is null then
     insert into public.subscriptions (space_id, user_id, plan_id, status)
     values (p_space, p_user, v_plan.id, 'active') returning * into v_sub;
@@ -669,6 +694,30 @@ begin
   values (p_space, private.current_user_id(), 'payment.marked_paid', 'payments', v_payment.id,
     jsonb_build_object('member_id', p_user, 'reference', v_reference, 'amount_kobo', v_plan.amount_kobo));
 end $$;
+
+-- What "Mark membership paid" would record for her: the plan and price, shown to the owner first.
+create function public.admin_membership_due(p_space uuid, p_user uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_sub public.subscriptions;
+  v_plan public.member_plans;
+begin
+  if not private.has_role(p_space, '{owner,admin}') then raise exception 'not_allowed' using errcode = '42501'; end if;
+  select * into v_sub from public.subscriptions where space_id = p_space and user_id = p_user and status not in ('ended', 'cancelled');
+  if v_sub.id is not null then
+    select * into v_plan from public.member_plans where id = coalesce(v_sub.next_plan_id, v_sub.plan_id);
+  else
+    select * into v_plan from public.member_plans where space_id = p_space and active order by created_at, id limit 1;
+  end if;
+  if v_plan.id is null then return null; end if;
+  return jsonb_build_object('amount_kobo', v_plan.amount_kobo, 'currency', v_plan.currency, 'months', v_plan.interval_months);
+end;
+$$;
 
 -- 7. Leaving early --------------------------------------------------------------------------------------------------
 create or replace function private.exit_quote(p_space uuid, p_user uuid)
@@ -770,6 +819,8 @@ end;
 $$;
 
 revoke execute on function public.begin_membership_payment(uuid, uuid, text, uuid) from public, anon, authenticated;
+revoke execute on function public.admin_mark_membership_paid(uuid, uuid, text, bigint), public.admin_membership_due(uuid, uuid) from public, anon;
+grant execute on function public.admin_mark_membership_paid(uuid, uuid, text, bigint), public.admin_membership_due(uuid, uuid) to authenticated;
 grant execute on function public.begin_membership_payment(uuid, uuid, text, uuid) to service_role;
 revoke execute on function public.membership_plans(uuid), public.save_member_plans(uuid, jsonb),
   public.member_plan_history(uuid), public.choose_next_plan(uuid, uuid) from public, anon;
