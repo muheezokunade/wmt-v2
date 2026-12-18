@@ -1,3 +1,4 @@
+import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -5,10 +6,12 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { membershipKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
+import { StoreContext } from '../../lib/store';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
 import { seedOwnerSettings } from './ownerSettingsSample';
 import { seedPlatform } from './platformSample';
+import { makeStore } from './storeSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -16,6 +19,7 @@ import { seedPlatform } from './platformSample';
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
+ * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -38,6 +42,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    // MT-07: ?whatsapp=off, waiting or on.
+    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
     if (params.has('week')) {
       // A Thursday, so the seven boxes show closed days, today and days to come.
       const day = '2026-12-17';
@@ -141,12 +147,13 @@ export function YouPreview() {
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
+  const [store] = useState(() => ({ api: makeStore(params), base: '/dev/store' }));
   return (
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
           <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
+            <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
           </div>
         </SpaceContext.Provider>
       </AuthContext.Provider>

@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
-import { lastSpaceId, pickSpace, useMySpaces } from '../lib/spaces';
+import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { useProfile } from '../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
+import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
 import { PausedSpace } from '../routes/spaces/PausedSpace';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
@@ -24,7 +24,7 @@ export function AppGate() {
   const spaces = useMySpaces(auth.user?.id ?? null);
   const profile = useProfile(auth.user?.id ?? null);
   useLookPrayers(profile.data);
-  const space = spaces.data ? pickSpace(spaces.data, lastSpaceId()) : null;
+  const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
   const onboarding = useOnboarding(space?.id ?? 'none', space ? (auth.user?.id ?? null) : null);
 
   useEffect(() => {
@@ -40,7 +40,7 @@ export function AppGate() {
     return spaces.isError ? <LoadFailed onRetry={() => void spaces.refetch()} /> : <Waiting />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
-  if (!space) return <NoSpace />;
+  if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <NoSpace />;
   // MT-05: WMT has paused this Space. Nothing in it opens, and the database refuses anything sent to it.
   // Deleting an account stays open to everyone.
   if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') return <PausedSpace space={space} others={spaces.data.filter((x) => x.id !== space.id)} onRefresh={() => void spaces.refetch()} />;
