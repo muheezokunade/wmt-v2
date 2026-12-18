@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(7);
+select plan(9);
 
 delete from private.job_runs;
 update private.job_expectations set expected_since = '2099-01-01';
@@ -33,5 +33,9 @@ select lives_ok($$ select public.record_job_run('watchdog', now(), true) $$, 'AU
 select lives_ok($$ select public.record_job_run('notify_sender', now(), false, 'FAILED') $$, 'AUD-05: and a failed run''s');
 select ok(not has_function_privilege('authenticated', 'public.record_job_run(text,timestamptz,boolean,text,bigint)', 'execute')
       and not has_function_privilege('anon', 'public.read_job_health()', 'execute'), 'AUD-05: members can do neither');
+select is((select state from private.job_health('2099-01-05 06:10:20+00') where job = 'watchdog'), null::text,
+  'AUD2-02: a ten-minute-old receipt is still on time');
+select is((select state from private.job_health('2099-01-05 06:10:21+00') where job = 'watchdog'), 'late',
+  'AUD2-02: a stopped watchdog is late one second later');
 select * from finish();
 rollback;

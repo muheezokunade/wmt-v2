@@ -41,6 +41,30 @@
 - **Go-live switch (Muheez approves):** point the job at the `production` environment, set `ALLOW_PRODUCTION: 'true'` and remove `IGNORE_JOBS`. The script refuses production without that switch.
 - **Drill:** `.github/workflows/f07-job-health.yml` forces the close to fail on a local stack and checks the health check turns red.
 
+## Independent watchdog alarm (AUD2-02)
+
+Muheez can set this up without Sentry after the Reviewer confirms migration
+`20270221640000` and the watchdog deployment in that environment.
+
+1. In Cloudflare Workers, copy the public Workers.dev URL for `wmt-watchdog-staging`.
+   Use the root path `/`. A browser GET should return HTTP 200 and
+   `[{"job":"watchdog","state":"ok"}]`. Investigate a 500 before setup.
+2. In UptimeRobot Free, verify your email under **Alert contacts**. Choose
+   **New monitor → Keyword** and name it **WMT staging watchdog**. Paste the URL
+   without credentials, use GET every **5 minutes** and select **alert when
+   keyword is absent**. Enter exactly `"state":"ok"`, including the double quotes.
+3. Select your verified email for downtime and recovery. Save, use the contact
+   test to check your inbox and confirm the first poll shows **Up**. Leave the
+   scheduled Worker running. At go-live repeat with the production watchdog URL
+   and a distinct monitor name after its deployment is confirmed.
+
+A late, missing or failing job returns HTTP 500 with just the affected job names
+and states. A failed database check reports watchdog state `unknown`. Check the
+Worker cron and database connectivity first in that case. Polling never records
+a run. A watchdog receipt older than ten minutes is late, so allow up to another
+five minutes for the next poll. Staging excludes the unscheduled payments and
+notification jobs. An unreachable Worker also trips this monitor.
+
 ## Uptime: UptimeRobot (needs Muheez: a new free account)
 
 The tracker names UptimeRobot (free plan: 50 monitors, 5-minute checks, email alerts). Creating the account is Muheez's to do.
