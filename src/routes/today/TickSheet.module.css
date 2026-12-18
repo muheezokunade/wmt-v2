@@ -12,3 +12,12 @@
 .text { margin: 8px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
 .text strong { color: var(--ink); }
 .actions { margin-top: 20px; display: grid; gap: 10px; }
+
+/* A sheet is a modal surface, not a translucent card: in Dusk the surface is 6% white, so Today showed through it.
+   The same as components/ui/Sheet.module.css. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .sheet {
+  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .backdrop {
+  background: color-mix(in srgb, var(--look-on-bright) 55%, transparent);
+}
