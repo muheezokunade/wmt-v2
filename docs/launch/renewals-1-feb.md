@@ -1,4 +1,6 @@
-# Draft decision for Muheez: 1 February renewals under Workers Free
+# Decision: 1 February renewals under Workers Free
+
+**Signed off by Muheez, 18 Dec 2026.**
 
 **Status: updated with Muheez's numbers, 17 December 2026 (Builder (Claude 1)).** Nothing here is built or changed.
 
