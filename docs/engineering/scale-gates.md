@@ -28,19 +28,16 @@ Workers Free allows 100,000 requests a day, **10 ms of CPU per invocation (HTTP 
 
 ### The reminder sender today (F-02)
 
-With a five-request budget (#564 or #478), the claim and report leave room for three device pushes. A member with more subscriptions receives the reminder on the three newest registrations. The database logs only the omitted count. The fallback can reach at most three single-device members per minute. The hosted CPU limit still needs proof.
+**18 Dec 2026, AUD-03.** [Isolated staging drill](https://github.com/muheezokunade/wmt-v2/actions/runs/50320532448/job/155221912539) at `d58470a` delivered **80/80** synthetic reminders in **9 ticks** (480.353 seconds first to last). All **27/27** invocations reported CPU. The maximum was **8 ms** against the 10 ms Free limit. The drill measured encryption and delivery to a fake sink, excluding database calls, email and phone delivery. The hosted 1,000-reminder case remains unmeasured.
 
-| | What runs | 1,000 single-device reminders | Where it stands |
-| --- | --- | --- | --- |
-| **Step 1**, [#287](https://github.com/muheezokunade/wmt-v2/pull/287) | One cron run a minute. `claim_notification_batch` fills the run to its 50 requests: 1 claim, 1 push per device, 1 batch report. That's 48 reminders for members with one device, fewer with more devices. With email on, the push run gets 29 requests. | About **21 minutes** | Merged; on production. |
-| **Step 2**, [#478](https://github.com/muheezokunade/wmt-v2/pull/478) | When a run's claim comes back full, it starts up to 3 more runs in the same minute through the Worker's own service binding. Each run keeps one request back for that call. | About **6 minutes**, or 22 if a called run shares its caller's 50 | Open and green. It merges after #487, then the staging drill ([#481](https://github.com/muheezokunade/wmt-v2/pull/481)) settles which case applies. |
+**First beta night.** Watch `notify_sender` in job health, the oldest queued reminder and Cloudflare's CPU graph. If any production invocation reaches **9 ms**, alert the Reviewer and lower [`PUSHES_PER_RUN`](../../workers/notify/src/extraRuns.ts) from three to two through a reviewed change. Adjust the [device selection](../../supabase/migrations/20270221690000_aud03_recent_devices.sql) for a four-request budget in the same rollout so members with three or more devices still receive reminders. Update the drill offsets, timing and CPU coverage tests, then verify on staging before rollout.
 
-**CPU is the open risk (AUD-03).** Each push signs its own VAPID token. Locally, 48 pushes took about **65 ms of CPU against the 10 ms limit**. A run over the limit is stopped (`exceededCpu`), and its claims come back after the 10-minute lease. The plan:
-- The staging drill measures CPU per run at 30 pushes, from Cloudflare's own invocation log (a Worker can't time its own CPU).
-- The sender caches the VAPID token per push service for the run.
-- The batch is then set from that measurement.
+[#478](https://github.com/muheezokunade/wmt-v2/pull/478) allows three pushes per invocation plus one claim and one report. [#565](https://github.com/muheezokunade/wmt-v2/pull/565) selects the three newest registrations and logs only the omitted count. A scheduled tick includes the initial invocation and up to three extra invocations. The drill uses only the three extra invocations.
 
-Until those numbers are posted on #27, treat 48 a run as unproven. Workers Paid would remove the CPU question (30 s a run).
+| Single-device capacity at full batches | Pushes per tick | Ticks for 80 | Ticks for 1,000 |
+| --- | ---: | ---: | ---: |
+| Scheduled sender (estimate) | 12 | 7 | 84 |
+| Isolated drill | 9 | 9 measured | 112 estimated |
 
 ## What we can prove for $0
 
@@ -56,7 +53,7 @@ No load on shared staging, production or a paid service. No live messages, charg
 | --- | --- | --- |
 | Sign-in | [Auth settings](../../supabase/auth.json) allow 100 emails/hour. A 1,000-code hour needs 10 times that even before retries. Resend Free allows only 100/day. | If funded later, for 20% retry headroom verify at least 1,200 sends/hour and sufficient daily, monthly and burst allowance. Leave STAGING_EMAILS_PER_HOUR unset until approved. Separately verify delivery to approved test inboxes. A provider acceptance response cannot prove arrival. |
 | Daily close | [Heartbeat schedule](../../supabase/migrations/20270221101000_f07_heartbeat.sql) runs every 15 minutes. A missed invocation consumes the entire deadline. | Measure from the actual Lagos cutoff to the last committed close. About 1.12 completed members/s sustained over 900 seconds, more with startup delay. Validate bounded batches and catch-up under F-03 before relying on them. |
-| Reminders | [Sender](../../workers/notify/src/sender.ts) (F-02 step 1) claims up to 48 a minute within 50 requests: 1,000 in about 21 minutes. Step 2 (#478) aims for about 6. CPU per run is unmeasured on Cloudflare, and 65 ms locally for 48 (AUD-03). | The lock reminder must reach everyone before the cutoff it warns about. Post the drill's CPU per run before raising the batch, and watch the oldest due reminder's age. |
+| Reminders | Up to 12 device pushes per scheduled minute. The [80-reminder drill](#the-reminder-sender-today-f-02) peaked at 8 ms CPU. | Check the oldest due reminder against the lock deadline. Reduce the batch at 9 ms. |
 | Renewals | [Payments](../../workers/payments/src/renewals.ts) has one cron a minute, and renewals get minutes 1, 6, 11… (12 runs an hour), 20 each by default (max 24). That's 240 an hour, so 1,000 due at once take about 4 hours 5 minutes (3 hours 25 at 24). Members keep access while they wait: nothing changes until a charge is missed. | See the [1 February renewals plan](../launch/renewals-1-feb.md). Measure the oldest due renewal's age (`payment_queue_age`), retries and duplicate protection. Use local synthetic responses and never charge a card. |
 | Payments claim sizes | AP-08 ([#296](https://github.com/muheezokunade/wmt-v2/issues/296)): [limits.ts](../../workers/payments/src/limits.ts) sets each claim size from `RENEWALS_BATCH_SIZE` (default 20, max 24), `RETRIES_BATCH_SIZE` (default 15, max 16) and `SWEEP_BATCH_SIZE` (default 20, max 24). Each max is the most a run can claim and stay inside Workers Free's 50 subrequests. Every run logs `payments_job` with its claim size, how many it claimed, the oldest due item's wait (`payment_queue_age`) and its duration. | Raise capacity as a config change only up to the max. Above it, move to a paid Workers plan or spend fewer subrequests per item, then change the budget in `limits.ts` and its tests. Read queue age from the `payments_job` logs. |
 | Database | Micro lists 60 DB connections and 200 pooler clients with a default pool of 15. A browser session is not a dedicated DB connection. | Use the API for member traffic. Inspect pool waits, active backends, disk IO budget, locks and slow statements separately. Keep direct maintenance traffic apart from pooled request traffic. |
