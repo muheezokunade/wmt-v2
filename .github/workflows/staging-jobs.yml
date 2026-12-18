@@ -8,6 +8,7 @@ name: Staging jobs
 #   payments-retries    retry webhook events whose verify failed for a passing reason (PAY-03)
 #   payments-renewals   charge the renewals that are due, with the Paystack TEST key (PAY-04)
 #   payments-reconcile  compare with Paystack and store a report (PAY-05)
+#   deploy-notify       Reviewer only: stage the reviewed #478 sender without running it or seeding a queue.
 #   notify-drill        F-02 step 2 drill (#478): 80 or 1,000 synthetic urgent reminders to qa-proof accounts whose
 #                       only device is the fake push service (workers/push-sink), then the staging notify
 #                       Worker's extra run 1 once a minute; reports sends per minute and first-to-last time.
@@ -21,7 +22,7 @@ on:
         description: 'The job to run once on staging'
         required: true
         type: choice
-        options: [notify, payments-sweep, payments-retries, payments-renewals, payments-reconcile, notify-drill]
+        options: [notify, payments-sweep, payments-retries, payments-renewals, payments-reconcile, notify-drill, deploy-notify]
       reminders:
         description: "Synthetic reminders (notify-drill only)"
         type: choice
@@ -56,8 +57,78 @@ jobs:
       - name: Rehearse the drill's SQL
         run: bash scripts/staging/drill/rehearse.sh postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
+  deploy-notify:
+    if: github.event_name == 'workflow_dispatch' && inputs.job == 'deploy-notify'
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 10
+    concurrency:
+      group: worker-notify-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the dispatched revision contains exactly the reviewed sender source
+        run: |
+          set -euo pipefail
+          reviewed=687e9c5a53b7aae671484ce9131bb5861dc490e2
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          [[ "$(git rev-parse HEAD^)" == "$reviewed" ]]
+          git diff --quiet "$reviewed" HEAD -- . ':(exclude).github/workflows/staging-jobs.yml' ||
+            { echo "::error::Source differs from the reviewed #478 commit"; exit 1; }
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      - name: Deploy the notification sender to staging only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          SEND: ${{ vars.NOTIFY_SEND }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PROJECT_REF" ] || [ "$PROJECT_REF" = "hnrqxljywcecfucvtyrh" ]; then echo "::error::The sender deploys to staging only."; exit 1; fi
+          [[ "$SEND" == true && -n "$VAPID_PUBLIC_KEY" && -n "$VAPID_PRIVATE_KEY" ]] ||
+            { echo "::error::Staging sending or VAPID is not configured for the drill"; exit 1; }
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -er '.result.subdomain')
+          [[ "$sub" =~ ^[a-z0-9-]+$ ]] || exit 1
+          echo "::add-mask::$sub"
+          sink="https://wmt-push-sink-staging.${sub}.workers.dev"
+          curl -fsS --max-time 15 "$sink/v1/health" | jq -e '.ok == true' >/dev/null
+          umask 077
+          file=$(mktemp)
+          trap 'rm -f "$file"' EXIT
+          supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal |
+            jq -e '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")])[0].api_key
+              | select(type == "string" and length > 0)
+              | {SUPABASE_SERVICE_KEY: ., VAPID_PUBLIC_KEY: env.VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY: env.VAPID_PRIVATE_KEY}' > "$file"
+          npx --yes wrangler@4.170.0 deploy --config workers/notify/wrangler.toml --env staging \
+            --var "DRILL_SINK_ORIGIN:$sink" --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" \
+            --var "SENTRY_DSN:$SENTRY_DSN" --var "SEND_ENABLED:$SEND" --secrets-file "$file"
+          echo "::notice::Deployed wmt-notify-staging from $GITHUB_SHA"
+          for attempt in {1..10}; do
+            status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "https://wmt-notify-staging.${sub}.workers.dev/v1/drain" || true)
+            if [[ "$status" == 405 ]]; then echo "Staging drain route verified (405)"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::Staging drain route did not return 405"
+          exit 1
+
   run:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.job != 'deploy-notify'
     runs-on: ubuntu-latest
     environment: staging
     timeout-minutes: ${{ inputs.job == 'notify-drill' && 110 || 10 }}
