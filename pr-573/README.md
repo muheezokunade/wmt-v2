@@ -1,6 +1,6 @@
 # Pull request #573
 
-Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50334168408
+Commit `084d59a4aa7cc1bbcf7cdf6ff665044788d7919b`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50338565671
 
 ## 390 px
 
@@ -89,6 +89,9 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [more-time-owner-dawn](390/more-time-owner-dawn.png)
 - [more-time-owner-dusk](390/more-time-owner-dusk.png)
 - [more-time-owner-plain](390/more-time-owner-plain.png)
+- [motion-dawn](390/motion-dawn.png)
+- [motion-dusk](390/motion-dusk.png)
+- [motion-plain](390/motion-plain.png)
 - [new-space-1-name-dawn](390/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](390/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](390/new-space-1-name-plain.png)
@@ -149,6 +152,9 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [salah-loc-refused-dawn](390/salah-loc-refused-dawn.png)
 - [salah-loc-refused-dusk](390/salah-loc-refused-dusk.png)
 - [salah-loc-refused-plain](390/salah-loc-refused-plain.png)
+- [salah-loc-settings-dawn](390/salah-loc-settings-dawn.png)
+- [salah-loc-settings-dusk](390/salah-loc-settings-dusk.png)
+- [salah-loc-settings-plain](390/salah-loc-settings-plain.png)
 - [signin-code](390/signin-code.png)
 - [slept-off-admin-dawn](390/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](390/slept-off-admin-dusk.png)
@@ -190,6 +196,7 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [store-product-dawn](390/store-product-dawn.png)
 - [store-product-dusk](390/store-product-dusk.png)
 - [store-product-plain](390/store-product-plain.png)
+- [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
 - [today-ramadan-night](390/today-ramadan-night.png)
 - [today-tick-sheet](390/today-tick-sheet.png)
@@ -297,6 +304,9 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [more-time-owner-dawn](820/more-time-owner-dawn.png)
 - [more-time-owner-dusk](820/more-time-owner-dusk.png)
 - [more-time-owner-plain](820/more-time-owner-plain.png)
+- [motion-dawn](820/motion-dawn.png)
+- [motion-dusk](820/motion-dusk.png)
+- [motion-plain](820/motion-plain.png)
 - [new-space-1-name-dawn](820/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](820/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](820/new-space-1-name-plain.png)
@@ -381,6 +391,7 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [store-product-dawn](820/store-product-dawn.png)
 - [store-product-dusk](820/store-product-dusk.png)
 - [store-product-plain](820/store-product-plain.png)
+- [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
 - [today-ramadan-night](820/today-ramadan-night.png)
 - [today-tick-sheet](820/today-tick-sheet.png)
@@ -488,6 +499,9 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [more-time-owner-dawn](1440/more-time-owner-dawn.png)
 - [more-time-owner-dusk](1440/more-time-owner-dusk.png)
 - [more-time-owner-plain](1440/more-time-owner-plain.png)
+- [motion-dawn](1440/motion-dawn.png)
+- [motion-dusk](1440/motion-dusk.png)
+- [motion-plain](1440/motion-plain.png)
 - [new-space-1-name-dawn](1440/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](1440/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](1440/new-space-1-name-plain.png)
@@ -575,6 +589,7 @@ Commit `27340d2e4cc6d027f74f05cb295c0f27e481c029`, run https://github.com/muheez
 - [store-product-dawn](1440/store-product-dawn.png)
 - [store-product-dusk](1440/store-product-dusk.png)
 - [store-product-plain](1440/store-product-plain.png)
+- [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
 - [today-ramadan-night](1440/today-ramadan-night.png)
 - [today-tick-sheet](1440/today-tick-sheet.png)
