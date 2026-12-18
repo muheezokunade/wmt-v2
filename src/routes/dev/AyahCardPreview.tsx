@@ -1,3 +1,4 @@
+import '../quran/quranFont.css';
 import { useEffect, useState } from 'react';
 import { CARD_SIZES, drawAyahCard, type CardSize } from '../../lib/ayahCard';
 

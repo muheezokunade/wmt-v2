@@ -30,7 +30,7 @@ const TINT = '#eef4f2';
 const INK = '#171a20';
 const SOFT = '#3d4146';
 const LABEL = '#0b5a50';
-const ARABIC_FONT = "'Quran Foundation Hafs', 'KFGQPC Uthmanic Script HAFS', 'Amiri Quran', 'Amiri', serif";
+const ARABIC_FONT = "'Quran Foundation Hafs', 'Amiri', serif";
 const M = 96;
 const HAFS_URL = 'https://verses.quran.foundation/fonts/quran/hafs/uthmanic_hafs/UthmanicHafs1Ver18.woff2';
 
@@ -163,6 +163,8 @@ export async function drawAyahCard(card: AyahCard): Promise<AyahCardResult> {
   const { w: W, h: H } = CARD_SIZES[card.size];
   await Promise.all([
     loadHafs(),
+    // If that can't be reached, this draws the ayah, never the phone's own font (routes/quran/quranFont.css).
+    document.fonts?.load("40px 'Amiri'", 'قُلۡ').catch(() => undefined),
     ...['400', '600', '700'].map((weight) => document.fonts?.load(`${weight} 40px Manrope`).catch(() => undefined)),
   ]);
   const canvas = document.createElement('canvas');

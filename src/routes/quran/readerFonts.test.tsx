@@ -51,3 +51,30 @@ it('G-15 speed: a page’s Mushaf font loads with its text, and the next page’
   await waitFor(() => expect(requested).toContain('4'));
   expect(requested.filter((page) => page === '3')).toHaveLength(1);
 });
+
+it('IndoPak shows only in its own font: the Uthmani text until it’s in, and for good if it can’t be (#27, 17 Dec)', async () => {
+  const { ReaderText } = await import('./ReaderText');
+  const { defaultReaderSettings } = await import('../../lib/quranReader');
+  let arrive: (faces: unknown[]) => void = () => undefined;
+  let refuse: () => void = () => undefined;
+  const load = vi.fn(() => new Promise<unknown[]>((resolve, reject) => { arrive = resolve; refuse = () => reject(new Error('network')); }));
+  Object.defineProperty(document, 'fonts', { value: { add: vi.fn(), ready: Promise.resolve(), load, check: () => false }, configurable: true });
+  const page: MushafPage = { page: 604, juz: 30, verses: [{ key: '112:1', text: 'Uthmani fixture', indoPak: 'IndoPak fixture', audio: null }] };
+
+  for (const mode of ['mushaf', 'verse'] as const) {
+    const reader = () => render(<ReaderText data={page} settings={{ ...defaultReaderSettings, mode, script: 'indopak' }} playing={null} />);
+    let view = reader();
+    expect(load).toHaveBeenLastCalledWith("1em 'Quran Foundation IndoPak'");
+    expect(view.container.querySelector('[data-script="uthmani"]')?.textContent?.trim()).toBe('Uthmani fixture');
+    arrive([{}]);
+    await waitFor(() => expect(view.container.querySelector('[data-script="indopak"]')?.textContent?.trim()).toBe('IndoPak fixture'));
+    view.unmount();
+
+    view = reader();
+    refuse();
+    await new Promise((done) => { setTimeout(done, 0); });
+    expect(screen.getByText('Uthmani fixture')).toBeTruthy();
+    expect(screen.queryByText('IndoPak fixture')).toBeNull();
+    view.unmount();
+  }
+});

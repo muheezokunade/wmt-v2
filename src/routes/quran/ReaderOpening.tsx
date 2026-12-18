@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { lastBismillah } from '../../lib/quranReader';
+import './quranFont.css';
 import s from './Reader.module.css';
 
 /** The isti'adha is a du'a, not an ayah, so it is written here; the Bismillah is only ever the API's own text. */

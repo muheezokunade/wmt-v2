@@ -102,7 +102,7 @@ select is(pg_temp.try_set_balance('f1810000-0000-4000-8000-0000000000b1', 999), 
   'F18-G1 auth: a member cannot change her balance (no row updated)');
 reset role;
 
-select set_config('wmt.test_now', '2030-01-11 09:00+00', true);
+select set_config('wmt.test_now', '2030-01-10 23:10+00', true);   -- AUD-01: the close runs soon after the 23:00 lock
 select is(private.close_member_day('f1810000-0000-4000-8000-000000000001', 'f1810000-0000-4000-8000-0000000000a1', '2030-01-10'),
   'perfect'::public.day_status, 'F18-G1: the schedule closes A''s 10 Jan as perfect');
 select is(pg_temp.net('f1810000-0000-4000-8000-0000000000a1', 'day:2030-01-10'), 3, 'F18-G1 award: A gets +3 for a perfect day');
@@ -128,9 +128,9 @@ select is((select count(*)::int from public.audit_log where space_id = 'f1810000
 insert into public.coin_ledger (space_id, user_id, amount, reason, key)
 values ('f1810000-0000-4000-8000-000000000001', 'f1810000-0000-4000-8000-0000000000b1', -1, 'F18 synthetic spend', 'f18-g1-spend');
 
--- Correction: an untick A made offline at 20:00 (before the 23:00 lock) syncs the next morning,
--- so 10 Jan is 50%: missed, not perfect. This is the only way a closed day changes (DEC-22).
-select set_config('wmt.test_now', '2030-01-11 10:00+00', true);
+-- Correction: an untick A made offline at 20:00 (before the 23:00 lock) syncs 40 minutes after the lock
+-- (within AUD-01's 2 hours), so 10 Jan is 50%: missed, not perfect (DEC-22).
+select set_config('wmt.test_now', '2030-01-10 23:40+00', true);
 select pg_temp.as_user('f1810000-0000-4000-8000-0000000000a1');
 select public.set_task_done('f1810000-0000-4000-8000-0000000000e2', '2030-01-10', false, 'f1810000-0000-4000-8000-0000000001a3', '2030-01-10 20:00+00');
 reset role;
@@ -158,7 +158,7 @@ select is((select count(*)::int from public.audit_log where space_id = 'f1810000
   'F18-G1 audit: a first award writes no audit row; its record is day_results plus the day-keyed ledger row');
 
 -- Restore: a re-tick A made offline at 21:00 syncs later, so 10 Jan is perfect again.
-select set_config('wmt.test_now', '2030-01-11 11:00+00', true);
+select set_config('wmt.test_now', '2030-01-11 00:10+00', true);   -- AUD-01: still within 2 hours of the lock
 select pg_temp.as_user('f1810000-0000-4000-8000-0000000000a1');
 select public.set_task_done('f1810000-0000-4000-8000-0000000000e2', '2030-01-10', true, 'f1810000-0000-4000-8000-0000000001a4', '2030-01-10 21:00+00');
 reset role;
