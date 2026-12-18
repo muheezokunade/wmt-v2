@@ -101,7 +101,7 @@ const rows = [];
 const latest = { member: people.member?.session, admin: people.admin?.session };
 async function visit(who, look, name, pathname) {
   const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: name === 'quran-read' ? 3 : 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
     timezoneId: 'Africa/Lagos', locale: 'en-NG',
     // axe is added as a script, which the app's CSP would refuse; the app's own worker stays on, as on a phone.
     bypassCSP: true,
@@ -161,12 +161,19 @@ async function visit(who, look, name, pathname) {
         }),
       })));
       await writeFile(path.join(output, `${row.detail}.json`), JSON.stringify(words, null, 2));
-      const lines = page.locator('[data-line="1"]').first();
-      if (await lines.count()) {
-        const top = await lines.boundingBox();
-        const fourth = await page.locator('[data-line="4"]').first().boundingBox();
-        if (top && fourth) await page.screenshot({ path: path.join(output, `${row.detail}.png`), scale: 'device',
-          clip: { x: 0, y: top.y - 8, width: 390, height: fourth.y + fourth.height - top.y + 16 } });
+      // Lines 1 to 4 as a 1x, 2x and 3x screen draws them, each with the page's own text rendering and with the
+      // browser's default ("-auto"), so one run shows a marker's shape before and after UI-03a.
+      const cdp = await ctx.newCDPSession(page);
+      for (const scale of [1, 2, 3]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: scale, mobile: true });
+        await page.waitForTimeout(400);
+        const top = await page.locator('[data-line="1"]').first().boundingBox().catch(() => null);
+        const fourth = await page.locator('[data-line="4"]').first().boundingBox().catch(() => null);
+        if (!top || !fourth) break;
+        const clip = { x: 0, y: top.y - 8, width: 390, height: fourth.y + fourth.height - top.y + 16 };
+        await page.screenshot({ path: path.join(output, `${row.detail}-${scale}x.png`), scale: 'device', clip });
+        await page.screenshot({ path: path.join(output, `${row.detail}-${scale}x-auto.png`), scale: 'device', clip,
+          style: '[data-line], [data-line] * { text-rendering: auto !important }' });
       }
     }
     row.problems.push(...errors.map((e) => `page error: ${e}`));

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, Row, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -59,12 +59,10 @@ export function Component() {
         {view === '/goals/year' && (
           <div data-sky-end="" ref={skyEnd} >
             <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
-            {/* G-13: the year Wrapped. */}
-            <p className={s.empty}>
-              <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
-                Your {today.getFullYear()} Wrapped
-              </Link>
-            </p>
+            {/* G-13: the year Wrapped. UI-03: a row with a chevron (a card in Dawn and Dusk), so it reads as something to tap. */}
+            <div className={s.wrappedRow}>
+              <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
+            </div>
           </div>
         )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}

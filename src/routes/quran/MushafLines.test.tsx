@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { MushafPage } from '../../lib/quranReader';
@@ -21,4 +22,10 @@ it('scales the lines until they fit, even where letters round to whole pixels', 
   const total = Array.from(line.children).reduce((sum, word) => sum + width(word), 0);
   expect(total).toBeLessThanOrEqual(300);
   expect(fitOf(line)).toBeGreaterThan(0.5); // and no smaller than it needs to be
+});
+
+it('UI-03a: the printed page draws its glyphs from their outlines, so the page 1 ayah markers have no blob at 1x', () => {
+  const css = readFileSync('src/routes/quran/Reader.module.css', 'utf8');
+  const printed = css.match(/\.printed\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(printed).toMatch(/text-rendering:\s*geometricPrecision/);
 });
