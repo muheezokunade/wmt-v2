@@ -48,7 +48,7 @@ if (people.admin && people.admin.aal !== 'aal2') throw new Error('The admin sess
 const READS = new Set([
   'admin_members', 'admin_payment_overview', 'family_space', 'feature_enabled', 'learn_plan', 'learn_today', 'month_recap',
   'my_belt', 'my_day', 'my_goal_progress', 'my_gratitude_streak', 'my_leave', 'my_missed_donations', 'my_money',
-  'my_quran_progress', 'my_tomorrow', 'my_weekly_story', 'pardonable_days', 'pardons_to_review', 'quran_circle_week',
+  'my_quran_progress', 'my_quran_reader', 'my_tomorrow', 'my_weekly_story', 'pardonable_days', 'pardons_to_review', 'quran_circle_week',
   'season_standings', 'slept_off_day', 'slept_off_state', 'space_voice_notes', 'tomorrow_actions', 'wrapped',
 ]);
 
@@ -57,7 +57,7 @@ const lagosDay = (offset) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Afric
 const later = () => new Date(Date.now() + 20 * 3_600_000).toISOString();
 /** A missed day of the test member's own, shown only in this browser. */
 const missItem = (url, me) => ({
-  id: MISS_ID, space_id: /space_id=eq\.([^&]+)/.exec(url)?.[1] ?? null, owner_id: me, member_id: me, day: lagosDay(-1),
+  id: MISS_ID, space_id: /space_id=eq\.([^&]+)/.exec(url)?.[1] ?? seen.space, owner_id: me, member_id: me, day: lagosDay(-1),
   kind: 'reflection_note', due_at: later(), min_seconds: 120, amount_kobo: null, status: 'open', note: null,
   submitted_at: null, submitted_via: null, file_id: null,
 });
@@ -74,12 +74,13 @@ const sheets = [
   { name: 'tick', who: 'member', path: '/today', open: (p) => p.getByRole('checkbox', { checked: false, disabled: false }).first().click() },
   { name: 'tick-untick', who: 'member', path: '/today', note: 'the same sheet for a ticked action',
     answers: { 'rpc/my_day': (real) => untickFirst(real) }, open: (p) => p.getByRole('checkbox', { checked: true, disabled: false }).first().click() },
-  { name: 'belt', who: 'member', path: '/today', answers: { 'rpc/my_belt': (real) => ({ ...(real ?? {}), belt: 'yellow', unseen: { belt: 'yellow', reached_at: new Date().toISOString() } }) },
+  { name: 'belt', who: 'member', path: '/today', once: ['rpc/my_belt'], answers: { 'rpc/my_belt': (real) => ({ ...(real ?? {}), belt: 'yellow', unseen: { belt: 'yellow', reached_at: new Date().toISOString() } }) },
     open: () => undefined },
   { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: 'About the built-in prayers' }).click() },
   { name: 'slept-off-today', who: 'member', path: '/today', answers: missed(),
     open: (p) => p.getByRole('button', { name: 'I slept off' }).first().click() },
-  { name: 'missed-day-whatsapp', who: 'member', path: `/today/item/${MISS_ID}`, answers: missed(),
+  // Through Today first, so the made-up missed day knows the test member's Space.
+  { name: 'missed-day-whatsapp', who: 'member', via: '/today', path: `/today/item/${MISS_ID}`, answers: missed(),
     open: (p) => p.getByRole('button', { name: 'I sent it on WhatsApp' }).click() },
   { name: 'voice-note-delete', who: 'member', path: '/community?tab=voices',
     answers: { 'rpc/space_voice_notes': (real) => ({ more: false, can_remove: false, ...(real ?? {}), notes: [note(), ...(real?.notes ?? [])] }) },
@@ -107,6 +108,8 @@ function missed() {
   };
 }
 const me = { current: null };
+/** The test member's Space, as the app's own requests name it. */
+const seen = { space: null };
 
 /** my_day with its first action shown as done, so the untick sheet can open. */
 function untickFirst(real) {
@@ -199,16 +202,20 @@ async function visit(sheet, look) {
     const refresh = ours && /\/auth\/v1\/token\?grant_type=refresh_token/.test(url);
     const reads = ['GET', 'HEAD', 'OPTIONS'].includes(method) || refresh || (rpc && READS.has(rpc));
     if (!reads) {
-      // Never sent: staging stays as it was.
-      row.held.push(`${method} ${rpc ? `rpc/${rpc}` : new URL(url).pathname}`);
+      // Never sent: staging stays as it was. Error reports to Sentry are held too, but not listed.
+      if (!url.includes('/envelope/')) row.held.push(`${method} ${rpc ? `rpc/${rpc}` : new URL(url).pathname}`);
       return route.fulfill({ status: rpc ? 200 : 204, contentType: 'application/json', body: rpc ? 'null' : '' });
     }
-    const change = sheet.answers?.[rpc ? `rpc/${rpc}` : table];
+    const space = /[?&]space_id=eq\.([0-9a-f-]{36})/.exec(url)?.[1] ?? (rpc ? /"p_space":"([0-9a-f-]{36})"/.exec(request.postData() ?? '')?.[1] : undefined);
+    if (space) seen.space = space;
+    const key = rpc ? `rpc/${rpc}` : table;
+    // A changed answer given once (the belt): after it, staging's own answer, as when a member has seen it.
+    const change = sheet.once?.includes(key) && row.changed.includes(key) ? undefined : sheet.answers?.[key];
     if (!ours || !change || method === 'OPTIONS') return route.continue();
     const response = await route.fetch();
     const real = await response.json().catch(() => null);
     const answer = change(real, url, request.headers().accept ?? '');
-    row.changed.push(rpc ? `rpc/${rpc}` : table);
+    row.changed.push(key);
     return route.fulfill({ response, contentType: 'application/json', body: JSON.stringify(answer) });
   });
   await page.addInitScript(([session, choice]) => {
@@ -220,7 +227,12 @@ async function visit(sheet, look) {
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
   }, [latest[sheet.who], look]);
   try {
-    await page.goto(new URL(sheet.path, base).href, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    await page.goto(new URL(sheet.via ?? sheet.path, base).href, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+    if (sheet.via) {
+      // Then on inside the app, as a tap would, so the sign-in isn't loaded again from the start.
+      await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
+      await page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, sheet.path);
+    }
     await page.locator('h1, [role="alert"], [role="dialog"]').first().waitFor({ timeout: 25_000 });
     await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
     row.shown = await page.locator('html').getAttribute('data-look');
@@ -237,13 +249,13 @@ async function visit(sheet, look) {
     if (over > 1) row.problems.push(`scrolls sideways by ${over} px`);
     const marks = await axe(page).catch((error) => [`axe could not run: ${error.message.split('\n')[0]}`]);
     row.problems.push(...marks.map((m) => `contrast (axe): ${m}`));
-    const seen = await painted(page);
-    if (!seen.read) row.problems.push('could read no text in the sheet');
-    row.problems.push(...seen.low.map((m) => `contrast (pixels): ${m}`));
+    const pixels = await painted(page);
+    if (!pixels.read) row.problems.push('could read no text in the sheet');
+    row.problems.push(...pixels.low.map((m) => `contrast (pixels): ${m}`));
     // Close it the way a member would, without saying yes to anything.
     await page.keyboard.press('Escape');
     if (await open.isVisible().catch(() => false)) {
-      const cancel = open.getByRole('button', { name: /^(Cancel|Not yet|No|Close|Done|Got it|Keep it)$/ }).last();
+      const cancel = open.getByRole('button', { name: /^(Cancel|Not yet|No|Close|Done|Got it|Keep it|Alhamdulillah)$/ }).last();
       if (await cancel.count()) await cancel.click(); else row.problems.push("Escape didn't close it and there's no Cancel");
     }
     if (await open.isVisible().catch(() => false)) row.problems.push("it didn't close");
