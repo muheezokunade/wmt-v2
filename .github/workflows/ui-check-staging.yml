@@ -21,18 +21,19 @@ permissions:
   contents: read
   actions: read
   pull-requests: read
-# One run on staging at a time (AP-04: staging's small database). Runs wait their turn: without a queue, a newer run
-# cancels one that's still waiting (18 Dec: #530's push cancelled #531's).
-concurrency:
-  group: ui-check-staging
-  queue: max
-  cancel-in-progress: false
 jobs:
   check:
     name: Every page at 390 px, member and admin, Dawn, Dusk and Auto
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment: staging
+    # One run on staging at a time (AP-04: staging's small database), held by this job only: the pictures job below waits
+    # for the e2e-screens branch, which every browser run shares, and mustn't keep staging's turn while it waits (18 Dec).
+    # Runs wait their turn: without a queue, a newer run cancels one that's still waiting (18 Dec: #530's push cancelled #531's).
+    concurrency:
+      group: ui-check-staging
+      queue: max
+      cancel-in-progress: false
     outputs:
       pr: ${{ steps.pr.outputs.pr }}
     env:
