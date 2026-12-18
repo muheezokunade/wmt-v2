@@ -43,6 +43,7 @@ export function Component() {
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
   const count = goals.data?.length ?? 0;
+  const themed = useThemed();
 
   return (
     <>
@@ -59,10 +60,19 @@ export function Component() {
         {view === '/goals/year' && (
           <div data-sky-end="" ref={skyEnd} >
             <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
-            {/* G-13: the year Wrapped. UI-03: a row with a chevron (a card in Dawn and Dusk), so it reads as something to tap. */}
-            <div className={s.wrappedRow}>
-              <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
-            </div>
+            {/* G-13: the year Wrapped. UI-03: in Dawn and Dusk a card with a chevron, so it reads as something to tap;
+                Plain and looks-off keep main's link. */}
+            {themed ? (
+              <div className={s.wrappedRow}>
+                <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
+              </div>
+            ) : (
+              <p className={s.empty}>
+                <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
+                  Your {today.getFullYear()} Wrapped
+                </Link>
+              </p>
+            )}
           </div>
         )}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}

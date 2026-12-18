@@ -24,8 +24,10 @@ it('scales the lines until they fit, even where letters round to whole pixels', 
   expect(fitOf(line)).toBeGreaterThan(0.5); // and no smaller than it needs to be
 });
 
-it('UI-03a: the printed page draws its glyphs from their outlines, so the page 1 ayah markers have no blob at 1x', () => {
+it('UI-03a: in Dawn and Dusk the printed page draws its glyphs from their outlines, so the page 1 ayah markers have no blob at 1x', () => {
   const css = readFileSync('src/routes/quran/Reader.module.css', 'utf8');
-  const printed = css.match(/\.printed\s*\{([^}]*)\}/)?.[1] ?? '';
-  expect(printed).toMatch(/text-rendering:\s*geometricPrecision/);
+  const themed = css.match(/\[data-look="dusk"\]\)\)\s*\.printed\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(themed).toMatch(/text-rendering:\s*geometricPrecision/);
+  // Plain and looks-off stay as main.
+  expect(css.match(/\n\.printed\s*\{([^}]*)\}/)?.[1] ?? '').not.toMatch(/text-rendering/);
 });

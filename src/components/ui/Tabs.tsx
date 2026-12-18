@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import s from './Header.module.css';
+import { useThemed } from './sky';
 
 type Tab = { id: string; label: string };
-/** The width of the edge fade in Header.module.css (.tabs[data-more], .tabs[data-less]). */
+/** The width of the Dawn and Dusk edge fade in Header.module.css (.tabs[data-more], .tabs[data-less]). */
 const FADE = 56;
 type TabsProps = { label: string; tabs: Tab[]; value: string; onChange: (id: string) => void };
 
@@ -15,6 +16,7 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
   // left edge fades too once the row is scrolled, so a tab hidden at either end shows.
   const [more, setMore] = useState(false);
   const [less, setLess] = useState(false);
+  const themed = useThemed();
   const measure = () => {
     const el = list.current;
     if (!el) return;
@@ -25,12 +27,13 @@ export function Tabs({ label, tabs, value, onChange }: TabsProps) {
     const i = tabs.findIndex((t) => t.id === value);
     const tab = refs.current[i];
     const el = list.current;
-    // The chosen tab lands clear of the edge fades (FADE px each side), never under one.
-    if (tab && el && (tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth - FADE || tab.offsetLeft < el.scrollLeft + FADE)) {
-      el.scrollLeft = Math.max(0, tab.offsetLeft - FADE - 8);
+    // In Dawn and Dusk the chosen tab lands clear of the edge fades (FADE px each side), never under one.
+    const edge = themed ? FADE : 0;
+    if (tab && el && (tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth - edge || tab.offsetLeft < el.scrollLeft + edge)) {
+      el.scrollLeft = Math.max(0, tab.offsetLeft - (themed ? FADE + 8 : 16));
     }
     measure();
-  }, [value, tabs]);
+  }, [value, tabs, themed]);
   useEffect(() => {
     window.addEventListener('resize', measure);
     // The tabs' width changes when the web font arrives.

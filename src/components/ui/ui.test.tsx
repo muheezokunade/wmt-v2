@@ -82,10 +82,10 @@ describe('UI-03c: the Community tab row fades at the edge that hides tabs', () =
     expect(row.hasAttribute('data-more')).toBe(false);
     expect(row.hasAttribute('data-less')).toBe(true);
   });
-  it('makes the fade wide enough to see (at least 48 px), on both edges', () => {
+  it('makes the fade wide enough to see (at least 48 px) on both edges in Dawn and Dusk', () => {
     const css = readFileSync('src/components/ui/Header.module.css', 'utf8');
     for (const edge of ['more', 'less']) {
-      const rule = new RegExp(`\\.tabs\\[data-${edge}\\] \\{[^}]*mask-image: linear-gradient\\([^;]*calc\\(100% - (\\d+)px\\)`).exec(css);
+      const rule = new RegExp(`\\[data-look="dusk"\\]\\)\\) \\.tabs\\[data-${edge}\\] \\{[^}]*mask-image: linear-gradient\\([^;]*calc\\(100% - (\\d+)px\\)`).exec(css);
       expect(rule, `.tabs[data-${edge}] has a fade`).not.toBeNull();
       expect(Number(rule![1]), `.tabs[data-${edge}] fade width`).toBeGreaterThanOrEqual(48);
     }

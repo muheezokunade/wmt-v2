@@ -172,9 +172,13 @@
   font-size: calc(var(--reader-arabic-size) * var(--fit, 1));
   max-width: 40rem;
   margin-inline: auto;
-  /* UI-03a: draw the printed page's glyphs from their outlines, not fitted to the screen's pixel grid. Fitted on a 1x
-     screen, the page 1 markers for ayat 1, 4 and 6 grew a dark blob beside them (UI check, 18 Dec); at 3x they were
-     clean. Only the drawing changes: the glyphs, the words and the layout are the same. */
+}
+
+/* UI-03a: in Dawn and Dusk, draw the printed page's glyphs from their outlines, not fitted to the screen's pixel grid.
+   Fitted on a 1x screen, the page 1 markers for ayat 1, 4 and 6 grew a dark blob beside them (UI check, 18 Dec); at 3x
+   they were clean. Only the drawing changes: the glyphs, the words and the layout are the same. Plain and looks-off
+   stay as main. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .printed {
   text-rendering: geometricPrecision;
 }
 
