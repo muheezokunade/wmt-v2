@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(46);
+select plan(48);
 
 insert into auth.users (id, email) select ('01000000-0000-4000-8000-0000000000e' || n)::uuid, 'mt01-' || n || '@example.test' from generate_series(1, 3) n;
 update public.profiles set time_zone = 'Europe/London' where id = '01000000-0000-4000-8000-0000000000e1';
@@ -52,10 +52,11 @@ select is(pg_temp.make(1, 'Mt01 Paid', '{}', 300000, 7) ->> 'charging', 'waiting
 select is((select membership_fee_kobo || ' ' || trial_days || ' ' || s.asked_fee_kobo || ' ' || s.asked_trial_days from public.space_settings x join public.spaces s on s.id = x.space_id where s.slug = 'mt01-paid'), '0 0 300000 7', 'MT-01: and not charged yet');
 set local role authenticated;
 select pg_temp.act_as(1, 'aal2');
-select throws_ok($$ update public.space_settings set membership_fee_kobo = 300000 where space_id = pg_temp.space('mt01-paid') $$, '42501', 'charging_not_allowed', 'MT-01: the owner can''t set it another way');
+select throws_ok($$ update public.space_settings set membership_fee_kobo = 300000 where space_id = pg_temp.space('mt01-paid') $$, '42501', null, 'MT-01: the owner can''t set it another way');
 select throws_ok($$ update public.spaces set charging = 'allowed' where id = pg_temp.space('mt01-paid') $$, '42501', null, 'MT-01: or allow it herself');
-select lives_ok($$ update public.space_settings set daily_standard_pct = 75 where space_id = pg_temp.space('mt01-paid') $$, 'MT-01: the other rules are hers to change');
+select throws_ok($$ update public.space_settings set daily_standard_pct = 75 where space_id = pg_temp.space('mt01-paid') $$, '42501', null, 'AUD2-07: nor the other rules directly: only through save_owner_settings, behind its switch');
 reset role;
+select throws_ok($$ update public.space_settings set membership_fee_kobo = 300000 where space_id = pg_temp.space('mt01-paid') $$, '42501', 'charging_not_allowed', 'MT-01: whoever writes the settings, the guard refuses a price before it''s allowed');
 update public.spaces set charging = 'allowed', asked_fee_kobo = null, asked_trial_days = null where slug = 'mt01-paid';
 select lives_ok($$ update public.space_settings set membership_fee_kobo = 300000 where space_id = pg_temp.space('mt01-paid') $$, 'MT-01: once allowed, she can charge');
 select is((select charging from public.spaces where slug = 'wmt'), 'allowed', 'MT-01: WMT is as it was');
@@ -63,8 +64,10 @@ select is((select charging from public.spaces where slug = 'wmt'), 'allowed', 'M
 -- A free Space never asks for a donation; one with a price can.
 select pg_temp.act_as(1, 'aal2');
 select set_config('role', 'authenticated', true);
-select throws_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-ihsan-circle-lagos') $$, 'P0001', 'donations_off', 'MT-01: the owner of a free Space can''t ask for donations, even straight in the settings');
+select throws_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-ihsan-circle-lagos') $$, '42501', null, 'MT-01: the owner of a free Space can''t ask for donations straight in the settings');
 select throws_ok($$ update public.spaces set takes_donations = true where id = pg_temp.space('mt01-ihsan-circle-lagos') $$, '42501', null, 'MT-01: or allow them herself');
+reset role;
+select throws_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-ihsan-circle-lagos') $$, 'P0001', 'donations_off', 'MT-01: whoever writes the settings, a free Space can''t ask for donations (the guard)');
 select lives_ok($$ update public.space_settings set miss_pledge_kobo = 200000 where space_id = pg_temp.space('mt01-paid') $$, 'MT-01: one with a price can ask');
 reset role;
 insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, amount_kobo, status)

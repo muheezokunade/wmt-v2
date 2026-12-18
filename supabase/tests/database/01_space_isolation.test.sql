@@ -384,10 +384,11 @@ select is_empty(
   'A owner cannot read the last place or bookmarks of Space B members');
 
 -- Writes into Space B: filtered out by RLS (updates) or refused (the rest).
-select is_empty(
+-- AUD2-07: nobody signed in updates space_settings directly; owners go through save_owner_settings.
+select throws_ok(
   $$ update public.space_settings set lock_time = '20:00'
-      where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
-  'A owner cannot change Space B settings');
+      where space_id = '0000000b-0000-0000-0000-000000000000' $$,
+  '42501', null, 'A owner cannot change Space B settings');
 select is_empty(
   $$ update public.memberships set status = 'removed'
       where space_id = '0000000b-0000-0000-0000-000000000000' returning 1 $$,
@@ -426,18 +427,17 @@ select throws_ok(
   '42501', null, 'A owner cannot tick a Space B member''s action');
 
 -- What A owner may do in their own Space (the policies are not just "deny all").
-select results_eq(
+-- AUD2-07: not her own Space's settings directly either; that goes through save_owner_settings
+-- (behind the owner settings switch), tested in aud2_07_owner_settings_only.test.sql.
+select throws_ok(
   $$ update public.space_settings set lock_time = '22:00'
-      where space_id = '0000000a-0000-0000-0000-000000000000' returning lock_time $$,
-  $$ values ('22:00'::time) $$,
-  'A owner can change Space A settings');
+      where space_id = '0000000a-0000-0000-0000-000000000000' $$,
+  '42501', null, 'AUD2-07: A owner cannot change Space A settings directly through the data API');
 select ok(
-  exists (select 1 from public.audit_log
-           where space_id = '0000000a-0000-0000-0000-000000000000'
-             and action = 'space_settings.update'
-             and actor_id = '00000000-0000-0000-0000-0000000000a1'
-             and details -> 'changed' -> 'lock_time' ->> 'to' = '22:00:00'),
-  'the settings change is in the audit log with who made it');
+  not exists (select 1 from public.audit_log
+               where space_id = '0000000a-0000-0000-0000-000000000000'
+                 and action = 'space_settings.update'),
+  'AUD2-07: so no settings change was made or logged');
 select lives_ok(
   $$ insert into public.invites (space_id) values ('0000000a-0000-0000-0000-000000000000') $$,
   'A owner can create a Space A invite');
@@ -472,10 +472,10 @@ select is((select first_name from public.profiles where id = '00000000-0000-0000
 -- a2, plain member of Space A --------------------------------------------------------
 select tests.act_as('00000000-0000-0000-0000-0000000000a2');
 
-select is_empty(
+select throws_ok(
   $$ update public.space_settings set lock_time = '21:00'
-      where space_id = '0000000a-0000-0000-0000-000000000000' returning 1 $$,
-  'a member cannot change their Space''s settings');
+      where space_id = '0000000a-0000-0000-0000-000000000000' $$,
+  '42501', null, 'a member cannot change their Space''s settings');
 select throws_ok(
   $$ insert into public.invites (space_id) values ('0000000a-0000-0000-0000-000000000000') $$,
   '42501', null, 'a member cannot create invites');
@@ -505,10 +505,10 @@ select is_empty(
   $$ update public.memberships set status = 'removed'
       where user_id = '00000000-0000-0000-0000-0000000000a1' returning 1 $$,
   'an admin cannot change the owner''s membership');
-select is_empty(
+select throws_ok(
   $$ update public.space_settings set lock_time = '21:00'
-      where space_id = '0000000a-0000-0000-0000-000000000000' returning 1 $$,
-  'an admin cannot change the rules (owner only, 01 5.3)');
+      where space_id = '0000000a-0000-0000-0000-000000000000' $$,
+  '42501', null, 'an admin cannot change the rules (owner only, 01 5.3, and only through save_owner_settings)');
 
 -- x: signed in, in no Space ----------------------------------------------------------
 reset role;
