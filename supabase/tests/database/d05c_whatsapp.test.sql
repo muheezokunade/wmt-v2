@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(40);
+select plan(43);
 
 insert into auth.users (id, email) values
   ('d5c00000-0000-4000-8000-0000000000e1', 'd5c-u1@example.test'),
@@ -108,17 +108,43 @@ select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
 select throws_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c2', '2027-03-11') $$, 'P0001', 'ticking_blocked', 'D-05c: so the day stays locked');
 reset role;
 
+-- AUD2-03: an admin who confirms before the lock still unlocks the day (tried, then undone for what follows) --------
+savepoint before_lock;
+select pg_temp.at('2027-03-11 15:00+00');
+select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e3');
+select public.review_miss_item((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-10', 'reflection_note')).id, true);
+select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
+select lives_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c2', '2027-03-11') $$, 'AUD2-03: confirmed before the lock, she can tick that day');
+reset role;
+select pg_temp.at('2027-03-11 22:05+00');
+select private.close_member_day('d5c00000-0000-4000-8000-0000000000a1', 'd5c00000-0000-4000-8000-0000000000e1', '2027-03-11');
+select is((select blocked from public.day_results where user_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), false,
+  'AUD2-03: and the day closes unblocked');
+rollback to savepoint before_lock;
+select pg_temp.at('2027-03-11 09:00+00');
+
 -- An admin confirms after the day has locked: it counts from the tap ----------------------------------
 select pg_temp.at('2027-03-11 22:05+00');
 select private.close_member_day('d5c00000-0000-4000-8000-0000000000a1', 'd5c00000-0000-4000-8000-0000000000e1', '2027-03-11');
 select is((select status || ' ' || blocked from public.day_results where user_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), 'missed true', 'D-05c: the 11th locked while it waited, so it was blocked');
+-- What the 11pm close left: the day, what it owes (its pledge and notes) and her coins and XP.
+create function pg_temp.left_by_close() returns text language sql security definer as $$
+  select (select status || '/' || blocked || '/' || coalesce(pct::text, '-') from public.day_results where user_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11')
+      || ' items ' || (select count(*) || ':' || string_agg(kind || '=' || status, ',' order by kind) from public.miss_items where member_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11')
+      || ' coins ' || (select coalesce(sum(amount), 0) from public.coin_ledger where user_id = 'd5c00000-0000-4000-8000-0000000000e1')
+      || ' xp ' || (select coalesce(sum(amount), 0) from public.xp_ledger where user_id = 'd5c00000-0000-4000-8000-0000000000e1') $$;
+create temp table aud2_03 as select pg_temp.left_by_close() as before;
 select pg_temp.at('2027-03-12 07:00+00');
 select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e3');
 select lives_ok($$ select public.review_miss_item((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-10', 'reflection_note')).id, true) $$, 'D-05c: an admin finds it in the group and confirms');
 reset role;
+select is(pg_temp.left_by_close(), (select before from aud2_03), 'AUD2-03: the 11th, its pledge and notes, and her coins and XP are exactly as the close left them');
+select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e3');
+reset role;
 select is(pg_temp.sent((pg_temp.item('d5c00000-0000-4000-8000-0000000000e1', '2027-03-10', 'reflection_note')).id), 'confirmed whatsapp 11 06:00', 'D-05c: confirmed, and still sent at the tap');
-select ok(not pg_temp.owed('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11 09:00+00'), 'D-05c: so it was never late');
-select is((select blocked from public.day_results where user_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), false, 'D-05c: and the 11th is no longer a blocked day');
+select ok(pg_temp.owed('d5c00000-0000-4000-8000-0000000000e1', '2027-03-11 22:00+00'), 'AUD2-03: at the 11th''s lock it was still owed: it counts from the confirmation, not the tap');
+select is((select status || ' ' || blocked || ' ' || (corrected_at is null) from public.day_results where user_id = 'd5c00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'),
+  'missed true true', 'AUD2-03: a confirmation after the lock leaves the 11th missed and blocked, as the 11pm close left it');
 select pg_temp.only_notes('2027-03-11');
 select pg_temp.act_as('d5c00000-0000-4000-8000-0000000000e1');
 select lives_ok($$ select pg_temp.tick('d5c00000-0000-4000-8000-0000000000c1', '2027-03-12') $$, 'D-05c: Confirm unlocks ticking');
