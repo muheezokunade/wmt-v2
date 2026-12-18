@@ -20,7 +20,7 @@
 | member | dusk | tick-untick | Uncheck this task? | fine | rpc/my_day | POST /api/4512523902189648/envelope/ |
 | member | dusk | belt | Yellow belt | Escape didn't close it and there's no Cancel<br>it didn't close | rpc/my_belt | POST /api/4512523902189648/envelope/, POST rpc/mark_belt_seen |
 | member | dusk | help | the built-in prayers | fine |  | POST /api/4512523902189648/envelope/ |
-| member | dusk | slept-off-today | Did you genuinely sleep off? | fine | miss_items, space_settings, rpc/slept_off_state | POST /api/4512523902189648/envelope/ |
+| member | dusk | slept-off-today | Did you genuinely sleep off? | fine | rpc/slept_off_state, space_settings, miss_items | POST /api/4512523902189648/envelope/ |
 | member | dusk | missed-day-whatsapp |  | could not open it: locator.click: Timeout 30000ms exceeded. | miss_items | POST /api/4512523902189648/envelope/ |
 | member | dusk | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
 | member | dusk | report-problem | Report a problem | fine |  | POST /api/4512523902189648/envelope/ |
@@ -32,7 +32,7 @@
 | member | plain | tick-untick | Uncheck this task? | fine | rpc/my_day | POST /api/4512523902189648/envelope/ |
 | member | plain | belt | Yellow belt | Escape didn't close it and there's no Cancel<br>it didn't close | rpc/my_belt | POST /api/4512523902189648/envelope/, POST rpc/mark_belt_seen |
 | member | plain | help | the built-in prayers | fine |  | POST /api/4512523902189648/envelope/ |
-| member | plain | slept-off-today | Did you genuinely sleep off? | fine | rpc/slept_off_state, space_settings, miss_items | POST /api/4512523902189648/envelope/ |
+| member | plain | slept-off-today | Did you genuinely sleep off? | fine | rpc/slept_off_state, miss_items, space_settings | POST /api/4512523902189648/envelope/ |
 | member | plain | missed-day-whatsapp |  | could not open it: locator.click: Timeout 30000ms exceeded. | miss_items | POST /api/4512523902189648/envelope/ |
 | member | plain | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes | POST /api/4512523902189648/envelope/ |
 | member | plain | report-problem | Report a problem | fine |  | POST /api/4512523902189648/envelope/ |

@@ -1,6 +1,6 @@
 {
   "base": "https://e146089c.wmt-v2.pages.dev",
-  "at": "2026-12-18T08:12:02.646Z",
+  "at": "2026-12-18T09:06:33.647Z",
   "rows": [
     {
       "who": "member",
@@ -279,9 +279,9 @@
         "POST /api/4512523902189648/envelope/"
       ],
       "changed": [
-        "miss_items",
+        "rpc/slept_off_state",
         "space_settings",
-        "rpc/slept_off_state"
+        "miss_items"
       ],
       "native": [],
       "shown": "dusk",
@@ -479,8 +479,8 @@
       ],
       "changed": [
         "rpc/slept_off_state",
-        "space_settings",
-        "miss_items"
+        "miss_items",
+        "space_settings"
       ],
       "native": [],
       "shown": "plain",
