@@ -1,0 +1,15 @@
+/* MT-05: the platform console. */
+.list { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+@media (min-width: 1024px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.item { padding: 16px; border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
+.item p { margin: 0; overflow-wrap: anywhere; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 2px; }
+.top h2 { margin: 0; font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.facts { margin: 14px 0; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.facts dt { font-size: 0.8125rem; color: var(--ink-muted); }
+.facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 14px; }
+.form { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.what { font-size: 0.9375rem; line-height: 1.375rem; }
+
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .item { border-color: transparent; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, Row, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -21,6 +22,7 @@ import {
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
+import { useWeeklyReview } from '../../lib/weeklyReview';
 
 const VIEWS = [
   { id: '/goals', label: 'This month' },
@@ -97,9 +99,11 @@ function ThisMonth({
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
   const themed = useThemed();
+  const motion = useMotion();
   const name = monthName(month).toUpperCase();
 
-  if (loading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
+  // UI-MOTION: with the motion switch on, the loading space looks like the goals it becomes.
+  if (loading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
 
   if (!goals?.length) {
     return (
@@ -155,22 +159,65 @@ function ThisMonth({
       </ul>
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
       {!win.open && <p className={s.windowLine}>{windowShort(win)}</p>}
-      {/* G-13: the month review, open from the last 3 days. In Dawn and Dusk it's a card (the designs'
-          weekly review card; WMT has a month review, not a weekly one). */}
-      <div className={s.reviewCard}>
-        <p className={`${s.lookOnly} ${s.reviewEyebrow}`}>Month review</p>
-        <p className={`${s.lookOnly} ${s.reviewText}`}>Look back at {monthName(month)} and choose what carries on.</p>
-        <p className={s.empty}>
-          <Link to={`/goals/review/${month}`} className={s.textLink}>
-            Review {monthName(month)}
-          </Link>
-        </p>
-      </div>
+      {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
+      <WeeklyCard />
+      {/* G-13: the month review, open from the last 3 days. In Dawn and Dusk it's a card. With the weekly
+          review on, it shows in the month's last 3 days, when the month review opens (Claude 5's plan). */}
+      <MonthCard month={month} left={left} />
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
         + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
       </Link>
     </>
+  );
+}
+
+function MonthCard({ month, left }: { month: string; left: number }) {
+  const space = useSpace();
+  const auth = useAuth();
+  const wr = useWeeklyReview(space.id, auth.user?.id ?? null);
+  if (wr.data?.enabled && left > 2) return null;
+  return (
+    <div className={s.reviewCard}>
+      <p className={`${s.lookOnly} ${s.reviewEyebrow}`}>Month review</p>
+      <p className={`${s.lookOnly} ${s.reviewText}`}>Look back at {monthName(month)} and choose what carries on.</p>
+      <p className={s.empty}>
+        <Link to={`/goals/review/${month}`} className={s.textLink}>
+          Review {monthName(month)}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/** G-WR: "Weekly review · Sunday". Open: start it (or see it, once saved). Closed: the week so far. */
+function WeeklyCard() {
+  const space = useSpace();
+  const auth = useAuth();
+  const wr = useWeeklyReview(space.id, auth.user?.id ?? null);
+  const r = wr.data;
+  if (!r?.enabled) return null;
+  const planned = r.goals.reduce((n, g) => n + g.planned, 0);
+  const done = r.goals.reduce((n, g) => n + g.done, 0);
+  const text = !r.open
+    ? planned
+      ? `This week so far: ${done} of ${planned} days on your goals. Your review opens on Sunday.`
+      : 'Your review opens on Sunday.'
+    : r.review
+      ? 'Done for this week. You can change it until Monday’s lock.'
+      : 'Two minutes on your week, and your aims for next week.';
+  return (
+    <div className={`${s.reviewCard} ${s.weekCard}`}>
+      <p className={s.reviewEyebrow}>Weekly review · Sunday</p>
+      <p className={s.reviewText}>{text}</p>
+      {r.open && (
+        <p className={s.empty}>
+          <Link to="/goals/week" className={s.textLink}>
+            {r.review ? 'See my review' : 'Start my review'}
+          </Link>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -207,9 +254,28 @@ function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
   );
 }
 
+/** UI-MOTION: the Goals loading outline: a ring and two lines per goal, in the list's own spacing. */
+function GoalsSkeleton() {
+  return (
+    <div aria-busy="true" role="status" className={s.goalsSkeleton}>
+      <span className={s.srOnlyText}>Loading your goals</span>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={s.goalSkeleton}>
+          <Skeleton className={s.goalSkeletonRing} />
+          <span className={s.goalSkeletonLines}>
+            <Skeleton width={`${62 - i * 9}%`} height={14} />
+            <Skeleton width={`${40 + i * 6}%`} height={12} />
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Archive({ spaceId, userId, before }: { spaceId: string; userId: string | null; before: string }) {
   const months = usePastMonths(spaceId, userId, before);
-  if (months.isLoading) return <div aria-busy="true" style={{ minHeight: 200 }} />;
+  const motion = useMotion();
+  if (months.isLoading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
   if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>

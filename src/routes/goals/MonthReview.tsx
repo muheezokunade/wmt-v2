@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthFromParam, monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { monthCard, shareCard } from '../../lib/shareCard';
+import { weekLabel } from '../../lib/weeklyReview';
 import s from './Goals.module.css';
 
 /**
@@ -30,6 +32,8 @@ export function Component() {
   const [change, setChange] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // UI-MOTION: Save review shows its own progress, then a tick.
+  const tick = useTick();
 
   useEffect(() => {
     if (r?.review) {
@@ -45,6 +49,7 @@ export function Component() {
     try {
       const onTime = await saveMonthReview(space.id, month, { worked, fellShort, change });
       setNotice(onTime ? 'Saved. +50 XP for your month review.' : 'Saved.');
+      tick.flash();
       if (userId) void queryClient.invalidateQueries({ queryKey: monthRecapKey(space.id, userId, month) });
       // G-04: its XP can earn a belt, so Today reads both again.
       if (onTime) for (const queryKey of [['my-day', space.id], ['my-belt', space.id]]) void queryClient.invalidateQueries({ queryKey });
@@ -104,6 +109,24 @@ export function Component() {
               ))}
             </div>
             <p className={s.empty}>A goal is HIT at 80% of its target or more.</p>
+            {/* G-WR (Muheez, 3 B): the weekly reviews of the month, and what she wrote in them. */}
+            {r.weekly && (
+              <section className={s.weekly} aria-label="Weekly reviews">
+                <p className={s.weeklyCount}>
+                  {r.weekly.done} of {r.weekly.of} weekly review{r.weekly.of === 1 ? '' : 's'} done
+                </p>
+                {r.weekly.answers.length > 0 && (
+                  <ul className={s.weeklyAnswers}>
+                    {r.weekly.answers.map((a) => (
+                      <li key={a.week}>
+                        <span className={s.goalSub}>{weekLabel(a.week)}</span>
+                        <span>{a.reflection}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
 
             <label className={s.label} htmlFor="mr-worked">What worked this month?</label>
             <textarea id="mr-worked" className={s.input} rows={3} maxLength={1000} value={worked} onChange={(e) => setWorked(e.target.value)} />
@@ -112,7 +135,7 @@ export function Component() {
             <label className={s.label} htmlFor="mr-change">One thing you'll change next month</label>
             <textarea id="mr-change" className={s.input} rows={2} maxLength={1000} value={change} onChange={(e) => setChange(e.target.value)} />
             <div className={s.reviewActions}>
-              <Button block disabled={busy} onClick={() => void save()}>
+              <Button block disabled={busy} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
                 {busy ? 'Saving…' : 'Save review'}
               </Button>
               {/* G-11: the month as a card for WhatsApp status. */}

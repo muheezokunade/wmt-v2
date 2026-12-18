@@ -1,12 +1,13 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
-import { Hero, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { familyTitle, initials, useMyFamily } from '../../lib/families';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
+import { usePlatformConsoleOpen } from '../../lib/platform';
 import { count, useShop } from '../../lib/shop';
 import { medalsEnabled } from '../../lib/medals';
 import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
@@ -34,6 +35,7 @@ export function Component() {
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
   const ownerSettings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
+  const platform = usePlatformConsoleOpen(space).data === true;
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
@@ -154,6 +156,7 @@ export function Component() {
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
+          {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
           {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
@@ -169,16 +172,16 @@ export function Component() {
 
         <InstallCard alwaysOffer />
 
-        <button
-          type="button"
+        {/* UI-MOTION: press and hold to sign out (an ordinary tap with the motion switch off). */}
+        <HoldButton
+          bare
           className={s.signOut}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
+          onConfirm={() => {
+            void signOut().then(() => navigate('/signin', { replace: true }));
           }}
         >
           Sign out
-        </button>
+        </HoldButton>
       </div>
     </>
   );

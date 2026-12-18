@@ -115,8 +115,8 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
       <section className={p.section} aria-labelledby={`${id}-cost`}>
         <h2 id={`${id}-cost`}>Price</h2>
         <p className={s.muted}>
-          {data.charging === 'allowed' ? 'For new members. Anyone already paying keeps the price they started on.'
-            : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your Space is free until WMT approves it.`
+          {data.charging === 'allowed' ? (data.settings.membership_fee_kobo ? 'For new members. Anyone already paying keeps the price they started on.' : 'If you set a price, new members pay it. The people already here get notice and time to choose, and nobody is charged unless they pay.')
+            : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your Space is free until WMT approves it. The people already here then get notice and time to choose.`
             : 'Your Space is free. If you ask for a price, it stays free until WMT approves it.'}
         </p>
         <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setSaved(false); setProblem(null); }} />

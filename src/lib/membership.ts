@@ -16,6 +16,8 @@ export type Subscription = {
   next_charge_at: string | null;
   /** PAY-04: a missed renewal's grace ends here (day 5); then ticking is blocked. */
   grace_ends_at?: string | null;
+  /** MT-05: here before the Space had a price, and deciding. Free until trial_ends_at. Missing on a database without it. */
+  under_notice?: boolean;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = { card_brand: string | null; last4: string | null; channel: string };
@@ -27,7 +29,9 @@ export const membershipKey = (spaceId: string, userId: string) => ['membership',
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
   const [sub, plan, card, payments] = await Promise.all([
-    db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at, grace_ends_at')
+    db.from('subscriptions')
+      // '*': under_notice only exists once its migration is on the database, and a build ahead of it must still load.
+      .select('*')
       // PAY-06: a cancelled membership still runs to its period end, so it is shown; an ended one isn't.
       .eq('space_id', spaceId).eq('user_id', userId).neq('status', 'ended')
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),
@@ -66,6 +70,8 @@ export type ExitQuote = {
   fee_kobo: number;
   amount_kobo: number;
   voice_notes: number;
+  /** PLANS-01: the length of her plan; above 1 there is no early-exit charge (option B). */
+  plan_months?: number;
 };
 
 export async function fetchExitQuote(spaceId: string): Promise<ExitQuote | null> {
@@ -103,7 +109,7 @@ export function paidUp(sub: Subscription | null, now = Date.now()): boolean {
 const paymentsUrl = import.meta.env.VITE_PAYMENTS_URL as string | undefined;
 export const isPaymentsConfigured = Boolean(paymentsUrl);
 
-export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'network' | 'server';
+export type CheckoutFailure = 'unavailable' | 'not_signed_in' | 'not_allowed' | 'already_paid' | 'exempt' | 'paused' | 'checkout_open' | 'renewal_pending' | 'plan' | 'network' | 'server';
 export class CheckoutError extends Error {
   readonly reason: CheckoutFailure;
   constructor(reason: CheckoutFailure) {
@@ -119,11 +125,13 @@ export function startCardUpdate(spaceId: string, fetcher: typeof fetch = fetch) 
   return startCheckout(spaceId, fetcher, '/v1/card/update');
 }
 
-export async function startCheckout(spaceId: string, fetcher: typeof fetch = fetch, path = '/v1/checkout'): Promise<{ access_code: string; reference: string }> {
+/** PLANS-01: `plan` is the 3, 6 or 12-month plan she chose for her first payment; without it she pays her own plan. */
+export async function startCheckout(spaceId: string, fetcher: typeof fetch = fetch, path = '/v1/checkout', plan?: string): Promise<{ access_code: string; reference: string }> {
   if (!paymentsUrl) throw new CheckoutError('unavailable');
   const token = await accessToken();
   if (!token) throw new CheckoutError('not_signed_in');
-  const call = (bearer: string) => fetcher(`${paymentsUrl}${path}?space=${encodeURIComponent(spaceId)}`, {
+  const query = `space=${encodeURIComponent(spaceId)}${plan ? `&plan=${encodeURIComponent(plan)}` : ''}`;
+  const call = (bearer: string) => fetcher(`${paymentsUrl}${path}?${query}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${bearer}` },
   });
@@ -152,6 +160,8 @@ export async function startCheckout(spaceId: string, fetcher: typeof fetch = fet
   if (body.error === 'no_membership') throw new CheckoutError('not_allowed');
   // F-13: the team has paused checkouts (public.feature_flags).
   if (body.error === 'feature_paused') throw new CheckoutError('paused');
+  // PLANS-01: the plan can't be chosen now (switched off, not this Space's, or after her first payment).
+  if (body.error === 'plans_off' || body.error === 'bad_plan' || body.error === 'plan_change_at_renewal') throw new CheckoutError('plan');
   throw new CheckoutError('server');
 }
 
@@ -239,4 +249,78 @@ export async function waitForActive(
     await new Promise((r) => setTimeout(r, everyMs));
   }
   return null;
+}
+
+// PLANS-01: 3, 6 and 12-month plans (switched off: long_plans) ------------------------------------------------
+
+export type PlanOption = { id: string; months: number; amount_kobo: number; currency: string };
+/** The plans she can choose, hers, and the one she moves to at her next payment. */
+export type PlanChoices = { on: boolean; plans: PlanOption[]; mine: PlanOption | null; next: PlanOption | null; first_payment: boolean };
+
+export const planChoicesKey = (spaceId: string, userId: string) => ['plan-choices', spaceId, userId] as const;
+
+export async function fetchPlanChoices(spaceId: string): Promise<PlanChoices> {
+  const { data, error } = await supabase().rpc('membership_plans', { p_space: spaceId });
+  if (error) throw error;
+  return data as PlanChoices;
+}
+
+/** Off (or on any error) it is as if longer plans didn't exist: the page stays as it was. */
+export function usePlanChoices(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: planChoicesKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      try { return await fetchPlanChoices(spaceId); } catch { return { on: false, plans: [], mine: null, next: null, first_payment: false } satisfies PlanChoices; }
+    },
+  });
+}
+
+export type NextPlanFailure = 'not_longer' | 'no_next_payment' | 'payment_in_progress' | 'other';
+
+/** Moves her to a longer plan from her next payment, or (null) keeps her plan. Nothing is charged now. */
+export async function chooseNextPlan(spaceId: string, planId: string | null): Promise<void> {
+  const { error } = await supabase().rpc('choose_next_plan', { p_space: spaceId, p_plan: planId });
+  if (error) {
+    const known: NextPlanFailure[] = ['not_longer', 'no_next_payment', 'payment_in_progress'];
+    const reason = known.find((k) => error.message?.includes(k)) ?? 'other';
+    throw Object.assign(new Error(reason), { reason });
+  }
+}
+
+/** "Monthly", "3 months", "12 months". */
+export function planName(months: number): string {
+  return months === 1 ? 'Monthly' : `${months} months`;
+}
+
+/** What a plan costs a month, rounded to the naira: N50,000 over 12 months is N4,167. */
+export function perMonthKobo(plan: Pick<PlanOption, 'months' | 'amount_kobo'>): number {
+  return Math.round(plan.amount_kobo / plan.months / 100) * 100;
+}
+
+/**
+ * Against paying monthly for the same months: "Save 10%", or "2 months free" when it is exactly that.
+ * Null when it saves nothing.
+ */
+export function planSaving(plan: Pick<PlanOption, 'months' | 'amount_kobo'>, monthlyKobo: number): string | null {
+  const full = monthlyKobo * plan.months;
+  if (plan.months === 1 || monthlyKobo <= 0 || plan.amount_kobo >= full) return null;
+  const free = (full - plan.amount_kobo) / monthlyKobo;
+  if (Number.isInteger(free)) return `${free} month${free === 1 ? '' : 's'} free`;
+  return `Save ${Math.round((1 - plan.amount_kobo / full) * 100)}%`;
+}
+
+export type PlanPrice = { months: number; amount_kobo: number | null };
+export type PlanChange = { at: string; actor_name: string; months: number; from_kobo: number | null; to_kobo: number | null; currency: string };
+
+/** The owner sets the 3, 6 and 12-month prices (null takes a plan off). */
+export async function saveMemberPlans(spaceId: string, plans: PlanPrice[]): Promise<void> {
+  const { error } = await supabase().rpc('save_member_plans', { p_space: spaceId, p_plans: plans });
+  if (error) throw Object.assign(new Error(error.message), { reason: ['bad_price', 'owner_required', 'no_monthly_plan'].find((k) => error.message?.includes(k)) ?? 'other' });
+}
+
+export async function fetchPlanHistory(spaceId: string): Promise<PlanChange[]> {
+  const { data, error } = await supabase().rpc('member_plan_history', { p_space: spaceId });
+  if (error) throw error;
+  return (data as PlanChange[] | null) ?? [];
 }

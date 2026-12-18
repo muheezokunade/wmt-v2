@@ -1,10 +1,14 @@
 # Our own sign-in address (B-17): the plan
 
-**Not done yet, and nothing here has been set up.** Muheez decides whether and when. Checked against Supabase's pages on 17 Dec 2026.
+**Not done yet, and nothing here has been set up.** Muheez decides whether and when. Checked against Supabase's and Google's pages on 17 and 18 Dec 2026.
+
+**18 Dec update: infrastructure must cost $0** (Muheez), so A below is out. The $0 route is **D, Google's own sign-in button**, with B alongside it. See "D" and "What I suggest now".
 
 ## Why
 
-On Google's sign-in page, members see "to continue to hnrqxljywcecfucvtyrh.supabase.co", which looks like someone else's site. With our own address they'd see `auth.wemovetomorrow.com`.
+On Google's sign-in page, members see "to continue to hnrqxljywcecfucvtyrh.supabase.co", which looks like someone else's site, and the address bar shows that address for a moment on the way. With our own address they'd see `auth.wemovetomorrow.com`.
+
+**Email sign-in is already ours.** The code email comes from `no-reply@send.wemovetomorrow.com` through Resend, and both templates (`supabase/templates/`) carry only the 8-digit code, with no link to any Supabase address. Nothing changes there, and Resend needs nothing.
 
 ## The choices
 
@@ -13,19 +17,46 @@ On Google's sign-in page, members see "to continue to hnrqxljywcecfucvtyrh.supab
 | **A. Custom domain** (my suggestion) | `auth.wemovetomorrow.com` | **$10 a month** for production, on top of Pro ([pricing](https://supabase.com/docs/guides/platform/manage-your-usage/custom-domains)) | About an hour, most of it waiting for DNS |
 | **B. Google brand verification** | "We Move Tomorrow" and our logo | Free | A form, then Google's review. I couldn't find how long Google takes, so allow weeks |
 | **C. Leave it** | The long address | Nothing | None |
+| **D. Google's own sign-in button** ("Sign in with Google" from Google's script, then `signInWithIdToken`) | "Sign in to wemovetomorrow.com with google.com" in Chrome (FedCM), and the member never leaves the app for `supabase.co` | Free | One app PR, plus two settings in Google's console |
 
-A and B can both be done. **I suggest A after the launch, and starting B now,** because only B depends on someone else's queue.
+**B's catch:** others whose Google sign-in goes through `supabase.co` report that brand verification is rejected. An unverified screen shows `supabase.co`, which doesn't match the name on the home page, and `supabase.co` sits in the authorised domains but isn't theirs ([one report](https://discuss.google.dev/t/oauth-branding-verification-stuck-name-mismatch-due-to-supabase-callback-domain-no-trust-safety-email-received/389007)). So B may not succeed on its own.
+
+## What I suggest now ($0)
+
+1. **D after the beta has settled, before 1 Jan,** tried on staging and on a real iPhone and Android first. Keep today's Google button as the fallback for a phone where Google's script doesn't load.
+2. **B at the same time.** With D the redirect no longer goes through `supabase.co`, which removes B's catch.
+3. **A only if Muheez later allows $10 a month.** The steps below stay for then.
+
+## D: Google's own sign-in button, step by step
+
+The app shows Google's button (or One Tap). Google gives the app an ID token, and the app hands it to Supabase with `supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })`. Supabase checks it against our web client ID ([Supabase's guide](https://supabase.com/docs/guides/auth/social-login/auth-google)).
+
+**Muheez (his accounts):**
+1. **Google Cloud console → Clients → our web client → Authorised JavaScript origins:** add `https://app.wemovetomorrow.com` and staging's address. Keep the redirect URIs as they are, so today's button keeps working.
+2. **Supabase → Authentication → Google:** our web client ID is already there. Leave "Skip nonce check" **off**, because the app sends a nonce.
+
+**One app PR (a builder):**
+- Load `https://accounts.google.com/gsi/client` only on the sign-in page, and add Google's addresses to `public/_headers` (script, frame, connect and style sources, as Google's setup page lists).
+- A nonce per attempt: its SHA-256 goes to Google and the raw value to Supabase.
+- The same "stay signed in" and welcome steps as today's Google sign-in.
+- A switch, off by default, so it can be turned on after the phone test.
+
+**Risks:**
+- **Signed-in members:** none. Sign-ins stay under `wmt-auth`, and the same Google account maps to the same member, because Supabase matches Google's account ID, not the route.
+- **iPhone, especially the app added to the home screen:** Google's script and popups behave differently there. That is why the old button stays as the fallback, and why a real-phone test comes before switching on.
+- **PR previews:** every preview has its own address, which can't all be added to Google's list. Test D on staging and locally; previews keep today's button.
+- **Undo:** switch it off. Nothing on Supabase or Google has to be removed.
 
 **Why not before Sunday:** every Google sign-in goes through this address from the moment it's switched on. A mistake in step 2 would stop Google sign-in for everyone. Email codes would still work.
 
-## What changes and what doesn't
+## A: what changes and what doesn't (parked)
 
 - **Nobody is signed out by the app's new address.** The app keeps sign-ins under a fixed name (`wmt-auth` in `src/lib/supabase.ts`), not one made from the address. Supabase's page doesn't say what switching on does to sign-ins already made, so the staging run has to show it.
 - **The old address keeps working,** so the Workers, scheduled jobs and scripts can stay on it.
 - Email sign-in doesn't show this address, so it looks the same.
 - The app's own address, `app.wemovetomorrow.com`, isn't affected.
 
-## Steps, staging first
+## A: steps, staging first (parked: $10 a month)
 
 Staging costs another $10 a month while its domain is on. It's charged by the hour, so a one-day trial costs about 33 cents. It needs a paid plan too. **If staging stays on the Free plan, it can't be tried there,** and the first run is on production at a quiet hour.
 
@@ -48,11 +79,11 @@ Muheez does these himself: they need the Supabase, Google and Cloudflare account
 
 ## Decisions for Muheez
 
-1. Is $10 a month fine for production?
-2. The name: `auth.wemovetomorrow.com`? Supabase allows one per project. It also serves the database and files, so `api.` would fit too. `auth.` reads best on Google's page.
-3. Shall we start Google's brand verification now?
+1. **D (free):** build it after the beta settles and switch it on before 1 Jan, after a real-phone test?
+2. **B (free):** start Google's brand verification at the same time?
+3. A stays parked unless $10 a month is ever allowed.
 
 ## Sources
 
 - Supabase: [Custom domains](https://supabase.com/docs/guides/platform/custom-domains), [cost](https://supabase.com/docs/guides/platform/manage-your-usage/custom-domains)
-- Google: [Brand verification](https://support.google.com/cloud/answer/13463073)
+- Google: [Brand verification](https://support.google.com/cloud/answer/13463073), [Sign in with Google for the web](https://developers.google.com/identity/gsi/web/guides/overview), [FedCM: One Tap shows the site's domain](https://developers.google.com/identity/gsi/web/guides/fedcm-migration)
