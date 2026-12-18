@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -56,6 +56,39 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Archive' }).getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { name: 'This month' }).getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('UI-03c: the Community tab row fades at the edge that hides tabs', () => {
+  const sections = ['Rant', "Du'a", 'Seasons', 'Wins', 'Good deeds', 'Family', 'Voice notes'].map((label) => ({ id: label, label }));
+  const size = (el: HTMLElement, scrollLeft: number) => {
+    Object.defineProperty(el, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, value: 640 });
+    el.scrollLeft = scrollLeft;
+  };
+  it('fades the right while tabs are hidden past it, and the left once the row is scrolled', () => {
+    wrap(<Tabs label="Community sections" value="Rant" onChange={() => undefined} tabs={sections} />);
+    const row = screen.getByRole('tablist', { name: 'Community sections' });
+    size(row, 0);
+    fireEvent.scroll(row);
+    expect(row.hasAttribute('data-more')).toBe(true);
+    expect(row.hasAttribute('data-less')).toBe(false);
+    size(row, 120);
+    fireEvent.scroll(row);
+    expect(row.hasAttribute('data-more')).toBe(true);
+    expect(row.hasAttribute('data-less')).toBe(true);
+    size(row, 250);
+    fireEvent.scroll(row);
+    expect(row.hasAttribute('data-more')).toBe(false);
+    expect(row.hasAttribute('data-less')).toBe(true);
+  });
+  it('makes the fade wide enough to see (at least 48 px) on both edges in Dawn and Dusk', () => {
+    const css = readFileSync('src/components/ui/Header.module.css', 'utf8');
+    for (const edge of ['more', 'less']) {
+      const rule = new RegExp(`\\[data-look="dusk"\\]\\)\\) \\.tabs\\[data-${edge}\\] \\{[^}]*mask-image: linear-gradient\\([^;]*calc\\(100% - (\\d+)px\\)`).exec(css);
+      expect(rule, `.tabs[data-${edge}] has a fade`).not.toBeNull();
+      expect(Number(rule![1]), `.tabs[data-${edge}] fade width`).toBeGreaterThanOrEqual(48);
+    }
   });
 });
 
