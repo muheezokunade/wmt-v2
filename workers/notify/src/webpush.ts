@@ -124,6 +124,7 @@ export async function sendPush(device: Device, payload: string, keys: VapidKeys,
   const body = await encryptPayload(payload, device);
   const response = await fetch(device.endpoint, {
     method: 'POST',
+    redirect: 'manual',
     headers: {
       Authorization: await authorization(device.endpoint, keys),
       'Content-Encoding': 'aes128gcm',

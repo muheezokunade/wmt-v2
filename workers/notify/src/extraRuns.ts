@@ -80,11 +80,14 @@ export async function handleDrain(request: Request, env: DrainEnv, push: Push, l
   if (!Number.isInteger(hop) || hop < 1 || hop > EXTRA_RUNS) return json({ error: 'bad run number' }, 400);
   let result: RunResult;
   try {
-    // The SQL preflight and actual claim are separate transactions. On staging,
-    // reject a changed batch before contacting any device or reporting delivery.
-    const drillSink = env.SENTRY_ENVIRONMENT === 'staging' ? env.DRILL_SINK_ORIGIN : undefined;
-    if (env.SENTRY_ENVIRONMENT === 'staging' && !drillSink) throw new Error('Missing staging sink');
-    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - nextRunReserve(env, hop)), drillSink);
+    const path = new URL(request.url).pathname;
+    if (path.startsWith('/v1/drill/')) {
+      if (env.SENTRY_ENVIRONMENT !== 'staging') return json({ error: 'staging only' }, 403);
+      return await drillBatch(request, path, env, hop, push);
+    }
+    // An old drill client must never claim from the staging notification queue.
+    if (env.SENTRY_ENVIRONMENT === 'staging') return json({ error: 'tagged drill required' }, 403);
+    result = await run(env, push, Math.min(CPU_BUDGET, REQUEST_BUDGET - nextRunReserve(env, hop)));
   } catch (err) {
     const message = err instanceof Error ? err.message : 'failed';
     log.error(`notify extra run ${hop}: ${message}`);
@@ -93,4 +96,49 @@ export async function handleDrain(request: Request, env: DrainEnv, push: Push, l
   log.log(summary(`notify extra run ${hop}`, result));
   if (result.full) await startExtraRun(env, hop + 1, log);
   return json(result, 200);
+}
+
+// Each runner-owned queue sends one disjoint slice per minute. Only keys, bounds and
+// the run identity travel over the wire. No caller-supplied endpoint or payload.
+async function drillBatch(request: Request, path: string, env: DrainEnv, hop: number, push: Push): Promise<Response> {
+  const sink = env.DRILL_SINK_ORIGIN;
+  const match = /^\/v1\/drill\/(\d{1,20})\/(\d{1,4})$/.exec(path);
+  if (!sink || !/^https:\/\/wmt-push-sink-staging\.[a-z0-9-]+\.workers\.dev$/.test(sink) || !match) {
+    return json({ error: 'invalid staging drill' }, 400);
+  }
+  const offset = Number(match[2]);
+  const body = await request.json() as { tag: string; sink: string; total: number; auth: string; p256dh: string };
+  const { tag, total, auth, p256dh } = body;
+  if (tag !== match[1] || body.sink !== sink || ![80, 1000].includes(total) || offset >= total ||
+      offset % (EXTRA_RUNS * PUSHES_PER_RUN) !== (hop - 1) * PUSHES_PER_RUN ||
+      typeof auth !== 'string' || !/^[\w-]{22}$/.test(auth) ||
+      typeof p256dh !== 'string' || !/^[\w-]{87}$/.test(p256dh)) {
+    return json({ error: 'invalid synthetic batch' }, 400);
+  }
+  const rows = Array.from({ length: Math.min(PUSHES_PER_RUN, total - offset) }, (_, i) => ({
+    id: tag + '-' + (offset + i), user_id: 'qa-proof-' + (offset + i),
+    title: 'QA reminder', body: 'Synthetic staging drill', url: '/today', urgent: true,
+    devices: [{ endpoint: sink + '/drill/' + tag + '/' + (offset + i), auth, p256dh }],
+  }));
+  let first = 0;
+  const result = await run(env, async (...args) => {
+    const status = await push(...args);
+    if (!first) first = Date.now();
+    return status;
+  }, CPU_BUDGET, rows);
+  if (result.sent !== rows.length) return json({ error: 'synthetic delivery failed' }, 502);
+  const next = offset + result.sent;
+  if (hop === EXTRA_RUNS || next === total) return json({ tag, offset, sent: result.sent, first, last: Date.now() }, 200);
+  if (!env.NOTIFY_SELF) return json({ error: 'missing binding' }, 503);
+  const response = await env.NOTIFY_SELF.fetch(new Request('https://wmt-notify/v1/drill/' + tag + '/' + next, {
+    method: 'POST',
+    headers: { 'x-notify-drain': await drainToken(env.SUPABASE_SERVICE_KEY), 'x-notify-hop': String(hop + 1) },
+    body: JSON.stringify({ tag, total, auth, p256dh, sink }),
+  }));
+  if (!response.ok) return json({ error: 'synthetic hop failed' }, 502);
+  const rest = await response.json() as { tag: string; offset: number; sent: number; last: number };
+  if (rest.tag !== tag || rest.offset !== next || rest.sent !== Math.min(total - next, (EXTRA_RUNS - hop) * PUSHES_PER_RUN)) {
+    return json({ error: 'wrong synthetic receipt' }, 502);
+  }
+  return json({ tag, offset, sent: result.sent + rest.sent, first, last: rest.last }, 200);
 }

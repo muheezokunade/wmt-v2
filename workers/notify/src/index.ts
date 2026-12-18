@@ -27,7 +27,7 @@ export default {
   async fetch(request: Request, env: TestEnv & DrainEnv): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === '/v1/test') return handleTestPush(request, env, sendPush);
-    if (path === DRAIN_PATH) return handleDrain(request, env, sendPush);
+    if (path === DRAIN_PATH || path.startsWith('/v1/drill/')) return handleDrain(request, env, sendPush);
     return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
   },
 };

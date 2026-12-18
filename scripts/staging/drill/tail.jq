@@ -1,5 +1,7 @@
-# Never persist raw traces. Even an incoming drain request carries a private header.
-select(.event.request.method == "POST" and (.event.request.url | endswith("/v1/drain")))
+# Persist no raw trace, headers, query strings or payloads. Only this run's hops.
+select(.event.request.method == "POST")
+| (.event.request.url | split("?")[0] | capture("^https://[^/]+/v1/drill/(?<tag>[0-9]+)/(?<offset>[0-9]+)$")) as $path
+| select($path.tag == $tag)
 | (.cpuTimeMs // .cpuTime) as $cpu
-| {timestamp: (.eventTimestamp | numbers), cpuMs: (if ($cpu | type) == "number" then $cpu else null end),
+| {offset: ($path.offset | tonumber), cpuMs: (if ($cpu | type) == "number" then $cpu else null end),
    ok: (.outcome == "ok")}

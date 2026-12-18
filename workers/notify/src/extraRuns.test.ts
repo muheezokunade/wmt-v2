@@ -160,13 +160,14 @@ describe('F-02 step 2: extra runs within the minute', () => {
     expect(state.sent).toBe(4);
   });
 
-  it('a staging drain accepts the matching fake service and synthetic id', async () => {
+  it('an untagged staging drain cannot claim even a fake-looking subscription', async () => {
     const queued = fixture(8);
     queued.forEach(row => { row.devices[0]!.endpoint = 'https://sink.test/drill/' + row.user_id; });
     const { env, state, minute } = fakeRuntime(queued);
     Object.assign(env, { SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: 'https://sink.test' });
     await minute();
-    expect(state.sent).toBe(8);
+    expect(state.sent).toBe(4);
+    expect(queued).toHaveLength(4);
   });
 
   it('F-02 step 2: never starts a run past the third, and a failed call only logs', async () => {
