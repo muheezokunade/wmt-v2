@@ -1,4 +1,4 @@
-import type { Device, VapidKeys } from './webpush';
+import type { Device, VapidKeys, sendPush } from './webpush';
 
 /**
  * The notification sender (D-08, 01 Engineering Design 10). Every few minutes: claim the due
@@ -17,7 +17,7 @@ export interface Env {
 }
 
 export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[] };
-export type Push = (device: Device, payload: string, keys: VapidKeys, urgent: boolean) => Promise<number>;
+export type Push = typeof sendPush;
 
 // New-style secret keys go in apikey only; a legacy service_role JWT in both headers.
 const headers = (key: string): Record<string, string> =>

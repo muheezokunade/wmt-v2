@@ -14,7 +14,7 @@ export const EXTRA_RUNS = 3;
 export const DRAIN_PATH = '/v1/drain';
 
 export type SelfBinding = { fetch(request: Request): Promise<Response> };
-export type DrainEnv = Env & { NOTIFY_SELF?: SelfBinding; SENTRY_ENVIRONMENT?: string; DRILL_SINK_ORIGIN?: string };
+export type DrainEnv = Env & { NOTIFY_SELF?: SelfBinding; SENTRY_ENVIRONMENT?: string; DRILL_SINK_ORIGIN?: string; DRILL_SINK?: SelfBinding };
 type Log = Pick<Console, 'log' | 'error'>;
 
 const encoder = new TextEncoder();
@@ -120,9 +120,13 @@ async function drillBatch(request: Request, path: string, env: DrainEnv, hop: nu
     title: 'QA reminder', body: 'Synthetic staging drill', url: '/today', urgent: true,
     devices: [{ endpoint: sink + '/drill/' + tag + '/' + (offset + i), auth, p256dh }],
   }));
+  // Global fetch between same-zone Workers can fail with Cloudflare 1042.
+  // No public-network fallback, even if a staging deployment lacks the binding.
+  const binding = env.DRILL_SINK;
+  if (!binding) return json({ error: 'missing binding' }, 503);
   let first = 0;
-  const result = await run(env, async (...args) => {
-    const status = await push(...args);
+  const result = await run(env, async (device, payload, keys, urgent) => {
+    const status = await push(device, payload, keys, urgent, binding);
     if (!first) first = Date.now();
     return status;
   }, CPU_BUDGET, rows);

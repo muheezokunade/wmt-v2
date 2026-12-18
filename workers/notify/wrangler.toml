@@ -28,6 +28,10 @@ SENTRY_TEST_ROUTE = "true"
 binding = "NOTIFY_SELF"
 service = "wmt-notify-staging"
 
+[[env.staging.services]]
+binding = "DRILL_SINK"
+service = "wmt-push-sink-staging"
+
 # Go-live (docs/runbooks/go-live.md): deployed only by the Go live workflow, from main.
 [env.production]
 triggers = { crons = ["* * * * *"] }

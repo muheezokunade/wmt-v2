@@ -11,6 +11,7 @@ async function fixture() {
   const env: DrainEnv = {
     SENTRY_ENVIRONMENT: 'staging', DRILL_SINK_ORIGIN: sink, SUPABASE_URL: 'https://unreachable.invalid',
     SUPABASE_SERVICE_KEY: 'fixture', SEND_ENABLED: 'true', VAPID_PUBLIC_KEY: 'test', VAPID_PRIVATE_KEY: 'test',
+    DRILL_SINK: { fetch: async () => new Response(null, { status: 201 }) },
     NOTIFY_SELF: { fetch: req => handleDrain(req, env, push) },
   };
   const push = vi.fn<Push>(async () => 201);
@@ -56,5 +57,41 @@ it.each([80, 1000])('drains %i synthetic reminders exactly once, including a par
   }
   expect(push).toHaveBeenCalledTimes(total);
   expect(new Set(push.mock.calls.map(([d]) => d.endpoint)).size).toBe(total);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('AUD-03 uses only the staging service binding for encrypted synthetic POSTs', async () => {
+  const { env } = await fixture();
+  const { default: worker } = await import('./index');
+  const { b64urlEncode } = await import('./webpush');
+  const key = async () => {
+    const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    return { pub: b64urlEncode(new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey))),
+      priv: (await crypto.subtle.exportKey('jwk', pair.privateKey)).d! };
+  };
+  const vapid = await key();
+  env.VAPID_PUBLIC_KEY = vapid.pub;
+  env.VAPID_PRIVATE_KEY = vapid.priv;
+  const requests: Request[] = [];
+  const bound = { ...env, DRILL_SINK: { async fetch(req: Request) {
+    requests.push(req);
+    return new Response(null, { status: 201 });
+  } } };
+  const request = new Request('https://example.test/v1/drill/12345/76', {
+    method: 'POST', headers: { 'x-notify-drain': await drainToken('fixture'), 'x-notify-hop': '2' },
+    body: JSON.stringify({ ...batch, p256dh: (await key()).pub }),
+  });
+  const result = await worker.fetch(request.clone(), bound);
+  expect(result.status).toBe(200);
+  expect(requests).toHaveLength(4);
+  for (const [i, req] of requests.entries()) {
+    expect(req.url).toBe(sink + '/drill/12345/' + (76 + i));
+    expect(req.method).toBe('POST');
+    expect(req.headers.get('Content-Encoding')).toBe('aes128gcm');
+    expect(req.headers.get('Authorization')).toMatch(/^vapid /);
+    expect((await req.arrayBuffer()).byteLength).toBeGreaterThan(100);
+  }
+  env.DRILL_SINK = undefined;
+  expect((await worker.fetch(request, env)).status).toBe(503);
   expect(fetch).not.toHaveBeenCalled();
 });

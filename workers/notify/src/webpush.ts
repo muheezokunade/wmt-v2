@@ -120,9 +120,10 @@ function authorization(endpoint: string, keys: VapidKeys) {
 }
 
 /** Sends one push. Returns the push service's HTTP status (201 created; 404/410 the device is gone). */
-export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean): Promise<number> {
+export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean,
+  sink?: { fetch(request: Request): Promise<Response> }): Promise<number> {
   const body = await encryptPayload(payload, device);
-  const response = await fetch(device.endpoint, {
+  const init: RequestInit = {
     method: 'POST',
     redirect: 'manual',
     headers: {
@@ -133,6 +134,7 @@ export async function sendPush(device: Device, payload: string, keys: VapidKeys,
       Urgency: urgent ? 'high' : 'normal',
     },
     body,
-  });
+  };
+  const response = sink ? await sink.fetch(new Request(device.endpoint, init)) : await fetch(device.endpoint, init);
   return response.status;
 }

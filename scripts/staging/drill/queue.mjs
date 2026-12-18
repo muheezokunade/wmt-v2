@@ -30,7 +30,11 @@ export async function drain({ tag, total, sink, sender, service }, request = fet
       headers: { 'x-notify-drain': token, 'x-notify-hop': '1', 'content-type': 'application/json' },
       body: JSON.stringify({ tag, sink, total, auth, p256dh }),
     });
-    if (!response.ok) throw Error('Staging drill HTTP ' + response.status);
+    if (!response.ok) {
+      const reason = (await response.json().catch(() => null))?.error;
+      const allowed = ['synthetic delivery failed', 'synthetic hop failed', 'wrong synthetic receipt', 'missing binding'];
+      throw Error('Staging drill HTTP ' + response.status + ': ' + (allowed.includes(reason) ? reason : 'unknown'));
+    }
     const receipt = await response.json();
     if (receipt.tag !== tag || receipt.offset !== offset || receipt.sent !== count ||
         !Number.isSafeInteger(receipt.first) || !Number.isSafeInteger(receipt.last) ||

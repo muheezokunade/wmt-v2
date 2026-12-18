@@ -46,3 +46,16 @@ test('reject a different account or a lookalike origin before network access', a
     await assert.rejects(drain({ ...settings, sink:settings.sink+suffix }, assert.fail), /Invalid staging/);
   }
 });
+
+test('AUD-03 keeps only fixed failure categories without replay or raw diagnostics', async () => {
+  for (const error of ['synthetic delivery failed', 'synthetic hop failed', 'wrong synthetic receipt', 'private detail']) {
+    let attempts = 0;
+    await assert.rejects(drain(settings, async (url, options) => {
+      if (url.endsWith('/health')) return Response.json({ok:true});
+      if (!options.method) return new Response(null, {status:405});
+      attempts++;
+      return Response.json({ error, detail:'private detail' }, {status:502});
+    }, skip, skip), { message: 'Staging drill HTTP 502: ' + (error === 'private detail' ? 'unknown' : error) });
+    assert.equal(attempts, 1);
+  }
+});
