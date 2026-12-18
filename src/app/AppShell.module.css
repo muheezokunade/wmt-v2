@@ -17,6 +17,12 @@
   flex: 1;
   padding-bottom: 24px;
 }
+/* A sheet opened on a page (z-index 40-50) must cover the tab bar, as it does in Plain. In Dawn and Dusk, looks.css
+   isolates <main> so its sky can sit behind it, which keeps a sheet's z-index inside <main>, under the tab bar. So
+   <main> comes above the tab bar while a sheet is open: its backdrop covers the tab bar, and every button can be tapped. */
+.main:has([aria-modal="true"]) {
+  z-index: 11;
+}
 .nav {
   position: sticky;
   bottom: 0;

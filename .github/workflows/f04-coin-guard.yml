@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           result=$(psql 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' -X -qAt -v ON_ERROR_STOP=1 -f supabase/tests/database/f04_coin_guard.test.sql)
           printf '%s\n' "$result"
-          grep -q '^1\.\.20$' <<< "$result"
+          grep -q '^1\.\.23$' <<< "$result"
           if grep -q '^not ok' <<< "$result"; then exit 1; fi
       - name: F-04 two-session guarded debit, then the race through the real spend functions (expect 0 and not_enough_coins)
         run: |
