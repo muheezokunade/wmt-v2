@@ -32,6 +32,94 @@ export function isChunkErrorReport(
   return (event.exception?.values ?? []).some((exception) => isChunkErrorMessage(exception.value));
 }
 
+type ReportEvent = { exception?: { values?: { type?: string; value?: string; stacktrace?: { frames?: { filename?: string }[] } }[] } };
+
+/**
+ * AUD2-11 (re-audit, #27, 18 Dec): the watchdog alerts through Sentry, and once noisy app errors use up Sentry's free
+ * monthly quota, its alerts stop too. So the app keeps a quarter of its errors in production (all of them on previews
+ * and staging, where we debug), drops known noise and sends the same error from one device once per 10 minutes.
+ * The Workers' job and watchdog alerts are never sampled: workers/shared/sentry.ts. Runbook: docs/runbooks/uptime.md.
+ */
+export function appSampleRate(build: string | undefined = import.meta.env.VITE_WMT_BUILD): number {
+  return build === 'production' ? 0.25 : 1;
+}
+
+const NOISE = [
+  /^Failed to fetch$/i, // Chrome, offline or the connection dropped
+  /^Load failed$/i, // Safari
+  /NetworkError when attempting to fetch resource/i, // Firefox
+  /Internet connection appears to be offline/i,
+  /network connection was lost/i,
+  /user aborted a request|signal is aborted|operation was aborted|fetch is aborted/i, // a fetch the app or the browser cancelled
+  /ResizeObserver loop/i, // harmless browser warning
+];
+const EXTENSION = /^(chrome|moz|safari|safari-web|ms-browser)-extension:\/\//i;
+
+/** Known noise that tells us nothing we can fix: offline, aborted fetches, browser extensions, the ResizeObserver loop. */
+export function isNoiseReport(event: ReportEvent, hint?: { originalException?: unknown }): boolean {
+  const thrown = hint?.originalException;
+  if (thrown instanceof Error || (typeof DOMException !== 'undefined' && thrown instanceof DOMException)) {
+    if (thrown.name === 'AbortError') return true;
+  }
+  for (const exception of event.exception?.values ?? []) {
+    if (exception.type === 'AbortError') return true;
+    if (exception.value && NOISE.some((pattern) => pattern.test(exception.value!))) return true;
+    // Thrown from an extension's own code: the frame where it was thrown (the last) is the extension's.
+    const frames = (exception.stacktrace?.frames ?? []).filter((frame) => frame.filename);
+    const top = frames[frames.length - 1]?.filename;
+    if (top && EXTENSION.test(top)) return true;
+  }
+  return false;
+}
+
+const REPEAT_MS = 10 * 60_000;
+const SEEN = 'wmt.sentrySeen';
+const seenInPage = new Map<string, number>();
+type SeenStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+function reportKey(event: ReportEvent): string {
+  const exception = event.exception?.values?.[event.exception.values.length - 1];
+  const frames = (exception?.stacktrace?.frames ?? []).filter((frame) => frame.filename);
+  const where = withoutQuery(frames[frames.length - 1]?.filename) ?? '';
+  return `${exception?.type ?? ''}|${exception?.value ?? ''}|${where}`.slice(0, 300);
+}
+
+/** True when this device already sent the same error in the last 10 minutes; otherwise remembers it and says false. */
+export function isRepeatReport(event: ReportEvent, now = Date.now(), storage: SeenStorage | undefined = safeLocalStorage()): boolean {
+  const key = reportKey(event);
+  let seen: Record<string, number> | null = null;
+  try {
+    seen = storage ? (JSON.parse(storage.getItem(SEEN) ?? '{}') as Record<string, number>) : null;
+  } catch {
+    seen = null;
+  }
+  if (!seen) {
+    const last = seenInPage.get(key);
+    if (last !== undefined && now - last <= REPEAT_MS) return true;
+    seenInPage.set(key, now);
+    return false;
+  }
+  const last = seen[key];
+  if (typeof last === 'number' && now - last <= REPEAT_MS) return true;
+  const kept: Record<string, number> = {};
+  for (const [k, t] of Object.entries(seen)) if (typeof t === 'number' && now - t <= REPEAT_MS) kept[k] = t;
+  kept[key] = now;
+  try {
+    storage!.setItem(SEEN, JSON.stringify(kept));
+  } catch {
+    seenInPage.set(key, now);
+  }
+  return false;
+}
+
+function safeLocalStorage(): SeenStorage | undefined {
+  try {
+    return typeof localStorage === 'undefined' ? undefined : localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Drops the query string and hash from a URL (codes and tokens can be in them). */
 export function withoutQuery(url: string | undefined): string | undefined {
   return url?.replace(/[?#].*$/, '');
@@ -46,8 +134,10 @@ export function startMonitoring(): void {
       release: import.meta.env.VITE_RELEASE,
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
       tracesSampleRate: 0,
+      sampleRate: appSampleRate(),
       beforeSend(event, hint) {
         if (isChunkErrorReport(event, hint)) return null;
+        if (isNoiseReport(event, hint)) return null;
         if (event.user) event.user = event.user.id ? { id: event.user.id } : undefined;
         if (event.request) {
           event.request.url = withoutQuery(event.request.url);
@@ -56,6 +146,8 @@ export function startMonitoring(): void {
           delete event.request.headers;
           delete event.request.query_string;
         }
+        // Last, so only a report that would really be sent counts as seen.
+        if (isRepeatReport(event)) return null;
         return event;
       },
       beforeBreadcrumb(crumb) {
