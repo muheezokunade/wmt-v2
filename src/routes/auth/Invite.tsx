@@ -13,6 +13,8 @@ const WHY: Record<JoinFailure, string> = {
   invite_expired: 'This invite has expired. Ask the person who sent it for a new link.',
   invite_used_up: 'This invite has been used as many times as it allows. Ask for a new link.',
   space_closed: 'This Space is not open right now.',
+  space_full: "This Space is full right now. Tell the person who sent the link, so they can make room.",
+  space_plan_ended: "This Space can't take new members right now. Speak to the person who sent the link.",
   removed: "You were removed from this Space, so this link can't add you back. Speak to the Space's admins.",
   network: 'No connection. Check your internet and try again.',
   unknown: 'Something went wrong on our side. Please try again in a moment.',
