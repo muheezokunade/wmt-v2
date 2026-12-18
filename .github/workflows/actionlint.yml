@@ -1,0 +1,43 @@
+name: Workflow lint (actionlint)
+# AUD3-ACTIONLINT (#27, re-audit 2, 18 Dec): a workflow GitHub can't read fails its pull request, instead of failing when
+# someone runs it (AUD2-10's readiness check, #569). Runs only when a workflow or this check changes.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/ci/actionlint.sh'
+      - 'scripts/ci/fixtures/actionlint-*.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/ci/actionlint.sh'
+      - 'scripts/ci/fixtures/actionlint-*.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actionlint:
+    name: Workflow lint (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned actionlint 1.7.12
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o actionlint.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz" | sha256sum -c -
+          mkdir actionlint && tar -xzf actionlint.tar.gz -C actionlint actionlint
+          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
+      - name: The check still catches a workflow GitHub refuses (the AUD2-10 bug)
+        run: |
+          if out=$(bash scripts/ci/actionlint.sh scripts/ci/fixtures/actionlint-runner-in-job-env.yml 2>&1); then
+            echo "::error::actionlint passed a workflow that uses the runner context in a job env"; exit 1
+          fi
+          echo "$out" | grep -q 'context "runner" is not allowed here' || { echo "$out"; exit 1; }
+          echo "Caught, as it should be."
+      - name: Every workflow
+        run: bash scripts/ci/actionlint.sh

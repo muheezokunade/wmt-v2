@@ -1,0 +1,11 @@
+# AUD3-ACTIONLINT fixture, never run: the AUD2-10 bug (#569). GitHub doesn't allow the runner context in a job's env, so it
+# refuses to start this workflow. scripts/ci/actionlint.sh must fail on this file.
+name: Fixture
+on: workflow_dispatch
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      TABLE: ${{ runner.temp }}/table.tsv
+    steps:
+      - run: echo "$TABLE"
