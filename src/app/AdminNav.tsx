@@ -1,4 +1,6 @@
 import { NavLink } from 'react-router-dom';
+import { useOwnerSettingsOpen } from '../lib/ownerSettings';
+import { usePlatformConsoleOpen } from '../lib/platform';
 import { useShopFlag } from '../lib/shop';
 import { useSpace } from './space';
 import s from './AppShell.module.css';
@@ -18,6 +20,8 @@ const LINKS = [
 export function AdminNav() {
   const space = useSpace();
   const moderator = space.role === 'moderator';
+  const settings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
+  const platform = usePlatformConsoleOpen(space).data === true;
   // G-05: the coin shop's page is listed only once the shop is open.
   const shop = useShopFlag(space.id, !moderator).data === true;
   const links = shop ? [...LINKS, { to: '/admin/shop', label: 'Coin shop' }] : LINKS;
@@ -29,6 +33,8 @@ export function AdminNav() {
           {l.label}
         </NavLink>
       ))}
+      {settings && <NavLink to="/admin/space" className={s.adminLink}>Space settings</NavLink>}
+      {platform && <NavLink to="/admin/platform" className={s.adminLink}>All Spaces</NavLink>}
       <NavLink to="/community/moderation" className={s.adminLink}>Moderation queue</NavLink>
       <NavLink to="/you" end className={`${s.adminLink} ${s.adminBack}`}>Back to the app</NavLink>
     </nav>

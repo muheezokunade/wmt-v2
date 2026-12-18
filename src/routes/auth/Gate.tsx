@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { setNext } from '../../app/next';
+import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import { APP_HOST } from '../../lib/spaceHost';
 import s from './AuthScreen.module.css';
@@ -25,6 +26,7 @@ export function Waiting() {
 export function NoSpace() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const canCreate = useCanCreateSpace(true).data === true;
   return (
     <AuthScreen
       documentTitle="You're signed in"
@@ -34,6 +36,7 @@ export function NoSpace() {
     >
       {auth.user?.email && <p className={s.lead}>Signed in as {auth.user.email}</p>}
       <div className={s.actions}>
+        {canCreate && <button type="button" className={s.button} onClick={() => navigate('/spaces/new')}>Start your own Space</button>}
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
