@@ -11,7 +11,8 @@
  * It is recorded as missed at once, so the member is told to renew from Membership, where Paystack
  * Popup can ask them for the code.
  */
-import { queueAgeOf, rpc, type Env } from './handler';
+import { rpc, type Env } from './backend';
+import { queueAgeOf } from './handler';
 import { batchSize, logJob } from './limits';
 
 type Due = { subscription_id: string; reference: string; amount_kobo: number; currency: string; email: string; authorization_code: string };
