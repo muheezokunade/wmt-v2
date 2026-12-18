@@ -8,17 +8,17 @@ You → Settings → **Look** shows four choices:
 
 | Choice | What it is |
 | --- | --- |
-| **Plain** | The app exactly as it is today: white, nothing changed. This is the default. |
+| **Plain** | The app exactly as it is today: white, nothing changed. |
 | **Dawn** | The light look: sky photo, warm cream page, frosted white cards. |
 | **Dusk** | The dark look: dusk photo, deep purple page, dark glass cards. |
-| **Auto** | Dawn from Fajr, Dusk from Maghrib. Auto never shows Plain. |
+| **Auto** | Dawn from Fajr, Dusk from Maghrib. Auto never shows Plain. **Where a member starts** until they choose (Muheez, for go-live). |
 
 - Each option shows a small preview swatch: the sky, plus one card.
 - The choice is saved **on the device** (`localStorage` key `wmt.look`).
   - No database change and no migration.
 - A build flag `VITE_LOOKS` turns the whole feature on.
   - When it is off, or missing, the Settings row is hidden and the app is always Plain.
-  - The flag ships **off**.
+  - Previews and production are built with it **on** (`deploy.yml`). Turning it off again: docs/runbooks/go-live.md.
 
 ## How it is built
 
