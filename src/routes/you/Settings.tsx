@@ -7,6 +7,7 @@ import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
+import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
@@ -35,6 +36,9 @@ export function Component() {
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
+  const topicsOff = useTopicsOff(userId);
+  const setTopic = useSetTopic(userId);
+  const runsSpace = space.role === 'owner' || space.role === 'admin';
 
   const [firstName, setFirstName] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -319,6 +323,17 @@ export function Component() {
                       : 'Checking this device…'}
             </p>
           )}
+          {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
+          {NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+            <Toggle
+              key={t.topic}
+              title={t.title}
+              subline={t.subline}
+              checked={!topicsOff.data?.has(t.topic)}
+              disabled={!topicsOff.data || setTopic.isPending}
+              onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setError("We couldn't save that. Please try again.") })}
+            />
+          ))}
           {push === 'on' && testPushAvailable() && (
             <>
               <p className={s.help}>Check it works: we'll send the last-call reminder to every device you've turned on.</p>
