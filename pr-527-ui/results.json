@@ -1,16 +1,13 @@
 {
-  "base": "https://bb297943.wmt-v2.pages.dev",
-  "at": "2026-12-18T04:24:37.337Z",
+  "base": "https://3c1dac32.wmt-v2.pages.dev",
+  "at": "2026-12-18T05:01:07.962Z",
   "rows": [
     {
       "who": "member",
       "look": "dawn",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dawn",
       "heading": "Today",
@@ -21,10 +18,7 @@
       "look": "dawn",
       "name": "today-week",
       "pathname": "/today/week",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/week",
       "shown": "dawn",
       "heading": "1 of 5 · The week",
@@ -35,10 +29,7 @@
       "look": "dawn",
       "name": "today-close",
       "pathname": "/today/close",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/close",
       "shown": "dawn",
       "heading": "Close your day",
@@ -49,10 +40,7 @@
       "look": "dawn",
       "name": "notifications",
       "pathname": "/notifications",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/notifications",
       "shown": "dawn",
       "heading": "Notifications",
@@ -63,10 +51,7 @@
       "look": "dawn",
       "name": "goals",
       "pathname": "/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals",
       "shown": "dawn",
       "heading": "Goals",
@@ -77,10 +62,7 @@
       "look": "dawn",
       "name": "goals-year",
       "pathname": "/goals/year",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/year",
       "shown": "dawn",
       "heading": "Goals",
@@ -91,10 +73,7 @@
       "look": "dawn",
       "name": "goals-archive",
       "pathname": "/goals/archive",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/archive",
       "shown": "dawn",
       "heading": "Goals",
@@ -105,10 +84,7 @@
       "look": "dawn",
       "name": "goals-new",
       "pathname": "/goals/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/new",
       "shown": "dawn",
       "heading": "New goal",
@@ -119,10 +95,7 @@
       "look": "dawn",
       "name": "goals-plan",
       "pathname": "/goals/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/plan",
       "shown": "dawn",
       "heading": "Plan January",
@@ -133,10 +106,7 @@
       "look": "dawn",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dawn",
       "heading": "Month review",
@@ -147,10 +117,7 @@
       "look": "dawn",
       "name": "goals-wrapped",
       "pathname": "/goals/wrapped/2026",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dawn",
       "heading": "2026 Wrapped",
@@ -162,11 +129,7 @@
       "name": "community",
       "pathname": "/community",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dawn",
@@ -179,13 +142,7 @@
       "name": "community-family-tab",
       "pathname": "/community?tab=family",
       "problems": [
-        "\"Rant\" goes past the edge of the screen",
-        "\"Du'a\" goes past the edge of the screen",
-        "\"Seasons\" goes past the edge of the screen",
-        "\"Wins\" goes past the edge of the screen",
-        "\"Good deeds\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dawn",
@@ -198,11 +155,7 @@
       "name": "community-seasons-tab",
       "pathname": "/community?tab=seasons",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dawn",
@@ -214,10 +167,7 @@
       "look": "dawn",
       "name": "community-family",
       "pathname": "/community/family",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/family",
       "shown": "dawn",
       "heading": "Family",
@@ -228,10 +178,7 @@
       "look": "dawn",
       "name": "community-new",
       "pathname": "/community/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/new",
       "shown": "dawn",
       "heading": "New post",
@@ -243,9 +190,7 @@
       "name": "grow",
       "pathname": "/grow",
       "problems": [
-        "sent to /grow/quran",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran"
       ],
       "landed": "/grow/quran",
       "shown": "dawn",
@@ -257,10 +202,7 @@
       "look": "dawn",
       "name": "quran",
       "pathname": "/grow/quran",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran",
       "shown": "dawn",
       "heading": "Grow",
@@ -271,11 +213,7 @@
       "look": "dawn",
       "name": "quran-read",
       "pathname": "/grow/quran/read",
-      "problems": [
-        "\"بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١ ٱلۡحَمۡدُ\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/read",
       "shown": "dawn",
       "heading": "Mushaf",
@@ -287,9 +225,7 @@
       "name": "quran-index",
       "pathname": "/grow/quran/index",
       "problems": [
-        "sent to /grow/quran/",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran/"
       ],
       "landed": "/grow/quran/",
       "shown": "dawn",
@@ -301,10 +237,7 @@
       "look": "dawn",
       "name": "quran-revision",
       "pathname": "/grow/quran/revision",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/revision",
       "shown": "dawn",
       "heading": "Revision",
@@ -315,10 +248,7 @@
       "look": "dawn",
       "name": "quran-check",
       "pathname": "/grow/quran/check",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/check",
       "shown": "dawn",
       "heading": "Recitation check",
@@ -329,10 +259,7 @@
       "look": "dawn",
       "name": "quran-memorise",
       "pathname": "/grow/quran/memorise",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/memorise",
       "shown": "dawn",
       "heading": "Memorise",
@@ -343,10 +270,7 @@
       "look": "dawn",
       "name": "quran-focus",
       "pathname": "/grow/quran/focus",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/focus",
       "shown": "dawn",
       "heading": "Focus session",
@@ -357,10 +281,7 @@
       "look": "dawn",
       "name": "learn",
       "pathname": "/grow/learn",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/learn",
       "shown": "dawn",
       "heading": "Grow",
@@ -371,10 +292,7 @@
       "look": "dawn",
       "name": "money",
       "pathname": "/grow/money",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money",
       "shown": "dawn",
       "heading": "Grow",
@@ -385,10 +303,7 @@
       "look": "dawn",
       "name": "money-donations",
       "pathname": "/grow/money/donations",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/donations",
       "shown": "dawn",
       "heading": "Donation history",
@@ -399,10 +314,7 @@
       "look": "dawn",
       "name": "money-budget",
       "pathname": "/grow/money/budget",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/budget",
       "shown": "dawn",
       "heading": "Budget",
@@ -413,10 +325,7 @@
       "look": "dawn",
       "name": "money-plan",
       "pathname": "/grow/money/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/plan",
       "shown": "dawn",
       "heading": "Plan",
@@ -427,10 +336,7 @@
       "look": "dawn",
       "name": "money-goals",
       "pathname": "/grow/money/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/goals",
       "shown": "dawn",
       "heading": "Money goals",
@@ -441,17 +347,7 @@
       "look": "dawn",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dawn",
       "heading": "You",
@@ -462,10 +358,7 @@
       "look": "dawn",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dawn",
       "heading": "Settings",
@@ -476,10 +369,7 @@
       "look": "dawn",
       "name": "manifesto",
       "pathname": "/you/manifesto",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/manifesto",
       "shown": "dawn",
       "heading": "Our manifesto",
@@ -490,10 +380,7 @@
       "look": "dawn",
       "name": "membership",
       "pathname": "/you/membership",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/membership",
       "shown": "dawn",
       "heading": "Membership",
@@ -504,10 +391,7 @@
       "look": "dawn",
       "name": "certificates",
       "pathname": "/you/certificates",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/certificates",
       "shown": "dawn",
       "heading": "Certificates",
@@ -518,10 +402,7 @@
       "look": "dawn",
       "name": "medals",
       "pathname": "/you/medals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/medals",
       "shown": "dawn",
       "heading": "Medals",
@@ -532,10 +413,7 @@
       "look": "dawn",
       "name": "grace",
       "pathname": "/you/grace",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace",
       "shown": "dawn",
       "heading": "Leave and grace",
@@ -546,10 +424,7 @@
       "look": "dawn",
       "name": "grace-pause",
       "pathname": "/you/grace/pause",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/pause",
       "shown": "dawn",
       "heading": "Pause",
@@ -560,10 +435,7 @@
       "look": "dawn",
       "name": "grace-comeback",
       "pathname": "/you/grace/comeback",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/comeback",
       "shown": "dawn",
       "heading": "Comeback mode",
@@ -574,10 +446,7 @@
       "look": "dawn",
       "name": "delete",
       "pathname": "/you/delete",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/delete",
       "shown": "dawn",
       "heading": "Delete my account",
@@ -588,10 +457,7 @@
       "look": "dawn",
       "name": "not-found",
       "pathname": "/not-a-page",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/not-a-page",
       "shown": "dawn",
       "heading": "Page not found",
@@ -602,10 +468,7 @@
       "look": "dusk",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dusk",
       "heading": "Today",
@@ -616,10 +479,7 @@
       "look": "dusk",
       "name": "today-week",
       "pathname": "/today/week",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/week",
       "shown": "dusk",
       "heading": "1 of 5 · The week",
@@ -630,10 +490,7 @@
       "look": "dusk",
       "name": "today-close",
       "pathname": "/today/close",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/close",
       "shown": "dusk",
       "heading": "Close your day",
@@ -644,10 +501,7 @@
       "look": "dusk",
       "name": "notifications",
       "pathname": "/notifications",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/notifications",
       "shown": "dusk",
       "heading": "Notifications",
@@ -658,10 +512,7 @@
       "look": "dusk",
       "name": "goals",
       "pathname": "/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals",
       "shown": "dusk",
       "heading": "Goals",
@@ -672,10 +523,7 @@
       "look": "dusk",
       "name": "goals-year",
       "pathname": "/goals/year",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/year",
       "shown": "dusk",
       "heading": "Goals",
@@ -686,10 +534,7 @@
       "look": "dusk",
       "name": "goals-archive",
       "pathname": "/goals/archive",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/archive",
       "shown": "dusk",
       "heading": "Goals",
@@ -700,10 +545,7 @@
       "look": "dusk",
       "name": "goals-new",
       "pathname": "/goals/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/new",
       "shown": "dusk",
       "heading": "New goal",
@@ -714,10 +556,7 @@
       "look": "dusk",
       "name": "goals-plan",
       "pathname": "/goals/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/plan",
       "shown": "dusk",
       "heading": "Plan January",
@@ -728,10 +567,7 @@
       "look": "dusk",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dusk",
       "heading": "Month review",
@@ -742,10 +578,7 @@
       "look": "dusk",
       "name": "goals-wrapped",
       "pathname": "/goals/wrapped/2026",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dusk",
       "heading": "2026 Wrapped",
@@ -757,11 +590,7 @@
       "name": "community",
       "pathname": "/community",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -774,13 +603,7 @@
       "name": "community-family-tab",
       "pathname": "/community?tab=family",
       "problems": [
-        "\"Rant\" goes past the edge of the screen",
-        "\"Du'a\" goes past the edge of the screen",
-        "\"Seasons\" goes past the edge of the screen",
-        "\"Wins\" goes past the edge of the screen",
-        "\"Good deeds\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -793,11 +616,7 @@
       "name": "community-seasons-tab",
       "pathname": "/community?tab=seasons",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -809,10 +628,7 @@
       "look": "dusk",
       "name": "community-family",
       "pathname": "/community/family",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/family",
       "shown": "dusk",
       "heading": "Family",
@@ -823,10 +639,7 @@
       "look": "dusk",
       "name": "community-new",
       "pathname": "/community/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/new",
       "shown": "dusk",
       "heading": "New post",
@@ -838,9 +651,7 @@
       "name": "grow",
       "pathname": "/grow",
       "problems": [
-        "sent to /grow/quran",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran"
       ],
       "landed": "/grow/quran",
       "shown": "dusk",
@@ -852,10 +663,7 @@
       "look": "dusk",
       "name": "quran",
       "pathname": "/grow/quran",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran",
       "shown": "dusk",
       "heading": "Grow",
@@ -866,11 +674,7 @@
       "look": "dusk",
       "name": "quran-read",
       "pathname": "/grow/quran/read",
-      "problems": [
-        "\"بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١ ٱلۡحَمۡدُ\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/read",
       "shown": "dusk",
       "heading": "Mushaf",
@@ -882,9 +686,7 @@
       "name": "quran-index",
       "pathname": "/grow/quran/index",
       "problems": [
-        "sent to /grow/quran/",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran/"
       ],
       "landed": "/grow/quran/",
       "shown": "dusk",
@@ -896,10 +698,7 @@
       "look": "dusk",
       "name": "quran-revision",
       "pathname": "/grow/quran/revision",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/revision",
       "shown": "dusk",
       "heading": "Revision",
@@ -910,10 +709,7 @@
       "look": "dusk",
       "name": "quran-check",
       "pathname": "/grow/quran/check",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/check",
       "shown": "dusk",
       "heading": "Recitation check",
@@ -924,10 +720,7 @@
       "look": "dusk",
       "name": "quran-memorise",
       "pathname": "/grow/quran/memorise",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/memorise",
       "shown": "dusk",
       "heading": "Memorise",
@@ -938,10 +731,7 @@
       "look": "dusk",
       "name": "quran-focus",
       "pathname": "/grow/quran/focus",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/focus",
       "shown": "dusk",
       "heading": "Focus session",
@@ -952,10 +742,7 @@
       "look": "dusk",
       "name": "learn",
       "pathname": "/grow/learn",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/learn",
       "shown": "dusk",
       "heading": "Grow",
@@ -966,10 +753,7 @@
       "look": "dusk",
       "name": "money",
       "pathname": "/grow/money",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money",
       "shown": "dusk",
       "heading": "Grow",
@@ -980,10 +764,7 @@
       "look": "dusk",
       "name": "money-donations",
       "pathname": "/grow/money/donations",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/donations",
       "shown": "dusk",
       "heading": "Donation history",
@@ -994,10 +775,7 @@
       "look": "dusk",
       "name": "money-budget",
       "pathname": "/grow/money/budget",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/budget",
       "shown": "dusk",
       "heading": "Budget",
@@ -1008,10 +786,7 @@
       "look": "dusk",
       "name": "money-plan",
       "pathname": "/grow/money/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/plan",
       "shown": "dusk",
       "heading": "Plan",
@@ -1022,10 +797,7 @@
       "look": "dusk",
       "name": "money-goals",
       "pathname": "/grow/money/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/goals",
       "shown": "dusk",
       "heading": "Money goals",
@@ -1036,17 +808,7 @@
       "look": "dusk",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dusk",
       "heading": "You",
@@ -1057,10 +819,7 @@
       "look": "dusk",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dusk",
       "heading": "Settings",
@@ -1071,10 +830,7 @@
       "look": "dusk",
       "name": "manifesto",
       "pathname": "/you/manifesto",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/manifesto",
       "shown": "dusk",
       "heading": "Our manifesto",
@@ -1085,10 +841,7 @@
       "look": "dusk",
       "name": "membership",
       "pathname": "/you/membership",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/membership",
       "shown": "dusk",
       "heading": "Membership",
@@ -1099,10 +852,7 @@
       "look": "dusk",
       "name": "certificates",
       "pathname": "/you/certificates",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/certificates",
       "shown": "dusk",
       "heading": "Certificates",
@@ -1113,10 +863,7 @@
       "look": "dusk",
       "name": "medals",
       "pathname": "/you/medals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/medals",
       "shown": "dusk",
       "heading": "Medals",
@@ -1127,10 +874,7 @@
       "look": "dusk",
       "name": "grace",
       "pathname": "/you/grace",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace",
       "shown": "dusk",
       "heading": "Leave and grace",
@@ -1141,10 +885,7 @@
       "look": "dusk",
       "name": "grace-pause",
       "pathname": "/you/grace/pause",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/pause",
       "shown": "dusk",
       "heading": "Pause",
@@ -1155,10 +896,7 @@
       "look": "dusk",
       "name": "grace-comeback",
       "pathname": "/you/grace/comeback",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/comeback",
       "shown": "dusk",
       "heading": "Comeback mode",
@@ -1169,10 +907,7 @@
       "look": "dusk",
       "name": "delete",
       "pathname": "/you/delete",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/delete",
       "shown": "dusk",
       "heading": "Delete my account",
@@ -1183,10 +918,7 @@
       "look": "dusk",
       "name": "not-found",
       "pathname": "/not-a-page",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/not-a-page",
       "shown": "dusk",
       "heading": "Page not found",
@@ -1197,10 +929,7 @@
       "look": "auto",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dusk",
       "heading": "Today",
@@ -1211,10 +940,7 @@
       "look": "auto",
       "name": "today-week",
       "pathname": "/today/week",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/week",
       "shown": "dusk",
       "heading": "1 of 5 · The week",
@@ -1225,10 +951,7 @@
       "look": "auto",
       "name": "today-close",
       "pathname": "/today/close",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today/close",
       "shown": "dusk",
       "heading": "Close your day",
@@ -1239,10 +962,7 @@
       "look": "auto",
       "name": "notifications",
       "pathname": "/notifications",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/notifications",
       "shown": "dusk",
       "heading": "Notifications",
@@ -1253,10 +973,7 @@
       "look": "auto",
       "name": "goals",
       "pathname": "/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals",
       "shown": "dusk",
       "heading": "Goals",
@@ -1267,10 +984,7 @@
       "look": "auto",
       "name": "goals-year",
       "pathname": "/goals/year",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/year",
       "shown": "dusk",
       "heading": "Goals",
@@ -1281,10 +995,7 @@
       "look": "auto",
       "name": "goals-archive",
       "pathname": "/goals/archive",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/archive",
       "shown": "dusk",
       "heading": "Goals",
@@ -1295,10 +1006,7 @@
       "look": "auto",
       "name": "goals-new",
       "pathname": "/goals/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/new",
       "shown": "dusk",
       "heading": "New goal",
@@ -1309,10 +1017,7 @@
       "look": "auto",
       "name": "goals-plan",
       "pathname": "/goals/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/plan",
       "shown": "dusk",
       "heading": "Plan January",
@@ -1323,10 +1028,7 @@
       "look": "auto",
       "name": "goals-review",
       "pathname": "/goals/review/2026-12-01",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/review/2026-12-01",
       "shown": "dusk",
       "heading": "Month review",
@@ -1337,10 +1039,7 @@
       "look": "auto",
       "name": "goals-wrapped",
       "pathname": "/goals/wrapped/2026",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/goals/wrapped/2026",
       "shown": "dusk",
       "heading": "2026 Wrapped",
@@ -1352,11 +1051,7 @@
       "name": "community",
       "pathname": "/community",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -1369,13 +1064,7 @@
       "name": "community-family-tab",
       "pathname": "/community?tab=family",
       "problems": [
-        "\"Rant\" goes past the edge of the screen",
-        "\"Du'a\" goes past the edge of the screen",
-        "\"Seasons\" goes past the edge of the screen",
-        "\"Wins\" goes past the edge of the screen",
-        "\"Good deeds\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -1388,11 +1077,7 @@
       "name": "community-seasons-tab",
       "pathname": "/community?tab=seasons",
       "problems": [
-        "\"Family\" goes past the edge of the screen",
-        "\"Voice notes\" goes past the edge of the screen",
-        "\"Announcements\" goes past the edge of the screen",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
       "shown": "dusk",
@@ -1404,10 +1089,7 @@
       "look": "auto",
       "name": "community-family",
       "pathname": "/community/family",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/family",
       "shown": "dusk",
       "heading": "Family",
@@ -1418,10 +1100,7 @@
       "look": "auto",
       "name": "community-new",
       "pathname": "/community/new",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/community/new",
       "shown": "dusk",
       "heading": "New post",
@@ -1433,9 +1112,7 @@
       "name": "grow",
       "pathname": "/grow",
       "problems": [
-        "sent to /grow/quran",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran"
       ],
       "landed": "/grow/quran",
       "shown": "dusk",
@@ -1447,10 +1124,7 @@
       "look": "auto",
       "name": "quran",
       "pathname": "/grow/quran",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran",
       "shown": "dusk",
       "heading": "Grow",
@@ -1461,11 +1135,7 @@
       "look": "auto",
       "name": "quran-read",
       "pathname": "/grow/quran/read",
-      "problems": [
-        "\"بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ ١ ٱلۡحَمۡدُ\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/read",
       "shown": "dusk",
       "heading": "Mushaf",
@@ -1477,9 +1147,7 @@
       "name": "quran-index",
       "pathname": "/grow/quran/index",
       "problems": [
-        "sent to /grow/quran/",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
+        "sent to /grow/quran/"
       ],
       "landed": "/grow/quran/",
       "shown": "dusk",
@@ -1491,10 +1159,7 @@
       "look": "auto",
       "name": "quran-revision",
       "pathname": "/grow/quran/revision",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/revision",
       "shown": "dusk",
       "heading": "Revision",
@@ -1505,10 +1170,7 @@
       "look": "auto",
       "name": "quran-check",
       "pathname": "/grow/quran/check",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/check",
       "shown": "dusk",
       "heading": "Recitation check",
@@ -1519,10 +1181,7 @@
       "look": "auto",
       "name": "quran-memorise",
       "pathname": "/grow/quran/memorise",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/memorise",
       "shown": "dusk",
       "heading": "Memorise",
@@ -1533,10 +1192,7 @@
       "look": "auto",
       "name": "quran-focus",
       "pathname": "/grow/quran/focus",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/quran/focus",
       "shown": "dusk",
       "heading": "Focus session",
@@ -1547,10 +1203,7 @@
       "look": "auto",
       "name": "learn",
       "pathname": "/grow/learn",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/learn",
       "shown": "dusk",
       "heading": "Grow",
@@ -1561,10 +1214,7 @@
       "look": "auto",
       "name": "money",
       "pathname": "/grow/money",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money",
       "shown": "dusk",
       "heading": "Grow",
@@ -1575,10 +1225,7 @@
       "look": "auto",
       "name": "money-donations",
       "pathname": "/grow/money/donations",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/donations",
       "shown": "dusk",
       "heading": "Donation history",
@@ -1589,10 +1236,7 @@
       "look": "auto",
       "name": "money-budget",
       "pathname": "/grow/money/budget",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/budget",
       "shown": "dusk",
       "heading": "Budget",
@@ -1603,10 +1247,7 @@
       "look": "auto",
       "name": "money-plan",
       "pathname": "/grow/money/plan",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/plan",
       "shown": "dusk",
       "heading": "Plan",
@@ -1617,10 +1258,7 @@
       "look": "auto",
       "name": "money-goals",
       "pathname": "/grow/money/goals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/grow/money/goals",
       "shown": "dusk",
       "heading": "Money goals",
@@ -1631,17 +1269,7 @@
       "look": "auto",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dusk",
       "heading": "You",
@@ -1652,10 +1280,7 @@
       "look": "auto",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dusk",
       "heading": "Settings",
@@ -1666,10 +1291,7 @@
       "look": "auto",
       "name": "manifesto",
       "pathname": "/you/manifesto",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/manifesto",
       "shown": "dusk",
       "heading": "Our manifesto",
@@ -1680,10 +1302,7 @@
       "look": "auto",
       "name": "membership",
       "pathname": "/you/membership",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/membership",
       "shown": "dusk",
       "heading": "Membership",
@@ -1694,10 +1313,7 @@
       "look": "auto",
       "name": "certificates",
       "pathname": "/you/certificates",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/certificates",
       "shown": "dusk",
       "heading": "Certificates",
@@ -1708,10 +1324,7 @@
       "look": "auto",
       "name": "medals",
       "pathname": "/you/medals",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/medals",
       "shown": "dusk",
       "heading": "Medals",
@@ -1722,10 +1335,7 @@
       "look": "auto",
       "name": "grace",
       "pathname": "/you/grace",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace",
       "shown": "dusk",
       "heading": "Leave and grace",
@@ -1736,10 +1346,7 @@
       "look": "auto",
       "name": "grace-pause",
       "pathname": "/you/grace/pause",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/pause",
       "shown": "dusk",
       "heading": "Pause",
@@ -1750,10 +1357,7 @@
       "look": "auto",
       "name": "grace-comeback",
       "pathname": "/you/grace/comeback",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/grace/comeback",
       "shown": "dusk",
       "heading": "Comeback mode",
@@ -1764,10 +1368,7 @@
       "look": "auto",
       "name": "delete",
       "pathname": "/you/delete",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/delete",
       "shown": "dusk",
       "heading": "Delete my account",
@@ -1778,10 +1379,7 @@
       "look": "auto",
       "name": "not-found",
       "pathname": "/not-a-page",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/not-a-page",
       "shown": "dusk",
       "heading": "Page not found",
@@ -1792,10 +1390,7 @@
       "look": "dawn",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dawn",
       "heading": "Today",
@@ -1806,17 +1401,7 @@
       "look": "dawn",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dawn",
       "heading": "You",
@@ -1827,10 +1412,7 @@
       "look": "dawn",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dawn",
       "heading": "Settings",
@@ -1841,10 +1423,7 @@
       "look": "dawn",
       "name": "admin-members",
       "pathname": "/admin/members",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/members",
       "shown": "dawn",
       "heading": "Members",
@@ -1855,10 +1434,7 @@
       "look": "dawn",
       "name": "admin-families",
       "pathname": "/admin/families",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/families",
       "shown": "dawn",
       "heading": "Families",
@@ -1869,10 +1445,7 @@
       "look": "dawn",
       "name": "admin-missed-days",
       "pathname": "/admin/missed-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/missed-days",
       "shown": "dawn",
       "heading": "Missed days",
@@ -1883,10 +1456,7 @@
       "look": "dawn",
       "name": "admin-extensions",
       "pathname": "/admin/extensions",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/extensions",
       "shown": "dawn",
       "heading": "Extensions",
@@ -1897,10 +1467,7 @@
       "look": "dawn",
       "name": "admin-free-days",
       "pathname": "/admin/free-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/free-days",
       "shown": "dawn",
       "heading": "Free days",
@@ -1911,10 +1478,7 @@
       "look": "dawn",
       "name": "admin-slept-off",
       "pathname": "/admin/slept-off",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/slept-off",
       "shown": "dawn",
       "heading": "I slept off",
@@ -1925,10 +1489,7 @@
       "look": "dawn",
       "name": "admin-problems",
       "pathname": "/admin/problems",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/problems",
       "shown": "dawn",
       "heading": "Problems",
@@ -1939,10 +1500,7 @@
       "look": "dawn",
       "name": "admin-payments",
       "pathname": "/admin/payments",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/payments",
       "shown": "dawn",
       "heading": "Payments",
@@ -1953,10 +1511,7 @@
       "look": "dusk",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dusk",
       "heading": "Today",
@@ -1967,17 +1522,7 @@
       "look": "dusk",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dusk",
       "heading": "You",
@@ -1988,10 +1533,7 @@
       "look": "dusk",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dusk",
       "heading": "Settings",
@@ -2002,10 +1544,7 @@
       "look": "dusk",
       "name": "admin-members",
       "pathname": "/admin/members",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/members",
       "shown": "dusk",
       "heading": "Members",
@@ -2016,10 +1555,7 @@
       "look": "dusk",
       "name": "admin-families",
       "pathname": "/admin/families",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/families",
       "shown": "dusk",
       "heading": "Families",
@@ -2030,10 +1566,7 @@
       "look": "dusk",
       "name": "admin-missed-days",
       "pathname": "/admin/missed-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/missed-days",
       "shown": "dusk",
       "heading": "Missed days",
@@ -2044,10 +1577,7 @@
       "look": "dusk",
       "name": "admin-extensions",
       "pathname": "/admin/extensions",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/extensions",
       "shown": "dusk",
       "heading": "Extensions",
@@ -2058,10 +1588,7 @@
       "look": "dusk",
       "name": "admin-free-days",
       "pathname": "/admin/free-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/free-days",
       "shown": "dusk",
       "heading": "Free days",
@@ -2072,10 +1599,7 @@
       "look": "dusk",
       "name": "admin-slept-off",
       "pathname": "/admin/slept-off",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/slept-off",
       "shown": "dusk",
       "heading": "I slept off",
@@ -2086,10 +1610,7 @@
       "look": "dusk",
       "name": "admin-problems",
       "pathname": "/admin/problems",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/problems",
       "shown": "dusk",
       "heading": "Problems",
@@ -2100,10 +1621,7 @@
       "look": "dusk",
       "name": "admin-payments",
       "pathname": "/admin/payments",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/payments",
       "shown": "dusk",
       "heading": "Payments",
@@ -2114,10 +1632,7 @@
       "look": "auto",
       "name": "today",
       "pathname": "/today",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/today",
       "shown": "dusk",
       "heading": "Today",
@@ -2128,17 +1643,7 @@
       "look": "auto",
       "name": "you",
       "pathname": "/you",
-      "problems": [
-        "\"Monday: no result\" is cut off",
-        "\"Tuesday: no result\" is cut off",
-        "\"Wednesday: no result\" is cut off",
-        "\"Thursday: no result\" is cut off",
-        "\"Friday: today\" is cut off",
-        "\"Saturday: to come\" is cut off",
-        "\"Sunday: to come\" is cut off",
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you",
       "shown": "dusk",
       "heading": "You",
@@ -2149,10 +1654,7 @@
       "look": "auto",
       "name": "settings",
       "pathname": "/you/settings",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/you/settings",
       "shown": "dusk",
       "heading": "Settings",
@@ -2163,10 +1665,7 @@
       "look": "auto",
       "name": "admin-members",
       "pathname": "/admin/members",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/members",
       "shown": "dusk",
       "heading": "Members",
@@ -2177,10 +1676,7 @@
       "look": "auto",
       "name": "admin-families",
       "pathname": "/admin/families",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/families",
       "shown": "dusk",
       "heading": "Families",
@@ -2191,12 +1687,9 @@
       "look": "auto",
       "name": "admin-missed-days",
       "pathname": "/admin/missed-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/missed-days",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "Missed days",
       "file": "admin-auto-admin-missed-days.png"
     },
@@ -2205,12 +1698,9 @@
       "look": "auto",
       "name": "admin-extensions",
       "pathname": "/admin/extensions",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/extensions",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "Extensions",
       "file": "admin-auto-admin-extensions.png"
     },
@@ -2219,12 +1709,9 @@
       "look": "auto",
       "name": "admin-free-days",
       "pathname": "/admin/free-days",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/free-days",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "Free days",
       "file": "admin-auto-admin-free-days.png"
     },
@@ -2233,12 +1720,9 @@
       "look": "auto",
       "name": "admin-slept-off",
       "pathname": "/admin/slept-off",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/slept-off",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "I slept off",
       "file": "admin-auto-admin-slept-off.png"
     },
@@ -2247,12 +1731,9 @@
       "look": "auto",
       "name": "admin-problems",
       "pathname": "/admin/problems",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/problems",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "Problems",
       "file": "admin-auto-admin-problems.png"
     },
@@ -2261,12 +1742,9 @@
       "look": "auto",
       "name": "admin-payments",
       "pathname": "/admin/payments",
-      "problems": [
-        "contrast (axe): axe could not run: page.addScriptTag: Executing inline script violates the following Content Security Policy directive 'script-src 'self' 'sha256-VjX581kKSr4qUUrWXzCWbActb5awB5x3dsVFerGeSVA=' https://js.paystack.co https://checkout.paystack.com https://applepay.cdn-apple.com https://pay.google.com https://challenges.cloudflare.com'. Either the 'unsafe-inline' keyword, a hash ('sha256-KTSJmUUM3yhJqOcLeRL8LahahJ2jnA0NU5T1HUqe2Vw='), or a nonce ('nonce-...') is required to enable inline execution. The action has been blocked.",
-        "page error: Cannot read properties of undefined (reading 'waiting')"
-      ],
+      "problems": [],
       "landed": "/admin/payments",
-      "shown": "dusk",
+      "shown": "dawn",
       "heading": "Payments",
       "file": "admin-auto-admin-payments.png"
     }
