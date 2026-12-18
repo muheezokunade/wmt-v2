@@ -10,6 +10,10 @@ name: End-to-end (local Supabase)
 # the <!-- wmt-e2e --> result comment and publishes the screenshots to the e2e-screens branch.
 on:
   pull_request:
+  # CI-PRIVATE: in private mode (repository variable CI_MODE=private, docs/engineering/ci-private.md) pull requests run a
+  # one-width smoke and every merge to main runs the full matrix here. In public mode the push run is skipped.
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +23,7 @@ concurrency:
 jobs:
   e2e:
     name: End-to-end on a local Supabase (390, 820, 1440)
+    if: github.event_name != 'push' || vars.CI_MODE == 'private'
     runs-on: ubuntu-latest
     outputs:
       prose: ${{ steps.scope.outputs.prose }}
@@ -28,6 +33,8 @@ jobs:
       E2E_EMAIL: qa-e2e@example.test
       SIGNUP_TAG: local
       PREVIEW_URL: http://127.0.0.1:8788
+      # CI-PRIVATE: '1' only for a pull request in private mode: 390 px only, no Plain/Dawn/Dusk screens.
+      E2E_SMOKE: ${{ (vars.CI_MODE == 'private' && github.event_name == 'pull_request') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -151,10 +158,10 @@ jobs:
       - name: Playwright
         if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 30
-        run: npx playwright test
+        run: npx playwright test ${E2E_SMOKE:+--project=390}
       # Any test named "... screens in plain", "... in dawn" or "... in dusk" runs here too: nothing to add to this list.
       - name: "Screens in Plain, Dawn and Dusk (a dev server with Looks on)"
-        if: steps.scope.outputs.prose != 'true'
+        if: steps.scope.outputs.prose != 'true' && env.E2E_SMOKE != '1'
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5176
