@@ -65,6 +65,23 @@ describe('PLANS-01: choosing a plan at the first payment', () => {
   });
 });
 
+describe('PLANS-01 with MT-05: a member under notice (a free Space now has a price)', () => {
+  it('keeps the notice, and chooses her plan at her first payment', async () => {
+    const user = userEvent.setup();
+    vi.mocked(membership.startCheckout).mockResolvedValue({ access_code: 'ACCESS_test', reference: 'wmt_abc' });
+    vi.mocked(membership.openPopup).mockResolvedValue('closed');
+    const notice: membership.Membership = { ...TRIAL, subscription: { ...TRIAL.subscription!, under_notice: true } };
+    open(notice, { first_payment: true });
+    expect(await screen.findByText(/Free for you until/)).toBeTruthy();
+    expect(screen.getByText('MEMBERSHIP · FREE FOR NOW')).toBeTruthy();
+    await user.click(screen.getByRole('radio', { name: /3 months/ }));
+    expect(screen.getByText(/For 3 months\. Free for you until/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pay ₦13,500' }));
+    expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id, fetch, '/v1/checkout', 'plan-3');
+    expect(screen.getByText(/Leaving is free/)).toBeTruthy();
+  });
+});
+
 describe('PLANS-01: moving to a longer plan', () => {
   it('offers only longer plans, from the next payment, with nothing charged now', async () => {
     const user = userEvent.setup();
