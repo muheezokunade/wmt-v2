@@ -31,6 +31,11 @@ ok "AUD2-10: the Paystack key is never printed, only its kind" '! code | grep -E
 ok "AUD2-10: it ends with the pass/fail table, and fails if any check failed" \
   'code | grep -q "### Production readiness" && code | grep -q "readiness check(s) failed"'
 
+ok "AUD2-10b: no job or workflow env uses the runner context (GitHub refuses to start the run)" \
+  '! awk '"'"'/^(  |    )env:$/{e=1; next} e && /^(  |    )[a-z]/{e=0} e'"'"' "$wf" | grep -q "runner\."'
+ok "AUD2-10b: the table's path is set before the first check writes to it" \
+  '[ "$(code | grep -n "READINESS_TABLE=\$RUNNER_TEMP" | cut -d: -f1)" -lt "$(code | grep -n "1. The production project" | cut -d: -f1)" ]'
+
 # The row helper: what the table is made of.
 t=$(mktemp); trap 'rm -f "$t"' EXIT
 READINESS_TABLE="$t" bash scripts/go-live/readiness-row.sh "A check" PASS "fine" >/dev/null
