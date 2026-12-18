@@ -47,10 +47,14 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `delete_voice_note` | from the row; the caller is an active member there | the note's author; owner or admin for a note the Space can hear. Only the two missed-day kinds | OK |
 | `submit_miss_item_whatsapp` (D-05c) | from the item; the caller is an active member there, and the Space's `miss_notes_whatsapp` switch | self; own open voice note only, never a donation | OK |
 | `request_pardon` | `is_member`; the target is the caller's buddy | none | OK |
+| `why_paused` (MT-05) | why WMT paused a Space | that Space's active owner only; null for anyone else | OK |
+| `platform_spaces`, `platform_pause_space`, `platform_open_space`, `platform_charging` (MT-05) | every Space's owner, counts, price and status; pauses or opens one; allows or refuses its price | `private.is_platform_operator()`: WMT's owner at aal2, while the `platform_console` flag is on; never WMT itself | OK |
+| `owner_settings`, `save_owner_settings`, `make_space_invite`, `stop_space_invite` (MT-02) | one Space's settings, name, asked price and invite links | `private.assert_owner_settings`: that Space's owner at aal2, while the `owner_settings` flag is on | OK |
 | `create_space` (MT-01) | makes the Space; nothing in an existing one | any signed-in person while the `create_space` flag is on; up to 3 each, always free until the platform allows a price | OK |
 | `redeem_reward`, `cancel_redemption` (G-05) | from the reward or the redemption; `is_member` to redeem, and the shop must be open | self; price, stock, belt and one a month checked under the reward's and the balance's locks | OK |
 | `decide_redemption`, `save_shop_reward` (G-05) | from the row; p_space, and the update filters on it | owner or admin; never their own request | OK |
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
+| `weekly_review`, `save_weekly_review` (G-WR) | `is_member` and the Space's `weekly_review` switch | self; own goals' aims only, only the week that's open, 25 XP once a week (ledger key) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `space_plan` (MT-04) | p_space | owner or admin of it, or a platform operator (an owner of the WMT Space at aal2) | OK |
 | `payout_balance` (MT-03) | p_space | its owner, or platform staff (an owner or admin of the WMT Space at aal2) | OK |

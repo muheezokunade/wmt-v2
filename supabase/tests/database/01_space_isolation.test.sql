@@ -134,6 +134,10 @@ insert into public.seasons (space_id, title, starts_on, ends_on) values
 insert into public.month_reviews (space_id, user_id, month, worked) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', date_trunc('month', current_date)::date, 'A'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', date_trunc('month', current_date)::date, 'B');
+-- G-WR: a weekly review each (private, like the month review).
+insert into public.weekly_reviews (space_id, user_id, week, reflection) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2026-11-02', 'Fixture week'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2026-11-02', 'Fixture week');
 -- G-06: a certificate each (codes made up for the test).
 insert into public.certificates (space_id, user_id, kind, subject, title, code) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'belt', 'yellow', 'Yellow belt', 'WMT-AAAA-AA'),
