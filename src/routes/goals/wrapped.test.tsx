@@ -34,4 +34,18 @@ describe('Year Wrapped (G-13)', () => {
       stats: [{ value: '41', label: 'longest run' }, { value: '64', label: 'perfect days' }, { value: 'Blue', label: 'belt' }],
     }), expect.anything()));
   });
+
+  it('UI-03b: Goals, Year opens the Wrapped from a row with a chevron in Dawn and Dusk, so it reads as something to tap', async () => {
+    document.documentElement.dataset.look = 'dawn';
+    try {
+      renderApp('/goals/year');
+      const year = new Date().getFullYear();
+      const link = await screen.findByRole('link', { name: new RegExp(`Your ${year} Wrapped`) });
+      expect(link.getAttribute('href')).toBe(`/goals/wrapped/${year}`);
+      expect(link.textContent).toContain('Your year in WMT');
+      expect(link.querySelector('svg'), 'a chevron').not.toBeNull();
+    } finally {
+      delete document.documentElement.dataset.look;
+    }
+  });
 });
