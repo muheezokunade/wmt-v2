@@ -11,29 +11,18 @@
  *                               return the access code for Paystack Popup (checkout.ts).
  *   POST /v1/payments/verify?reference=…   PAY-08: when Popup says paid, verify with Paystack and
  *                               apply it now, so the member doesn't wait for the webhook.
+ *   POST /v1/payouts/account, /v1/payouts/send   MT-03: owner payouts, test mode only and switched off (payouts.ts).
  *   GET  /v1/health
  *   scheduled (every 5 min)     retries events whose verify failed for a passing reason
  *                               (due_webhook_retries: after 5 minutes, up to 5 attempts).
  */
 import { checkout, verifyReturn } from './checkout';
 import { adminRefund, refundProgress } from './adminRefund';
+import { payoutAccount, sendPayout, settleTransfer } from './payouts';
+import { rpc, serviceHeaders, verify, type Env } from './backend';
 import { batchSize, logJob, type PaymentsJobName } from './limits';
 
-export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_SERVICE_KEY: string;
-  PAYSTACK_SECRET_KEY: string;
-  /** The webhook signing secret (whsec_…), for the Paystack-Signature header. */
-  PAYSTACK_WEBHOOK_SECRET?: string;
-  /** PAY-02: comma-separated exact origins allowed to start a payment (the app). */
-  ALLOWED_ORIGINS?: string;
-  /** "true" on staging only: also allow pull request previews (https://<branch>.wmt-v2.pages.dev). */
-  ALLOW_PREVIEW_ORIGINS?: string;
-  /** AP-08 (#296): claim sizes per run, bounded by limits.ts (unset: the default). */
-  RETRIES_BATCH_SIZE?: string;
-  RENEWALS_BATCH_SIZE?: string;
-  SWEEP_BATCH_SIZE?: string;
-}
+export { rpc, serviceHeaders, verify, type Env };
 
 export type Deps = {
   /** Work to finish after the response (ctx.waitUntil in the Worker). */
@@ -95,37 +84,6 @@ export function sameText(a: string, b: string): boolean {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-export function serviceHeaders(key: string): Record<string, string> {
-  return key.startsWith('sb_')
-    ? { apikey: key, 'Content-Type': 'application/json' }
-    : { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-}
-
-export async function rpc<T>(env: Env, name: string, args: Record<string, unknown>): Promise<T> {
-  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
-    method: 'POST',
-    headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),
-    body: JSON.stringify(args),
-  });
-  if (!response.ok) {
-    // PostgREST's message carries our exception name (not_allowed, already_paid, …).
-    const detail = await response.text().catch(() => '');
-    throw new Error(`${name}: HTTP ${response.status} ${detail.slice(0, 200)}`);
-  }
-  const text = await response.text();
-  return (text ? JSON.parse(text) : null) as T;
-}
-
-/** Asks Paystack for the transaction itself (never trust the webhook body alone). */
-export async function verify(env: Env, reference: string): Promise<Record<string, unknown> | null> {
-  const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${env.PAYSTACK_SECRET_KEY}` },
-  });
-  if (!response.ok) return null;
-  const body = (await response.json()) as { status?: boolean; data?: Record<string, unknown> };
-  return body.status ? (body.data ?? null) : null;
-}
-
 /** The transaction a refund or dispute event is about (their payloads differ from a charge's). */
 export function transactionReference(data: Record<string, unknown>): string | null {
   const tx = data.transaction as { reference?: unknown } | undefined;
@@ -166,6 +124,9 @@ export async function process(env: Env, eventId: string, event: string, data: Re
       }
     } else if (['refund.pending', 'refund.processing', 'refund.needs-attention', 'refund.failed'].includes(event)) {
       result = await refundProgress(env, event.slice('refund.'.length), data);
+    } else if (['transfer.success', 'transfer.failed', 'transfer.reversed'].includes(event) && typeof data.reference === 'string') {
+      // MT-03: the event only says to look; what happened comes from Paystack's own answer.
+      result = await settleTransfer(env, data.reference);
     } else if (event === 'charge.dispute.create' || event === 'charge.dispute.remind') {
       const ref = transactionReference(data);
       result = ref ? await rpc<string>(env, 'record_payment_dispute', { p_reference: ref, p_status: String(data.status ?? event) }) : 'unknown';
@@ -263,6 +224,8 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (url.pathname === '/v1/card/update' && (request.method === 'POST' || request.method === 'OPTIONS')) return checkout(request, url, env, 'card');
   if (url.pathname === '/v1/payments/verify' && (request.method === 'POST' || request.method === 'OPTIONS')) return verifyReturn(request, url, env);
   if (url.pathname === '/v1/admin/refunds' && (request.method === 'POST' || request.method === 'OPTIONS')) return adminRefund(request, env);
+  if (url.pathname === '/v1/payouts/account' && (request.method === 'POST' || request.method === 'OPTIONS')) return payoutAccount(request, env);
+  if (url.pathname === '/v1/payouts/send' && (request.method === 'POST' || request.method === 'OPTIONS')) return sendPayout(request, env);
   return json(404, { error: 'not_found' });
 }
 
