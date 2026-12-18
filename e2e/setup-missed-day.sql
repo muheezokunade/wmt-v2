@@ -22,11 +22,12 @@ begin
   if v_email !~ '^qa-e2e(\+pr\d+)?@example\.test$' then raise exception 'Not a test member address'; end if;
   if v_user is null or v_space is null then raise exception 'Run setup-member first'; end if;
   -- Fresh items each run (new ids, so the bail-out charges again). Due later than now, so they
-  -- don't block ticking for the other specs running at the same time.
+  -- don't block ticking for the other specs running at the same time. Due soon, so they come first: in a run
+  -- after 11pm her own day closes as missed, and Today rightly asks for whatever is due soonest (9am).
   delete from public.miss_items where space_id = v_space and member_id = v_user and day = v_day;
   insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo) values
-    (v_space, v_user, v_user, v_day, 'reflection_note', now() + interval '1 day', 300, null),
-    (v_space, v_user, v_user, v_day, 'donation', now() + interval '3 days', null, 500000);
+    (v_space, v_user, v_user, v_day, 'reflection_note', now() + interval '2 hours', 300, null),
+    (v_space, v_user, v_user, v_day, 'donation', now() + interval '3 hours', null, 500000);
   -- Enough coins for the 100-coin bail-out.
   perform private.settle('coin_ledger', v_space, v_user, 'e2e:bail-coins:' || (extract(epoch from clock_timestamp()) * 1000)::bigint,
                          100, 'Test coins (staging e2e)', v_day);
