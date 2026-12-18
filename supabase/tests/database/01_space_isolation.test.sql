@@ -269,6 +269,10 @@ insert into public.shop_rewards (id, space_id, name, coins) values
 insert into public.shop_redemptions (space_id, user_id, reward_id, reward_name, coins, month) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '0000000a-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '0000000b-0000-0000-0000-000000000905', 'Fixture reward', 1000, '2027-03-01');
+-- MT-04: a platform plan each.
+insert into public.space_platform_plans (space_id, plan_key) values
+  ('0000000a-0000-0000-0000-000000000000', 'starter'),
+  ('0000000b-0000-0000-0000-000000000000', 'starter');
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
