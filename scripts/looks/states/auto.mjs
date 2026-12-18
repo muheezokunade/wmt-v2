@@ -43,6 +43,18 @@ const watchFade = () => {
 };
 
 for (const width of widths([390, 1440])) {
+  // A member who never chose starts in Auto. One who picked Plain keeps it, by day and by night, after a reload too.
+  for (const [chosen, time, look] of [[null, '12:00:00', 'dawn'], [null, '21:00:00', 'dusk'], ['plain', '12:00:00', 'plain'], ['plain', '21:00:00', 'plain']]) {
+    await check(`${chosen ? 'picked Plain' : 'never chose'}, opened at ${time.slice(0, 5)}`, width, look, async () => {
+      const { ctx, page } = await open(browser, { origin, pathname: '/dev/today', look: null, width, now: lagos(time) });
+      try {
+        if (chosen) await page.evaluate((value) => localStorage.setItem('wmt.look', value), chosen);
+        for (let i = 0; i < 2; i += 1) { await page.reload({ waitUntil: 'networkidle' }); await looks(page, look); }
+        const saved = await page.evaluate(() => localStorage.getItem('wmt.look'));
+        if (saved !== chosen) throw new Error('the saved choice became ' + saved);
+      } finally { await ctx.close(); }
+    });
+  }
   for (const [name, before, after, from, to] of [
     ['Fajr', '05:33:20', 60, 'dusk', 'dawn'], ['Maghrib', '18:27:20', 60, 'dawn', 'dusk'],
   ]) for (const reducedMotion of ['no-preference', 'reduce']) {
