@@ -16,6 +16,8 @@ export type Subscription = {
   next_charge_at: string | null;
   /** PAY-04: a missed renewal's grace ends here (day 5); then ticking is blocked. */
   grace_ends_at?: string | null;
+  /** MT-05: here before the Space had a price, and deciding. Free until trial_ends_at. Missing on a database without it. */
+  under_notice?: boolean;
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = { card_brand: string | null; last4: string | null; channel: string };
@@ -27,7 +29,9 @@ export const membershipKey = (spaceId: string, userId: string) => ['membership',
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
   const [sub, plan, card, payments] = await Promise.all([
-    db.from('subscriptions').select('id, status, trial_ends_at, current_period_end, next_charge_at, grace_ends_at')
+    db.from('subscriptions')
+      // '*': under_notice only exists once its migration is on the database, and a build ahead of it must still load.
+      .select('*')
       // PAY-06: a cancelled membership still runs to its period end, so it is shown; an ended one isn't.
       .eq('space_id', spaceId).eq('user_id', userId).neq('status', 'ended')
       .order('created_at', { ascending: false }).limit(1).maybeSingle(),

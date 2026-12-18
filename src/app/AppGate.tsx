@@ -5,6 +5,7 @@ import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { useProfile } from '../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
+import { PausedSpace } from '../routes/spaces/PausedSpace';
 import { AppShell } from './AppShell';
 import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
@@ -40,6 +41,9 @@ export function AppGate() {
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <NoSpace />;
+  // MT-05: WMT has paused this Space. Nothing in it opens, and the database refuses anything sent to it.
+  // Deleting an account stays open to everyone.
+  if (space.status && space.status !== 'active' && location.pathname !== '/you/delete') return <PausedSpace space={space} others={spaces.data.filter((x) => x.id !== space.id)} onRefresh={() => void spaces.refetch()} />;
 
   const inWelcome = location.pathname.startsWith('/welcome');
   const unfinished = onboarding.data !== undefined && !onboarding.data?.completed_at;

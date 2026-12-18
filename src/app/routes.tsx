@@ -57,6 +57,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Your year" }, path: '/goals/wrapped/:year', lazy: () => import('../routes/goals/Wrapped') },
       // G-13: the month review.
       { handle: { title: "Month review" }, path: '/goals/review/:month', lazy: () => import('../routes/goals/MonthReview') },
+      // G-WR: the weekly goals review (switched off per Space until Muheez turns it on).
+      { handle: { title: "Weekly review" }, path: '/goals/week', lazy: () => import('../routes/goals/WeeklyReview') },
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
@@ -87,6 +89,10 @@ export const routes: RouteObject[] = [
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
+          // MT-02: the owner's settings for the Space (behind the owner_settings flag).
+          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
+          // MT-05: the platform console, for WMT's owner (behind the platform_console flag).
+          { handle: { title: "All Spaces · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],
@@ -131,6 +137,10 @@ export const routes: RouteObject[] = [
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
+  // MT-01: start a Space of your own, with or without one already (behind the create_space flag).
+  { path: '/spaces/new', lazy: () => import('../routes/spaces/NewSpace') },
+  { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
+  { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
@@ -166,6 +176,7 @@ export const routes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
     ],
   },
   {
@@ -208,6 +219,8 @@ export const routes: RouteObject[] = [
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      { path: 'space', lazy: () => import('../routes/admin/Space') },
+      { path: 'platform', lazy: () => import('../routes/admin/Platform') },
       { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },

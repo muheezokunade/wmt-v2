@@ -18,10 +18,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      # F-19: audit the checked-in lockfile before install scripts run.
+      # dependency-audit.yml keeps the weekly, manual and specialist branch triggers.
+      - name: No high or critical advisories (app and tooling)
+        run: npm audit --audit-level=high
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint

@@ -76,6 +76,8 @@ function statusOf(m: Membership | undefined): { word: string; line: string } {
       return { word: 'ACTIVE', line: sub.current_period_end && Date.parse(sub.current_period_end) < Date.now() && sub.next_charge_at
         ? `Next payment due ${date(sub.next_charge_at)}.` : `Paid until ${sub.current_period_end ? date(sub.current_period_end) : '—'}.` };
     case 'trialing':
+      // MT-05: they were here before the Space had a price. Nothing is charged unless they pay.
+      if (sub.under_notice && sub.trial_ends_at) return { word: 'FREE FOR NOW', line: `Free for you until ${date(sub.trial_ends_at)}. Then pay to stay, or leave below. You’re never charged unless you pay.` };
       return { word: 'FREE TRIAL', line: sub.trial_ends_at ? `Your trial ends on ${date(sub.trial_ends_at)}.` : 'Your free trial.' };
     case 'past_due':
       return { word: 'PAYMENT DUE', line: 'Pay to keep ticking.' };
@@ -258,7 +260,8 @@ export function Component() {
   }, [phase, membership.data]);
 
   const sub = m?.subscription;
-  const renews = !exempt && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
+  const underNotice = sub?.status === 'trialing' && Boolean(sub.under_notice);
+  const renews = !exempt && !underNotice && Boolean(sub && ['trialing', 'active', 'past_due', 'blocked'].includes(sub.status));
   const notice =
     phase === 'starting'
       ? 'Opening Paystack…'
@@ -405,7 +408,7 @@ export function Component() {
                     {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>
                   {quote.in_trial ? (
-                    <p className={s.help}>You&apos;re in your free trial, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
+                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
                   ) : longExit ? (
                     // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
                     <p className={s.help}>
@@ -452,7 +455,7 @@ export function Component() {
               )
             ) : (
               <>
-                <p className={s.help}>Your early-exit charge is shown before you confirm. Nothing changes until you do.</p>
+                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'Your early-exit charge is shown before you confirm. Nothing changes until you do.'}</p>
                 {plansOn && <p className={s.help}>Leaving early isn&apos;t refunded: you keep access until the end of the period you&apos;ve paid for.</p>}
                 <Button variant="secondary" disabled={cancelPhase === 'loading'} onClick={() => void askToCancel()}>
                   {cancelPhase === 'loading' ? 'Working it out…' : 'Cancel membership'}
