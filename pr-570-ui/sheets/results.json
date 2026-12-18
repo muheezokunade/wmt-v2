@@ -1,6 +1,6 @@
 {
   "base": "https://56b3339f.wmt-v2.pages.dev",
-  "at": "2026-12-18T17:36:48.505Z",
+  "at": "2026-12-18T18:17:26.146Z",
   "rows": [
     {
       "who": "member",
@@ -68,8 +68,8 @@
       "problems": [],
       "held": [],
       "changed": [
-        "miss_items",
         "space_settings",
+        "miss_items",
         "rpc/slept_off_state"
       ],
       "native": [],
@@ -86,8 +86,8 @@
       "held": [],
       "changed": [
         "space_settings",
-        "rpc/slept_off_state",
-        "miss_items"
+        "miss_items",
+        "rpc/slept_off_state"
       ],
       "native": [],
       "shown": "dawn",
@@ -261,9 +261,9 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
         "miss_items",
-        "rpc/slept_off_state"
+        "rpc/slept_off_state",
+        "space_settings"
       ],
       "native": [],
       "shown": "dusk",
@@ -421,8 +421,8 @@
       "held": [],
       "changed": [
         "space_settings",
-        "miss_items",
-        "rpc/slept_off_state"
+        "rpc/slept_off_state",
+        "miss_items"
       ],
       "native": [],
       "shown": "plain",
@@ -437,9 +437,9 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
         "miss_items",
-        "rpc/slept_off_state"
+        "rpc/slept_off_state",
+        "space_settings"
       ],
       "native": [],
       "shown": "plain",

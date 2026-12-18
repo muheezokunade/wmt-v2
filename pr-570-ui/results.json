@@ -1,6 +1,6 @@
 {
   "base": "https://56b3339f.wmt-v2.pages.dev",
-  "at": "2026-12-18T17:35:06.518Z",
+  "at": "2026-12-18T18:15:28.338Z",
   "rows": [
     {
       "who": "member",
@@ -1395,7 +1395,7 @@
       "pathname": "/today",
       "problems": [],
       "landed": "/today",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Today",
       "file": "member-auto-today.png"
     },
@@ -1406,7 +1406,7 @@
       "pathname": "/today/week",
       "problems": [],
       "landed": "/today/week",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "1 of 5 · The week",
       "file": "member-auto-today-week.png"
     },
@@ -1417,7 +1417,7 @@
       "pathname": "/today/close",
       "problems": [],
       "landed": "/today/close",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Close your day",
       "file": "member-auto-today-close.png"
     },
@@ -1428,7 +1428,7 @@
       "pathname": "/notifications",
       "problems": [],
       "landed": "/notifications",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Notifications",
       "file": "member-auto-notifications.png"
     },
@@ -1439,7 +1439,7 @@
       "pathname": "/goals",
       "problems": [],
       "landed": "/goals",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Goals",
       "file": "member-auto-goals.png"
     },
@@ -1450,7 +1450,7 @@
       "pathname": "/goals/year",
       "problems": [],
       "landed": "/goals/year",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Goals",
       "file": "member-auto-goals-year.png"
     },
@@ -1461,7 +1461,7 @@
       "pathname": "/goals/archive",
       "problems": [],
       "landed": "/goals/archive",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Goals",
       "file": "member-auto-goals-archive.png"
     },
@@ -1472,7 +1472,7 @@
       "pathname": "/goals/new",
       "problems": [],
       "landed": "/goals/new",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "New goal",
       "file": "member-auto-goals-new.png"
     },
@@ -1483,7 +1483,7 @@
       "pathname": "/goals/plan",
       "problems": [],
       "landed": "/goals/plan",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Plan January",
       "file": "member-auto-goals-plan.png"
     },
@@ -1494,7 +1494,7 @@
       "pathname": "/goals/review/2026-12-01",
       "problems": [],
       "landed": "/goals/review/2026-12-01",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Month review",
       "file": "member-auto-goals-review.png"
     },
@@ -1505,7 +1505,7 @@
       "pathname": "/goals/wrapped/2026",
       "problems": [],
       "landed": "/goals/wrapped/2026",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "2026 Wrapped",
       "file": "member-auto-goals-wrapped.png"
     },
@@ -1518,7 +1518,7 @@
         "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Community",
       "file": "member-auto-community.png"
     },
@@ -1531,7 +1531,7 @@
         "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Community",
       "file": "member-auto-community-family-tab.png"
     },
@@ -1544,7 +1544,7 @@
         "the row \"Community sections…\" scrolls sideways, its end hidden past the edge"
       ],
       "landed": "/community",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Community",
       "file": "member-auto-community-seasons-tab.png"
     },
@@ -1555,7 +1555,7 @@
       "pathname": "/community/family",
       "problems": [],
       "landed": "/community/family",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Family",
       "file": "member-auto-community-family.png"
     },
@@ -1566,7 +1566,7 @@
       "pathname": "/community/new",
       "problems": [],
       "landed": "/community/new",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "New post",
       "file": "member-auto-community-new.png"
     },
@@ -1579,7 +1579,7 @@
         "sent to /grow/quran"
       ],
       "landed": "/grow/quran",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Grow",
       "file": "member-auto-grow.png"
     },
@@ -1590,7 +1590,7 @@
       "pathname": "/grow/quran",
       "problems": [],
       "landed": "/grow/quran",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Grow",
       "file": "member-auto-quran.png"
     },
@@ -1601,7 +1601,7 @@
       "pathname": "/grow/quran/read",
       "problems": [],
       "landed": "/grow/quran/read",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Mushaf",
       "file": "member-auto-quran-read.png",
       "detail": "member-auto-quran-read-detail"
@@ -1615,7 +1615,7 @@
         "sent to /grow/quran/"
       ],
       "landed": "/grow/quran/",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Grow",
       "file": "member-auto-quran-index.png"
     },
@@ -1626,7 +1626,7 @@
       "pathname": "/grow/quran/revision",
       "problems": [],
       "landed": "/grow/quran/revision",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Revision",
       "file": "member-auto-quran-revision.png"
     },
@@ -1637,7 +1637,7 @@
       "pathname": "/grow/quran/check",
       "problems": [],
       "landed": "/grow/quran/check",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Recitation check",
       "file": "member-auto-quran-check.png"
     },
@@ -1648,7 +1648,7 @@
       "pathname": "/grow/quran/memorise",
       "problems": [],
       "landed": "/grow/quran/memorise",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Memorise",
       "file": "member-auto-quran-memorise.png"
     },
@@ -1659,7 +1659,7 @@
       "pathname": "/grow/quran/focus",
       "problems": [],
       "landed": "/grow/quran/focus",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Focus session",
       "file": "member-auto-quran-focus.png"
     },
@@ -1670,7 +1670,7 @@
       "pathname": "/grow/learn",
       "problems": [],
       "landed": "/grow/learn",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Grow",
       "file": "member-auto-learn.png"
     },
@@ -1681,7 +1681,7 @@
       "pathname": "/grow/money",
       "problems": [],
       "landed": "/grow/money",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Grow",
       "file": "member-auto-money.png"
     },
@@ -1692,7 +1692,7 @@
       "pathname": "/grow/money/donations",
       "problems": [],
       "landed": "/grow/money/donations",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Donation history",
       "file": "member-auto-money-donations.png"
     },
@@ -1703,7 +1703,7 @@
       "pathname": "/grow/money/budget",
       "problems": [],
       "landed": "/grow/money/budget",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Budget",
       "file": "member-auto-money-budget.png"
     },
@@ -1714,7 +1714,7 @@
       "pathname": "/grow/money/plan",
       "problems": [],
       "landed": "/grow/money/plan",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Plan",
       "file": "member-auto-money-plan.png"
     },
@@ -1725,7 +1725,7 @@
       "pathname": "/grow/money/goals",
       "problems": [],
       "landed": "/grow/money/goals",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Money goals",
       "file": "member-auto-money-goals.png"
     },
@@ -1736,7 +1736,7 @@
       "pathname": "/you",
       "problems": [],
       "landed": "/you",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "You",
       "file": "member-auto-you.png"
     },
@@ -1747,7 +1747,7 @@
       "pathname": "/you/settings",
       "problems": [],
       "landed": "/you/settings",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Settings",
       "file": "member-auto-settings.png"
     },
@@ -1758,7 +1758,7 @@
       "pathname": "/you/manifesto",
       "problems": [],
       "landed": "/you/manifesto",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Our manifesto",
       "file": "member-auto-manifesto.png"
     },
@@ -1769,7 +1769,7 @@
       "pathname": "/you/membership",
       "problems": [],
       "landed": "/you/membership",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Membership",
       "file": "member-auto-membership.png"
     },
@@ -1780,7 +1780,7 @@
       "pathname": "/you/certificates",
       "problems": [],
       "landed": "/you/certificates",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Certificates",
       "file": "member-auto-certificates.png"
     },
@@ -1791,7 +1791,7 @@
       "pathname": "/you/medals",
       "problems": [],
       "landed": "/you/medals",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Medals",
       "file": "member-auto-medals.png"
     },
@@ -1802,7 +1802,7 @@
       "pathname": "/you/grace",
       "problems": [],
       "landed": "/you/grace",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Leave and grace",
       "file": "member-auto-grace.png"
     },
@@ -1813,7 +1813,7 @@
       "pathname": "/you/grace/pause",
       "problems": [],
       "landed": "/you/grace/pause",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Pause",
       "file": "member-auto-grace-pause.png"
     },
@@ -1824,7 +1824,7 @@
       "pathname": "/you/grace/comeback",
       "problems": [],
       "landed": "/you/grace/comeback",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Comeback mode",
       "file": "member-auto-grace-comeback.png"
     },
@@ -1835,7 +1835,7 @@
       "pathname": "/you/delete",
       "problems": [],
       "landed": "/you/delete",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Delete my account",
       "file": "member-auto-delete.png"
     },
@@ -1846,7 +1846,7 @@
       "pathname": "/not-a-page",
       "problems": [],
       "landed": "/not-a-page",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Page not found",
       "file": "member-auto-not-found.png"
     },
@@ -2220,7 +2220,7 @@
       "pathname": "/today",
       "problems": [],
       "landed": "/today",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Today",
       "file": "admin-auto-today.png"
     },
@@ -2231,7 +2231,7 @@
       "pathname": "/you",
       "problems": [],
       "landed": "/you",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "You",
       "file": "admin-auto-you.png"
     },
@@ -2242,7 +2242,7 @@
       "pathname": "/you/settings",
       "problems": [],
       "landed": "/you/settings",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Settings",
       "file": "admin-auto-settings.png"
     },
@@ -2253,7 +2253,7 @@
       "pathname": "/admin/members",
       "problems": [],
       "landed": "/admin/members",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Members",
       "file": "admin-auto-admin-members.png"
     },
@@ -2262,26 +2262,9 @@
       "look": "auto",
       "name": "admin-families",
       "pathname": "/admin/families",
-      "problems": [
-        "contrast (pixels): \"Buddies (same gender) and support links\" 1.02 of 4.5",
-        "contrast (pixels): \"No pairs yet.\" 1.02 of 4.5",
-        "contrast (pixels): \"QA family pr344 132457\" 1.01 of 3",
-        "contrast (pixels): \"of 10\" 1.01 of 4.5",
-        "contrast (pixels): \"Zaynab\" 1.01 of 4.5",
-        "contrast (pixels): \"sister\" 1.00 of 4.5",
-        "contrast (pixels): \"Make\" 2.55 of 4.5",
-        "contrast (pixels): \"brother\" 2.55 of 4.5",
-        "contrast (pixels): \"Remove\" 2.55 of 4.5",
-        "contrast (pixels): \"Buddies (same gender) and support links\" 1.01 of 4.5",
-        "contrast (pixels): \"No pairs yet.\" 1.01 of 4.5",
-        "contrast (pixels): \"Today\" 1.11 of 4.5",
-        "contrast (pixels): \"Goals\" 1.11 of 4.5",
-        "contrast (pixels): \"Community\" 1.11 of 4.5",
-        "contrast (pixels): \"Grow\" 1.11 of 4.5",
-        "contrast (pixels): \"You\" 1.11 of 4.5"
-      ],
+      "problems": [],
       "landed": "/admin/families",
-      "shown": "dawn",
+      "shown": "dusk",
       "heading": "Families",
       "file": "admin-auto-admin-families.png"
     },
