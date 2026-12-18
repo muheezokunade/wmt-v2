@@ -128,6 +128,8 @@ export function Component() {
   const [cancelPhase, setCancelPhase] = useState<'idle' | 'loading' | 'asking' | 'cancelling' | 'done'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancellable = !exempt && Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
+  // PLANS-01: a 3, 6 or 12-month plan has no early-exit charge (Muheez, option B).
+  const longExit = Boolean(quote && !quote.in_trial && (quote.plan_months ?? 1) > 1);
 
   async function askToCancel() {
     setCancelError(null);
@@ -400,18 +402,21 @@ export function Component() {
               quote && (
                 <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
                   <h3 id="exit-h" className={s.exitTitle}>
-                    {quote.in_trial ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
+                    {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
                   </h3>
                   {quote.in_trial ? (
                     <p className={s.help}>You&apos;re in your free trial, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.</p>
+                  ) : longExit ? (
+                    // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
+                    <p className={s.help}>
+                      You&apos;re on a {quote.plan_months}-month plan, so there&apos;s no early-exit charge. Your access runs to{' '}
+                      {longDate(quote.access_until)}, and nothing more is charged. What you&apos;ve already paid isn&apos;t refunded.
+                    </p>
                   ) : (
                     <>
                       <p className={s.help}>
-                        {plansOn && (quote.plan_months ?? 1) > 1
-                          ? <>Leaving after your 10-day trial, before the end of your plan, costs {naira(quote.fee_kobo)} (your plan&apos;s price
-                            a month) for each day left in this month of your plan, plus a buddy voice note for each day.</>
-                          : <>Leaving after your 10-day trial, before the end of your membership period, costs {naira(quote.fee_kobo)} for each day
-                            left in the period, plus a buddy voice note for each day.</>}
+                        Leaving after your 10-day trial, before the end of your membership period, costs {naira(quote.fee_kobo)} for each day
+                        left in the period, plus a buddy voice note for each day.
                       </p>
                       <ul className={s.payments}>
                         <li className={s.payment}>

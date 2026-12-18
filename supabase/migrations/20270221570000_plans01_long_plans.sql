@@ -4,7 +4,8 @@
 --   * Monthly is unchanged and stays the default: it is still the Space's one active plan, made from
 --     space_settings.membership_fee_kobo (F-20). A longer plan is "offered" instead of active, so every place that
 --     takes the Space's plan (a trial, an import, a new member) still takes the monthly one.
---   * No refunds for leaving early: cancelling keeps access to the end of the paid period, as monthly (PAY-06).
+--   * No refunds for leaving early: cancelling keeps access to the end of the paid period, as monthly (PAY-06). On a 3, 6
+--     or 12-month plan there is no early-exit charge either (Muheez, 18 Dec, option B); monthly keeps DEC-23's.
 --   * A member moves to a longer plan from her next payment: nothing is charged early and nothing is split.
 --   * The free trial still comes first, whatever the plan. Her first payment is where she chooses.
 --   * Prices change for new payments only: a member keeps paying her own plan's price (PAY-07).
@@ -687,7 +688,6 @@ declare
   v_until timestamptz;
   v_days integer;
   v_months integer := 1;
-  v_month_end timestamptz;
 begin
   select * into s from public.subscriptions
    where space_id = p_space and user_id = p_user and status not in ('cancelled', 'ended')
@@ -700,15 +700,10 @@ begin
   v_until := case when v_trial then greatest(coalesce(s.trial_ends_at, v_now), v_now)
                   else greatest(coalesce(s.current_period_end, v_now), v_now) end;
   v_days := case when v_trial then 0 else greatest(0, (v_until at time zone v_tz)::date - v_today) end;
-  -- PLANS-01 (QUESTION for Muheez, option A until answered): on a 3, 6 or 12-month plan the charge counts only
-  -- the days left in the plan's current month, at the plan's price per month. Access still runs to the end.
-  if v_months > 1 and not v_trial and s.current_period_start is not null then
-    select min(m) into v_month_end
-      from (select s.current_period_start + make_interval(months => k) as m from generate_series(1, v_months) k) x
-     where m > v_now;
-    v_month_end := least(coalesce(v_month_end, v_until), v_until);
-    v_days := greatest(0, (v_month_end at time zone v_tz)::date - v_today);
-    v_fee := round(v_fee::numeric / v_months)::bigint;
+  -- PLANS-01 (Muheez, 18 Dec: option B): no early-exit charge on a 3, 6 or 12-month plan. She keeps access to the end
+  -- of what she paid for, and nothing is refunded. Monthly keeps DEC-23's charge unchanged.
+  if v_months > 1 and not v_trial then
+    v_fee := 0;
   end if;
 
   return jsonb_build_object(
@@ -719,7 +714,7 @@ begin
     'days_remaining', v_days,
     'fee_kobo', coalesce(v_fee, 0),
     'amount_kobo', v_days * coalesce(v_fee, 0),
-    'voice_notes', v_days,
+    'voice_notes', case when v_months > 1 then 0 else v_days end,
     'plan_months', v_months);
 end;
 $$;

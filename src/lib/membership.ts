@@ -66,7 +66,7 @@ export type ExitQuote = {
   fee_kobo: number;
   amount_kobo: number;
   voice_notes: number;
-  /** PLANS-01: the length of her plan; above 1 the charge counts only this month of it. */
+  /** PLANS-01: the length of her plan; above 1 there is no early-exit charge (option B). */
   plan_months?: number;
 };
 

@@ -8,7 +8,7 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 vi.mock('../../lib/membership', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/membership')>();
   return { ...real, isPaymentsConfigured: true, startCheckout: vi.fn(), openPopup: vi.fn(), fetchMembership: vi.fn(),
-    verifyPayment: vi.fn().mockResolvedValue('applied'), chooseNextPlan: vi.fn(), fetchExitQuote: vi.fn() };
+    verifyPayment: vi.fn().mockResolvedValue('applied'), chooseNextPlan: vi.fn(), fetchExitQuote: vi.fn(), cancelMembership: vi.fn() };
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -93,6 +93,23 @@ describe('PLANS-01: moving to a longer plan', () => {
   it('says plainly that leaving early isn\'t refunded', async () => {
     open(ACTIVE, {});
     expect(await screen.findByText(/Leaving early isn't refunded/)).toBeTruthy();
+  });
+});
+
+describe('PLANS-01: leaving a longer plan (Muheez, option B)', () => {
+  it('has no early-exit charge: access to the end, nothing refunded', async () => {
+    const user = userEvent.setup();
+    const quote = { in_trial: false, access_until: inDays(200), days_remaining: 200, fee_kobo: 0, amount_kobo: 0, voice_notes: 0, plan_months: 12 };
+    vi.mocked(membership.fetchExitQuote).mockResolvedValue(quote);
+    vi.mocked(membership.cancelMembership).mockResolvedValue(quote);
+    open(ACTIVE, { mine: PLANS[3]! });
+    await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
+    expect(await screen.findByRole('heading', { name: 'No early-exit charge' })).toBeTruthy();
+    expect(screen.getByText(/You're on a 12-month plan, so there's no early-exit charge/).textContent).toContain("What you've already paid isn't refunded.");
+    expect(screen.queryByText(/for each day/)).toBeNull();
+    await user.click(screen.getAllByRole('button', { name: 'Cancel membership' }).at(-1)!);
+    expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 0);
+    expect((await screen.findByRole('status')).textContent).not.toContain('early-exit charge of');
   });
 });
 

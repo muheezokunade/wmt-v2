@@ -1,10 +1,11 @@
 -- PLANS-01: 3, 6 and 12-month plans beside the monthly one (Muheez, 18 Dec). Switched off by default; the owner sets
 -- the prices; the first payment after the trial chooses; a longer plan starts at the next payment; each payment gives
--- (and a chargeback takes back) the months it was for; leaving early is never refunded. Synthetic data; rolls back.
+-- (and a chargeback takes back) the months it was for; leaving early is never refunded, and a longer plan owes no
+-- early-exit charge (option B). Synthetic data; rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(42);
+select plan(45);
 
 select set_config('wmt.test_now', now()::text, true) is null;
 insert into auth.users (id, email) values
@@ -101,23 +102,32 @@ select throws_ok($$ select public.begin_membership_payment('91a00000-0000-4000-8
   'plans-a@example.test', '91a00000-0000-4000-8000-000000000002') $$, 'P0001', 'plan_change_at_renewal',
   'PLANS-01: once paid, choosing a plan at checkout is refused');
 
--- Leaving early: access to the end, no refund; the charge counts only the plan's current month (option A).
-select is((select (q ->> 'access_until')::timestamptz from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
-            '91a00000-0000-4000-8000-0000000000a1') q) x), now() + interval '12 months', 'PLANS-01: cancelling keeps access for the whole year she paid');
-select ok((select (q ->> 'days_remaining')::int between 28 and 31 from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
-            '91a00000-0000-4000-8000-0000000000a1') q) x), 'PLANS-01: the early-exit days are this month''s, not the year''s');
-select is((select (q ->> 'fee_kobo')::bigint from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
-            '91a00000-0000-4000-8000-0000000000a1') q) x), 416667::bigint, 'PLANS-01: at the plan''s price per month (N50,000 / 12)');
+-- Leaving early (Muheez, option B): on a longer plan, no early-exit charge; access to the end; nothing refunded.
+select is((select (q ->> 'amount_kobo')::bigint || '/' || (q ->> 'voice_notes') from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
+            '91a00000-0000-4000-8000-0000000000a1') q) x), '0/0', 'PLANS-01: cancelling a 12-month plan owes N0 and no voice notes');
+select pg_temp.as_user('91a00000-0000-4000-8000-0000000000a1');
+select lives_ok($$ select public.cancel_membership('91a00000-0000-4000-8000-000000000001', 0) $$, 'PLANS-01: she cancels, owing nothing');
+reset role;
+select is((select status::text || '/' || (current_period_end = now() + interval '12 months')::text from public.subscriptions
+            where user_id = '91a00000-0000-4000-8000-0000000000a1'), 'cancelled/true', 'PLANS-01: and keeps access to the end of her 12 months');
+select is((select amount_kobo || '/' || (access_until = now() + interval '12 months')::text from public.membership_exits
+            where user_id = '91a00000-0000-4000-8000-0000000000a1'), '0/true', 'PLANS-01: her exit is recorded with nothing owed');
+select is((select count(*)::int from public.refunds r join public.payments p on p.id = r.payment_id
+            where p.user_id = '91a00000-0000-4000-8000-0000000000a1'), 0, 'PLANS-01: and nothing is refunded');
+-- Monthly keeps DEC-23: C, monthly with 10 days left, owes the fee for each day.
+insert into public.subscriptions (space_id, user_id, plan_id, status, current_period_start, current_period_end, next_charge_at)
+values ('91a00000-0000-4000-8000-000000000001', '91a00000-0000-4000-8000-0000000000c1', '91a00000-0000-4000-8000-000000000002', 'active',
+        now() - interval '20 days', now() + interval '10 days', now() + interval '10 days');
+select is((select (q ->> 'amount_kobo')::bigint from (select private.exit_quote('91a00000-0000-4000-8000-000000000001',
+            '91a00000-0000-4000-8000-0000000000c1') q) x), 500000::bigint * 10, 'PLANS-01: monthly still owes N5,000 for each day left (DEC-23)');
 
 -- A new 12-month price is for new payments only: A keeps hers.
 select pg_temp.as_user('91a00000-0000-4000-8000-0000000000f1');
 select lives_ok($$ select public.save_member_plans('91a00000-0000-4000-8000-000000000001', '[{"months": 12, "amount_kobo": 4800000}]') $$,
   'PLANS-01: the owner lowers the 12-month price');
 reset role;
-select pg_temp.as_user('91a00000-0000-4000-8000-0000000000a1');
-select is((public.membership_plans('91a00000-0000-4000-8000-000000000001') #>> '{mine,amount_kobo}')::bigint, 5000000::bigint,
-  'PLANS-01: A stays on the price she chose');
-reset role;
+select is((select p.amount_kobo from public.subscriptions x join public.member_plans p on p.id = x.plan_id
+            where x.user_id = '91a00000-0000-4000-8000-0000000000a1'), 5000000::bigint, 'PLANS-01: A stays on the price she chose');
 
 -- B pays monthly by card and moves to 6 months: nothing changes until her next charge.
 insert into public.billing_customers (id, space_id, user_id, email)
