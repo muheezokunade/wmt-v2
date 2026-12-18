@@ -9,6 +9,9 @@ export type SpaceSettings = {
   miss_reflection_note: boolean; miss_buddy_note: boolean; miss_pledge_kobo: number | null; leave_credits_per_month: number;
   slept_off: boolean; miss_notes_whatsapp: boolean; module_quran: boolean; module_courses: boolean; module_money: boolean;
   membership_fee_kobo: number; trial_days: number;
+  /** AUD2-07c: returned and saved by the database; the page doesn't show them yet. */
+  default_time_zone?: string; use_member_time_zone?: boolean; quiet_start?: string; quiet_end?: string;
+  salah_built_in?: boolean; module_community?: boolean; module_seasons?: boolean; module_shop?: boolean; module_certificates?: boolean;
 };
 export type SpaceInvite = { id: string; code: string; role: string; use_count: number; max_uses: number | null; expires_at: string | null; created_at: string };
 export type SpaceChange = { id: string; at: string; by: string | null; action: string; changed: Record<string, { from: unknown; to: unknown }> | null };

@@ -42,7 +42,8 @@ select throws_ok($$ select public.owner_settings(pg_temp.sp(1)) $$, '42501', 'no
 
 -- The rules.
 select pg_temp.act_as(1);
-select is((public.owner_settings(pg_temp.sp(1)) -> 'settings') - array['trial_days', 'membership_fee_kobo', 'slept_off', 'miss_notes_whatsapp', 'module_quran', 'module_courses', 'module_money'],
+select is((public.owner_settings(pg_temp.sp(1)) -> 'settings') - array['trial_days', 'membership_fee_kobo', 'slept_off', 'miss_notes_whatsapp', 'module_quran', 'module_courses', 'module_money',
+                 'default_time_zone', 'use_member_time_zone', 'quiet_start', 'quiet_end', 'salah_built_in', 'module_community', 'module_seasons', 'module_shop', 'module_certificates'],
   '{"daily_standard_pct": 80, "lock_time": "23:00", "miss_reflection_note": true, "miss_buddy_note": true, "miss_pledge_kobo": null, "leave_credits_per_month": 1}'::jsonb, 'MT-02: it opens with what''s set');
 select is(pg_temp.save('{"daily_standard_pct": 70, "miss_buddy_note": false, "leave_credits_per_month": 2, "module_money": false}') -> 'settings' ->> 'daily_standard_pct', '70', 'MT-02: she changes some rules, and gets them back');
 select is((select daily_standard_pct || ' ' || coalesce(miss_pledge_kobo, 0) || ' ' || miss_buddy_note || ' ' || leave_credits_per_month || ' ' || leave_credits_max || ' ' || module_money || ' ' || miss_reflection_note || ' ' || lock_time
