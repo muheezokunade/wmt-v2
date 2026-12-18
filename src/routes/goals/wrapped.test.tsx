@@ -35,4 +35,18 @@ describe('Year Wrapped (G-13)', () => {
       label: '2027 WRAPPED', value: '280', unit: 'of 330 days', line: 'On track this year.', sub: 'Longest run 41 days · 64 perfect days',
     });
   });
+
+  it('UI-03b: Goals, Year opens the Wrapped from a row with a chevron in Dawn and Dusk, so it reads as something to tap', async () => {
+    document.documentElement.dataset.look = 'dawn';
+    try {
+      renderApp('/goals/year');
+      const year = new Date().getFullYear();
+      const link = await screen.findByRole('link', { name: new RegExp(`Your ${year} Wrapped`) });
+      expect(link.getAttribute('href')).toBe(`/goals/wrapped/${year}`);
+      expect(link.textContent).toContain('Your year in WMT');
+      expect(link.querySelector('svg'), 'a chevron').not.toBeNull();
+    } finally {
+      delete document.documentElement.dataset.look;
+    }
+  });
 });

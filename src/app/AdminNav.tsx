@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { useShopFlag } from '../lib/shop';
 import { useSpace } from './space';
 import s from './AppShell.module.css';
 
@@ -17,10 +18,13 @@ const LINKS = [
 export function AdminNav() {
   const space = useSpace();
   const moderator = space.role === 'moderator';
+  // G-05: the coin shop's page is listed only once the shop is open.
+  const shop = useShopFlag(space.id, !moderator).data === true;
+  const links = shop ? [...LINKS, { to: '/admin/shop', label: 'Coin shop' }] : LINKS;
   return (
     <nav className={s.adminNav} aria-label="Admin">
       <p className={s.adminTitle}>Admin</p>
-      {!moderator && LINKS.map((l) => (
+      {!moderator && links.map((l) => (
         <NavLink key={l.to} to={l.to} className={s.adminLink}>
           {l.label}
         </NavLink>

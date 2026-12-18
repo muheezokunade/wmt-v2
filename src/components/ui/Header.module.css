@@ -126,6 +126,20 @@
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
 }
+/* UI-03: in Dawn and Dusk the fade is 56px, about one short tab, so the cut word plainly fades (24px only touched its
+   last letter), and the left edge fades too once the row is scrolled. Plain and looks-off stay as main. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs[data-more] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs[data-less] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 56px), transparent);
+}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs[data-more][data-less] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
 .tab {
   flex: none;
   min-height: var(--tap);
