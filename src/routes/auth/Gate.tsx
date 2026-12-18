@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { setNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
+import { APP_HOST } from '../../lib/spaceHost';
 import s from './AuthScreen.module.css';
 
 /** Saves where the member was going, then opens sign in. */
@@ -59,6 +60,31 @@ export function AccountDeleting() {
       footer={<a href="/contact">Contact WMT</a>}
     >
       <div className={s.actions}>
+        <button
+          type="button"
+          className={`${s.button} ${s.glassButton}`}
+          onClick={async () => {
+            await signOut();
+            navigate('/signin', { replace: true });
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    </AuthScreen>
+  );
+}
+
+/**
+ * MT-08: signed in on a Space's own address, but not a member there. The same words whether or not that Space exists,
+ * so an address can't be used to find out which ones do.
+ */
+export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
+  const navigate = useNavigate();
+  return (
+    <AuthScreen documentTitle="Not your Space" title="You're not in this Space" lead="Check the address, or open the invite link you were sent.">
+      <div className={s.actions}>
+        {elsewhere && <a className={s.button} href={`https://${APP_HOST}/today`}>Open my Space</a>}
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { spaceSlugFromHost } from './spaceHost';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
@@ -89,6 +90,19 @@ export function rememberSpace(spaceId: string): void {
   } catch {
     // Private window: the app falls back to the member's first Space.
   }
+}
+
+const spaceHostsOn = import.meta.env.VITE_SPACE_HOSTS === 'true';
+
+/** MT-08: the Space this address is for, or null on the app's own address and while Space addresses are off. */
+export const addressSlug = (hostname = window.location.hostname, on = spaceHostsOn): string | null => (on ? spaceSlugFromHost(hostname) : null);
+
+/**
+ * On a Space's own address: that Space, or none if the member isn't in it (never another one under its name).
+ * Anywhere else: the Space they used last.
+ */
+export function spaceForAddress(spaces: MySpace[], slug: string | null, preferredId: string | null): MySpace | null {
+  return slug ? (spaces.find((space) => space.slug === slug) ?? null) : pickSpace(spaces, preferredId);
 }
 
 export function pickSpace(spaces: MySpace[], preferredId: string | null): MySpace | null {

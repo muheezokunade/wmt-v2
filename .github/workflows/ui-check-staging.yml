@@ -1,6 +1,7 @@
 name: UI check on staging (390 px)
 # UI check (#27, 18 Dec): with the looks on for go-live (#522), every page at 390 px as a member and as an admin, in Dawn,
-# Dusk and Auto, and every sheet and pop-up in Dawn, Dusk and Plain (UI-04), on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
+# Dusk, Plain and Auto, and every sheet and pop-up in Dawn, Dusk and Plain (UI-04), on this pull request's preview
+# (staging Supabase). scripts/looks/staging-ui-check.mjs and staging-ui-sheets.mjs say what they check.
 # Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
 # (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
 # and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
@@ -23,9 +24,9 @@ permissions:
   pull-requests: read
 jobs:
   check:
-    name: Every page at 390 px, member and admin, Dawn, Dusk and Auto
+    name: Every page at 390 px, member and admin, Dawn, Dusk, Plain and Auto
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 115
     environment: staging
     # One run on staging at a time (AP-04: staging's small database), held by this job only: the pictures job below waits
     # for the e2e-screens branch, which every browser run shares, and mustn't keep staging's turn while it waits (18 Dec).
@@ -54,8 +55,10 @@ jobs:
           BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           pr="$EVENT_PR"
-          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
-          if [ -z "$pr" ]; then echo "::error::No open pull request for $BRANCH."; exit 1; fi
+          # A manual run takes the branch's pull request, open or merged, and that branch's own staging preview
+          # (a run later in the day, such as Auto at night). main has no pull request, so it is never checked.
+          if [ -z "$pr" ]; then pr=$(gh api "repos/$REPO/pulls?state=all&head=${REPO%%/*}:$BRANCH" --jq '.[0].number // empty'); fi
+          if [ -z "$pr" ]; then echo "::error::No pull request for $BRANCH."; exit 1; fi
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
           { echo "PR=$pr"; echo "SHA=$EVENT_SHA"; echo "E2E_EMAIL=qa-e2e+pr$pr@example.test"; } >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
@@ -117,7 +120,7 @@ jobs:
           ADMIN_SESSION_FILE="$RUNNER_TEMP/ui-admin.json" node scripts/looks/staging-ui-admin.mjs
       - name: Every page at 390 px
         if: inputs.what != 'sheets'
-        timeout-minutes: 45
+        timeout-minutes: 60
         run: node scripts/looks/staging-ui-check.mjs
       # UI-04: every sheet and pop-up in Dawn, Dusk and Plain. Nothing is sent to staging but reads (the script says how).
       - name: Every sheet and pop-up at 390 px

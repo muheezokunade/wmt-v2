@@ -28,7 +28,7 @@ app repeats a few rules only to answer instantly (see Known debt).
 (`src/routes/community`, `src/routes/feed`, `src/routes/tabs`), Seasons (`src/routes/seasons`), the weekly
 story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`, `src/routes/learn`,
 `src/routes/money`, `src/routes/donations`), missed days and grace (`src/routes/missed`,
-`src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the inbox (`src/routes/notifications`),
+`src/routes/grace`), certificates (`src/routes/certificates`), medals (`src/routes/medals`, behind `VITE_MEDALS`), the coin shop (`src/routes/shop`, behind the `coin_shop` flag), the merch store (`src/routes/store`, public, behind the `merch_store` flag), the inbox (`src/routes/notifications`),
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
 `/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy except Today, which ships with the
@@ -190,11 +190,8 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
 
 From the codebase review for F-16 (13 Dec). Each has a file reference; the first two have a guard in CI.
 
-1. **Import cycle in the payments Worker:** `handler.ts` imports `checkout.ts` and `adminRefund.ts`, which
-   import `rpc`, `serviceHeaders` and `verify` back from `handler.ts`. It works (ES modules resolve it) but
-   makes the order of initialisation fragile. Fix: move those helpers into their own module. Left for the
-   payments owner (open PRs touch these files); `scripts/engineering/import-cycles.mjs` carries it as the
-   only known cycle and fails on any new one.
+1. **Import cycle in the payments Worker: fixed (MT-03).** `rpc`, `serviceHeaders`, `verify` and `Env` moved to `backend.ts`.
+   `scripts/engineering/import-cycles.mjs` carries no known cycle now and fails on any new one.
 2. **Belt thresholds in two places:** `src/lib/beltDefinitions.ts` and `private.belt_lines()`. Guarded by
    `src/lib/belts.contract.test.ts`, which fails when they differ.
 3. **The day score is computed twice:** `score()` in `src/lib/today.ts` for the instant ring and
@@ -237,8 +234,8 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 **App areas:** `src/routes/admin`, `src/routes/auth`, `src/routes/certificates`, `src/routes/close`,
 `src/routes/community`, `src/routes/dev`, `src/routes/donations`, `src/routes/feed`, `src/routes/goals`,
 `src/routes/grace`, `src/routes/learn`, `src/routes/manifesto`, `src/routes/medals`, `src/routes/missed`, `src/routes/money`,
-`src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`,
-`src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
+`src/routes/notifications`, `src/routes/public`, `src/routes/quran`, `src/routes/seasons`, `src/routes/shop`,
+`src/routes/store`, `src/routes/story`, `src/routes/tabs`, `src/routes/today`, `src/routes/website`, `src/routes/welcome`,
 `src/routes/you`.
 
 **Workflows** (`.github/workflows`):
@@ -249,5 +246,5 @@ for 2027 seasons), and `workers/shared` (code shared by the Workers: Sentry).
 | Operations | `backups.yml`, `retention.yml`, `accounts.yml`, `auth-config.yml`, `job-health.yml`, `uptime.yml`, `a06-usage.yml`, `dependency-audit.yml`, `secret-scan.yml`, `nightly-checks.yml`, `readiness.yml`, `ap06-report.yml` (opens an issue when a check fails on main), `alert-drill.yml` |
 | Staging tools | `staging-checks.yml`, `staging-cleanup.yml`, `staging-fixtures.yml`, `staging-jobs.yml`, `staging-proofs.yml`, `staging-tools.yml`, `staging-cron.yml` (lighter schedules), `staging-auth-triage.yml` (read-only) |
 | Migration from the old app | `migration-dry-run.yml`, `mg02-compare.yml`, `move-me.yml` (production, by hand, Muheez approves each run) |
-| Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G), `th01-states.yml` (Dawn and Dusk: unseen states, admin, Safari's engine and accessibility), `ui-check-staging.yml` (every page at 390 px on a PR's staging preview, as a synthetic member and admin, in Dawn, Dusk and Auto; and every sheet and pop-up in Dawn, Dusk and Plain, sending staging nothing but reads) |
+| Measurement | `reader-speed.yml` (the Qur'an reader on slow 4G), `th01-states.yml` (Dawn and Dusk: unseen states, admin, Safari's engine and accessibility), `ui-check-staging.yml` (every page at 390 px on a PR's staging preview, as a synthetic member and admin, in Dawn, Dusk, Plain and Auto; and every sheet and pop-up in Dawn, Dusk and Plain, sending staging nothing but reads) |
 | Hardening evidence (one per finding) | `a01-day-close-sync.yml`, `a02-family-space.yml`, `a03-cron-count.yml`, `a03-notification-claim.yml`, `a05-one-checkout.yml`, `a07-eight-digit-codes.yml`, `a07-gender-lock.yml`, `a07-member-roles.yml`, `ap01-readiness.yml`, `ap06-regression.yml`, `ap08-claim-sizes.yml`, `ap08-pending-claim.yml`, `ap08-producers.yml`, `d08-test-push.yml`, `d21-slept-off-race.yml`, `f01-local.yml`, `f03-day-close.yml`, `f04-coin-guard.yml`, `f05-reversal.yml`, `f06-signin-email.yml`, `f07-first-run-grace.yml`, `f07-heartbeat.yml`, `f07-job-health.yml`, `f09-provider-reconciliation.yml`, `f09-reconciliation-ui.yml`, `f10-admin-mfa.yml`, `f10-refund-aal2.yml`, `f11-abuse.yml`, `f11-export-limit.yml`, `f11-rate-limits.yml`, `f11-sign-in-limits.yml`, `f11-turnstile.yml`, `f11-verify-limit.yml`, `f12-wmt-assumptions.yml`, `f13-deploy-queue.yml`, `f13-feature-flags.yml`, `f13-migrations-queue.yml`, `f13-old-app-compat.yml`, `f13-release-gate.yml`, `f13-rollback-drill.yml`, `f13-smoke-regression.yml`, `f15-budget.yml`, `f17-local-resilience.yml`, `f17-success-after-reversal.yml`, `f18-01-buddy-lock.yml`, `f18-03-miss-item-lock.yml`, `f18-05-leave-lock.yml`, `f18-08-10-regressions.yml`, `f18-11-cancel-race.yml`, `f18-12-duplicate-checkout.yml`, `f18-ledger-integrity.yml`, `f19-anon-execute.yml`, `f19-api-access.yml`, `f19-file-content.yml`, `f19-findings.yml`, `f19-key-rotation-drill.yml`, `f19-r1-invite-role.yml`, `f19-r2-removed-members.yml`, `f19-r4-gender-space.yml`, `f19-r5-platform-pause.yml`, `f19-r6-exit-grants.yml`, `f19-review.yml`, `f19-safe-path.yml`, `f19-session.yml`, `f20-notifications.yml`, `f20-quiet-hours.yml`, `f20-reminder-currency.yml`, `f20-space-plan.yml`, `f20-three-spaces.yml`, `f21-incident-plan.yml`, `g03-rapid-taps.yml` |

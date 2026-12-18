@@ -12,6 +12,9 @@ select plan(6);
 -- Meant for the public: the certificate check page verifies a code without signing in.
 create temp table f19_allow (name text primary key) on commit drop;
 insert into f19_allow values ('public.verify_certificate(p_code text)');
+-- G-05b: the merch store sells to people without an account. store_catalogue shows what is on sale (nothing while the
+-- store is closed); store_order shows one receipt to whoever has its 128-bit code, without the buyer's details.
+insert into f19_allow values ('public.store_catalogue()'), ('public.store_order(p_code text)');
 
 create temp view f19_definer as
   select p.oid, n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as name, n.nspname

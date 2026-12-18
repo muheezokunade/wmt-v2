@@ -3,7 +3,8 @@
  * last two days and hands them to reconcile_payments, which compares them with our payments and
  * stores a report (missing on either side, different amounts or statuses, possible duplicates). Runs nightly at 00:32 UTC (src/index.ts jobAt, A-03).
  */
-import type { Env } from './handler';
+import { isStore, storeMissing } from './store';
+import type { Env } from './backend';
 
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 const PER_PAGE = 100;
@@ -39,7 +40,11 @@ export type Report = { ok: boolean; missing_in_wmt: unknown[]; missing_in_paysta
 export async function reconcile(env: Env, now = new Date()): Promise<Report> {
   const to = now;
   const from = new Date(now.getTime() - WINDOW_MS);
-  const txs = await listPaystack(env, from, to);
+  const everything = await listPaystack(env, from, to);
+  // G-05b: the store's payments are orders, not memberships, so they are checked against those.
+  const txs = everything.filter((t) => !isStore(t.reference ?? ''));
+  const unexplained = await storeMissing(env, everything.flatMap((t) => (t.reference && isStore(t.reference) && t.status === 'success' ? [t.reference] : [])));
+  if (unexplained) console.warn(`store reconciliation: ${unexplained} paid at Paystack with no paid order here`);
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/reconcile_payments`, {
     method: 'POST',
     headers: serviceHeaders(env.SUPABASE_SERVICE_KEY),

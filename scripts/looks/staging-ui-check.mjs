@@ -1,5 +1,5 @@
 /**
- * UI check on staging (#27, 18 Dec): every page at 390 px as a member and as an admin, in Dawn, Dusk and Auto, on a
+ * UI check on staging (#27, 18 Dec): every page at 390 px as a member and as an admin, in Dawn, Dusk, Plain and Auto, on a
  * pull request's preview (staging Supabase, the looks on). STAGING PREVIEWS ONLY: production's address and the
  * production project are refused. Signed in as synthetic test accounts (e2e/setup-member.mjs and
  * scripts/looks/staging-ui-admin.mjs). It only looks: nothing is pressed that changes anything.
@@ -62,7 +62,7 @@ const adminPages = [
   ['admin-extensions', '/admin/extensions'], ['admin-free-days', '/admin/free-days'], ['admin-slept-off', '/admin/slept-off'],
   ['admin-problems', '/admin/problems'], ['admin-payments', '/admin/payments'],
 ];
-const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,auto').split(',');
+const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,plain,auto').split(',');
 const only = new RegExp(process.env.UI_PAGE_FILTER ?? '');
 const output = path.resolve(process.env.UI_OUTPUT ?? 'test-results/ui-check');
 await mkdir(output, { recursive: true });
@@ -146,6 +146,36 @@ async function visit(who, look, name, pathname) {
     row.file = `${who}-${look}-${name}.png`;
     await page.screenshot({ path: path.join(output, row.file), fullPage: true, animations: 'disabled',
       style: ':has(> nav[aria-label="Main"]){position:static !important}' });
+    if (name === 'quran-read') {
+      // The printed page up close (UI-03): what each word of its first lines is, in which font, and where it sits.
+      row.detail = `${who}-${look}-${name}-detail`;
+      const words = await page.evaluate(() => [...document.querySelectorAll('[data-line]')].slice(0, 4).map((line) => ({
+        line: line.getAttribute('data-line'),
+        printed: line.closest('[data-text]') ? 'text' : 'glyphs',
+        font: getComputedStyle(line).fontFamily,
+        words: [...line.children].map((w) => {
+          const box = w.getBoundingClientRect();
+          return { key: w.getAttribute('data-key'), end: w.hasAttribute('data-ayah-end'),
+            codes: [...w.textContent].map((c) => c.codePointAt(0).toString(16)).join(' '),
+            box: [box.left, box.top, box.width, box.height].map(Math.round) };
+        }),
+      })));
+      await writeFile(path.join(output, `${row.detail}.json`), JSON.stringify(words, null, 2));
+      // Lines 1 to 4 as a 1x, 2x and 3x screen draws them, each with the page's own text rendering and with the
+      // browser's default ("-auto"), so one run shows a marker's shape before and after UI-03a.
+      const cdp = await ctx.newCDPSession(page);
+      for (const scale of [1, 2, 3]) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: scale, mobile: true });
+        await page.waitForTimeout(400);
+        const top = await page.locator('[data-line="1"]').first().boundingBox().catch(() => null);
+        const fourth = await page.locator('[data-line="4"]').first().boundingBox().catch(() => null);
+        if (!top || !fourth) break;
+        const clip = { x: 0, y: top.y - 8, width: 390, height: fourth.y + fourth.height - top.y + 16 };
+        await page.screenshot({ path: path.join(output, `${row.detail}-${scale}x.png`), scale: 'device', clip });
+        await page.screenshot({ path: path.join(output, `${row.detail}-${scale}x-auto.png`), scale: 'device', clip,
+          style: '[data-line], [data-line] * { text-rendering: auto !important }' });
+      }
+    }
     row.problems.push(...errors.map((e) => `page error: ${e}`));
     const now = await page.evaluate(() => localStorage.getItem('wmt-auth'));
     if (now && JSON.parse(now).refresh_token) latest[who] = now;
