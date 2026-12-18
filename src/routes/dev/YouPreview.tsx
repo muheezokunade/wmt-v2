@@ -1,3 +1,4 @@
+import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet } from 'react-router-dom';
@@ -35,6 +36,8 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    // MT-07: ?whatsapp=off, waiting or on.
+    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
     if (params.has('week')) {
       // A Thursday, so the seven boxes show closed days, today and days to come.
       const day = '2026-12-17';
