@@ -2,10 +2,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions,public;
-select plan(20);
-select ok(not exists(select from pg_constraint where conrelid='public.member_stats'::regclass
-    and conname='member_stats_coins_nonnegative'),
-  'F-04: no global constraint blocks legacy ledger imports');
+select plan(23);
+select ok(exists(select from pg_constraint where conrelid='public.member_stats'::regclass
+    and conname='member_stats_coins_nonnegative' and condeferrable and condeferred),
+  'F-04: the balance backstop allows debit-first transactions to settle');
 select ok(exists(select from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='private' and p.proname='lock_coin_balance'
       and position('for update' in lower(pg_get_functiondef(p.oid)))>0),
@@ -88,9 +88,26 @@ insert into public.coin_ledger(space_id,user_id,amount,reason,key)
 values('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000011',-5,'Legacy synthetic debit','f04-legacy-debit');
 insert into public.coin_ledger(space_id,user_id,amount,reason,key)
 values('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000011',10,'Legacy synthetic credit','f04-legacy-credit');
+-- Force the same checks that run at commit. Valid debit-first imports pass.
+set constraints public.member_stats_coins_nonnegative immediate;
 select ok(pg_temp.f04_balance()=5 and
   (private.ledger_integrity('f0400000-0000-4000-8000-000000000012')->>'ok')::boolean,
   'F-04: debit-first legacy history remains importable and nets to five');
+
+select throws_ok($test$
+  update public.member_stats set coins = coins - 6
+   where space_id='f0400000-0000-4000-8000-000000000012'
+     and user_id='f0400000-0000-4000-8000-000000000011'
+$test$, '23514', 'negative coin balance', 'a direct overdraw is refused even without the spend helper');
+select throws_ok($test$
+  insert into public.coin_ledger(space_id,user_id,amount,reason,key)
+  values ('f0400000-0000-4000-8000-000000000012','f0400000-0000-4000-8000-000000000011',
+          -6,'Synthetic unguarded debit','f04-direct-overdraw')
+$test$, '23514', 'negative coin balance', 'an unguarded ledger debit cannot overdraw either');
+select ok(pg_temp.f04_balance()=5 and not exists (
+  select from public.coin_ledger where space_id='f0400000-0000-4000-8000-000000000012'
+    and key='f04-direct-overdraw'), 'the refused debit leaves the ledger and balance unchanged');
+set constraints public.member_stats_coins_nonnegative deferred;
 
 -- Normal sequential application outcomes for two distinct obligations.
 -- Concurrency is checked at the private balance-lock boundary in the separate local harness.

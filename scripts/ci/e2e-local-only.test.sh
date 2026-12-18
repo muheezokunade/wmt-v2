@@ -15,7 +15,10 @@ job() { awk -v j="$2" '/^jobs:/{in_jobs=1; next} in_jobs && /^  [A-Za-z0-9_-]+:/
 # Reviewer asked for staging timings) with one synthetic member and one browser, no test suite, and only
 # one run on staging at a time. It is held to that below.
 speed_wf=.github/workflows/reader-speed.yml
-others=$(grep -l -E 'npx playwright test|e2e/setup-member\.(mjs|sql)' .github/workflows/*.yml | grep -v -x -e "$local_wf" -e "$speed_wf" | tr '\n' ' ')
+# The second, the UI check (#27, 18 Dec): Muheez asked for every page at 390 px on staging with the looks on. It is held
+# to the same rules: no test suite, one synthetic member, one run at a time on staging.
+ui_wf=.github/workflows/ui-check-staging.yml
+others=$(grep -l -E 'npx playwright test|e2e/setup-member\.(mjs|sql)' .github/workflows/*.yml | grep -v -x -e "$local_wf" -e "$speed_wf" -e "$ui_wf" | tr '\n' ' ')
 ok "AP-04: no workflow but e2e-local.yml runs the browser tests or makes the e2e member (found: ${others:-none})" '[ -z "$others" ]'
 ok "AP-04: the local e2e job holds no secret and no environment" \
   '! job "$local_wf" e2e | grep -q -E "secrets\.|^    environment:"'
@@ -29,4 +32,6 @@ ok "AP-04: the local e2e job can only read the repository" \
   '! job "$local_wf" e2e | grep -q -E "contents: write|pull-requests: write"'
 ok "AP-04: the reader speed check runs no test suite, and one run at a time on staging" \
   '[ ! -f "$speed_wf" ] || { ! grep -q "playwright test" "$speed_wf" && grep -q "^  group: reader-speed-staging$" "$speed_wf" && grep -q "^  cancel-in-progress: false$" "$speed_wf"; }'
+ok "UI check: the staging UI check runs no test suite, and one run at a time on staging" \
+  '[ ! -f "$ui_wf" ] || { ! grep -q "playwright test" "$ui_wf" && grep -q "^  group: ui-check-staging$" "$ui_wf" && grep -q "^  cancel-in-progress: false$" "$ui_wf"; }'
 exit $fail
