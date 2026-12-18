@@ -77,7 +77,19 @@ const cutOff = (page) => page.evaluate(() => {
     const style = getComputedStyle(el);
     const text = el.textContent.trim().replace(/\s+/g, ' ').slice(0, 50);
     const box = el.getBoundingClientRect();
-    if (box.width && (box.right > innerWidth + 1 || box.left < -1)) out.push(`"${text}" goes past the edge of the screen`);
+    // Text kept for screen readers only (a 1 px box, clipped away) is never seen, so it can't be cut off.
+    if (box.width <= 2 || box.height <= 2 || /inset\(50%\)/.test(style.clipPath) || style.clip === 'rect(0px, 0px, 0px, 0px)') continue;
+    // A row that scrolls sideways (the Community tabs) hides its end on purpose: say it once for the row.
+    let scroller = null;
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      const o = getComputedStyle(up).overflowX;
+      if ((o === 'auto' || o === 'scroll') && up.scrollWidth > up.clientWidth + 1) { scroller = up; break; }
+    }
+    const past = box.width && (box.right > innerWidth + 1 || box.left < -1);
+    if (past && scroller) {
+      const name = scroller.getAttribute('aria-label') || scroller.textContent.trim().replace(/\s+/g, ' ').slice(0, 30);
+      out.push(`the row "${name}…" scrolls sideways, its end hidden past the edge`);
+    } else if (past) out.push(`"${text}" goes past the edge of the screen`);
     else if (style.overflowX !== 'visible' && el.scrollWidth > el.clientWidth + 1) out.push(`"${text}" is cut off${style.textOverflow === 'ellipsis' ? ' (…)' : ''}`);
     else if (style.overflowY !== 'visible' && el.scrollHeight > el.clientHeight + 2 && style.webkitLineClamp !== 'none') out.push(`"${text}" is cut off after ${style.webkitLineClamp} lines`);
   }
@@ -90,7 +102,9 @@ const latest = { member: people.member?.session, admin: people.admin?.session };
 async function visit(who, look, name, pathname) {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
-    timezoneId: 'Africa/Lagos', locale: 'en-NG', serviceWorkers: 'block',
+    timezoneId: 'Africa/Lagos', locale: 'en-NG',
+    // axe is added as a script, which the app's CSP would refuse; the app's own worker stays on, as on a phone.
+    bypassCSP: true,
   });
   const page = await ctx.newPage();
   const errors = [];
