@@ -266,6 +266,10 @@ insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_
 insert into public.year_goals (space_id, user_id, year, position, pillar, title) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2027, 1, 'faith', 'Fixture year goal'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 2027, 1, 'faith', 'Fixture year goal');
+-- MT-04: a platform plan each.
+insert into public.space_platform_plans (space_id, plan_key) values
+  ('0000000a-0000-0000-0000-000000000000', 'starter'),
+  ('0000000b-0000-0000-0000-000000000000', 'starter');
 -- Dec-58: a problem report each.
 insert into public.problem_reports (space_id, user_id, message, screen) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Fixture problem', '/today'),
