@@ -62,6 +62,8 @@ insert into public.notifications (space_id, user_id, kind, title, body, url, ded
 select pg_temp.sp(), pg_temp.u(4), 'system', 'Sent', 'B', '/today', 'n123-sent-' || n, false, '2027-03-10 08:00+00', 'sent', '2027-03-10 08:00+00' from generate_series(1, 3) n;
 select private.queue_notification(pg_temp.sp(), pg_temp.u(4), 'system', 'Fourth', 'B', '/today', 'n123-fourth', false, 'buddy');
 select private.queue_notification(pg_temp.sp(), pg_temp.u(4), 'last_call', 'Urgent', 'B', '/today', 'n123-urgent', true);
+-- Only these two in the queue for this claim (a restored copy of staging has its own; this rolls back).
+update public.notifications set push_status = 'off' where push_status in ('queued', 'sending') and user_id <> pg_temp.u(4);
 select count(*) from public.claim_notification_batch(50);
 select is((select push_status from public.notifications where dedupe_key = 'n123-fourth'), 'capped', 'NOTIF: a fourth non-urgent push in 24 hours is held back');
 select is((select push_status from public.notifications where dedupe_key = 'n123-urgent'), 'sending', 'NOTIF: the last call still goes');
