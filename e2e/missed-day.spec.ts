@@ -28,9 +28,9 @@ test('missed day: Today card, bail out of the voice note, send the donation proo
   await page.locator('input[type="file"]').setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: receipt() });
   await page.getByRole('button', { name: 'Send proof' }).click();
 
-  // Sent: Today has nothing left to do for that day.
+  // Sent: Today has nothing left to do for that day. (After 11pm the day that just closed has its own voice note.)
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByText(/upload the proof by|Record your voice note by/)).toHaveCount(0);
+  await expect(page.getByText(/upload the proof by/)).toHaveCount(0);
   expect(seen.pageErrors).toEqual([]);
 });
 

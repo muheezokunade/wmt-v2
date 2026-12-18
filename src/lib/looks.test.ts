@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
-import { isPublicLookRoute, resolveLook } from './looks';
+import { isPublicLookRoute, lookChoices, parseLook, resolveLook } from './looks';
 
 const prayers = { fajr: '05:34', maghrib: '18:28', tz: 'Africa/Lagos' };
 const time = (clock: string) => new Date('2026-12-16T' + clock + ':00Z');
@@ -33,8 +33,14 @@ describe('TH-01 look selection', () => {
   });
 
   it('safely handles invalid storage and an invalid zone', () => {
-    expect(resolveLook(true, 'trash', time('12:00'), prayers)).toBe('plain');
+    expect(resolveLook(true, 'trash', time('12:00'), prayers)).toBe('dawn');
     expect(resolveLook(true, 'auto', time('12:00'), { tz: 'not-a-zone' })).toMatch(/^(dawn|dusk)$/);
+  });
+
+  it('starts a member who never chose in Auto, and keeps every choice, Plain too', () => {
+    expect(parseLook(null)).toBe('auto');
+    for (const choice of lookChoices) expect(parseLook(choice)).toBe(choice);
+    for (const clock of ['12:00', '23:00']) expect(resolveLook(true, 'plain', time(clock), prayers)).toBe('plain');
   });
 
   it.each(['auto', 'plain', 'dawn', 'dusk'])('forces Plain with the flag off (%s)', (choice) => {
@@ -45,11 +51,25 @@ describe('TH-01 look selection', () => {
     expect(isPublicLookRoute(route)).toBe(true);
   });
 
+  it('leaves the same public pages alone before the first paint as after it, so none of them flashes', () => {
+    const lists = [readFileSync('index.html', 'utf8'), readFileSync('src/lib/looks.ts', 'utf8')].map((source) =>
+      [/\[('\/', '\/about'[^\]]*)\]/.exec(source)?.[1], ...[...source.matchAll(/\/\^[^\n]*?\$\)\//g)].map((m) => m[0]).slice(0, 2)]);
+    expect(lists[0]).toHaveLength(3);
+    expect(lists[0]).toEqual(lists[1]);
+  });
+
   it.each([
     ['true', 'auto', '/today', '04:33', 'dusk'],
     ['true', 'auto', '/today', '04:34', 'dawn'],
     ['true', 'auto', '/today', '17:28', 'dusk'],
-    ['true', 'junk', '/today', '12:00', 'plain'],
+    ['true', 'junk', '/today', '12:00', 'dawn'],
+    ['true', null, '/today', '12:00', 'dawn'],
+    ['true', null, '/today', '17:28', 'dusk'],
+    ['true', null, '/about', '12:00', 'plain'],
+    ['true', 'plain', '/today', '12:00', 'plain'],
+    ['true', 'plain', '/today', '17:28', 'plain'],
+    ['true', 'dawn', '/today', '17:28', 'dawn'],
+    ['false', null, '/today', '12:00', 'plain'],
     ['true', 'dusk', '/about', '12:00', 'plain'],
     ['false', 'dusk', '/today', '12:00', 'plain'],
   ])('matches browser prepaint (%s %s %s %s)', (flag, choice, path, utc, expected) => {
@@ -59,7 +79,7 @@ describe('TH-01 look selection', () => {
       url: 'https://example.test' + path, runScripts: 'outside-only',
     });
     try {
-      dom.window.localStorage.setItem('wmt.look', choice);
+      if (choice) dom.window.localStorage.setItem('wmt.look', choice);
       dom.window.localStorage.setItem('wmt.look.prayers', JSON.stringify(prayers));
       const Clock = dom.window.Date;
       dom.window.Date = class extends Clock { constructor() { super(time(utc).getTime()); } } as DateConstructor;
