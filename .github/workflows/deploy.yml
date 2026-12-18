@@ -81,11 +81,14 @@ jobs:
       - name: Which build this is
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
+          LOOKS_OFF: ${{ vars.LOOKS_OFF }}
         run: |
           echo "VITE_WMT_BUILD=${TARGET}" >> "$GITHUB_ENV"
-          # TH-01: Dawn and Dusk are on in pull request previews only, so Muheez can try them on
-          # staging. Production (main) stays off until he says go. Plain is still the default look.
-          if [ "$TARGET" = "staging" ]; then echo "VITE_LOOKS=true" >> "$GITHUB_ENV"; fi
+          # TH-01, go-live: Dawn, Dusk and Auto are on, in previews and production. The repository variable LOOKS_OFF
+          # set to true turns them off in production, and everyone sees Plain (docs/runbooks/go-live.md).
+          if [ "$TARGET" = "production" ] && [ "$LOOKS_OFF" = "true" ]; then looks=false; else looks=true; fi
+          echo "VITE_LOOKS=${looks}" >> "$GITHUB_ENV"
+          echo "Looks: ${looks}"
       - name: Files Worker address for this build (F-07)
         if: env.HAS_CF == 'true'
         env:

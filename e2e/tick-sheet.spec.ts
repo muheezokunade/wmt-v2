@@ -4,7 +4,7 @@ import { checkScreen, watch } from './support';
 // D-17 (Dec-39): ticking asks first, in a bottom sheet (sample data, no sign-in).
 test('Today: a tick goes through the confirm sheet', async ({ page }, testInfo) => {
   const seen = watch(page);
-  await page.goto('/dev/today');
+  await page.goto('/dev/today?at=12:00'); // noon: the sample day locks at 11pm, and a locked day can't be ticked
   const action = page.getByRole('checkbox', { name: /Walk 6,000 steps/ });
   await action.click();
   const sheet = page.getByRole('dialog', { name: 'Are you sure?' });

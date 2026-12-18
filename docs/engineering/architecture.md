@@ -148,8 +148,9 @@ Each job is safe to run twice (dedupe keys, `on conflict`, leases). Job health i
   `registration-worker.yml`) and the app. **Production** only through `go-live.yml` steps and
   `migrations.yml` (target production), run by Muheez, plus the main build that the release gate
   (`f13-release-gate.yml`, smoke and rollback) and `LIVE_WORKERS` control.
-- **Dawn and Dusk** (TH-01) are built into the app and switched off unless it's built with `VITE_LOOKS=true`
-  (`src/lib/looks.ts`).
+- **Dawn and Dusk** (TH-01) show when the app is built with `VITE_LOOKS=true` (`src/lib/looks.ts`), as previews and
+  production are. A member who hasn't chosen starts in Auto. The repository variable `LOOKS_OFF` set to `true`, then a new
+  `main` build, puts everyone back on Plain.
 - **Feature switches without a deploy:** `LIVE_WORKERS` (which production Workers the app uses),
   `STAGING_DISABLED_CAPABILITIES`, and per-Space pauses for checkouts and uploads (F-13, #350).
 - Runbooks: `docs/runbooks/go-live.md`, `migration-switch.md`, `backups.md`, `deployment-safety.md`,

@@ -4,7 +4,7 @@ import { checkScreen, watch } from './support';
 // D-16: a brand-new member's first day previews tomorrow instead of a bare 0% (sample data, no sign-in).
 test('Today on a first day: welcome, tomorrow’s plan, city prompt and family promise', async ({ page }, testInfo) => {
   const seen = watch(page);
-  await page.goto('/dev/today?new&nocity');
+  await page.goto('/dev/today?new&nocity&at=12:00'); // noon: after 11pm the sample day is locked
   await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
   await expect(page.getByText('actions tomorrow')).toBeVisible();
   await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).toHaveCount(8);
