@@ -1,0 +1,192 @@
+name: Production readiness (read-only)
+
+# AUD2-10 (#27, Reviewer 18 Dec): the auditor can't see production's settings, so this checks them and prints one
+# pass/fail table. Run by hand from main, in the "production" GitHub Environment (Muheez approves each run there),
+# at the end of go-live and before every audit. docs/runbooks/go-live.md.
+#
+# READ-ONLY. It never writes, deploys or applies anything: no migration is applied (a dry run only), no Worker is
+# deployed, nothing is uploaded, no setting is changed, and only GET requests are sent. No secret value is ever
+# printed: secrets are checked by name (set or not), and the rest prints yes/no, counts and ages only.
+# scripts/ci/production-readiness.test.sh holds this workflow to that on every pull request.
+#
+#   1. The production project is the one in SUPABASE_PROJECT_REF.
+#   2. The production secrets and variables go-live needs exist (names only), BACKUPS_PRODUCTION_ENABLED = true.
+#   3. Every Worker go-live deploys answers on production, and the watchdog's status page returns 200.
+#   4. The newest production backup is under 26 hours old.
+#   5. Production's migrations match main (supabase db push --dry-run).
+#   6. The sign-in settings match supabase/auth.json (scripts/auth-config.mjs health, read-only).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-readiness
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 2.122.1
+  PRODUCTION_REF: hnrqxljywcecfucvtyrh
+
+jobs:
+  check:
+    name: Production readiness
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      READINESS_TABLE: ${{ runner.temp }}/readiness.tsv
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: "1. The production project"
+        run: |
+          : > "$READINESS_TABLE"
+          row=scripts/go-live/readiness-row.sh
+          if [ "$PROJECT_REF" = "$PRODUCTION_REF" ]; then "$row" "Production project" PASS "SUPABASE_PROJECT_REF is production"
+          else "$row" "Production project" FAIL "SUPABASE_PROJECT_REF is not the production project"; fi
+
+      - name: "2. Secrets and variables (names only)"
+        env:
+          # Each is only tested for being set. The values never reach a command line or the log.
+          S_SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          S_SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          S_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          S_PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          S_PAYSTACK_WEBHOOK_SECRET: ${{ secrets.PAYSTACK_WEBHOOK_SECRET }}
+          S_VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          S_QF_PRODUCTION_CLIENT_ID: ${{ secrets.QF_PRODUCTION_CLIENT_ID }}
+          S_QF_PRODUCTION_CLIENT_SECRET: ${{ secrets.QF_PRODUCTION_CLIENT_SECRET }}
+          S_R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+          S_R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+          S_BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+          S_OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          V_SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          V_CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          V_BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          V_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          V_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          V_QF_CONTENT_SCOPE: ${{ vars.QF_CONTENT_SCOPE }}
+          V_LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+          BACKUPS_PRODUCTION_ENABLED: ${{ vars.BACKUPS_PRODUCTION_ENABLED }}
+        run: |
+          row=scripts/go-live/readiness-row.sh
+          names="S_SUPABASE_ACCESS_TOKEN S_SUPABASE_DB_PASSWORD S_CLOUDFLARE_API_TOKEN S_PAYSTACK_SECRET_KEY S_PAYSTACK_WEBHOOK_SECRET
+            S_VAPID_PRIVATE_KEY S_QF_PRODUCTION_CLIENT_ID S_QF_PRODUCTION_CLIENT_SECRET S_R2_BACKUPS_ACCESS_KEY_ID
+            S_R2_BACKUPS_SECRET_ACCESS_KEY S_BACKUP_AGE_IDENTITY S_OLD_APP_DB_URL V_SUPABASE_PROJECT_REF V_CLOUDFLARE_ACCOUNT_ID
+            V_BACKUP_AGE_RECIPIENT V_SENTRY_DSN V_VAPID_PUBLIC_KEY V_QF_CONTENT_SCOPE V_LIVE_WORKERS"
+          for name in $names; do
+            label=$([ "${name:0:1}" = S ] && echo "Secret" || echo "Variable")
+            # ${!name} is only tested for being empty; it is never echoed.
+            if [ -n "${!name}" ]; then "$row" "$label ${name:2}" PASS "set"; else "$row" "$label ${name:2}" FAIL "missing"; fi
+          done
+          if [ "$BACKUPS_PRODUCTION_ENABLED" = "true" ]; then "$row" "Variable BACKUPS_PRODUCTION_ENABLED" PASS "true"
+          else "$row" "Variable BACKUPS_PRODUCTION_ENABLED" FAIL "not true, so production isn't backed up"; fi
+          # The kind of key only, as go-live.yml says it: never the key.
+          case "$S_PAYSTACK_SECRET_KEY" in
+            sk_live_*) "$row" "Paystack key" PASS "a live key" ;;
+            sk_test_*) "$row" "Paystack key" WARN "a TEST key: members can't really pay" ;;
+            *) "$row" "Paystack key" FAIL "missing, or not a Paystack secret key" ;;
+          esac
+
+      - name: "3. Workers answer on production"
+        env:
+          LIVE_WORKERS: ${{ vars.LIVE_WORKERS }}
+        run: |
+          row=scripts/go-live/readiness-row.sh
+          sub=$(curl -sS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain // empty' || true)
+          if [ -z "$sub" ]; then "$row" "Workers" FAIL "couldn't read the workers.dev subdomain"; exit 0; fi
+          # GET only. <name> <path> <what a healthy answer is (a jq test on the body, or a status)>
+          get() { curl -sS -m 20 -o "$RUNNER_TEMP/body" -w '%{http_code}' "https://wmt-$1-production.${sub}.workers.dev$2" 2>/dev/null || echo 000; }
+          check_json() {  # name path jq-test description
+            code=$(get "$1" "$2")
+            if [ "$code" = 200 ] && jq -e "$3" "$RUNNER_TEMP/body" >/dev/null 2>&1; then "$row" "Worker $1" PASS "$2 answers 200: $4"
+            else "$row" "Worker $1" FAIL "$2 answered HTTP $code, or not $4"; fi
+          }
+          check_answers() {  # name path expected-status: the Worker's own reply, not a Cloudflare error page
+            code=$(get "$1" "$2")
+            if [ "$code" = "$3" ] && ! grep -qi 'error code: 1' "$RUNNER_TEMP/body"; then "$row" "Worker $1" PASS "answers (HTTP $code from the Worker; it has no health path)"
+            else "$row" "Worker $1" FAIL "$2 answered HTTP $code, expected $3 from the Worker"; fi
+          }
+          check_json files /v1/health '.ok == true and .db_key == true and .service_key == true' "its keys work"
+          check_json payments /v1/health '.ok == true and .key_set and .paystack_key_set and .service_key and .auth_key' "its keys work"
+          check_json notify / '.ok == true' "it's running"
+          code=$(get registration /v1/health)
+          if [ "$code" = 200 ] && [ "$(cat "$RUNNER_TEMP/body")" = ok ]; then "$row" "Worker registration" PASS "/v1/health answers 200: ok"
+          else "$row" "Worker registration" FAIL "/v1/health answered HTTP $code"; fi
+          check_answers quran / 403
+          code=$(get watchdog /)
+          if [ "$code" = 200 ]; then "$row" "Watchdog status page" PASS "200: every job on time"
+          else "$row" "Watchdog status page" FAIL "HTTP $code: $(jq -r '[.[] | "\(.job) \(.state)"] | join(", ")' "$RUNNER_TEMP/body" 2>/dev/null | head -c 300)"; fi
+          rm -f "$RUNNER_TEMP/body"
+          "$row" "LIVE_WORKERS (the app uses)" "$([ -n "$LIVE_WORKERS" ] && echo PASS || echo WARN)" "${LIVE_WORKERS:-none yet}"
+
+      - name: "4. The newest production backup"
+        env:
+          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_BACKUPS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUPS_ACCESS_KEY_ID }}
+          R2_BACKUPS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUPS_SECRET_ACCESS_KEY }}
+        run: |
+          row=scripts/go-live/readiness-row.sh
+          if [ -z "$R2_BACKUPS_ACCESS_KEY_ID" ] || [ -z "$R2_BACKUPS_SECRET_ACCESS_KEY" ] || [ -z "$R2_ACCOUNT_ID" ]; then
+            "$row" "Newest production backup" FAIL "can't list the bucket: the R2 backup keys are missing"; exit 0
+          fi
+          # Lists the bucket (a GET); downloads nothing. Keys are named production/YYYY-MM-DDTHHMMZ.tar.gz.age.
+          key=$(bash scripts/backup/r2.sh latest production/ 2>/dev/null || true)
+          stamp=$(sed -nE 's#^production/([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2})([0-9]{2})Z\..*#\1 \2:\3 UTC#p' <<<"$key")
+          if [ -z "$stamp" ]; then "$row" "Newest production backup" FAIL "none found under production/"; exit 0; fi
+          hours=$(( ( $(date -u +%s) - $(date -u -d "$stamp" +%s) ) / 3600 ))
+          if [ "$hours" -lt 26 ]; then "$row" "Newest production backup" PASS "${hours} h old (${stamp})"
+          else "$row" "Newest production backup" FAIL "${hours} h old (${stamp}): more than 26 hours"; fi
+
+      - name: "5. Production migrations match main (dry run)"
+        run: |
+          row=scripts/go-live/readiness-row.sh
+          if ! supabase link --project-ref "$PROJECT_REF" >/dev/null 2>&1; then "$row" "Migrations" FAIL "couldn't link the project"; exit 0; fi
+          # --dry-run: shows what would be applied and applies nothing.
+          out=$(supabase db push --linked --dry-run 2>&1 || true)
+          pending=$(grep -c -E '^\s*(•|-|\*)?\s*supabase/migrations/[0-9]+_.*\.sql' <<<"$out" || true)
+          if grep -qi 'up to date' <<<"$out"; then "$row" "Migrations" PASS "production has every migration on main"
+          elif grep -qi 'before the last migration on remote' <<<"$out"; then "$row" "Migrations" FAIL "${pending} on main sit below production's newest: out of order"
+          elif [ "$pending" -gt 0 ]; then "$row" "Migrations" FAIL "${pending} on main not yet on production"
+          else "$row" "Migrations" FAIL "the dry run didn't say: $(tail -n 1 <<<"$out" | head -c 200)"; fi
+
+      - name: "6. Sign-in settings match supabase/auth.json"
+        run: |
+          row=scripts/go-live/readiness-row.sh
+          # health is read-only: it reads the settings and prints only which match, and yes/no for each sign-in check.
+          if node scripts/auth-config.mjs health > "$RUNNER_TEMP/auth.txt" 2>&1; then "$row" "Sign-in settings" PASS "match the repo; sign-in healthy"
+          else "$row" "Sign-in settings" FAIL "$(grep -E '^  (differs|FAIL)' "$RUNNER_TEMP/auth.txt" | sed -E 's/:.*//; s/^ +//' | paste -sd ';' - | head -c 300)"; fi
+          rm -f "$RUNNER_TEMP/auth.txt"
+
+      - name: The table
+        if: always()
+        run: |
+          [ -s "$READINESS_TABLE" ] || { echo "::error::No checks ran."; exit 1; }
+          fails=$(awk -F'\t' '$2 == "FAIL"' "$READINESS_TABLE" | wc -l)
+          warns=$(awk -F'\t' '$2 == "WARN"' "$READINESS_TABLE" | wc -l)
+          {
+            echo "### Production readiness: $([ "$fails" -eq 0 ] && echo "PASS" || echo "FAIL") ($fails failed, $warns to look at)"
+            echo
+            echo "| Check | Result | Detail |"
+            echo "| --- | --- | --- |"
+            awk -F'\t' '{ gsub(/\|/, "/", $3); printf "| %s | %s | %s |\n", $1, ($2 == "PASS" ? "✅ pass" : $2 == "WARN" ? "⚠️ look" : "❌ fail"), $3 }' "$READINESS_TABLE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$fails" -eq 0 ] || { echo "::error::$fails readiness check(s) failed."; exit 1; }
