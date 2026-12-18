@@ -48,7 +48,9 @@ jobs:
       - name: The /dev pages are in this build and not in a production build (DEV-PROD)
         run: |
           node scripts/build/dev-pages.mjs dist present
-          VITE_WMT_BUILD=production npx vite build --outDir "$RUNNER_TEMP/production-build" --emptyOutDir --logLevel warn
+          # Built as deploy.yml builds production (looks on, motion off), so a /dev path a switch brings in is caught
+          # here and not first on main's deploy (18 Dec: the looks' /dev sky list failed main's deploy).
+          VITE_WMT_BUILD=production VITE_LOOKS=true VITE_MOTION=false npx vite build --outDir "$RUNNER_TEMP/production-build" --emptyOutDir --logLevel warn
           node scripts/build/dev-pages.mjs "$RUNNER_TEMP/production-build" absent
       - name: First route JavaScript budget (200 KB compressed, 01 Engineering Design 12)
         run: node scripts/check-bundle-size.mjs

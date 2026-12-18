@@ -5,7 +5,9 @@ set -euo pipefail
 main=$(cd "${1:?the path of a local main checkout}" && pwd)
 node scripts/looks/prepare-baseline.mjs "$main"
 line="  { path: '/dev/looks-states/*', lazy: () => import('../routes/dev/LooksStatesPreview') },"
-grep -qF "$line" "$main/src/app/routes.tsx" || sed -i "\|path: '/dev/looks/\*'|a\\$line" "$main/src/app/routes.tsx"
+# The /dev routes are in devRoutes.tsx since DEV-PROD (#540), and were in routes.tsx before it.
+routes="$main/src/app/devRoutes.tsx"; [ -f "$routes" ] || routes="$main/src/app/routes.tsx"
+grep -qF "$line" "$routes" || sed -i "\|path: '/dev/looks/\*'|a\\$line" "$routes"
 # Addresses nothing listens on: the checks answer them inside the browser (harness.mjs).
 if [ -z "${VITE_SUPABASE_URL:-}" ]; then
   export VITE_SUPABASE_URL=http://127.0.0.1:5199 VITE_SUPABASE_ANON_KEY=local-stub VITE_FILES_URL=http://127.0.0.1:5198 VITE_QURAN_READER_URL=http://127.0.0.1:5197
