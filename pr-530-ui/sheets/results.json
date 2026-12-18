@@ -1,6 +1,6 @@
 {
-  "base": "https://1bde5146.wmt-v2.pages.dev",
-  "at": "2026-12-18T09:53:09.021Z",
+  "base": "https://3c0c73b5.wmt-v2.pages.dev",
+  "at": "2026-12-18T10:41:28.892Z",
   "rows": [
     {
       "who": "member",
@@ -35,9 +35,7 @@
       "look": "dawn",
       "name": "belt",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/mark_belt_seen"
       ],
@@ -71,8 +69,8 @@
       "held": [],
       "changed": [
         "miss_items",
-        "space_settings",
-        "rpc/slept_off_state"
+        "rpc/slept_off_state",
+        "space_settings"
       ],
       "native": [],
       "shown": "dawn",
@@ -88,8 +86,8 @@
       "held": [],
       "changed": [
         "space_settings",
-        "rpc/slept_off_state",
-        "miss_items"
+        "miss_items",
+        "rpc/slept_off_state"
       ],
       "native": [],
       "shown": "dawn",
@@ -117,9 +115,7 @@
       "name": "report-problem",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dawn",
@@ -132,9 +128,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dawn",
@@ -177,9 +171,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dawn",
@@ -219,9 +211,7 @@
       "look": "dusk",
       "name": "belt",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/mark_belt_seen"
       ],
@@ -254,9 +244,9 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
+        "rpc/slept_off_state",
         "miss_items",
-        "rpc/slept_off_state"
+        "space_settings"
       ],
       "native": [],
       "shown": "dusk",
@@ -271,9 +261,9 @@
       "problems": [],
       "held": [],
       "changed": [
-        "miss_items",
         "space_settings",
-        "rpc/slept_off_state"
+        "rpc/slept_off_state",
+        "miss_items"
       ],
       "native": [],
       "shown": "dusk",
@@ -301,9 +291,7 @@
       "name": "report-problem",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dusk",
@@ -316,9 +304,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dusk",
@@ -361,9 +347,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "dusk",
@@ -403,9 +387,7 @@
       "look": "plain",
       "name": "belt",
       "path": "/today",
-      "problems": [
-        "could not open it: locator.click: Timeout 30000ms exceeded."
-      ],
+      "problems": [],
       "held": [
         "POST rpc/mark_belt_seen"
       ],
@@ -455,9 +437,9 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
         "rpc/slept_off_state",
-        "miss_items"
+        "miss_items",
+        "space_settings"
       ],
       "native": [],
       "shown": "plain",
@@ -485,9 +467,7 @@
       "name": "report-problem",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "plain",
@@ -500,9 +480,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "plain",
@@ -545,9 +523,7 @@
       "name": "sign-out-everywhere",
       "path": "/you/settings",
       "problems": [],
-      "held": [
-        "POST rpc/my_whatsapp"
-      ],
+      "held": [],
       "changed": [],
       "native": [],
       "shown": "plain",
