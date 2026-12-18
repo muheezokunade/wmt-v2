@@ -1,5 +1,5 @@
 import { allowedOrigin, checkUser, cors, notSignedIn, reply, UUID } from './checkout';
-import { rpc, verify, type Env } from './handler';
+import { rpc, verify, type Env } from './backend';
 
 const requestFormat = /^wmt_refund_[0-9a-f]{32}$/;
 const states = ['pending', 'processing', 'needs-attention', 'failed', 'processed'];
@@ -51,7 +51,7 @@ export async function refundProgress(env: Env, state: string, data: Refund): Pro
  * the second step. Auth has already checked this token (checkUser), so its claims can be read here.
  * A token that isn't the user Auth checked, or that hasn't passed an authenticator code (aal2), is refused.
  */
-function passedSecondStep(token: string, userId: string): boolean {
+export function passedSecondStep(token: string, userId: string): boolean {
   const part = token.split('.')[1];
   if (!part) return false;
   try {
