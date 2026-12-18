@@ -61,10 +61,15 @@ jobs:
         if: steps.scope.outputs.prose != 'true'
         with:
           version: 2.122.1
-      - name: Start Supabase in this runner
+      - name: Start local Supabase and install Playwright browsers
         if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         run: |
+          # The browsers need npm ci but no database or test credentials.
+          npx playwright install --with-deps chromium webkit &
+          browsers=$!
+          trap 'kill "$browsers" 2>/dev/null || true' EXIT
+
           # A pull of Supabase's images can hit the registry's rate limit ("Rate exceeded", 15 Dec on
           # #341). Stop what came up and try once more after a minute.
           up() { supabase start -x studio,imgproxy,vector,logflare,supavisor; }
@@ -74,6 +79,9 @@ jobs:
             sleep 60
             up
           fi
+          # A failed install must fail this step even if Supabase is healthy.
+          wait "$browsers"
+          trap - EXIT
           status=$(supabase status -o json)
           pick() { echo "$status" | jq -r "$1 // empty"; }
           url=$(pick '.API_URL'); anon=$(pick '.ANON_KEY'); service=$(pick '.SERVICE_ROLE_KEY'); db=$(pick '.DB_URL')
@@ -119,9 +127,6 @@ jobs:
             sleep 2
           done
           cat files-worker.log; echo "::error::The files Worker didn't come up on :8789"; exit 1
-      - name: Browser for Playwright
-        if: steps.scope.outputs.prose != 'true'
-        run: npx playwright install --with-deps chromium webkit
       - name: Test members (the same setup as the staging run)
         if: steps.scope.outputs.prose != 'true'
         run: |
