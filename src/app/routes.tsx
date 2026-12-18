@@ -131,6 +131,9 @@ export const routes: RouteObject[] = [
   { path: '/signin', lazy: () => import('../routes/auth/SignIn') },
   { path: '/signin/code', lazy: () => import('../routes/auth/SignInCode') },
   { path: '/auth/callback', lazy: () => import('../routes/auth/AuthCallback') },
+  // MT-01: start a Space of your own, with or without one already (behind the create_space flag).
+  { path: '/spaces/new', lazy: () => import('../routes/spaces/NewSpace') },
+  { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },
   { path: '/invite/:code', lazy: () => import('../routes/auth/Invite') },
   // Public pages. /privacy and /terms are linked from Google's sign-in screen: keep these addresses.
   { path: '/privacy', lazy: () => import('../routes/public/Privacy') },
