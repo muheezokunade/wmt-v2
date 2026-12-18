@@ -1,6 +1,6 @@
 name: UI check on staging (390 px)
 # UI check (#27, 18 Dec): with the looks on for go-live (#522), every page at 390 px as a member and as an admin, in Dawn,
-# Dusk and Auto, on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
+# Dusk and Auto, and every sheet and pop-up in Dawn, Dusk and Plain (UI-03), on this pull request's preview (staging Supabase). scripts/looks/staging-ui-check.mjs says what it checks.
 # Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
 # (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
 # and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
@@ -11,6 +11,12 @@ on:
       - '.github/workflows/ui-check-staging.yml'
       - 'scripts/looks/staging-ui-*'
   workflow_dispatch:
+    inputs:
+      what:
+        description: "Pages with nothing open, the sheets and pop-ups (UI-03), or both"
+        type: choice
+        options: [both, pages, sheets]
+        default: both
 permissions:
   contents: read
   actions: read
@@ -107,14 +113,24 @@ jobs:
           echo "ADMIN_SESSION_FILE=$RUNNER_TEMP/ui-admin.json" >> "$GITHUB_ENV"
           ADMIN_SESSION_FILE="$RUNNER_TEMP/ui-admin.json" node scripts/looks/staging-ui-admin.mjs
       - name: Every page at 390 px
+        if: inputs.what != 'sheets'
         timeout-minutes: 45
         run: node scripts/looks/staging-ui-check.mjs
+      # UI-03: every sheet and pop-up in Dawn, Dusk and Plain. Nothing is sent to staging but reads (the script says how).
+      - name: Every sheet and pop-up at 390 px
+        if: always() && steps.pr.outcome == 'success' && env.ADMIN_SESSION_FILE != '' && inputs.what != 'pages'
+        timeout-minutes: 30
+        env:
+          UI_OUTPUT: test-results/ui-check/sheets
+        run: node scripts/looks/staging-ui-sheets.mjs
       - name: The admin back to an ordinary member
         if: always() && env.DB_URL != ''
         run: psql "$DB_URL" -X -q -v mode=demote -f scripts/looks/staging-ui-admin.sql && echo "UI check admins are ordinary members again."
       - name: Table
         if: always()
-        run: cat test-results/ui-check/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+        run: |
+          cat test-results/ui-check/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          cat test-results/ui-check/sheets/summary.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
