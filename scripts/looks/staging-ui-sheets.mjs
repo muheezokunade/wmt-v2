@@ -48,7 +48,7 @@ if (people.admin && people.admin.aal !== 'aal2') throw new Error('The admin sess
 const READS = new Set([
   'admin_members', 'admin_payment_overview', 'family_space', 'feature_enabled', 'learn_plan', 'learn_today', 'month_recap',
   'my_belt', 'my_day', 'my_goal_progress', 'my_gratitude_streak', 'my_leave', 'my_missed_donations', 'my_money',
-  'my_quran_progress', 'my_quran_reader', 'my_tomorrow', 'my_weekly_story', 'pardonable_days', 'pardons_to_review', 'quran_circle_week',
+  'my_quran_progress', 'my_quran_reader', 'my_tomorrow', 'my_whatsapp', 'my_weekly_story', 'pardonable_days', 'pardons_to_review', 'quran_circle_week',
   'season_standings', 'slept_off_day', 'slept_off_state', 'space_voice_notes', 'tomorrow_actions', 'wrapped',
 ]);
 
@@ -189,6 +189,7 @@ async function visit(sheet, look) {
   const page = await ctx.newPage();
   const row = { who: sheet.who, look, name: sheet.name, path: sheet.path, problems: [], held: [], changed: [], native: [] };
   const errors = [];
+  let stage = 'open it';
   page.on('pageerror', (error) => errors.push(error.message.split('\n')[0]));
   // A confirm() the browser draws: not the looks' to style. Say so, and answer Cancel.
   page.on('dialog', (d) => { row.native.push(`${d.type()}: ${d.message().slice(0, 60)}`); void d.dismiss(); });
@@ -244,6 +245,7 @@ async function visit(sheet, look) {
     row.title = (await open.locator('h1, h2').first().textContent({ timeout: 2_000 }).catch(() => ''))?.trim();
     row.file = `${sheet.who}-${look}-${sheet.name}.png`;
     await page.screenshot({ path: path.join(output, row.file), animations: 'disabled' });
+    stage = 'check it';
     row.problems.push(...(await inspect(page)));
     const over = await sideways(page);
     if (over > 1) row.problems.push(`scrolls sideways by ${over} px`);
@@ -253,16 +255,19 @@ async function visit(sheet, look) {
     if (!pixels.read) row.problems.push('could read no text in the sheet');
     row.problems.push(...pixels.low.map((m) => `contrast (pixels): ${m}`));
     // Close it the way a member would, without saying yes to anything.
+    stage = 'close it';
     await page.keyboard.press('Escape');
+    // Give a closing sheet its moment before deciding Escape didn't close it.
+    await open.waitFor({ state: 'hidden', timeout: 2_000 }).catch(() => undefined);
     if (await open.isVisible().catch(() => false)) {
       const cancel = open.getByRole('button', { name: /^(Cancel|Not yet|No|Close|Done|Got it|Keep it|Alhamdulillah)$/ }).last();
-      if (await cancel.count()) await cancel.click(); else row.problems.push("Escape didn't close it and there's no Cancel");
+      if (await cancel.count()) await cancel.click({ timeout: 5_000 }); else row.problems.push("Escape didn't close it and there's no Cancel");
     }
     if (await open.isVisible().catch(() => false)) row.problems.push("it didn't close");
     const now = await page.evaluate(() => localStorage.getItem('wmt-auth'));
     if (now && JSON.parse(now).refresh_token) latest[sheet.who] = now;
   } catch (error) {
-    row.problems.push(`could not open it: ${error.message.split('\n')[0]}`);
+    row.problems.push(`could not ${stage}: ${error.message.split('\n')[0]}`);
     await page.screenshot({ path: path.join(output, `${sheet.who}-${look}-${sheet.name}-failed.png`) }).catch(() => undefined);
   } finally {
     await ctx.close();
