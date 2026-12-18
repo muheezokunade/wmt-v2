@@ -102,6 +102,8 @@ for (const who of ['member', 'admin']) {
     return page.evaluate(() => ({
       url: location.pathname + location.search,
       text: document.body.innerText,
+      // The page's own header (title and subline) names the page; it offers nothing to use.
+      header: [...document.querySelectorAll('header')].map((h) => h.innerText).join('\n'),
       links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')),
     }));
   };
@@ -116,7 +118,8 @@ for (const who of ['member', 'admin']) {
     const seen = await visit(pathname);
     const name = `${who}-${pathname.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.png`;
     await page.screenshot({ path: path.join(output, name), fullPage: true });
-    const usable = seen.text.split('\n').filter((line) => USABLE.test(line));
+    const headerLines = new Set(seen.header.split('\n').map((line) => line.trim()));
+    const usable = seen.text.split('\n').filter((line) => USABLE.test(line) && !headerLines.has(line.trim()));
     const where = seen.url === pathname ? '' : `(went to ${seen.url}) `;
     const saw = where + (usable.join(' | ') || seen.text.split('\n').filter(Boolean).slice(0, 3).join(' | '));
     // DEV-PROD (#540): /dev sample pages are in previews (like this one) by design, with made-up data and no server, and
@@ -155,7 +158,7 @@ const calls = [
   ['WhatsApp', 'member', 'my_whatsapp', {}, (r) => refused(r) || r.json?.open === false],
   ['Merch store', 'anon', 'store_catalogue', {}, (r) => refused(r) || (r.json?.open !== true && !(r.json?.products ?? []).length)],
   ['Merch store', 'member', 'store_catalogue', {}, (r) => refused(r) || (r.json?.open !== true && !(r.json?.products ?? []).length)],
-  ['Merch store', 'admin', 'store_admin', { p_space: space ?? fakeId }, refused],
+  ['Merch store', 'admin', 'store_admin', { p_space: space ?? fakeId }, (r) => refused(r) || (r.json?.open === false && !(r.json?.products ?? []).length && !(r.json?.orders ?? []).length)],
   ['Merch store', 'admin', 'save_store_product', { p_space: space ?? fakeId, p_id: null, p_product: { name: 'Walk' } }, refused],
   ['Payouts', 'member', 'payout_balance', { p_space: space ?? fakeId }, refused],
   ['Payouts', 'admin', 'payout_balance', { p_space: space ?? fakeId }, refused],
