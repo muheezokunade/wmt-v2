@@ -120,7 +120,14 @@ async function checkPicker() {
     const plain = group.getByRole('radio', { name: /^Plain/ });
     const dawn = group.getByRole('radio', { name: /^Dawn/ });
     const dusk = group.getByRole('radio', { name: /^Dusk/ });
+    // Nothing chosen yet: Auto. Plain, once picked, stays after a reload.
+    await expect(group.getByRole('radio', { name: /^Auto/ })).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'dusk');
+    await plain.check();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'plain');
+    await page.reload();
     await expect(plain).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-look', 'plain');
     await plain.focus();
     await page.keyboard.press('ArrowRight');
     await expect(dawn).toBeChecked();

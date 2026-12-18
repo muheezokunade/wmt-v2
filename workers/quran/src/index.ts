@@ -2,6 +2,7 @@ import { getAyahWords } from './words';
 import { encChapterTranslations, englishTranslation, englishTranslationIds, getTafsir, getTranslation, NotAvailable } from './ayah';
 import { manuscriptHeadings, surahStarts } from './layout';
 import { isSpaceOrigin } from '../../shared/spaceHost';
+import { verifyMemberToken } from './jwt';
 
 type Env = {
   /** "true" only once Spaces have their own addresses (MT-08): also allow https://<space>.wemovetomorrow.com. */
@@ -189,24 +190,36 @@ async function reciters(env: Env) {
 const signedIn = new Map<string, number>();
 const SIGNED_IN_MS = 60_000;
 
-async function canRead(request: Request, env: Env) {
+type SignIn = { allowed: boolean; how: 'none' | 'cached' | 'jwt' | 'supabase' };
+
+async function canRead(request: Request, env: Env): Promise<SignIn> {
   const authorization = request.headers.get('Authorization');
-  if (!authorization?.startsWith('Bearer ')) return false;
+  if (!authorization?.startsWith('Bearer ')) return { allowed: false, how: 'none' };
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authorization));
   const key = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   const until = signedIn.get(key);
-  if (until && until > Date.now()) return true;
+  if (until && until > Date.now()) return { allowed: true, how: 'cached' };
+  const remember = () => {
+    if (signedIn.size >= 500) signedIn.delete(signedIn.keys().next().value as string);
+    signedIn.set(key, Date.now() + SIGNED_IN_MS);
+  };
+  // G-15d: a token signed with the project's published key is checked here, with no round trip
+  // (0.5 to 0.75 s on staging for the first request in a minute). Otherwise, ask Supabase as before.
+  const local = await verifyMemberToken(authorization.slice('Bearer '.length), env.SUPABASE_URL);
+  if (local !== null) {
+    if (local) remember(); else signedIn.delete(key);
+    return { allowed: local, how: 'jwt' };
+  }
   const response = await fetch(env.SUPABASE_URL + '/auth/v1/user', {
     headers: { Authorization: authorization, apikey: env.SUPABASE_ANON_KEY },
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) {
     signedIn.delete(key);
-    return false;
+    return { allowed: false, how: 'supabase' };
   }
-  if (signedIn.size >= 500) signedIn.delete(signedIn.keys().next().value as string);
-  signedIn.set(key, Date.now() + SIGNED_IN_MS);
-  return true;
+  remember();
+  return { allowed: true, how: 'supabase' };
 }
 
 // The app's previews and staging (Pages), and the production domains, so the switch to
@@ -257,8 +270,8 @@ export async function handle(request: Request, env: Env, context: Context, cache
   let upstreamStarted = 0;
   try {
     const authStarted = Date.now();
-    const allowed = await canRead(request, env);
-    mark('auth', authStarted);
+    const { allowed, how } = await canRead(request, env);
+    mark('auth', authStarted, how);
     if (!allowed) return new Response(null, { status: 401, headers: withTiming() });
     warmToken(env, context);
     // Only public display fields enter the cache. Member tokens and CORS headers stay out of it.

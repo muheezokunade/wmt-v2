@@ -106,7 +106,9 @@ select is(pg_temp.owed('d5b00000-0000-4000-8000-0000000000e1', '2027-03-12 09:00
 select pg_temp.at('2027-03-12 09:30+00');
 select pg_temp.act_as('d5b00000-0000-4000-8000-0000000000e1');
 select throws_ok($$ select pg_temp.tick('d5b00000-0000-4000-8000-0000000000c1', '2027-03-12') $$, 'P0001', 'ticking_blocked', 'refused: she can''t tick until she sends it');
-select lives_ok($$ select pg_temp.tick('d5b00000-0000-4000-8000-0000000000c1', '2027-03-12', '2027-03-12 08:00+00') $$, 'a tick made offline before the refusal still counts');
+-- AUD-01 (17 Dec): "overdue" is judged when the tick reaches us, so a phone's earlier time no longer gets past the block.
+select throws_ok($$ select pg_temp.tick('d5b00000-0000-4000-8000-0000000000c1', '2027-03-12', '2027-03-12 08:00+00') $$, 'P0001', 'ticking_blocked',
+  'AUD-01: a tick stamped before the refusal but sent after it is blocked too');
 reset role;
 select private.close_member_day('d5b00000-0000-4000-8000-0000000000a1', 'd5b00000-0000-4000-8000-0000000000e1', '2027-03-11');
 select is((select status::text from public.day_results where user_id = 'd5b00000-0000-4000-8000-0000000000e1' and day = '2027-03-11'), 'perfect', 'the refusal isn''t backdated: the 11th still counts');

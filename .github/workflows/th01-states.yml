@@ -77,7 +77,7 @@ jobs:
       - name: ${{ matrix.name }}
         run: |
           nohup scripts/looks/states/serve.sh looks-main > servers.log 2>&1 &
-          for i in $(seq 1 60); do
+          for i in $(seq 1 180); do   # it type-checks main's copy first
             if curl -fsS -o /dev/null http://127.0.0.1:5173/ && curl -fsS -o /dev/null http://127.0.0.1:5174/ && curl -fsS -o /dev/null http://127.0.0.1:5175/; then break; fi
             sleep 1
           done

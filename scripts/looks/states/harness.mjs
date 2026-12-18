@@ -99,7 +99,8 @@ export async function open(browser, {
       source.connect(out); source.start();
       return out.stream;
     };
-    if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = tone;
+    // On the prototype: Safari's engine hands out a new `mediaDevices` object now and then, and what was set on the old one is gone.
+    if (navigator.mediaDevices) MediaDevices.prototype.getUserMedia = tone;
     else Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: tone } });
     AnalyserNode.prototype.getByteTimeDomainData = function (array) {
       const level = 18;
@@ -170,8 +171,9 @@ function ratio(fg, bg) {
 /**
  * Text against the pixels really painted behind it. axe leaves photos and see-through cards undecided
  * ("incomplete"); this measures them, the way sample-contrast.mjs does. Disabled controls are exempt, as in WCAG.
+ * `shown`, a picture of the same window, also finds big text painted in another colour than the page says it has.
  */
-export async function painted(page) {
+export async function painted(page, shown) {
   const texts = await page.evaluate(() => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
@@ -226,7 +228,36 @@ export async function painted(page) {
     }
     if (least < need) low.push(`"${value}" ${least.toFixed(2)} of ${need}`);
   }
-  return { read: texts.length, low };
+  return { read: texts.length, low, wrong: shown ? await miscoloured(shown, texts) : [] };
+}
+
+/**
+ * Big text that isn't painted in its own colour. Safari's engine once drew Today's title in black on the Dusk sky while the
+ * page said white, and every other check passed (17 Dec; not seen again in 1,120 loads). Small letters are too thin to tell.
+ */
+async function miscoloured(picture, texts) {
+  const { data, info } = await sharp(picture).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const wrong = [];
+  for (const { value, fg, need, rects } of texts) {
+    if (need !== 3 || fg[3] < 230) continue;
+    let nearest = 0;
+    for (const [x, y, w, h] of rects) {
+      const pixels = [];
+      for (let j = Math.floor(y); j < Math.min(info.height, y + h); j += 1) {
+        for (let i = Math.floor(x); i < Math.min(info.width, x + w); i += 1) {
+          const at = (j * info.width + i) * info.channels;
+          pixels.push(luminance([data[at], data[at + 1], data[at + 2]]));
+        }
+      }
+      // Most of a line's box is what's behind it. How far from that towards the text's own colour does any pixel get?
+      const behind = [...pixels].sort((a, b) => a - b)[pixels.length >> 1];
+      const own = luminance(fg.slice(0, 3)) - behind;
+      if (Math.abs(own) <= 0.15) nearest = 1;
+      else for (const p of pixels) nearest = Math.max(nearest, (p - behind) / own);
+    }
+    if (nearest < 0.4) wrong.push(`"${value}" isn't painted in its own colour`);
+  }
+  return wrong;
 }
 
 /**

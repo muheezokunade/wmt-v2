@@ -15,6 +15,13 @@ Restore the first form to stop further pruning. Recheck the command after restor
 | Webhook | Processed more than 90 days ago, no retry due | 10,000 payloads only |
 | Job receipt | Finished more than 14 days ago | 20,000 |
 
+## pg_cron run history (AUD-08)
+
+At 04:35 UTC, pg_cron runs `wmt-aud08-cron-history`, also in count-only mode first:
+`private.aud08_nightly(false)` counts the runs in `cron.job_run_details` that ended more than 7 days ago
+(at most 50,000 a night); `private.aud08_nightly(true)` deletes them. Running jobs are never touched.
+The same rule applies: switch it with `cron.alter_job` only after Muheez approves deletion for that environment.
+
 Replay keys, payment records and audit history remain. A failed batch rolls back.
 Check F-07 for failed or late receipts and investigate consecutive capped runs.
 Retry at the next tick. A mode change cannot recover removed data.

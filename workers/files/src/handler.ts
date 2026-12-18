@@ -7,15 +7,25 @@
  *   GET  /v1/health                                                           -> 200 ok
  *
  * Both file routes act with the member's own Supabase sign-in (Authorization: Bearer <token>).
- * The files table's RLS decides who may upload into a Space and who may see a file; this Worker
- * only moves bytes to and from R2. It never holds the Supabase service key.
+ * The files table's RLS decides who may see a file.
+ *
+ * AUD-02 (17 Dec): members can no longer write files rows themselves (a row with no upload cleared a
+ * missed-day note). Only this Worker records an upload, with the Supabase service key, through three
+ * functions only the service role may call: create_uploaded_file (after checking who the member is
+ * from her own sign-in; the database still checks she's in the Space, her rate limit and the switch),
+ * then file_stored once the bytes are in R2, or discard_uploaded_file if they couldn't be stored.
+ * A voice note's length is read from the file (duration.ts), never taken on trust: it also needs
+ * enough bytes for that length.
  */
+import { CLOCK_SLACK_SECONDS, MIN_VOICE_BYTES_PER_SECOND, voiceSeconds } from './duration';
 
 import { isSpaceOrigin } from '../../shared/spaceHost';
 
 export interface Env {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
+  /** AUD-02: records uploads (create_uploaded_file, file_stored, discard_uploaded_file). A Worker secret. */
+  SUPABASE_SERVICE_KEY?: string;
   R2_ACCOUNT_ID: string;
   /** wmt-v2-files-staging or wmt-v2-files: one bucket per environment, each with its own keys. */
   R2_BUCKET: string;
@@ -144,6 +154,25 @@ async function restFailure(response: Response, origin: string | null): Promise<R
   return fail(502, 'database_error', origin);
 }
 
+/** The member behind a sign-in, from Supabase Auth itself; null if it isn't a valid sign-in. */
+async function memberOf(env: Env, token: string): Promise<string | null> {
+  const response = await fetch(`${env.SUPABASE_URL}/auth/v1/user`, {
+    headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const user = (await response.json().catch(() => null)) as { id?: string } | null;
+  return user?.id && UUID.test(user.id) ? user.id : null;
+}
+
+/** One of the three service-role functions that record an upload. */
+function serviceRpc(env: Env, name: string, args: Record<string, unknown>): Promise<Response> {
+  return fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { apikey: env.SUPABASE_SERVICE_KEY ?? '', Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY ?? ''}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+}
+
 async function upload(request: Request, url: URL, env: Env, storage: Storage, origin: string | null): Promise<Response> {
   const token = bearer(request);
   if (!token) return fail(401, 'not_signed_in', origin);
@@ -160,10 +189,11 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
 
   const isVoice = VOICE_KINDS.has(kind);
   if (isVoice !== mime.startsWith('audio/') || (kind === 'post_image' && !mime.startsWith('image/'))) return fail(415, 'unsupported_type', origin);
-  const seconds = isVoice ? Math.round(Number(url.searchParams.get('seconds'))) : null;
-  if (isVoice && (!Number.isFinite(seconds) || (seconds ?? 0) < 1 || (seconds ?? 0) > MAX_VOICE_SECONDS)) {
+  const claimed = isVoice ? Math.round(Number(url.searchParams.get('seconds'))) : null;
+  if (isVoice && (!Number.isFinite(claimed) || (claimed ?? 0) < 1 || (claimed ?? 0) > MAX_VOICE_SECONDS)) {
     return fail(400, 'bad_duration', origin);
   }
+  if (!env.SUPABASE_SERVICE_KEY) return fail(503, 'uploads_unavailable', origin);
 
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (declared > MAX_BYTES) return fail(413, 'too_large', origin);
@@ -172,19 +202,41 @@ async function upload(request: Request, url: URL, env: Env, storage: Storage, or
   if (body.byteLength > MAX_BYTES) return fail(413, 'too_large', origin);
   if (!contentMatches(mime, body)) return fail(415, 'content_mismatch', origin);
 
-  // 1. The row, as the member: RLS checks they are in the Space; the database sets the key.
-  const created = await rest(env, token, 'files?select=id,kind,mime,size_bytes,duration_seconds,r2_key,created_at', {
-    method: 'POST',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify({ space_id: space, kind, mime, size_bytes: body.byteLength, duration_seconds: seconds, ...(visibility === 'space' ? { visibility } : {}) }),
+  // AUD-02: a voice note's length is read from the file when the file says it; either way it needs
+  // enough bytes for that length (a 1-byte "5-minute note" is refused).
+  let seconds: number | null = null;
+  if (isVoice) {
+    const measured = voiceSeconds(mime, new Uint8Array(body));
+    // The file's own length, unless the app's clock is only a little longer (CLOCK_SLACK_SECONDS).
+    seconds = measured === null || (claimed !== null && claimed >= measured && claimed - measured <= CLOCK_SLACK_SECONDS)
+      ? claimed
+      : Math.round(measured);
+    if (seconds === null || seconds < 1 || seconds > MAX_VOICE_SECONDS) return fail(400, 'bad_duration', origin);
+    if (body.byteLength < seconds * MIN_VOICE_BYTES_PER_SECOND) return fail(400, 'too_small_for_length', origin);
+  }
+
+  // Who she is, from Supabase Auth (not from anything she sends).
+  const owner = await memberOf(env, token);
+  if (!owner) return fail(401, 'not_signed_in', origin);
+
+  // 1. The row: the database checks she's in the Space, her rate limit and the switch, and sets the key.
+  const created = await serviceRpc(env, 'create_uploaded_file', {
+    p_id: crypto.randomUUID(), p_owner: owner, p_space: space, p_kind: kind, p_mime: mime,
+    p_size: body.byteLength, p_seconds: seconds, p_visibility: visibility,
   });
   if (!created.ok) return restFailure(created, origin);
-  const [row] = (await created.json()) as Array<{ id: string; r2_key: string } & Record<string, unknown>>;
-  if (!row) return fail(502, 'database_error', origin);
+  const row = (await created.json()) as { id: string; r2_key: string } & Record<string, unknown>;
+  if (!row?.id || !row.r2_key) return fail(502, 'database_error', origin);
 
-  // 2. The bytes, under the key the database chose.
+  // 2. The bytes, under the key the database chose. If they don't store, the row goes too.
   const stored = await storage.put(row.r2_key, body, mime);
-  if (!stored) return fail(502, 'storage_error', origin);
+  if (!stored) {
+    await serviceRpc(env, 'discard_uploaded_file', { p_id: row.id }).catch(() => null);
+    return fail(502, 'storage_error', origin);
+  }
+  // 3. Only now can it be handed in (submit_miss_item needs stored_at).
+  const marked = await serviceRpc(env, 'file_stored', { p_id: row.id }).catch(() => null);
+  if (!marked?.ok) return fail(502, 'database_error', origin);
 
   const { r2_key: _key, ...file } = row;
   void _key;
@@ -260,7 +312,11 @@ export async function handle(request: Request, env: Env, storage: Storage): Prom
   if (url.pathname === '/v1/health' && request.method === 'GET') {
     // Bug 4 (6 Dec): also prove Supabase accepts the Worker's key (a boolean only), for the deploy's smoke step.
     const auth = await fetch(`${env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: env.SUPABASE_ANON_KEY } }).catch(() => null);
-    return json(200, { ok: true, db_key: auth?.status === 200 }, origin);
+    // AUD-02: and that the service key records uploads (a boolean only).
+    const service = env.SUPABASE_SERVICE_KEY
+      ? await fetch(`${env.SUPABASE_URL}/rest/v1/`, { headers: { apikey: env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_KEY}` } }).catch(() => null)
+      : null;
+    return json(200, { ok: true, db_key: auth?.status === 200, service_key: service?.status === 200 }, origin);
   }
   if (url.pathname === '/v1/files' && request.method === 'POST') return upload(request, url, env, storage, origin);
   const linkMatch = /^\/v1\/files\/([^/]+)\/link$/.exec(url.pathname);
