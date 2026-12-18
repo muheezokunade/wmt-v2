@@ -85,7 +85,7 @@ const direct = [
   ['Merch store', '/admin/store'], ['Merch store', '/dev/store'], ['Payouts', '/admin/payouts'], ['WhatsApp', '/you/whatsapp'],
   ['WhatsApp', '/dev/you/settings'], ['Platform plans', '/admin/plans'], ['Platform plans', '/platform'],
 ];
-const USABLE = /add to (the )?bag|checkout|pay ₦|₦ ?\d[\d,]* *(each)?|order (status|code)|stock|products?\b|bank account|request (a )?payout|send me a code|your number|platform plan/i;
+const USABLE = /add to (the )?bag|checkout|pay ₦|₦ ?\d[\d,]* *(each)?|order (status|code)|\bin stock\b|out of stock|\bstock left\b|products?\b|bank account|request (a )?payout|send me a code|your number|platform plan/i;
 
 const browser = await launch();
 for (const who of ['member', 'admin']) {
@@ -187,9 +187,14 @@ const endpoints = [
   ['WhatsApp', 'notify', '/v1/whatsapp', 'anon', { from: '+2348000000000', text: 'hello' }],
   ['WhatsApp', 'notify', '/v1/whatsapp/webhook', 'anon', { from: '+2348000000000', text: 'hello' }],
 ];
+// notify answers {"ok":true} to any address it doesn't know (its health answer): an address that gives exactly what a
+// made-up one gives is not an endpoint.
+const unknown = { notify: (await worker('notify', '/v1/no-such-address-walk', 'anon', {})).body };
 for (const [area, name, pathname, who, body] of endpoints) {
   const r = await worker(name, pathname, who, body);
-  note(area, who, `POST ${name}${pathname} refuses`, noPaystack(r), `${r.status} ${r.body.slice(0, 160)}`);
+  const same = unknown[name] !== undefined && r.body === unknown[name];
+  note(area, who, `POST ${name}${pathname} refuses`, noPaystack(r) || same,
+    `${r.status} ${r.body.slice(0, 140)}${same ? ' (the same as a made-up address: no such endpoint)' : ''}`);
 }
 // A Space's own address: no Worker lets a <slug>.wemovetomorrow.com page call it while MT-08 is off.
 for (const name of ['payments', 'files', 'notify', 'quran']) {
