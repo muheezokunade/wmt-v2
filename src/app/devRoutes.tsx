@@ -81,6 +81,7 @@ export const devRoutes: RouteObject[] = [
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
+      { path: 'space', lazy: () => import('../routes/admin/Space') },
       { path: 'store-admin', lazy: () => import('../routes/admin/Store') },
       // MAN-01: Our manifesto.
       { path: 'manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
