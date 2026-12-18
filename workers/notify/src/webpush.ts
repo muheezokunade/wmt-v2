@@ -5,7 +5,7 @@
  */
 
 export type Device = { endpoint: string; p256dh: string; auth: string };
-export type VapidKeys = { publicKey: string; privateKey: string; subject: string };
+export type VapidKeys = { publicKey: string; privateKey: string; subject: string; tokens?: Map<string, Promise<string>> };
 
 const enc = new TextEncoder();
 
@@ -108,19 +108,33 @@ export async function vapidAuthorization(endpoint: string, keys: VapidKeys, nowS
   return `vapid t=${unsigned}.${b64urlEncode(signature)}, k=${keys.publicKey}`;
 }
 
+// RFC 8292 binds the token to the push service origin. Each run creates its own
+// keys object and map. Only the authorization is shared, never a device key or body.
+function authorization(endpoint: string, keys: VapidKeys) {
+  const origin = new URL(endpoint).origin;
+  const cached = keys.tokens?.get(origin);
+  if (cached) return cached;
+  const token = vapidAuthorization(endpoint, keys);
+  keys.tokens?.set(origin, token);
+  return token;
+}
+
 /** Sends one push. Returns the push service's HTTP status (201 created; 404/410 the device is gone). */
-export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean): Promise<number> {
+export async function sendPush(device: Device, payload: string, keys: VapidKeys, urgent: boolean,
+  sink?: { fetch(request: Request): Promise<Response> }): Promise<number> {
   const body = await encryptPayload(payload, device);
-  const response = await fetch(device.endpoint, {
+  const init: RequestInit = {
     method: 'POST',
+    redirect: 'manual',
     headers: {
-      Authorization: await vapidAuthorization(device.endpoint, keys),
+      Authorization: await authorization(device.endpoint, keys),
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
       TTL: urgent ? '3600' : '43200',
       Urgency: urgent ? 'high' : 'normal',
     },
     body,
-  });
+  };
+  const response = sink ? await sink.fetch(new Request(device.endpoint, init)) : await fetch(device.endpoint, init);
   return response.status;
 }

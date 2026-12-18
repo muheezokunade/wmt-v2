@@ -295,7 +295,13 @@ jobs:
           trap 'rm -f "$secrets"' EXIT
           chmod 600 "$secrets"
           S="$service" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
+          # Resolve the fake receiver from this staging account only. No address in source or production.
+          sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -er '.result.subdomain')
+          [[ "$sub" =~ ^[a-z0-9-]+$ ]] || { echo "::error::Invalid staging subdomain"; exit 1; }
+          echo "::add-mask::$sub"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env staging \
+            --var "DRILL_SINK_ORIGIN:https://wmt-push-sink-staging.${sub}.workers.dev" \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to staging; sending: ${SEND}"
 

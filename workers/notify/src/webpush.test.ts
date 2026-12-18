@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { b64urlDecode, b64urlEncode, encryptPayload, vapidAuthorization } from './webpush';
 
 const enc = new TextEncoder();
@@ -62,4 +62,32 @@ describe('VAPID (RFC 8292)', () => {
     const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pair.publicKey, b64urlDecode(sig as string), enc.encode(`${h}.${c}`));
     expect(ok).toBe(true);
   });
+});
+
+it('shares VAPID only within one run and origin, never shares encryption', async () => {
+  const { run } = await import('./sender');
+  const { sendPush } = await import('./webpush');
+  const keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const point = b64urlEncode(await crypto.subtle.exportKey('raw', keys.publicKey));
+  const env = { SUPABASE_URL: 'https://db.test', SUPABASE_SERVICE_KEY: 'fixture', SEND_ENABLED: 'true',
+    VAPID_PUBLIC_KEY: point, VAPID_PRIVATE_KEY: (await crypto.subtle.exportKey('jwk', keys.privateKey)).d! };
+  const devices = ['a.test/1', 'a.test/2', 'b.test/3'].map(path => ({
+    endpoint: 'https://' + path, p256dh: point, auth: b64urlEncode(crypto.getRandomValues(new Uint8Array(16))),
+  }));
+  const headers: string[] = [];
+  const bodies: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.endsWith('/claim_notification_batch')) return Response.json([{ id: '1', devices }]);
+    if (url.endsWith('/report_notifications')) return Response.json(1);
+    headers.push(new Headers(init.headers).get('Authorization')!);
+    bodies.push(b64urlEncode(init.body as Uint8Array));
+    return new Response(null, { status: 201 });
+  });
+  try {
+    for (let i = 0; i < 2; i++) expect((await run(env, sendPush)).sent).toBe(1);
+    expect(headers[0] === headers[1]).toBe(true);
+    expect(headers[0] === headers[2]).toBe(false);
+    expect(headers[0] === headers[3]).toBe(false);
+    expect(new Set(bodies).size).toBe(6);
+  } finally { vi.unstubAllGlobals(); }
 });

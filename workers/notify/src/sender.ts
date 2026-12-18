@@ -1,4 +1,4 @@
-import type { Device, VapidKeys } from './webpush';
+import type { Device, VapidKeys, sendPush } from './webpush';
 
 /**
  * The notification sender (D-08, 01 Engineering Design 10). Every few minutes: claim the due
@@ -17,7 +17,7 @@ export interface Env {
 }
 
 export type Claimed = { id: string; user_id: string; title: string; body: string; url: string; urgent: boolean; devices: Device[] };
-export type Push = (device: Device, payload: string, keys: VapidKeys, urgent: boolean) => Promise<number>;
+export type Push = typeof sendPush;
 
 // New-style secret keys go in apikey only; a legacy service_role JWT in both headers.
 const headers = (key: string): Record<string, string> =>
@@ -36,7 +36,12 @@ async function rpc(env: Env, name: string, args: Record<string, unknown>): Promi
   return text ? JSON.parse(text) : null;
 }
 
-export type RunResult = { mode: 'dry-run' | 'sent'; claimed: number; sent: number; failed: number; gone: number; requests: number };
+/**
+ * full (F-02 step 2): the claim used the run's budget, so more may be due now. It is true when the room
+ * left after the run is less than the largest member's devices in the batch: another of those would
+ * not have fitted.
+ */
+export type RunResult = { mode: 'dry-run' | 'sent'; claimed: number; sent: number; failed: number; gone: number; requests: number; full: boolean };
 
 /** Workers Free: 50 outside requests per invocation (claim, pushes and report all count). */
 export const REQUEST_BUDGET = 50;
@@ -49,21 +54,25 @@ type Report = { id: string; sent: boolean; error: string | null; gone: string[] 
  * single-device reminders a run instead of the 15 that one report per notification allowed (A-03).
  * If the report fails, the claims stay "sending" and are reclaimed after 10 minutes.
  */
-export async function run(env: Env, push: Push, budget = REQUEST_BUDGET): Promise<RunResult> {
+export async function run(env: Env, push: Push, budget = REQUEST_BUDGET, synthetic?: Claimed[]): Promise<RunResult> {
   if (env.SEND_ENABLED !== 'true' || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
-    return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0 };
+    return { mode: 'dry-run', claimed: 0, sent: 0, failed: 0, gone: 0, requests: 0, full: false };
   }
   const limit = Math.max(3, Math.min(REQUEST_BUDGET, Math.floor(budget)));
-  const keys: VapidKeys = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
-  const due = ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
-  const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1 };
+  const keys: VapidKeys = { tokens: new Map(), publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: 'https://wemovetomorrow.com' };
+  // The drill supplies its entire claim in memory. Never fall through to either database RPC.
+  const due = synthetic ?? ((await rpc(env, 'claim_notification_batch', { p_budget: limit })) ?? []) as Claimed[];
+  const result: RunResult = { mode: 'sent', claimed: due.length, sent: 0, failed: 0, gone: 0, requests: 1, full: false };
   if (due.length === 0) return result;
 
   const reports: Report[] = [];
   for (const n of due) {
     // The database fills the claim to the budget. Should a response ever hold more, stop and leave
     // the rest unreported, so they are reclaimed later rather than over-running the run's limit.
-    if (result.requests + n.devices.length + 1 > limit) break;
+    if (result.requests + n.devices.length + 1 > limit) {
+      result.full = true;
+      break;
+    }
     const payload = JSON.stringify({ title: n.title, body: n.body, url: n.url, tag: n.id });
     const gone: string[] = [];
     let delivered = false;
@@ -86,8 +95,10 @@ export async function run(env: Env, push: Push, budget = REQUEST_BUDGET): Promis
     result.gone += gone.length;
   }
   result.requests += 1;
+  const widest = due.reduce((most, n) => Math.max(most, n.devices.length), 1);
+  if (limit - result.requests < widest) result.full = true;
   try {
-    await rpc(env, 'report_notifications', { p_reports: reports });
+    if (!synthetic) await rpc(env, 'report_notifications', { p_reports: reports });
   } catch {
     throw new Error('Notification delivery report failed; unacknowledged claims can be retried');
   }
