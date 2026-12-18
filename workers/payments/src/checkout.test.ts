@@ -186,3 +186,47 @@ describe('PAY-06 part 2 (Dec-54): Change card', () => {
     expect(init.body).toMatchObject({ amount: '5000', channels: ['card'], metadata: { kind: 'card_update' } });
   });
 });
+
+describe('PLANS-01: a chosen plan', () => {
+  const PLAN = '0f000000-0000-4000-8000-000000000012';
+  const postPlan = (plan: string, path = '/v1/checkout') => handle(
+    new Request(`https://payments.example.test${path}?space=${SPACE}&plan=${plan}`, {
+      method: 'POST',
+      headers: { Origin: 'http://localhost:5173', Authorization: 'Bearer user-token' },
+    }),
+    ENV,
+    { later: () => undefined },
+  );
+
+  it('passes the plan to the database, which sets the amount', async () => {
+    const calls = fakes({ begin: () => new Response(JSON.stringify({ payment_id: 'pay-1', reference: 'wmt_abc', amount_kobo: 5000000, currency: 'NGN' })) });
+    const response = await postPlan(PLAN);
+    expect(response.status).toBe(200);
+    expect(calls[1]?.body).toEqual({ p_space: SPACE, p_user: 'user-1', p_email: 'member@example.test', p_plan: PLAN });
+    expect(calls[2]?.body).toMatchObject({ amount: '5000000' });
+  });
+
+  it('refuses a plan that isn\'t an id before asking anyone', async () => {
+    const calls = fakes();
+    const response = await postPlan('twelve');
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'bad_plan' });
+    expect(calls).toEqual([]);
+  });
+
+  it('says why the database refused it', async () => {
+    for (const reason of ['plans_off', 'bad_plan', 'plan_change_at_renewal']) {
+      fakes({ begin: () => new Response(JSON.stringify({ message: reason }), { status: 400 }) });
+      const response = await postPlan(PLAN);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: reason });
+    }
+  });
+
+  it('never sends a plan with a card change', async () => {
+    const calls = fakes();
+    // (This fake answers the card RPC with nothing, so the Worker stops there; only the call matters.)
+    await postPlan(PLAN, '/v1/card/update').catch(() => undefined);
+    expect(calls.find((c) => c.url.endsWith('/rpc/begin_card_update'))?.body).not.toHaveProperty('p_plan');
+  });
+});

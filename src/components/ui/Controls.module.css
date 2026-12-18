@@ -131,3 +131,11 @@
 }
 /* Dusk: the same pillar colour, lifted so the ring shows on a dark card, as in the designs (and as Welcome does). */
 :global(html[data-look="dusk"]) .ringFill { stroke: color-mix(in srgb, currentcolor 65%, var(--ink)); }
+
+/* UI-MOTION: the switch's knob squashes while it moves (200 ms). Two keyframe names, so the change of
+   state replays it. Only after a flip, with the motion switch on and reduce-motion off. */
+.toggle[data-moved]::after { animation: squash-off 200ms ease-out; }
+.toggle[data-moved][aria-checked='true']::after { animation-name: squash-on; }
+@keyframes squash-on { 0% { transform: translateX(0) scaleX(1); } 50% { transform: translateX(9px) scaleX(1.35); } 100% { transform: translateX(18px) scaleX(1); } }
+@keyframes squash-off { 0% { transform: translateX(18px) scaleX(1); } 50% { transform: translateX(9px) scaleX(1.35); } 100% { transform: translateX(0) scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .toggle[data-moved]::after { animation: none; } }

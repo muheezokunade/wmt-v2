@@ -27,7 +27,7 @@ select is_empty(
 
 -- The WMT plan comes from WMT's settings (F-10, C19) ---------------------------------------
 select results_eq(
-  $$ select amount_kobo, trial_days::int, interval_months::int from public.member_plans p join public.spaces s on s.id = p.space_id where s.slug = 'wmt' $$,
+  $$ select amount_kobo, trial_days::int, interval_months::int from public.member_plans p join public.spaces s on s.id = p.space_id where s.slug = 'wmt' and p.active $$,
   $$ values (500000::bigint, 10, 1) $$,
   'WMT sells NGN 5,000 (500000 kobo) a month with a 10-day trial');
 

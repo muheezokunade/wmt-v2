@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { useMotion } from '../../lib/motion';
 import { HelpButton } from './HelpButton';
 import s from './Controls.module.css';
 
@@ -8,6 +9,9 @@ type ToggleProps = { title: string; subline?: string; checked: boolean; onChange
 export function Toggle({ title, subline, checked, onChange, disabled, help }: ToggleProps) {
   const id = useId();
   const subId = useId();
+  // UI-MOTION: the knob squashes as it moves (200 ms), only after she has flipped it, not on load.
+  const motion = useMotion();
+  const [moved, setMoved] = useState(false);
   const row = (
     <div className={s.toggleRow}>
       <span className={s.toggleText}>
@@ -25,7 +29,11 @@ export function Toggle({ title, subline, checked, onChange, disabled, help }: To
         aria-labelledby={id}
         aria-describedby={subline ? subId : undefined}
         disabled={disabled}
-        onClick={() => onChange(!checked)}
+        data-moved={(motion && moved) || undefined}
+        onClick={() => {
+          setMoved(true);
+          onChange(!checked);
+        }}
       />
     </div>
   );

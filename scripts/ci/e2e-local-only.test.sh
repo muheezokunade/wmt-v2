@@ -33,5 +33,5 @@ ok "AP-04: the local e2e job can only read the repository" \
 ok "AP-04: the reader speed check runs no test suite, and one run at a time on staging" \
   '[ ! -f "$speed_wf" ] || { ! grep -q "playwright test" "$speed_wf" && grep -q "^  group: reader-speed-staging$" "$speed_wf" && grep -q "^  cancel-in-progress: false$" "$speed_wf"; }'
 ok "UI check: the staging UI check runs no test suite, and one run at a time on staging" \
-  '[ ! -f "$ui_wf" ] || { ! grep -q "playwright test" "$ui_wf" && grep -q "^  group: ui-check-staging$" "$ui_wf" && grep -q "^  cancel-in-progress: false$" "$ui_wf"; }'
+  '[ ! -f "$ui_wf" ] || { ! grep -q "playwright test" "$ui_wf" && job "$ui_wf" check | grep -q "^      group: ui-check-staging$" && job "$ui_wf" check | grep -q "^      cancel-in-progress: false$" && job "$ui_wf" check | grep -q "^      queue: max$"; }'
 exit $fail

@@ -55,3 +55,12 @@
   border-radius: var(--radius-button);
   box-shadow: var(--look-card-shadow, none);
 }
+
+/* UI-MOTION: the highlight slides to the chosen look (250 ms). Only with the motion switch on. */
+.choices[data-pill] { position: relative; }
+.choices[data-pill] .option:has(input:checked) { border-color: var(--field-border); }
+.pill {
+  position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px solid var(--accent); border-radius: var(--radius-button);
+  pointer-events: none; transition: transform 250ms cubic-bezier(.2, .7, .3, 1), width 250ms, height 250ms;
+}
+@media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
