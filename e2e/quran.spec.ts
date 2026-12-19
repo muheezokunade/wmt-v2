@@ -34,7 +34,7 @@ test('Mushaf opens inside Grow and logs pages across the khatm boundary', async 
 
   await page.goto('/dev/quran');
   await page.getByRole('link', { name: 'Open Mushaf' }).click();
-  await expect(page.getByText(/^(Page 604 of 604 · Juz 30|Pages 603–604 of 604( · Juz 30)?)$/) /* 603|604 is the spread on wide screens */).toBeVisible();
+  await expect(page.getByText(/^(.+ · Juz 30 · Page 604|Pages 603–604 of 604( · Juz 30)?)$/) /* 603|604 is the spread on wide screens */).toBeVisible();
   await expect(page.locator('[dir="rtl"][translate="no"]').first()).toBeVisible();
   // On wide screens page 604 shows with 603 beside it (an even page's spread); check 604 itself.
   const last = page.getByRole('region', { name: 'Mushaf page 604' });
