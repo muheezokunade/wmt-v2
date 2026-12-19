@@ -1013,7 +1013,8 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
       </span>
     </button>
   );
-  if (!onMore) return row;
+  // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
+  if (!onMore) return <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>;
   return (
     <div className={s.taskWrap}>
       {row}
