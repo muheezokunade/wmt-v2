@@ -77,7 +77,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       if (!canTick) testInfo.annotations.push({ type: 'note', description: `${mode}: the day has locked (after 11pm Lagos), so the tick wasn’t checked` });
 
       await page.goto('/grow/quran/read?track=1');
-      await expect(page.getByText(/^Page 11 of 604 · Juz 1$/)).toBeVisible();
+      await expect(page.getByText(/ · Juz 1 · Page 11$/)).toBeVisible();
       const settings = await openSettings(page);
       if (mode === 'mushaf') {
         await settings.getByRole('radio', { name: 'Page by page' }).click();

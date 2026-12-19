@@ -45,7 +45,7 @@ it('highlights the ayah being played, advances through the page and turns to the
   expect(screen.getByText('Second ayah fixture').getAttribute('data-playing')).toBe('true');
   fireEvent.ended(container.querySelector('audio')!);
   // The page ends: it turns by itself and the recitation carries on from the new page's first ayah.
-  expect(await screen.findByText('Page 1 of 604 · Juz 1')).toBeTruthy();
+  expect(await screen.findByText(/· Juz 1 · Page 1$/)).toBeTruthy();
   await waitFor(() => expect(container.querySelector('[data-playing]')).not.toBeNull());
 });
 
@@ -80,16 +80,16 @@ it('repeats each ayah N times, loops a range, and plays at the chosen speed (G-1
   fireEvent.ended(audio);
   // The range loops: back to its first ayah, and the page doesn't turn.
   expect(screen.getByText('First ayah fixture').getAttribute('data-playing')).toBe('true');
-  expect(screen.getByText('Page 604 of 604 · Juz 30')).toBeTruthy();
+  expect(screen.getByText(/· Juz 30 · Page 604$/)).toBeTruthy();
 });
 
 it('opens on the saved page, wraps to page one and saves two pages with one action', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   const { onSave } = renderReader();
   const user = userEvent.setup();
-  expect(await screen.findByText('Page 604 of 604 · Juz 30')).toBeTruthy();
+  expect(await screen.findByText(/· Juz 30 · Page 604$/)).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Next page' }));
-  expect(await screen.findByText('Page 1 of 604 · Juz 1')).toBeTruthy();
+  expect(await screen.findByText(/· Juz 1 · Page 1$/)).toBeTruthy();
   await user.click(screen.getByRole('button', { name: 'Done reading · log 2 pages' }));
   expect(await screen.findByText('Reading saved.')).toBeTruthy();
   expect(onSave).toHaveBeenCalledExactlyOnceWith(data.progress, expect.any(String), 2);

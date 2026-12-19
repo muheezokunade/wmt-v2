@@ -12,7 +12,7 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   await expect(page.getByRole('button',{name:'You felt this'})).toBeVisible();
   expect(await fits()).toBe(true);
   await page.getByRole('button',{name:'New post'}).click();
-  await expect(page.getByRole('heading',{name:'New post'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'New rant'})).toBeVisible();
   await expect(page.getByLabel('Post anonymously', { exact: true })).toBeChecked();
   expect(await fits()).toBe(true);
   // UI audit finding 18: the queue is reached from You's admin rows, not from the member feed.
@@ -41,7 +41,7 @@ test('a sample Rant can attach and display a photo without uploading to staging'
     buffer: Buffer.from(png, 'base64'),
   });
   await expect(page.getByText('Photo attached.')).toBeVisible();
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('button', { name: /Show/ })).toHaveCount(0); // G-01: photos load by themselves
   const image = page.getByRole('img', { name: 'Photo attached to this Rant' });
   await expect(image).toBeVisible();
@@ -74,7 +74,7 @@ test('Dec-54: a sample Rant can post 3 photos and swipe between them', async ({ 
   await expect(page.getByText('3 photos attached.')).toBeVisible();
   await expect(page.getByRole('img', { name: 'Photo 3 of 3' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const photos = page.getByRole('group', { name: /^3 photos/ });
   for (const n of [1, 2, 3]) {
     if (n > 1) await photos.press('ArrowRight');

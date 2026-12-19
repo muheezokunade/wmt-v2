@@ -23,7 +23,7 @@ test('an earned Green belt is shown on Today without reloading', async ({ page }
     if (endpoint.endsWith('/my_day')) value = {
       day: '2027-01-04', now: '2027-01-04T12:00:00Z', lock_at: '2027-01-04T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80,
       tasks: [{ id: 'g04-task', title: 'Read a page', anchor: 'evening', at_time: null, must: false, goal_id: 'g04-goal', pillar: 'learning', done: earned }],
-      result: null, yesterday: null, stats: { coins: 0, xp: earned ? 4000 : 3990, streak: 0, best_streak: 0 },
+      result: null, yesterday: null, stats: { coins: 0, xp: 3990, streak: 0, best_streak: 0 }, // XP-NOW: the ledger writes today's XP at the close; the screen adds it at once
       week: { on_track: 0, closed: 0 }, family: null, has_goals: true, plan_month: null,
     };
     if (endpoint.endsWith('/my_belt')) value = { belt: earned ? 'green' : 'yellow', unseen: earned && !seen ? { belt: 'green', reached_at: '2027-01-04T12:00:00Z' } : null };
@@ -38,7 +38,7 @@ test('an earned Green belt is shown on Today without reloading', async ({ page }
   await page.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click();
   const celebration = page.getByRole('dialog', { name: 'Green belt' });
   await expect(celebration).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText('4,000', { exact: true })).toBeVisible();
+  await expect(page.getByText('4,010', { exact: true })).toBeVisible();
   await celebration.getByRole('button', { name: 'Alhamdulillah', exact: true }).click();
   await expect(celebration).toHaveCount(0);
   await expect.poll(() => seen).toBe(true);

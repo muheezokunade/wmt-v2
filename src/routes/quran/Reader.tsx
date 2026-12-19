@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
@@ -381,17 +381,19 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   }
 
   const firstKey = reading.data?.verses[0]?.key;
+  const placeLine = (firstKey ? surahName(firstKey) + ' · ' : '') + (reading.data ? 'Juz ' + reading.data.juz + ' · ' : '') + 'Page ' + page;
+  const pageBookmarked = Boolean(firstKey && bookmarks?.[firstKey]);
   return <>
-    {!immersive && <SubHeader title="Mushaf" subline={content} backTo={backTo}
+    {!immersive && <SubHeader title="Mushaf" subline={following ? content : placeLine} backTo={backTo}
       action={indexTo ? { label: 'Index', onClick: () => navigate(indexTo) } : undefined}
       iconAction={{ label: 'Reading settings', icon: <GearIcon />, onClick: () => setSettingsOpen(true) }} />}
     <div className={s.reader} data-facing={face !== null || undefined} data-theme={theme} data-immersive={immersive || undefined}>
-      <div className={s.topLine}>
-        <span>{firstKey ? surahName(firstKey) + ' · ' : ''}{reading.data ? 'Juz ' + reading.data.juz + ' · ' : ''}Page {page}</span>
+      {immersive && <div className={s.topLine}>
+        <span>{placeLine}</span>
         <button type="button" className={s.controlsToggle} aria-pressed={immersive} onClick={toggleControls}>
-          {immersive ? 'Show controls' : 'Hide controls'}
+          Show controls
         </button>
-      </div>
+      </div>}
 
       {reading.isPending && !opened && <ReaderOpening label="Loading page…" />}
       {reading.isPending && opened && <div className={s.pagePlaceholder} role="status">
@@ -430,12 +432,15 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       {/* UI audit finding 9: a Mushaf turns forward to the left. Next is on the left, Previous on the
           right, and a swipe to the right turns forward. */}
       {settings.mode === 'mushaf' && <nav className={s.navigation} aria-label="Mushaf pages">
-        <Button variant="secondary" disabled={!canTurnNext || locked} onClick={() => turn(1)}>
-          <span aria-hidden="true">←</span> Next page
-        </Button>
-        <Button variant="secondary" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>
-          Previous page <span aria-hidden="true">→</span>
-        </Button>
+        <button type="button" className={s.turn} aria-label="Next page" disabled={!canTurnNext || locked} onClick={() => turn(1)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          Next
+        </button>
+        <span className={s.pageOf}>Page {page} of 604</span>
+        <button type="button" className={s.turn} aria-label="Previous page" disabled={offset === minOffset || locked} onClick={() => turn(-1)}>
+          Previous
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+        </button>
       </nav>}
       {settings.mode !== 'mushaf' && <div className={s.continue}>
         <Button variant="secondary" disabled={!canTurnNext || locked}
@@ -445,12 +450,23 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
       {/* Finding 24: Play stays by the page; when there's nothing to play it says why instead. */}
       {/* G-15c: hidden, not removed, while reading, so the recitation keeps playing. */}
       <section className={s.audio} aria-label="Recitation" hidden={immersive}>
-        {audioVerses[0]?.audio ? (
-          <Button variant="secondary" disabled={!audioVerses[0]?.audio} onClick={() => {
-          if (activeAyah) { playNextPage.current = false; stop(); }
-          else { setAudioError(false); play(range?.from ?? 0); }
-        }}>{activeAyah ? 'Stop recitation' : 'Play recitation'}</Button>
-        ) : (
+        {audioVerses[0]?.audio ? (<>
+          <button type="button" className={s.play} aria-label={activeAyah ? 'Stop recitation' : 'Play recitation'} onClick={() => {
+            if (activeAyah) { playNextPage.current = false; stop(); }
+            else { setAudioError(false); play(range?.from ?? 0); }
+          }}>
+            {activeAyah
+              ? <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+              : <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 001.5.86l10.5-6.5a1 1 0 000-1.72L9.5 4.64A1 1 0 008 5.5z" /></svg>}
+          </button>
+          <span className={s.nowPlaying}>
+            <button type="button" className={s.reciter} onClick={() => setSettingsOpen(true)} aria-label={'Reciter: ' + (reciter?.name ?? '') + '. Change in Reading settings'}>
+              {reciter?.name}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <span className={s.nowWhat}>{activeAyah ? 'Ayah ' + activeAyah : firstKey ? surahName(firstKey) : ''}</span>
+          </span>
+        </>) : (
           <p className={s.audioNote}>{reciters.isError ? 'Recitation is unavailable right now.' : reciter ? 'There’s no recitation for this page yet.' : 'Choose a reciter in Reading settings to listen.'}</p>
         )}
         <audio ref={player} preload="none" onError={() => { setActiveAyah(null); setActiveWord(null); setAudioError(true); }}
@@ -556,7 +572,28 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         onStep={(key) => void stepAyah(key)} cardName={cardName} hideCard={hideCard}
         onClose={() => { stepRequest.current++; setOpenAyah(null); }} />}
 
-      {memoriseTo && reading.data && !immersive && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
+      {!immersive && <nav className={s.tools} aria-label="Reader tools">
+        {onBookmark && firstKey && reading.data && <button type="button" className={s.tool} aria-pressed={pageBookmarked}
+          onClick={() => void onBookmark(firstKey, page, !pageBookmarked)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill={pageBookmarked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
+          {pageBookmarked ? 'Bookmarked' : 'Bookmark'}
+        </button>}
+        <button type="button" className={s.tool} disabled={savingSettings || locked}
+          onClick={() => void updateSettings(settings.mode === 'mushaf' ? { mode: 'verse', show_translation: true } : { mode: 'mushaf' })}>
+          {settings.mode === 'mushaf'
+            ? <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h8M8 3v2M10 5c-1 4-3.5 7-6 8.5M6 9c1.2 2 3 3.6 5 4.5M13 21l4-10 4 10M14.5 17.5h5" /></svg>
+            : <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14" /></svg>}
+          {settings.mode === 'mushaf' ? 'Translation' : 'Mushaf page'}
+        </button>
+        {memoriseTo && reading.data && <Link className={s.tool} to={memorisePath(memoriseTo, null, page, 'reader')}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4a3 3 0 00-3 3 3 3 0 00-2 5 3 3 0 002 5 3 3 0 006 1V5a3 3 0 00-3-1zM15 4a3 3 0 013 3 3 3 0 012 5 3 3 0 01-2 5 3 3 0 01-6 1" /></svg>
+          Memorise
+        </Link>}
+        <button type="button" className={s.tool} onClick={toggleControls}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" /></svg>
+          Full page
+        </button>
+      </nav>}
       <div className={s.footer} hidden={immersive}>
         {focusTo && !locked && <ButtonLink variant="secondary" to={focusTo}>Start focus session</ButtonLink>}
         {browsing && initialPlace ? <TextLink to={initialPlace.trackedTo}>Resume at page {start.page}</TextLink> : saveState === 'saved' ? <>
