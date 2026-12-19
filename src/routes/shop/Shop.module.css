@@ -60,3 +60,9 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .mine > li:last-child { border-bottom: 0; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.hold, .notice) { background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border); }
+
+/* SHOW-REWARDS: how coins are earned. */
+.closed { margin: 16px 0 0; font-size: var(--fs-body); line-height: 1.375rem; }
+.earn { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.earn > li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); line-height: 1.375rem; }
+.earnCoins { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }

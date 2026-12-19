@@ -144,3 +144,23 @@ describe('G-05: the admin’s side', () => {
     expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
   });
 });
+
+describe('SHOW-REWARDS: how coins are earned', () => {
+  const stats = (coins: number) => ({ stats: { coins, xp: 0, streak: 0, best_streak: 0 } });
+  const rules = () => screen.getByRole('region', { name: 'How you earn coins' });
+
+  it('closed, with 0 coins: the balance from the day engine, and the real rules', async () => {
+    answers(() => ({ open: false }), { my_day: () => stats(0) });
+    renderApp('/you/shop');
+    expect(await screen.findByText(/isn’t open yet/)).toBeTruthy();
+    expect((await screen.findByText('Your coins')).parentElement?.textContent).toContain('0');
+    expect(rules().textContent).toBe('How you earn coinsA day on track+1 coinA perfect day+3 coinsYour buddy has a perfect day+1 coin');
+  });
+
+  it('open: the rules show under the rewards; an empty shop still says no rewards yet', async () => {
+    answers(() => open({ coins: 0, rank: 0, rewards: [] }));
+    renderApp('/you/shop');
+    expect(await screen.findByText(/No rewards yet/)).toBeTruthy();
+    expect(within(rules()).getAllByRole('listitem')).toHaveLength(3);
+  });
+});

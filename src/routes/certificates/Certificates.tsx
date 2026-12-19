@@ -1,22 +1,29 @@
 import { Link } from 'react-router-dom';
+import { FlatMedal } from '../../components/medal/MedalPicture';
 import { SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useMyDay } from '../../lib/today';
 import { issuedOn, useMyCertificates } from '../../lib/certificates';
+import { medalCase, medalLeft, medalsEnabled } from '../../lib/medals';
 import s from './Certificates.module.css';
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
-/** G-06: your certificates, newest first; each opens to print or save as PDF. */
+/**
+ * G-06: your certificates, newest first; each opens to print or save as PDF. SHOW-REWARDS: then every belt and
+ * streak still to earn, what its medal looks like and what it takes, and (with medals on) the way to the case.
+ */
 export function Component() {
   const auth = useAuth();
   const list = useMyCertificates(auth.user?.id ?? null);
   const space = useSpace();
-  const xp = useMyDay(space.id, auth.user?.id ?? null).data?.stats.xp ?? 0;
+  const stats = useMyDay(space.id, auth.user?.id ?? null).data?.stats;
+  const xp = stats?.xp ?? 0;
+  const ahead = list.data ? medalCase(list.data).ahead : [];
   return (
     <>
-      <SubHeader title="Certificates" subline="Belts and milestones, each with a public code" backTo="/you" />
+      <SubHeader title="Medals and certificates" subline="Belts and milestones, each with a public code" backTo="/you" />
       <div className={s.body}>
         {list.isError && (
           <p className={s.muted} role="alert">
@@ -54,6 +61,28 @@ export function Component() {
             </li>
           ))}
         </ul>
+        {medalsEnabled && list.data && (
+          <Link to="/you/medals" className={s.row}>
+            <span className={s.rowTitle}>See every medal</span>
+            <span className={s.rowSub}>Yours in colour, to turn over, and the ones still ahead</span>
+          </Link>
+        )}
+        {ahead.length > 0 && (
+          <section aria-labelledby="still-to-earn">
+            <h2 id="still-to-earn" className={s.h2}>Still to earn</h2>
+            <ul className={s.ahead}>
+              {ahead.map((m) => (
+                <li key={m.id} className={s.aheadRow}>
+                  <span className={s.aheadMedal}><FlatMedal medal={m} /></span>
+                  <span className={s.aheadText}>
+                    <span className={s.rowTitle}>{m.title}</span>
+                    <span className={s.rowSub}>{m.how}{medalLeft(m, stats) ? ` · ${medalLeft(m, stats)}` : ''}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

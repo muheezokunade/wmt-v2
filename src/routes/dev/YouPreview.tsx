@@ -6,6 +6,7 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
+import { certificatesKey, type Certificate } from '../../lib/certificates';
 import { membershipKey, planChoicesKey } from '../../lib/membership';
 import { mySpacesKey } from '../../lib/spaces';
 import { StoreContext } from '../../lib/store';
@@ -23,6 +24,8 @@ import { makeStore } from './storeSample';
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
+ * SHOW-REWARDS: /dev/you/certificates (a Yellow belt and a 30-day streak earned); ?zero anywhere for a member with
+ *   0 XP, 0 coins and no certificates (with /dev/you/shop, coins 0; ?zero&closed for the closed shop's balance).
  * HOWTO-VIDEOS: /dev/you/how-to (?member hides the two admin videos; ?video=02-today opens one).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * PLANS-UI: /dev/you/membership?plans (in the trial: choose a 3, 6 or 12-month plan at the first payment, as once
@@ -54,7 +57,17 @@ export function YouPreview() {
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     // MT-07: ?whatsapp=off, waiting or on.
     qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
-    if (params.has('week')) {
+    const cert = (id: string, kind: Certificate['kind'], title: string, issued_at: string): Certificate =>
+      ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });
+    qc.setQueryData(certificatesKey(USER.id), params.has('zero') ? []
+      : [cert('c2', 'streak', '30 days in a row', '2026-11-30T09:00:00Z'), cert('c1', 'belt', 'Yellow belt', '2026-10-12T09:00:00Z')]);
+    if (params.has('zero')) {
+      const day = '2026-12-17';
+      qc.setQueryData(myDayKey(SPACE.id, USER.id), {
+        day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
+        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,
+      } satisfies MyDay);
+    } else if (params.has('week')) {
       // A Thursday, so the seven boxes show closed days, today and days to come.
       const day = '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {

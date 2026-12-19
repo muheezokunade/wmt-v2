@@ -21,7 +21,7 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'goals-year', path: '/goals/year', heading: 'Goals' },
   { name: 'grow-learn', path: '/grow/learn', heading: 'Grow' },
   { name: 'grow-money', path: '/grow/money', heading: 'Grow' },
-  { name: 'you-certificates', path: '/you/certificates', heading: 'Certificates' },
+  { name: 'you-certificates', path: '/you/certificates', heading: 'Medals and certificates' },
   { name: 'admin-members', path: '/admin/members', heading: 'Members' }, // the test member isn't an admin: the refusal
   // D-11: the first 10 days, each step as it looks (viewing doesn't change anything).
   { name: 'welcome-1', path: '/welcome/1' },

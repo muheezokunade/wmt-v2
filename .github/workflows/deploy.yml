@@ -83,6 +83,7 @@ jobs:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
           MOTION_ON: ${{ vars.MOTION_ON }}
+          MEDALS_ON: ${{ vars.MEDALS_ON }}
           GOOGLE_BUTTON_ON: ${{ vars.GOOGLE_BUTTON_ON }}
           GOOGLE_BUTTON_TEST_BRANCH: ${{ vars.GOOGLE_BUTTON_TEST_BRANCH }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
@@ -99,6 +100,11 @@ jobs:
           if [ "$TARGET" = "production" ] && [ "$MOTION_ON" != "true" ]; then motion=false; else motion=true; fi
           echo "VITE_MOTION=${motion}" >> "$GITHUB_ENV"
           echo "Motion: ${motion}"
+          # SHOW-REWARDS: the medal case (G-18) is on in previews and off in production until the repository variable
+          # MEDALS_ON is set to true. Certificates and what's still to earn show either way.
+          if [ "$TARGET" = "production" ] && [ "$MEDALS_ON" != "true" ]; then medals=false; else medals=true; fi
+          echo "VITE_MEDALS=${medals}" >> "$GITHUB_ENV"
+          echo "Medals: ${medals}"
           # B-17 route D: Google's own sign-in button. Off everywhere until Muheez sets the repository variable
           # GOOGLE_BUTTON_ON to true (after the real-phone test), and on one test preview only: the branch named in
           # GOOGLE_BUTTON_TEST_BRANCH, whose address is in Google's authorised origins. Every other preview keeps

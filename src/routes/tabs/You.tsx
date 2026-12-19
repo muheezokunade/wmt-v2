@@ -10,7 +10,6 @@ import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
 import { usePlatformConsoleOpen } from '../../lib/platform';
 import { count, useShop } from '../../lib/shop';
-import { medalsEnabled } from '../../lib/medals';
 import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
@@ -21,7 +20,7 @@ const fmt = (n: number) => n.toLocaleString('en-GB');
 /**
  * You (07 C18; canvas You): profile with streak, belt and XP; this week; belt journey; rows;
  * sign out. Streak, XP and this week come from the day engine (D-03) through my_day (D-02).
- * Medals (G-18) show once VITE_MEDALS is on.
+ * Medals and certificates share one row (SHOW-REWARDS); the medal case shows once VITE_MEDALS is on.
  */
 export function Component() {
   const unread = useUnreadCount();
@@ -150,13 +149,12 @@ export function Component() {
           {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
           {shop.data?.open
             ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
-            : <Row title="Coins" subline="Balance, spend and send" tag="soon" />}
-          <Row title="History and insights" subline="Every day since you joined" tag="soon" />
-          <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
+            : <Row title="Coins" subline="Your balance, and how you earn them" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
+          {/* QA-1d: rows for what isn't built yet (History and insights, Invite a friend) stay hidden until it is. */}
           {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
-          {medalsEnabled && <Row title="Medals" subline="For belts, streaks and seasons" to="/you/medals" />}
-          <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
+          {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
+          <Row title="Medals and certificates" subline="Every belt and milestone, earned or still ahead" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
           {/* HOWTO-VIDEOS: at the top of the admin tools, the two admin videos. */}

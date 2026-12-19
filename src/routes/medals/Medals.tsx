@@ -5,7 +5,7 @@ import { FlatMedal, MedalPicture } from '../../components/medal/MedalPicture';
 import { Button, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { useMyCertificates } from '../../lib/certificates';
-import { medalCase, medalDay, medalsEnabled, type Medal } from '../../lib/medals';
+import { medalCase, medalDay, medalLeft, medalsEnabled } from '../../lib/medals';
 import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import s from './Medals.module.css';
@@ -54,7 +54,7 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
                     <li key={m.id} className={s.medal}>
                       <FlatMedal medal={m} />
                       <span className={s.title}>{m.title}</span>
-                      <span className={s.line}>{left(m, stats) ?? m.how}</span>
+                      <span className={s.line}>{medalLeft(m, stats) ?? m.how}</span>
                     </li>
                   ))}
                 </ul>
@@ -65,14 +65,6 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
       </div>
     </>
   );
-}
-
-/** How far off it is, once there's something to count from. */
-function left(medal: Medal, stats: { xp: number; streak: number } | undefined): string | null {
-  if (!stats) return null;
-  const goal = Number(medal.design.figure.replace(/,/g, ''));
-  const [now, unit] = medal.design.emblem === 'belt' ? [stats.xp, 'XP'] : [stats.streak, goal - stats.streak === 1 ? 'day' : 'days'];
-  return now > 0 && now < goal ? `${(goal - now).toLocaleString('en-GB')} ${unit} to go` : null;
 }
 
 const Failed = ({ again, busy }: { again: () => void; busy: boolean }) => (
