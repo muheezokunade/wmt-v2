@@ -22,6 +22,8 @@ import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, use
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
+import { WatchHow } from '../../components/HowTo';
+import type { HowToId } from '../../lib/howto';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
@@ -96,7 +98,8 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
   return now + offset;
 }
 
-type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void } };
+// HOWTO-VIDEOS: a card can offer a how-to video under its action.
+type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
 
 export function Component() {
   const themed = useThemed();
@@ -322,7 +325,7 @@ export function Component() {
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
   const blocked = Boolean(miss?.blocked) || feeOverdue;
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   const sleptOffDay = ownMiss && sleptOff.data?.enabled && sleptOff.data.available ? ownMiss.day : null;
@@ -365,6 +368,7 @@ export function Component() {
       id: 'first-day',
       text: `Welcome${first ? `, ${first}` : ''}. Your first day starts tomorrow${preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.`,
       action: { label: "See tomorrow's plan", onClick: showPlan },
+      howto: '02-today',
     });
   }
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
@@ -552,6 +556,7 @@ export function Component() {
             {sleptOffDay && card.id.startsWith('miss:') && userId && (
               <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
             )}
+            {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}
 
@@ -764,6 +769,7 @@ export function Component() {
                 Later
               </Button>
             </div>
+            {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}
 
