@@ -216,7 +216,7 @@ with no PR, and a failed after-merge check.
 
 ## Every workflow
 
-Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is missing from this list.
+Generated from `.github/workflows` on 18 Dec (`actionlint.yml` added 19 Dec). The test fails if a workflow is missing from this list.
 
 | Workflow | On a pull request | Also runs | Private mode (`CI_MODE=private`) |
 |---|---|---|---|
@@ -230,6 +230,7 @@ Generated from `.github/workflows` on 18 Dec. The test fails if a workflow is mi
 | `a07-gender-lock.yml` | when its files change | push to a-07-gender-*, by hand | gate on main: skips the PR, started once after the merge that touched its paths |
 | `a07-member-roles.yml` | when its files change | push to a-07-*, by hand | gate on main: skips the PR, started once after the merge that touched its paths |
 | `accounts.yml` | when its files change | schedule, by hand | no environment; `STAGING_`/`PRODUCTION_` names |
+| `actionlint.yml` | when a workflow or its check changes | push to main (same paths), by hand | unchanged (about a minute, no secrets) |
 | `alert-drill.yml` | never | by hand | unchanged |
 | `ap01-readiness.yml` | when its files change | push to ap-01-readiness*, by hand | gate on main: skips the PR, started once after the merge that touched its paths |
 | `ap06-regression.yml` | when its files change | push to main | unchanged |
