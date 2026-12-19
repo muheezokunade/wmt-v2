@@ -1,6 +1,8 @@
 import { Link, useParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
 import { Medal3D } from '../../components/medal/Medal3D';
+import { MedalArt } from '../../components/medal/MedalArt';
+import { artFor } from '../../lib/medalArt';
 import { FlatMedal, MedalPicture } from '../../components/medal/MedalPicture';
 import { Button, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -38,7 +40,7 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
                 {earned.map((m) => (
                   <li key={m.id}>
                     <Link to={`${base}/${m.id}`} className={s.medal}>
-                      <MedalPicture medal={m} name={name} />
+                      {(() => { const art = artFor(m); return art ? <MedalArt art={art} /> : <MedalPicture medal={m} name={name} />; })()}
                       <span className={s.title}>{m.title}</span>
                       <span className={s.line}>{medalDay(m.earned!.on)}</span>
                     </Link>
@@ -52,7 +54,7 @@ export function Case({ base = '/you/medals', backTo = '/you' }: { base?: string;
                 <ul className={s.grid}>
                   {ahead.map((m) => (
                     <li key={m.id} className={s.medal}>
-                      <FlatMedal medal={m} />
+                      {(() => { const art = artFor(m); return art ? <MedalArt art={art} locked /> : <FlatMedal medal={m} />; })()}
                       <span className={s.title}>{m.title}</span>
                       <span className={s.line}>{medalLeft(m, stats) ?? m.how}</span>
                     </li>
@@ -85,7 +87,11 @@ export function One({ base = '/you/medals' }: { base?: string }) {
         {certificates.data && !medal && <div><p>That medal isn’t in your case.</p><ButtonLink to={base} variant="secondary">See your medals</ButtonLink></div>}
         {medal && (
           <div className={s.one}>
-            <Medal3D key={medal.id} medal={medal} name={name} />
+            {/* MEDAL-ART: Muheez's picture where the medal has one; the turning drawing for the rest. */}
+            {(() => {
+              const art = artFor(medal);
+              return art ? <div className={s.oneArt}><MedalArt art={art} large label={`${medal.title} medal`} /></div> : <Medal3D key={medal.id} medal={medal} name={name} />;
+            })()}
             {medal.earned!.detail && <p className={s.detail}>{medal.earned!.detail}</p>}
             <Link to={`/you/certificates/${medal.id}`} className={s.certificate}>See its certificate</Link>
           </div>

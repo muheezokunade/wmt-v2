@@ -9,6 +9,11 @@ vi.mock('../../lib/goals', async (importOriginal) => {
   return { ...real, saveGoal: vi.fn(), dropGoal: vi.fn(), confirmMonthPlan: vi.fn() };
 });
 
+vi.mock('../../lib/actionTime', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/actionTime')>();
+  return { ...real, setActionTime: vi.fn().mockResolvedValue(undefined) };
+});
+
 const MID_MONTH = new Date(2027, 0, 15, 10, 0); // 15 Jan, 10:00: window closed
 const LAST_DAY = new Date(2027, 0, 31, 13, 0); // 31 Jan, 13:00: February's window open
 
@@ -156,6 +161,20 @@ describe('Add or edit a goal (D-01)', () => {
     expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('PLACE-ACTIONS: mid-month, with the goal locked, its action\'s time of day still changes at once, from today', async () => {
+    const user = userEvent.setup();
+    const { setActionTime } = await import('../../lib/actionTime');
+    withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
+    const first = GOAL.actions[0]!;
+    await user.click(await screen.findByRole('button', { name: `When do you usually do ${first.title}?` }));
+    const sheet = screen.getByRole('dialog', { name: 'When do you usually do this?' });
+    await user.click(within(sheet).getByRole('radio', { name: 'After Isha' }));
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(setActionTime).toHaveBeenCalledWith(first.id, 'after_isha', null);
+    expect(await screen.findByText(/after Isha/)).toBeTruthy();
+    expect(goals.saveGoal).not.toHaveBeenCalled();
   });
 
   it('on the 1st before noon, edits save and start that day', async () => {

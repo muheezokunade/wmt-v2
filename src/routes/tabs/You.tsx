@@ -152,8 +152,9 @@ export function Component() {
           {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
           {shop.data?.open
             ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
-            : <Row title="Coins" subline="Your balance, and how you earn them" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
-          {/* QA-1d: History and insights stays hidden until it's built. INVITE-1: Invite a friend, where the Space has it on. */}
+            : <Row title="Coins" subline="Your balance, what you earned and spent" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
+          {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
+          <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
           {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
           {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />

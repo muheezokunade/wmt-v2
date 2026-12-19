@@ -1,0 +1,41 @@
+/* FINISH-YOU: History and insights. */
+.body { padding: 0 var(--page-x) 24px; }
+.empty { margin: 20px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-muted); }
+.h2 { margin: 28px 0 0; font-size: var(--fs-subtitle); font-weight: 700; }
+
+.facts { margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-button); overflow: hidden; }
+.facts > div { padding: 12px 14px; background: var(--surface); }
+.facts dt { font-size: var(--fs-small); color: var(--ink-muted); }
+.facts dd { margin: 2px 0 0; font-size: var(--fs-row); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.totals { margin: 10px 0 0; width: 100%; border-collapse: collapse; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.totals th, .totals td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; }
+.totals th:first-child { text-align: left; font-weight: 600; }
+.totals thead th { font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }
+
+.legend { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-small); color: var(--ink-muted); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 3px; }
+
+.month { margin: 20px 0 0; }
+.monthName { margin: 0 0 8px; font-size: var(--fs-row); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.weekday { text-align: center; font-size: var(--fs-tag); font-weight: 700; color: var(--ink-muted); }
+.cell { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: var(--radius-button); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
+
+/* The day's mark: colour plus, for the two that matter most, a second cue that isn't colour. */
+.on_track { background: var(--accent); color: var(--look-box-ink, #fff); }
+.missed { background: var(--surface); color: var(--danger); box-shadow: inset 0 0 0 2px var(--danger); }
+.free { background: var(--chip); color: var(--ink-muted); }
+.leave { background: var(--tint-learn); color: var(--label-learn); }
+.slept_off { background: var(--tint-rewards); color: var(--label-rewards); box-shadow: inset 0 0 0 2px var(--label-rewards); }
+.none { color: var(--ink-muted); }
+.dot.missed, .dot.slept_off { box-shadow: inset 0 0 0 2px currentColor; }
+.dot.missed { color: var(--danger); }
+.dot.slept_off { color: var(--label-rewards); }
+
+@media (prefers-contrast: more) {
+  .free, .leave { box-shadow: inset 0 0 0 1px var(--ink-muted); }
+}
+/* Dawn's accent is too light for white day numbers (3.96:1), so on-track days use the deeper teal there. */
+:global(html[data-look="dawn"]) .on_track { background: #0f6e62; color: #fff; }

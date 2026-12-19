@@ -16,6 +16,7 @@ import { seedOwnerSettings } from './ownerSettingsSample';
 import { seedPlatform } from './platformSample';
 import { seedShop } from './shopSample';
 import { seedInvites } from './invitesSample';
+import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 
 /**
@@ -32,6 +33,7 @@ import { makeStore } from './storeSample';
  * PLANS-UI: /dev/you/membership?plans (in the trial: choose a 3, 6 or 12-month plan at the first payment, as once
  *   long_plans is on); ?plans&paid (an active monthly member: move to a longer plan from the next payment).
  * INVITE-1: /dev/you/invite (?zero, ?off, ?nocode) and /dev/you/invites-admin (?zero).
+ * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -179,6 +181,7 @@ export function YouPreview() {
     if (window.location.pathname.endsWith('/platform')) seedPlatform(qc, params);
     if (params.has('shop') || window.location.pathname.includes('/shop')) seedShop(qc, SPACE.id, USER.id, params);
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
+    seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });

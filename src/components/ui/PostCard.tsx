@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { POST_KINDS, REACTION_PATHS, reactionCountText, type PostKind } from './constants';
 import { PersonIcon, ReplyIcon, ShareIcon } from './icons';
 import s from './Social.module.css';
@@ -22,7 +22,38 @@ type PostCardProps = {
   onViewReplies?: () => void;
 };
 
-/** A Community post: big tinted card, one reaction, replies (07 A3). */
+/** Up to this many characters, a post reads as a big quote; longer ones read as body text (RANT-READ). */
+export const SHORT_POST = 140;
+
+/** A post's words: long ones show 8 lines with "Read more", and keep their paragraphs (RANT-READ, Muheez 19 Dec). */
+function PostText({ text }: { text: string }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (open || !el) return;
+    const measure = () => setLong(el.scrollHeight > el.clientHeight + 2);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [open, text]);
+  const short = text.trim().length <= SHORT_POST;
+  return (
+    <>
+      <p ref={box} className={s.text} data-short={short || undefined} data-clamped={(!open && !short) || undefined}>{text}</p>
+      {!short && (long || open) && (
+        <button type="button" className={s.readMore} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Show less' : 'Read more'}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** A Community post: tinted card, one reaction, replies (07 A3). */
 export function PostCard(p: PostCardProps) {
   const k = POST_KINDS[p.kind];
   const count = p.othersCount + (p.reacted ? 1 : 0);
@@ -50,7 +81,7 @@ export function PostCard(p: PostCardProps) {
       </div>
       <div className={s.card}>
         <span className={s.label}>{k.label}</span>
-        <p className={s.text}>{p.text}</p>
+        <PostText text={p.text} />
         {p.attachment}
       </div>
       <div className={s.actions}>

@@ -212,3 +212,12 @@
 /* The line goes through the title only, not the time or the MUST tag (inline blocks don't inherit it). */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .must { display: inline-block; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .taskDone .taskTime { display: inline-block; width: 100%; }
+
+/* PLACE-ACTIONS: "···" beside an action opens "When do you usually do this?" (a long press on the row does too). */
+.taskWrap { display: flex; align-items: stretch; }
+.taskWrap > .task { flex: 1; min-width: 0; }
+.taskMore {
+  flex: none; width: 40px; min-height: 52px; display: grid; place-items: center; padding: 0;
+  border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer;
+}
+.taskMore:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }

@@ -112,6 +112,8 @@ export const routes: RouteObject[] = [
       // G-05: rewards for earned coins (behind the coin_shop flag).
       // INVITE-1: Invite a friend.
       { handle: { title: "Invite a friend" }, path: '/you/invite', lazy: () => import('../routes/you/InviteFriend') },
+      // FINISH-YOU: every day since she joined.
+      { handle: { title: "History and insights" }, path: '/you/history', lazy: () => import('../routes/you/History') },
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.
       { handle: { title: "Our manifesto" }, path: '/you/manifesto', lazy: () => import('../routes/manifesto/Manifesto') },
