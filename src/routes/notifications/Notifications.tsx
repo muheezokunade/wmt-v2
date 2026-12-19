@@ -22,6 +22,8 @@ const PATHS: Record<Badge, string> = {
   people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
   bell: 'M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0',
+  medal: 'M8 3h8l-2.5 6h-3zM12 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM12 13v4',
+  reply: 'M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z',
 };
 function Icon({ badge }: { badge: Badge }) {
   return (
@@ -71,7 +73,7 @@ export function Component() {
       <li key={row.key}>
         <button type="button" className={s.row} onClick={() => open(row)}>
           <span className={s.circle} aria-hidden="true">
-            {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title)} />}
+            {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title, row.topic)} />}
           </span>
           <span className={s.text}>
             {row.title}

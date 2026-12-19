@@ -11,6 +11,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
 export type InboxItem = {
   id: string;
   kind: 'morning' | 'nudge' | 'last_call' | 'deadline' | 'system';
+  /** NOTIF-1/2/3: what it's about (a member can turn each off); null for the older reminders. */
+  topic?: string | null;
   title: string;
   body: string;
   url: string;
@@ -30,7 +32,7 @@ export function useInbox() {
     queryFn: async (): Promise<InboxItem[]> => {
       const { data, error } = await supabase()
         .from('notifications')
-        .select('id, kind, title, body, url, read_at, send_after')
+        .select('id, kind, title, body, url, read_at, send_after, topic')
         .lte('send_after', new Date().toISOString())
         .order('send_after', { ascending: false })
         .limit(100);
@@ -80,7 +82,7 @@ export async function markRead(ids?: string[]): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export type InboxRow = { key: string; ids: string[]; title: string; body: string; url: string; at: string; unread: boolean; count: number; kind: InboxItem['kind'] };
+export type InboxRow = { key: string; ids: string[]; title: string; body: string; url: string; at: string; unread: boolean; count: number; kind: InboxItem['kind']; topic?: string | null };
 export type InboxGroups = { today: InboxRow[]; yesterday: InboxRow[]; earlier: InboxRow[] };
 
 const localDay = (iso: string, timeZone?: string) =>
@@ -103,7 +105,7 @@ export function groupInbox(items: InboxItem[], now = Date.now(), timeZone?: stri
       row.unread ||= !item.read_at;
       continue;
     }
-    const next: InboxRow = { key, ids: [item.id], title: item.title, body: item.body, url: item.url, at: item.send_after, unread: !item.read_at, count: 1, kind: item.kind };
+    const next: InboxRow = { key, ids: [item.id], title: item.title, body: item.body, url: item.url, at: item.send_after, unread: !item.read_at, count: 1, kind: item.kind, topic: item.topic ?? null };
     byKey.set(key, next);
     group.push(next);
   }
@@ -111,9 +113,16 @@ export function groupInbox(items: InboxItem[], now = Date.now(), timeZone?: stri
 }
 
 /** The badge says what kind of item it is (review on #45): clock, sun, mic, receipt, people, target, bell. */
-export type Badge = 'clock' | 'sun' | 'mic' | 'receipt' | 'people' | 'target' | 'bell';
-export function badgeFor(kind: InboxItem['kind'], title: string): Badge {
+export type Badge = 'clock' | 'sun' | 'mic' | 'receipt' | 'people' | 'target' | 'bell' | 'medal' | 'reply';
+export function badgeFor(kind: InboxItem['kind'], title: string, topic?: string | null): Badge {
   if (kind === 'last_call') return 'clock';
+  // NOTIF-1/2/3: voice notes waiting, a buddy's voice note and the morning after a miss are about a voice note; a
+  // nudge from the family is about people.
+  if (topic === 'voice_notes_waiting' || topic === 'missed_day') return 'mic';
+  if (topic === 'buddy') return /voice note/i.test(title) ? 'mic' : 'people';
+  // NOTIF-4/5: a belt or a medal, and a reply on her rant or du'a.
+  if (topic === 'belt' || topic === 'medal') return 'medal';
+  if (topic === 'reply') return 'reply';
   if (kind === 'morning') return 'sun';
   if (kind === 'nudge') return 'target';
   if (kind === 'deadline') return /donation|proof/i.test(title) ? 'receipt' : 'mic';

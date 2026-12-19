@@ -70,13 +70,20 @@ export function timeZones(): string[] {
   return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
 }
 
-/** G-17: where the member prays, for the times on Today's arc. */
+/**
+ * G-17: where the member prays, for the times on Today's arc. SALAH-LOC: typing a city replaces her location (its row
+ * is removed, so the city is used); saving only the method keeps the location.
+ */
 export async function savePrayerPlace(userId: string, city: string, country: string, method: number): Promise<void> {
   const { error } = await supabase()
     .from('profiles')
     .update({ prayer_city: city.trim() || null, prayer_country: country.trim() || null, prayer_method: method })
     .eq('id', userId);
   if (error) throw new Error(error.message);
+  if (city.trim() && country.trim()) {
+    const { error: cleared } = await supabase().rpc('clear_prayer_location');
+    if (cleared) throw new Error(cleared.message);
+  }
 }
 
 export async function requestAccountDeletion(): Promise<void> {

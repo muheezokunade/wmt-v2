@@ -38,8 +38,8 @@ describe('AUD2-11: app errors leave Sentry quota for real alarms', () => {
     exception: { values: [{ type, value, stacktrace: { frames } }] },
   });
 
-  it('AUD2-11: samples a quarter of app errors in production and all of them elsewhere', () => {
-    expect(appSampleRate('production')).toBe(0.25);
+  it('AUD3-SENTRY: sends every app error during the beta, in production too', () => {
+    expect(appSampleRate('production')).toBe(1);
     expect(appSampleRate('staging')).toBe(1);
     expect(appSampleRate(undefined)).toBe(1);
   });

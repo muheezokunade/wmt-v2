@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, SubHeader, Toggle } from '../../components/ui';
+import { Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
 import { hasFamilyConsent, useFamilyConsent } from '../../lib/onboarding';
 import { useAuth } from '../../lib/auth';
+import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notificationTopics';
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
 import { buildMyDataZip, profileKey, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
+import { UseMyLocation } from '../../components/UseMyLocation';
 import { MoveMe } from './MoveMe';
 import { LookPicker } from './LookPicker';
 import { ReportProblem } from './ReportProblem';
@@ -35,6 +38,9 @@ export function Component() {
   const spaces = useMySpaces(userId);
   const salahMust = useSalahMust(space.id, userId);
   const quranLanguage = useQuranLanguage(space.id, userId ?? undefined);
+  const topicsOff = useTopicsOff(userId);
+  const setTopic = useSetTopic(userId);
+  const runsSpace = space.role === 'owner' || space.role === 'admin';
 
   const [firstName, setFirstName] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -71,6 +77,7 @@ export function Component() {
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [method, setMethod] = useState(3);
+  const prayerLocation = usePrayerLocation(userId);
 
   useEffect(() => {
     if (profile.data) {
@@ -220,8 +227,22 @@ export function Component() {
 
         <section className={s.section} aria-labelledby="prayer-h">
           <h2 id="prayer-h">Prayer times</h2>
+          {/* SALAH-LOC: from the phone's location, rounded; a typed city replaces it. */}
+          {prayerLocation.data ? (
+            <div className={s.locationNow}>
+              <p className={s.help} role="status">Using your location: {locationLabel(prayerLocation.data)}. Typing a city below replaces it.</p>
+              <TextButton disabled={busy !== null} onClick={() => void run('prayer-location', async () => {
+                await clearPrayerLocation();
+                await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
+              }, 'Your location is no longer used. Your city is used instead.')}>
+                Stop using my location
+              </TextButton>
+            </div>
+          ) : userId && (
+            <UseMyLocation userId={userId} method={method} day={todayIn(profile.data?.time_zone)} onDone={() => setSaved('Prayer times now come from your location.')} />
+          )}
           <label className={s.label} htmlFor="prayer-city">
-            City
+            {prayerLocation.data ? 'Or a city' : 'Or type your city'}
           </label>
           <input id="prayer-city" className={s.input} maxLength={80} placeholder="Lagos" value={city} onChange={(e) => setCity(e.target.value)} />
           <label className={s.label} htmlFor="prayer-country">
@@ -242,7 +263,10 @@ export function Component() {
             <Button
               variant="secondary"
               disabled={busy !== null || (city.trim().length > 0) !== (country.trim().length > 0)}
-              onClick={() => void run('prayer', () => savePrayerPlace(userId as string, city, country, method), 'Prayer times saved.')}
+              onClick={() => void run('prayer', async () => {
+                await savePrayerPlace(userId as string, city, country, method);
+                await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
+              }, 'Prayer times saved.')}
             >
               Save prayer times
             </Button>
@@ -319,6 +343,17 @@ export function Component() {
                       : 'Checking this device…'}
             </p>
           )}
+          {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
+          {NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+            <Toggle
+              key={t.topic}
+              title={t.title}
+              subline={t.subline}
+              checked={!topicsOff.data?.has(t.topic)}
+              disabled={!topicsOff.data || setTopic.isPending}
+              onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setError("We couldn't save that. Please try again.") })}
+            />
+          ))}
           {push === 'on' && testPushAvailable() && (
             <>
               <p className={s.help}>Check it works: we'll send the last-call reminder to every device you've turned on.</p>
