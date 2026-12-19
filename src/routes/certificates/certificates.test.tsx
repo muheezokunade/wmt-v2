@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
 import { profileKey } from '../../lib/you';
 import { TEST_USER, renderApp } from '../../test/renderApp';
@@ -9,6 +9,8 @@ const CERT: Certificate = {
   id: 'c1', kind: 'belt', title: 'Yellow belt', detail: 'Reached with 1,020 XP', code: 'WMT-7KQ4-X9',
   issued_at: '2027-03-10T12:00:00Z', revoked_at: null,
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('certificates (G-06)', () => {
   it('anyone, signed out, can check a code at /verify/:code', async () => {
@@ -48,7 +50,27 @@ describe('certificates (G-06)', () => {
     expect(await screen.findByRole('article', { name: 'Certificate: Yellow belt' })).toBeTruthy();
     expect(screen.getByText('Maryam')).toBeTruthy();
     expect(screen.getByText(/\/verify\/WMT-7KQ4-X9/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save as PDF or print' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save as picture' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print' })).toBeTruthy();
+  });
+
+  it('CERT-PDF: in the home-screen app, Save as picture and no Print (window.print does nothing there)', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(display-mode: standalone)', media: q, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    const one = renderApp('/you/certificates/c1');
+    one.queryClient.setQueryData(certificatesKey(TEST_USER.id), [CERT]);
+    one.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' });
+    expect(await screen.findByRole('button', { name: 'Save as picture' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Save as PDF or print/ })).toBeNull();
+  });
+
+  it('CERT-PDF: where the phone can share a file, Share certificate comes first', async () => {
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share: vi.fn(), canShare: () => true }));
+    const one = renderApp('/you/certificates/c1');
+    one.queryClient.setQueryData(certificatesKey(TEST_USER.id), [CERT]);
+    one.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' });
+    const buttons = await screen.findAllByRole('button', { name: /Share certificate|Save as picture|Print/ });
+    expect(buttons.map((b) => b.textContent)).toEqual(['Share certificate', 'Save as picture', 'Print']);
   });
 
   it('shows an empty list kindly', async () => {

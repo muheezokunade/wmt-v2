@@ -140,7 +140,8 @@ export const STARTER_PLAN: StarterAction[] = [
     goal: one('Walk every day', 'health', 30, 'walks', { title: 'Walk for 20 minutes', schedule: 'daily', days: null, anchor: 'after_asr', at_time: null, must: false }) },
   { key: 'sleep', label: 'Phone away by 10pm', pillar: 'health', when: 'Evening', focus: ['sleep', 'family', 'character'],
     goal: one('Sleep earlier', 'health', 30, 'nights', { title: 'Phone away by 10pm', schedule: 'daily', days: null, anchor: 'evening', at_time: null, must: false }) },
-  { key: 'focus', label: 'One focused work session', pillar: 'work', when: 'Morning', focus: ['career', 'business', 'study', 'finances'],
+  // QA-1b (#27, 19 Dec): weekdays only (Mon–Fri), so it isn't in a Saturday or Sunday plan; say so here.
+  { key: 'focus', label: 'One focused work session', pillar: 'work', when: 'Weekday mornings', focus: ['career', 'business', 'study', 'finances'],
     goal: one('Do focused work', 'work', 20, 'focused sessions', { title: 'One focused work session', schedule: 'weekdays', days: null, anchor: 'morning', at_time: null, must: false }) },
 ];
 

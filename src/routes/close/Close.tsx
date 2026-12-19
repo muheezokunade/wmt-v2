@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
 import { useTick } from '../../lib/motion';
@@ -16,11 +16,12 @@ import {
   queueEntry,
   saveDraft,
   useHasMentor,
+  tomorrowGroups,
   useTomorrowActions,
   type Mood,
   type ShareTarget,
 } from '../../lib/journal';
-import { clockIn, score, taskWhen, useMyDay } from '../../lib/today';
+import { clockIn, score, useMyDay } from '../../lib/today';
 import { PastEntries } from './PastEntries';
 import s from './Close.module.css';
 
@@ -229,12 +230,17 @@ export function Component() {
         <div className={s.lookCard}>
           <h2 className={s.h2}>Tomorrow starts with</h2>
           <div className={s.tomorrow}>
-            {(tomorrow.data ?? []).slice(0, 3).map((t) => (
-              <div key={t.title} className={s.tRow}>
-                <span className={s.tWhen}>{taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null })}</span>
+            {tomorrowGroups(tomorrow.data ?? []).map((g) => (
+              <div key={g.when} className={s.tRow}>
+                <span className={s.tWhen}>{g.when}</span>
                 <span>
-                  {t.title}
-                  {t.must && <span className={s.must}>MUST</span>}
+                  {g.actions.map((a, i) => (
+                    <Fragment key={a.title}>
+                      {i > 0 && ' · '}
+                      {a.title}
+                      {a.must && <span className={s.must}>MUST</span>}
+                    </Fragment>
+                  ))}
                 </span>
               </div>
             ))}
@@ -291,3 +297,4 @@ function PastEntriesRow({ spaceId, userId, today }: { spaceId: string; userId: s
     </details>
   );
 }
+

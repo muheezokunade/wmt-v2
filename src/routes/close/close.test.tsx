@@ -134,3 +134,34 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByAltText('Photo 2 of 2 from this entry').getAttribute('src')).toBe('https://files.example.test/img-b');
   });
 });
+
+// QA-1c (#27, 19 Dec): "Tomorrow starts with" said "Fajr / Fajr / Fajr / Read 2 pages of Qur'an / Dhuhr / Dhuhr".
+describe('QA-1c: Tomorrow starts with', () => {
+  it('shows each time once, then its actions; the prayer itself is "Salah"', () => {
+    expect(journal.tomorrowGroups([
+      { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: true },
+      { title: "Read 2 pages of Qur'an", anchor: 'after_fajr', at_time: null, must: false },
+      { title: 'Dhuhr', anchor: 'after_zuhr', at_time: null, must: true },
+      { title: 'Walk', anchor: 'after_asr', at_time: null, must: false },
+    ])).toEqual([
+      { when: 'Fajr', actions: [{ title: 'Salah', must: true }, { title: "Read 2 pages of Qur'an", must: false }] },
+      { when: 'Dhuhr', actions: [{ title: 'Salah', must: true }] },
+    ]);
+  });
+
+  it('on the screen: no label twice', async () => {
+    const view = renderApp('/today/close');
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), DAY);
+    view.queryClient.setQueryData(['tomorrow-actions', TEST_SPACE.id], [
+      { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: true },
+      { title: "Read 2 pages of Qur'an", anchor: 'after_fajr', at_time: null, must: false },
+      { title: 'Dhuhr', anchor: 'after_zuhr', at_time: null, must: true },
+    ]);
+    view.queryClient.setQueryData(['has-mentor', TEST_SPACE.id, TEST_USER.id], false);
+    view.queryClient.setQueryData(['gratitude-streak', TEST_SPACE.id, TEST_USER.id], 4);
+    view.queryClient.setQueryData(journal.pastEntriesKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), PAST);
+    const heading = await screen.findByRole('heading', { name: 'Tomorrow starts with' });
+    const rows = [...heading.nextElementSibling!.children].map((r) => r.textContent);
+    expect(rows).toEqual(["FajrSalahMUST · Read 2 pages of Qur'an", 'DhuhrSalahMUST']);
+  });
+});

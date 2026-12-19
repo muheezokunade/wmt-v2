@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { taskWhen } from './today';
 
 /**
  * Close your day (D-04, 07 C4). Entries go to a queue in the browser first, so closing the day
@@ -262,4 +263,22 @@ export function useHasMentor(spaceId: string, userId: string | null) {
       return (count ?? 0) > 0;
     },
   });
+}
+
+/**
+ * QA-1c (#27, 19 Dec): "Tomorrow starts with" said "Fajr / Fajr / Fajr / Read 2 pages of Qur'an / Dhuhr / Dhuhr".
+ * Each time shows once, then its actions; the prayer that gives the time its name shows as "Salah".
+ * The first 3 actions, as before.
+ */
+export function tomorrowGroups(list: Tomorrow[]): Array<{ when: string; actions: Array<{ title: string; must: boolean }> }> {
+  const groups = new Map<string, Array<{ title: string; must: boolean }>>();
+  for (const t of list.slice(0, 3)) {
+    const when = taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null });
+    const title = t.title.trim().toLowerCase() === when.toLowerCase() ? 'Salah' : t.title;
+    const actions = groups.get(when) ?? [];
+    if (title === 'Salah') actions.unshift({ title, must: t.must });
+    else actions.push({ title, must: t.must });
+    groups.set(when, actions);
+  }
+  return [...groups].map(([when, actions]) => ({ when, actions }));
 }
