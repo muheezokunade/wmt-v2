@@ -13,7 +13,25 @@ truncate migration.old_users, migration.old_user_profiles, migration.old_onboard
 \copy migration.old_family_members from 'old_family_members.csv' csv header
 \copy migration.old_buddy_relationships from 'old_buddy_relationships.csv' csv header
 \copy migration.old_support_connections from 'old_support_connections.csv' csv header
-\copy migration.old_goals from 'old_goals.csv' csv header
+-- GOAL-REF: the export now ends with goal_ref and daily_target. They're loaded where migration.old_goals has the
+-- columns (migration 20270221810000) and left out where it doesn't yet, so the move works in either order.
+create temp table old_goals_csv (id uuid, user_id uuid, pillar text, text text, schedule smallint[], start_date date,
+  end_date date, reminder_time time, non_negotiable boolean, pause_dates date[], created_at timestamptz,
+  goal_ref text, daily_target text) on commit drop;
+\copy old_goals_csv from 'old_goals.csv' csv header
+select exists (select 1 from information_schema.columns where table_schema = 'migration' and table_name = 'old_goals'
+                and column_name = 'daily_target') as has_goal_ref \gset
+\if :has_goal_ref
+  insert into migration.old_goals (id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable,
+                                   pause_dates, created_at, goal_ref, daily_target)
+  select id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable, pause_dates, created_at,
+         goal_ref, daily_target from old_goals_csv;
+\else
+  insert into migration.old_goals (id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable,
+                                   pause_dates, created_at)
+  select id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable, pause_dates, created_at
+    from old_goals_csv;
+\endif
 \copy migration.old_checkins from 'old_checkins.csv' csv header
 
 -- Slice 2 (history) and slice 3 (records), once they're on staging.

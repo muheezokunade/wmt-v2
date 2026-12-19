@@ -116,6 +116,8 @@
   font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted);
 }
 .taskTime { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); }
+/* GOAL-REF: the daily target under the action's name, as the old app showed it. */
+.taskTarget { display: block; margin-top: 2px; font-size: var(--fs-small); line-height: 1.125rem; color: var(--ink-muted); font-weight: 400; }
 
 /* "Your week is ready" as a row under the list (row 16 / 600, 14px padding, chevron). */
 .weekRow {
