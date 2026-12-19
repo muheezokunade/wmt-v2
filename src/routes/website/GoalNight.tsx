@@ -10,7 +10,7 @@ type Action = { label: string; to: string; external?: boolean; download?: boolea
 const scenes: Array<{ title: string; sub: string; art: string; main: Action; other: Action; note?: string }> = [
   {
     title: 'Goal-Setting Night',
-    sub: 'Wednesday 30 December · 8pm WAT. Online and free.',
+    sub: 'Wednesday 30 December · 8:30pm WAT. Online and free.',
     art: 'gsn-hero',
     main: { label: 'Save my seat', to: '/join/2027' },
     other: { label: 'Add to calendar', to: '/goal-setting-night.ics', download: true },

@@ -37,7 +37,7 @@ const info: Record<string, { title: string; body: ReactNode }> = {
         </p>
         <h2 id="goal-setting-night">Goal-Setting Night</h2>
         <p>
-          Wednesday 30 December 2026 at 8pm WAT. Bring one thing you want to
+          Wednesday 30 December 2026 at 8:30pm WAT. Bring one thing you want to
           change, and we’ll help you turn it into a plan you can start.
         </p>
       </>
