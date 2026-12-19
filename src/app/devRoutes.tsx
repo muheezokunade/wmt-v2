@@ -12,7 +12,7 @@ import { storeRoutes } from './storeRoutes';
 export const devRoutes: RouteObject[] = [
   { path: '/dev/website', Component: Home },
   // GSN-2027: saves nothing; ?done shows the screen after registering.
-  { path: '/dev/2027', lazy: () => import('../routes/website/GoalSettingNightPreview') },
+  { path: '/dev/2027', lazy: () => import('../routes/dev/GoalSettingNightPreview') },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },

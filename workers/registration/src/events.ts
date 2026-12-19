@@ -1,4 +1,4 @@
-import { allowedOrigin, type Env } from './index';
+import { allowedOrigin, type Env } from './shared';
 
 /**
  * GSN-2027: POST /v1/events/register, from the public /2027 page. Same rules as the season sign-up: allowed origins

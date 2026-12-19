@@ -1,24 +1,10 @@
 import { EVENT_ROUTE, handleEventRegistration } from './events';
+import { allowedOrigin, type Env } from './shared';
 
-export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_SERVICE_KEY: string;
-  ALLOWED_ORIGINS: string;
-  ALLOW_PREVIEW_ORIGINS?: string;
-  REGISTRATION_LIMIT: { limit(input: { key: string }): Promise<{ success: boolean }> };
-}
+export type { Env } from './shared';
 
 const ROUTE = '/v1/register';
 const MAX_BODY_BYTES = 4_096;
-const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
-
-export function allowedOrigin(request: Request, env: Env) {
-  const origin = request.headers.get('Origin');
-  if (!origin) return null;
-  const configured = env.ALLOWED_ORIGINS.split(',').map((value) => value.trim());
-  return configured.includes(origin) || (env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin))
-    ? origin : null;
-}
 
 async function readRegistration(request: Request) {
   const reader = request.body?.getReader();
