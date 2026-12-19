@@ -81,6 +81,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
+          // INVITE-1: who brought whom (read-only).
+          { handle: { title: "Invites · Admin" }, path: '/admin/invites', lazy: () => import('../routes/admin/Invites') },
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
@@ -108,6 +110,8 @@ export const routes: RouteObject[] = [
       // HOWTO-VIDEOS: the eight how-to videos (public/howto/).
       { handle: { title: "How-to videos" }, path: '/you/how-to', lazy: () => import('../routes/you/HowTo') },
       // G-05: rewards for earned coins (behind the coin_shop flag).
+      // INVITE-1: Invite a friend.
+      { handle: { title: "Invite a friend" }, path: '/you/invite', lazy: () => import('../routes/you/InviteFriend') },
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.
       { handle: { title: "Our manifesto" }, path: '/you/manifesto', lazy: () => import('../routes/manifesto/Manifesto') },

@@ -64,3 +64,11 @@ it('rejects untrusted origins and oversized payloads without writing', async () 
   expect((await handleRegistration(request(large), env, send)).status).toBe(400);
   expect(send).not.toHaveBeenCalled();
 });
+
+it('INVITE-1: passes a friend\'s code on, in capitals, and leaves out anything that isn\'t one', async () => {
+  const { env, send } = fixture();
+  expect((await handleRegistration(request(JSON.stringify({ ...registration, friend: 'abcd2345' })), env, send)).status).toBe(204);
+  expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toMatchObject({ p_friend: 'ABCD2345' });
+  expect((await handleRegistration(request(JSON.stringify({ ...registration, friend: 'not a code' })), env, send)).status).toBe(204);
+  expect(JSON.parse(String(send.mock.calls[1]?.[1]?.body))).not.toHaveProperty('p_friend');
+});

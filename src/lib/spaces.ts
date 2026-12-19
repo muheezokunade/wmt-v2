@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
+import { clearFriendCode, readFriendCode } from './friendCode';
 import { supabase } from './supabase';
 
 export type SpaceRole = 'owner' | 'admin' | 'mentor' | 'moderator' | 'member';
@@ -67,11 +68,14 @@ export function useMySpaces(userId: string | null) {
 
 /** Joins the Space an invite link belongs to and returns its id. Safe to call twice. */
 export async function joinSpace(code: string): Promise<string> {
-  const { data, error, status } = await supabase().rpc('join_space', { p_code: code });
+  // INVITE-1: the friend's code she arrived with, if any; the database records it only at a first join.
+  const friend = readFriendCode();
+  const { data, error, status } = await supabase().rpc('join_space', friend ? { p_code: code, p_friend: friend } : { p_code: code });
   if (error) {
     const known = JOIN_FAILURES.find((r) => error.message.includes(r));
     throw new JoinError(known ?? (isNetworkFailure(status, error.message) ? 'network' : 'unknown'));
   }
+  if (friend) clearFriendCode();
   return data as string;
 }
 

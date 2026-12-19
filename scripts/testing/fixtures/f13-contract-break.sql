@@ -3,4 +3,4 @@
 -- break the old-app check must catch.
 drop function public.verify_certificate(text);                 -- the app's certificate check is gone
 alter table public.goals rename column why to reason;          -- a column the app reads is renamed
-revoke execute on function public.join_space(text) from public, anon, authenticated;  -- no longer callable
+revoke execute on function public.join_space(text, text) from public, anon, authenticated;  -- no longer callable

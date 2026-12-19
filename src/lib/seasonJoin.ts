@@ -1,3 +1,4 @@
+import { readFriendCode } from './friendCode';
 export const focusOptions = [
   'Pray on time',
   'Qur’an',
@@ -28,7 +29,8 @@ export async function registerSeason(input: {
   const response = await fetch(endpoint + '/v1/register', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
+    // INVITE-1: the friend's code she arrived with, for admins to see who brought whom.
+    body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}) }),
   });
   if (!response.ok) {
     throw new Error(response.status === 429 ? 'registration_rate_limited' : 'registration_unavailable');
