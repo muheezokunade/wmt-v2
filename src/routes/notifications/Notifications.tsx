@@ -71,7 +71,7 @@ export function Component() {
       <li key={row.key}>
         <button type="button" className={s.row} onClick={() => open(row)}>
           <span className={s.circle} aria-hidden="true">
-            {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title)} />}
+            {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title, row.topic)} />}
           </span>
           <span className={s.text}>
             {row.title}

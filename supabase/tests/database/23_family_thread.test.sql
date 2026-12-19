@@ -90,7 +90,7 @@ select is(public.nudge_family_member('d1300000-0000-4000-8000-0000000000a1', 'd1
 reset role;
 select results_eq(
   $$ select title from public.notifications where user_id = 'd1300000-0000-4000-8000-0000000000e2' and dedupe_key like 'nudge:%' $$,
-  $$ values ('Amina is checking on you') $$, 'the nudge reaches Bilqis once');
+  $$ values ('Your family nudged you') $$, 'the nudge reaches Bilqis once (NOTIF-2: "Your family nudged you")');
 select is((select sum(amount)::int from public.xp_ledger where user_id = 'd1300000-0000-4000-8000-0000000000e1' and reason = 'quiet_check'), 10,
   'checking on a quiet member: 10 XP');
 select pg_temp.act_as('d1300000-0000-4000-8000-0000000000e1');
