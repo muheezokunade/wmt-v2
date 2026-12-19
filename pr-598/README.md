@@ -1,6 +1,6 @@
 # Pull request #598
 
-Commit `fbc40e259461f1f42897b95ee071a3dcd26c732e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50455498163
+Commit `1cb97e533545dc91219518cd56320e81fa13161e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50502180638
 
 ## 390 px
 
@@ -32,6 +32,9 @@ Commit `fbc40e259461f1f42897b95ee071a3dcd26c732e`, run https://github.com/muheez
 - [app-you](390/app-you.png)
 - [ayah-sources](390/ayah-sources.png)
 - [belt-green-celebration](390/belt-green-celebration.png)
+- [certificate-yellow-dawn](390/certificate-yellow-dawn.png)
+- [certificate-yellow-dusk](390/certificate-yellow-dusk.png)
+- [certificate-yellow-plain](390/certificate-yellow-plain.png)
 - [close-your-day-history](390/close-your-day-history.png)
 - [coin-shop-admin-dawn](390/coin-shop-admin-dawn.png)
 - [coin-shop-admin-dusk](390/coin-shop-admin-dusk.png)
