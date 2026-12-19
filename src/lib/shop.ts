@@ -33,6 +33,16 @@ export function useShop(spaceId: string, userId: string | null) {
 
 export const count = (n: number) => n.toLocaleString('en-GB');
 export const coinsText = (n: number) => `${count(n)} ${n === 1 ? 'coin' : 'coins'}`;
+
+/**
+ * SHOW-REWARDS: how coins are earned, as the day engine pays them (close_day: 1 for a met day, 3 for a perfect
+ * one; 1 to her buddy when she has a perfect day). coinRules.test.ts reads the newest migrations to keep these true.
+ */
+export const COIN_RULES: ReadonlyArray<{ what: string; coins: number }> = [
+  { what: 'A day on track', coins: 1 },
+  { what: 'A perfect day', coins: 3 },
+  { what: 'Your buddy has a perfect day', coins: 1 },
+];
 export const beltName = (rank: number) => BELTS[rank]?.name ?? 'White';
 
 /** Why she can't have this one now, in her words; null when she can. The database's order, so both say the same. */

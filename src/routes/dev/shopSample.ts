@@ -3,7 +3,7 @@ import { adminShopKey, shopFlagKey, shopKey, type AdminRedemption, type AdminRew
 
 /**
  * G-05, made-up rewards only: the real list and prices are Muheez's.
- * /dev/you/shop (enough coins for some), ?month (already redeemed), ?overdue, ?empty, ?closed, ?long; /dev/you/shop-admin (?empty, ?closed).
+ * /dev/you/shop (enough coins for some), ?zero (0 coins, no belt), ?month (already redeemed), ?overdue, ?empty, ?closed, ?long; /dev/you/shop-admin (?empty, ?closed).
  * /dev/you?shop shows the row on You.
  */
 const LONG = 'A sample reward with a very long name that has to wrap on a phone';
@@ -30,7 +30,7 @@ export function seedShop(qc: QueryClient, spaceId: string, userId: string, param
   const next = new Date();
   next.setUTCMonth(next.getUTCMonth() + 1, 1);
   const open: OpenShop = {
-    open: true, coins: params.has('month') ? 120 : 1120, rank: 1, overdue: params.has('overdue'), used_this_month: params.has('month'),
+    open: true, coins: params.has('zero') ? 0 : params.has('month') ? 120 : 1120, rank: params.has('zero') ? 0 : 1, overdue: params.has('overdue'), used_this_month: params.has('month'),
     next_month: next.toISOString().slice(0, 10), rewards, mine,
   };
   qc.setQueryData(shopKey(spaceId, userId), params.has('closed') ? { open: false } : open);

@@ -52,11 +52,12 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   });
 }
 
-test('G-05: closed, the shop offers nothing and You still says "soon"', async ({ page }) => {
+test('G-05: closed, the shop offers nothing, and You’s Coins row opens the balance (SHOW-REWARDS)', async ({ page }) => {
   await page.goto('/dev/you/shop?closed');
   await expect(page.getByText(/isn’t open yet/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'How you earn coins' })).toBeVisible();
   await page.goto('/dev/you');
-  await expect(page.getByText('Balance, spend and send')).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Coins Your balance, and how you earn them/ })).toHaveAttribute('href', '/you/shop');
   await expect(page.getByText('Coin shop')).toHaveCount(0);
 });
 

@@ -63,4 +63,12 @@ export function medalCase(certificates: Certificate[]): { earned: Medal[]; ahead
   return { earned, ahead };
 }
 
+/** How far off a medal still ahead is, once there's something to count from; null means show what it takes. */
+export function medalLeft(medal: Medal, stats: { xp: number; streak: number } | undefined): string | null {
+  if (!stats || medal.earned) return null;
+  const goal = Number(medal.design.figure.replace(/,/g, ''));
+  const [now, unit] = medal.design.emblem === 'belt' ? [stats.xp, 'XP'] : [stats.streak, goal - stats.streak === 1 ? 'day' : 'days'];
+  return now > 0 && now < goal ? `${(goal - now).toLocaleString('en-GB')} ${unit} to go` : null;
+}
+
 export const medalDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));

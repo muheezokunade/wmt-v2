@@ -116,9 +116,12 @@ test('G-18: without 3D graphics there’s a flat drawing, and nothing breaks', a
   expect(seen.pageErrors).toEqual([]);
 });
 
-test('G-18: switched off, You doesn’t mention medals', async ({ page }) => {
+test('G-18: switched off, the medal case isn’t offered (SHOW-REWARDS: one row for medals and certificates)', async ({ page }) => {
   test.skip(process.env.VITE_MEDALS === 'true', 'this build has them on');
   await page.goto('/dev/you');
-  await expect(page.getByText('Certificates', { exact: true })).toBeVisible();
+  await expect(page.getByText('Medals and certificates', { exact: true })).toBeVisible();
   await expect(page.getByText('Medals', { exact: true })).toHaveCount(0);
+  await page.goto('/dev/you/certificates');
+  await expect(page.getByRole('heading', { name: 'Still to earn' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /See every medal/ })).toHaveCount(0);
 });

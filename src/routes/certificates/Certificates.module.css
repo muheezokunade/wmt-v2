@@ -75,3 +75,10 @@
 @media print {
   :global(html:is([data-look="dawn"], [data-look="dusk"])):has(.paper) { background: none; }
 }
+
+/* SHOW-REWARDS: every belt and streak still to earn, with its medal and what it takes. */
+.h2 { margin: 28px 0 0; font-size: var(--fs-subtitle); font-weight: 700; }
+.ahead { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.aheadRow { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.aheadMedal { flex: 0 0 52px; width: 52px; }
+.aheadText { min-width: 0; }
