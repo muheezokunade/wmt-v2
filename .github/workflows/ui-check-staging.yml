@@ -5,7 +5,7 @@ name: UI check on staging (390 px)
 # Accounts are synthetic: the per-PR test member (e2e/setup-member.mjs) and an admin made for each run
 # (scripts/looks/staging-ui-admin.mjs), set back to an ordinary member at the end. STAGING ONLY: the production project
 # and production's address are refused. Nothing is sent to anyone and nothing is deleted. Auto uses the real clock:
-# run it by hand (Run workflow, on this branch) after Maghrib to see Auto at night.
+# run it by hand (Run workflow, on this branch) after Maghrib to see Auto at night, with looks: auto and auto_expect: dusk.
 on:
   pull_request:
     paths:
@@ -18,6 +18,17 @@ on:
         type: choice
         options: [both, pages, sheets]
         default: both
+      # UI-AUTO: the night run only needs Auto, and can say which look Auto must show (Dusk after Maghrib).
+      looks:
+        description: "Every look, or Auto only (for the run after Maghrib)"
+        type: choice
+        options: [all, auto]
+        default: all
+      auto_expect:
+        description: "The look Auto must show: any, dawn (by day) or dusk (after Maghrib)"
+        type: choice
+        options: [any, dawn, dusk]
+        default: any
 permissions:
   contents: read
   actions: read
@@ -121,6 +132,9 @@ jobs:
       - name: Every page at 390 px
         if: inputs.what != 'sheets'
         timeout-minutes: 60
+        env:
+          UI_LOOKS: ${{ inputs.looks == 'auto' && 'auto' || 'dawn,dusk,plain,auto' }}
+          UI_AUTO_EXPECT: ${{ inputs.auto_expect || 'any' }}
         run: node scripts/looks/staging-ui-check.mjs
       # UI-04: every sheet and pop-up in Dawn, Dusk and Plain. Nothing is sent to staging but reads (the script says how).
       - name: Every sheet and pop-up at 390 px
