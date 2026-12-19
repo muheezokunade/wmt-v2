@@ -313,7 +313,10 @@ describe('An empty day previews tomorrow (D-16)', () => {
     ]);
     expect(screen.queryAllByText(/start(s)? tomorrow/)).toHaveLength(1);
     expect(screen.queryByText('0%')).toBeNull();
-    expect(screen.getByRole('link', { name: /Add your city to see prayer times on your day/ }).getAttribute('href')).toBe('/you/settings');
+    // SALAH-LOC: the prompt offers "Use my location", or a city.
+    expect(screen.getByText('See prayer times on your day')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
     expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
   });
 

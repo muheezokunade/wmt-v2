@@ -15,14 +15,15 @@ Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 1
 - `OLD_APP_DB_URL` in the **production** environment: it was missing on 17 Dec, and Muheez is adding it. `move` stops with an error without it, and nothing moves.
 - The cutover date for `move`.
 - His yes to the looks switch (step 6 below).
-- His phones for notifications (step 8), and UptimeRobot (step 9).
+- His phones for notifications (step 8), and UptimeRobot, including the watchdog keyword monitor (step 9).
+- The branch protection ruleset on `main` (step 11).
 - The Qur'an Worker's fast sign-in check (G-15d) works only if production signs tokens with an asymmetric key: a look in the Supabase dashboard. Otherwise it takes the slower path; nothing fails.
 - Any message to the members.
 
 **No migration merges between step 2 and the move (step 7).** Production doesn't follow `main`, so a migration merged later means step 2 again before the move.
 
 1. **T+0, check** (about 1 min). Expect: the migrations merged since 15 Dec not yet applied (18 on 17 Dec), `wmt_space` 1, `wmt_settings` 1, owners 1, sign-in health OK, Workers `files`, `quran`, `registration` and `notify`.
-2. **T+5, Database migrations → production** (about 3 min). On 17 Dec the 18 applied in 3 s to a local copy of production's 15 Dec state, and `check` and `owner` ran cleanly after. MG-02b (profiles for older accounts) is among them, so it is on before the move. A-06 prune and AUD-08 trim arrive count-only. Then `check`: 0 to apply.
+2. **T+5, Database migrations → production** (about 3 min). On 17 Dec the 18 applied in 3 s to a local copy of production's 15 Dec state, and `check` and `owner` ran cleanly after. MG-02b (profiles for older accounts) is among them, so it is on before the move. **The nightly clean-up now deletes (AUD2-07b, Muheez approved 18 Dec): job logs (`private.job_runs` receipts) and pg_cron run history older than 30 days are deleted** each night (A-06 prune 04:25 UTC, AUD-08 trim 04:35 UTC). Member data is never touched, and notifications and Paystack webhook payloads stay count-only. Then `check`: 0 to apply.
 3. **T+10, Auth email settings → production** (about 1 min), for SESS-01 (no session time limit). `check`'s sign-in health also tests "members stay signed in".
 4. **T+12, Backups → `backup`, then `restore-test`, production** (about 4 min). **After step 2**: on 15 Dec the first restore-test failed only because migrations were behind.
 5. **T+18, Workers, one Go live step each** (about 1 min each): `quran` (G-15d), `registration`, **`notify` with send off**, then **`watchdog` last**.
@@ -41,8 +42,20 @@ Steps 1–6 of the full order below ran on **15 Dec** (Reviewer's note on #27, 1
    - Also on the 17 Dec list: **1 active buddy pair leaves the three families** (its other member isn't moved yet), and **2 support pairs across families aren't made**.
    - Then the five-member spot check (launch gate 4).
 8. **T+60, notifications.** Muheez turns them on in Settings on his phones, then Go live `notify` with *send* ticked, then **Send a test** on each phone.
-9. **T+70, uptime.** The Workers' `/health` paths go into UptimeRobot.
-10. **T+75, Production readiness (read-only)** (about 3 min). Actions → **Production readiness (read-only)** → Run workflow on `main`, then approve it. It changes nothing (AUD2-10). Its summary is one table: every production secret and variable it needs (names only, `BACKUPS_PRODUCTION_ENABLED` = true), each Worker's health and the watchdog's status page (200), the newest production backup (under 26 hours), migrations (a dry run: 0 to apply) and the sign-in settings. Every row should pass; a ⚠️ (a Paystack test key, `LIVE_WORKERS` empty) is for you to judge. Attach the run's link to the Saturday audit.
+9. **T+70, uptime.** The Workers' `/health` paths go into UptimeRobot. Then the **watchdog keyword monitor** (AUD2-02), the alarm that doesn't depend on Sentry, as in docs/runbooks/uptime.md ("Independent watchdog alarm"): **New monitor → Keyword**, named **WMT production watchdog**, the production watchdog's `/` address, GET every **5 minutes**, **alert when the keyword is absent**, keyword exactly `"state":"ok"` (with the double quotes), alerts to Muheez's verified email. Send the contact test, and check the first poll shows **Up**. A late or failing job turns the page to HTTP 500 without that keyword, so the monitor emails him.
+10. **T+75, Production readiness (read-only)** (about 3 min). Actions → **Production readiness (read-only)** → Run workflow on `main`, then approve it. It changes nothing (AUD2-10). Its summary is one table: every production secret and variable it needs (names only, `BACKUPS_PRODUCTION_ENABLED` = true), each Worker's health and the watchdog's status page (200), the newest production backup (under 26 hours), migrations (a dry run: 0 to apply) and the sign-in settings. Attach the run's link to the Saturday audit.
+    - **Expected to fail until 1 Jan** (payments go live at the launch, below), and only these:
+      - `Secret PAYSTACK_SECRET_KEY` and `Secret PAYSTACK_WEBHOOK_SECRET`: "missing" until the live keys go in.
+      - `Paystack key`: ❌ while there's no key, or ⚠️ "a TEST key" if a test key is there.
+      - `Worker payments`: its `/v1/health` fails until Go live `payments`.
+    - **Any other ❌ is real:** stop and fix it before the beta families move, or tell the Reviewer on #27.
+    - A ⚠️ on `LIVE_WORKERS` (empty) is for you to judge: it should list the Workers the app uses after step 5.
+11. **T+80, branch protection on `main`** (Muheez, about 2 minutes; free while the repo is public). GitHub → Settings → **Rules → Rulesets → New branch ruleset**, named **main**, target the default branch, enforcement **Active**:
+    - **Require a pull request before merging.**
+    - **Require status checks to pass**, adding exactly **"Type check, lint, test, build"** and **"Database gate"**. The Database gate runs on every pull request and passes at once when nothing in `supabase/**` or `scripts/races/**` changed, so a docs-only PR never waits on it.
+    - **Block force pushes.**
+
+    Then a red test stops a merge. If the repo later goes private on GitHub Free, rulesets stop applying: CI-PRIVATE (Claude 4) adds a scheduled check in their place.
 
 ## Before you start: what Muheez supplies (production environment)
 

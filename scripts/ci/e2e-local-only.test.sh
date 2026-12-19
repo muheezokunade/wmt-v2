@@ -39,4 +39,13 @@ ok "UI check: the staging UI check runs no test suite, and one run at a time on 
   '[ ! -f "$ui_wf" ] || { ! grep -q "playwright test" "$ui_wf" && job "$ui_wf" check | grep -q "^      group: ui-check-staging$" && job "$ui_wf" check | grep -q "^      cancel-in-progress: false$" && job "$ui_wf" check | grep -q "^      queue: max$"; }'
 ok "Regression walk: runs no test suite, and waits in the UI check's queue on staging" \
   '[ ! -f "$walk_wf" ] || { ! grep -q "playwright test" "$walk_wf" && job "$walk_wf" check | grep -q "^      group: ui-check-staging$" && job "$walk_wf" check | grep -q "^      cancel-in-progress: false$" && job "$walk_wf" check | grep -q "^      queue: max$"; }'
+# A prose-only PR has no node_modules. Every Playwright step needs the same guard as npm ci.
+playwright_scope() {
+  job "$local_wf" e2e | awk -v guard="        if: steps.scope.outputs.prose != 'true'" '
+    /^      - / { guarded = 0 }
+    $0 == guard { guarded = 1 }
+    /npx playwright test/ { if (!guarded) exit 1 }
+  '
+}
+ok "CI-TRIM: every Playwright test step follows dependency setup on prose-only PRs" playwright_scope
 exit $fail
