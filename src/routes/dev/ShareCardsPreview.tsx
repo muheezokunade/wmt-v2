@@ -1,53 +1,41 @@
 import { useEffect, useState } from 'react';
-import { seasonCard, type SeasonStandings } from '../../lib/seasons';
-import { CARD_COLOURS, beltCard, drawShareCard, monthCard, perfectDayCard, streakCard, wrappedCard, type ShareCard } from '../../lib/shareCard';
+import { drawShareCard } from '../../lib/drawShareCard';
+import { EDGES, LONG_PERSON, SAMPLES, SAMPLE_PERSON, samplePhoto } from './shareCardSamples';
 import s from './ShareCards.module.css';
 
 /**
- * /dev/share-cards (and /dev/share): every G-11 share card as the 1080×1920 PNG a member shares,
- * with sample data and edge cases, on ivory (Muheez, 12 Dec). Nothing talks to Supabase.
+ * /dev/share-cards (and /dev/share): every share card as the 1080×1920 picture a member shares (CARD-02,
+ * docs/design/share-cards-v2), with sample data, the cases that break a layout, and with a photo behind it.
+ * Nothing talks to Supabase. (The ayah card is at /dev/ayah-card.)
  */
-
-const season = (title: string, points: number, place: number) =>
-  seasonCard({
-    season: { id: 'dev', title, rule: null, starts_on: '2027-01-01', ends_on: '2027-03-31' },
-    days_left: 0,
-    families: [],
-    top_members: [],
-    me: { place, points },
-  } as unknown as SeasonStandings);
-
-const CARDS: { name: string; where: string; card: ShareCard }[] = [
-  { name: 'Perfect day', where: 'Today, after a perfect day', card: perfectDayCard('2027-03-10', 8) },
-  { name: 'Streak, 7 days', where: 'Today, at 7, 30, 100 and 365 days', card: streakCard(7) },
-  { name: 'Streak, 365 days', where: 'Today', card: streakCard(365) },
-  { name: 'Belt', where: 'Belt sheet → Share', card: beltCard('Green', 'Blue', 9000) },
-  { name: 'Belt, the highest', where: 'Belt sheet → Share (longest belt name, no next belt)', card: beltCard('Black') },
-  { name: 'Month', where: 'Month review → Share my month', card: monthCard('September', 22, 30, 4, 3, 4) },
-  { name: 'Wrapped', where: 'Wrapped → Share', card: wrappedCard(2027, 280, 330, 41, 64) },
-  { name: 'Wrapped, four figures', where: 'Wrapped, a member here since the old app', card: wrappedCard(2030, 1204, 1461, 210, 380) },
-  { name: 'Season', where: 'Season page → Share my season', card: season('Ramadan push', 210, 3) },
-  { name: 'Season, long title', where: 'Season page, a long season title', card: season('Staging check season 2026-12-11 · 3e7a908c', 1240, 12) },
-];
-
-type Size = 'fit' | 'actual';
+type Size = 'fit' | 'actual' | 'thumb';
+type Behind = 'sky' | 'bright' | 'busy' | 'dark';
+const CARDS = [...SAMPLES, ...EDGES];
 
 export function Component() {
-  const [size, setSize] = useState<Size>('fit');
-  const [urls, setUrls] = useState<string[]>([]);
+  const asked = new URLSearchParams(window.location.search);
+  const [size, setSize] = useState<Size>((asked.get('size') as Size | null) ?? 'fit');
+  const [behind, setBehind] = useState<Behind>((asked.get('photo') as Behind | null) ?? 'sky');
+  const [drawn, setDrawn] = useState<{ behind: Behind; urls: string[] }>({ behind, urls: [] });
 
   useEffect(() => {
     let live = true;
-    let made: string[] = [];
-    void Promise.all(CARDS.map(({ card }) => drawShareCard(card))).then((blobs) => {
-      made = blobs.map((b) => URL.createObjectURL(b));
-      if (live) setUrls(made);
-    });
+    const made: string[] = [];
+    void (async () => {
+      const photo = behind === 'sky' ? null : samplePhoto(behind);
+      // One at a time: thirty full-size canvases at once is more than a phone has room for.
+      for (const { card, long } of CARDS) {
+        if (!live) return;
+        made.push(URL.createObjectURL(await drawShareCard(card, { person: long ? LONG_PERSON : SAMPLE_PERSON, photo })));
+      }
+      if (live) setDrawn({ behind, urls: made });
+    })();
     return () => {
       live = false;
       made.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, []);
+  }, [behind]);
+  const urls = drawn.behind === behind ? drawn.urls : [];
 
   const pick = <T extends string>(value: T, current: T, set: (v: T) => void, label: string) => (
     <button type="button" className={s.option} aria-pressed={value === current} onClick={() => set(value)}>
@@ -57,24 +45,29 @@ export function Component() {
 
   return (
     <main className={s.page}>
-      <h1>Share cards (G-11)</h1>
-      <p className={s.note}>
-        Each card is the 1080×1920 (9:16) image a member shares to WhatsApp status, drawn on ivory{' '}
-        <code>{CARD_COLOURS.ivory}</code>.
-      </p>
+      <h1>Share cards</h1>
+      <p className={s.note}>Each card is the 1080×1920 picture a member shares to WhatsApp status, with the app’s sky or her own photo behind it.</p>
       <div className={s.controls}>
         <fieldset>
           <legend>Size</legend>
           {pick<Size>('fit', size, setSize, 'Fit to screen')}
           {pick<Size>('actual', size, setSize, 'Actual size, 1080×1920')}
+          {pick<Size>('thumb', size, setSize, 'As a status thumbnail')}
+        </fieldset>
+        <fieldset>
+          <legend>Behind it</legend>
+          {pick<Behind>('sky', behind, setBehind, 'The app’s sky')}
+          {pick<Behind>('bright', behind, setBehind, 'A very bright photo')}
+          {pick<Behind>('busy', behind, setBehind, 'A busy photo')}
+          {pick<Behind>('dark', behind, setBehind, 'A dark photo')}
         </fieldset>
       </div>
-      <div className={size === 'fit' ? s.grid : s.actual}>
-        {CARDS.map(({ name, where }, i) => (
-          <figure key={name} className={s.card}>
+      <div className={size === 'actual' ? s.actual : size === 'thumb' ? s.thumbs : s.grid}>
+        {CARDS.map(({ id, name, where }, i) => (
+          <figure key={id} className={s.card} data-card={id}>
             <div className={size === 'actual' ? s.scroll : undefined}>
               {urls[i] ? (
-                <img src={urls[i]} alt={`${name} share card`} width={1080} height={1920} className={size === 'fit' ? s.fit : s.full} />
+                <img src={urls[i]} alt={`${name} share card`} width={1080} height={1920} className={size === 'actual' ? s.full : s.fit} />
               ) : (
                 <div className={s.fit} aria-hidden="true" />
               )}

@@ -1,9 +1,10 @@
 import { useParams } from 'react-router-dom';
-import { useState } from 'react';
 import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { shareCard, wrappedCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { myDays } from '../../lib/cardData';
+import { wrappedCard } from '../../lib/shareCard';
 import { useWrapped } from '../../lib/wrapped';
 import s from './Goals.module.css';
 
@@ -15,8 +16,9 @@ export function Component() {
   const year = Number(param) || new Date().getFullYear();
   const space = useSpace();
   const auth = useAuth();
-  const w = useWrapped(space.id, auth.user?.id ?? null, year).data;
-  const [notice, setNotice] = useState<string | null>(null);
+  const userId = auth.user?.id ?? null;
+  const w = useWrapped(space.id, userId, year).data;
+  const { share, sheet } = useShareCard();
 
   return (
     <>
@@ -54,22 +56,20 @@ export function Component() {
                 block
                 variant="secondary"
                 onClick={() =>
-                  void shareCard(wrappedCard(year, w.days_on_track, w.days_counted, w.best_streak, w.perfect_days)).catch(() =>
-                    setNotice("We couldn't make the card on this phone. Try again later."),
-                  )
+                  share(async () => {
+                    const belt = w.belts[w.belts.length - 1];
+                    return wrappedCard({ year, onTrack: w.days_on_track, counted: w.days_counted, bestStreak: w.best_streak, perfect: w.perfect_days,
+                      ...(belt ? { belt: belt[0]!.toUpperCase() + belt.slice(1) } : {}) }, await myDays(space.id, userId, `${year}-01-01`, `${year}-12-31`));
+                  })
                 }
               >
                 Share my year
               </Button>
             </div>
-            {notice && (
-              <p className={s.empty} role="alert">
-                {notice}
-              </p>
-            )}
           </>
         )}
       </div>
+      {sheet}
     </>
   );
 }

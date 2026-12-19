@@ -16,7 +16,9 @@ import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview
 import { naira, useMembership } from '../../lib/membership';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
-import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { addDays, myDays } from '../../lib/cardData';
+import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -147,6 +149,7 @@ export function Component() {
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -412,17 +415,19 @@ export function Component() {
       action: { label: `Review ${name}`, to: `/goals/review/${reviewMonth}` },
       });
     }
-  // G-11: something worth sharing, as a card for WhatsApp status.
-  const share = (card: Parameters<typeof shareCard>[0]) =>
-    void shareCard(card).catch(() => setNotice("We couldn't make the card on this phone. Try again later."));
+  // CARD-02: something worth sharing, as a card for WhatsApp status.
   if (sc.perfect || data.result?.status === 'perfect') {
-    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total)) } });
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
     cards.push({
       id: `share-streak-${data.stats.streak}`,
       text: `${data.stats.streak} days in a row. Share it?`,
-      action: { label: 'Share', onClick: () => share(streakCard(data.stats.streak)) },
+      action: { label: 'Share', onClick: () => share(async () => {
+        const { streak, xp, best_streak: best } = data.stats;
+        // Twice the streak reaches its first day, with the days off in between.
+        return streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+      }) },
     });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
@@ -846,6 +851,7 @@ export function Component() {
         {myBelt.data?.unseen && !confirm && (
           <BeltSheet
             belt={myBelt.data.unseen.belt}
+            me={{ spaceId: space.id, userId, day: data.day, xp: data.stats.xp }}
             onDone={() => {
               const seen = myBelt.data?.unseen?.belt;
               if (userId) queryClient.setQueryData(myBeltKey(space.id, userId), { ...myBelt.data, unseen: null });
@@ -853,6 +859,7 @@ export function Component() {
             }}
           />
         )}
+        {cardSheet}
       </div>
     </>
   );
