@@ -1,6 +1,6 @@
 {
-  "base": "https://cf8fdf14.wmt-v2.pages.dev",
-  "at": "2026-12-19T02:01:51.818Z",
+  "base": "https://d4d05f16.wmt-v2.pages.dev",
+  "at": "2026-12-19T04:23:26.591Z",
   "rows": [
     {
       "who": "member",
@@ -1855,7 +1855,9 @@
       "look": "dawn",
       "name": "today",
       "pathname": "/today",
-      "problems": [],
+      "problems": [
+        "contrast (pixels): \"Watch how (48s)\" 3.43 of 4.5"
+      ],
       "landed": "/today",
       "shown": "dawn",
       "heading": "Today",
@@ -1866,7 +1868,10 @@
       "look": "dawn",
       "name": "you",
       "pathname": "/you",
-      "problems": [],
+      "problems": [
+        "contrast (pixels): \"Watch: the daily round (47s)\" 3.89 of 4.5",
+        "contrast (pixels): \"Watch: managing members (37s)\" 3.89 of 4.5"
+      ],
       "landed": "/you",
       "shown": "dawn",
       "heading": "You",

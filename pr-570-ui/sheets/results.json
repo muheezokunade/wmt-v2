@@ -1,6 +1,6 @@
 {
-  "base": "https://cf8fdf14.wmt-v2.pages.dev",
-  "at": "2026-12-19T02:03:25.346Z",
+  "base": "https://d4d05f16.wmt-v2.pages.dev",
+  "at": "2026-12-19T04:25:03.979Z",
   "rows": [
     {
       "who": "member",
@@ -65,11 +65,13 @@
       "look": "dawn",
       "name": "slept-off-today",
       "path": "/today",
-      "problems": [],
+      "problems": [
+        "contrast (pixels): \"Watch how (40s)\" 3.88 of 4.5"
+      ],
       "held": [],
       "changed": [
-        "miss_items",
         "space_settings",
+        "miss_items",
         "rpc/slept_off_state"
       ],
       "native": [],
@@ -85,8 +87,8 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
         "miss_items",
+        "space_settings",
         "rpc/slept_off_state"
       ],
       "native": [],
@@ -244,9 +246,9 @@
       "problems": [],
       "held": [],
       "changed": [
+        "rpc/slept_off_state",
         "miss_items",
-        "space_settings",
-        "rpc/slept_off_state"
+        "space_settings"
       ],
       "native": [],
       "shown": "dusk",
@@ -261,8 +263,8 @@
       "problems": [],
       "held": [],
       "changed": [
-        "space_settings",
         "miss_items",
+        "space_settings",
         "rpc/slept_off_state"
       ],
       "native": [],
@@ -420,9 +422,9 @@
       "problems": [],
       "held": [],
       "changed": [
+        "rpc/slept_off_state",
         "miss_items",
-        "space_settings",
-        "rpc/slept_off_state"
+        "space_settings"
       ],
       "native": [],
       "shown": "plain",
@@ -437,8 +439,8 @@
       "problems": [],
       "held": [],
       "changed": [
-        "miss_items",
         "space_settings",
+        "miss_items",
         "rpc/slept_off_state"
       ],
       "native": [],
