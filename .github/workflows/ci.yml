@@ -45,6 +45,8 @@ jobs:
         run: bash scripts/ci/e2e-local-only.test.sh
       - name: The production readiness check only reads production (AUD2-10)
         run: bash scripts/ci/production-readiness.test.sh
+      - name: CI lints every workflow when one changes (AUD3-ACTIONLINT)
+        run: bash scripts/ci/actionlint.test.sh
       - name: The go-live runbook says what go-live really does (AUD3-RUNBOOK)
         run: bash scripts/ci/go-live-runbook.test.sh
       - run: npm run build
