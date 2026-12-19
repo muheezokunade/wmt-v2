@@ -1,6 +1,6 @@
 # Pull request #579
 
-Commit `f72975afbed087bcbfc464862f816ffdbf4ee620`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50345868013
+Commit `794cd86956f10e4afd26e7b975b867484c6e6d41`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50422324793
 
 ## 390 px
 
@@ -149,6 +149,12 @@ Commit `f72975afbed087bcbfc464862f816ffdbf4ee620`, run https://github.com/muheez
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
 - [reading-goal-verse](390/reading-goal-verse.png)
+- [salah-loc-refused-dawn](390/salah-loc-refused-dawn.png)
+- [salah-loc-refused-dusk](390/salah-loc-refused-dusk.png)
+- [salah-loc-refused-plain](390/salah-loc-refused-plain.png)
+- [salah-loc-settings-dawn](390/salah-loc-settings-dawn.png)
+- [salah-loc-settings-dusk](390/salah-loc-settings-dusk.png)
+- [salah-loc-settings-plain](390/salah-loc-settings-plain.png)
 - [signin-code](390/signin-code.png)
 - [slept-off-admin-dawn](390/slept-off-admin-dawn.png)
 - [slept-off-admin-dusk](390/slept-off-admin-dusk.png)
