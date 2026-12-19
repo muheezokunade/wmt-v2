@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//We Move Tomorrow//Goal-Setting Night//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:gsn-2027@wemovetomorrow.com
+DTSTAMP:20261219T220000Z
+DTSTART:20261230T190000Z
+DTEND:20261230T203000Z
+SUMMARY:WMT 2027 Goal-Setting Night
+DESCRIPTION:Set your 2027 goals across Faith\, Health\, Learning and Work\, together. The joining link is shared in the WMT 2027 WhatsApp group. https://app.wemovetomorrow.com/goal-setting-night
+URL:https://app.wemovetomorrow.com/goal-setting-night
+LOCATION:Online (Google Meet)
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Goal-Setting Night starts in 30 minutes
+TRIGGER:-PT30M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

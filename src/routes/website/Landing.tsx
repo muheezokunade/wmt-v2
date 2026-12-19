@@ -120,7 +120,7 @@ const scenes = [
     art: 'hero',
     button: 'Join WMT 2027',
     other: 'Goal-Setting Night',
-    to: '/about#goal-setting-night',
+    to: '/goal-setting-night',
   },
   {
     title: 'Every day counts',
