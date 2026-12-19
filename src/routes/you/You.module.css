@@ -142,3 +142,6 @@
 .payChoice > button { min-height: 52px; font-size: 1.0625rem; font-weight: 700; border-radius: 12px; }
 .payOff { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); text-align: center; }
 .finePrint { margin: 0; font-size: .75rem; color: var(--ink-muted); text-align: center; }
+
+/* SALAH-LOC: prayer times from her location, in Settings. */
+.locationNow { display: grid; gap: 4px; justify-items: start; }

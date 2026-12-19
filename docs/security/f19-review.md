@@ -55,6 +55,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `decide_redemption`, `save_shop_reward` (G-05) | from the row; p_space, and the update filters on it | owner or admin; never their own request | OK |
 | `use_slept_off` (D-21) | `is_member` and the Space's `slept_off` switch | self; own missed day only, once a month (unique constraint) | OK |
 | `weekly_review`, `save_weekly_review` (G-WR) | `is_member` and the Space's `weekly_review` switch | self; own goals' aims only, only the week that's open, 25 XP once a week (ledger key) | OK |
+| `save_prayer_location`, `clear_prayer_location` (SALAH-LOC) | none: the caller's own row only | self; position rounded to 2 decimals in the function as well as on the phone; members can only read the table (no table-wide write or truncate) | OK |
 | `set_feature_flag` | p_space | owner | R5 |
 | `space_plan` (MT-04) | p_space | owner or admin of it, or a platform operator (an owner of the WMT Space at aal2) | OK |
 | `payout_balance` (MT-03) | p_space | its owner, or platform staff (an owner or admin of the WMT Space at aal2) | OK |
