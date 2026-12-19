@@ -9,6 +9,7 @@ import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
 import { usePlatformConsoleOpen } from '../../lib/platform';
+import { useMyFriends } from '../../lib/friends';
 import { count, useShop } from '../../lib/shop';
 import { liveXp, mondayOf, score, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
@@ -39,6 +40,8 @@ export function Component() {
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
+  // INVITE-1: the row shows only where the Space has invites on.
+  const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
   const mustRule = useMustRule(space.id).data ?? true;
   const dayTasks = day.data?.tasks ?? [];
@@ -155,8 +158,9 @@ export function Component() {
           {shop.data?.open
             ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
             : <Row title="Coins" subline="Your balance, what you earned and spent" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
-          {/* FINISH-YOU: History and insights. QA-1d: Invite a friend stays hidden until it's built. */}
+          {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
           <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
+          {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
           {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
@@ -180,6 +184,7 @@ export function Component() {
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
+          {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
           {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
           {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
         </div>

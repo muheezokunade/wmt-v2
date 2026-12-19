@@ -39,7 +39,7 @@ exception when undefined_column then null;
 end $$;
 select throws_ok($$ select pg_temp.register('2028', 'f12-d@example.test') $$, '22023', 'season_unavailable',
   'two Spaces with the same season open is refused, not guessed');
-select ok(not has_function_privilege('anon', 'public.register_website_season(text,text,text,text,text[])', 'execute'),
+select ok(not has_function_privilege('anon', 'public.register_website_season(text,text,text,text,text[],text)', 'execute'),
   'visitors still reach it only through the rate-limited Worker');
 
 -- 2. The year Wrapped in the member's own zone ----------------------------------------------------

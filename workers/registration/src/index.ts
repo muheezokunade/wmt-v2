@@ -38,10 +38,13 @@ async function readRegistration(request: Request) {
     const data: unknown = JSON.parse(body + decoder.decode());
     if (!data || typeof data !== 'object') return null;
     const fields = data as Record<string, unknown>;
-    const { season, name, email, phone, focus } = fields;
+    const { season, name, email, phone, focus, friend } = fields;
     if (typeof season !== 'string' || typeof name !== 'string' || typeof email !== 'string' || typeof phone !== 'string' ||
       !Array.isArray(focus) || focus.some((value) => typeof value !== 'string')) return null;
-    return { p_season: season, p_name: name, p_email: email, p_whatsapp: phone, p_focus: focus };
+    const input: Record<string, unknown> = { p_season: season, p_name: name, p_email: email, p_whatsapp: phone, p_focus: focus };
+    // INVITE-1: a friend's code, when the page carried one. Anything that isn't a code is left out, never refused.
+    if (typeof friend === 'string' && /^[A-HJ-NP-Za-hj-np-z2-9]{8}$/.test(friend)) input.p_friend = friend.toUpperCase();
+    return input;
   } catch {
     return null;
   } finally {

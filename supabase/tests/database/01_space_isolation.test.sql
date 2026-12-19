@@ -266,6 +266,13 @@ insert into public.move_requests (space_id, user_id) values
 insert into public.slept_off_uses (space_id, user_id, day, month, used_at, open_until) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '2027-03-10', '2027-03-01', '2027-03-11 08:00+00', '2027-03-11 22:00+00');
+-- INVITE-1: the owner's friend code, and a member she invited, in each Space.
+insert into public.friend_codes (space_id, user_id, code) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'AAAAAAAA'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'BBBBBBBB');
+insert into public.friend_invites (space_id, inviter_id, invitee_id) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-0000000000a2'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-0000000000b2');
 -- CARD-02: a goal for the year each.
 insert into public.year_goals (space_id, user_id, year, position, pillar, title) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 2027, 1, 'faith', 'Fixture year goal'),

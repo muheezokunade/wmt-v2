@@ -47,7 +47,7 @@ select ok(has_function_privilege('anon', 'public.verify_certificate(text)', 'EXE
 -- Members keep what they need: the revoke touches anon and PUBLIC only.
 select is(
   (select coalesce(array_agg(f order by f), '{}') from unnest(array[
-     'public.join_space(text)', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz)', 'public.book_leave(uuid,date)',
+     'public.join_space(text,text)', 'public.set_task_done(uuid,date,boolean,uuid,timestamptz)', 'public.book_leave(uuid,date)',
      'public.cancel_membership(uuid,bigint)', 'public.vote_pardon(uuid,boolean)']) f
     where to_regprocedure(f) is null or not has_function_privilege('authenticated', to_regprocedure(f), 'EXECUTE')),
   '{}'::text[],
