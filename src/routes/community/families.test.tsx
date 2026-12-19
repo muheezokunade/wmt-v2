@@ -136,6 +136,18 @@ describe('Family space (D-07)', () => {
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
     expect(await screen.findByText("We'll match you with a buddy family within 24 hours.")).toBeTruthy();
   });
+
+  it('QA-1g: tells an owner or admin without a family where every family is', async () => {
+    for (const role of ['owner', 'admin'] as const) {
+      const view = renderApp('/community/family', { spaces: [{ ...TEST_SPACE, role }] });
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+      expect((await screen.findByText(/You're not in a Buddy Family/)).textContent)
+        .toBe("You're not in a Buddy Family. Admins can see every family in Admin › Families.");
+      expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
+      expect(screen.queryByText(/within 24 hours/)).toBeNull();
+      view.unmount();
+    }
+  });
 });
 
 describe('Building families (D-07, owners and admins)', () => {

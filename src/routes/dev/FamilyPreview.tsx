@@ -10,6 +10,7 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
  * /dev/family (Family space) and /dev/family/admin (building families). Nothing talks to Supabase.
+ * QA-1g: /dev/family?none, the owner with no family of her own.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -30,7 +31,7 @@ const FAMILY: Family = {
 export function FamilyPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
-    qc.setQueryData(['my-family', SPACE.id, USER.id], FAMILY);
+    qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : FAMILY);
     // D-13: today's percentages, one quiet member, and the thread.
     qc.setQueryData(['family-space', SPACE.id, USER.id], {
       id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,

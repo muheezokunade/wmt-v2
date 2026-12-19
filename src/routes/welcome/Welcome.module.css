@@ -104,3 +104,9 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .read {
   background: var(--look-nav); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 -1px 0 var(--look-card-border);
 }
+
+/* QA-1f: what happens next on the last step. */
+.next { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line); }
+.next .familyLabel { margin: 0; }
+.nextList { margin: 8px 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 1rem; line-height: 1.5rem; color: var(--ink-muted); }
+.nextList b { color: var(--ink); font-weight: 600; }
