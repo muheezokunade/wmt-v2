@@ -47,6 +47,8 @@ jobs:
         run: bash scripts/ci/production-readiness.test.sh
       - name: CI lints every workflow when one changes (AUD3-ACTIONLINT)
         run: bash scripts/ci/actionlint.test.sh
+      - name: The go-live runbook says what go-live really does (AUD3-RUNBOOK)
+        run: bash scripts/ci/go-live-runbook.test.sh
       - run: npm run build
       # DEV-PROD (#27, 18 Dec): the /dev sample pages are in every build but production's, routes and code.
       - name: The /dev pages are in this build and not in a production build (DEV-PROD)
