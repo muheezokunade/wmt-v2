@@ -5,6 +5,7 @@ import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextL
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { useMyShareCards } from '../../lib/shareCards';
 import { useProfile } from '../../lib/you';
 import { writeQuran, type QuranProgress } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, rememberBismillah, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences } from '../../lib/quranReader';
@@ -87,6 +88,7 @@ type ReaderProps = {
   memoriseTo?: string;
   /** CARD-02: her first name, for an ayah card. */
   cardName?: string | null | undefined;
+  hideCard?: boolean | undefined;
   resume?: { page?: number; browse?: boolean; ayah?: string; trackedTo: string };
   onPlace?: (page: number, ayah?: string) => void;
   bookmarks?: Record<string, number>;
@@ -106,7 +108,7 @@ type ReaderProps = {
 };
 
 export function MushafReader({ data, backTo, load = readerContent, onSettings, onLink, onSave, onReload,
-  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, indexTo, onPlace, bookmarks, onBookmark, memoriseTo, cardName }: ReaderProps) {
+  focusTo, language = 'en', onLanguage, savedAyahs = [], onSaveAyah, resume, indexTo, onPlace, bookmarks, onBookmark, memoriseTo, cardName, hideCard }: ReaderProps) {
   const navigate = useNavigate();
   const [start] = useState(data.progress);
   const [initialPlace] = useState(resume);
@@ -551,7 +553,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
         bookmarked={Boolean(bookmarks?.[openAyah.key])}
         onBookmark={onBookmark && ((saved) => onBookmark(openAyah.key, openAyah.page, saved))}
         previous={neighbourAyah(openAyah.key, -1)} next={neighbourAyah(openAyah.key, 1)}
-        onStep={(key) => void stepAyah(key)} cardName={cardName}
+        onStep={(key) => void stepAyah(key)} cardName={cardName} hideCard={hideCard}
         onClose={() => { stepRequest.current++; setOpenAyah(null); }} />}
 
       {memoriseTo && reading.data && !immersive && <TextLink to={memorisePath(memoriseTo, null, page, 'reader')}>Memorise this page</TextLink>}
@@ -583,6 +585,7 @@ export function Component() {
   const [parameters] = useSearchParams();
   const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
   const cardName = useProfile(user ?? null).data?.first_name;
+  const worshipHidden = useMyShareCards(space, user).worship_hidden;
   const [version, setVersion] = useState(0);
   const browsePage = readerPage(parameters.get('page')) ?? undefined;
   const chosenAyah = pageForAyah(parameters.get('ayah') ?? '');
@@ -626,7 +629,7 @@ export function Component() {
   return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}
     indexTo={'/grow/quran/index' + from}
     resume={{ ...requested, trackedTo: '/grow/quran/read?track=1' + (fromToday ? '&from=today' : '') }}
-    cardName={cardName} onPlace={onPlace} bookmarks={place.data?.reader_bookmarks}
+    cardName={cardName} hideCard={worshipHidden} onPlace={onPlace} bookmarks={place.data?.reader_bookmarks}
     onBookmark={async (ayah, page, value) => {
       await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
       await cache.invalidateQueries({ queryKey: placeKey });

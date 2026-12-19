@@ -1,6 +1,8 @@
 import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { shareCardsKey } from '../../lib/shareCards';
+import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
@@ -52,6 +54,7 @@ export function YouPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
+    if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     // MT-07: ?whatsapp=off, waiting or on.
     qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
     const cert = (id: string, kind: Certificate['kind'], title: string, issued_at: string): Certificate =>
