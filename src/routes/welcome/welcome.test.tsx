@@ -109,6 +109,27 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
   });
 
+  // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
+  it('QA-1a: step 4 reads Tomorrow\'s plan afresh, so Today shows the new actions at once', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+    const plan = ['my-tomorrow', TEST_SPACE.id, TEST_USER.id];
+    view.queryClient.setQueryData(plan, { day: '2027-03-11', tasks: [], first_day: true });
+    view.queryClient.setQueryData(['tomorrow-actions', TEST_SPACE.id], []);
+    await user.click(await screen.findByRole('button', { name: 'Looks good' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+    expect(view.queryClient.getQueryState(plan)?.isInvalidated).toBe(true);
+    expect(view.queryClient.getQueryState(['tomorrow-actions', TEST_SPACE.id])?.isInvalidated).toBe(true);
+  });
+
+  // QA-1b (#27, 19 Dec): "One focused work session" is weekdays only, so a Sunday plan left it out with no word why.
+  it('QA-1b: the work session says it is for weekday mornings', async () => {
+    open('/welcome/4', { step: 4, focus: ['career'], blockers: [], completed_at: null });
+    const row = await screen.findByRole('button', { name: /One focused work session/ });
+    expect(row.textContent).toMatch(/Weekday mornings/);
+    expect(onb.STARTER_PLAN.find((p) => p.key === 'focus')?.goal.actions[0]?.schedule).toBe('weekdays');
+  });
+
   it('step 4 pressed again (after going back) saves no goal twice (audit, 6 Dec)', async () => {
     const user = userEvent.setup();
     vi.mocked(goals.myGoalTitles).mockResolvedValueOnce(['Walk every day']);
@@ -159,6 +180,19 @@ describe('First 10 days (D-11)', () => {
     await user.click(screen.getByRole('button', { name: "I've read it, Bismillah" }));
     await waitFor(() => expect(onb.completeOnboarding).toHaveBeenCalledWith(TEST_SPACE.id));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+  });
+
+  it('QA-1a: finishing the welcome steps reads Today\'s day and Tomorrow\'s plan afresh', async () => {
+    const user = userEvent.setup();
+    const view = open('/welcome/manifesto', { step: 6, focus: [], blockers: [], completed_at: null },
+      { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    const plan = ['my-tomorrow', TEST_SPACE.id, TEST_USER.id];
+    view.queryClient.setQueryData(plan, { day: '2027-03-11', tasks: [], first_day: true });
+    view.queryClient.setQueryData(['goals', TEST_SPACE.id], []);
+    await user.click(await screen.findByRole('button', { name: "I've read it, Bismillah" }, { timeout: 5_000 }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
+    expect(view.queryClient.getQueryState(plan)?.isInvalidated).toBe(true);
+    expect(view.queryClient.getQueryState(['goals', TEST_SPACE.id])?.isInvalidated).toBe(true);
   });
 
   it('MAN-01: a member who has finished joining is never shown the manifesto step again', async () => {

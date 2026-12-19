@@ -307,6 +307,9 @@ export function Component() {
               await saveOnboarding(space.id, 5);
               await queryClient.invalidateQueries({ queryKey: ['goals'] });
               await queryClient.invalidateQueries({ queryKey: ['my-day'] });
+              // QA-1a: Tomorrow's plan too (it keeps for 5 minutes), so Today shows the new actions at once.
+              await queryClient.invalidateQueries({ queryKey: ['my-tomorrow'] });
+              await queryClient.invalidateQueries({ queryKey: ['tomorrow-actions'] });
             }, 5)
           }
         >
@@ -383,6 +386,11 @@ export function Component() {
                   queryClient.setQueryData(onboardingKey(space.id, userId as string), (o: Onboarding | null | undefined) => ({
                     step: 6, focus: o?.focus ?? [], blockers: o?.blockers ?? [], completed_at: doneAt ?? new Date().toISOString(),
                   }));
+                  // QA-1a (#27, 19 Dec): Today showed only the 5 salah until a reload. Its day, Tomorrow's plan and the
+                  // goals are read afresh once the welcome steps finish.
+                  for (const queryKey of [['my-day'], ['my-tomorrow'], ['tomorrow-actions'], ['goals']]) {
+                    void queryClient.invalidateQueries({ queryKey });
+                  }
                   navigate(family.data ? '/community/family' : '/today', { replace: true });
                 })
               }
