@@ -7,12 +7,11 @@
 .meta { font-size: var(--fs-nav); line-height: 1rem; color: var(--ink-muted); }
 .card {
   margin-top: 12px;
-  min-height: 260px;
-  padding: 28px 24px;
+  padding: 20px 20px 18px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 14px;
+  justify-content: flex-start;
+  gap: 10px;
   background: var(--tint-money);
   --post-label: var(--label-money);
 }
@@ -21,7 +20,12 @@
 .wins .card { background: var(--tint-rewards); --post-label: var(--label-rewards); }
 .deeds .card { background: var(--tint-learn); --post-label: var(--label-learn); }
 .label { font-size: var(--fs-label); line-height: 1rem; font-weight: 700; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--post-label); }
-.text { margin: 0; font-size: 1.3125rem; line-height: 1.875rem; font-weight: 500; letter-spacing: -0.01em; }
+.text { margin: 0; font-size: 1.0625rem; line-height: 1.625rem; font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A short post still reads as a quote. */
+.text[data-short] { font-size: 1.3125rem; line-height: 1.875rem; font-weight: 500; letter-spacing: -0.01em; }
+/* RANT-READ: a long post shows 8 lines, then Read more. */
+.text[data-clamped] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
+.readMore { align-self: flex-start; min-height: var(--tap); margin: -8px 0 -10px; padding: 0; border: none; background: none; color: var(--post-label); font: inherit; font-size: var(--fs-meta); font-weight: 700; cursor: pointer; }
 .actions { display: flex; align-items: center; gap: 4px; padding: 8px 8px 0; }
 .react { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 8px; border: none; background: transparent; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-meta); font-weight: 700; }
 .react svg { fill: none; }
