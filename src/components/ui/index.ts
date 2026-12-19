@@ -23,4 +23,4 @@ export { FieldHelp } from './WhatsThis';
 export { VoiceNote } from './VoiceNote';
 export { VoiceNotePlayer } from './VoiceNotePlayer';
 export { skyEnd, useThemed } from './sky';
-export { POST_KINDS, REACTION_PATHS, RING_CIRCUMFERENCE, TABS, formatDuration, type PostKind } from './constants';
+export { POST_KINDS, REACTION_PATHS, RING_CIRCUMFERENCE, TABS, formatDuration, reactionCountText, type PostKind } from './constants';
