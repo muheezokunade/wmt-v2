@@ -13,6 +13,7 @@ import { missItemsKey, type MissItem } from '../../lib/missed';
 import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
+import { taskTargetsKey } from '../../lib/actionTarget';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
@@ -29,6 +30,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
+ * GOAL-REF: with ?moved, three of them show a daily target.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
  * arc once prayer times load); ?at=HH:MM sets the clock in Lagos. A Ramadan night (the same dates as
  * private.ramadan_periods) adds Taraweeh, and without ?at the clock is then 21:30, after Isha, so it
@@ -137,6 +139,11 @@ export function TodayPreview() {
     const first = sample();
     const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
+    // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
+    // (?moved), none otherwise.
+    qc.setQueryData(taskTargetsKey(day.tasks.filter((t) => !t.builtin).map((t) => t.id)),
+      new URLSearchParams(window.location.search).has('moved')
+        ? new Map([['m1', '100 times'], ['m5', '10 pages'], ['m6', '2 litres']]) : new Map<string, string>());
     // SALAH-LOC: the sample member has no saved location (no request is made for it).
     qc.setQueryData(prayerLocationKey(USER.id), null);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the

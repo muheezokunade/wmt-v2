@@ -35,6 +35,7 @@ import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
+import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -255,6 +256,8 @@ export function Component() {
     });
   // PLACE-ACTIONS: moved members' actions all came across as "Any time"; 3 or more get the one-time card.
   const anyTime = tasks.filter((t) => t.anchor === 'any_time' && !t.builtin);
+  // GOAL-REF: each action's daily target, under its name.
+  const targets = useTaskTargets(tasks.filter((t) => !t.builtin).map((t) => t.id));
   const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
   async function saveTime(taskId: string, anchor: Anchor, atTime: string | null) {
     await setActionTime(taskId, anchor, atTime);
@@ -698,6 +701,7 @@ export function Component() {
                     <TaskRow
                       key={t.id}
                       title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                      target={t.builtin ? undefined : targets.data?.get(t.id)}
                       when={taskWhen(t, prayers)}
                       time={t.anchor === 'at_time' && !t.builtin ? taskWhen(t, prayers) : undefined}
                       done={t.done}
@@ -941,8 +945,10 @@ export function Component() {
 
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, onTick, onMore }: {
+function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onMore }: {
   title: string;
+  /** GOAL-REF: the action's daily target ("15-20 mins"), under its name as the old app showed it. */
+  target?: string;
   when: string;
   /** An action set for a clock time shows it under its title (the group header gives the rest). */
   time?: string;
@@ -956,7 +962,7 @@ function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, o
   onMore?: () => void;
 }) {
   const inactive = paused || locked;
-  const name = [title, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
+  const name = [title, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
   const press = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
   const stopPress = () => {
     if (press.current.timer !== null) window.clearTimeout(press.current.timer);
@@ -989,6 +995,7 @@ function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, o
         {title}
         {tags.map((tag) => <span key={tag} className={s.must}>{tag}</span>)}
         {time && <span className={s.taskTime}>{time}</span>}
+        {target && <span className={s.taskTarget}>{target}</span>}
       </span>
       <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">
         {done ? (

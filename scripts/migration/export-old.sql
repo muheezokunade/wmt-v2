@@ -13,7 +13,8 @@ set default_transaction_read_only = on;
 \copy (select user_id, family_id, assigned_at from public.wmt_family_members) to 'old_family_members.csv' csv header
 \copy (select id, user_one_id, user_two_id, status, started_at, ended_at from public.buddy_relationships) to 'old_buddy_relationships.csv' csv header
 \copy (select host_id, member_id, created_at from public.buddy_support_connections) to 'old_support_connections.csv' csv header
-\copy (select id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable, pause_dates, created_at from public.goals) to 'old_goals.csv' csv header
+-- GOAL-REF: each action's goal and daily target, last, in the same order as migration.old_goals.
+\copy (select id, user_id, pillar, text, schedule, start_date, end_date, reminder_time, non_negotiable, pause_dates, created_at, goal_ref, daily_target from public.goals) to 'old_goals.csv' csv header
 \copy (select id, goal_id, user_id, date, completed, updated_at from public.checkins) to 'old_checkins.csv' csv header
 \copy (select id, user_id, amount, reason, ref_date, created_at from public.coin_transactions) to 'old_coin_transactions.csv' csv header
 \copy (select id, user_id, to_belt, evaluation_date, created_at from public.member_belt_history) to 'old_belt_history.csv' csv header

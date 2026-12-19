@@ -30,6 +30,7 @@ import {
 import s from './Goals.module.css';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
+import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
@@ -249,6 +250,11 @@ export function Component() {
               key={index}
               action={action}
               onChange={(patch) => updateAction(index, patch)}
+              onSaveTarget={draft.id && action.id ? async (target) => {
+                await setActionTarget(action.id!, target);
+                void queryClient.invalidateQueries({ queryKey: ['goals'] });
+                void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
+              } : undefined}
               onDone={() => setOpenAction(null)}
               onRemove={() => {
                 update({ actions: draft.actions.filter((_, i) => i !== index) });
@@ -260,6 +266,7 @@ export function Component() {
               <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
                 <span>
                   <span className={s.actionName}>{action.title || 'New action'}</span>
+                  {cleanTarget(action.target) && <span className={s.when}>{cleanTarget(action.target)}</span>}
                   <span className={s.when}>{actionWhen(action)}</span>
                 </span>
                 {action.must && <span className={s.must}>MUST</span>}
@@ -326,12 +333,31 @@ function ActionEditor({
   onChange,
   onDone,
   onRemove,
+  onSaveTarget,
 }: {
   action: Action;
   onChange: (patch: Partial<Action>) => void;
+  /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
+  onSaveTarget?: (target: string | null) => Promise<void>;
   onDone: () => void;
   onRemove: () => void;
 }) {
+  const [savedTarget, setSavedTarget] = useState(() => cleanTarget(action.target));
+  const [targetBusy, setTargetBusy] = useState(false);
+  const [targetSaid, setTargetSaid] = useState<string | null>(null);
+  async function saveTarget() {
+    if (!onSaveTarget) return;
+    setTargetBusy(true);
+    try {
+      const next = cleanTarget(action.target);
+      await onSaveTarget(next);
+      setSavedTarget(next);
+      setTargetSaid(next ? 'Saved. Today shows it from today.' : 'Target removed.');
+    } catch {
+      setTargetSaid("Couldn't save the target. Try again.");
+    }
+    setTargetBusy(false);
+  }
   return (
     <div className={s.actionEditor}>
       <label className={s.label} htmlFor="action-title">
@@ -346,6 +372,27 @@ function ActionEditor({
         autoFocus
         onChange={(e) => onChange({ title: e.target.value })}
       />
+
+      {/* GOAL-REF: the daily target, shown under the action on Today. */}
+      <label className={s.label} htmlFor="action-target">
+        Daily target <span className={s.optional}>(optional)</span>
+      </label>
+      <input
+        id="action-target"
+        className={s.input}
+        placeholder="e.g. 15-20 mins"
+        value={action.target ?? ''}
+        maxLength={TARGET_MAX}
+        onChange={(e) => { onChange({ target: e.target.value }); setTargetSaid(null); }}
+      />
+      {onSaveTarget && cleanTarget(action.target) !== savedTarget && (
+        <div style={{ marginTop: 8 }}>
+          <Button variant="secondary" disabled={targetBusy} onClick={() => void saveTarget()}>
+            {targetBusy ? 'Saving…' : 'Save target'}
+          </Button>
+        </div>
+      )}
+      {targetSaid && <p className={s.note} role="status">{targetSaid}</p>}
 
       <span className={s.label}>How often</span>
       <ChipGroup label="How often" single>

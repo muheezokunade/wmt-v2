@@ -435,3 +435,6 @@
   flex: none; width: 44px; display: grid; place-items: center; padding: 0; border: none;
   border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer;
 }
+
+/* GOAL-REF: "(optional)" beside a field label. */
+.optional { font-weight: 400; color: var(--ink-muted); }
