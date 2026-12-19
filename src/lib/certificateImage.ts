@@ -76,10 +76,26 @@ export type CertCtx = Pick<CanvasRenderingContext2D, 'fillText' | 'measureText' 
   textAlign: CanvasTextAlign;
 };
 
-function centre(ctx: CertCtx, y: number, text: string, font: string, fill: string, cx = CX, track = 0) {
+/**
+ * PIL draws a line with the top of the font's ascender at y. A canvas 'top' baseline is the top of the em box, which
+ * for Great Vibes sits lower than its ascender, so the name rose into "This is to certify that". Draw on the
+ * alphabetic baseline at y + the font's own ascent instead, as PIL does; 'top' only where a browser gives no ascent.
+ */
+function baselineFor(ctx: CertCtx, y: number, text: string): number {
+  const ascent = ctx.measureText(text).fontBoundingBoxAscent;
+  if (typeof ascent === 'number' && ascent > 0) {
+    ctx.textBaseline = 'alphabetic';
+    return y + ascent;
+  }
+  ctx.textBaseline = 'top';
+  return y;
+}
+
+function centre(ctx: CertCtx, top: number, text: string, font: string, fill: string, cx = CX, track = 0) {
   ctx.font = font;
   ctx.fillStyle = fill;
   ctx.textAlign = 'left';
+  const y = baselineFor(ctx, top, text);
   if (!track) {
     ctx.fillText(text, cx - ctx.measureText(text).width / 2, y);
     return;
@@ -103,7 +119,6 @@ function rule(ctx: CertCtx, x0: number, x1: number, y: number, width: number) {
 
 /** The words, in the Reviewer's layout (the top of each line at its y, as PIL draws). */
 export function drawCertificateText(ctx: CertCtx, t: CertificateText) {
-  ctx.textBaseline = 'top';
   centre(ctx, 218, t.eyebrow, `600 26px ${SERIF}`, EMERALD, CX, 6);
   centre(ctx, 258, t.title, `700 ${t.title.length > 18 ? 64 : 84}px ${SERIF}`, INK);
   centre(ctx, 372, 'This is to certify that', `italic 500 32px ${SERIF}`, SOFT);

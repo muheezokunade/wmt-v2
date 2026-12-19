@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as admin from '../../lib/adminMissed';
-import { TEST_SPACE, renderApp } from '../../test/renderApp';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/adminMissed', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/adminMissed')>();
@@ -84,6 +84,32 @@ describe('Admin missed-day queue (A-01)', () => {
     expect(screen.queryByRole('button', { name: 'Play the voice note' })).toBeNull();
     await user.click(screen.getByRole('button', { name: /Confirm voice note/ }));
     await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('w1', true, undefined));
+  });
+
+  it('QA-1i: an admin\'s own item shows a clear line and no Confirm or Ask again', async () => {
+    const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), {
+      items: [{ ...ITEMS[0], owner_id: TEST_USER.id, member_id: TEST_USER.id, submitted_via: 'whatsapp', file_id: null, file: null }],
+      blocked3: [],
+    });
+    expect(await screen.findByText(/Another admin confirms your own voice notes/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Confirm voice note/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ask again' })).toBeNull();
+    expect(screen.queryByText('Something went wrong. Please try again.')).toBeNull();
+  });
+
+  it('QA-1i: a refusal says why, not "Something went wrong"', async () => {
+    const user = userEvent.setup();
+    vi.mocked(admin.reviewItem).mockRejectedValueOnce(new Error('not_allowed'));
+    open();
+    await user.click(await screen.findByRole('button', { name: /Confirm voice note/ }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Another admin confirms it/);
+    expect(admin.reviewErrorMessage(new Error('not_submitted'))).toBe('That item has changed. Refresh and look again.');
+    expect(admin.reviewErrorMessage(new Error('not_allowed'))).toMatch(/it’s yours, or you’re no longer an admin here/);
+    expect(admin.reviewErrorMessage(new TypeError('Failed to fetch'))).toBe('No connection. Check your internet and try again.');
+    expect(admin.reviewErrorMessage(new Error('something else'))).toBe('Something went wrong. Please try again.');
+    expect(admin.isOwnItem({ owner_id: 'u1' }, 'u1')).toBe(true);
+    expect(admin.isOwnItem({ owner_id: 'u1' }, null)).toBe(false);
   });
 
   it('pages the groups, 20 at a time', async () => {

@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { CERT_HEIGHT, CERT_WIDTH, certificateFileName, certificateText, drawCertificateText, tintRibbon, type CertCtx } from './certificateImage';
 
 // A stand-in for the canvas: records what is written where (jsdom has no canvas).
-function fakeCtx() {
-  const texts: Array<{ text: string; x: number; y: number; font: string }> = [];
+function fakeCtx(ascent?: (font: string) => number) {
+  const texts: Array<{ text: string; x: number; y: number; font: string; baseline: CanvasTextBaseline }> = [];
   const lines: number[][] = [];
   let from: number[] = [];
   const ctx: CertCtx = {
     font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, textBaseline: 'alphabetic', textAlign: 'left',
-    fillText: (text: string, x: number, y: number) => void texts.push({ text, x, y, font: ctx.font }),
-    measureText: (text: string) => ({ width: text.length * 10 }) as TextMetrics,
+    fillText: (text: string, x: number, y: number) => void texts.push({ text, x, y, font: ctx.font, baseline: ctx.textBaseline }),
+    measureText: (text: string) => ({ width: text.length * 10, fontBoundingBoxAscent: ascent?.(ctx.font) }) as TextMetrics,
     beginPath: () => undefined,
     moveTo: (x: number, y: number) => void (from = [x, y]),
     lineTo: (x: number, y: number) => void lines.push([...from, x, y]),
@@ -17,6 +17,8 @@ function fakeCtx() {
   };
   return { ctx, texts, lines, written: () => texts.map((t) => t.text).join('') };
 }
+
+const px = (font: string) => Number(/(\d+)px/.exec(font)?.[1] ?? 0);
 
 const YELLOW = { kind: 'belt' as const, title: 'Yellow belt', code: 'WMT-HLWB-4B', issued_at: '2026-06-30T10:00:00Z' };
 
@@ -72,5 +74,23 @@ describe('CERT-PDF: the certificate as a picture', () => {
 
   it('CERT-PDF: the file is named for its code', () => {
     expect(certificateFileName('WMT-HLWB-4B')).toBe('WMT certificate WMT-HLWB-4B.png');
+  });
+});
+
+describe('CERT-PDF: lines sit where the Reviewer\'s layout puts them', () => {
+  it('CERT-PDF: each line\'s ascender top is at its y (as PIL draws), so the name stays below "This is to certify that"', () => {
+    // Great Vibes-like metrics: an ascent of 0.92 em. Cormorant: 0.92 em too.
+    const { ctx, texts } = fakeCtx((font) => px(font) * 0.92);
+    drawCertificateText(ctx, certificateText(YELLOW, 'Muheez'));
+    const at = (text: string) => texts.find((t) => t.text === text);
+    expect(at('Muheez')).toMatchObject({ y: 405 + 112 * 0.92, baseline: 'alphabetic' });
+    expect(at('This is to certify that')).toMatchObject({ y: 372 + 32 * 0.92, baseline: 'alphabetic' });
+    expect(at('Yellow Belt')).toMatchObject({ y: 258 + 84 * 0.92, baseline: 'alphabetic' });
+  });
+
+  it('CERT-PDF: a browser that gives no ascent falls back to the top of the line', () => {
+    const { ctx, texts } = fakeCtx();
+    drawCertificateText(ctx, certificateText(YELLOW, 'Muheez'));
+    expect(texts.find((t) => t.text === 'Muheez')).toMatchObject({ y: 405, baseline: 'top' });
   });
 });
