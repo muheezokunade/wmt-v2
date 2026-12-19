@@ -104,11 +104,18 @@ jobs:
       - name: "Check: migrations not yet on production"
         if: inputs.step == 'check'
         run: |
-          supabase migration list --db-url "$DB_URL" > list.txt 2>/dev/null || { echo "::warning::Could not list migrations"; exit 0; }
+          # QA-1h: production's own record, not a parse of `supabase migration list` (which said 0 with 41 pending).
+          if ! psql "$DB_URL" -Atq -c "select version from supabase_migrations.schema_migrations" > applied.txt; then
+            echo "::warning::Could not read production's migrations"; exit 0
+          fi
           local=$(ls supabase/migrations/*.sql | wc -l)
-          missing=$(awk -F'|' 'NF >= 2 { l=$1; r=$2; gsub(/ /, "", l); gsub(/ /, "", r); if (l ~ /^[0-9]+$/ && r == "") n++ } END { print n+0 }' list.txt)
+          if ! result=$(bash scripts/go-live/pending-migrations.sh supabase/migrations applied.txt); then
+            echo "::warning::Production's migration list came back empty"; rm -f applied.txt; exit 0
+          fi
+          missing=$(head -n 1 <<<"$result")
           echo "Migrations in the repo: ${local}; not yet applied to production: ${missing}."
-          rm -f list.txt
+          [ "$missing" = 0 ] || { echo "First not applied:"; sed -n '2,6p' <<<"$result"; }
+          rm -f applied.txt
       - name: "Check: the WMT Space, its settings and owner"
         if: inputs.step == 'check'
         run: psql "$DB_URL" -q -f scripts/go-live/check.sql || echo "::warning::The Space check could not run (migrations not applied yet?)"
