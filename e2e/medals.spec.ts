@@ -35,12 +35,19 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    await expect(page.getByTestId('medal-still')).toHaveCount(8, { timeout: 30_000 });
+    // MEDAL-ART: Muheez's pictures for the 5 earned belts, streaks and season and the 4 still ahead (in grey); the
+    // course, juz and service have no picture yet, so they keep their stills.
+    await expect(page.getByTestId('medal-art')).toHaveCount(9);
+    await expect(page.locator('[data-testid="medal-art"][data-locked]')).toHaveCount(4);
+    await expect(page.getByTestId('medal-still')).toHaveCount(3, { timeout: 30_000 });
+    await expect.poll(() => page.locator('[data-testid="medal-art"] img').evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0)),
+      { timeout: 30_000 }).toBe(true);
     await checkScreen(page, testInfo, seen, `medals-case-${look}`, 'Medals');
     await noAxeFailures(page, 'case');
     await page.getByRole('link', { name: /Green belt/ }).click();
-    await expect(page.getByTestId('medal-3d')).toHaveAttribute('data-showing', 'front');
-    await atRest(page);
+    // MEDAL-ART: a medal with a picture shows it large on its own page.
+    await expect(page.getByRole('img', { name: 'Green belt medal' })).toBeVisible();
+    await expect(page.getByTestId('medal-3d')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `medals-one-${look}`, 'Green belt');
     await noAxeFailures(page, 'one');
     await page.goto('/dev/medals?none');
@@ -51,10 +58,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   });
 }
 
+// MEDAL-ART: medals with a picture show it still; one without (the course) still turns.
 test('G-18: a medal turns with a drag, the button and the arrow keys, and comes to rest on a side', async ({ page }) => {
   test.slow();
   await frames(page, 16);
-  await page.goto('/dev/medals/sample-2');
+  await page.goto('/dev/medals/sample-6');
   const medal = page.getByTestId('medal-3d');
   await expect(medal).toBeVisible();
   await atRest(page);
@@ -73,24 +81,24 @@ test('G-18: a medal turns with a drag, the button and the arrow keys, and comes 
   await expect(medal).toHaveAttribute('data-showing', 'back');
   await atRest(page);
   expect(front.equals(await medal.screenshot())).toBe(false);
-  await expect(page.getByRole('img', { name: 'Green belt medal, back. Engraved: Green belt, Halimah' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Sample course medal, back. Engraved: Sample course, Halimah' })).toBeVisible();
   await page.getByRole('button', { name: 'Turn it over' }).click();
   await expect(medal).toHaveAttribute('data-showing', 'front');
-  await page.getByRole('img', { name: /Green belt medal/ }).focus();
+  await page.getByRole('img', { name: /Sample course medal/ }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(medal).toHaveAttribute('data-showing', 'back');
 });
 
 test('G-18: on a phone that can’t keep up, the turning medal gives way to a still', async ({ page }) => {
   await frames(page, 200);
-  await page.goto('/dev/medals/sample-2');
+  await page.goto('/dev/medals/sample-6');
   await expect(page.getByTestId('medal-still')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('medal-3d')).toHaveCount(0);
 });
 
 test('G-18: with Reduce motion it’s a still, and the button still shows the back', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/dev/medals/sample-2');
+  await page.goto('/dev/medals/sample-6');
   await expect(page.getByTestId('medal-still')).toBeVisible();
   await expect(page.getByTestId('medal-3d')).toHaveCount(0);
   const front = await page.getByTestId('medal-still').getAttribute('src');
@@ -107,12 +115,12 @@ test('G-18: without 3D graphics there’s a flat drawing, and nothing breaks', a
       return /webgl/.test(kind) ? null : (real as (...args: unknown[]) => unknown).call(this, kind, ...rest);
     } as typeof real;
   });
-  await page.goto('/dev/medals/sample-2');
+  await page.goto('/dev/medals/sample-6');
   await expect(page.getByTestId('medal-3d')).toHaveCount(0);
-  await expect(page.getByRole('img', { name: /Green belt medal/ }).locator('svg')).toBeVisible();
+  await expect(page.getByRole('img', { name: /Sample course medal/ }).locator('svg')).toBeVisible();
   await page.getByRole('button', { name: 'Turn it over' }).click();
   await page.goto('/dev/medals');
-  await expect(page.getByRole('link', { name: /Green belt/ }).locator('svg')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Sample course/ }).locator('svg')).toBeVisible();
   expect(seen.pageErrors).toEqual([]);
 });
 

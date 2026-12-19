@@ -146,8 +146,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 let fontsReady: Promise<void> | null = null;
-/** The certificate's fonts (Cormorant Garamond, Great Vibes), loaded only when a certificate is made. */
-function loadFonts(): Promise<void> {
+/** The certificate's fonts (Cormorant Garamond, Great Vibes), loaded only when a certificate (or an engraved medal) is shown. */
+export function loadCertificateFonts(): Promise<void> {
   fontsReady ??= (async () => {
     const [s700, s600, s500i, script] = await Promise.all([
       import('@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2?url'),
@@ -196,7 +196,7 @@ async function inkLogo(height: number): Promise<HTMLCanvasElement | null> {
 /** The certificate as a PNG, ready to save or share. */
 export async function renderCertificate(c: Pick<Certificate, 'kind' | 'title' | 'code' | 'issued_at'>, firstName: string | null): Promise<Blob> {
   const text = certificateText(c, firstName);
-  const [bg, logo] = await Promise.all([loadImage('/certificates/certificate-bg.jpg'), inkLogo(70), loadFonts()]);
+  const [bg, logo] = await Promise.all([loadImage('/certificates/certificate-bg.jpg'), inkLogo(70), loadCertificateFonts()]);
   const canvas = document.createElement('canvas');
   canvas.width = CERT_WIDTH;
   canvas.height = CERT_HEIGHT;
