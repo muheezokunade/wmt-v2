@@ -95,7 +95,7 @@ test('verse mode shows the translation by default', async ({ page }) => {
 // G-15c c1: nothing but the page while reading; Translation only; sepia and dark; the screen kept awake.
 test('reading view: tap to hide the controls, Translation only, and dark', async ({ page }) => {
   await page.goto('/dev/quran/read');
-  await expect(page.getByText(/^Al-Ikhlas · Juz 30 · Page 604$|^.+ · Juz \d+ · Page \d+$/).first()).toBeVisible();
+  await expect(page.getByText(/^.+ · Juz \d+ · Page \d+$|^Pages \d+–\d+ of 604( · Juz \d+)?$/).first()).toBeVisible();
   await page.locator('[data-line] [data-key]:not([data-ayah-end])').first().click();
   await expect(page.getByRole('button', { name: 'Show controls' })).toBeVisible();
   await expect(page.locator('h1')).toHaveCount(0);
