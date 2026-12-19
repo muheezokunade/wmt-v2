@@ -490,9 +490,20 @@ describe('A missed renewal (PAY-04)', () => {
       subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
       plan, card: null, payments: [],
     });
-    expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
+    // PAY-BETA-3: no saved card (moved from the old app, or pays by transfer): nothing was charged, so it's due.
+    expect(await screen.findByText('Your membership is due. Pay ₦5,000 by Mon 15 Mar to keep ticking.')).toBeTruthy();
+    expect(screen.queryByText(/didn't go through/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Renew' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('checkbox', { name: /Read 2 pages/ }).hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('during the grace, with a saved card that was refused: the payment didn\'t go through', async () => {
+    const view = open(day());
+    view.queryClient.setQueryData(membershipKey, {
+      subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: '2027-03-10T10:00:00Z', next_charge_at: '2027-03-11T10:00:00Z', grace_ends_at: '2027-03-15T10:00:00Z' },
+      plan, card: { card_brand: 'visa', last4: '4081', channel: 'card' }, payments: [],
+    });
+    expect(await screen.findByText("Your membership payment didn't go through. Renew by Mon 15 Mar to keep ticking.")).toBeTruthy();
   });
 
   it('after the grace: ticking is paused until the membership is renewed, and the card can\'t be put off', async () => {
