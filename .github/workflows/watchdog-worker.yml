@@ -76,5 +76,6 @@ jobs:
           # Staging's notify and payments Workers have no cron (A-03), so their jobs are left out here.
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env staging \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
-            --var "IGNORE_JOBS:notify_sender,payments_*" --secrets-file "$secrets"
+            --var "IGNORE_JOBS:notify_sender,payments_*" \
+            --var "DEPLOYED_AT:$(date -u +%Y-%m-%dT%H:%M:%SZ)" --secrets-file "$secrets"
           echo "::notice::Watchdog deployed to staging: it checks every 5 minutes."

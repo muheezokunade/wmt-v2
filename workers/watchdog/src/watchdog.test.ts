@@ -2,7 +2,7 @@
 // AUD-05: the watchdog throws when a scheduled job is late, missing or failing, or when the database doesn't answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import entry from './entry';
-import { WatchdogError, ignored, problems } from './index';
+import { WatchdogError, ignored, missingFrom, problems } from './index';
 
 const env = { SUPABASE_URL: 'https://db.example.test', SUPABASE_SERVICE_KEY: 'sb_secret_example' };
 const AT = Date.parse('2026-12-18T10:05:00Z');
@@ -117,5 +117,58 @@ describe('AUD2-02 independent alarm', () => {
     expect((await poll('', '/other')).status).toBe(404);
     expect((await poll('', '/', 'POST')).status).toBe(405);
     expect(calls).toHaveLength(0);
+  });
+});
+
+// SENTRY-1 (#27, 19 Dec): payments went live at 03:30 Lagos (02:30 UTC) and the watchdog, deployed after it, reported
+// "payments_reconcile is missing" for about 20 hours: the reconcile runs daily at 00:32 UTC.
+describe('SENTRY-1: a job that has never run is missing only after its first slot since the watchdog was deployed', () => {
+  const DEPLOYED_AT = '2026-12-19T02:35:00Z';
+  const at = (iso: string) => scheduled({ scheduledTime: Date.parse(iso), cron: '*/5 * * * *' }, { ...env, DEPLOYED_AT }, { waitUntil: vi.fn(), passThroughOnException: vi.fn() });
+
+  it('never run, deployed 5 minutes ago: not missing yet', async () => {
+    health = [rows(['payments_renewals', 'missing'], ['payments_reconcile', 'missing'])];
+    await expect(at('2026-12-19T02:40:00Z')).resolves.toBeUndefined();
+  });
+
+  it('never run, past its first slot and grace: missing', async () => {
+    health = [rows(['payments_renewals', 'missing'])];
+    await expect(at('2026-12-19T02:55:00Z')).rejects.toThrow('WMT watchdog: payments_renewals is missing');
+  });
+
+  it('a daily job: quiet until the next 00:32 UTC and its hour of grace, then missing', async () => {
+    health = [rows(['payments_reconcile', 'missing'])];
+    await expect(at('2026-12-19T22:55:00Z')).resolves.toBeUndefined();
+    await expect(at('2026-12-20T01:30:00Z')).resolves.toBeUndefined();
+    await expect(at('2026-12-20T01:35:00Z')).rejects.toThrow('WMT watchdog: payments_reconcile is missing');
+    expect(new Date(missingFrom('payments_reconcile', Date.parse(DEPLOYED_AT))).toISOString()).toBe('2026-12-20T01:32:00.000Z');
+    // Deployed just before 00:32: that same night's slot counts.
+    expect(new Date(missingFrom('payments_reconcile', Date.parse('2026-12-19T00:10:00Z'))).toISOString()).toBe('2026-12-19T01:32:00.000Z');
+    // Twice a week (Mon and Thu 07:00 UTC): from a Saturday, the next Monday.
+    expect(new Date(missingFrom('wmt-family-prompts', Date.parse(DEPLOYED_AT))).toISOString()).toBe('2026-12-21T08:00:00.000Z');
+  });
+
+  it('late and failing are never held back, even right after a deploy', async () => {
+    health = [rows(['payments_reconcile', 'late'], ['payments_renewals', 'failing'])];
+    await expect(at('2026-12-19T02:40:00Z')).rejects.toThrow('WMT watchdog: payments_reconcile is late; payments_renewals is failing');
+  });
+
+  it('without a deploy time (or a bad or future one), missing is reported as the database says', async () => {
+    health = [rows(['payments_reconcile', 'missing'])];
+    await expect(run()).rejects.toThrow('payments_reconcile is missing');
+    for (const bad of ['', 'not a date', '2099-01-01T00:00:00Z']) {
+      await expect(scheduled({ scheduledTime: AT, cron: '*/5 * * * *' }, { ...env, DEPLOYED_AT: bad }, { waitUntil: vi.fn(), passThroughOnException: vi.fn() }))
+        .rejects.toThrow('payments_reconcile is missing');
+    }
+  });
+
+  it('the page UptimeRobot reads stays 200 meanwhile', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T03:00:00Z'));
+    health = [rows(['payments_reconcile', 'missing'])];
+    const page = await (entry.fetch as unknown as (req: Request, env: object, ctx: object) => Promise<Response>)(
+      new Request('https://watchdog.example.test/'), { ...env, DEPLOYED_AT }, { waitUntil: vi.fn(), passThroughOnException: vi.fn() });
+    expect(page.status).toBe(200);
+    expect(await page.json()).toEqual([{ job: 'watchdog', state: 'ok' }]);
   });
 });

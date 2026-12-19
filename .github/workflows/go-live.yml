@@ -225,9 +225,11 @@ jobs:
           grep -qx wmt-payments-production <<<"$live" || ignore="${ignore:+$ignore,}payments_*"
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
+          # SENTRY-1: DEPLOYED_AT lets a job that has never run (a Worker just gone live) have its first slot before it is "missing".
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production \
             --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
-            --var "IGNORE_JOBS:${ignore}" --secrets-file "$secrets"
+            --var "IGNORE_JOBS:${ignore}" \
+            --var "DEPLOYED_AT:$(date -u +%Y-%m-%dT%H:%M:%SZ)" --secrets-file "$secrets"
           echo "::notice::Watchdog deployed to production. Not checked yet: ${ignore:-nothing left out}."
 
       # ---- owner -----------------------------------------------------------------------------

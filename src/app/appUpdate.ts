@@ -60,14 +60,20 @@ export function onNewVersion(reload: () => void = () => window.location.reload()
 
 type Registration = Pick<ServiceWorkerRegistration, 'waiting' | 'installing' | 'addEventListener'>;
 
-/** A new worker is installed and waiting: tell it to take over (controllerchange then reloads). */
-export function activateWaiting(registration: Registration, hasController: () => boolean = () => Boolean(navigator.serviceWorker?.controller)): void {
+/**
+ * A new worker is installed and waiting: tell it to take over (controllerchange then reloads).
+ * SENTRY-2 (WMT-V2-APP-8, #27 19 Dec): some browsers hand back no registration at all (a private
+ * window, an in-app browser, a first visit with workers turned off). Then there's nothing to activate.
+ */
+export function activateWaiting(registration: Registration | null | undefined, hasController: () => boolean = () => Boolean(navigator.serviceWorker?.controller)): void {
   // On a first install there is nothing to replace; the worker activates by itself.
-  if (registration.waiting && hasController()) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+  const waiting = registration?.waiting;
+  if (waiting && hasController()) waiting.postMessage({ type: 'SKIP_WAITING' });
 }
 
 /** Watches for a new worker finishing its install, then activates it. */
-export function watchForWaiting(registration: Registration, hasController?: () => boolean): void {
+export function watchForWaiting(registration: Registration | null | undefined, hasController?: () => boolean): void {
+  if (!registration) return;
   activateWaiting(registration, hasController);
   registration.addEventListener('updatefound', () => {
     const worker = registration.installing;
@@ -94,10 +100,12 @@ export function startAppUpdates(): void {
 
   const register = () => {
     sw.register('/sw.js', { scope: '/' }).then(
-      (registration) => {
+      (registration: ServiceWorkerRegistration | undefined) => {
+        // SENTRY-2: no registration, nothing to keep fresh.
+        if (!registration) return;
         watchForWaiting(registration);
         const check = () => {
-          if (navigator.onLine !== false) {
+          if (navigator.onLine !== false && typeof registration.update === 'function') {
             void registration.update().then(
               () => activateWaiting(registration),
               () => undefined,
