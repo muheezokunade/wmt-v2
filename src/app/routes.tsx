@@ -108,6 +108,8 @@ export const routes: RouteObject[] = [
       // HOWTO-VIDEOS: the eight how-to videos (public/howto/).
       { handle: { title: "How-to videos" }, path: '/you/how-to', lazy: () => import('../routes/you/HowTo') },
       // G-05: rewards for earned coins (behind the coin_shop flag).
+      // FINISH-YOU: every day since she joined.
+      { handle: { title: "History and insights" }, path: '/you/history', lazy: () => import('../routes/you/History') },
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.
       { handle: { title: "Our manifesto" }, path: '/you/manifesto', lazy: () => import('../routes/manifesto/Manifesto') },

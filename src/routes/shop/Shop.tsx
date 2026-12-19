@@ -5,6 +5,7 @@ import { Button, Hero, ScreenSkeleton, Sheet, SubHeader, TextButton } from '../.
 import { useAuth } from '../../lib/auth';
 import { beltName, cancelRedemption, COIN_RULES, coinsText, count, outOfReach, redeem, shopKey, shopMessage, useShop, type OpenShop, type Redemption, type Reward } from '../../lib/shop';
 import { useMyDay } from '../../lib/today';
+import { CoinHistory } from './CoinHistory';
 import s from './Shop.module.css';
 
 const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(at));
@@ -34,6 +35,7 @@ export function Component() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: shopKey(space.id, userId ?? 'none') }),
       queryClient.invalidateQueries({ queryKey: ['my-day'] }),
+      queryClient.invalidateQueries({ queryKey: ['my-coin-history'] }),
     ]);
   };
   async function cancel(r: Redemption) {
@@ -62,6 +64,7 @@ export function Component() {
           {coins !== undefined && <Hero tint="rewards" label="Your coins" value={count(coins)} line="Coins can’t be bought." />}
           <div className={s.body}>
             <p className={s.closed}>The coin shop isn’t open yet. Your coins keep adding up until it is.</p>
+            <CoinHistory spaceId={space.id} />
             <EarnCoins />
           </div>
         </>
@@ -100,6 +103,7 @@ export function Component() {
                 ))}
               </ul>
             )}
+            <CoinHistory spaceId={space.id} />
             <EarnCoins />
           </div>
           {picked && (

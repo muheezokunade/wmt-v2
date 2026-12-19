@@ -1,0 +1,120 @@
+import { useState } from 'react';
+import { useSpace } from '../../app/space';
+import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { useAuth } from '../../lib/auth';
+import {
+  calendarOf, dayName, insightsOf, MARK_WORD, monthName, totalsByMonth, useMyHistory,
+  type CalendarMonth, type Mark,
+} from '../../lib/history';
+import { count } from '../../lib/shop';
+import s from './History.module.css';
+
+const SHOWN_MONTHS = 3;
+const LEGEND: Mark[] = ['on_track', 'missed', 'free', 'leave', 'slept_off'];
+const WEEK_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const days = (n: number) => `${count(n)} ${n === 1 ? 'day' : 'days'}`;
+
+/**
+ * /you/history (FINISH-YOU): every day since she joined. Her on-track share, streaks, perfect days, her best and
+ * hardest weekday, XP and coins by month, and a calendar of every closed day. A member who moved to v2
+ * sees her old days too: they're in the same tables.
+ */
+export function Component() {
+  const space = useSpace();
+  const userId = useAuth().user?.id ?? null;
+  const history = useMyHistory(space.id, userId);
+  const [allMonths, setAllMonths] = useState(false);
+  const data = history.data;
+
+  return (
+    <>
+      <SubHeader title="History and insights" subline="Every day since you joined" backTo="/you" />
+      {history.isPending && <div className={s.body}><ScreenSkeleton label="Loading your history" rows={4} /></div>}
+      {history.isError && !data && (
+        <div className={s.body}>
+          <p role="alert">We couldn’t load your history. Check your connection.</p>
+          <Button variant="secondary" disabled={history.isFetching} onClick={() => void history.refetch()}>Try again</Button>
+        </div>
+      )}
+      {data && data.days.length === 0 && (
+        <div className={s.body}>
+          <p className={s.empty}>Your history starts once your first day closes, after midnight.</p>
+        </div>
+      )}
+      {data && data.days.length > 0 && (() => {
+        const insight = insightsOf(data.days);
+        const months = calendarOf(data.days, data.sleptOff);
+        const totals = totalsByMonth(data.xp, data.coins);
+        const shown = allMonths ? months : months.slice(0, SHOWN_MONTHS);
+        return (
+          <>
+            <Hero tint="today" label="ON TRACK" value={insight.onTrackPct ?? 0} unit="%"
+              line={insight.since ? `${days(insight.onTrack)} of ${days(insight.counted)} since ${dayName(insight.since)}` : undefined} />
+            <div className={s.body}>
+              <dl className={s.facts}>
+                <div><dt>Current streak</dt><dd>{days(data.streak)}</dd></div>
+                <div><dt>Best streak</dt><dd>{days(Math.max(data.bestStreak, data.streak))}</dd></div>
+                <div><dt>Perfect days</dt><dd>{count(insight.perfect)}</dd></div>
+                <div><dt>Missed days</dt><dd>{count(insight.missed)}</dd></div>
+                {insight.bestWeekday && <div><dt>Best weekday</dt><dd>{insight.bestWeekday}</dd></div>}
+                {insight.hardestWeekday && <div><dt>Hardest weekday</dt><dd>{insight.hardestWeekday}</dd></div>}
+              </dl>
+
+              {totals.length > 0 && (
+                <section aria-labelledby="by-month">
+                  <h2 id="by-month" className={s.h2}>By month</h2>
+                  <table className={s.totals}>
+                    <thead><tr><th scope="col">Month</th><th scope="col">XP</th><th scope="col">Coins in</th><th scope="col">Coins out</th></tr></thead>
+                    <tbody>
+                      {totals.map((t) => (
+                        <tr key={t.month}>
+                          <th scope="row">{monthName(t.month)}</th>
+                          <td>{count(t.xp)}</td>
+                          <td>{t.earned ? `+${count(t.earned)}` : '0'}</td>
+                          <td>{t.spent ? `−${count(t.spent)}` : '0'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+              )}
+
+              <section aria-labelledby="calendar">
+                <h2 id="calendar" className={s.h2}>Every day</h2>
+                <ul className={s.legend} aria-label="What the colours mean">
+                  {LEGEND.map((m) => <li key={m}><span className={`${s.dot} ${s[m]}`} aria-hidden="true" />{MARK_WORD[m]}</li>)}
+                </ul>
+                {shown.map((m) => <Month key={m.month} month={m} />)}
+                {!allMonths && months.length > SHOWN_MONTHS && (
+                  <Button variant="secondary" block onClick={() => setAllMonths(true)}>
+                    Show {months.length - SHOWN_MONTHS} earlier {months.length - SHOWN_MONTHS === 1 ? 'month' : 'months'}
+                  </Button>
+                )}
+              </section>
+            </div>
+          </>
+        );
+      })()}
+    </>
+  );
+}
+
+function Month({ month }: { month: CalendarMonth }) {
+  const title = monthName(month.month);
+  return (
+    <div className={s.month}>
+      <h3 className={s.monthName}>{title}</h3>
+      <div className={s.grid} role="list" aria-label={title}>
+        {WEEK_LETTERS.map((l, i) => <span key={i} className={s.weekday} aria-hidden="true">{l}</span>)}
+        {Array.from({ length: month.lead }, (_, i) => <span key={`lead-${i}`} aria-hidden="true" />)}
+        {month.days.map((d) => (
+          <span key={d.day} role="listitem" data-mark={d.mark ?? 'none'}
+            className={`${s.cell} ${d.mark ? s[d.mark] : s.none}`}
+            aria-label={`${dayName(d.day)}: ${d.mark ? MARK_WORD[d.mark] : 'no day closed'}`}>
+            {Number(d.day.slice(8))}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
