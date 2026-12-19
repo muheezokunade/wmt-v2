@@ -14,6 +14,8 @@ create function pg_temp.wmt() returns uuid language sql as $$ select id from pub
 insert into auth.users (id, email) values
   ('70e00000-0000-4000-8000-0000000000a1', 'move-owner-o@example.test'),
   ('70e00000-0000-4000-8000-0000000000b1', 'move-owner-f@example.test');
+-- WMT has one owner (memberships_one_owner); on a copy of staging that's someone else, so O takes it here.
+update public.memberships set role = 'admin' where space_id = pg_temp.wmt() and role = 'owner';
 insert into public.memberships (space_id, user_id, role)
 values (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000a1', 'owner'), (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000b1', 'member')
 on conflict (user_id, space_id) do update set role = excluded.role, status = 'active';
@@ -67,11 +69,11 @@ create function pg_temp.moved(p_checkin text) returns boolean language sql as $$
   select exists (select 1 from public.task_days
                   where mutation_id = migration.stable_uuid('checkin:70e00000-0000-4000-8000-0000000000' || p_checkin)) $$;
 
--- Both tap "Move me" (queued directly; MG-04's test covers the tap), and the mover claims them.
-update public.platform_flags set enabled = true, reason = 'MOVE-OWNER test' where key = 'move_me';
-insert into public.move_requests (space_id, user_id) values
-  (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000a1'), (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000b1');
-create temp table mo_claimed as select public.claim_move_requests(5) id;
+-- Both asked to move and the mover has claimed them (set directly, so a copy of staging's own queue
+-- can't take the claim; MG-04's test covers the tap and the claim).
+insert into public.move_requests (space_id, user_id, status, started_at, attempts) values
+  (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000a1', 'moving', now(), 1),
+  (pg_temp.wmt(), '70e00000-0000-4000-8000-0000000000b1', 'moving', now(), 1);
 create function pg_temp.req(p_user text) returns uuid language sql as $$
   select id from public.move_requests where user_id = p_user::uuid order by requested_at desc limit 1 $$;
 
@@ -122,7 +124,8 @@ select ok(pg_temp.moved('c5') and pg_temp.moved('c6'),
   'MOVE-OWNER: a fresh account''s old ticks all move, 16 Dec included (no own v2 days to keep)');
 
 -- ---- The family move's report still covers everyone moved
-select is(migration.report_checkin_gaps('2026-12-19') ->> 'lived_in_v2', '1',
+-- (At least 1: on a copy of staging, members moved in rehearsals are reported too.)
+select ok(coalesce((migration.report_checkin_gaps('2026-12-19') ->> 'lived_in_v2')::int, 0) >= 1 and pg_temp.reason('c2') = 'lived_in_v2',
   'MOVE-OWNER: report_checkin_gaps (the family move) still reports for everyone moved, with the new reason');
 
 select * from finish();
