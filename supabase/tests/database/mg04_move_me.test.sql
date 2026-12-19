@@ -16,8 +16,9 @@ insert into auth.users (id, email) values
 insert into public.memberships (space_id, user_id)
 select (select id from public.spaces where slug = 'wmt'), id from auth.users where id::text like 'f1840400-%'
 on conflict do nothing;
--- The old app (synthetic): A with a goal, a check-in and 30 coins; B the same, plus a check-in for
--- a goal the old app has no record of, so her check-ins can't all be explained.
+-- The old app (synthetic): A with a goal, a check-in and 30 coins; B the same, plus a check-in that
+-- the move leaves behind for no known reason (MOVE-OWNER: a reason "other", so her check-ins can't
+-- all be explained). Her move runs with a cutover a day after today, so that tick isn't "future".
 insert into migration.old_users (id, email, is_active) values
   ('f1840400-0000-4000-8000-0000000000a2', 'mg04-a@example.test', true),
   ('f1840400-0000-4000-8000-0000000000b2', 'mg04-b@example.test', true);
@@ -29,7 +30,7 @@ insert into migration.old_goals (id, user_id, pillar, text, schedule, start_date
 insert into migration.old_checkins (id, goal_id, user_id, date, completed, updated_at) values
   ('f1840400-0000-4000-8000-0000000000a4', 'f1840400-0000-4000-8000-0000000000a3', 'f1840400-0000-4000-8000-0000000000a2', '2027-01-20', true, '2027-01-20 18:00+00'),
   ('f1840400-0000-4000-8000-0000000000b4', 'f1840400-0000-4000-8000-0000000000b3', 'f1840400-0000-4000-8000-0000000000b2', '2027-01-20', true, '2027-01-20 18:00+00'),
-  ('f1840400-0000-4000-8000-0000000000b5', 'f1840400-0000-4000-8000-0000000000b9', 'f1840400-0000-4000-8000-0000000000b2', '2027-01-21', true, '2027-01-21 18:00+00');
+  ('f1840400-0000-4000-8000-0000000000b5', 'f1840400-0000-4000-8000-0000000000b3', 'f1840400-0000-4000-8000-0000000000b2', '2027-01-26', true, '2027-01-25 08:00+00');
 insert into migration.old_coin_transactions (id, user_id, amount, reason, ref_date) values
   ('f1840400-0000-4000-8000-0000000000a6', 'f1840400-0000-4000-8000-0000000000a2', 30, 'synthetic old award', '2027-01-20'),
   ('f1840400-0000-4000-8000-0000000000b6', 'f1840400-0000-4000-8000-0000000000b2', 30, 'synthetic old award', '2027-01-20');
@@ -93,7 +94,7 @@ select is((select coins from public.member_stats where user_id = 'f1840400-0000-
 select is(migration.move_one((pg_temp.req('f1840400-0000-4000-8000-0000000000a1')).id, '2027-01-25') ->> 'status', 'moved',
   'MG-04 repeats: moving her again does nothing (the request is closed)');
 
-select is(migration.move_one((pg_temp.req('f1840400-0000-4000-8000-0000000000b1')).id, '2027-01-25') ->> 'status', 'kept_on_old_app',
+select is(migration.move_one((pg_temp.req('f1840400-0000-4000-8000-0000000000b1')).id, '2027-01-26') ->> 'status', 'kept_on_old_app',
   'MG-04: B''s totals don''t match, so she stays on the old app');
 select is(array_to_string((pg_temp.req('f1840400-0000-4000-8000-0000000000b1')).failed_checks, ','), 'check-ins unexplained',
   'MG-04: her request names the check that failed (no data)');
