@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader, useThemed } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -19,8 +19,20 @@ import {
 import { PostMedia } from './PostMedia';
 import { FeedCard } from './Feed';
 import s from './Feed.module.css';
+import c from './Compose.module.css';
 
 const VoiceRecorder = lazy(() => import('../../components/VoiceRecorder').then(({ VoiceRecorder }) => ({ default: VoiceRecorder })));
+
+const MAX_POST = 2000;
+
+/** RANT-COMPOSE: each wall's title, prompt and colour in the composer (Muheez, 19 Dec). */
+const prompts: Record<CommunityKind, { title: string; emoji: string; big: string; small: string; foot: string }> = {
+  rant: { title: 'New rant', emoji: '🔥', big: 'What’s on your mind?', small: 'Let it out. This is your space.', foot: 'Take your time. Find your words.' },
+  dua: { title: 'New du’a request', emoji: '🤲', big: 'What should we pray for?', small: 'Share your du’a request. The community will make du’a for you.', foot: 'Allah hears every du’a.' },
+  wins: { title: 'New win', emoji: '🏆', big: 'What did you win today?', small: 'Big or small, share it. Your win can lift someone else.', foot: 'Alhamdulillah for every step.' },
+  deeds: { title: 'New good deed', emoji: '🌱', big: 'What good did you do?', small: 'Inspire someone else to do good too.', foot: 'Small deeds, done consistently.' },
+  announcement: { title: 'New announcement', emoji: '📣', big: 'What’s the news?', small: 'Everyone in WMT will see this.', foot: 'Keep it clear and short.' },
+};
 
 const types: { value: CommunityKind; label: string }[] = [
   { value: 'rant', label: 'Rant' },
@@ -58,7 +70,6 @@ export function NewPostView({
   // Dec-54: a Rant holds up to 4 photos. The first goes with the post; the rest are added right after.
   const [photos, setPhotos] = useState<Blob[]>([]);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
-  const themed = useThemed();
   const uploaded = useRef(new Map<Blob, string>());
   const posted = useRef(false);
   const [error, setError] = useState('');
@@ -121,139 +132,182 @@ export function NewPostView({
       setBusy(false);
     }
   }
+  const [text, setText] = useState('');
+  const [anonymous, setAnonymous] = useState(true);
+  const [audience, setAudience] = useState<'space' | 'family'>('space');
+  const form = useRef<HTMLFormElement>(null);
+  const words = prompts[kind];
+  const ready = text.trim().length >= 2 || (kind === 'rant' && attached);
+  const photoLabel = photos.length ? 'Add another photo' : 'Add a photo';
   return (
-    <>
-      <SubHeader title="New post" backTo={base} />
-      <div className={s.body}>
-        <form className={s.form} onSubmit={submit}>
-          <FieldHelp
-            label={<label htmlFor="post-kind">Post type</label>}
-            help="Choose a wall for your post."
-          />
-          <select
-            id="post-kind"
-            value={kind}
-            disabled={preparingPhoto || busy}
-            onChange={(e) => {
-              setKind(e.target.value as CommunityKind);
-              setVoice(null);
-              setPhotos([]);
-              setRecord(false);
-            }}
-          >
-            {types
-              .filter((x) => canModerate || x.value !== 'announcement')
-              .map((x) => (
-                <option key={x.value} value={x.value}>
-                  {x.label}
-                </option>
-              ))}
-          </select>
-          <FieldHelp
-            label={<label htmlFor="post-body">Your post</label>}
-            help="Be kind and keep other people’s personal details private."
-          />
+    <div className={c.page}>
+      <header className={c.head}>
+        <button type="button" className={c.back} aria-label="Back" onClick={() => navigate(base)}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+        </button>
+        <h1 className={c.title}>{words.title}</h1>
+        <button type="submit" form="new-post" className={c.publish} disabled={busy || preparingPhoto || record || !ready}>
+          {busy ? 'Posting…' : posted.current ? 'Attach photos' : 'Publish'}
+        </button>
+      </header>
+      <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
+        {canBeAnonymous && (
+          <div className={c.who}>
+            <span className={c.whoIcon} aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
+            </span>
+            <div className={c.whoText}>
+              <p className={c.whoTitle}>{anonymous ? 'Posting anonymously' : 'Posting with your name'}</p>
+              <p className={c.whoSub}>{anonymous ? 'Your name is hidden from members. Moderators can see it if they review a report.' : 'Members will see your name.'}</p>
+            </div>
+            <input type="checkbox" role="switch" className={c.switch} name="anonymous" aria-label="Post anonymously"
+              checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+          </div>
+        )}
+        <div className={c.chips}>
+          <label className={c.chip}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              {audience === 'space'
+                ? <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9z" /></>
+                : <><circle cx="9" cy="9" r="3" /><circle cx="17" cy="10" r="2.5" /><path d="M3 20c.8-3 3-4.5 6-4.5s5.2 1.5 6 4.5M15 15.5c2.4 0 4.3 1.3 5 3.5" /></>}
+            </svg>
+            {audience === 'space' ? 'All of WMT' : 'My family only'}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            <select name="audience" aria-label="Who can see it?" value={audience} onChange={(e) => setAudience(e.target.value as 'space' | 'family')}>
+              <option value="space">All of WMT</option>
+              <option value="family">My family only</option>
+            </select>
+          </label>
+          <label className={c.chip}>
+            <span aria-hidden="true">{words.emoji}</span>
+            {types.find((x) => x.value === kind)?.label}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+            <select
+              aria-label="Post type"
+              value={kind}
+              disabled={preparingPhoto || busy}
+              onChange={(e) => {
+                setKind(e.target.value as CommunityKind);
+                setVoice(null);
+                setPhotos([]);
+                setRecord(false);
+              }}
+            >
+              {types
+                .filter((x) => canModerate || x.value !== 'announcement')
+                .map((x) => (
+                  <option key={x.value} value={x.value}>
+                    {x.label}
+                  </option>
+                ))}
+            </select>
+          </label>
+        </div>
+        <div className={`${c.box} ${c[kind]}`}>
+          {!text && (
+            <div className={c.hint} aria-hidden="true">
+              <p className={c.hintBig}>{words.big}</p>
+              <p className={c.hintSmall}>{words.small}</p>
+            </div>
+          )}
           <textarea
             id="post-body"
+            className={c.text}
             name="body"
+            aria-label="Your post"
+            aria-describedby="post-help"
             minLength={2}
-            maxLength={2000}
+            maxLength={MAX_POST}
             required={!attached}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
           />
-          {kind === 'rant' && (
+          <p className={c.boxFoot}>{words.foot}</p>
+        </div>
+        <div className={c.tools}>
+          {kind === 'rant' && !voice && !record && photos.length < 4 && (
             <>
-              {photos.length > 0 && (
-                <ul className={s.thumbs} aria-label="Photos to post">
-                  {photos.map((blob, n) => (
-                    <li key={n}>
-                      <PhotoThumb blob={blob} label={`Photo ${n + 1} of ${photos.length}`} />
-                      <Button variant="soft" disabled={busy || posted.current}
-                        onClick={() => setPhotos((list) => list.filter((x) => x !== blob))}>
-                        {photos.length === 1 ? 'Remove photo' : `Remove photo ${n + 1}`}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {photos.length > 0 && (
-                <p role="status">{photos.length === 1 ? 'Photo attached.' : `${photos.length} photos attached.`}</p>
-              )}
-              {!voice && !record && photos.length < 4 && (
-                <>
-                  <FieldHelp label={<label htmlFor="post-photo">{photos.length ? 'Add another photo' : 'Add a photo'}</label>}
-                    help={`Up to 4 photos. People may recognise what’s in them.`} />
-                  <input id="post-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
-                    disabled={preparingPhoto || busy || posted.current}
-                    onChange={async (event) => {
-                      const input = event.currentTarget;
-                      const files = Array.from(input.files ?? []);
-                      if (!files.length) return;
-                      setPreparingPhoto(true);
-                      setError('');
-                      try {
-                        const room = 4 - photos.length;
-                        const blobs = await Promise.all(files.slice(0, room).map(encodePostPhoto));
-                        setPhotos((list) => [...list, ...blobs].slice(0, 4));
-                        if (files.length > room) setError('A post holds 4 photos. We kept the first ' + room + '.');
-                      } catch {
-                        setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
-                      } finally {
-                        input.value = '';
-                        setPreparingPhoto(false);
-                      }
-                    }} />
-                  {themed && <label htmlFor="post-photo" className={s.fileButton}>{preparingPhoto ? 'Preparing…' : 'Choose photos'}</label>}
-                </>
-              )}
-              {!voice && !record && photos.length === 0 && (
-                <Button variant="secondary" disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>Record a voice rant</Button>
-              )}
-              {record && (
-                <>
-                  <p>People who know you may recognise your voice.</p>
-                  <Suspense fallback={<Skeleton width="100%" height={56} />}>
-                    <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
-                      setVoice({ blob, seconds });
-                      setRecord(false);
-                    }} />
-                  </Suspense>
-                  <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
-                </>
-              )}
-              {voice && (
-                <div className={s.actions}>
-                  <p>Voice rant attached.</p>
-                  <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
-                </div>
-              )}
+              <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
+                aria-label={photoLabel}
+                disabled={preparingPhoto || busy || posted.current}
+                onChange={async (event) => {
+                  const input = event.currentTarget;
+                  const files = Array.from(input.files ?? []);
+                  if (!files.length) return;
+                  setPreparingPhoto(true);
+                  setError('');
+                  try {
+                    const room = 4 - photos.length;
+                    const blobs = await Promise.all(files.slice(0, room).map(encodePostPhoto));
+                    setPhotos((list) => [...list, ...blobs].slice(0, 4));
+                    if (files.length > room) setError('A post holds 4 photos. We kept the first ' + room + '.');
+                  } catch {
+                    setError('Couldn’t prepare that photo. Choose a JPEG, PNG or WebP image.');
+                  } finally {
+                    input.value = '';
+                    setPreparingPhoto(false);
+                  }
+                }} />
+              <label htmlFor="post-photo" className={c.tool} title={photoLabel}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
+              </label>
             </>
           )}
-          {canBeAnonymous && (
-            <FieldHelp
-              label={
-                <label>
-                  <input type="checkbox" name="anonymous" defaultChecked /> Post
-                  anonymously
-                </label>
-              }
-              help="Other members won’t see your name. Moderators can see it if they review your post."
-            />
+          {kind === 'rant' && !voice && !record && photos.length === 0 && (
+            <button type="button" className={c.tool} aria-label="Record a voice rant" title="Record a voice rant"
+              disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg>
+            </button>
           )}
-          <FieldHelp
-            label={<label htmlFor="post-audience">Who can see it?</label>}
-            help="Choose everyone in your Space or only your current family."
-          />
-          <select id="post-audience" name="audience">
-            <option value="space">All of WMT</option>
-            <option value="family">My family only</option>
-          </select>
-          {error && <p role="alert">{error}</p>}
-          <Button disabled={busy || preparingPhoto || record} type="submit">
-            {busy ? 'Posting…' : posted.current ? 'Attach photos' : 'Post'}
-          </Button>
-        </form>
-      </div>
-    </>
+          <span className={c.count} data-near={text.length > MAX_POST - 100 || undefined} aria-live="polite">
+            {text.length === 1 ? '1 character' : `${text.length} characters`}
+          </span>
+        </div>
+        {kind === 'rant' && (photos.length > 0 || record || voice) && (
+          <div className={c.attached}>
+            {photos.length > 0 && (
+              <ul className={s.thumbs} aria-label="Photos to post">
+                {photos.map((blob, n) => (
+                  <li key={n}>
+                    <PhotoThumb blob={blob} label={`Photo ${n + 1} of ${photos.length}`} />
+                    <Button variant="soft" disabled={busy || posted.current}
+                      onClick={() => setPhotos((list) => list.filter((x) => x !== blob))}>
+                      {photos.length === 1 ? 'Remove photo' : `Remove photo ${n + 1}`}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {photos.length > 0 && (
+              <p role="status" className={c.note}>{photos.length === 1 ? 'Photo attached.' : `${photos.length} photos attached.`} Up to 4. People may recognise what’s in them.</p>
+            )}
+            {record && (
+              <>
+                <p className={c.note}>People who know you may recognise your voice.</p>
+                <Suspense fallback={<Skeleton width="100%" height={56} />}>
+                  <VoiceRecorder targetSeconds={60} minSeconds={1} onSend={async ({ blob, seconds }) => {
+                    setVoice({ blob, seconds });
+                    setRecord(false);
+                  }} />
+                </Suspense>
+                <Button variant="soft" onClick={() => setRecord(false)}>Cancel recording</Button>
+              </>
+            )}
+            {voice && (
+              <div className={s.actions}>
+                <p>Voice rant attached.</p>
+                <Button variant="soft" disabled={busy} onClick={() => setVoice(null)}>Remove attachment</Button>
+              </div>
+            )}
+          </div>
+        )}
+        {error && <p role="alert" className={c.error}>{error}</p>}
+        <p id="post-help" className={c.mindful}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></svg>
+          Express yourself freely. Be mindful of others, and keep their personal details private.
+        </p>
+      </form>
+    </div>
   );
 }
 

@@ -25,6 +25,7 @@ it.each([[true, 'announcement'], [false, 'rant']])(
       </MemoryRouter>,
     );
     expect(screen.getByRole('combobox', { name: 'Post type' })).toHaveProperty('value', kind);
+    expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
   },
 );
 
