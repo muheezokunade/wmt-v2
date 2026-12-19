@@ -28,6 +28,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
+ * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
  * arc once prayer times load); ?at=HH:MM sets the clock in Lagos. A Ramadan night (the same dates as
  * private.ramadan_periods) adds Taraweeh, and without ?at the clock is then 21:30, after Isha, so it
@@ -35,6 +36,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
+const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
 
 function sample(): MyDay {
   const params = new URLSearchParams(window.location.search);
@@ -58,6 +60,9 @@ function sample(): MyDay {
         title: k === 'dhuhr' && (params.has('friday') || isFriday(day)) ? "Jumu'ah or Dhuhr" : ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: (['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const)[i]!,
         at_time: null, must: false, goal_id: null, pillar: 'faith' as const, done: i < 2, builtin: k,
       })),
+      // PLACE-ACTIONS: ?moved is a member moved from the old app: eight actions, all "Any time".
+      ...(params.has('moved') ? MOVED_ACTIONS.map((title, i) => task(`m${i + 1}`, title, 'any_time', null, false)) : []),
+      ...(params.has('moved') ? [] : [
       task('t1', 'Pray Fajr on time', 'at_time', '05:20', true, true),
       task('t2', "Read 2 pages of Qur'an", 'after_fajr', null, true),
       task('t3', 'Morning adhkar', 'at_time', '06:00', true),
@@ -66,6 +71,7 @@ function sample(): MyDay {
       task('t6', 'Walk 6,000 steps', 'at_time', '17:00', false),
       task('t7', 'One Python lesson', 'at_time', '20:30', false),
       task('t8', 'Evening muhasabah', 'evening', null, false),
+      ]),
     ],
     result: params.has('locked') ? { status: 'met', pct: 80 } : null,
     yesterday: { status: 'met', pct: 88 },

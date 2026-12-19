@@ -28,6 +28,8 @@ import {
   type GoalDraft,
 } from '../../lib/goals';
 import s from './Goals.module.css';
+import { ActionTimeSheet } from '../../components/ActionTimeSheet';
+import { setActionTime } from '../../lib/actionTime';
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
@@ -78,6 +80,8 @@ export function Component() {
   const [openAction, setOpenAction] = useState<number | null>(id ? null : 0);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
+  const [timeFor, setTimeFor] = useState<number | null>(null);
   const motion = useMotion();
   const tick = useTick();
 
@@ -252,14 +256,39 @@ export function Component() {
               }}
             />
           ) : (
-            <button key={index} type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
-              <span>
-                <span className={s.actionName}>{action.title || 'New action'}</span>
-                <span className={s.when}>{actionWhen(action)}</span>
-              </span>
-              {action.must && <span className={s.must}>MUST</span>}
-            </button>
+            <div key={index} className={s.actionRowWrap}>
+              <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
+                <span>
+                  <span className={s.actionName}>{action.title || 'New action'}</span>
+                  <span className={s.when}>{actionWhen(action)}</span>
+                </span>
+                {action.must && <span className={s.must}>MUST</span>}
+              </button>
+              {draft.id && action.id && (
+                <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
+                  </svg>
+                </button>
+              )}
+            </div>
           ),
+        )}
+
+        {timeFor !== null && draft.actions[timeFor]?.id && (
+          <ActionTimeSheet
+            title={draft.actions[timeFor]!.title}
+            anchor={draft.actions[timeFor]!.anchor}
+            atTime={draft.actions[timeFor]!.at_time}
+            onSave={async (anchor, atTime) => {
+              const index = timeFor;
+              await setActionTime(draft.actions[index]!.id!, anchor, atTime);
+              updateAction(index, { anchor, at_time: atTime });
+              void queryClient.invalidateQueries({ queryKey: ['goals'] });
+              void queryClient.invalidateQueries({ queryKey: ['my-day'] });
+            }}
+            onClose={() => setTimeFor(null)}
+          />
         )}
 
         <p className={s.note}>

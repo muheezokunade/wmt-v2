@@ -32,6 +32,10 @@ import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
+import { PlaceActionsCard } from './PlaceActionsCard';
+import { ActionTimeSheet } from '../../components/ActionTimeSheet';
+import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
+import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 
@@ -157,6 +161,9 @@ export function Component() {
   const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
+  // PLACE-ACTIONS: the action whose "When do you usually do this?" sheet is open, and the card's local state.
+  const [timeFor, setTimeFor] = useState<string | null>(null);
+  const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
@@ -246,6 +253,19 @@ export function Component() {
       const fb = data?.focus?.includes(b.id) ? 0 : 1;
       return fa - fb || taskHour(a, prayers) - taskHour(b, prayers) || a.title.localeCompare(b.title);
     });
+  // PLACE-ACTIONS: moved members' actions all came across as "Any time"; 3 or more get the one-time card.
+  const anyTime = tasks.filter((t) => t.anchor === 'any_time' && !t.builtin);
+  const placeOpen = Boolean(data && userId) && showPlaceCard(readPlaceState(userId ?? ''), data?.day ?? '', anyTime.length);
+  async function saveTime(taskId: string, anchor: Anchor, atTime: string | null) {
+    await setActionTime(taskId, anchor, atTime);
+    refresh();
+  }
+  async function savePlaces(choices: Array<{ id: string; anchor: Anchor }>) {
+    for (const c of choices) if (c.anchor !== 'any_time') await setActionTime(c.id, c.anchor);
+    if (userId) savePlaceCard(userId);
+    setPlaceVersion((v) => v + 1);
+    refresh();
+  }
   // D-19: Taraweeh on a Ramadan night: ticked like an action, never in done, total or the %.
   // Dec-43 (audit, 6 Dec): it appears after Isha (its time, or 8pm until prayer times are set), not all day.
   const afterIsha = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= (prayers ? prayers.isha : 20);
@@ -655,6 +675,16 @@ export function Component() {
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
+          {open && placeOpen && userId && (
+            <PlaceActionsCard
+              actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
+              onSave={savePlaces}
+              onNotNow={() => {
+                dismissPlaceCard(userId, data.day);
+                setPlaceVersion((v) => v + 1);
+              }}
+            />
+          )}
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
@@ -675,6 +705,7 @@ export function Component() {
                       paused={blocked && !locked}
                       locked={locked}
                       onTick={() => setConfirm({ id: t.id, done: t.done })}
+                      onMore={t.builtin ? undefined : () => setTimeFor(t.id)}
                     />
                   ))}
                 </section>
@@ -875,8 +906,23 @@ export function Component() {
             );
           })()}
 
+        {timeFor &&
+          (() => {
+            const t = tasks.find((x) => x.id === timeFor);
+            if (!t) return null;
+            return (
+              <ActionTimeSheet
+                title={t.title}
+                anchor={t.anchor}
+                atTime={t.at_time}
+                onSave={(anchor, atTime) => saveTime(t.id, anchor, atTime)}
+                onClose={() => setTimeFor(null)}
+              />
+            );
+          })()}
+
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
-        {myBelt.data?.unseen && !confirm && (
+        {myBelt.data?.unseen && !confirm && !timeFor && (
           <BeltSheet
             belt={myBelt.data.unseen.belt}
             me={{ spaceId: space.id, userId, day: data.day, xp: data.stats.xp }}
@@ -895,7 +941,7 @@ export function Component() {
 
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, onTick }: {
+function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, onTick, onMore }: {
   title: string;
   when: string;
   /** An action set for a clock time shows it under its title (the group header gives the rest). */
@@ -906,10 +952,17 @@ function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, o
   paused: boolean;
   locked: boolean;
   onTick: () => void;
+  /** PLACE-ACTIONS: "When do you usually do this?" (··· or a long press); not for the built-in prayers. */
+  onMore?: () => void;
 }) {
   const inactive = paused || locked;
   const name = [title, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
-  return (
+  const press = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
+  const stopPress = () => {
+    if (press.current.timer !== null) window.clearTimeout(press.current.timer);
+    press.current.timer = null;
+  };
+  const row = (
     <button
       type="button"
       role="checkbox"
@@ -918,7 +971,19 @@ function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, o
       aria-describedby={describedBy}
       aria-disabled={inactive || undefined}
       className={`${s.task} ${paused ? s.taskPaused : ''}`}
-      onClick={() => { if (!inactive) onTick(); }}
+      onClick={() => {
+        if (press.current.fired) { press.current.fired = false; return; }
+        if (!inactive) onTick();
+      }}
+      onPointerDown={onMore ? () => {
+        press.current.fired = false;
+        stopPress();
+        press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onMore(); }, 550);
+      } : undefined}
+      onPointerUp={onMore ? stopPress : undefined}
+      onPointerLeave={onMore ? stopPress : undefined}
+      onPointerCancel={onMore ? stopPress : undefined}
+      onContextMenu={onMore ? (e) => e.preventDefault() : undefined}
     >
       <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
         {title}
@@ -938,6 +1003,17 @@ function TaskRow({ title, when, time, done, tags, describedBy, paused, locked, o
         ) : null}
       </span>
     </button>
+  );
+  if (!onMore) return row;
+  return (
+    <div className={s.taskWrap}>
+      {row}
+      <button type="button" className={s.taskMore} aria-label={`When do you usually do ${title}?`} onClick={onMore}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
+        </svg>
+      </button>
+    </div>
   );
 }
 
