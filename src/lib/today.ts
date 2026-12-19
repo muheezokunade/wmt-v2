@@ -145,6 +145,21 @@ export function taskWhen(task: Timed, prayers?: PrayerHours | null): string {
  * Space standard, or not yet. An open MUST action fails the day when the Space's rule says so (default
  * on, non_negotiable_miss_is_missed_day), whatever the percentage (F-16 review, 13 Dec).
  */
+/** The XP a day gives when it closes (day engine: a perfect day 20, a day that counts 10). */
+export function dayXp(perfect: boolean, met: boolean): number {
+  return perfect ? 20 : met ? 10 : 0;
+}
+
+/**
+ * XP-NOW (Muheez, 19 Dec): the XP a member sees includes today's, the moment it is earned, and an untick
+ * takes it back. The ledger still writes it when the day closes; until then it is added on screen only.
+ * Once the day has its result the closed XP is already in stats.xp, so nothing is added.
+ */
+export function liveXp(stats: number, opts: { closed: boolean; dayOff: boolean; perfect: boolean; met: boolean }): number {
+  if (opts.closed || opts.dayOff) return stats;
+  return stats + dayXp(opts.perfect, opts.met);
+}
+
 export function score(done: number, total: number, standard: number, mustLeft = 0, mustRule = true) {
   const pct = total ? Math.floor((done * 100) / total) : 0;
   const mustOpen = mustRule && mustLeft > 0;

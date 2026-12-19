@@ -146,7 +146,7 @@ describe('Today (D-02)', () => {
 
   it('after the lock, nothing can be ticked', async () => {
     open(day({ result: { status: 'met', pct: 80 } }, '2027-03-10T22:05:00Z'));
-    expect(await screen.findByText('The day counted. +10 XP · +1 coin')).toBeTruthy();
+    expect(await screen.findByText('The day counted · +10 XP · +1 coin')).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ }).getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
   });
