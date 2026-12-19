@@ -1,6 +1,6 @@
 # Pull request #524
 
-Commit `2fa15a1809d7ff710946562238d788f8c7b9dd52`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50325923129
+Commit `7d896b5a48e65fb9aa26dc3326d56024b817e66f`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50422937557
 
 ## 390 px
 
@@ -103,9 +103,6 @@ Commit `2fa15a1809d7ff710946562238d788f8c7b9dd52`, run https://github.com/muheez
 - [more-time-owner-dawn](390/more-time-owner-dawn.png)
 - [more-time-owner-dusk](390/more-time-owner-dusk.png)
 - [more-time-owner-plain](390/more-time-owner-plain.png)
-- [motion-dawn](390/motion-dawn.png)
-- [motion-dusk](390/motion-dusk.png)
-- [motion-plain](390/motion-plain.png)
 - [new-space-1-name-dawn](390/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](390/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](390/new-space-1-name-plain.png)
@@ -163,6 +160,12 @@ Commit `2fa15a1809d7ff710946562238d788f8c7b9dd52`, run https://github.com/muheez
 - [quran-65-3-story](390/quran-65-3-story.png)
 - [reading-goal-mushaf](390/reading-goal-mushaf.png)
 - [reading-goal-verse](390/reading-goal-verse.png)
+- [salah-loc-refused-dawn](390/salah-loc-refused-dawn.png)
+- [salah-loc-refused-dusk](390/salah-loc-refused-dusk.png)
+- [salah-loc-refused-plain](390/salah-loc-refused-plain.png)
+- [salah-loc-settings-dawn](390/salah-loc-settings-dawn.png)
+- [salah-loc-settings-dusk](390/salah-loc-settings-dusk.png)
+- [salah-loc-settings-plain](390/salah-loc-settings-plain.png)
 - [share-cards-bright](390/share-cards-bright.png)
 - [share-cards-sky](390/share-cards-sky.png)
 - [share-sheet-dawn](390/share-sheet-dawn.png)
@@ -347,9 +350,6 @@ Commit `2fa15a1809d7ff710946562238d788f8c7b9dd52`, run https://github.com/muheez
 - [more-time-owner-dawn](820/more-time-owner-dawn.png)
 - [more-time-owner-dusk](820/more-time-owner-dusk.png)
 - [more-time-owner-plain](820/more-time-owner-plain.png)
-- [motion-dawn](820/motion-dawn.png)
-- [motion-dusk](820/motion-dusk.png)
-- [motion-plain](820/motion-plain.png)
 - [new-space-1-name-dawn](820/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](820/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](820/new-space-1-name-plain.png)
@@ -576,9 +576,6 @@ Commit `2fa15a1809d7ff710946562238d788f8c7b9dd52`, run https://github.com/muheez
 - [more-time-owner-dawn](1440/more-time-owner-dawn.png)
 - [more-time-owner-dusk](1440/more-time-owner-dusk.png)
 - [more-time-owner-plain](1440/more-time-owner-plain.png)
-- [motion-dawn](1440/motion-dawn.png)
-- [motion-dusk](1440/motion-dusk.png)
-- [motion-plain](1440/motion-plain.png)
 - [new-space-1-name-dawn](1440/new-space-1-name-dawn.png)
 - [new-space-1-name-dusk](1440/new-space-1-name-dusk.png)
 - [new-space-1-name-plain](1440/new-space-1-name-plain.png)
