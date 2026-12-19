@@ -118,7 +118,8 @@ describe('Settings (G-10)', () => {
     expect(
       await screen.findByText(/Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
     ).toBeTruthy();
-    expect(screen.queryByRole('switch')).toBeNull();
+    // No switch in the Buddy Family section (the notification topics have switches of their own, elsewhere).
+    expect(within(screen.getByRole('region', { name: 'Your Buddy Family' })).queryByRole('switch')).toBeNull();
   });
 
   it('A-02: consent given in another Space is not shown as given in this one', async () => {

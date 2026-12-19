@@ -62,7 +62,11 @@ const adminPages = [
   ['admin-extensions', '/admin/extensions'], ['admin-free-days', '/admin/free-days'], ['admin-slept-off', '/admin/slept-off'],
   ['admin-problems', '/admin/problems'], ['admin-payments', '/admin/payments'],
 ];
-const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,plain,auto').split(',');
+const looks = (process.env.UI_LOOKS ?? 'dawn,dusk,plain,auto').split(',').map((l) => l.trim());
+if (!looks.length || looks.some((l) => !['dawn', 'dusk', 'plain', 'auto'].includes(l))) throw new Error(`UI_LOOKS: unknown look in "${looks}"`);
+// UI-AUTO: on the run after Maghrib, Auto must show Dusk (and Dawn by day). "any" checks nothing.
+const autoExpect = process.env.UI_AUTO_EXPECT ?? 'any';
+if (!['any', 'dawn', 'dusk'].includes(autoExpect)) throw new Error(`UI_AUTO_EXPECT: "${autoExpect}" is not any, dawn or dusk`);
 const only = new RegExp(process.env.UI_PAGE_FILTER ?? '');
 const output = path.resolve(process.env.UI_OUTPUT ?? 'test-results/ui-check');
 await mkdir(output, { recursive: true });
@@ -127,6 +131,7 @@ async function visit(who, look, name, pathname) {
     if (/^(Not connected|Sign in|Something went wrong)/i.test(row.heading ?? '')) row.problems.push(`shows "${row.heading}"`);
     if (row.landed !== pathname.split('?')[0]) row.problems.push(`sent to ${row.landed}`);
     if (look !== 'auto' && row.shown !== look) row.problems.push(`shows ${row.shown ?? 'no look'}`);
+    if (look === 'auto' && autoExpect !== 'any' && row.shown !== autoExpect) row.problems.push(`Auto shows ${row.shown ?? 'no look'}, not ${autoExpect}`);
     if (await page.getByText('Unexpected Application Error!').count()) row.problems.push('the page crashed');
     const over = await sideways(page);
     if (over > 1) row.problems.push(`scrolls sideways by ${over} px`);

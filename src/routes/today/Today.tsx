@@ -23,6 +23,8 @@ import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { usePrayerPlace } from '../../lib/prayerLocation';
+import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
@@ -123,10 +125,8 @@ export function Component() {
   const sister = profile.data?.gender === 'sister';
   const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
   const [noteSeen, setNoteSeen] = useState(() => readFlag(SALAH_NOTE_KEY));
-  // G-17: the member's prayer times for the day, when they've set a city.
-  const place = profile.data?.prayer_city && profile.data.prayer_country
-    ? { city: profile.data.prayer_city, country: profile.data.prayer_country, method: profile.data.prayer_method ?? 3 }
-    : null;
+  // G-17: the member's prayer times for the day, when they've set a city. SALAH-LOC: or chosen "Use my location".
+  const place = usePrayerPlace(profile.data, userId);
   const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
   // G-17 (audit, 6 Dec): on the member's own clock, which the arc uses.
   const pt = prayerTimes.data && query.data ? inZone(prayerTimes.data, query.data.time_zone) : prayerTimes.data;
@@ -519,7 +519,7 @@ export function Component() {
           )}
           {zoneMismatch && (
             <p className={s.zoneNote} role="note">
-              Your prayer city is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
+              Your prayer {place?.lat !== undefined ? 'location' : 'city'} is on {zoneMismatch.replace(/_/g, ' ')} time; your day runs on {data.time_zone.replace(/_/g, ' ')}.{' '}
               <Link to="/you/settings">Change your time zone</Link> if you live there.
             </p>
           )}
@@ -589,13 +589,18 @@ export function Component() {
                   ))}
                 </ul>
               )}
+              {/* SALAH-LOC: a gentle prompt, only inside the open Salah list and only with no city or location set. */}
               {open && previewSalah && !place && (
-                <Link to="/you/settings" className={s.cityPrompt}>
-                  <span>Add your city to see prayer times on your day</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                    <path d="M9 6l6 6-6 6" />
-                  </svg>
-                </Link>
+                <div className={s.locationPrompt}>
+                  <p className={s.locationPromptText}>See prayer times on your day</p>
+                  {userId && <UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} />}
+                  <Link to="/you/settings" className={s.cityPrompt}>
+                    <span>Or add your city</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                      <path d="M9 6l6 6-6 6" />
+                    </svg>
+                  </Link>
+                </div>
               )}
             </>
           ) : (

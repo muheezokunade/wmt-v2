@@ -43,7 +43,6 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-      READINESS_TABLE: ${{ runner.temp }}/readiness.tsv
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,9 +54,14 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
+      # The runner context isn't available in a job's env, so the table's path is set here for every later step.
+      - name: The pass/fail table
+        run: |
+          echo "READINESS_TABLE=$RUNNER_TEMP/readiness.tsv" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/readiness.tsv"
+
       - name: "1. The production project"
         run: |
-          : > "$READINESS_TABLE"
           row=scripts/go-live/readiness-row.sh
           if [ "$PROJECT_REF" = "$PRODUCTION_REF" ]; then "$row" "Production project" PASS "SUPABASE_PROJECT_REF is production"
           else "$row" "Production project" FAIL "SUPABASE_PROJECT_REF is not the production project"; fi

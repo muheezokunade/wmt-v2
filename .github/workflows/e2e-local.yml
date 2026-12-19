@@ -185,6 +185,7 @@ jobs:
       # UI-MOTION: the animations are off in the build above (as in production). Here a dev server has them
       # on, with Looks on, for every test named "UI-MOTION ...", including the reduce-motion ones.
       - name: "UI-MOTION (a dev server with Motion and Looks on)"
+        if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 10
         env:
           PREVIEW_URL: http://127.0.0.1:5177
