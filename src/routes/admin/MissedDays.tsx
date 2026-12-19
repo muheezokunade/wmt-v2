@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { groupQueue, itemState, namesOnce, queueKey, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
+import { useAuth } from '../../lib/auth';
+import { groupQueue, isOwnItem, itemState, namesOnce, queueKey, reviewErrorMessage, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
 import { initials } from '../../lib/families';
 import { fileLink } from '../../lib/files';
 import { naira } from '../../lib/missed';
@@ -51,6 +52,7 @@ function line(item: QueueItem): string {
 
 export function Component() {
   const space = useSpace();
+  const userId = useAuth().user?.id ?? null;
   const queryClient = useQueryClient();
   const queue = useMissedQueue(space.id);
   const [chosen, setChosen] = useState<Filter | null>(null);
@@ -107,7 +109,7 @@ export function Component() {
       setNotice(accept ? `Confirmed ${current.owner.first_name ?? 'the member'}'s ${KIND[current.kind].toLowerCase()}.` : 'Asked again.');
       setSelected(null);
     } catch (err) {
-      setError(err instanceof Error && err.message.includes('not_submitted') ? 'That item has changed. Refresh and look again.' : 'Something went wrong. Please try again.');
+      setError(reviewErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -252,18 +254,27 @@ export function Component() {
               {current.kind === 'donation' && (
                 <p className={s.detailLine}>{naira(current.amount_kobo ?? 0)} to a charity of their choice · the proof is deleted 90 days after you confirm.</p>
               )}
-              <label className={s.label} htmlFor="ask-note">
-                Note to {current.owner.first_name ?? 'the member'} (shown if you ask again)
-              </label>
-              <textarea id="ask-note" className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-              <div className={s.row2}>
-                <Button disabled={busy} onClick={() => void review(true)}>
-                  Confirm {current.kind === 'donation' ? 'donation' : 'voice note'}
-                </Button>
-                <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void review(false)}>
-                  Ask again
-                </Button>
-              </div>
+              {isOwnItem(current, userId) ? (
+                // QA-1i: nobody confirms their own item (review_miss_item refuses it), so no buttons that can't work.
+                <p className={s.detailLine} role="note">
+                  <strong>This one is yours.</strong> Another admin confirms your own {current.kind === 'donation' ? 'donations' : current.kind === 'buddy_note' ? 'buddy notes' : 'voice notes'}.
+                </p>
+              ) : (
+                <>
+                  <label className={s.label} htmlFor="ask-note">
+                    Note to {current.owner.first_name ?? 'the member'} (shown if you ask again)
+                  </label>
+                  <textarea id="ask-note" className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <div className={s.row2}>
+                    <Button disabled={busy} onClick={() => void review(true)}>
+                      Confirm {current.kind === 'donation' ? 'donation' : 'voice note'}
+                    </Button>
+                    <Button variant="secondary" disabled={busy || note.trim().length < 3} onClick={() => void review(false)}>
+                      Ask again
+                    </Button>
+                  </div>
+                </>
+              )}
               {error && (
                 <p className={s.errors} role="alert">
                   {error}

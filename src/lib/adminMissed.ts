@@ -78,6 +78,24 @@ export async function reviewItem(itemId: string, accept: boolean, note?: string)
   if (error) throw new Error(error.message);
 }
 
+/**
+ * QA-1i (#27, 19 Dec): what an admin reads when Confirm or Ask again is refused, in place of
+ * "Something went wrong". review_miss_item refuses an admin's own item (not_allowed): nobody confirms
+ * their own, so another admin does.
+ */
+export function reviewErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  if (message.includes('not_submitted')) return 'That item has changed. Refresh and look again.';
+  if (message.includes('not_allowed')) return 'You can’t confirm this one: it’s yours, or you’re no longer an admin here. Another admin confirms it.';
+  if (/network|fetch|timeout/i.test(message)) return 'No connection. Check your internet and try again.';
+  return 'Something went wrong. Please try again.';
+}
+
+/** QA-1i: an item an admin owes themself. Nobody confirms their own, so it shows no Confirm or Ask again. */
+export function isOwnItem(item: Pick<QueueItem, 'owner_id'>, userId: string | null | undefined): boolean {
+  return !!userId && item.owner_id === userId;
+}
+
 export type ItemState = 'overdue' | 'to_confirm' | 'due' | 'bailed' | 'confirmed';
 /** Where an item stands for the admin. */
 export function itemState(item: Pick<QueueItem, 'status' | 'due_at' | 'submitted_at'>, now = Date.now()): ItemState {

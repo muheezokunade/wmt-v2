@@ -85,6 +85,8 @@ export const devRoutes: RouteObject[] = [
       { path: 'history', lazy: () => import('../routes/you/History') }, // FINISH-YOU
       // SHOW-REWARDS: Medals and certificates.
       { path: 'certificates', lazy: () => import('../routes/certificates/Certificates') },
+      // CERT-PDF: one certificate, to save as a picture.
+      { path: 'certificates/:id', lazy: () => import('../routes/certificates/Certificate') },
       { path: 'shop-admin', lazy: () => import('../routes/admin/Shop') },
       { path: 'members', lazy: () => import('../routes/admin/Members') },
       { path: 'space', lazy: () => import('../routes/admin/Space') },

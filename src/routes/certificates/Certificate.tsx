@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Logo } from '../../components/Logo';
 import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { issuedOn, useMyCertificates, verifyUrl } from '../../lib/certificates';
+import { issuedOn, useMyCertificates, verifyUrl, type Certificate } from '../../lib/certificates';
+import { canShareFile, certificateFileName, isStandaloneApp, renderCertificate } from '../../lib/certificateImage';
 import { useProfile } from '../../lib/you';
 import s from './Certificates.module.css';
 
 /**
- * G-06: one certificate, laid out to print. "Save as PDF" opens the browser's print, where every
- * phone and computer can save a PDF; the code and the /verify address are on it.
+ * G-06: one certificate, with its code and the /verify address on it.
+ * CERT-PDF (#27, 19 Dec): "Save as PDF or print" did nothing in the iPhone home-screen app, which
+ * ignores window.print(). The certificate is now made as a picture on the phone (Muheez's background,
+ * the Reviewer's layout) to save or share. Print stays only in a browser tab, where it works.
  */
 export function Component() {
   const { id } = useParams();
@@ -41,14 +45,68 @@ export function Component() {
               </p>
               {c.revoked_at && <p className={s.withdrawn}>Withdrawn: no longer valid</p>}
             </article>
-            <div className={`${s.actions} ${s.noPrint}`}>
-              <Button block onClick={() => window.print()} disabled={Boolean(c.revoked_at)}>
-                Save as PDF or print
-              </Button>
-            </div>
+            <SaveCertificate c={c} firstName={profile.data?.first_name ?? null} />
           </>
         )}
       </div>
     </>
+  );
+}
+
+/** Save the certificate as a picture, share it where the phone can, and print only in a browser tab. */
+function SaveCertificate({ c, firstName }: { c: Certificate; firstName: string | null }) {
+  const [busy, setBusy] = useState<'save' | 'share' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [shareable] = useState(() => canShareFile(new File([''], certificateFileName(c.code), { type: 'image/png' })));
+  const standalone = isStandaloneApp();
+  const withdrawn = Boolean(c.revoked_at);
+
+  async function make(action: 'save' | 'share') {
+    setBusy(action);
+    setError(null);
+    try {
+      const blob = await renderCertificate(c, firstName);
+      const file = new File([blob], certificateFileName(c.code), { type: 'image/png' });
+      if (action === 'share') {
+        await navigator.share({ files: [file], title: c.title });
+      } else {
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+    } catch (err) {
+      // Closing the share sheet isn't a failure.
+      if (!(err instanceof DOMException && err.name === 'AbortError')) setError('Couldn’t make the certificate. Check your connection and try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className={`${s.actions} ${s.noPrint}`}>
+      {shareable && (
+        <Button block onClick={() => void make('share')} disabled={withdrawn || busy !== null}>
+          {busy === 'share' ? 'Making it…' : 'Share certificate'}
+        </Button>
+      )}
+      <Button block variant={shareable ? 'secondary' : 'primary'} onClick={() => void make('save')} disabled={withdrawn || busy !== null}>
+        {busy === 'save' ? 'Making it…' : 'Save as picture'}
+      </Button>
+      {!standalone && (
+        <Button block variant="secondary" onClick={() => window.print()} disabled={withdrawn}>
+          Print
+        </Button>
+      )}
+      {error && (
+        <p className={s.muted} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
