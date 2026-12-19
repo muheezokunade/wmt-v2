@@ -85,4 +85,12 @@ describe('a waiting worker is told to take over (D-16 live bug)', () => {
     activateWaiting(reg as never, () => false);
     expect(waiting.postMessage).not.toHaveBeenCalled();
   });
+
+  // SENTRY-2 (WMT-V2-APP-8): 139 events a day of "Cannot read properties of undefined (reading 'waiting')".
+  it('SENTRY-2: no registration (a private window, an in-app browser): nothing happens, nothing throws', () => {
+    expect(() => activateWaiting(undefined, () => true)).not.toThrow();
+    expect(() => activateWaiting(null, () => true)).not.toThrow();
+    expect(() => watchForWaiting(undefined, () => true)).not.toThrow();
+    expect(() => watchForWaiting(null, () => true)).not.toThrow();
+  });
 });

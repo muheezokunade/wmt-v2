@@ -1,7 +1,7 @@
 # The watchdog (AUD-05). Every 5 minutes it asks the database whether every scheduled job is on time, and reports a
 # problem to Sentry, which emails Muheez. GitHub's own schedule (job-health.yml) ran only once or twice a day.
 # Staging: .github/workflows/watchdog-worker.yml. Production: go-live.yml.
-# SUPABASE_URL, SENTRY_DSN and IGNORE_JOBS are passed with --var at deploy time; SUPABASE_SERVICE_KEY is a secret.
+# SUPABASE_URL, SENTRY_DSN, IGNORE_JOBS and DEPLOYED_AT (SENTRY-1) are passed with --var at deploy time; SUPABASE_SERVICE_KEY is a secret.
 name = "wmt-watchdog"
 main = "src/entry.ts"
 compatibility_date = "2026-11-01"
