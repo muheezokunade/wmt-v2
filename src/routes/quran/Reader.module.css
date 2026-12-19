@@ -515,3 +515,37 @@
 .tool[aria-pressed='true'] { font-weight: 700; }
 .tool:disabled { opacity: .45; cursor: not-allowed; }
 .tool:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+/* QURAN-LOOK (Muheez, 19 Dec): decoration only. A gold frame and illuminated surah banners drawn around the page;
+   none of it takes space, so every line of the Qur'an sits exactly where it did. */
+.swipe[data-reading-paper] { position: relative; }
+.swipe[data-reading-paper]::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 1.5px solid var(--reader-gold);
+  border-radius: calc(var(--radius-button) + 4px);
+  box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 3px var(--reader-gold-soft);
+  pointer-events: none;
+}
+.swipe[data-reading-paper][data-spread]::before { inset: -6px; }
+.printHeading[data-kind='surah'] {
+  position: relative;
+  margin-inline: 2.4rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--reader-gold) 10%, var(--surface)), color-mix(in srgb, var(--reader-gold) 22%, var(--surface)));
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px var(--reader-gold), inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--reader-gold-soft);
+}
+.printHeading[data-kind='surah']::before,
+.printHeading[data-kind='surah']::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 2.5rem;
+  height: 2.5rem;
+  transform: translateY(-50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='translate%2832 32%29'%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Crect x='-17' y='-17' width='34' height='34' rx='3' transform='rotate%2845%29' fill='%230f5c4d' stroke='%23c9a24a' stroke-width='2.2'/%3E%3Ccircle r='12' fill='none' stroke='%23c9a24a' stroke-width='1.6'/%3E%3Cpath fill='%23e6c873' d='M0-9 2.2-2.2 9 0 2.2 2.2 0 9-2.2 2.2-9 0-2.2-2.2z'/%3E%3Ccircle r='2.4' fill='%230f5c4d'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+.printHeading[data-kind='surah']::before { right: -2.35rem; }
+.printHeading[data-kind='surah']::after { left: -2.35rem; }
