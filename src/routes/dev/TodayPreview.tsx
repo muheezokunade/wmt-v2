@@ -10,6 +10,7 @@ import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { isFriday } from '../../lib/prayer';
 import { membershipKey, type Membership } from '../../lib/membership';
 import { missItemsKey, type MissItem } from '../../lib/missed';
+import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -25,6 +26,7 @@ import { previewClock } from './todayPreviewClock';
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
+ * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * D-19: ?date=YYYY-MM-DD shows Today on that date (a Friday: "Jumu'ah or Dhuhr", and Jumu'ah on the
  * arc once prayer times load); ?at=HH:MM sets the clock in Lagos. A Ramadan night (the same dates as
  * private.ramadan_periods) adds Taraweeh, and without ?at the clock is then 21:30, after Isha, so it
@@ -189,6 +191,15 @@ export function TodayPreview() {
       missItemsKey(SPACE.id, USER.id),
       params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
+    // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
+    // membership fee past its grace (a build with no payments address says so, with no button).
+    const reflection = items.find((i) => i.kind === 'reflection_note');
+    const owed: OverdueItem[] = params.has('overdue') && reflection
+        ? [{ id: reflection.id, kind: 'reflection_note', day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: null, after_trial: null }]
+        : params.has('fee')
+          ? [{ id: 'dev-fee', kind: 'membership_fee', day: reflection?.day ?? '', due_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'open', submitted_via: null, note: null, amount_kobo: 500000, member_first_name: null, after_trial: false }]
+          : [];
+    qc.setQueryData(overdueKey(SPACE.id, USER.id), owed);
     // D-21: ?slept offers "I slept off" on the missed-day card (with ?overdue); the reopened day is at
     // /dev/today/slept-off/<yesterday>. Without ?slept the Space has it off, so nothing else changes.
     const missedDay = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
