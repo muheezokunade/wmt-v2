@@ -3,6 +3,7 @@ import { BottomNav, TabHeader } from '../../components/ui';
 import type { DonationData } from '../../lib/missedDonations';
 import { DonationSectionView } from '../donations/DonationSection';
 import { DonationHistoryView } from '../donations/History';
+import { SAMPLE_CARDS, SAMPLE_PERSON, askedForCards } from './shareCardSamples';
 import s from '../donations/Donations.module.css';
 
 const base = '/dev/donations';
@@ -25,7 +26,8 @@ export function Component() {
        : <>
         <TabHeader title="Grow" subline="Money" unread={0} />
         <div className={s.body}>
-          <DonationSectionView data={data} history={base + '/history'} upload={() => '/dev/today/item/dev-donation'} />
+          <DonationSectionView data={data} history={base + '/history'} upload={() => '/dev/today/item/dev-donation'}
+            giving={askedForCards() ? SAMPLE_CARDS.giving : null} sample={SAMPLE_PERSON} />
         </div>
       </>}
     <BottomNav />

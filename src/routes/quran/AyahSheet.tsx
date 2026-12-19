@@ -40,7 +40,7 @@ export function TranslationText({ item, footnotes = false }: { item: Translation
 }
 
 
-export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep, cardName }: {
+export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep, cardName, hideCard = false }: {
   ayah: string;
   /** G-15c: the ayah before and after this one (null at either end of the Mushaf), and moving the sheet to one. */
   previous?: string | null;
@@ -56,6 +56,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   onClose: () => void;
   /** The member's first name, for the card she shares. */
   cardName?: string | null | undefined;
+  /** "Don't offer me worship share cards": the ayah can still be copied. */
+  hideCard?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -288,7 +290,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       </Button>
       <Button variant="secondary" aria-label={'Copy ayah ' + ayah} onClick={() => void copyAyah()}>Copy</Button>
     </div>
-    <section className={s.share} aria-label="Share">
+    {!hideCard && <section className={s.share} aria-label="Share">
       <label htmlFor={heading + '-size'}>Card size</label>
       <select id={heading + '-size'} value={size} onChange={(event) => { setSize(event.target.value as CardSize); setCardState('idle'); }}>
         {(Object.keys(CARD_SIZES) as CardSize[]).map((key) => <option key={key} value={key}>{CARD_SIZES[key].label}</option>)}
@@ -308,7 +310,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
         <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
       {cardState === 'too_long_arabic' && <p role="status">This ayah is too long for one card.{' '}
         <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
-    </section>
+    </section>}
     {copied && <p role="status">Ayah link copied.</p>}
     {copiedAyah && <p role="status">Ayah {ayah} copied.</p>}
     {onBookmark && <Button variant="secondary" disabled={bookmarking} aria-pressed={Boolean(bookmarked)}

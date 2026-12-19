@@ -145,6 +145,8 @@ jobs:
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/belt.json)" -f e2e/setup-belt.sql
           node e2e/setup-belt.mjs time && node e2e/setup-belt.mjs timeowner   # D-20: for e2e/extensions.spec.ts
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/time.json)" -v owner="$(jq -r .email e2e/.auth/timeowner.json)" -f e2e/setup-more-time.sql
+          psql "$DB_URL" -q -f e2e/setup-share-cards.sql   # CARD-02: for e2e/new-share-cards.spec.ts
+          echo "SHARE_CARDS=1" >> "$GITHUB_ENV"
           node e2e/setup-belt.mjs space   # MT-01: someone with no Space, for e2e/new-space.spec.ts
           psql "$DB_URL" -q -v email="$(jq -r .email e2e/.auth/space.json)" -f e2e/setup-new-space.sql
           psql "$DB_URL" -q -v email="$E2E_EMAIL" -f e2e/setup-shop.sql   # G-05: for e2e/coin-shop.spec.ts

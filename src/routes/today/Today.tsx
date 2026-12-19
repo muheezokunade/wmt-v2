@@ -13,7 +13,8 @@ import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
-import { naira, useMembership } from '../../lib/membership';
+import { isPaymentsConfigured, naira, useMembership } from '../../lib/membership';
+import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
@@ -100,8 +101,9 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
   return now + offset;
 }
 
+// OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
 // HOWTO-VIDEOS: a card can offer a how-to video under its action.
-type Card = { id: string; text: string; action: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
+type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
 
 export function Component() {
   const themed = useThemed();
@@ -116,6 +118,8 @@ export function Component() {
   const myBelt = useMyBelt(space.id, userId);
   const closedToday = useClosedToday(space.id, userId, query.data?.day ?? null);
   const missItems = useMyMissItems(space.id, userId);
+  // OVERDUE-UX: what the server says is blocking the tick, for this Space.
+  const overdue = useMyOverdue(space.id, userId);
   const sleptOff = useSleptOff(space.id, userId);
   const onboarding = useOnboarding(space.id, userId);
   // G-13: around the month's end, its review (read only in that window).
@@ -159,6 +163,7 @@ export function Component() {
     if (!userId) return;
     void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
     void queryClient.invalidateQueries({ queryKey: myBeltKey(space.id, userId) });
+    void queryClient.invalidateQueries({ queryKey: overdueKey(space.id, userId) });
   }, [queryClient, space.id, userId]);
 
   const flush = useCallback(async () => {
@@ -177,11 +182,21 @@ export function Component() {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
       if (paused) void queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
+      const blockedTick = !paused && result.refused.some((r) => r.reason === 'ticking_blocked');
+      // OVERDUE-UX: name what refused it, read afresh by the server's own rule.
+      let owed: Awaited<ReturnType<typeof fetchOverdue>> = [];
+      if (blockedTick) {
+        try {
+          owed = await queryClient.fetchQuery({ queryKey: overdueKey(space.id, userId), queryFn: () => fetchOverdue(space.id), staleTime: 0 });
+        } catch {
+          // The general words below still say why.
+        }
+      }
       setNotice(
         paused
           ? "A tick wasn't saved: that Space is paused, and days don't count while it is."
-          : result.refused.some((r) => r.reason === 'ticking_blocked')
-          ? "A tick wasn't saved: ticking is paused until your overdue item is done (or your membership is renewed)."
+          : blockedTick
+          ? blockedNotice(owed)
           : result.refused.some((r) => r.reason === 'day_locked')
             ? "A tick wasn't saved: that day had already locked."
             : "A tick wasn't saved: that action isn't on that day any more.",
@@ -328,11 +343,20 @@ export function Component() {
   const sub = membership.data?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
   const feeOverdue = Boolean(sub && (sub.status === 'blocked' || (sub.status === 'past_due' && sub.grace_ends_at && Date.parse(sub.grace_ends_at) <= now)));
-  const blocked = Boolean(miss?.blocked) || feeOverdue;
+  // OVERDUE-UX: the server's reading wins; only if it can't be read does Today work it out itself.
+  const owed = overdue.data;
+  const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
+  const owedCard = owed && owed.length ? overdueCard(owed, data.time_zone, isPaymentsConfigured) : null;
+  if (owedCard) {
+    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
+  }
   if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
-  const sleptOffDay = ownMiss && sleptOff.data?.enabled && sleptOff.data.available ? ownMiss.day : null;
+  // OVERDUE-UX: or, when the server names my own overdue day first, that day.
+  const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
+  const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
+  const sleptOffDay = ownDay && sleptOff.data?.enabled && sleptOff.data.available ? ownDay : null;
   const shortDate = (iso: string) =>
     new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: data.time_zone }).format(new Date(iso));
   const fee = membership.data?.plan ? naira(membership.data.plan.amount_kobo) : null;
@@ -441,11 +465,10 @@ export function Component() {
       action: { label: 'Continue', to: `/welcome/${step}` },
     });
   }
-  // A blocked card can't be put off: it's the way back to ticking.
   // A blocked card can't be put off: it's the way back to ticking (an overdue item, or the fee).
-  const card = cards.find((c) => (blocked && (c.id.startsWith('miss:') || c.id === 'fee')) || !hidden.includes(c.id));
-  // The way back to ticking (an overdue item or the fee past its grace) can't be put off.
-  const urgent = Boolean(card && blocked && (card.id.startsWith('miss:') || card.id === 'fee'));
+  const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
+  const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
+  const urgent = Boolean(card && blocked && wayBack(card));
 
   const status = locked
     ? 'Locked'
@@ -558,8 +581,8 @@ export function Component() {
         {card && urgent && (
           <section className={s.alert} aria-label="Ticking is paused">
             <p className={s.alertText}>{card.text}</p>
-            <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>
-            {sleptOffDay && card.id.startsWith('miss:') && userId && (
+            {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
+            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
               <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
             )}
             {card.howto && <WatchHow id={card.howto} />}
@@ -616,7 +639,7 @@ export function Component() {
               <span className={s.listTitle}>Today&apos;s actions</span>
               <span className={s.listSub}>
                 {done} of {total} done ·{' '}
-                {locked ? `locked at ${lockLabel}` : blocked ? (feeOverdue && !miss?.blocked ? 'paused until your membership is renewed' : 'paused until your overdue item is done') : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
+                {locked ? `locked at ${lockLabel}` : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done') : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
               </span>
             </span>
             {/* TH-01: the designs' progress ring, in Dawn and Dusk (the line above says the same in words). */}
@@ -757,11 +780,11 @@ export function Component() {
           <section className={s.card} aria-label="Next step">
             <p className={s.cardText}>{card.text}</p>
             <div className={s.cardActions}>
-              {card.action.to ? (
+              {card.action?.to ? (
                 <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
-              ) : (
+              ) : card.action ? (
                 <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
-              )}
+              ) : null}
               {sleptOffDay && card.id.startsWith('miss:') && userId && (
                 <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
               )}
