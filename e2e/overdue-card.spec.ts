@@ -22,7 +22,9 @@ for (const look of LOOKS) {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
 
-    await page.goto('/dev/today?overdue');
+    // At noon Lagos: the sample day locks at 23:00 Lagos (22:00 UTC), so a run after that saw "locked at" and no
+    // "paused" line (19 Dec, every branch after 22:00 UTC). The preview's ?at fixes the clock.
+    await page.goto('/dev/today?overdue&at=12:00');
     const shown = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(shown).toBe(look);
     else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
@@ -37,7 +39,7 @@ for (const look of LOOKS) {
     await checkScreen(page, testInfo, seen, `overdue-card-${look}`, 'Today');
     await noContrastFailures(page);
 
-    await page.goto('/dev/today?fee');
+    await page.goto('/dev/today?fee&at=12:00');
     const fee = page.getByRole('region', { name: 'Ticking is paused' });
     await expect(fee).toContainText(/^Membership fee: your grace ended on \w{3} \d{1,2} \w{3}\. Ticking is paused, and payments aren't switched on in the app yet/);
     await expect(fee.getByRole('link')).toHaveCount(0);
