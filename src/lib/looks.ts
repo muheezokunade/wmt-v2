@@ -131,8 +131,10 @@ export function updateDocumentLook(path: string, animate = true): void {
     root.dataset.look = next;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar[next]);
   };
+  // SENTRY-3 (WMT-V2-APP-7): a transition started while the tab is hidden (the app in the background, the phone
+  // locked) is aborted with InvalidStateError. Then the look changes at once, with nothing to animate anyway.
   if (!animate || isPublicLookRoute(path) || window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      || typeof document.startViewTransition !== 'function') {
+      || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') {
     pending = undefined;
     delete root.dataset.lookTransition;
     apply();
@@ -140,14 +142,27 @@ export function updateDocumentLook(path: string, animate = true): void {
   }
   pending = next;
   root.dataset.lookTransition = '';
-  const transition = document.startViewTransition(() => {
-    if (pending === next) apply();
-  });
+  let transition: ViewTransition;
+  try {
+    transition = document.startViewTransition(() => {
+      if (pending === next) apply();
+    });
+  } catch {
+    pending = undefined;
+    delete root.dataset.lookTransition;
+    apply();
+    return;
+  }
   const cleanup = () => {
     if (pending === next) {
+      // An aborted transition may never have run its update: the look still changes.
+      if (root.dataset.look !== next) apply();
       pending = undefined;
       delete root.dataset.lookTransition;
     }
   };
   void transition.finished.then(cleanup, cleanup);
+  // SENTRY-3: an aborted transition rejects these too; that isn't an error.
+  void transition.ready?.catch(() => undefined);
+  void transition.updateCallbackDone?.catch(() => undefined);
 }
