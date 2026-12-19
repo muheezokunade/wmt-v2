@@ -1,0 +1,35 @@
+name: Gates on main (private mode)
+# CI-PRIVATE (#27, Reviewer 18 Dec 5:05pm): in private mode (CI_MODE=private) the gates marked "# CI-PRIVATE: gate on main"
+# skip pull requests to save minutes, and this starts each one on main once, after the merge that touched its files. A gate
+# that fails here shows red on main: fix forward first (docs/engineering/ci-private.md). Skipped in public mode.
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: gates-on-main
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    name: Start the gates this merge touched
+    if: vars.CI_MODE == 'private'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Fetch the commit before the merge
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ ! "$BEFORE" =~ ^0+$ ]]; then git fetch -q --depth=1 origin "$BEFORE"; fi
+      - name: Start each gate whose files changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: bash scripts/ci/gates-on-main.sh "$BEFORE" "$AFTER"

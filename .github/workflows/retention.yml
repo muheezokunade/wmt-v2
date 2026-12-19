@@ -49,16 +49,40 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.target == 'production'))
     runs-on: ubuntu-latest
-    environment: production
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'production' || '' }}
     timeout-minutes: 15
     concurrency:
       group: retention-production
       cancel-in-progress: false
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
       APPROVED: ${{ vars.RETENTION_PRODUCTION_DELETE }}
       REQUESTED: ${{ inputs.delete }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ 'production' }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -70,14 +94,14 @@ jobs:
         run: test "$PROJECT_REF" = hnrqxljywcecfucvtyrh
       - name: Resolve database address
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
         run: bash scripts/backup/db-url.sh
       - name: Count eligible files or apply approved retention
         env:
-          R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          R2_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
         run: python scripts/retention/production.py
 
   end-to-end:
@@ -87,13 +111,15 @@ jobs:
     name: End-to-end (local database, one test object)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
       DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      R2_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
       R2_BUCKET: wmt-v2-files-staging
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -146,23 +172,25 @@ jobs:
     name: Retention (staging)
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.target == 'staging')
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     concurrency:
       group: retention-staging
       cancel-in-progress: false
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      R2_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      R2_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
       R2_BUCKET: wmt-v2-files-staging
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCESS_KEY_ID: ${{ secrets[format('{0}R2_ACCESS_KEY_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets[format('{0}R2_SECRET_ACCESS_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
       RETENTION_DELETE: ${{ vars.RETENTION_DELETE == 'true' && (github.event_name == 'schedule' || inputs.delete) }}
     steps:
       - uses: actions/checkout@v4
       - name: Database address (session pooler)
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \

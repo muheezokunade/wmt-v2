@@ -13,14 +13,26 @@ on:
       - 'src/routes/dev/Looks*.tsx'
       - 'e2e/setup-admin.sql'
       - 'index.html'
+  # CI-PRIVATE: in private mode (CI_MODE=private) these checks run on the merge to main, not on the pull request.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/th01-states.yml'
+      - 'scripts/looks/**'
+      - 'src/styles/looks.css'
+      - 'src/lib/looks.ts'
+      - 'src/routes/dev/Looks*.tsx'
+      - 'e2e/setup-admin.sql'
+      - 'index.html'
 permissions:
   contents: read
 concurrency:
-  group: th01-states-${{ github.event.pull_request.number }}
+  group: th01-states-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   check:
     name: ${{ matrix.name }}
+    if: (github.event_name == 'pull_request' && vars.CI_MODE != 'private') || (github.event_name == 'push' && vars.CI_MODE == 'private')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

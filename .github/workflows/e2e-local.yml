@@ -10,6 +10,10 @@ name: End-to-end (local Supabase)
 # the <!-- wmt-e2e --> result comment and publishes the screenshots to the e2e-screens branch.
 on:
   pull_request:
+  # CI-PRIVATE: in private mode (repository variable CI_MODE=private, docs/engineering/ci-private.md) pull requests run a
+  # one-width smoke, and the full matrix runs here every night that main changed. In public mode the nightly run is skipped.
+  schedule:
+    - cron: '40 0 * * *'   # 01:40 Lagos
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +23,7 @@ concurrency:
 jobs:
   e2e:
     name: End-to-end on a local Supabase (390, 820, 1440)
+    if: github.event_name != 'schedule' || vars.CI_MODE == 'private'
     runs-on: ubuntu-latest
     outputs:
       prose: ${{ steps.scope.outputs.prose }}
@@ -28,6 +33,8 @@ jobs:
       E2E_EMAIL: qa-e2e@example.test
       SIGNUP_TAG: local
       PREVIEW_URL: http://127.0.0.1:8788
+      # CI-PRIVATE: '1' only for a pull request in private mode: 390 px only, no Plain/Dawn/Dusk screens.
+      E2E_SMOKE: ${{ (vars.CI_MODE == 'private' && github.event_name == 'pull_request') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,10 +44,19 @@ jobs:
       # workflow path filters. An empty or unreadable diff runs the full suite.
       - name: Detect prose-only changes
         id: scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'schedule'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          # CI-PRIVATE: the nightly run (private mode only) skips everything, like a prose-only PR, when main didn't change
+          # in the last 24 hours.
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            if [ "$(git log -1 --format=%ct HEAD)" -lt "$(( $(date +%s) - 86400 ))" ]; then
+              echo "prose=true" >> "$GITHUB_OUTPUT"
+              echo "main didn't change in the last 24 hours: no nightly browser run." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 0
+          fi
           if git diff --quiet --no-renames "$BASE_SHA" HEAD -- . \
               ':(exclude,glob)docs/**/*.md' ':(exclude)README.md' ':(exclude)AGENTS.md' &&
              git diff --quiet --no-renames "$BASE_SHA" HEAD -- docs/design; then
@@ -153,7 +169,7 @@ jobs:
       - name: Playwright
         if: steps.scope.outputs.prose != 'true'
         timeout-minutes: 30
-        run: npx playwright test
+        run: npx playwright test ${E2E_SMOKE:+--project=390}
       # Any test named "... screens in plain", "... in dawn" or "... in dusk" runs here too: nothing to add to this list.
       - name: "Screens in Plain, Dawn and Dusk (a dev server with Looks on)"
         if: steps.scope.outputs.prose != 'true'
@@ -163,6 +179,8 @@ jobs:
           SLEPT_OFF_LOOKS: '1'
           LOOKS_ON: '1'
         run: |
+          # CI-PRIVATE: a private pull request runs the 390 smoke only; these screens run on the merge to main.
+          if [ "$E2E_SMOKE" = 1 ]; then echo "Private mode: the Plain, Dawn and Dusk screens run on main." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
           VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5176 --strictPort > slept-off-looks.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT

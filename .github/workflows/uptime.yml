@@ -9,6 +9,8 @@ name: Uptime
 on:
   schedule:
     - cron: '3,13,23,33,43,53 * * * *'
+    # CI-PRIVATE: in private mode (CI_MODE=private) only this slower schedule runs (every 6 hours; the watchdog Worker and the external keyword monitor watch minute to minute); the one above is public mode's.
+    - cron: '3 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -16,6 +18,7 @@ permissions:
 
 jobs:
   check:
+    if: github.event_name != 'schedule' || (github.event.schedule == '3,13,23,33,43,53 * * * *' && vars.CI_MODE != 'private') || (github.event.schedule == '3 */6 * * *' && vars.CI_MODE == 'private')
     name: Site and files Worker answer
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -19,10 +19,12 @@ jobs:
   drill:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] || secrets[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -37,7 +37,9 @@ test('production uses a main-only job, isolated baselines and no application que
   assert.match(workflow, /if: github.ref == 'refs\/heads\/main' && github.event_name != 'pull_request'/);
   assert.match(workflow, /target: \[staging, production\]/);
   assert.match(workflow, /restore-keys: a06-\$\{\{ matrix.target \}\}-v1-/);
-  assert.match(workflow, /environment: \$\{\{ matrix.target \}\}/);
+  // CI-PRIVATE: in private mode there are no environments; the job then starts with the production guard.
+  assert.match(workflow, /environment: \$\{\{ (matrix.target|vars\.CI_MODE != 'private' && \(matrix\.target\) \|\| '') \}\}/);
+  if (workflow.includes('CI_MODE')) assert.match(workflow, /Private mode: production only from main, started by muheezokunade/);
   const sql = read('production.sql').replace(/\s+/g, ' ').trim();
   assert.equal(sql, "begin read only; set local statement_timeout = '10s'; select json_build_object('bytes', pg_database_size(current_database())); commit;");
 });

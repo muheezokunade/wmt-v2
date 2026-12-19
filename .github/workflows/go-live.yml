@@ -66,13 +66,37 @@ jobs:
     name: "Go live: ${{ inputs.step }}"
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    environment: production
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'production' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] || secrets[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
     steps:
+      # CI-PRIVATE: without environments (private GitHub Free) nothing else stops a production run, so in private mode it
+      # runs only from main, started by Muheez. A scheduled run counts as the person who last changed the schedule.
+      - name: "Private mode: production only from main, started by muheezokunade"
+        if: vars.CI_MODE == 'private'
+        env:
+          CI_TARGET: ${{ 'production' }}
+          CI_REF: ${{ github.ref }}
+          CI_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          target=$(printf '%s' "${CI_TARGET:-}" | tr '[:upper:]' '[:lower:]')
+          case "$target" in
+            staging) echo "Staging: no guard needed."; exit 0 ;;
+            production) ;;
+            *) echo "::error::CI-PRIVATE guard: unknown target '${CI_TARGET:-}'"; exit 1 ;;
+          esac
+          if [ "${CI_REF:-}" != refs/heads/main ]; then
+            echo "::error::Private mode: production runs only from main (this run is on ${CI_REF:-nothing})."; exit 1
+          fi
+          if [ "${CI_ACTOR:-}" != muheezokunade ]; then
+            echo "::error::Private mode: production runs only when muheezokunade starts it (this run was started by ${CI_ACTOR:-nobody})."; exit 1
+          fi
+          echo "Production, from main, started by muheezokunade."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -97,7 +121,7 @@ jobs:
       - name: Database address (masked)
         if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move'
         env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
         run: bash scripts/backup/db-url.sh
 
       # ---- check (read-only) ----------------------------------------------------------------
@@ -127,8 +151,8 @@ jobs:
       - name: Deploy the notification sender (production)
         if: inputs.step == 'notify'
         env:
-          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
-          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          VAPID_PUBLIC_KEY: ${{ vars[format('{0}VAPID_PUBLIC_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          VAPID_PRIVATE_KEY: ${{ secrets[format('{0}VAPID_PRIVATE_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
           SEND: ${{ inputs.send && 'true' || 'false' }}
         run: |
           if [ "$SEND" = "true" ] && { [ -z "$VAPID_PUBLIC_KEY" ] || [ -z "$VAPID_PRIVATE_KEY" ]; }; then
@@ -138,7 +162,7 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" VP="$VAPID_PUBLIC_KEY" VK="$VAPID_PRIVATE_KEY" node -e 'const o={SUPABASE_SERVICE_KEY:process.env.S}; if(process.env.VP&&process.env.VK){o.VAPID_PUBLIC_KEY=process.env.VP;o.VAPID_PRIVATE_KEY=process.env.VK} process.stdout.write(JSON.stringify(o))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/notify/wrangler.toml --env production \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" --var "SEND_ENABLED:${SEND}" --secrets-file "$secrets"
           echo "::notice::Notification sender deployed to production; sending: ${SEND}. Add notify to the repository variable LIVE_WORKERS so Settings offers Send a test."
 
       # ---- quran -----------------------------------------------------------------------------
@@ -161,7 +185,7 @@ jobs:
           bindings=$(mktemp); trap 'rm -f "$bindings"' EXIT; chmod 600 "$bindings"
           node -e 'const e = process.env; process.stdout.write(JSON.stringify({QF_CLIENT_ID:e.QF_CLIENT_ID,QF_CLIENT_SECRET:e.QF_CLIENT_SECRET}))' > "$bindings"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/quran/wrangler.toml --env production \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --var "SUPABASE_ANON_KEY:$anon" \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" --var "SUPABASE_ANON_KEY:$anon" \
             --var "QF_CONTENT_SCOPE:$QF_CONTENT_SCOPE" --var "QF_ENV:production" --secrets-file "$bindings"
           echo "::notice::Qur'an reader deployed to production. Add quran to the repository variable LIVE_WORKERS so the app uses it."
 
@@ -173,15 +197,15 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/registration/wrangler.toml --env production \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" --secrets-file "$secrets"
           echo "::notice::Registration Worker deployed to production. Add registration to the repository variable LIVE_WORKERS so the website uses it."
 
       # ---- payments --------------------------------------------------------------------------
       - name: Deploy the payments Worker (production)
         if: inputs.step == 'payments'
         env:
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
-          PAYSTACK_WEBHOOK_SECRET: ${{ secrets.PAYSTACK_WEBHOOK_SECRET }}
+          PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
+          PAYSTACK_WEBHOOK_SECRET: ${{ secrets[format('{0}PAYSTACK_WEBHOOK_SECRET', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
         run: |
           case "$PAYSTACK_SECRET_KEY" in
             sk_live_*) echo "Paystack: live secret key" ;;
@@ -197,7 +221,7 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           PK="$PAYSTACK_SECRET_KEY" SK="$SERVICE_KEY" WS="$PAYSTACK_WEBHOOK_SECRET" node -e 'const e = process.env; const s = {PAYSTACK_SECRET_KEY: e.PK, SUPABASE_SERVICE_KEY: e.SK}; if (e.WS) s.PAYSTACK_WEBHOOK_SECRET = e.WS; process.stdout.write(JSON.stringify(s))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/payments/wrangler.toml --env production \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" --secrets-file "$secrets"
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" --secrets-file "$secrets"
           sub=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
             "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" | jq -r '.result.subdomain')
           health=""
@@ -215,7 +239,7 @@ jobs:
       - name: Deploy the watchdog (production)
         if: inputs.step == 'watchdog'
         run: |
-          if [ -z "${{ vars.SENTRY_DSN }}" ]; then echo "::error::SENTRY_DSN is not set: the watchdog would have no way to tell anyone."; exit 1; fi
+          if [ -z "${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" ]; then echo "::error::SENTRY_DSN is not set: the watchdog would have no way to tell anyone."; exit 1; fi
           npm ci --silent && npx vitest run workers/watchdog
           # Only the jobs of Workers that are on production: payments aren't in the beta.
           live=$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
@@ -226,7 +250,7 @@ jobs:
           secrets=$(mktemp); trap 'rm -f "$secrets"' EXIT; chmod 600 "$secrets"
           S="$SERVICE_KEY" node -e 'process.stdout.write(JSON.stringify({ SUPABASE_SERVICE_KEY: process.env.S }))' > "$secrets"
           npx --yes wrangler@${WRANGLER_VERSION} deploy --config workers/watchdog/wrangler.toml --env production \
-            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars.SENTRY_DSN }}" \
+            --var "SUPABASE_URL:https://${PROJECT_REF}.supabase.co" --var "SENTRY_DSN:${{ vars[format('{0}SENTRY_DSN', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}" \
             --var "IGNORE_JOBS:${ignore}" --secrets-file "$secrets"
           echo "::notice::Watchdog deployed to production. Not checked yet: ${ignore:-nothing left out}."
 
@@ -243,7 +267,7 @@ jobs:
       - name: Move old-app members into production (export, accounts, move, compare)
         if: inputs.step == 'move'
         env:
-          OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
+          OLD_APP_DB_URL: ${{ secrets[format('{0}OLD_APP_DB_URL', vars.CI_MODE == 'private' && format('{0}_', 'PRODUCTION') || '')] }}
           FAMILIES: ${{ inputs.families }}
           CUTOVER: ${{ inputs.cutover }}
           MOVED_BEFORE: ${{ inputs.moved_before }}

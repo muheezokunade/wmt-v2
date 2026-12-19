@@ -206,10 +206,12 @@ jobs:
     name: Owner and tasks today (staging)
     if: github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && (inputs.owner || inputs.tasks_today)
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - name: Staging only
@@ -217,7 +219,7 @@ jobs:
           if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
@@ -241,10 +243,12 @@ jobs:
     # Runs after the other job when both are asked for, and alone when that one is skipped.
     if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.drop_goal_title != '' }}
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - name: Staging only
@@ -252,7 +256,7 @@ jobs:
           if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
@@ -272,10 +276,12 @@ jobs:
     name: Undo the last goal drop (staging)
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.proof == '' || inputs.proof == 'none') && inputs.undo_last_drop }}
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - name: Staging only
@@ -283,7 +289,7 @@ jobs:
           if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
@@ -303,10 +309,12 @@ jobs:
     needs: owner-and-tasks-today
     if: ${{ github.event_name == 'workflow_dispatch' && !cancelled() && !failure() && (inputs.proof == '' || inputs.proof == 'none') && inputs.renewal != 'none' }}
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - uses: actions/checkout@v4
       - name: Staging only
@@ -314,7 +322,7 @@ jobs:
           if [ "$PROJECT_REF" != "ymyijyrbcnudogecvacd" ]; then echo "::error::Staging only."; exit 1; fi
       - name: Database address (session pooler)
         env:
-          DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           pooler=$(curl -fsS -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             "https://api.supabase.com/v1/projects/${PROJECT_REF}/config/database/pooler" \
@@ -334,9 +342,11 @@ jobs:
     name: Run staging QA proof
     if: github.event_name == 'workflow_dispatch' && inputs.proof != '' && inputs.proof != 'none' && inputs.proof != 'paystack_test_payment'
     runs-on: ubuntu-latest
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - name: Confirm staging and exclusive inputs
         env:
@@ -357,8 +367,8 @@ jobs:
           persist-credentials: false
       - name: Staging database address
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: bash scripts/backup/db-url.sh
       - name: Run selected QA proof
         env:
@@ -387,9 +397,11 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && inputs.proof == 'paystack_test_payment'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: staging
+    # CI-PRIVATE: no environments on a private GitHub Free repo, so private mode runs this job without one and reads
+    # the target's STAGING_ or PRODUCTION_ repository secrets and variables instead (docs/engineering/ci-private.md).
+    environment: ${{ vars.CI_MODE != 'private' && 'staging' || '' }}
     env:
-      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      PROJECT_REF: ${{ vars[format('{0}SUPABASE_PROJECT_REF', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
     steps:
       - name: Staging only, with no other actions
         env:
@@ -412,8 +424,8 @@ jobs:
           persist-credentials: false
       - name: Resolve the deployed staging Worker hostname
         env:
-          CF_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ vars[format('{0}CLOUDFLARE_ACCOUNT_ID', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          CF_TOKEN: ${{ secrets[format('{0}CLOUDFLARE_API_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           set -euo pipefail
           [[ "$CF_ACCOUNT" =~ ^[a-f0-9]{32}$ ]] && test -n "$CF_TOKEN"
@@ -424,12 +436,12 @@ jobs:
         env:
           CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
           CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: node scripts/staging/paystack-test-payment.mjs preflight
       - name: Staging database address
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets[format('{0}SUPABASE_ACCESS_TOKEN', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
+          SUPABASE_DB_PASSWORD: ${{ secrets[format('{0}SUPABASE_DB_PASSWORD', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: bash scripts/backup/db-url.sh
       - name: Initialize one hosted Test Mode checkout without card data
         env:
@@ -437,7 +449,7 @@ jobs:
           PREVIOUS_PAYMENT_REFERENCE: ${{ inputs.payment_reference }}
           CONFIRMED_TEST_WEBHOOK_URL: ${{ inputs.confirmed_test_webhook_url }}
           CHECKOUT_RECIPIENT_PUBLIC_KEY: ${{ inputs.checkout_recipient_public_key }}
-          PAYSTACK_SECRET_KEY: ${{ secrets.PAYSTACK_SECRET_KEY }}
+          PAYSTACK_SECRET_KEY: ${{ secrets[format('{0}PAYSTACK_SECRET_KEY', vars.CI_MODE == 'private' && format('{0}_', 'STAGING') || '')] }}
         run: |
           set -euo pipefail
           reuse() {

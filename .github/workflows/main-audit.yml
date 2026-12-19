@@ -1,0 +1,37 @@
+name: Main audit (private mode)
+# CI-PRIVATE (#27, Reviewer 18 Dec 5:05pm): a private GitHub Free repository has no branch protection. In private mode
+# (CI_MODE=private) this checks every merge to main from the last 25 hours: its pull request must have passed "Database
+# gate" and "Type check, lint, test, build", and the checks private mode runs after the merge (the gates on main, the nightly
+# browser run) must have passed. If not, it opens or updates one issue, which emails Muheez.
+# In public mode the daily run is skipped (branch protection does this job); it can still be run by hand.
+on:
+  schedule:
+    - cron: '10 5 * * *'   # 06:10 Lagos
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+  actions: read
+jobs:
+  audit:
+    name: Every merge to main passed CI and the Database gate
+    if: vars.CI_MODE == 'private' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            .github/workflows
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Audit the last 25 hours of main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SINCE_HOURS: '25'
+        run: node scripts/ci/main-audit.mjs
