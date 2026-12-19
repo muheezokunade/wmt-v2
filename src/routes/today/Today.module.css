@@ -95,6 +95,10 @@
   margin-top: 12px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--label-today);
   font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; text-decoration: none;
 }
+/* SALAH-LOC: the gentle prompt for a member with no prayer city or location. */
+.locationPrompt { display: grid; gap: 8px; margin-top: 12px; padding: 14px; border-radius: var(--radius-button); background: var(--tint-today); }
+.locationPrompt .cityPrompt { margin-top: 0; padding: 4px 0; min-height: 0; background: none; }
+.locationPromptText { margin: 0; font-size: var(--fs-body); font-weight: 700; color: var(--label-today); }
 .familySoon { margin: 0; padding: 18px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .zoneNote { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { LOOK_CHANGED_EVENT, looksEnabled, readLookChoice, rememberLookClock } from '../lib/looks';
 import { inZone, usePrayerTimes } from '../lib/prayer';
+import { usePrayerPlace } from '../lib/prayerLocation';
 import type { Profile } from '../lib/you';
 
 function subscribeChoice(update: () => void) {
@@ -33,8 +34,8 @@ export function useLookPrayers(profile: Profile | null | undefined) {
   const afterZoneChange = profile?.time_zone_from && now.getTime() >= Date.parse(profile.time_zone_from);
   const zone = (afterZoneChange ? profile.time_zone_next : null) || profile?.time_zone;
   const day = dayIn(now, zone);
-  const place = profile?.prayer_city && profile.prayer_country
-    ? { city: profile.prayer_city, country: profile.prayer_country, method: profile.prayer_method ?? 3 } : null;
+  // SALAH-LOC: her location if she chose it, else her city.
+  const place = usePrayerPlace(profile, profile?.id ?? null);
   const query = usePrayerTimes(auto ? place : null, auto ? day : null);
   const { data, isError } = query;
   const hasPlace = Boolean(place);

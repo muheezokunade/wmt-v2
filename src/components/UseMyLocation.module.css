@@ -1,0 +1,6 @@
+/* SALAH-LOC: "Use my location" for prayer times. */
+.wrap { display: grid; gap: 6px; justify-items: start; }
+.wrap > button { display: inline-flex; align-items: center; gap: 8px; }
+.pin { flex: none; }
+.privacy { margin: 0; font-size: var(--fs-meta); color: var(--ink-muted); }
+.problem { margin: 0; font-size: var(--fs-meta); color: var(--danger, var(--ink)); }

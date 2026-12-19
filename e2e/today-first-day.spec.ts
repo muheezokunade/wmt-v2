@@ -8,7 +8,10 @@ test('Today on a first day: welcome, tomorrow’s plan, city prompt and family p
   await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
   await expect(page.getByText('actions tomorrow')).toBeVisible();
   await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).toHaveCount(8);
-  await expect(page.getByRole('link', { name: /Add your city to see prayer times/ })).toBeVisible();
+  // SALAH-LOC: the prompt offers "Use my location", or a city.
+  await expect(page.getByText('See prayer times on your day')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use my location' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Or add your city/ })).toBeVisible();
   await expect(page.getByText(/Your family is coming within 24 hours/)).toBeVisible();
   await expect(page.getByText(/start(s)? tomorrow/)).toHaveCount(1);
   await checkScreen(page, testInfo, seen, 'today-first-day', 'Today');

@@ -9,7 +9,13 @@ import { isSupabaseConfigured, supabase } from './supabase';
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 /** `tz`: the city's own time zone (Aladhan's meta.timezone), the clock the times are on. */
 export type PrayerTimes = { day: string; stale: boolean; tz?: string } & Record<PrayerKey, string>;
-export type PrayerPlace = { city: string; country: string; method: number };
+/**
+ * Where the times are worked out: a city the member typed, or (SALAH-LOC) her position rounded on the phone to 2
+ * decimals (about 1 km). With `lat` and `lng` the position is used and the city is ignored.
+ */
+export type PrayerPlace = { city: string; country: string; method: number; lat?: number; lng?: number };
+export const hasCoords = (p: PrayerPlace): p is PrayerPlace & { lat: number; lng: number } =>
+  typeof p.lat === 'number' && typeof p.lng === 'number' && Number.isFinite(p.lat) && Number.isFinite(p.lng);
 
 export const METHODS: Array<{ id: number; name: string }> = [
   { id: 3, name: 'Muslim World League' },
@@ -40,7 +46,19 @@ export function prayersFor(day: string | null | undefined): Array<{ key: PrayerK
 
 const CACHE = 'wmt.prayer-times.v1';
 type Cache = Record<string, Omit<PrayerTimes, 'stale'>>;
-const placeKey = (p: PrayerPlace) => `${p.city.trim().toLowerCase()}|${p.country.trim().toLowerCase()}|${p.method}`;
+const placeKey = (p: PrayerPlace) => hasCoords(p)
+  ? `@${p.lat.toFixed(2)},${p.lng.toFixed(2)}|${p.method}`
+  : `${p.city.trim().toLowerCase()}|${p.country.trim().toLowerCase()}|${p.method}`;
+
+/** Aladhan's address for a day's times: by position (SALAH-LOC) or by city, always with her calculation method. */
+export function prayerTimesUrl(place: PrayerPlace, day: string): string {
+  const [y, m, d] = day.split('-');
+  if (hasCoords(place)) {
+    // Never more than 2 decimals leave the phone, whatever the caller passed.
+    return `https://api.aladhan.com/v1/timings/${d}-${m}-${y}?latitude=${place.lat.toFixed(2)}&longitude=${place.lng.toFixed(2)}&method=${place.method}`;
+  }
+  return `https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(place.city.trim())}&country=${encodeURIComponent(place.country.trim())}&method=${place.method}`;
+}
 
 function readCache(): Cache {
   try {
@@ -60,8 +78,7 @@ function writeCache(cache: Cache): void {
 const hhmm = (s: string) => s.slice(0, 5); // Aladhan sometimes adds " (WAT)"
 
 export async function fetchPrayerTimes(place: PrayerPlace, day: string, fetcher: typeof fetch = fetch): Promise<PrayerTimes> {
-  const [y, m, d] = day.split('-');
-  const url = `https://api.aladhan.com/v1/timingsByCity/${d}-${m}-${y}?city=${encodeURIComponent(place.city.trim())}&country=${encodeURIComponent(place.country.trim())}&method=${place.method}`;
+  const url = prayerTimesUrl(place, day);
   const key = placeKey(place);
   // G-17 (audit, 6 Dec): cached daily. Today's times for this place are read first; Aladhan only once a day.
   const cached = readCache()[key];
