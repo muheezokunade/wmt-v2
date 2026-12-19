@@ -140,6 +140,7 @@ export function TodayPreview() {
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
+    qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
     if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.

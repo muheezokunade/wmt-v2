@@ -1,6 +1,8 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { WatchHow } from '../../components/HowTo';
+import { howTo, lengthLabel } from '../../lib/howto';
 import { Button, skyEnd } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -445,15 +447,21 @@ export function Component() {
             ))}
           </div>
         </section>
-      ) : (
-        <p className={s.lead}>We&apos;ll match you with a buddy family within 24 hours.</p>
-      )}
+      ) : null}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>
           <b>{buddy.firstName ?? 'Your buddy'}</b> is your buddy. You&apos;ll check on each other every day.
         </p>
       )}
-      <p className={s.note}>Tasks begin tomorrow. Nothing will be counted against you today.</p>
+      {/* QA-1f: what happens next, and the short video on Today. */}
+      <section className={s.next} aria-labelledby="welcome-next">
+        <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
+        <ul className={s.nextList}>
+          {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
+          <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>
+        </ul>
+        <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
+      </section>
       <div className={s.spacer} />
       {errorLine}
       <Button block onClick={() => navigate('/welcome/manifesto')}>

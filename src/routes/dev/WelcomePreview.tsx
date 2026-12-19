@@ -9,6 +9,7 @@ import { profileKey, type Profile } from '../../lib/you';
 /**
  * MAN-01: /dev/welcome/6 (the family) and /dev/welcome/manifesto (the last step of joining) with sample data
  * and no sign-in, for the screens in Plain, Dawn and Dusk. Nothing talks to Supabase.
+ * QA-1f: /dev/welcome/6?none, no family yet (what happens next starts with "Within 24 hours").
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -24,7 +25,7 @@ export function WelcomePreview() {
     qc.setQueryData(profileKey(USER.id), PROFILE);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: ['quran'], blockers: [], completed_at: null } satisfies Onboarding);
     qc.setQueryData(familyConsentKey(SPACE.id, USER.id), { perSpace: true, at: '2026-12-17T09:05:00Z' });
-    qc.setQueryData(['my-family', SPACE.id, USER.id], {
+    qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : {
       id: 'fam-1', name: 'Ihsan',
       members: [{ userId: 'me', firstName: 'Maryam', gender: 'sister' }, ...NAMES.map((n, i) => ({ userId: `s${i}`, firstName: n, gender: 'sister' }))],
       pairs: [{ id: 'p1', a: 'me', b: 's0', kind: 'buddy' }],

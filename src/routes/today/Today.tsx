@@ -15,7 +15,7 @@ import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
 import { naira, useMembership } from '../../lib/membership';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
-import { useWeeklyStory } from '../../lib/weeklyStory';
+import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
@@ -144,6 +144,7 @@ export function Component() {
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
   const data = query.data;
   const week = useWeeklyStory(space.id, userId ?? undefined, Boolean(data));
+  const firstDay = useMyFirstDay(space.id, userId ?? undefined, Boolean(week.data));
   const now = useServerNow(data, query.dataUpdatedAt || Date.now());
   const [, setVersion] = useState(0);
   const [open, setOpen] = useState(true);
@@ -778,7 +779,8 @@ export function Component() {
           </section>
         )}
 
-        {week.data && (
+        {/* QA-1e: not before she's had a full week. */}
+        {week.data && hadFullWeek(week.data, firstDay.data) && (
           <Link to="/today/week" className={s.weekRow}>
             <span>
               <span className={s.weekTitle}>Your week is ready</span>

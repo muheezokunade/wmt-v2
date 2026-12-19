@@ -150,7 +150,14 @@ describe('First 10 days (D-11)', () => {
     await user.click(screen.getByRole('button', { name: 'I agree' }));
     await waitFor(() => expect(onb.giveFamilyConsent).toHaveBeenCalledWith(TEST_SPACE.id));
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
-    expect(screen.getByText('Tasks begin tomorrow. Nothing will be counted against you today.')).toBeTruthy();
+    // QA-1f: what happens next, and the short video on Today.
+    const next = screen.getByRole('region', { name: 'WHAT HAPPENS NEXT' });
+    expect(next.textContent).toContain('Tomorrow at Fajr: your first day starts. Nothing is counted against you today.');
+    expect(next.textContent).toContain('Within 24 hours: we match you with a Buddy Family.');
+    await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (48s)' }));
+    expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/02-today.mp4');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your day on Today' })).toBeNull());
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/manifesto'));
     expect(await screen.findByRole('heading', { level: 1, name: 'The WMT Manifesto' }, { timeout: 5_000 })).toBeTruthy();
