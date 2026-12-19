@@ -150,8 +150,7 @@ export function Component() {
           {shop.data?.open
             ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
             : <Row title="Coins" subline="Your balance, and how you earn them" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
-          <Row title="History and insights" subline="Every day since you joined" tag="soon" />
-          <Row title="Invite a friend" subline="50 coins when they finish the trial and pay" tag="soon" />
+          {/* QA-1d: rows for what isn't built yet (History and insights, Invite a friend) stay hidden until it is. */}
           {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
