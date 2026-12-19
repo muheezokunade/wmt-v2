@@ -19,6 +19,11 @@ import {
   windowShort,
   type Goal,
 } from '../../lib/goals';
+import { CardOffer } from '../../components/CardOffer';
+import { useShareCard, type CardSource } from '../../components/useShareCard';
+import { goalAchievedCard } from '../../lib/shareCard';
+import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
+import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
@@ -45,7 +50,23 @@ export function Component() {
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
   const count = goals.data?.length ?? 0;
+  const cards = useMyShareCards(space.id, auth.user?.id);
+  const { share, sheet } = useShareCard();
   const themed = useThemed();
+
+  // G-13: the year Wrapped. UI-03: in Dawn and Dusk a card with a chevron, so it reads as something to tap; Plain and
+  // looks-off keep main's link.
+  const wrapped = themed ? (
+    <div className={s.wrappedRow}>
+      <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
+    </div>
+  ) : (
+    <p className={s.empty}>
+      <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
+        Your {today.getFullYear()} Wrapped
+      </Link>
+    </p>
+  );
 
   return (
     <>
@@ -58,27 +79,21 @@ export function Component() {
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
-        {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} />}
-        {view === '/goals/year' && (
+        {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
+        {view === '/goals/year' && (cards.on ? (
+          <>
+            <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
+            {wrapped}
+          </>
+        ) : (
           <div data-sky-end="" ref={skyEnd} >
-            <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month's goals feed them.</p>
-            {/* G-13: the year Wrapped. UI-03: in Dawn and Dusk a card with a chevron, so it reads as something to tap;
-                Plain and looks-off keep main's link. */}
-            {themed ? (
-              <div className={s.wrappedRow}>
-                <Row title={`Your ${today.getFullYear()} Wrapped`} subline="Your year in WMT" to={`/goals/wrapped/${today.getFullYear()}`} />
-              </div>
-            ) : (
-              <p className={s.empty}>
-                <Link to={`/goals/wrapped/${today.getFullYear()}`} className={s.textLink}>
-                  Your {today.getFullYear()} Wrapped
-                </Link>
-              </p>
-            )}
+            <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month&apos;s goals feed them.</p>
+            {wrapped}
           </div>
-        )}
+        ))}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
+      {sheet}
     </>
   );
 }
@@ -89,12 +104,16 @@ function ThisMonth({
   loading,
   today,
   month,
+  cards,
+  share,
 }: {
   goals: Goal[] | undefined;
   ticks: Map<string, number> | undefined;
   loading: boolean;
   today: Date;
   month: string;
+  cards: MyShareCards;
+  share: (card: CardSource) => void;
 }) {
   const left = daysLeftInMonth(today);
   const win = goalWindow(today);
@@ -148,7 +167,12 @@ function ThisMonth({
       </div>
       <div>
         {goals.map((goal) => (
-          <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0} />
+          <GoalItem key={goal.id} goal={goal} ticks={ticks?.get(goal.id) ?? 0}
+            // CARD-02: a goal she has reached in full. Faith goals follow the worship switch, and none about prayer.
+            onShare={cards.on && !(cards.worship_hidden && goal.pillar === 'faith') && !aboutPrayer(goal) ? () => share(goalAchievedCard(
+              { title: goal.title, pillar: goal.pillar, target: goal.target_value, unit: goal.target_unit, month },
+              { hit: pcts.filter((p) => p === 100).length, of: goals.length },
+            )) : undefined} />
         ))}
       </div>
       {/* TH-01: in Dawn and Dusk, the pillar key and a way to add a goal, as in the designs. */}
@@ -221,7 +245,7 @@ function WeeklyCard() {
   );
 }
 
-function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
+function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare?: (() => void) | undefined }) {
   const [open, setOpen] = useState(false);
   return (
     <article className={s.goal}>
@@ -236,6 +260,9 @@ function GoalItem({ goal, ticks }: { goal: Goal; ticks: number }) {
         </span>
         <span className={`${s.lookOnly} ${s.chevron}`} aria-hidden="true" />
       </button>
+      {onShare && goalPercent(ticks, goal.target_value) === 100 && (
+        <CardOffer text="Goal reached, alhamdulillah." label={`Share “${goal.title}”`} onShare={onShare} />
+      )}
       {open && (
         <div className={s.actions}>
           {goal.actions.map((action) => (

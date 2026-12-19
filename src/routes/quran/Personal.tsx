@@ -4,13 +4,24 @@ import { Button, ButtonLink, Hero, Row, TextLink, skyEnd, useThemed } from '../.
 import { juzAt, quranDay, readForm, revisionBank, type CircleDetails, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practicePortion } from '../../lib/quranMemorise';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
+import { CardOffer } from '../../components/CardOffer';
+import { useShareCard } from '../../components/useShareCard';
+import type { CardPerson } from '../../lib/cardCanvas';
+import { khatmCard } from '../../lib/shareCard';
+import type { MyShareCards } from '../../lib/shareCards';
 import { Field, QuranForm, Rating } from './QuranForms';
 import './quranFont.css';
 import s from './Quran.module.css';
 
-export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', place }: {
+const longDay = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(day + 'T12:00:00Z'));
+
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', place, khatm, sample }: {
   progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; place?: ReaderPlace;
+  /** CARD-02: a khatm she finished in the last two weeks, if she's happy to be offered worship cards. */
+  khatm?: MyShareCards['khatm'];
+  sample?: CardPerson;
 }) {
+  const { share, sheet } = useShareCard(sample);
   const [reading, setReading] = useState(false);
   const themed = useThemed();
   const bookmarks = bookmarkedAyahs(place?.reader_bookmarks ?? {});
@@ -36,6 +47,9 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </div>
         </Hero>
       </div>
+      {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allah accept it.'}
+        label="Share your khatm" onShare={() => share(khatmCard(khatm.days))} />}
+      {sheet}
       {reading && (
         <section id="quran-reading-form" className={s.lookPanel} aria-label="Log today’s pages">
           <QuranForm button="Save pages" save={(data) => save('log_quran_pages', { p_pages: Number(readForm(data, 'pages')) })}>

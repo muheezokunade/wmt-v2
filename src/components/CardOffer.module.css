@@ -1,0 +1,9 @@
+.offer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
+}
+.text { margin: 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .offer {
+  border-radius: var(--look-card-radius); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+.offer button { flex: none; white-space: nowrap; }

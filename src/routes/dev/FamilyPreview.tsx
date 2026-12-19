@@ -4,6 +4,8 @@ import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
+import { shareCardsKey } from '../../lib/shareCards';
+import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
@@ -47,6 +49,7 @@ export function FamilyPreview() {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null }],
     });
+    if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     return qc;
   });
   return (
