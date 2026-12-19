@@ -9,3 +9,6 @@
 .one { display: grid; justify-items: center; padding-top: 8px; text-align: center; }
 .detail { margin: 22px 0 0; max-width: 36ch; line-height: 1.5rem; color: var(--ink-soft); }
 .certificate { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--ink); font-weight: 600; }
+
+/* MEDAL-ART: a medal's own page, its picture large. */
+.oneArt { width: min(86vw, 380px); }
