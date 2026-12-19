@@ -145,3 +145,4 @@
 
 /* SALAH-LOC: prayer times from her location, in Settings. */
 .locationNow { display: grid; gap: 4px; justify-items: start; }
+.adminHowTo { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 0; border-bottom: 1px solid var(--line); }
