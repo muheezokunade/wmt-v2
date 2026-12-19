@@ -12,7 +12,7 @@ import { supabase } from './supabase';
 /** day_results may also hold the grace statuses (D-06), which the app's DayStatus leaves out. */
 export type HistoryStatus = DayStatus | 'pardoned' | 'paused';
 export type HistoryDay = { day: string; status: HistoryStatus; pct: number };
-export type LedgerRow = { amount: number; key: string; day: string | null; created_at: string };
+export type LedgerRow = { amount: number; key: string; day: string | null; created_at: string; reason?: string | null };
 
 /** What a day shows as on the calendar. */
 export type Mark = 'on_track' | 'missed' | 'free' | 'leave' | 'slept_off';
@@ -56,7 +56,7 @@ export const historyKey = (spaceId: string, userId: string) => ['my-history', sp
 export const coinHistoryKey = (spaceId: string, userId: string) => ['my-coin-history', spaceId, userId] as const;
 
 async function coinRows(spaceId: string, userId: string) {
-  return all<LedgerRow>((from, to) => supabase().from('coin_ledger').select('amount, key, day, created_at')
+  return all<LedgerRow>((from, to) => supabase().from('coin_ledger').select('amount, key, day, created_at, reason')
     .eq('space_id', spaceId).eq('user_id', userId).order('created_at').order('id').range(from, to));
 }
 
@@ -170,7 +170,7 @@ export function totalsByMonth(xp: LedgerRow[], coins: LedgerRow[]): MonthTotals[
 export const baseKey = (key: string) => key.replace(/(:[cf]\d+)+$/, '');
 
 export type CoinKind = 'day' | 'buddy' | 'bail' | 'pardon' | 'shop' | 'old' | 'other';
-export type CoinEntry = { key: string; kind: CoinKind; amount: number; day: string; month: string };
+export type CoinEntry = { key: string; kind: CoinKind; amount: number; day: string; month: string; reason: string | null };
 
 const kindOf = (key: string): CoinKind => {
   const p = key.split(':')[0];
@@ -187,7 +187,7 @@ export function netByKey(coins: LedgerRow[]): CoinEntry[] {
     const day = r.day ?? lagosDay(r.created_at);
     const e = byKey.get(key);
     if (e) e.amount += r.amount;
-    else byKey.set(key, { key, kind: kindOf(key), amount: r.amount, day, month: monthOf(day) });
+    else byKey.set(key, { key, kind: kindOf(key), amount: r.amount, day, month: monthOf(day), reason: r.reason ?? null });
   }
   return [...byKey.values()].filter((e) => e.amount !== 0);
 }
@@ -197,6 +197,20 @@ export function coinEntries(coins: LedgerRow[]): CoinEntry[] {
   return netByKey(coins).sort((a, b) => b.day.localeCompare(a.day) || a.key.localeCompare(b.key));
 }
 
+/**
+ * TIDY-LABELS (Reviewer, 19 Dec): no member sees "old app" outside the Move me card. The ledgers are append-only,
+ * so the move's wording stays in their reasons: drop a leading "Old app: " and say what's left, and show the move's
+ * own line as "Coins from your history".
+ */
+export function memberReason(reason: string | null | undefined): string | null {
+  const r = (reason ?? '').trim();
+  if (!r) return null;
+  if (/^moved from the old app/i.test(r)) return 'Coins from your history';
+  const rest = r.replace(/^old app:\s*/i, '').trim();
+  if (!rest || /old app/i.test(rest)) return 'Coins from your history';
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
 export function coinLine(e: CoinEntry): string {
   switch (e.kind) {
     case 'day': return e.amount === 3 ? 'A perfect day' : e.amount === 1 ? 'A day on track' : 'Your day';
@@ -204,7 +218,7 @@ export function coinLine(e: CoinEntry): string {
     case 'bail': return e.amount < 0 ? 'Bail-out for a missed day' : 'Bail-out refunded';
     case 'pardon': return e.amount < 0 ? 'Stood in for your buddy’s pardon' : 'Pardon coins back';
     case 'shop': return e.amount < 0 ? 'Coin shop reward' : 'Coin shop, returned';
-    case 'old': return 'From the old app';
+    case 'old': return memberReason(e.reason) ?? 'Coins from your history';
     default: return e.amount < 0 ? 'Coins spent' : 'Coins earned';
   }
 }

@@ -16,7 +16,7 @@ const days = (n: number) => `${count(n)} ${n === 1 ? 'day' : 'days'}`;
 
 /**
  * /you/history (FINISH-YOU): every day since she joined. Her on-track share, streaks, perfect days, her best and
- * hardest weekday, XP and coins by month, and a calendar of every closed day. A member moved from the old app
+ * hardest weekday, XP and coins by month, and a calendar of every closed day. A member who moved to v2
  * sees her old days too: they're in the same tables.
  */
 export function Component() {

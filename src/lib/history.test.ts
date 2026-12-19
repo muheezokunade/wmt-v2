@@ -1,6 +1,6 @@
 // FINISH-YOU: the sums behind History and insights and the coin history.
 import { describe, expect, it } from 'vitest';
-import { baseKey, calendarOf, coinEntries, insightsOf, markOf, totalsByMonth, weekdayOf, type HistoryDay } from './history';
+import { baseKey, calendarOf, coinEntries, insightsOf, markOf, memberReason, totalsByMonth, weekdayOf, type HistoryDay } from './history';
 
 const d = (day: string, status: HistoryDay['status']): HistoryDay => ({ day, status, pct: 0 });
 
@@ -33,7 +33,7 @@ describe('FINISH-YOU: history sums', () => {
       { amount: -3, key: 'day:2026-12-02:c1', day: '2026-12-02', created_at: '2026-12-03T08:00:00Z' },
       { amount: -60, key: 'shop:r1', day: null, created_at: '2026-11-30T23:30:00Z' }, // 1 Dec in Lagos
     ];
-    expect(coinEntries(rows)).toEqual([{ key: 'shop:r1', kind: 'shop', amount: -60, day: '2026-12-01', month: '2026-12' }]);
+    expect(coinEntries(rows)).toEqual([{ key: 'shop:r1', kind: 'shop', amount: -60, day: '2026-12-01', month: '2026-12', reason: null }]);
     expect(totalsByMonth([], rows)).toEqual([{ month: '2026-12', xp: 0, earned: 0, spent: 60 }]);
   });
 
@@ -44,5 +44,15 @@ describe('FINISH-YOU: history sums', () => {
     expect(months[0]?.days).toHaveLength(31);
     expect(months[1]?.days.find((x) => x.day === '2026-11-30')?.mark).toBe('on_track');
     expect(months[1]?.days.find((x) => x.day === '2026-11-01')?.mark).toBeNull();
+  });
+
+  it('TIDY-LABELS: reasons from the move never say "old app"', () => {
+    expect(memberReason('Old app: daily check-in')).toBe('Daily check-in');
+    expect(memberReason('old app: streak bonus')).toBe('Streak bonus');
+    expect(memberReason('Moved from the old app: coins come from its history')).toBe('Coins from your history');
+    expect(memberReason('Old app: coins')).toBe('Coins');
+    expect(memberReason('Old app: ')).toBe('Coins from your history');
+    expect(memberReason('Day met')).toBe('Day met');
+    expect(memberReason(null)).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ export function sampleHistory(): MyHistory {
     const old = day < '2026-12-15';
     const created = `${day}T23:05:00Z`;
     if (status === 'perfect' || status === 'met') {
-      coins.push({ amount: status === 'perfect' ? 3 : 1, key: old ? `legacy:${i}` : `day:${day}`, day, created_at: created });
+      coins.push({ amount: status === 'perfect' ? 3 : 1, key: old ? `legacy:${i}` : `day:${day}`, day, created_at: created, reason: old ? 'Old app: daily check-in' : `Day ${status}` });
       xp.push({ amount: status === 'perfect' ? 20 : 10, key: old ? `legacy:${i}` : `day:${day}`, day, created_at: created });
     }
     if (i % 9 === 2) coins.push({ amount: 1, key: `buddy:sana:${day}`, day, created_at: created });

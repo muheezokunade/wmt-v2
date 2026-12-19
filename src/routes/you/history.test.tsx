@@ -27,9 +27,10 @@ const DAYS = [
   row('2026-12-09', 'met'), row('2026-12-10', 'met'), row('2026-12-11', 'missed'), row('2026-12-12', 'met'),
   row('2026-12-13', 'leave'), row('2026-12-14', 'met'),
 ];
-const coin = (amount: number, key: string, day: string | null, created_at = `${day ?? '2026-11-20'}T23:00:00Z`) => ({ amount, key, day, created_at });
+const coin = (amount: number, key: string, day: string | null, reason = 'Day met', created_at = `${day ?? '2026-11-20'}T23:00:00Z`) => ({ amount, key, day, reason, created_at });
 const COINS = [
-  coin(4, 'legacy:old-1', '2026-11-20'),
+  coin(4, 'legacy:old-1', '2026-11-20', 'Old app: perfect week bonus'),
+  coin(2, 'legacy:old-2', '2026-11-19', 'Old app: '),
   coin(3, 'day:2026-12-01', '2026-12-01'), coin(1, 'day:2026-12-02', '2026-12-02'),
   coin(2, 'day:2026-12-02:c1', '2026-12-02'), // a late tick made 2 Dec perfect: one line of +3
   coin(-10, 'bail:item-1', '2026-12-04'), coin(1, 'buddy:sana:2026-12-05', '2026-12-05'),
@@ -66,7 +67,7 @@ describe('FINISH-YOU: History and insights', () => {
     expect(fact('Best weekday')).toBeTruthy();
     // XP and coins by month, newest first; old-app coins count in their own month.
     const months = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.textContent);
-    expect(months).toEqual(['December 202630+7−10', 'November 2026100+40']);
+    expect(months).toEqual(['December 202630+7−10', 'November 2026100+60']);
     // The calendar: each day says what it was.
     const dec = screen.getByRole('list', { name: 'December 2026' });
     expect(within(dec).getByRole('listitem', { name: '1 December 2026: On track' })).toBeTruthy();
@@ -109,8 +110,11 @@ describe('FINISH-YOU: Coins, earned and spent', () => {
       'Bail-out for a missed day4 December 2026−10',
       'A perfect day2 December 2026+3',
       'A perfect day1 December 2026+3',
-      'From the old app20 November 2026+4',
+      'Perfect week bonus20 November 2026+4',
+      'Coins from your history19 November 2026+2',
     ]);
+    // TIDY-LABELS: no member sees "old app" here.
+    expect(section.textContent).not.toMatch(/old app/i);
     // How to earn stays below it.
     expect(screen.getByRole('region', { name: 'How you earn coins' })).toBeTruthy();
   });
