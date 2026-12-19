@@ -90,14 +90,20 @@ export function todayIn(timeZone?: string | null): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: timeZone ?? undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
-/** The finisher's card (G-02, G-11 style): their points and place in the season. */
-export function seasonCard(st: SeasonStandings): ShareCard {
+/** The finisher's card (G-02, CARD-02): their points and place in the season. */
+export function seasonCard(st: SeasonStandings, family?: string | null): ShareCard {
   const place = st.me?.place;
+  const days = Math.round((day(st.season.ends_on).getTime() - day(st.season.starts_on).getTime()) / 86_400_000) + 1;
   return {
-    label: 'SEASON COMPLETE',
+    sky: 'day',
+    label: `${st.season.title.toUpperCase()} · COMPLETE`,
     value: (st.me?.points ?? 0).toLocaleString('en-GB'),
-    unit: 'points',
-    line: `I finished ${st.season.title} on track.`,
-    sub: place ? `${ordinal(place)} in WMT · ${seasonDates(st.season)}` : seasonDates(st.season),
+    unit: 'pts',
+    line: place ? `points. ${ordinal(place)} in all of WMT.` : 'points. On track to the end.',
+    stats: [
+      ...(place ? [{ value: ordinal(place), label: 'place' }] : []),
+      { value: String(days), label: 'days' },
+      ...(family ? [{ value: family, label: 'family' }] : []),
+    ],
   };
 }

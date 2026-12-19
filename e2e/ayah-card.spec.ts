@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Muheez (6 Dec): Share sends a WMT ayah card. Both sizes, for a short ayah (112:1) and the longest (2:282).
 test('ayah share cards render in both sizes for a short and a long ayah', async ({ page }) => {
   await page.goto('/dev/ayah-card');
-  await expect(page.locator('figure')).toHaveCount(4, { timeout: 30_000 });
+  await expect(page.locator('figure')).toHaveCount(6, { timeout: 30_000 });
   const size = (id: string) => page.locator(`figure[data-card="${id}"] img`).evaluate((img: HTMLImageElement) => `${img.naturalWidth}x${img.naturalHeight}`);
   await expect.poll(() => size('112:1-feed')).toBe('1080x1350');
   await expect.poll(() => size('112:1-story')).toBe('1080x1920');

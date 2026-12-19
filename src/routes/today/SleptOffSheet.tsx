@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '../../components/ui';
+import { WatchHow } from '../../components/HowTo';
 import s from './TickSheet.module.css';
 
 /**
@@ -66,6 +67,8 @@ export function SleptOffSheet({ dayName, busy = false, error = null, onYes, onNo
             Cancel
           </Button>
         </div>
+        {/* HOWTO-VIDEOS: how I slept off works, before spending it. After the buttons, so focus still starts on "Yes". */}
+        <WatchHow id="05-i-slept-off" />
       </div>
     </div>
   );

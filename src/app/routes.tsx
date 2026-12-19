@@ -105,6 +105,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "You" }, path: '/you', lazy: () => import('../routes/tabs/You') },
       // G-10: settings, data download and account deletion (07 C18).
       { handle: { title: "Settings" }, path: '/you/settings', lazy: () => import('../routes/you/Settings') },
+      // HOWTO-VIDEOS: the eight how-to videos (public/howto/).
+      { handle: { title: "How-to videos" }, path: '/you/how-to', lazy: () => import('../routes/you/HowTo') },
       // G-05: rewards for earned coins (behind the coin_shop flag).
       { handle: { title: "Coin shop" }, path: '/you/shop', lazy: () => import('../routes/shop/Shop') },
       // MAN-01: the manifesto, from Settings → About.

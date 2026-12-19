@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, type PostKind } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, reactionCountText, type PostKind } from '../../components/ui';
 import { PersonIcon, ReplyIcon, ShareIcon } from '../../components/ui/icons';
 import card from '../../components/ui/Social.module.css';
 import { initials } from '../../lib/families';
@@ -113,7 +113,7 @@ function PhotoCard({ post, media, reacted, onReact, onOpen, onShare, onMore }: {
         <button type="button" className={card.iconBtn} aria-label="Share" onClick={onShare}><ShareIcon /></button>
       </div>
       <div className={card.foot}>
-        <div className={card.count}>{post.reaction_count} {k.noun}</div>
+        <div className={card.count}>{reactionCountText(post.kind, post.reaction_count)}</div>
         <Caption name={name} label={k.label} text={post.body} />
         {post.reply_count > 1 && (
           <button type="button" className={card.more} onClick={onOpen}>View all {post.reply_count} replies</button>

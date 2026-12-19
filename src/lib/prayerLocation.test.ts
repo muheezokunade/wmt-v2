@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { prayerTimesUrl } from './prayer';
-import { LocateError, locateRounded, locationLabel, prayerPlaceOf, roundCoord, shareMyLocation, todayIn } from './prayerLocation';
+import { LocateError, asksForLocation, locateRounded, locationLabel, prayerPlaceOf, roundCoord, shareMyLocation, todayIn } from './prayerLocation';
 
 const timings = { Fajr: '05:31', Dhuhr: '12:40', Asr: '15:58', Maghrib: '18:39', Isha: '19:51' };
 const aladhan = (tz = 'Africa/Lagos') => vi.fn(async () => new Response(JSON.stringify({ data: { timings, meta: { timezone: tz } } })));
@@ -83,5 +83,13 @@ describe('SALAH-LOC: saving and using it', () => {
   });
   it('works out today on her clock', () => {
     expect(todayIn('Africa/Lagos', new Date('2027-03-10T23:30:00Z'))).toBe('2027-03-11');
+  });
+});
+
+describe('SALAH-LOC: no request for a preview user', () => {
+  it('asks the database only for a real (UUID) account, never for a preview user like "me" (Claude 4, 19 Dec)', () => {
+    expect(asksForLocation('me')).toBe(false);
+    expect(asksForLocation(null)).toBe(false);
+    expect(asksForLocation('5a100000-0000-4000-8000-0000000000e1')).toBe(true);
   });
 });

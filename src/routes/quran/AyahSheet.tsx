@@ -1,10 +1,11 @@
-import { createElement, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Tabs } from '../../components/ui';
 import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
-import { CARD_SIZES, canUseWordCard, drawAyahCard, type CardSize } from '../../lib/ayahCard';
+import { CARD_SIZES, ayahCardFits, canUseWordCard, drawAyahCard, type AyahCard, type CardSize } from '../../lib/ayahCard';
+import { cardPerson } from '../../lib/cardData';
 import { surahName } from '../../lib/surahNames';
-import { shareImage } from '../../lib/shareCard';
+import { CardSheet, type CardPicture } from '../../components/ShareCardSheet';
 import './quranFont.css';
 import s from './AyahSheet.module.css';
 
@@ -39,7 +40,7 @@ export function TranslationText({ item, footnotes = false }: { item: Translation
 }
 
 
-export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep }: {
+export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmarked, onBookmark, onClose, previous = null, next = null, onStep, cardName }: {
   ayah: string;
   /** G-15c: the ayah before and after this one (null at either end of the Mushaf), and moving the sheet to one. */
   previous?: string | null;
@@ -53,6 +54,8 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   bookmarked?: boolean;
   onBookmark?: (saved: boolean) => Promise<void>;
   onClose: () => void;
+  /** The member's first name, for the card she shares. */
+  cardName?: string | null | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -69,7 +72,9 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   const [copiedAyah, setCopiedAyah] = useState(false);
   // Muheez (6 Dec): Share sends a WMT card. Feed size by default; too long for one card offers Arabic only or the link.
   const [size, setSize] = useState<CardSize>('feed');
-  const [cardState, setCardState] = useState<'idle' | 'making' | 'saved' | 'too_long' | 'too_long_arabic'>('idle');
+  // CARD-02: the card to look at before it's shared, with her own photo behind it if she likes.
+  const [card, setCard] = useState<AyahCard | null>(null);
+  const [cardState, setCardState] = useState<'idle' | 'too_long' | 'too_long_arabic'>('idle');
   // G-15c: Next and Previous keep the sheet open on another ayah, so what belonged to the last one is cleared.
   const [shownAyah, setShownAyah] = useState(ayah);
   const [firstAyah] = useState(ayah);
@@ -144,29 +149,34 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     return text ? { text } : {};
   }
 
+  // Whether it fits is measured first; the picture itself is drawn in the sheet, before Share is tapped there.
   async function shareAsCard(arabicOnly = false) {
     if (!arabic) return void share();
     setError('');
     setCopied(false);
-    setCardState('making');
+    setCardState('idle');
+    const extra = arabicOnly ? {} : cardTranslation();
+    const next: AyahCard = {
+      key: ayah, arabic, translation: extra.text, size, person: cardPerson(cardName, null, null),
+      ...(extra.text && translation.data ? { credit: translation.data.name } : {}),
+      ...(!arabicOnly && layout === 'words' && wordCardAvailable ? { words } : {}),
+    };
     try {
-      const extra = arabicOnly ? {} : cardTranslation();
-      const result = await drawAyahCard({
-        key: ayah, arabic, translation: extra.text, size,
-        ...(!arabicOnly && layout === 'words' && wordCardAvailable ? { words } : {}),
-      });
-      if ('tooLong' in result) { setCardState(extra.text ? 'too_long' : 'too_long_arabic'); return; }
-      const outcome = await shareImage(result.blob, `wmt-ayah-${ayah.replace(':', '-')}.png`, 'Qur’an ' + ayah + ' · We Move Tomorrow');
-      if (outcome === 'saved') {
-        // No share sheet here: the card is saved, and the ayah's link is copied too.
-        await navigator.clipboard?.writeText('https://quran.com/' + ayah).then(() => setCopied(true), () => undefined);
-      }
-      setCardState(outcome === 'saved' ? 'saved' : 'idle');
+      if (await ayahCardFits(next)) setCard(next);
+      else setCardState(extra.text ? 'too_long' : 'too_long_arabic');
     } catch {
-      setCardState('idle');
       setError('Couldn’t make the card. You can share the ayah’s link instead.');
     }
   }
+  const picture = useMemo((): CardPicture | null => card && {
+    words: 'Qur’an ' + card.key + (card.translation ? '. ' + card.translation : ''),
+    fileName: `wmt-ayah-${card.key.replace(':', '-')}.png`, text: 'Qur’an ' + card.key + ' · We Move Tomorrow',
+    draw: async (photo) => {
+      const result = await drawAyahCard({ ...card, photo });
+      if ('tooLong' in result) throw new Error('too_long');
+      return result.blob;
+    },
+  }, [card]);
 
   // G-15c: Copy puts the ayah as the API sent it, its translation and where it is from on the clipboard.
   async function copyAyah() {
@@ -210,7 +220,9 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
 
   return <dialog ref={dialog} className={s.sheet} aria-labelledby={heading} onKeyDown={stepKeys} onCancel={(event) => {
     event.preventDefault();
-    onClose();
+    // Escape closes the card first, then the ayah.
+    if (card) setCard(null);
+    else onClose();
   }}>
     <header className={s.header}>
       <div><h2 id={heading}>Ayah {ayah}</h2><p className={s.surahName}>{surahName(ayah)}</p></div>
@@ -290,16 +302,12 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
           <option value="plain">Ayah and translation</option>
         </select>
       </>}
-      <Button variant="secondary" disabled={cardState === 'making' || (glossary.isPending && Boolean(arabic))}
-        onClick={() => void shareAsCard()}>
-        {cardState === 'making' ? 'Making the card…' : 'Share card'}
-      </Button>
+      <Button variant="secondary" disabled={glossary.isPending && Boolean(arabic)} onClick={() => void shareAsCard()}>Share card</Button>
       {cardState === 'too_long' && <p role="status">This ayah is too long for one card with its translation.{' '}
         <Button variant="secondary" onClick={() => void shareAsCard(true)}>Share Arabic only</Button>{' '}
         <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
       {cardState === 'too_long_arabic' && <p role="status">This ayah is too long for one card.{' '}
         <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
-      {cardState === 'saved' && <p role="status">Card saved to your device.</p>}
     </section>
     {copied && <p role="status">Ayah link copied.</p>}
     {copiedAyah && <p role="status">Ayah {ayah} copied.</p>}
@@ -307,5 +315,11 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       onClick={() => void bookmark()}>Bookmark</Button>}
     {error && <p role="alert">{error}</p>}
     {error.includes('share') && <a href={'https://quran.com/' + ayah}>Open the ayah link</a>}
+    {/* Nothing it does moves the ayah behind it: arrow keys and Escape stay in the card's sheet. */}
+    {picture && <div onKeyDown={(event) => event.stopPropagation()}>
+      <CardSheet picture={picture} onClose={() => setCard(null)}
+        // No share sheet here: the card is saved, and the ayah's link is copied too.
+        onSaved={() => { void navigator.clipboard?.writeText('https://quran.com/' + ayah).then(() => setCopied(true), () => undefined); }} />
+    </div>}
   </dialog>;
 }

@@ -6,6 +6,7 @@ import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
+import { WatchHow } from '../../components/HowTo';
 
 /** Sign in, step 1: email, then an 8-digit email code or Google (07 C20; canvas SignIn). */
 export function Component() {
@@ -110,6 +111,9 @@ export function Component() {
       lead={`Welcome back. Continue with Google or get your ${CODE_LENGTH}-digit code by email.`}
       footer={
         <>
+          {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
+          <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />
+          <br />
           New here? <a href={JOIN_URL}>Join WMT 2027</a>
         </>
       }
