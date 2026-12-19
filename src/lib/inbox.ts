@@ -113,13 +113,16 @@ export function groupInbox(items: InboxItem[], now = Date.now(), timeZone?: stri
 }
 
 /** The badge says what kind of item it is (review on #45): clock, sun, mic, receipt, people, target, bell. */
-export type Badge = 'clock' | 'sun' | 'mic' | 'receipt' | 'people' | 'target' | 'bell';
+export type Badge = 'clock' | 'sun' | 'mic' | 'receipt' | 'people' | 'target' | 'bell' | 'medal' | 'reply';
 export function badgeFor(kind: InboxItem['kind'], title: string, topic?: string | null): Badge {
   if (kind === 'last_call') return 'clock';
   // NOTIF-1/2/3: voice notes waiting, a buddy's voice note and the morning after a miss are about a voice note; a
   // nudge from the family is about people.
   if (topic === 'voice_notes_waiting' || topic === 'missed_day') return 'mic';
   if (topic === 'buddy') return /voice note/i.test(title) ? 'mic' : 'people';
+  // NOTIF-4/5: a belt or a medal, and a reply on her rant or du'a.
+  if (topic === 'belt' || topic === 'medal') return 'medal';
+  if (topic === 'reply') return 'reply';
   if (kind === 'morning') return 'sun';
   if (kind === 'nudge') return 'target';
   if (kind === 'deadline') return /donation|proof/i.test(title) ? 'receipt' : 'mic';
