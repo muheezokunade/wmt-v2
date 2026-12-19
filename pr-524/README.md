@@ -1,6 +1,6 @@
 # Pull request #524
 
-Commit `7d896b5a48e65fb9aa26dc3326d56024b817e66f`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50422937557
+Commit `a733f8249ac7bf517778fcaacf45e0511629b474`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50436778862
 
 ## 390 px
 
@@ -59,6 +59,12 @@ Commit `7d896b5a48e65fb9aa26dc3326d56024b817e66f`, run https://github.com/muheez
 - [goal-achieved-offer-dawn](390/goal-achieved-offer-dawn.png)
 - [goal-achieved-offer-dusk](390/goal-achieved-offer-dusk.png)
 - [goal-achieved-offer-plain](390/goal-achieved-offer-plain.png)
+- [howto-list-dawn](390/howto-list-dawn.png)
+- [howto-list-dusk](390/howto-list-dusk.png)
+- [howto-list-plain](390/howto-list-plain.png)
+- [howto-player-dawn](390/howto-player-dawn.png)
+- [howto-player-dusk](390/howto-player-dusk.png)
+- [howto-player-plain](390/howto-player-plain.png)
 - [khatm-offer-dawn](390/khatm-offer-dawn.png)
 - [khatm-offer-dusk](390/khatm-offer-dusk.png)
 - [khatm-offer-plain](390/khatm-offer-plain.png)
@@ -311,6 +317,12 @@ Commit `7d896b5a48e65fb9aa26dc3326d56024b817e66f`, run https://github.com/muheez
 - [goal-achieved-offer-dawn](820/goal-achieved-offer-dawn.png)
 - [goal-achieved-offer-dusk](820/goal-achieved-offer-dusk.png)
 - [goal-achieved-offer-plain](820/goal-achieved-offer-plain.png)
+- [howto-list-dawn](820/howto-list-dawn.png)
+- [howto-list-dusk](820/howto-list-dusk.png)
+- [howto-list-plain](820/howto-list-plain.png)
+- [howto-player-dawn](820/howto-player-dawn.png)
+- [howto-player-dusk](820/howto-player-dusk.png)
+- [howto-player-plain](820/howto-player-plain.png)
 - [khatm-offer-dawn](820/khatm-offer-dawn.png)
 - [khatm-offer-dusk](820/khatm-offer-dusk.png)
 - [khatm-offer-plain](820/khatm-offer-plain.png)
@@ -540,6 +552,12 @@ Commit `7d896b5a48e65fb9aa26dc3326d56024b817e66f`, run https://github.com/muheez
 - [goal-achieved-offer-dawn](1440/goal-achieved-offer-dawn.png)
 - [goal-achieved-offer-dusk](1440/goal-achieved-offer-dusk.png)
 - [goal-achieved-offer-plain](1440/goal-achieved-offer-plain.png)
+- [howto-list-dawn](1440/howto-list-dawn.png)
+- [howto-list-dusk](1440/howto-list-dusk.png)
+- [howto-list-plain](1440/howto-list-plain.png)
+- [howto-player-dawn](1440/howto-player-dawn.png)
+- [howto-player-dusk](1440/howto-player-dusk.png)
+- [howto-player-plain](1440/howto-player-plain.png)
 - [khatm-offer-dawn](1440/khatm-offer-dawn.png)
 - [khatm-offer-dusk](1440/khatm-offer-dusk.png)
 - [khatm-offer-plain](1440/khatm-offer-plain.png)
