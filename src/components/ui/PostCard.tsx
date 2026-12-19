@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { POST_KINDS, REACTION_PATHS, type PostKind } from './constants';
+import { POST_KINDS, REACTION_PATHS, reactionCountText, type PostKind } from './constants';
 import { PersonIcon, ReplyIcon, ShareIcon } from './icons';
 import s from './Social.module.css';
 
@@ -72,9 +72,7 @@ export function PostCard(p: PostCardProps) {
         )}
       </div>
       <div className={s.foot}>
-        <div className={s.count}>
-          {count} {k.noun}
-        </div>
+        <div className={s.count}>{reactionCountText(p.kind, count)}</div>
         {p.topReply && (
           <div>
             <b>{p.topReply.name}</b> {p.topReply.text}

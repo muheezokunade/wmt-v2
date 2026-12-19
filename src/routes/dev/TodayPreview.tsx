@@ -16,6 +16,7 @@ import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
+import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
@@ -130,6 +131,8 @@ export function TodayPreview() {
     const first = sample();
     const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
+    // SALAH-LOC: the sample member has no saved location (no request is made for it).
+    qc.setQueryData(prayerLocationKey(USER.id), null);
     // AP-04: Today's other cards, seeded so the preview asks Supabase nothing. Each value draws the
     // same Today as no answer at all (the belt from the day's XP, no fee, welcome or family cards, no
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as

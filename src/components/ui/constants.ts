@@ -11,12 +11,18 @@ export const REACTION_PATHS = {
 } as const;
 
 /** One main reaction per type (07 C9). XP is never given for reactions (07 C10). */
-export const POST_KINDS: Record<PostKind, { label: string; icon: keyof typeof REACTION_PATHS; verb: string; done: string; noun: string }> = {
-  rant: { label: 'Rant', icon: 'heart', verb: 'Felt this', done: 'You felt this', noun: 'people felt this' },
-  dua: { label: "Du'a request", icon: 'hands', verb: 'I prayed', done: 'You prayed', noun: 'people prayed' },
-  wins: { label: 'Win', icon: 'star', verb: 'MashaAllah', done: 'MashaAllah', noun: 'said MashaAllah' },
-  deeds: { label: 'Good deed', icon: 'check', verb: 'Do it today', done: 'Added to Today', noun: 'people tried this' },
+export const POST_KINDS: Record<PostKind, { label: string; icon: keyof typeof REACTION_PATHS; verb: string; done: string; noun: string; one: string }> = {
+  rant: { label: 'Rant', icon: 'heart', verb: 'Felt this', done: 'You felt this', noun: 'people felt this', one: 'person felt this' },
+  dua: { label: "Du'a request", icon: 'hands', verb: 'I prayed', done: 'You prayed', noun: 'people prayed', one: 'person prayed' },
+  wins: { label: 'Win', icon: 'star', verb: 'MashaAllah', done: 'MashaAllah', noun: 'said MashaAllah', one: 'said MashaAllah' },
+  deeds: { label: 'Good deed', icon: 'check', verb: 'Do it today', done: 'Added to Today', noun: 'people tried this', one: 'person tried this' },
 };
+
+/** UI-NIGHT-01 (#27, 18 Dec): "1 person felt this", not "1 people felt this". */
+export function reactionCountText(kind: PostKind, count: number) {
+  const k = POST_KINDS[kind];
+  return `${count} ${count === 1 ? k.one : k.noun}`;
+}
 
 /** The five tabs (07 Part B). Tab 4 is Grow (Qur'an, Learn, Money), not Learn. */
 export const TABS = [

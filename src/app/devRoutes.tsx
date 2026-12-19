@@ -74,6 +74,7 @@ export const devRoutes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import('../routes/tabs/You') },
       { path: 'settings', lazy: () => import('../routes/you/Settings') },
+      { path: 'how-to', lazy: () => import('../routes/you/HowTo') },
       { path: 'membership', lazy: () => import('../routes/you/Membership') },
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },

@@ -26,7 +26,10 @@ test('the five weekly cards fit, share a public summary and retain answers while
   expect(await fits()).toBe(true);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('I walked with my family after Asr.')).toBeVisible();
-  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Share your card' });
+  await expect(sheet.getByRole('img', { name: /^Your card: MY WEEK/ })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Share', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-shared-image', 'image/png');
   await expect(page.locator('html')).toHaveAttribute('data-shared-text', 'We Move Tomorrow');
   expect(await fits()).toBe(true);

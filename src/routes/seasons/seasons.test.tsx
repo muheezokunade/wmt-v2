@@ -2,17 +2,15 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as seasons from '../../lib/seasons';
-import * as share from '../../lib/shareCard';
+import { drawShareCard } from '../../lib/drawShareCard';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/seasons', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/seasons')>();
   return { ...real, setLeaderboardHidden: vi.fn() };
 });
-vi.mock('../../lib/shareCard', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../lib/shareCard')>();
-  return { ...real, shareCard: vi.fn().mockResolvedValue('shared') };
-});
+vi.mock('../../lib/drawShareCard', () => ({ drawShareCard: vi.fn(() => Promise.resolve(new Blob(['png'], { type: 'image/png' }))) }));
+Object.assign(URL, { createObjectURL: () => 'blob:card', revokeObjectURL: () => undefined });
 afterEach(() => vi.clearAllMocks());
 
 const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -114,6 +112,6 @@ describe('A season (G-02 slice 2)', () => {
     expect(await screen.findByText('You finished the season on track.')).toBeTruthy();
     expect(screen.getByText('YOUR FINAL POINTS')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Share my season' }));
-    expect(share.shareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'SEASON COMPLETE', value: '910', line: 'I finished Autumn season on track.' }));
+    await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'AUTUMN SEASON · COMPLETE', value: '910', unit: 'pts', line: 'points. 2nd in all of WMT.' }), expect.anything()));
   });
 });

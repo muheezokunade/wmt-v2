@@ -17,12 +17,16 @@ import { isPaymentsConfigured, naira, useMembership } from '../../lib/membership
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { useWeeklyStory } from '../../lib/weeklyStory';
-import { STREAK_MILESTONES, perfectDayCard, shareCard, streakCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { addDays, myDays } from '../../lib/cardData';
+import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
 import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
+import { WatchHow } from '../../components/HowTo';
+import type { HowToId } from '../../lib/howto';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
 import { BeltSheet } from './BeltSheet';
@@ -98,7 +102,8 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 }
 
 // OVERDUE-UX: the blocked card can have no button (the fee while payments are off).
-type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void } };
+// HOWTO-VIDEOS: a card can offer a how-to video under its action.
+type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
 
 export function Component() {
   const themed = useThemed();
@@ -148,6 +153,7 @@ export function Component() {
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const { share, sheet: cardSheet } = useShareCard();
   // D-17 (Dec-39): the action waiting for "Yes" before it's ticked or unticked.
   const [confirm, setConfirm] = useState<{ id: string; done: boolean } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -340,8 +346,10 @@ export function Component() {
   const owed = overdue.data;
   const blocked = owed ? owed.length > 0 : Boolean(miss?.blocked) || feeOverdue;
   const owedCard = owed && owed.length ? overdueCard(owed, data.time_zone, isPaymentsConfigured) : null;
-  if (owedCard) cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined });
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to } });
+  if (owedCard) {
+    cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
+  }
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
@@ -387,6 +395,7 @@ export function Component() {
       id: 'first-day',
       text: `Welcome${first ? `, ${first}` : ''}. Your first day starts tomorrow${preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.`,
       action: { label: "See tomorrow's plan", onClick: showPlan },
+      howto: '02-today',
     });
   }
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
@@ -430,17 +439,19 @@ export function Component() {
       action: { label: `Review ${name}`, to: `/goals/review/${reviewMonth}` },
       });
     }
-  // G-11: something worth sharing, as a card for WhatsApp status.
-  const share = (card: Parameters<typeof shareCard>[0]) =>
-    void shareCard(card).catch(() => setNotice("We couldn't make the card on this phone. Try again later."));
+  // CARD-02: something worth sharing, as a card for WhatsApp status.
   if (sc.perfect || data.result?.status === 'perfect') {
-    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total)) } });
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
     cards.push({
       id: `share-streak-${data.stats.streak}`,
       text: `${data.stats.streak} days in a row. Share it?`,
-      action: { label: 'Share', onClick: () => share(streakCard(data.stats.streak)) },
+      action: { label: 'Share', onClick: () => share(async () => {
+        const { streak, xp, best_streak: best } = data.stats;
+        // Twice the streak reaches its first day, with the days off in between.
+        return streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+      }) },
     });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
@@ -573,6 +584,7 @@ export function Component() {
             {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
               <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
             )}
+            {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}
 
@@ -785,6 +797,7 @@ export function Component() {
                 Later
               </Button>
             </div>
+            {card.howto && <WatchHow id={card.howto} />}
           </section>
         )}
 
@@ -861,6 +874,7 @@ export function Component() {
         {myBelt.data?.unseen && !confirm && (
           <BeltSheet
             belt={myBelt.data.unseen.belt}
+            me={{ spaceId: space.id, userId, day: data.day, xp: data.stats.xp }}
             onDone={() => {
               const seen = myBelt.data?.unseen?.belt;
               if (userId) queryClient.setQueryData(myBeltKey(space.id, userId), { ...myBelt.data, unseen: null });
@@ -868,6 +882,7 @@ export function Component() {
             }}
           />
         )}
+        {cardSheet}
       </div>
     </>
   );

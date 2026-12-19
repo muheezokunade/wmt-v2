@@ -5,7 +5,8 @@ import { Button, Hero, Row, ScreenSkeleton, SubHeader, Toggle } from '../../comp
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
-import { shareCard } from '../../lib/shareCard';
+import { useShareCard } from '../../components/useShareCard';
+import { familyShortName, useMyFamily } from '../../lib/families';
 import {
   leaderboardKey,
   ordinal,
@@ -37,6 +38,8 @@ export function Component() {
   const profile = useProfile(userId);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const family = useMyFamily(space.id, userId);
+  const { share, sheet } = useShareCard();
   const st = standings.data;
 
   async function toggleName(show: boolean) {
@@ -149,7 +152,7 @@ export function Component() {
           <div className={s.actions}>
             <Button
               block
-              onClick={() => void shareCard(seasonCard(st)).catch(() => setNotice("We couldn't make the card on this phone. Try again later."))}
+              onClick={() => share(seasonCard(st, family.data && familyShortName(family.data.name)))}
             >
               Share my season
             </Button>
@@ -162,6 +165,7 @@ export function Component() {
         )}
         <p className={s.muted}>Points count days up to yesterday. {space.name ? `Everyone in ${space.name} takes part.` : ''}</p>
       </div>
+      {sheet}
     </>
   );
 }

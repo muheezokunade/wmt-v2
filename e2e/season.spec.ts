@@ -53,6 +53,9 @@ test.describe('Seasons, signed in', () => {
     await checkScreen(page, testInfo, seen, 'season-ended');
 
     await page.getByRole('button', { name: 'Share my season' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Share your card' });
+    await expect(sheet.getByRole('img', { name: /^Your card:/ })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Share', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-shared-image', 'image/png 1080x1920');
     expect(seen.pageErrors, 'uncaught errors on the season page').toEqual([]);
   });
