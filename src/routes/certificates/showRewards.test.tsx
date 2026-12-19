@@ -25,9 +25,8 @@ describe('SHOW-REWARDS: Medals and certificates', () => {
     expect(screen.queryByRole('link', { name: /^Certificates/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Medals For belts/ })).toBeNull();
     expect((await screen.findByRole('link', { name: /^Coins/ })).getAttribute('href')).toBe('/you/shop');
-    // QA-1d: nothing on You is tagged "soon"; what isn't built yet isn't shown.
+    // QA-1d: nothing on You is tagged "soon"; what isn't built yet isn't shown. FINISH-YOU built History and insights.
     expect(screen.queryByText(/^soon$/i)).toBeNull();
-    expect(screen.queryByText('History and insights')).toBeNull();
     expect(screen.queryByText('Invite a friend')).toBeNull();
   });
 
