@@ -1,0 +1,301 @@
+/* GSN-2027: the 2027 Goal-Setting Night page. Mobile-first at 390px; follows the app's look (Dawn or Dusk sky). */
+@font-face {
+  font-family: 'GSN Serif';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2') format('woff2');
+}
+
+.page {
+  --gsn-ink: var(--ink, #171a20);
+  --gsn-soft: var(--ink-muted, #4b5563);
+  --gsn-card: var(--surface, rgba(0, 0, 0, .04));
+  --gsn-line: var(--look-card-border, var(--line, rgba(0, 0, 0, .12)));
+  min-height: 100dvh;
+  color: var(--gsn-ink);
+  font-family: var(--font-sans);
+  background:
+    var(--look-sky-fade, linear-gradient(180deg, rgba(20, 17, 24, .55), rgba(20, 17, 24, .2) 46%, #141118 100%)) top / 100% 44rem no-repeat,
+    var(--look-sky, image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x)) top center / cover no-repeat;
+  background-size: 100% 44rem, auto 44rem;
+  background-color: var(--look-base, #141118);
+}
+/* Plain look: the dusk sky anyway, with light text on it, so the page never loses its sky. */
+:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .page {
+  --gsn-ink: #fff;
+  --gsn-soft: rgba(255, 255, 255, .78);
+  --gsn-card: rgba(255, 255, 255, .07);
+  --gsn-line: rgba(255, 255, 255, .16);
+  --look-primary: #fff;
+  --look-primary-ink: #171a20;
+  --look-secondary-border: rgba(255, 255, 255, .35);
+  --look-secondary-ink: #fff;
+  --field-border: rgba(255, 255, 255, .28);
+  --look-label: #ffc27a;
+  --danger: #ff8a7a;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+.topLink {
+  color: var(--gsn-ink);
+  font-weight: 700;
+  text-decoration: none;
+  padding: .6rem 1rem;
+  border: 1px solid var(--look-secondary-border, var(--gsn-line));
+  border-radius: 999px;
+}
+
+.hero {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.25rem 4rem;
+  text-align: center;
+}
+.kicker {
+  margin: 0 0 .75rem;
+  color: var(--look-label, var(--gsn-soft));
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.title {
+  margin: 0;
+  font-family: 'GSN Serif', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: clamp(2.75rem, 12vw, 5rem);
+  line-height: 1;
+  letter-spacing: -.01em;
+}
+.when {
+  margin: 1rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.lead {
+  margin: .75rem auto 0;
+  max-width: 28rem;
+  color: var(--gsn-soft);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .5rem;
+  max-width: 22rem;
+  margin: 1.75rem auto;
+  padding: 0;
+  list-style: none;
+}
+.countdown li {
+  display: grid;
+  gap: .25rem;
+  padding: .75rem .25rem;
+  border: 1px solid var(--look-glass-border, var(--gsn-line));
+  border-radius: 14px;
+  background: var(--look-glass, rgba(20, 17, 24, .42));
+  backdrop-filter: blur(var(--look-glass-blur, 8px));
+}
+.countdown strong {
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.countdown span {
+  color: var(--gsn-soft);
+  font-size: .75rem;
+}
+.live {
+  margin: 1.75rem 0;
+  font-weight: 700;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary {
+  border: 0;
+  background: var(--look-primary, var(--accent, #13907c));
+  color: var(--look-primary-ink, #fff);
+}
+.primary:disabled { opacity: .6; cursor: default; }
+.secondary {
+  border: 1px solid var(--look-secondary-border, var(--gsn-line));
+  background: transparent;
+  color: var(--look-secondary-ink, var(--gsn-ink));
+}
+
+.section {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+}
+.h2 {
+  margin: 0 0 .75rem;
+  font-family: 'GSN Serif', 'Cormorant Garamond', Georgia, serif;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+.text {
+  margin: 0 0 1rem;
+  color: var(--gsn-soft);
+  line-height: 1.55;
+}
+.pillars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.pillars li,
+.who li {
+  border: 1px solid var(--gsn-line);
+  border-radius: 16px;
+  background: var(--gsn-card);
+}
+.pillars li {
+  display: grid;
+  gap: .25rem;
+  padding: 1rem;
+}
+.pillars strong { font-size: 1.125rem; }
+.pillars span { color: var(--gsn-soft); font-size: .875rem; line-height: 1.4; }
+.who {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.who li {
+  padding: .875rem 1rem;
+  line-height: 1.45;
+}
+
+.form {
+  display: grid;
+  gap: 1.125rem;
+}
+.pair {
+  display: grid;
+  gap: 1.125rem;
+}
+.field {
+  display: grid;
+  gap: .375rem;
+}
+.field label,
+.choices legend {
+  font-weight: 700;
+}
+.field input {
+  min-height: 3rem;
+  padding: 0 .875rem;
+  border: 1px solid var(--field-border, var(--gsn-line));
+  border-radius: 12px;
+  background: var(--gsn-card);
+  color: var(--gsn-ink);
+  font: inherit;
+}
+.field input[aria-invalid='true'] { border-color: var(--danger, #c0392b); }
+.help {
+  margin: 0;
+  color: var(--gsn-soft);
+  font-size: .875rem;
+}
+.choices {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.options label,
+.consents label {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.options label {
+  padding: 0 1rem;
+  border: 1px solid var(--field-border, var(--gsn-line));
+  border-radius: 999px;
+  background: var(--gsn-card);
+}
+.options label:has(input:checked) { border-color: var(--look-accent-text, var(--accent, #13907c)); }
+.options label:has(input:disabled) { opacity: .55; cursor: default; }
+.options input,
+.consents input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--look-accent-text, var(--accent, #13907c));
+}
+.consents {
+  display: grid;
+  gap: .25rem;
+}
+.notice {
+  margin: 0;
+  color: var(--danger, #c0392b);
+  font-weight: 700;
+}
+.small {
+  margin: 0;
+  color: var(--gsn-soft);
+  font-size: .875rem;
+}
+.small a,
+.footer a { color: inherit; }
+.done {
+  padding: 1.5rem;
+  border: 1px solid var(--gsn-line);
+  border-radius: 20px;
+  background: var(--gsn-card);
+}
+.done span:focus { outline: none; }
+.actions {
+  display: grid;
+  gap: .75rem;
+}
+.footer {
+  padding: 2rem 1.25rem 3rem;
+  color: var(--gsn-soft);
+  text-align: center;
+  font-size: .875rem;
+}
+
+@media (min-width: 720px) {
+  .pair { grid-template-columns: 1fr 1fr; }
+  .pillars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .actions { grid-template-columns: auto auto; justify-content: start; }
+  .hero { padding-top: 5rem; }
+  .section { max-width: 48rem; }
+}
