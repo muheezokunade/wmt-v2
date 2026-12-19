@@ -12,20 +12,8 @@ begin
    where reason = 'Free day (moved from old app)';
   get diagnostics n = row_count; r := r || jsonb_build_object('free_days', n);
 
-  update public.coin_ledger set reason = 'Coins from your history'
-   where reason = 'Moved from the old app: coins come from its history';
-  get diagnostics n = row_count; r := r || jsonb_build_object('coin_settles', n);
-
-  update public.coin_ledger set reason = upper(left(substr(reason, 10), 1)) || substr(reason, 11)
-   where reason like 'Old app: %';
-  get diagnostics n = row_count; r := r || jsonb_build_object('coin_history', n);
-
-  begin
-    update public.xp_ledger set reason = 'XP from your history'
-     where reason = 'Moved from the old app: coins come from its history';
-    get diagnostics n = row_count; r := r || jsonb_build_object('xp_settles', n);
-  exception when others then r := r || jsonb_build_object('xp_settles', 'skipped: ' || sqlerrm);
-  end;
+  -- coin_ledger and xp_ledger are append-only by design (day engine), so their 'Old app:' wording
+  -- is tidied where the app shows it (TIDY-LABELS-UI), not here.
 
   begin
     update public.payments set gateway_response = 'Confirmed by an admin'
