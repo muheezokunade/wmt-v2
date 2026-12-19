@@ -1,0 +1,6 @@
+Initialising login role...
+Found local migration files to be inserted before the last migration on remote database.
+
+Rerun the command with --include-all flag to apply these migrations:
+supabase/migrations/20270221100000_old.sql
+A new version of Supabase CLI is available: v2.67.1 (currently installed v2.40.7)

@@ -94,12 +94,15 @@ jobs:
           names="S_SUPABASE_ACCESS_TOKEN S_SUPABASE_DB_PASSWORD S_CLOUDFLARE_API_TOKEN S_PAYSTACK_SECRET_KEY S_PAYSTACK_WEBHOOK_SECRET
             S_VAPID_PRIVATE_KEY S_QF_PRODUCTION_CLIENT_ID S_QF_PRODUCTION_CLIENT_SECRET S_R2_BACKUPS_ACCESS_KEY_ID
             S_R2_BACKUPS_SECRET_ACCESS_KEY S_BACKUP_AGE_IDENTITY S_OLD_APP_DB_URL V_SUPABASE_PROJECT_REF V_CLOUDFLARE_ACCOUNT_ID
-            V_BACKUP_AGE_RECIPIENT V_SENTRY_DSN V_VAPID_PUBLIC_KEY V_QF_CONTENT_SCOPE V_LIVE_WORKERS"
+            V_BACKUP_AGE_RECIPIENT V_SENTRY_DSN V_VAPID_PUBLIC_KEY V_LIVE_WORKERS"
           for name in $names; do
             label=$([ "${name:0:1}" = S ] && echo "Secret" || echo "Variable")
             # ${!name} is only tested for being empty; it is never echoed.
             if [ -n "${!name}" ]; then "$row" "$label ${name:2}" PASS "set"; else "$row" "$label ${name:2}" FAIL "missing"; fi
           done
+          # QA-1h: the runbook says leave QF_CONTENT_SCOPE unset (the Worker asks for the right scopes by default).
+          if [ -z "$V_QF_CONTENT_SCOPE" ]; then "$row" "Variable QF_CONTENT_SCOPE" PASS "unset, so the Worker's default scopes (as the runbook says)"
+          else "$row" "Variable QF_CONTENT_SCOPE" WARN "set: the runbook says leave it unset"; fi
           if [ "$BACKUPS_PRODUCTION_ENABLED" = "true" ]; then "$row" "Variable BACKUPS_PRODUCTION_ENABLED" PASS "true"
           else "$row" "Variable BACKUPS_PRODUCTION_ENABLED" FAIL "not true, so production isn't backed up"; fi
           # The kind of key only, as go-live.yml says it: never the key.
@@ -166,11 +169,9 @@ jobs:
           if ! supabase link --project-ref "$PROJECT_REF" >/dev/null 2>&1; then "$row" "Migrations" FAIL "couldn't link the project"; exit 0; fi
           # --dry-run: shows what would be applied and applies nothing.
           out=$(supabase db push --linked --dry-run 2>&1 || true)
-          pending=$(grep -c -E '^\s*(•|-|\*)?\s*supabase/migrations/[0-9]+_.*\.sql' <<<"$out" || true)
-          if grep -qi 'up to date' <<<"$out"; then "$row" "Migrations" PASS "production has every migration on main"
-          elif grep -qi 'before the last migration on remote' <<<"$out"; then "$row" "Migrations" FAIL "${pending} on main sit below production's newest: out of order"
-          elif [ "$pending" -gt 0 ]; then "$row" "Migrations" FAIL "${pending} on main not yet on production"
-          else "$row" "Migrations" FAIL "the dry run didn't say: $(tail -n 1 <<<"$out" | head -c 200)"; fi
+          # QA-1h: the CLI's " • <file>.sql" list and its update notice are read by dry-run-status.sh.
+          IFS=$'\t' read -r status detail < <(bash scripts/go-live/dry-run-status.sh <<<"$out")
+          "$row" "Migrations" "$status" "$detail"
 
       - name: "6. Sign-in settings match supabase/auth.json"
         run: |

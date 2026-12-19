@@ -49,6 +49,8 @@ jobs:
         run: bash scripts/ci/actionlint.test.sh
       - name: The go-live runbook says what go-live really does (AUD3-RUNBOOK)
         run: bash scripts/ci/go-live-runbook.test.sh
+      - name: Tonight's go-live checks read production correctly (QA-1h)
+        run: bash scripts/ci/go-live-checks.test.sh
       - run: npm run build
       # DEV-PROD (#27, 18 Dec): the /dev sample pages are in every build but production's, routes and code.
       - name: The /dev pages are in this build and not in a production build (DEV-PROD)
