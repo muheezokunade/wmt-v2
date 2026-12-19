@@ -17,6 +17,10 @@ import {
   useFamilyThread,
   type NudgeResult,
 } from '../../lib/familySpace';
+import { CardOffer } from '../../components/CardOffer';
+import { useShareCard } from '../../components/useShareCard';
+import { familyWeekCard } from '../../lib/shareCard';
+import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
 import { formatRecentIn } from '../../lib/time';
 import { useProfile } from '../../lib/you';
@@ -48,6 +52,8 @@ export function Component() {
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const themed = useThemed();
+  const lastWeek = useMyShareCards(space.id, auth.user?.id).family;
+  const { share, sheet } = useShareCard();
   const [notice, setNotice] = useState<string | null>(null);
 
   if (family.isLoading) {
@@ -159,6 +165,12 @@ export function Component() {
           })}
         </ul>
 
+        {/* CARD-02: last week's card, only when the family reached its target. */}
+        {lastWeek && (
+          <CardOffer text={`Your family averaged ${lastWeek.pct}% last week, alhamdulillah.`} label="Share your family’s week"
+            onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
+        )}
+
         {quiet.length > 0 && (
           <section className={s.quiet} aria-label="Quiet members">
             {quiet.map((m) => (
@@ -233,6 +245,7 @@ export function Component() {
           </p>
         )}
       </div>
+      {sheet}
     </>
   );
 }

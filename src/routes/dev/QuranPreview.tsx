@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
 import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { SAMPLE_CARDS, SAMPLE_PERSON, askedForCards } from './shareCardSamples';
 import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
 import { AyahSheet } from '../quran/AyahSheet';
@@ -139,7 +140,8 @@ export function Component() {
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
-        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place} />
+        <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place}
+          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} />
         <section className={`${s.block} ${s.lookCircle}`}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}

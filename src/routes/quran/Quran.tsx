@@ -5,6 +5,7 @@ import { Button, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
 import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
+import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
 import { QuranPersonal, QuranRevision } from './Personal';
 import s from './Quran.module.css';
@@ -13,6 +14,7 @@ const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_qur
 
 export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision' | 'recitation' }) {
   const quran = useQuran();
+  const cards = useMyShareCards(quran.space, quran.user);
   const place = useReaderPlace(quran.space, quran.user, screen === 'overview');
   const client = useQueryClient();
   const [parameters, setParameters] = useSearchParams();
@@ -28,6 +30,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     await Promise.all([
       client.invalidateQueries({ queryKey: ['quran', quran.space, quran.user] }),
       client.invalidateQueries({ queryKey: ['quran-circle', circle?.id, quran.user] }),
+      // Today's pages can finish a khatm.
+      client.invalidateQueries({ queryKey: shareCardsKey(quran.space, quran.user ?? null) }),
     ]);
     return data;
   };
@@ -57,7 +61,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
 
   return (
     <div className={s.body}>
-      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} />
+      <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm} />
       <section className={`${s.block} ${s.lookCircle}`}>
         <h2>Qur’an Circle</h2>
         {circle && !browse ? <>
