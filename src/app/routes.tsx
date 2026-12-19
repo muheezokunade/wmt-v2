@@ -20,7 +20,8 @@ export const routes: RouteObject[] = [
   // MAN-01: the manifesto on the website.
   { path: '/manifesto', Component: ManifestoPage },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
-  { path: '/2027', element: <Navigate to="/join/2027" replace /> },
+  // GSN-2027: the 2027 Goal-Setting Night page (it was a redirect to /join/2027).
+  { path: '/2027', lazy: () => import('../routes/website/GoalSettingNight').then(({ GoalSettingNight }) => ({ Component: GoalSettingNight })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
@@ -69,6 +70,8 @@ export const routes: RouteObject[] = [
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
+          // GSN-2027: Admin › Events › 2027 Goal-Setting Night.
+          { handle: { title: "Events · Admin" }, path: '/admin/events', lazy: () => import('../routes/admin/Events') },
           // D-12: free days (DEC-17).
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.

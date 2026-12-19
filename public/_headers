@@ -24,3 +24,8 @@
 
 /manifest.webmanifest
   Cache-Control: no-cache
+
+# GSN-2027: Add to calendar on /2027.
+/events/*.ics
+  Content-Type: text/calendar; charset=utf-8
+  Content-Disposition: attachment; filename="wmt-goal-setting-night.ics"

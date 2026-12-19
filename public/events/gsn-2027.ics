@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//We Move Tomorrow//Goal-Setting Night//EN
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:gsn-2027@wemovetomorrow.com
+DTSTAMP:20261219T000000Z
+DTSTART:20261230T190000Z
+DTEND:20261230T210000Z
+SUMMARY:WMT 2027 Goal-Setting Night
+DESCRIPTION:Set your 2027 goals across Faith\, Health\, Learning and Work\, with a plan you can start on 1 January. The Google Meet link comes to registrants before the night.
+LOCATION:Online (Google Meet)
+URL:https://wemovetomorrow.com/2027
+BEGIN:VALARM
+TRIGGER:-PT1H
+ACTION:DISPLAY
+DESCRIPTION:WMT 2027 Goal-Setting Night in one hour
+END:VALARM
+END:VEVENT
+END:VCALENDAR
