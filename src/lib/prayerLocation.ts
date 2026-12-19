@@ -44,11 +44,15 @@ export function locateRounded(geo: Geo | undefined = typeof navigator !== 'undef
 
 export const prayerLocationKey = (userId: string | null) => ['prayer-location', userId] as const;
 
+/** Only a real account (a UUID) has a saved location to ask for: a preview's sample user ("me") never does. */
+export const asksForLocation = (userId: string | null): userId is string =>
+  Boolean(userId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId));
+
 /** Her saved location (own row by RLS), or null. */
 export function usePrayerLocation(userId: string | null) {
   return useQuery({
     queryKey: prayerLocationKey(userId),
-    enabled: Boolean(userId) && isSupabaseConfigured,
+    enabled: asksForLocation(userId) && isSupabaseConfigured,
     queryFn: async (): Promise<PrayerLocation | null> => {
       const { data, error } = await supabase().from('prayer_locations').select('lat, lng, label, tz').eq('user_id', userId as string).maybeSingle();
       if (error) throw error;
