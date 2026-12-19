@@ -21,7 +21,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours } from '../../lib/today';
+import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -297,10 +297,11 @@ export function Component() {
   const mustLeft = tasks.filter((t) => t.must && !t.done).length;
   const sc = score(done, total, data.standard_pct, mustLeft, mustRule.data ?? true);
   const mustOnly = sc.mustOpen && sc.need === 0;
+  const xpNow = liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met });
   const mustWords = mustLeft === 1 ? 'action' : 'actions';
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
-  const belt = shownBelt(data.stats.xp, myBelt.data?.belt);
+  const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
   const preview =
     total === 0 && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
@@ -323,8 +324,8 @@ export function Component() {
   if (locked) {
     const r = data.result?.status;
     subline =
-      r === 'perfect' ? 'Perfect day, alhamdulillah. +20 XP · +3 coins'
-      : r === 'met' ? 'The day counted. +10 XP · +1 coin'
+      r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
+      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
       : r === 'missed' ? `Under ${data.standard_pct}%: a missed day.`
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
@@ -343,9 +344,9 @@ export function Component() {
         ? 'Your actions start tomorrow.'
         : 'No actions today yet.';
   } else if (sc.perfect) {
-    subline = 'Perfect day, alhamdulillah. +20 XP · +3 coins';
+    subline = 'Perfect day · +20 XP';
   } else if (sc.met) {
-    subline = 'The day counts. +10 XP · +1 coin';
+    subline = 'The day counts · +10 XP';
   } else if (mustOnly) {
     subline = `of today · tick your MUST ${mustWords} for the day to count`;
   } else {
@@ -583,7 +584,7 @@ export function Component() {
               <div className={s.statLabel}>day streak</div>
             </div>
             <div>
-              <div className={s.statValue}>{fmt(data.stats.xp)}</div>
+              <div className={s.statValue}>{fmt(xpNow)}</div>
               <div className={s.statLabel}>XP</div>
             </div>
             <div>
@@ -673,6 +674,7 @@ export function Component() {
               <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" className={s.listRingTrack} />
               <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" strokeLinecap="round" className={s.listRingFill}
                 pathLength={100} strokeDasharray={`${total ? Math.round((done / total) * 100) : 0} 100`} transform="rotate(-90 20 20)" />
+              {total > 0 && done === total && <path d="M13 20.5l4.5 4.5L27 15.5" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={s.listRingFill} />}
             </svg>
             <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
               <path d="M9 6l6 6-6 6" />
@@ -1011,7 +1013,8 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
       </span>
     </button>
   );
-  if (!onMore) return row;
+  // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
+  if (!onMore) return <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>;
   return (
     <div className={s.taskWrap}>
       {row}

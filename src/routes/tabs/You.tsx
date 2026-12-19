@@ -10,7 +10,7 @@ import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
 import { usePlatformConsoleOpen } from '../../lib/platform';
 import { count, useShop } from '../../lib/shop';
-import { mondayOf, useMyDay, useMyWeekDays } from '../../lib/today';
+import { liveXp, mondayOf, score, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
 import { useProfile, useMyInitials } from '../../lib/you';
 import s from '../you/You.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -39,7 +39,12 @@ export function Component() {
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
-  const xp = day.data?.stats.xp ?? 0;
+  // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
+  const mustRule = useMustRule(space.id).data ?? true;
+  const dayTasks = day.data?.tasks ?? [];
+  const daySc = score(dayTasks.filter((t) => t.done).length, dayTasks.length, day.data?.standard_pct ?? 80,
+    dayTasks.filter((t) => t.must && !t.done).length, mustRule);
+  const xp = day.data ? liveXp(day.data.stats.xp, { closed: Boolean(day.data.result), dayOff: Boolean(day.data.day_off), perfect: daySc.perfect, met: daySc.met }) : 0;
   const streak = day.data?.stats.streak ?? 0;
   // Dec-45: the belt reached, which can be below what XP says for a member held at their old belt.
   const reached = useMyBelt(space.id, auth.user?.id ?? null).data?.belt;
