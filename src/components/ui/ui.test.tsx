@@ -126,6 +126,18 @@ describe('PostCard', () => {
     expect(screen.getByRole('button', { name: 'You prayed' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('24 people prayed')).toBeTruthy();
   });
+
+  it('UI-NIGHT-01: one reaction reads "1 person felt this", not "1 people felt this"', async () => {
+    function T() {
+      const [r, setR] = useState(false);
+      return <PostCard kind="rant" author={null} meta="3h" text="Testing" reacted={r} othersCount={0} onReact={() => setR(!r)} />;
+    }
+    wrap(<T />);
+    expect(screen.getByText('0 people felt this')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Felt this' }));
+    expect(screen.getByText('1 person felt this')).toBeTruthy();
+    expect(screen.queryByText('1 people felt this')).toBeNull();
+  });
 });
 
 describe('BottomNav', () => {

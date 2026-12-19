@@ -23,6 +23,7 @@ import { makeStore } from './storeSample';
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
  * G-05: /dev/you/shop and /dev/you/shop-admin (shopSample.ts lists their states).
+ * HOWTO-VIDEOS: /dev/you/how-to (?member hides the two admin videos; ?video=02-today opens one).
  * G-05b: /dev/you/store-admin (storeSample.ts lists its states).
  * PLANS-UI: /dev/you/membership?plans (in the trial: choose a 3, 6 or 12-month plan at the first payment, as once
  *   long_plans is on); ?plans&paid (an active monthly member: move to a longer plan from the next payment).
@@ -44,7 +45,9 @@ export function YouPreview() {
   // Dec-46: owners and admins pay no fee, so Membership is previewed as a member (?owner for the exempt view).
   const params = new URLSearchParams(window.location.search);
   const space = window.location.pathname.includes('/membership') && !params.has('owner') ? { ...SPACE, role: 'member' as const }
-    : params.has('admin') ? { ...SPACE, role: 'admin' as const } : SPACE;
+    : params.has('admin') ? { ...SPACE, role: 'admin' as const }
+    // HOWTO-VIDEOS: ?member for an ordinary member (no admin rows, no admin videos).
+    : params.has('member') ? { ...SPACE, role: 'member' as const } : SPACE;
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { medalsEnabled } from './medals';
 import { supabase } from './supabase';
 
 /**
@@ -18,6 +19,10 @@ export const NOTIFICATION_TOPICS: readonly NotificationTopic[] = [
   { topic: 'buddy', title: 'Your buddy and family', subline: 'When your buddy sends you a voice note, or your family nudges you.' },
   { topic: 'missed_day', title: 'The morning after a missed day', subline: 'What you owe for yesterday, and by when.' },
   { topic: 'voice_notes_waiting', title: 'WhatsApp voice notes to confirm', subline: 'At 9pm, how many are waiting for you before the lock.', adminsOnly: true },
+  // NOTIF-4/5. Medals only where medals are on (VITE_MEDALS), as their notifications are.
+  { topic: 'belt', title: 'A new belt', subline: 'When you reach your next belt.' },
+  ...(medalsEnabled ? [{ topic: 'medal', title: 'A new medal', subline: 'When you earn a medal, like a 30-day streak.' }] : []),
+  { topic: 'reply', title: 'Replies to your rants and du\'as', subline: 'When someone replies. At most one for each post an hour.' },
 ];
 
 export const notificationSettingsKey = (userId: string | null) => ['notification-settings', userId] as const;

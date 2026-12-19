@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
+import { WatchHow } from '../../components/HowTo';
 import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
@@ -143,6 +144,8 @@ export function Component() {
         </section>
 
         <div className={s.rows}>
+          {/* HOWTO-VIDEOS: near the top, for anyone finding their way around. */}
+          <Row title="How-to videos" subline="Signing in, Today, goals and more, with subtitles" to="how-to" />
           <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
           {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
           {shop.data?.open
@@ -156,6 +159,13 @@ export function Component() {
           <Row title="Certificates" subline="Belts and milestones, with a code anyone can check" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
+          {/* HOWTO-VIDEOS: at the top of the admin tools, the two admin videos. */}
+          {isAdmin && (
+            <div className={s.adminHowTo}>
+              <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
+              <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
+            </div>
+          )}
           {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
           {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}

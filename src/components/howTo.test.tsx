@@ -1,0 +1,112 @@
+// HOWTO-VIDEOS (#27, Reviewer 19 Dec): the player, the "Watch how" links and You › How-to videos.
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { TEST_SPACE, renderApp } from '../test/renderApp';
+import { SleptOffSheet } from '../routes/today/SleptOffSheet';
+
+describe('HOWTO-VIDEOS', () => {
+  it('You has a How-to videos row near the top', async () => {
+    renderApp('/you');
+    const rows = await screen.findAllByRole('link', { name: /How-to videos|Leave and grace/ });
+    expect(rows[0]!.textContent).toMatch(/^How-to videos/);
+    expect(rows[0]!.getAttribute('href')).toBe('/you/how-to');
+  });
+
+  it('plays a video in a sheet: inline, with controls, nothing loaded until play, poster, subtitles on, no autoplay', async () => {
+    renderApp('/you/how-to');
+    await userEvent.click(await screen.findByRole('button', { name: /Your day on Today/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Your day on Today' });
+    const video = dialog.querySelector('video')!;
+    expect(video.getAttribute('src')).toBe('/howto/02-today.mp4');
+    expect(video.getAttribute('poster')).toBe('/howto/02-today.jpg');
+    expect(video.hasAttribute('controls')).toBe(true);
+    expect(video.hasAttribute('playsinline')).toBe(true);
+    expect(video.getAttribute('preload')).toBe('none');
+    expect(video.hasAttribute('autoplay')).toBe(false);
+    const track = video.querySelector('track')!;
+    expect(track.getAttribute('kind')).toBe('subtitles');
+    expect(track.getAttribute('src')).toBe('/howto/02-today.vtt');
+    expect(track.getAttribute('srclang')).toBe('en');
+    expect(track.hasAttribute('default')).toBe(true);
+    expect(within(dialog).getByText('48s · subtitles on')).toBeTruthy();
+  });
+
+  it('closes on Escape, and on Close', async () => {
+    renderApp('/you/how-to');
+    await userEvent.click(await screen.findByRole('button', { name: /Setting goals/ }));
+    await screen.findByRole('dialog', { name: 'Setting goals' });
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /Missed a day/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Missed a day' })).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens straight from a link with ?video=, as the back gesture leaves it', async () => {
+    renderApp('/you/how-to?video=06-buddy-family');
+    expect(await screen.findByRole('dialog', { name: 'Buddy Family and Community' })).toBeTruthy();
+  });
+
+  it('hides the admin videos from a member, and shows them to an admin', async () => {
+    const member = renderApp('/you/how-to');
+    await screen.findByRole('button', { name: /Signing in/ });
+    expect(screen.queryByRole('button', { name: /Admin:/ })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(6);
+    member.unmount();
+    renderApp('/you/how-to', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    expect(await screen.findByRole('button', { name: /Admin: the daily round/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Admin: managing members/ })).toBeTruthy();
+  });
+
+  it("an admin video opened by link stays closed for a member", async () => {
+    renderApp('/you/how-to?video=07-admin-daily-round');
+    await screen.findByRole('button', { name: /Signing in/ });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('the admin tools on You start with the two admin videos, for admins only', async () => {
+    const member = renderApp('/you');
+    await screen.findByRole('link', { name: /How-to videos/ });
+    expect(screen.queryByRole('button', { name: /Watch: the daily round/ })).toBeNull();
+    member.unmount();
+    renderApp('/you', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch: the daily round (47s)' }));
+    expect(await screen.findByRole('dialog', { name: 'Admin: the daily round' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Watch: managing members (37s)' })).toBeTruthy();
+  });
+
+  it('sign-in offers the signing-in video, signed out', async () => {
+    renderApp('/signin', { auth: { status: 'signed-out', user: null } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Watch: signing in (52s)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Signing in' });
+    expect(dialog.querySelector('video')!.getAttribute('src')).toBe('/howto/01-signing-in.mp4');
+  });
+
+  it('the I slept off sheet offers its video; closing the video leaves the sheet open, and focus still starts on Yes', async () => {
+    let no = 0;
+    render(
+      <MemoryRouter initialEntries={['/today/slept-off/2026-12-18']}>
+        <Routes>
+          <Route path="*" element={<SleptOffSheet dayName="Friday" onYes={() => undefined} onNo={() => { no += 1; }} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(document.activeElement?.textContent).toBe('Yes, I genuinely slept off');
+    await userEvent.click(screen.getByRole('button', { name: 'Watch how (40s)' }));
+    const video = await screen.findByRole('dialog', { name: 'I slept off' });
+    expect(video.querySelector('video')!.getAttribute('src')).toBe('/howto/05-i-slept-off.mp4');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'I slept off' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Did you genuinely sleep off?' })).toBeTruthy();
+    expect(no).toBe(0);
+  });
+
+  it("Today's missed-day card offers Missed a day", async () => {
+    // The card text and its link come from Today; here only the link's wiring to the video.
+    renderApp('/you/how-to?video=04-missed-a-day');
+    expect((await screen.findByRole('dialog', { name: 'Missed a day' })).querySelector('track')!.getAttribute('src')).toBe('/howto/04-missed-a-day.vtt');
+  });
+});
