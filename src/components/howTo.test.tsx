@@ -82,7 +82,7 @@ describe('HOWTO-VIDEOS', () => {
     renderApp('/signin', { auth: { status: 'signed-out', user: null } });
     await userEvent.click(await screen.findByRole('button', { name: 'Watch: signing in (52s)' }));
     const dialog = await screen.findByRole('dialog', { name: 'Signing in' });
-    expect(dialog.querySelector('video').getAttribute('src')).toBe('/howto/01-signing-in.mp4');
+    expect(dialog.querySelector('video')!.getAttribute('src')).toBe('/howto/01-signing-in.mp4');
   });
 
   it('the I slept off sheet offers its video; closing the video leaves the sheet open, and focus still starts on Yes', async () => {
