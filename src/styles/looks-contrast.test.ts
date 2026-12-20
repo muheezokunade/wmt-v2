@@ -58,3 +58,37 @@ describe('RANT-LINKEDIN-R1 community posts sit on an opaque card in Dawn and Dus
     }
   });
 });
+
+// Reviewer on #27 (20 Dec, a11y-compose-goal): the New post screen's Publish pill and its subline.
+describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
+  const compose = readFileSync('src/routes/feed/Compose.module.css', 'utf8');
+  const rule = (selector: string) => compose.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+  const hex = (palette: string, name: string) => new RegExp(`--${name}: #([0-9a-f]{6});`, 'i').exec(palette)?.[1];
+  const shared = css.split('html:is([data-look="dawn"], [data-look="dusk"]) {').slice(1).join('');
+  const orange = /--look-orange: #([0-9a-f]{6});/i.exec(shared)?.[1] ?? '';
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const mix = (fg: string, bg: string, alpha: number) => {
+    const [f, g] = [rgb(fg), rgb(bg)];
+    return f.map((v, i) => Math.round((v * alpha + g[i]! * (1 - alpha)) * 255).toString(16).padStart(2, '0')).join('');
+  };
+
+  it('A11Y-COMPOSE-1: Publish is drawn in --look-orange-ink, which meets 4.5:1 on the orange', () => {
+    expect(rule('.publish')).toMatch(/color: var\(--look-orange-ink, var\(--ink\)\);/);
+    expect(orange).toBe('ff742c');
+    for (const look of ['dawn', 'dusk']) {
+      const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+      const ink = hex(palette, 'look-orange-ink');
+      expect(ink, `${look}: --look-orange-ink`).toBeDefined();
+      expect(ratio(brightness(ink!), brightness(orange)), `${look}: Publish`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('A11Y-COMPOSE-2: the subline under the writing box meets 4.5:1 on the rant tint in Dawn', () => {
+    const foot = /color: ([^;]+);/.exec(compose.split('\n.boxFoot {')[1] ?? '')?.[1] ?? '';
+    expect(foot).toBe('var(--ink-soft)');
+    const dawn = css.split('[data-look="dawn"] {')[1]?.split('}')[0] ?? '';
+    const soft = /--ink-soft: rgba\(28,36,51,([\d.]+)\);/.exec(dawn)?.[1];
+    const tint = mix(orange, hex(dawn, 'look-base')!, 0.12);
+    expect(ratio(brightness(mix(hex(dawn, 'ink')!, tint, Number(soft))), brightness(tint))).toBeGreaterThanOrEqual(4.5);
+  });
+});

@@ -226,7 +226,7 @@ export function NewPostView({
         </div>
         <div className={c.tools}>
           {kind === 'rant' && !voice && !record && photos.length < 4 && (
-            <>
+            <label className={c.tool} title={photoLabel}>
               <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
                 aria-label={photoLabel}
                 disabled={preparingPhoto || busy || posted.current}
@@ -248,10 +248,8 @@ export function NewPostView({
                     setPreparingPhoto(false);
                   }
                 }} />
-              <label htmlFor="post-photo" className={c.tool} title={photoLabel}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
-              </label>
-            </>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
+            </label>
           )}
           {kind === 'rant' && !voice && !record && photos.length === 0 && (
             <button type="button" className={c.tool} aria-label="Record a voice rant" title="Record a voice rant"
