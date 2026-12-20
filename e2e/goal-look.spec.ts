@@ -105,3 +105,17 @@ for (const width of [360, 390]) {
     });
   });
 }
+
+// The Looks check (th01-states, 20 Dec) found the chosen pillar looked like the rest in high contrast.
+test('GOAL-LOOK-R5: in high contrast the chosen pillar looks different from the rest', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/dev/goals/new');
+  const radios = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+  await expect(radios).toHaveCount(4);
+  await radios.first().click();
+  await expect(radios.first()).toHaveAttribute('aria-checked', 'true');
+  const look = (el: Element) => { const c = getComputedStyle(el); return [c.color, c.backgroundColor, c.borderColor, c.borderWidth, c.borderStyle, c.outlineStyle, c.fontWeight].join(','); };
+  const chosen = await radios.first().evaluate(look);
+  const other = await radios.nth(1).evaluate(look);
+  expect(chosen).not.toBe(other);
+});
