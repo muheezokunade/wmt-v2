@@ -2,8 +2,8 @@
 | --- | --- | --- | --- |
 | goals | 390 | dawn | ✅ |
 | goal-new | 390 | dusk | ✅ |
-| today-locked | 390 | dusk | ✅ |
 | today-overdue | 390 | dawn | ✅ |
+| today-locked | 390 | dusk | ✅ |
 | community | 390 | dawn | ✅ |
 | quran | 390 | dusk | ✅ |
 | family | 390 | dawn | ✅ |
@@ -12,17 +12,17 @@
 | signin-code | 390 | dawn | ✅ |
 | invite | 390 | dusk | ✅ |
 | quran-reader | 390 | dawn | ✅ |
-| quran-check | 390 | dusk | ✅ |
 | sheet | 390 | dusk | ✅ |
+| quran-check | 390 | dusk | ✅ |
 | money | 390 | dawn | ✅ |
-| donations | 390 | dawn | ✅ |
 | money-goals | 390 | dusk | ✅ |
+| donations | 390 | dawn | ✅ |
 | donations-history | 390 | dusk | ✅ |
-| community-new | 390 | dusk | ✅ |
 | weekly-story | 390 | dawn | ✅ |
+| community-new | 390 | dusk | ✅ |
 | community-moderation | 390 | dawn | ✅ |
-| membership | 390 | dusk | ✅ |
 | delete | 390 | dawn | ✅ |
+| membership | 390 | dusk | ✅ |
 | admin-payments | 390 | dusk | ✅ |
 | admin-members | 390 | dawn | ✅ |
 | admin-free-days | 390 | dusk | ✅ |
@@ -38,20 +38,20 @@
 | welcome-1 | 390 | dusk | ✅ |
 | welcome-3 | 390 | dawn | ✅ |
 | welcome-4 | 390 | dusk | ✅ |
-| welcome-6 | 390 | dawn | ✅ |
 | welcome-1-empty | 390 | dusk | ✅ |
+| welcome-6 | 390 | dawn | ✅ |
 | welcome-2-chosen | 390 | dawn | ✅ |
-| welcome-3-chosen | 390 | dusk | ✅ |
 | welcome-6-family | 390 | dawn | ✅ |
+| welcome-3-chosen | 390 | dusk | ✅ |
 | welcome-6-long | 390 | dusk | ✅ |
 | not-found-menu | 390 | dawn | ✅ |
 | quran-grow | 390 | dusk | ✅ |
 | quran-grow-error | 390 | dawn | ✅ |
 | quran-grow-empty | 390 | dawn | ✅ |
-| quran-grow-circle | 390 | dusk | ✅ |
 | quran-grow-loading | 390 | dusk | ✅ |
-| quran-revision-saved | 390 | dusk | ✅ |
+| quran-grow-circle | 390 | dusk | ✅ |
 | quran-grow-long | 390 | dawn | ✅ |
+| quran-revision-saved | 390 | dusk | ✅ |
 | quran-revision-empty | 390 | dawn | ✅ |
 | quran-check-real | 390 | dusk | ✅ |
 | quran-index-error | 390 | dawn | ✅ |
@@ -59,8 +59,8 @@
 | quran-reader-tracked | 390 | dusk | ✅ |
 | quran-reader-verses | 390 | dawn | ✅ |
 | quran-ayah-words | 390 | dawn | ✅ |
-| quran-memorise | 390 | dusk | ✅ |
 | quran-focus | 390 | dawn | ✅ |
+| quran-memorise | 390 | dusk | ✅ |
 | quran-focus-journal | 390 | dusk | ✅ |
 | learn-course | 390 | dawn | ✅ |
 | learn-course-long | 390 | dawn | ✅ |
@@ -71,12 +71,12 @@
 | money-over | 390 | dawn | ✅ |
 | money-empty | 390 | dusk | ✅ |
 | money-failed | 390 | dawn | ✅ |
-| money-entry | 390 | dusk | ✅ |
 | money-long | 390 | dusk | ✅ |
+| money-entry | 390 | dusk | ✅ |
 | money-new-error | 390 | dawn | ✅ |
 | money-goals-empty | 390 | dusk | ✅ |
-| money-zakat-result | 390 | dawn | ✅ |
 | money-goals-open | 390 | dawn | ✅ |
+| money-zakat-result | 390 | dawn | ✅ |
 | grace | 390 | dusk | ✅ |
 | grace-sheet | 390 | dawn | ✅ |
 | grace-error | 390 | dusk | ✅ |
@@ -88,14 +88,14 @@
 | grace-paused | 390 | dusk | ✅ |
 | missed-buddy | 390 | dawn | ✅ |
 | missed-donation | 390 | dusk | ✅ |
-| missed-submitted | 390 | dawn | ✅ |
 | missed-gone | 390 | dusk | ✅ |
+| missed-submitted | 390 | dawn | ✅ |
 | donations-history-real | 390 | dawn | ✅ |
 | donations-history-empty | 390 | dusk | ✅ |
 | donations-history-failed | 390 | dawn | ✅ |
 | certificates | 390 | dusk | ✅ |
-| certificate | 390 | dusk | ✅ |
 | certificates-failed | 390 | dawn | ✅ |
+| certificate | 390 | dusk | ✅ |
 | certificate-withdrawn | 390 | dawn | ✅ |
 | certificate-missing | 390 | dusk | ✅ |
 | season-ended | 390 | dawn | ✅ |
@@ -106,8 +106,8 @@
 | feed-reply | 390 | dusk | ✅ |
 | membership-unpaid | 390 | dawn | ✅ |
 | membership-owner | 390 | dusk | ✅ |
-| you-move | 390 | dusk | ✅ |
 | membership-cancel-error | 390 | dawn | ✅ |
+| you-move | 390 | dusk | ✅ |
 | you-move-queued | 390 | dawn | ✅ |
 | you-move-kept | 390 | dusk | ✅ |
 | you-report-error | 390 | dawn | ✅ |
@@ -152,8 +152,8 @@
 | long text: family and thread | 390 | dusk | ✅ |
 | offline and errors: Community, not in a family yet | 390 | dawn | ✅ |
 | long text: a post and reply | 390 | dusk | ✅ |
-| long text: Today | 390 | dawn | ✅ |
 | offline and errors: goal not saved | 390 | dusk | ✅ |
+| long text: Today | 390 | dawn | ✅ |
 | offline and errors: early-exit charge didn’t load | 390 | dawn | ✅ |
 | offline and errors: bail-out refused | 390 | dusk | ✅ |
 | goals | 820 | dawn | ✅ |
@@ -162,16 +162,16 @@
 | goal-new | 820 | dusk | ✅ |
 | community | 820 | dawn | ✅ |
 | quran | 820 | dusk | ✅ |
-| close | 820 | dusk | ✅ |
 | family | 820 | dawn | ✅ |
+| close | 820 | dusk | ✅ |
 | notifications | 820 | dawn | ✅ |
 | signin-code | 820 | dawn | ✅ |
 | invite | 820 | dusk | ✅ |
-| quran-reader | 820 | dawn | ✅ |
 | sheet | 820 | dusk | ✅ |
+| quran-reader | 820 | dawn | ✅ |
 | quran-check | 820 | dusk | ✅ |
-| money | 820 | dawn | ✅ |
 | money-goals | 820 | dusk | ✅ |
+| money | 820 | dawn | ✅ |
 | donations | 820 | dawn | ✅ |
 | donations-history | 820 | dusk | ✅ |
 | weekly-story | 820 | dawn | ✅ |
@@ -185,8 +185,8 @@
 | admin-extensions | 820 | dawn | ✅ |
 | not-found | 820 | dusk | ✅ |
 | signin-filled | 820 | dawn | ✅ |
-| signin-error | 820 | dusk | ✅ |
 | auth-callback | 820 | dawn | ✅ |
+| signin-error | 820 | dusk | ✅ |
 | auth-no-space | 820 | dusk | ✅ |
 | auth-deleting | 820 | dawn | ✅ |
 | auth-load-failed | 820 | dusk | ✅ |
@@ -197,8 +197,8 @@
 | welcome-6 | 820 | dawn | ✅ |
 | welcome-1-empty | 820 | dusk | ✅ |
 | welcome-2-chosen | 820 | dawn | ✅ |
-| welcome-3-chosen | 820 | dusk | ✅ |
 | welcome-6-family | 820 | dawn | ✅ |
+| welcome-3-chosen | 820 | dusk | ✅ |
 | welcome-6-long | 820 | dusk | ✅ |
 | quran-grow | 820 | dawn | ✅ |
 | quran-grow-form | 820 | dusk | ✅ |
@@ -209,11 +209,11 @@
 | quran-revision-saved | 820 | dawn | ✅ |
 | quran-revision-real | 820 | dusk | ✅ |
 | quran-check-real | 820 | dawn | ✅ |
-| quran-index-juz | 820 | dusk | ✅ |
 | quran-index-none | 820 | dawn | ✅ |
+| quran-index-juz | 820 | dusk | ✅ |
 | quran-reader-settings | 820 | dusk | ✅ |
-| quran-reader-tracked | 820 | dawn | ✅ |
 | quran-ayah-sheet | 820 | dusk | ✅ |
+| quran-reader-tracked | 820 | dawn | ✅ |
 | quran-memorise | 820 | dawn | ✅ |
 | quran-focus-journal | 820 | dawn | ✅ |
 | quran-memorise-words | 820 | dusk | ✅ |
@@ -251,8 +251,8 @@
 | certificates | 820 | dawn | ✅ |
 | certificates-empty | 820 | dusk | ✅ |
 | certificate | 820 | dawn | ✅ |
-| certificate-long | 820 | dusk | ✅ |
 | certificate-missing | 820 | dawn | ✅ |
+| certificate-long | 820 | dusk | ✅ |
 | season-running | 820 | dusk | ✅ |
 | season-failed | 820 | dawn | ✅ |
 | story-card-2 | 820 | dusk | ✅ |
@@ -261,8 +261,8 @@
 | feed-reply | 820 | dawn | ✅ |
 | feed-new-record | 820 | dusk | ✅ |
 | membership-owner | 820 | dawn | ✅ |
-| membership-more-time | 820 | dusk | ✅ |
 | you-move | 820 | dawn | ✅ |
+| membership-more-time | 820 | dusk | ✅ |
 | you-move-error | 820 | dusk | ✅ |
 | you-move-kept | 820 | dawn | ✅ |
 | you-report | 820 | dusk | ✅ |
@@ -273,8 +273,8 @@
 | admin-extension-error | 820 | dawn | ✅ |
 | admin-extensions-admin | 820 | dusk | ✅ |
 | admin-payments-check | 820 | dusk | ✅ |
-| admin-payments-exit | 820 | dawn | ✅ |
 | admin-problems | 820 | dawn | ✅ |
+| admin-payments-exit | 820 | dawn | ✅ |
 | admin-problems-long | 820 | dusk | ✅ |
 | admin-problems-empty | 820 | dusk | ✅ |
 | admin-problems-error | 820 | dawn | ✅ |
@@ -282,29 +282,29 @@
 | admin-problems-member | 820 | dusk | ✅ |
 | voice: recorded, ready to send | 820 | dawn | ✅ |
 | voice: playing it back | 820 | dusk | ✅ |
-| voice: microphone blocked | 820 | dusk | ✅ |
 | voice: upload failed | 820 | dawn | ✅ |
+| voice: microphone blocked | 820 | dusk | ✅ |
 | voice: voice rant, playing | 820 | dawn | ✅ |
-| photo: a file that isn’t a photo | 820 | dawn | ✅ |
 | photo: one photo, before posting | 820 | dusk | ✅ |
+| photo: a file that isn’t a photo | 820 | dawn | ✅ |
 | photo: 1 in a post | 820 | dusk | ✅ |
-| photo: photo that can’t open | 820 | dusk | ✅ |
 | photo: 4 in a post | 820 | dawn | ✅ |
+| photo: photo that can’t open | 820 | dusk | ✅ |
 | recitation: ready | 820 | dawn | ✅ |
 | recitation: playing, word marked | 820 | dusk | ✅ |
 | recitation: none for this page | 820 | dawn | ✅ |
 | recitation: listening settings | 820 | dusk | ✅ |
 | early exit: still in the trial | 820 | dawn | ✅ |
 | early exit: cancelling | 820 | dusk | ✅ |
-| certificate: earned, in the list | 820 | dusk | ✅ |
 | early exit: cancelled | 820 | dawn | ✅ |
+| certificate: earned, in the list | 820 | dusk | ✅ |
 | recap: month recap | 820 | dawn | ✅ |
 | recap: month so far | 820 | dusk | ✅ |
 | recap: month recap, couldn’t save | 820 | dawn | ✅ |
 | recap: year Wrapped | 820 | dusk | ✅ |
 | long text: goals | 820 | dawn | ✅ |
-| long text: family and thread | 820 | dawn | ✅ |
 | long text: a goal open | 820 | dusk | ✅ |
+| long text: family and thread | 820 | dawn | ✅ |
 | long text: month recap | 820 | dusk | ✅ |
 | long text: a post and reply | 820 | dawn | ✅ |
 | offline and errors: Close your day, saved on this phone | 820 | dusk | ✅ |
