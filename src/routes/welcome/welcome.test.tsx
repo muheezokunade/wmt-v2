@@ -62,7 +62,9 @@ describe('First 10 days (D-11)', () => {
     const view = open('/welcome/1', moved, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
     expect(await screen.findByText('Welcome to the new WMT.')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Step 1 of 3' })).toBeTruthy();
-    expect((screen.getByLabelText('What should I call you?') as HTMLInputElement).value).toBe('Amina');
+    // The name is filled from the profile by an effect after the page first draws (Welcome.tsx), so wait
+    // for it: read at once, it was '' under CI's load (main and #625, 20 Dec).
+    await waitFor(() => expect((screen.getByLabelText('What should I call you?') as HTMLInputElement).value).toBe('Amina'));
     expect((screen.getByRole('radio', { name: 'Sister' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('checkbox', { name: /18 or over/ }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
