@@ -33,17 +33,24 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `events-${look}`, 'Goal-Setting Night');
     await noAxeFailures(page, 'event page');
 
-    await page.getByRole('button', { name: 'Register free' }).first().click();
+    // EVENTS-DESIGN: the form is on the first screen; a later scene's Register free brings you back to it.
+    const form = page.getByRole('form', { name: 'Register for Goal-Setting Night' });
+    await expect(form.getByLabel('First name')).toBeVisible();
+    await expect(page.getByText('48 people are going')).toBeVisible();
+    await page.getByRole('button', { name: 'Register free' }).last().click();
     await expect(page.getByLabel('First name')).toBeFocused();
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
+    await form.getByRole('button', { name: 'Register free' }).click();
     await expect(page.getByText('Add your first name.')).toBeVisible();
     await page.getByLabel('First name').fill('Aisha');
     await page.getByLabel('WhatsApp number').fill('08100000000');
     await page.getByLabel('Email').fill('aisha@example.test');
-    await page.getByRole('button', { name: 'Register', exact: true }).click();
-    await expect(page.getByText('You’re in, Aisha.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Join the WhatsApp group' })).toHaveAttribute('href', /^https:\/\/chat\.whatsapp\.com\//);
-    await expect(page.getByRole('link', { name: 'Add to Google Calendar' })).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\//);
+    await form.getByRole('button', { name: 'Register free' }).click();
+    const done = page.getByRole('status');
+    await expect(done.getByRole('heading', { name: 'You’re in, Aisha. See you on the 30th.' })).toBeVisible();
+    await expect(done.getByRole('link', { name: 'Join the WhatsApp group' })).toHaveAttribute('href', /^https:\/\/chat\.whatsapp\.com\//);
+    // The calendar file needs the registration Worker's address; without it (the preview), Google Calendar.
+    await expect(done.getByRole('link', { name: 'Add to calendar' })).toHaveAttribute('href', /\/v1\/events\/calendar\?|^https:\/\/calendar\.google\.com\//);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await checkScreen(page, testInfo, seen, `events-done-${look}`);
     await noAxeFailures(page, 'event registered');
   });

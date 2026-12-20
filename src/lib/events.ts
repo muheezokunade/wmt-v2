@@ -8,7 +8,8 @@ import { isSupabaseConfigured, supabase } from './supabase';
  * links and a calendar token. Owners and admins set events up in Admin › Events. No emails or messages are sent.
  */
 
-export type EventScene = { title: string; text: string; image: string };
+/** chips (EVENTS-DESIGN): up to six short labels shown under a scene's line, like the four pillars. */
+export type EventScene = { title: string; text: string; image: string; chips?: string[] };
 export type PublicEvent = {
   key: string; title: string; subline: string; description: string; starts_at: string; ends_at: string;
   hero_image: string; scenes: EventScene[]; status: 'draft' | 'open' | 'closed' | 'past'; ended: boolean;
@@ -43,6 +44,19 @@ export function useEventPage(key: string | undefined) {
     queryKey: [...eventsKey, 'page', key],
     enabled: Boolean(key) && isSupabaseConfigured,
     queryFn: () => rpc<PublicEvent | null>('event_page', { p_key: key }),
+  });
+}
+
+/** EVENTS-DESIGN: "N people are going" above the form: a count and the first letter of the latest four first names. */
+export type EventGoing = { going: number; initials: string[] };
+/** Below this many, the page doesn't show the count (a handful reads as empty, not as company). */
+export const GOING_SHOWN_FROM = 10;
+export function useEventGoing(key: string | undefined) {
+  return useQuery({
+    queryKey: [...eventsKey, 'going', key],
+    enabled: Boolean(key) && isSupabaseConfigured,
+    staleTime: 60_000,
+    queryFn: () => rpc<EventGoing | null>('event_going', { p_key: key }),
   });
 }
 
@@ -185,7 +199,9 @@ export const draftFromEvent = (e: AdminEventRow): EventDraft => ({
 export const draftFields = (d: EventDraft) => ({
   title: d.title.trim(), subline: d.subline.trim(), description: d.description.trim(),
   starts_at: fromLagos(d.startsAt), ends_at: fromLagos(d.endsAt), meet_link: d.meetLink.trim(), whatsapp_link: d.whatsappLink.trim(),
-  hero_image: d.heroImage, scenes: d.scenes.map((sc) => ({ title: sc.title.trim(), text: sc.text.trim(), image: sc.image })),
+  hero_image: d.heroImage, scenes: d.scenes.map((sc) => ({
+    title: sc.title.trim(), text: sc.text.trim(), image: sc.image, ...(sc.chips?.length ? { chips: sc.chips } : {}),
+  })),
 });
 
 export const saveEvent = (key: string, draft: EventDraft) => rpc<AdminEventRow>('admin_save_event', { p_key: key, p_fields: draftFields(draft) });

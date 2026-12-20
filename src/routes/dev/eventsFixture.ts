@@ -1,22 +1,25 @@
-import type { AdminEventRow, EventRegistrations, PublicEvent, Registered } from '../../lib/events';
+import type { AdminEventRow, EventGoing, EventRegistrations, PublicEvent, Registered } from '../../lib/events';
 
 /** EVENTS: made-up events for the /dev previews and tests. No real people. */
 export const sampleEvent: PublicEvent = {
   key: 'goal-setting-night-2027',
   title: 'Goal-Setting Night',
-  subline: 'Wednesday 30 December · 8:30pm WAT. Online and free.',
+  subline: 'Online · Free · One hour',
   description: 'One evening to plan your 2027, together.\n\nWe look back on 2026 honestly, set goals for Faith, Health, Learning and Work, and leave with the first week of daily actions ready to tick from 1 January.',
   starts_at: '2026-12-30T19:30:00Z',
   ends_at: '2026-12-30T20:30:00Z',
   hero_image: 'gsn-hero',
   scenes: [
     { title: 'Look back on 2026', text: 'An honest hour on what worked, what didn’t, and why.', image: 'gsn-reflect' },
-    { title: 'Plan 2027 together', text: 'Set your goals for Faith, Health, Learning and Work, with people setting theirs beside you.', image: 'gsn-together' },
+    { title: 'Plan 2027 together', text: 'Set one goal for each area of life, with people setting theirs beside you.', image: 'gsn-together', chips: ['Faith', 'Health', 'Learning', 'Work'] },
     { title: 'Start on 1 January', text: 'Leave with your first week of daily actions, ready to tick.', image: 'gsn-dawn' },
   ],
   status: 'open',
   ended: false,
 };
+
+/** EVENTS-DESIGN: made-up initials and count for "N people are going". */
+export const sampleGoing: EventGoing = { going: 48, initials: ['A', 'Y', 'F', 'K'] };
 
 export const sampleRegistered: Registered = {
   title: sampleEvent.title, starts_at: sampleEvent.starts_at, ends_at: sampleEvent.ends_at,

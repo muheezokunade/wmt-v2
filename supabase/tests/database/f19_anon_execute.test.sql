@@ -17,7 +17,7 @@ insert into f19_allow values ('public.verify_certificate(p_code text)');
 insert into f19_allow values ('public.store_catalogue()'), ('public.store_order(p_code text)');
 -- EVENTS: the public event pages and the home page read published events without signing in, never with the Meet or
 -- WhatsApp links (those come only from register_event, which is service_role only).
-insert into f19_allow values ('public.public_events(p_limit integer DEFAULT 3)'), ('public.next_event()'), ('public.event_page(p_key text)');
+insert into f19_allow values ('public.public_events(p_limit integer DEFAULT 3)'), ('public.next_event()'), ('public.event_page(p_key text)'), ('public.event_going(p_key text)');
 
 create temp view f19_definer as
   select p.oid, n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as name, n.nspname
