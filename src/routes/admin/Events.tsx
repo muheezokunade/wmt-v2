@@ -38,7 +38,7 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
   return (
     <li className={s.card}>
       <div className={s.cardHead}>
-        <h3 className={s.cardTitle}>{event.title}</h3>
+        <h2 className={s.cardTitle}>{event.title}</h2>
         <span className={s.badges}>
           <span className={a.badge + ' ' + (event.status === 'open' ? a.badgeOk : '')}>{STATUS[event.status].toUpperCase()}</span>
           <span className={a.badge}>{event.published ? 'PUBLISHED' : 'HIDDEN'}</span>
