@@ -5,6 +5,7 @@ import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
+import { isChunkError, reloadOnceForNewVersion } from './lib/newVersion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -40,8 +41,19 @@ async function boot() {
     window.setTimeout(() => splash.remove(), 250);
   });
 }
-void boot().catch((error: unknown) => {
+void boot().catch(async (error: unknown) => {
   console.error('WMT could not start', error);
+  // A phone holding an older version's page asks for files the new deploy removed. Fetch the
+  // new version and reload once (not in a loop) before showing the error.
+  if (isChunkError(error)) {
+    try {
+      const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
+      await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
+    } catch {
+      // No service worker access: the reload alone still asks the host for the new page.
+    }
+    if (reloadOnceForNewVersion()) return;
+  }
   appRoot.render(<main style={{ padding: '2rem' }}><h1>Something went wrong</h1>
     <button type="button" onClick={() => window.location.reload()}>Try again</button></main>);
 });
