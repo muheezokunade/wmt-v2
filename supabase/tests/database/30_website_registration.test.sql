@@ -2,9 +2,9 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(7);
-select ok(not has_function_privilege('anon', 'public.register_website_season(text,text,text,text,text[])', 'execute'),
+select ok(not has_function_privilege('anon', 'public.register_website_season(text,text,text,text,text[],text)', 'execute'),
   'Visitors cannot write directly to the registration RPC');
-select ok(not has_function_privilege('authenticated', 'public.register_website_season(text,text,text,text,text[])', 'execute'),
+select ok(not has_function_privilege('authenticated', 'public.register_website_season(text,text,text,text,text[],text)', 'execute'),
   'Members also go through the registration Worker');
 set local role service_role;
 select lives_ok($$select public.register_website_season('2027','Aisha',' Aisha@Example.test ','+2348012345678',array['Study'])$$,
