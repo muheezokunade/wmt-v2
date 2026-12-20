@@ -34,6 +34,15 @@
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
   --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #f7dfb5;
+  --look-tag-rant-fg: #632d02;
+  --look-tag-dua-bg: #dcefe9;
+  --look-tag-dua-fg: #0b5a50;
+  --look-tag-wins-bg: #fbefc9;
+  --look-tag-wins-fg: #6b4d00;
+  --look-tag-deeds-bg: #e3e9f5;
+  --look-tag-deeds-fg: #2c4f86;
   --look-box-past: rgba(28,36,51,.07);
   --look-box-ink: #fff;
   --look-face: #fff;
@@ -92,6 +101,15 @@
   --look-round-shadow: 0 0 transparent;
   --look-box: rgba(255,255,255,.06);
   --look-post: #211e27; /* the old .06 white over the page, made solid (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #392917;
+  --look-tag-rant-fg: #ffd497;
+  --look-tag-dua-bg: #1d3a36;
+  --look-tag-dua-fg: #7fe0cf;
+  --look-tag-wins-bg: #3d3022;
+  --look-tag-wins-fg: #ffc27a;
+  --look-tag-deeds-bg: #263049;
+  --look-tag-deeds-fg: #b9ccf2;
   --look-box-past: rgba(255,255,255,.14);
   --look-box-ink: #141118;
   --look-face: rgba(255,255,255,.20);

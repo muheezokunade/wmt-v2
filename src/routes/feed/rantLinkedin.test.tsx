@@ -65,7 +65,7 @@ describe('RANT-LINKEDIN: the post card', () => {
     expect(await screen.findByText('Saved. Find it in Saved posts.')).toBeTruthy();
   });
 
-  it('RANT-LINKEDIN: a long post shows 4 lines with "…see more", which opens in place', async () => {
+  it('RANT-LINKEDIN: a long post shows 6 lines with "…see more", which opens in place', async () => {
     const big = { ...post, body: 'Line\n'.repeat(30) };
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return 400; } });

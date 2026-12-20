@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, Sheet } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
@@ -97,6 +97,7 @@ export function FeedCard({
           kind={post.kind}
           author={post.author && !post.anonymous ? { name: post.author, initials: initials(post.author) } : null}
           text={post.body}
+          photo={post.attachment === 'post_image'}
           attachment={post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} load={loadMedia} />}
           meta={postMeta(post)}
           reacted={post.reacted}
@@ -190,7 +191,7 @@ const QUICK: Array<{ kind: PostKind; label: string }> = [
   { kind: 'rant', label: 'Rant' }, { kind: 'dua', label: "Du'a" }, { kind: 'wins', label: 'Win' }, { kind: 'deeds', label: 'Deed' },
 ];
 
-/** RANT-LINKEDIN: "What's on your mind, <name>?" into the composer (#609), four quick kinds, and Saved posts behind ⋯. */
+/** RANT-LINKEDIN: "What's on your mind, <name>?" into the composer (#609), four quick kinds as tinted pills (COMMUNITY-MOCKUP), and Saved posts behind ⋯. */
 export function StartPost({ kind, me, onCompose, savedTo }: {
   kind?: string;
   me: { firstName: string | null; initials: string };
@@ -211,10 +212,7 @@ export function StartPost({ kind, me, onCompose, savedTo }: {
       </div>
       <div className={s.quick}>
         {QUICK.map((q) => (
-          <button key={q.kind} type="button" className={s.quickButton} onClick={() => onCompose(q.kind)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={REACTION_PATHS[POST_KINDS[q.kind].icon]} />
-            </svg>
+          <button key={q.kind} type="button" className={`${s.quickButton} ${s['quick_' + q.kind]}`} onClick={() => onCompose(q.kind)}>
             {q.label}
           </button>
         ))}

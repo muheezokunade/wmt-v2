@@ -58,3 +58,19 @@ describe('RANT-LINKEDIN-R1 community posts sit on an opaque card in Dawn and Dus
     }
   });
 });
+
+// COMMUNITY-MOCKUP (20 Dec): each post kind's tag, beside the author's name, reads on its own colour.
+describe('COMMUNITY-MOCKUP post kind tags meet WCAG AA', () => {
+  it.each(['dawn', 'dusk'])('%s: every tag colour pair', (look) => {
+    const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+    const hex = (name: string) => {
+      const match = new RegExp(`--${name}: #([0-9a-f]{6}|[0-9a-f]{3});`, 'i').exec(palette);
+      if (!match?.[1]) throw new Error('Missing hex palette token: ' + name);
+      return brightness(match[1]);
+    };
+    for (const kind of ['rant', 'dua', 'wins', 'deeds']) {
+      const [a, b] = [hex(`look-tag-${kind}-fg`), hex(`look-tag-${kind}-bg`)];
+      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), `${look}: ${kind} tag`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
