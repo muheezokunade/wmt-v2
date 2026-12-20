@@ -59,6 +59,8 @@ export const routes: RouteObject[] = [
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
       { handle: { title: "Post · Community" }, path: '/community/post/:id', lazy: () => import('../routes/feed/Pages').then(({ Post }) => ({ Component: Post })) },
+      // RANT-LINKEDIN: Saved posts, from the feed's ⋯.
+      { handle: { title: "Saved posts · Community" }, path: '/community/saved', lazy: () => import('../routes/feed/Pages').then(({ Saved }) => ({ Component: Saved })) },
       { handle: { title: "Moderation queue" }, path: '/community/moderation', lazy: () => import('../routes/feed/Pages').then(({ Moderation }) => ({ Component: Moderation })) },
       { handle: { title: "Community" }, path: '/community', lazy: () => import('../routes/tabs/Community') },
       // G-02 slice 2: a season's standings.

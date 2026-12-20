@@ -47,26 +47,28 @@ it('says so in the frame when a photo fails, and tries again', async () => {
   expect(load).toHaveBeenCalledTimes(2);
 });
 
-it('puts the words under the photo, with the family and newest reply only when the feed sends them', () => {
+it('RANT-LINKEDIN: one card for every post: photos full width, the counts line, comments and the newest reply when sent', () => {
   show(rant);
   const post = within(screen.getByRole('article'));
   expect(post.getByText('14 people felt this')).toBeTruthy();
-  expect(post.getByText('1 hour ago')).toBeTruthy();
   expect(post.getByText('1h')).toBeTruthy();
-  expect(post.getByRole('button', { name: 'View all 5 replies' })).toBeTruthy();
+  expect(post.getByRole('button', { name: '5 comments' })).toBeTruthy();
+  expect(post.getByRole('button', { name: 'Save' }).getAttribute('aria-pressed')).toBe('false');
   cleanup();
-  show({ ...rant, family_name: 'Falah family', newest_reply: { author: 'Yusuf', body: 'Ameen' } });
-  expect(screen.getByText('Falah family · 1h')).toBeTruthy();
+  show({ ...rant, belt: 'yellow', family_name: 'Falah family', saved: true, newest_reply: { author: 'Yusuf', body: 'Ameen' } });
+  expect(screen.getByText('Yellow belt · Falah family · 1h')).toBeTruthy();
   expect(screen.getByText('Ameen')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Saved' }).getAttribute('aria-pressed')).toBe('true');
 });
 
-it('never names the family next to an anonymous post', () => {
-  show({ ...rant, author: null, anonymous: true, family_name: 'Falah family' });
-  expect(screen.queryByText(/Falah/)).toBeNull();
+it('never names the family or belt next to an anonymous post', () => {
+  show({ ...rant, author: null, anonymous: true, family_name: 'Falah family', belt: 'yellow' });
+  expect(screen.queryByText(/Falah|belt/)).toBeNull();
+  expect(screen.getByText('Anonymous')).toBeTruthy();
 });
 
-it('keeps the tinted card for a Rant without photos', () => {
+it('a Rant without photos is the same card, its words in a paragraph', () => {
   show({ ...rant, attachment: null, images: 0 });
-  expect(screen.queryByText('1 hour ago')).toBeNull();
+  expect(screen.queryByRole('img')).toBeNull();
   expect(screen.getByText('The view tonight').tagName).toBe('P');
 });

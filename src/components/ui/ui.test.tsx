@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
@@ -124,7 +124,8 @@ describe('PostCard', () => {
     expect(screen.getByText('23 people prayed')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'I prayed' }));
     expect(screen.getByRole('button', { name: 'You prayed' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('24 people prayed')).toBeTruthy();
+    // RANT-LINKEDIN: once she has reacted, the line names her first.
+    expect(screen.getByText('You and 23 others prayed')).toBeTruthy();
   });
 
   it('UI-NIGHT-01: one reaction reads "1 person felt this", not "1 people felt this"', async () => {
@@ -135,6 +136,10 @@ describe('PostCard', () => {
     wrap(<T />);
     expect(screen.getByText('0 people felt this')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Felt this' }));
+    // The button and the counts line both say it now.
+    expect(screen.getAllByText('You felt this')).toHaveLength(2);
+    cleanup();
+    wrap(<PostCard kind="rant" author={null} meta="3h" text="Testing" reacted={false} othersCount={1} onReact={() => {}} />);
     expect(screen.getByText('1 person felt this')).toBeTruthy();
     expect(screen.queryByText('1 people felt this')).toBeNull();
   });

@@ -24,6 +24,13 @@ const sample: CommunityPost = {
   reacted: false,
   reply_count: 1,
 };
+/** RANT-LINKEDIN: a named win with a belt, a family and a newest reply, under the anonymous rant. */
+const named: CommunityPost & { belt: string; family_name: string; saved: boolean; newest_reply: { author: string; body: string } } = {
+  id: 'sample-win', kind: 'wins', author: 'Yusuf', anonymous: false, family: false, created_at: '2026-12-03T09:00:00Z',
+  body: 'Alhamdulillah, I finished reading the Seerah this morning. Thirty days, a few pages after Fajr every day. Small actions add up.',
+  me: false, followed: false, reaction_count: 12, reacted: true, reply_count: 6,
+  belt: 'green', family_name: 'Al-Noor', saved: true, newest_reply: { author: 'Bilal', body: 'MashaAllah, that’s the push I needed.' },
+};
 /** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. */
 function VoiceNotesPreview() {
   const qc = useQueryClient();
@@ -138,8 +145,10 @@ export function Component() {
           />
           <FeedView
             kind="rant"
+            me={{ firstName: 'Aisha', initials: 'A' }}
+            onCompose={(kind) => navigate(base + '/new?kind=' + kind)}
             feed={{
-              posts: hidden ? [] : [post],
+              posts: hidden ? [] : [post, named],
               more: false,
               can_moderate: true,
               prompt: 'What helped you show up today?',
