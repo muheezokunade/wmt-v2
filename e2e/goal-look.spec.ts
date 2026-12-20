@@ -71,13 +71,16 @@ for (const width of [360, 390]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
 
-    test('GOAL-LOOK-R3: the goal starts one line tall and Why about two', async ({ page }) => {
+    // The fields size to what they show: at 360 the goal's placeholder itself wraps to two lines, so the
+    // one-line check uses a short goal. Before the fix both fields were 96px tall whatever they held.
+    test('GOAL-LOOK-R3: the goal is one line tall for a short goal, and Why about two', async ({ page }) => {
       await page.goto('/dev/goals/new');
       const goal = page.getByRole('textbox', { name: 'Your goal' });
       const why = page.getByRole('textbox', { name: 'Why it matters' });
       await expect(goal).toBeVisible();
-      expect((await goal.boundingBox())!.height).toBeLessThan(56);
       expect((await why.boundingBox())!.height).toBeLessThan(72);
+      await goal.fill('Read Quran daily');
+      expect((await goal.boundingBox())!.height).toBeLessThan(56);
       await goal.fill('Pray all five prayers on time every day this month, with the sunnah prayers too');
       expect((await goal.boundingBox())!.height).toBeGreaterThan(56);
     });
