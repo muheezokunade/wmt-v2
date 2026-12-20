@@ -14,6 +14,7 @@ import {
   setPardonReviewer,
   statusLabel,
   useAdminMembers,
+  isUnpaired,
   type AdminMember,
   type MemberStatus,
 } from "../../lib/adminMembers";
@@ -38,7 +39,7 @@ type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired";
 
 // Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
 // lists its members without a buddy first, with Brother/Sister; families in name order.
-const unpaired = (m: AdminMember) => m.status !== "inactive" && m.family_id !== null && m.buddy_id === null;
+const unpaired = isUnpaired;
 function byFamily(a: AdminMember, b: AdminMember): number {
   const fa = a.family_name ?? "\uffff";
   const fb = b.family_name ?? "\uffff";

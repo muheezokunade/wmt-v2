@@ -10,6 +10,7 @@ import { pastEntriesKey, type PastEntry } from '../../lib/journal';
 import { isFriday } from '../../lib/prayer';
 import { membershipKey, type Membership } from '../../lib/membership';
 import { missItemsKey, type MissItem } from '../../lib/missed';
+import { buddyNoteForMeKey } from '../../lib/buddy';
 import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
@@ -21,6 +22,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
+ * MY-BUDDY: Abdullah is the buddy; ?nobuddy has none, ?missed owes him a voice note, ?heard has one from him to hear.
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
  * /dev/today/item/dev-reflection, dev-buddy, dev-donation and dev-heard. Ticks stay in this browser's queue
@@ -84,7 +86,7 @@ function sample(): MyDay {
       name: 'Ihsan',
       members: [
         { user_id: 'me', first_name: 'Muheez', me: true, buddy: false, pct: 62 },
-        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: true, pct: 90 },
+        { user_id: 'u1', first_name: new URLSearchParams(window.location.search).has('long') ? 'Abdulrahmaniyyah-Oluwaseunfunmi' : 'Abdullah', me: false, buddy: !params.has('nobuddy'), pct: 90 },
         { user_id: 'u2', first_name: 'Halimah', me: false, buddy: false, pct: 100 },
         { user_id: 'u3', first_name: 'Yusuf', me: false, buddy: false, pct: 40 },
         { user_id: 'u4', first_name: 'Zainab', me: false, buddy: false, pct: null },
@@ -196,6 +198,8 @@ export function TodayPreview() {
       { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
     const items = missItems();
+    // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
+    qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
     for (const item of items) {
       qc.setQueryData(['miss-item', item.id], item);
       // AP-04: no request for more time yet. Without this the donation screen asks Supabase about
