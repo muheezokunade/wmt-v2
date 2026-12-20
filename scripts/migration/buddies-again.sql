@@ -1,14 +1,14 @@
 -- BUDDIES-AGAIN (Reviewer, 20 Dec): bring moved members' old-app buddies across after the move.
 -- The move (20 Dec, 00:00) skipped buddy pairs that broke v2's rules at that moment: 9 because a member had no
--- gender on record, 1 across genders. Once an admin has set the missing genders (Admin > Members > gender),
--- this recreates every old active buddy pair that now passes the rules. A one-off for production; safe to run again.
+-- gender on record, 1 across genders. This recreates every old active buddy pair (Muheez: "just pair people using
+-- this relationship"); a member with no gender takes their buddy's. A one-off for production; safe to run again.
 --
 -- A pair is made when, for an active old-app buddy relationship:
 --   * both members have moved (migration.id_map 'users') and the pair isn't already made ('pairs'),
---   * both are in the same v2 family today, with the same gender (DEC-16, DEC-25),
+--   * both are in the same v2 family today and not of different recorded genders (DEC-16, DEC-25),
 --   * neither already has a current buddy in v2 (an admin may have paired them by hand since).
--- Everything else is listed so an admin can act: missing gender (first names), different genders, different
--- families, already paired. First names only; no emails or ids.
+-- Everything else is listed so an admin can act: different genders, different families, already paired.
+-- First names only; no emails or ids.
 --
 -- How to run (production's SQL Editor):
 --   1. Run the whole file as it is. The dry run changes nothing and ends with an error starting "DRY RUN" that
@@ -42,11 +42,16 @@ begin
     select gender, coalesce(first_name, 'someone') into ga, na from public.profiles where id = ua;
     select gender, coalesce(first_name, 'someone') into gb, nb from public.profiles where id = ub;
 
-    if ga is null or gb is null then
-      v_lines := v_lines || format('needs gender first: %s%s', concat_ws(' and ',
-                   case when ga is null then na end, case when gb is null then nb end),
-                   format(' (buddy pair %s + %s)', na, nb));
-      continue;
+    -- Muheez, 20 Dec: "Just pair people using this relationship." Old-app buddies are same-gender pairs, so a
+    -- member with no gender on record takes their buddy's. Both unknown: paired anyway, genders left for an admin.
+    if (ga is null) <> (gb is null) then
+      if v_apply then
+        update public.profiles set gender = coalesce(ga, gb) where id = case when ga is null then ua else ub end and gender is null;
+      end if;
+      v_lines := v_lines || format('gender set from their buddy: %s is a %s', case when ga is null then na else nb end, coalesce(ga, gb));
+      ga := coalesce(ga, gb); gb := ga;
+    elsif ga is null and gb is null then
+      v_lines := v_lines || format('paired, but neither has a gender yet (set it in Admin > Members): %s + %s', na, nb);
     end if;
     if ga is distinct from gb then
       v_lines := v_lines || format('different genders, pair by hand: %s + %s', na, nb);

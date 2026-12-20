@@ -26,7 +26,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, buddies]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -36,6 +36,10 @@ on:
         description: "owner only: the member's first name on production (must match exactly one WMT member)"
         required: false
         default: ""
+      apply:
+        description: "buddies only: make the pairs (leave off for the dry run, which changes nothing)"
+        type: boolean
+        default: false
       families:
         description: "move only: old families, comma-separated (empty: everyone)"
         required: false
@@ -87,7 +91,7 @@ jobs:
           fi
           echo "Production project confirmed."
       - name: Production service key (masked)
-        if: inputs.step != 'check' && inputs.step != 'owner'
+        if: inputs.step != 'check' && inputs.step != 'owner' && inputs.step != 'buddies'
         run: |
           service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
@@ -95,7 +99,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'buddies'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -247,6 +251,15 @@ jobs:
         run: |
           if [ -z "$FIRST_NAME" ]; then echo "::error::Fill in first_name."; exit 1; fi
           psql "$DB_URL" -v first_name="$FIRST_NAME" -f scripts/go-live/owner.sql
+
+      # ---- buddies (Reviewer, 20 Dec) ---------------------------------------------------------
+      - name: Bring the moved members' old buddies across (production; dry run unless apply)
+        if: inputs.step == 'buddies'
+        env:
+          APPLY: ${{ inputs.apply && 'yes' || 'no' }}
+        run: |
+          echo "apply: $APPLY"
+          PGOPTIONS="-c buddies_again.apply=$APPLY" psql "$DB_URL" -f scripts/migration/buddies-again.sql
 
       # ---- move ------------------------------------------------------------------------------
       - name: Move old-app members into production (export, accounts, move, compare)
