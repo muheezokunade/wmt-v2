@@ -259,7 +259,8 @@ jobs:
           APPLY: ${{ inputs.apply && 'yes' || 'no' }}
         run: |
           echo "apply: $APPLY"
-          PGOPTIONS="-c buddies_again.apply=$APPLY" psql "$DB_URL" -f scripts/migration/buddies-again.sql
+          # The pooler drops PGOPTIONS, so the setting goes in the same session before the file.
+          psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
 
       # ---- move ------------------------------------------------------------------------------
       - name: Move old-app members into production (export, accounts, move, compare)
