@@ -1,0 +1,302 @@
+import { useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSpace } from '../../app/space';
+import { Button, FieldError, ScreenSkeleton, SubHeader } from '../../components/ui';
+import {
+  EVENT_PHOTOS, adminEventsKey, checkEventDraft, draftFromEvent, emptyEventDraft, eventWhen, eventsKey, registrationsCsv,
+  saveEvent, searchRegistrations, setEvent, slugify, useAdminEvents, useEventRegistrations,
+  type AdminEventRow, type DraftField, type EventDraft, type EventRegistrations, type PublicEvent,
+} from '../../lib/events';
+import a from './Admin.module.css';
+import s from './Events.module.css';
+
+/**
+ * EVENTS (#27, Reviewer 20 Dec): Admin › Events. Owners and admins, after the second sign-in step (the admin gate and
+ * every RPC ask), list events, create and edit them, publish or unpublish, close an event that's over (it leaves the
+ * home page and the next open event takes its place), and see, search and export who registered.
+ */
+
+export type EventsActions = {
+  save: (key: string, draft: EventDraft) => Promise<void>;
+  set: (key: string, change: { published?: boolean; status?: PublicEvent['status'] }) => Promise<void>;
+};
+
+const STATUS: Record<PublicEvent['status'], string> = { draft: 'Draft', open: 'Open', closed: 'Closed', past: 'Past' };
+const errorText = (cause: unknown) => (cause instanceof Error && cause.message === 'invalid_event'
+  ? 'Check the event’s details: something isn’t allowed.' : 'We couldn’t save that. Check your connection and try again.');
+
+function EventCard({ event, actions, onEdit, onRegistrations }: {
+  event: AdminEventRow; actions: EventsActions; onEdit: () => void; onRegistrations: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const run = async (change: { published?: boolean; status?: PublicEvent['status'] }) => {
+    setBusy(true);
+    setError('');
+    try { await actions.set(event.key, change); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); }
+  };
+  return (
+    <li className={s.card}>
+      <div className={s.cardHead}>
+        <h2 className={s.cardTitle}>{event.title}</h2>
+        <span className={s.badges}>
+          <span className={a.badge + ' ' + (event.status === 'open' ? a.badgeOk : '')}>{STATUS[event.status].toUpperCase()}</span>
+          <span className={a.badge}>{event.published ? 'PUBLISHED' : 'HIDDEN'}</span>
+        </span>
+      </div>
+      <p className={s.cardLine}>{eventWhen(event.starts_at)}</p>
+      <p className={s.cardLine}><strong>{event.count}</strong> registered · <a href={'/events/' + event.key}>/events/{event.key}</a></p>
+      {error && <p role="alert" className={s.error}>{error}</p>}
+      <div className={s.cardActions}>
+        <Button variant="secondary" onClick={onEdit} disabled={busy}>Edit</Button>
+        <Button variant="secondary" onClick={onRegistrations} disabled={busy}>Registrations</Button>
+        <Button variant="secondary" onClick={() => void run({ published: !event.published })} disabled={busy}>
+          {event.published ? 'Unpublish' : 'Publish'}
+        </Button>
+        {event.status === 'open'
+          ? <Button variant="secondary" onClick={() => void run({ status: 'closed' })} disabled={busy}>Close event</Button>
+          : <Button variant="secondary" onClick={() => void run({ status: 'open' })} disabled={busy}>Open registration</Button>}
+      </div>
+    </li>
+  );
+}
+
+function PhotoChoice({ name, value, onChange, legend }: { name: string; value: string; onChange: (v: string) => void; legend: string }) {
+  return (
+    <fieldset className={s.photos}>
+      <legend className={a.label}>{legend}</legend>
+      <div className={s.photoGrid}>
+        {EVENT_PHOTOS.map((photo) => (
+          <label key={photo.name} className={s.photo}>
+            <input type="radio" name={name} value={photo.name} checked={value === photo.name} onChange={() => onChange(photo.name)} />
+            <img src={'/img/website/' + photo.name + '-1x.webp'} alt="" loading="lazy" />
+            <span>{photo.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function EventEditor({ initial, isNew, onSave, onCancel }: {
+  initial: EventDraft; isNew: boolean; onSave: (key: string, draft: EventDraft) => Promise<void>; onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [keyTouched, setKeyTouched] = useState(!isNew);
+  const [problems, setProblems] = useState<Partial<Record<DraftField, string>>>({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<EventDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  const field = (id: DraftField, label: string, input: ReactNode, help?: string) => (
+    <div className={s.field}>
+      <label className={a.label} htmlFor={'event-' + id}>{label}</label>
+      {help && <p className={a.muted} id={'event-' + id + '-help'}>{help}</p>}
+      {input}
+      <FieldError id={'event-' + id + '-error'}>{problems[id]}</FieldError>
+    </div>
+  );
+  const props = (id: DraftField, help?: boolean) => ({
+    id: 'event-' + id, className: a.input, 'aria-invalid': problems[id] ? true : undefined,
+    'aria-describedby': [help ? 'event-' + id + '-help' : '', problems[id] ? 'event-' + id + '-error' : ''].filter(Boolean).join(' ') || undefined,
+  });
+  async function save() {
+    const found = checkEventDraft(draft, isNew);
+    setProblems(found);
+    const first = (['key', 'title', 'startsAt', 'endsAt', 'meetLink', 'whatsappLink'] as DraftField[]).find((f) => found[f]);
+    if (first) document.getElementById('event-' + first)?.focus();
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    setError('');
+    try { await onSave(draft.key, draft); } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); }
+  }
+  return (
+    <form className={a.body} onSubmit={(e) => { e.preventDefault(); void save(); }} noValidate aria-label={isNew ? 'New event' : 'Edit event'}>
+      {field('title', 'Title', <input {...props('title')} value={draft.title} maxLength={80}
+        onChange={(e) => set({ title: e.target.value, ...(keyTouched ? {} : { key: slugify(e.target.value) }) })} />)}
+      {isNew && field('key', 'Web address', <input {...props('key', true)} value={draft.key} maxLength={60}
+        onChange={(e) => { setKeyTouched(true); set({ key: e.target.value.toLowerCase() }); }} />,
+        'The end of the event’s link: /events/' + (draft.key || 'pre-ramadan-2027') + '. It can’t change once saved.')}
+      <div className={s.field}>
+        <label className={a.label} htmlFor="event-subline">One line under the title</label>
+        <input id="event-subline" className={a.input} value={draft.subline} maxLength={140}
+          placeholder="Wednesday 30 December · 8:30pm WAT. Online and free." onChange={(e) => set({ subline: e.target.value })} />
+      </div>
+      <div className={s.field}>
+        <label className={a.label} htmlFor="event-description">What happens</label>
+        <p className={a.muted}>Short paragraphs, with an empty line between them. Shown above the form.</p>
+        <textarea id="event-description" className={a.textarea} rows={5} maxLength={4000} value={draft.description}
+          onChange={(e) => set({ description: e.target.value })} />
+      </div>
+      <div className={a.row2}>
+        {field('startsAt', 'Starts (Lagos time)', <input {...props('startsAt')} type="datetime-local" value={draft.startsAt}
+          onChange={(e) => set({ startsAt: e.target.value })} />)}
+        {field('endsAt', 'Ends (Lagos time)', <input {...props('endsAt')} type="datetime-local" value={draft.endsAt}
+          onChange={(e) => set({ endsAt: e.target.value })} />)}
+      </div>
+      {field('meetLink', 'Meeting link', <input {...props('meetLink', true)} type="url" inputMode="url" value={draft.meetLink}
+        placeholder="https://meet.google.com/…" onChange={(e) => set({ meetLink: e.target.value })} />,
+        'Shown only to people who have registered, and in their calendar.')}
+      {field('whatsappLink', 'WhatsApp group link', <input {...props('whatsappLink', true)} type="url" inputMode="url" value={draft.whatsappLink}
+        placeholder="https://chat.whatsapp.com/…" onChange={(e) => set({ whatsappLink: e.target.value })} />,
+        'Shown only after registering.')}
+      <PhotoChoice name="hero" legend="Main photo" value={draft.heroImage} onChange={(heroImage) => set({ heroImage })} />
+      <fieldset className={s.scenes}>
+        <legend className={a.label}>More scenes (optional, up to 3)</legend>
+        <p className={a.muted}>Each is a photo with a title and one line, after the first scene.</p>
+        {draft.scenes.map((scene, i) => (
+          <div key={i} className={s.scene}>
+            <label className={a.label} htmlFor={'scene-title-' + i}>Scene {i + 2} title</label>
+            <input id={'scene-title-' + i} className={a.input} value={scene.title} maxLength={80}
+              onChange={(e) => set({ scenes: draft.scenes.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })} />
+            <label className={a.label} htmlFor={'scene-text-' + i}>Scene {i + 2} line</label>
+            <input id={'scene-text-' + i} className={a.input} value={scene.text} maxLength={200}
+              onChange={(e) => set({ scenes: draft.scenes.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })} />
+            <label className={a.label} htmlFor={'scene-image-' + i}>Scene {i + 2} photo</label>
+            <select id={'scene-image-' + i} className={a.select} value={scene.image}
+              onChange={(e) => set({ scenes: draft.scenes.map((x, j) => (j === i ? { ...x, image: e.target.value } : x)) })}>
+              {EVENT_PHOTOS.map((photo) => <option key={photo.name} value={photo.name}>{photo.label}</option>)}
+            </select>
+            <Button variant="secondary" onClick={() => set({ scenes: draft.scenes.filter((_, j) => j !== i) })}>Remove scene {i + 2}</Button>
+          </div>
+        ))}
+        <FieldError id="event-scenes-error">{problems.scenes}</FieldError>
+        {draft.scenes.length < 3 && (
+          <Button variant="secondary" onClick={() => set({ scenes: [...draft.scenes, { title: '', text: '', image: draft.heroImage }] })}>Add a scene</Button>
+        )}
+      </fieldset>
+      {error && <p role="alert" className={s.error}>{error}</p>}
+      <div className={s.formActions}>
+        <Button type="submit" disabled={busy}>{busy ? 'Saving…' : isNew ? 'Save as draft' : 'Save changes'}</Button>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+      </div>
+      {isNew && <p className={a.muted}>A new event stays hidden until you publish it.</p>}
+    </form>
+  );
+}
+
+export function RegistrationsPanel({ title, data, onExport }: { title: string; data: EventRegistrations; onExport: () => void }) {
+  const [query, setQuery] = useState('');
+  const rows = searchRegistrations(data.registrations, query);
+  return (
+    <div className={a.body}>
+      <h2 className={s.h2}>{title}</h2>
+      <p className={s.count} aria-live="polite"><strong>{data.count}</strong> {data.count === 1 ? 'person has' : 'people have'} registered</p>
+      <div className={s.tools}>
+        <label className={s.search}>
+          <span>Search</span>
+          <input type="search" className={a.input} value={query} placeholder="Name, email or WhatsApp" onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <Button variant="secondary" disabled={data.count === 0} onClick={onExport}>Export CSV</Button>
+      </div>
+      {data.count === 0 && <p className={a.empty}>No one has registered yet.</p>}
+      {data.count > 0 && rows.length === 0 && <p className={a.empty}>No one matches “{query.trim()}”.</p>}
+      {rows.length > 0 && (
+        <ul className={s.list} aria-label="Registrations">
+          {rows.map((r) => (
+            <li key={r.email}>
+              <span className={s.name}>{r.first_name}</span>
+              <span className={s.line}>{r.email} · {r.whatsapp}</span>
+              <span className={s.line}>
+                {[r.reminder_ok && 'Reminders', r.contact_ok && 'Future events'].filter(Boolean).join(' · ') || 'No ticks'}
+                {r.source === 'import' ? ' · from the old page' : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function download(key: string, data: EventRegistrations) {
+  const blob = new Blob(['\uFEFF', registrationsCsv(data.registrations)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'wmt-' + key + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+type View = { kind: 'list' } | { kind: 'new' } | { kind: 'edit'; key: string } | { kind: 'registrations'; key: string };
+
+/** The whole screen, also used by tests and the /dev preview. */
+export function EventsAdmin({ events, actions, registrations }: {
+  events: AdminEventRow[]; actions: EventsActions; registrations: (event: AdminEventRow) => ReactNode;
+}) {
+  const [view, setView] = useState<View>({ kind: 'list' });
+  const back = () => setView({ kind: 'list' });
+  const current = 'key' in view ? events.find((e) => e.key === view.key) : undefined;
+  if (view.kind === 'new' || (view.kind === 'edit' && current)) {
+    return (
+      <>
+        <SubHeader title={view.kind === 'new' ? 'New event' : 'Edit event'} subline={current?.title ?? 'Saved as a draft'} onBack={back} />
+        <EventEditor initial={current ? draftFromEvent(current) : emptyEventDraft} isNew={view.kind === 'new'} onCancel={back}
+          onSave={async (key, draft) => { await actions.save(key, draft); back(); }} />
+      </>
+    );
+  }
+  if (view.kind === 'registrations' && current) {
+    return (
+      <>
+        <SubHeader title="Registrations" subline={current.title} onBack={back} />
+        {registrations(current)}
+      </>
+    );
+  }
+  return (
+    <>
+      <SubHeader title="Events" subline="Set up events and see who registered" backTo="/you" />
+      <div className={a.body}>
+        <div className={s.top}>
+          <p className={a.muted}>The home page shows the next published, open event. Close one when it’s over and the next takes its place.</p>
+          <Button onClick={() => setView({ kind: 'new' })}>New event</Button>
+        </div>
+        {events.length === 0 && <p className={a.empty}>No events yet.</p>}
+        <ul className={s.cards} aria-label="Events">
+          {events.map((event) => (
+            <EventCard key={event.key} event={event} actions={actions}
+              onEdit={() => setView({ kind: 'edit', key: event.key })}
+              onRegistrations={() => setView({ kind: 'registrations', key: event.key })} />
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+function LiveRegistrations({ event }: { event: AdminEventRow }) {
+  const list = useEventRegistrations(event.key, true);
+  if (list.isPending) return <ScreenSkeleton label="Loading registrations" hero={false} rows={4} />;
+  if (list.isError) return <div className={a.body}><p role="alert">We couldn’t load the registrations. Check your connection.</p></div>;
+  return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, list.data)} />;
+}
+
+/** /admin/events */
+export function Component() {
+  const space = useSpace();
+  const queryClient = useQueryClient();
+  const isAdmin = space.role === 'owner' || space.role === 'admin';
+  const list = useAdminEvents(isAdmin);
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: adminEventsKey });
+    await queryClient.invalidateQueries({ queryKey: eventsKey });
+  };
+  const actions: EventsActions = {
+    save: async (key, draft) => { await saveEvent(key, draft); await refresh(); },
+    set: async (key, change) => { await setEvent(key, change); await refresh(); },
+  };
+  if (!isAdmin) return <><SubHeader title="Events" backTo="/you" /><div className={a.body}><p className={a.empty}>Only the Space’s owner and admins see this.</p></div></>;
+  if (list.isPending) return <><SubHeader title="Events" backTo="/you" /><ScreenSkeleton label="Loading events" hero={false} rows={3} /></>;
+  if (list.isError) {
+    return (
+      <><SubHeader title="Events" backTo="/you" />
+        <div className={a.body}>
+          <p role="alert">We couldn’t load the events. Check your connection.</p>
+          <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button>
+        </div>
+      </>
+    );
+  }
+  return <EventsAdmin events={list.data} actions={actions} registrations={(event) => <LiveRegistrations event={event} />} />;
+}

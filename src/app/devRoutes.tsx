@@ -11,6 +11,9 @@ import { storeRoutes } from './storeRoutes';
  */
 export const devRoutes: RouteObject[] = [
   { path: '/dev/website', Component: Home },
+  // EVENTS: an event page with made-up data; registering saves nothing (?ended shows a closed event).
+  { path: '/dev/events/:key?', lazy: () => import('../routes/dev/EventPreview') },
+  { path: '/dev/admin-events', lazy: () => import('../routes/dev/AdminEventsPreview') },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/new-space', lazy: () => import('../routes/dev/NewSpacePreview') },

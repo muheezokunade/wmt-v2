@@ -111,10 +111,11 @@ export function Component() {
       lead={`Welcome back. Continue with Google or get your ${CODE_LENGTH}-digit code by email.`}
       footer={
         <>
+          {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. */}
+          New to WMT? <a href={JOIN_URL}>Join WMT 2027</a>
+          <br />
           {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
           <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />
-          <br />
-          New here? <a href={JOIN_URL}>Join WMT 2027</a>
         </>
       }
     >

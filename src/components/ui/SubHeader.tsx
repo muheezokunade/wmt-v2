@@ -9,6 +9,8 @@ type SubHeaderProps = {
   subline?: string;
   /** Where Back goes; without it, Back goes one step back in history. */
   backTo?: string;
+  /** Back as an action instead (a step inside one screen, like leaving an editor). */
+  onBack?: () => void;
   /** One optional text action on the right: Mark all read, Delete. */
   action?: { label: string; onClick: () => void };
   /** One optional 44px icon button after it (the reader's settings). */
@@ -16,7 +18,7 @@ type SubHeaderProps = {
 };
 
 /** Header of a screen one tap behind a tab (07 A3). */
-export function SubHeader({ title, subline, backTo, action, iconAction }: SubHeaderProps) {
+export function SubHeader({ title, subline, backTo, onBack, action, iconAction }: SubHeaderProps) {
   const navigate = useNavigate();
   return (
     <header className={s.subHeader}>
@@ -24,7 +26,7 @@ export function SubHeader({ title, subline, backTo, action, iconAction }: SubHea
         type="button"
         className={s.iconBtn}
         aria-label="Back"
-        onClick={() => (backTo ? navigate(backTo) : navigate(-1))}
+        onClick={() => (onBack ? onBack() : backTo ? navigate(backTo) : navigate(-1))}
       >
         <BackIcon />
       </button>

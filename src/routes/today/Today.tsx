@@ -33,6 +33,8 @@ import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
+import { BuddyCard } from './BuddyCard';
+import { buddyAction, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
@@ -133,6 +135,9 @@ export function Component() {
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
   const membership = useMembership(space.id, userId);
   const familyLive = useFamilySpace(space.id, userId);
+  // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
+  const buddy = myBuddy(query.data?.family);
+  const noteForMe = useBuddyNoteForMe(space.id, userId, buddy?.userId ?? null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
   const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
@@ -596,6 +601,9 @@ export function Component() {
             </div>
           </div>
         </section>
+
+        {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
+        <BuddyCard buddy={buddy} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
 
         {notice && (
           <p className={s.notice} role="alert">
