@@ -155,7 +155,8 @@
 }
 .button {
   background: white;
-  color: var(--ink);
+  /* The website is always dark, whatever look a member chose: --ink is white in Dusk, so a fixed dark ink. */
+  color: #171a20;
 }
 .ghost {
   background: #111a2dd9;
