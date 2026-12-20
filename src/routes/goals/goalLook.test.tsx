@@ -1,0 +1,125 @@
+// GOAL-LOOK (#27, Reviewer 20 Dec): the Add/Edit goal screen's new layout. Same data and save logic; only the layout
+// and look change: a ⋯ menu for Delete, caps section labels with help lines, a pillar track with icons, a −/+ target,
+// MUST as a pill, an empty state, a full-width Add an action, the Commitment window card and a pinned Save.
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as goals from '../../lib/goals';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/goals', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/goals')>();
+  return { ...real, saveGoal: vi.fn(), dropGoal: vi.fn() };
+});
+
+const FEB = '2027-02-01';
+const GOAL: goals.Goal = {
+  id: 'goal-1', month: FEB, pillar: 'faith', title: 'Pray all five on time', why: 'Salah first', target_value: 150,
+  target_unit: 'prayers on time', position: 0, dropped_from: null,
+  actions: [
+    { id: 't1', title: 'Pray Fajr on time', schedule: 'daily', days: null, anchor: 'at_time', at_time: '05:24', must: true },
+    { id: 't2', title: "Read 2 pages of Qur'an", schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: false },
+  ],
+};
+function open(path: string) {
+  const view = renderApp(path);
+  view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, FEB), [GOAL]);
+  return view;
+}
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2027, 1, 1, 9, 0)); // 1 Feb before noon: the window is open, so February's goal can change
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe('GOAL-LOOK: Add/Edit goal', () => {
+  it('GOAL-LOOK: Edit has the title, the subline and a ⋯ menu that holds Delete (no Delete link in the body)', async () => {
+    open('/goals/goal-1/edit');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Edit goal' })).toBeTruthy();
+    expect(await screen.findByText('Small actions. Meaningful progress.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Goal options' }));
+    const menu = screen.getByRole('dialog', { name: 'Goal options' });
+    expect(within(menu).getByRole('button', { name: 'Delete goal' }).hasAttribute('disabled')).toBe(false);
+    expect(within(menu).getByText('Its daily actions stop tomorrow. Your history stays.')).toBeTruthy();
+  });
+
+  it('GOAL-LOOK: deleting from the menu still asks first and drops the goal', async () => {
+    vi.mocked(goals.dropGoal).mockResolvedValue(undefined as never);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    open('/goals/goal-1/edit');
+    fireEvent.click(await screen.findByRole('button', { name: 'Goal options' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }));
+    await waitFor(() => expect(goals.dropGoal).toHaveBeenCalledWith('goal-1'));
+    expect(confirm).toHaveBeenCalledOnce();
+    confirm.mockRestore();
+  });
+
+  it('GOAL-LOOK: the sections are labelled, with their help lines', async () => {
+    open('/goals/new');
+    for (const label of ['Pillar', 'Your goal', 'Why it matters', 'Target this month', 'Daily actions']) {
+      expect((await screen.findAllByText(label)).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
+    expect(screen.getByText('What does success look like by the end of the month?')).toBeTruthy();
+    expect(screen.getByText('Small things you can show up for. They appear on Today.')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
+  });
+
+  it('GOAL-LOOK: the pillar is still one radio group of four', async () => {
+    const user = userEvent.setup();
+    open('/goals/new');
+    const group = await screen.findByRole('radiogroup', { name: 'Pillar' });
+    expect(within(group).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Faith', 'Health', 'Learning', 'Work']);
+    await user.click(within(group).getByRole('radio', { name: 'Work' }));
+    expect(within(group).getByRole('radio', { name: 'Work' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(group).getByRole('radio', { name: 'Faith' }).getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('GOAL-LOOK: − and + change the target, which can also be typed, and never goes below 0', async () => {
+    const user = userEvent.setup();
+    open('/goals/goal-1/edit');
+    const number = (await screen.findByLabelText('Target number')) as HTMLInputElement;
+    expect(number.value).toBe('150');
+    await user.click(screen.getByRole('button', { name: 'Raise the target' }));
+    expect(number.value).toBe('151');
+    await user.click(screen.getByRole('button', { name: 'Lower the target' }));
+    await user.click(screen.getByRole('button', { name: 'Lower the target' }));
+    expect(number.value).toBe('149');
+    await user.clear(number);
+    expect(number.value).toBe('');
+    expect(screen.getByRole('button', { name: 'Lower the target' }).hasAttribute('disabled')).toBe(true);
+    await user.type(number, '30');
+    expect(number.value).toBe('30');
+    expect((screen.getByLabelText('Target unit') as HTMLInputElement).value).toBe('prayers on time');
+  });
+
+  it('GOAL-LOOK: MUST is a pill on its action, and removing every action shows the empty state', async () => {
+    const user = userEvent.setup();
+    open('/goals/new');
+    expect(await screen.findByText('Big goals begin with small actions.').catch(() => null)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Remove action' }));
+    expect(screen.getByText('Big goals begin with small actions.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add an action' }));
+    expect(screen.getByLabelText('Action')).toBeTruthy();
+  });
+
+  it('GOAL-LOOK: the Commitment window card holds the window sentence, and Save says what it does', async () => {
+    open('/goals/goal-1/edit');
+    expect(await screen.findByText('Commitment window')).toBeTruthy();
+    expect(screen.getByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+    expect(screen.getAllByText('MUST', { selector: 'span' })).toHaveLength(1);
+  });
+
+  it('GOAL-LOOK: the screen has no tab bar, because Save is pinned to the bottom', async () => {
+    open('/goals/new');
+    await screen.findByRole('heading', { level: 1, name: 'New goal' });
+    expect(screen.queryByRole('navigation', { name: /tabs|main/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save goal' })).toBeTruthy();
+  });
+});

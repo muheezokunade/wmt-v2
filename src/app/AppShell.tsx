@@ -15,7 +15,8 @@ export function AppShell() {
   const admin = /^\/(admin\/|community\/moderation)/.test(pathname);
   // Short flows with their own way out and no tab bar: the Qur'an reader (finding 10) and
   // Close your day, with its sticky button (finding 30).
-  const flow = pathname === '/grow/quran/read' || pathname === '/today/close';
+  // GOAL-LOOK (#27, 20 Dec): Add and Edit goal pin their Save button to the bottom, so they have no tab bar either.
+  const flow = pathname === '/grow/quran/read' || pathname === '/today/close' || /^\/goals\/(?:new|[^/]+\/edit)$/.test(pathname);
   return (
     <div className={`${s.shell} ${admin ? s.adminShell : ''}`}>
       {admin && <AdminNav />}

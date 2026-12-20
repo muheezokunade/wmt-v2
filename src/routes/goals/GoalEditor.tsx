@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, SubHeader, Toggle } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle } from '../../components/ui';
+import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -83,6 +84,8 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   // PLACE-ACTIONS: an existing action's "When do you usually do this?", saved at once and from today.
   const [timeFor, setTimeFor] = useState<number | null>(null);
+  // GOAL-LOOK: the ⋯ menu, which holds Delete.
+  const [menu, setMenu] = useState(false);
   const motion = useMotion();
   const tick = useTick();
 
@@ -144,143 +147,176 @@ export function Component() {
     }
   }
 
+  const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
+  const windowText = !change.allowed
+    ? windowSentence(goalWindow(today))
+    : starts.toDateString() === today.toDateString()
+      ? `Changes start today, ${shortDay(starts)}.`
+      : starts.toDateString() === tomorrowOf(today).toDateString()
+        ? `Changes start tomorrow, ${shortDay(starts)}.`
+        : `Changes start on ${shortDay(starts)}.`;
+  const setTarget = (value: number) => update({ target_value: Math.min(TARGET_TOP, Math.max(0, value)) });
+
   return (
     <>
-      <SubHeader
-        title={draft.id ? 'Edit goal' : 'New goal'}
-        subline={draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : undefined}
-        backTo="/goals"
-      />
-      <div className={s.body}>
+      {/* GOAL-LOOK (#27, Reviewer 20 Dec): back on the left, ⋯ (Delete) on the right, a 24px title. */}
+      <header className={s.editorHead}>
+        <button type="button" className={s.headIcon} aria-label="Back" onClick={() => navigate('/goals')}>
+          <BackIcon />
+        </button>
+        <div className={s.headText}>
+          <h1 className={s.headTitle}>{draft.id ? 'Edit goal' : 'New goal'}</h1>
+          <p className={s.headSub}>{subline}</p>
+        </div>
         {draft.id && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <HoldButton bare className={`${s.textLink} ${s.danger}`} onConfirm={() => void onDelete(motion)} disabled={busy || !change.allowed}>
-              Delete
-            </HoldButton>
-          </div>
+          <button type="button" className={s.headIcon} aria-label="Goal options" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+            <DotsIcon />
+          </button>
         )}
+      </header>
+      {menu && draft.id && (
+        <Sheet title="Goal options" closeLabel="Cancel" onClose={() => setMenu(false)}>
+          <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); void onDelete(motion); }} disabled={busy || !change.allowed}>
+            Delete goal
+          </HoldButton>
+          <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(goalWindow(today))}</p>
+        </Sheet>
+      )}
 
-        <FieldHelp
-          label={
-            <span className={s.label} id="pillar-label">
-              Pillar
-            </span>
-          }
-          help={HELP.pillar}
-        />
-        <ChipGroup label="Pillar" single>
+      <div className={`${s.body} ${s.editorBody}`}>
+        <FieldHelp label={<span className={s.capsLabel} id="pillar-label">Pillar</span>} help={HELP.pillar} />
+        <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
-            <Chip key={p.id} mode="radio" selected={draft.pillar === p.id} onClick={() => update({ pillar: p.id })}>
-              {p.label}
-            </Chip>
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={draft.pillar === p.id}
+              className={s.pillarOption}
+              onClick={() => update({ pillar: p.id })}
+            >
+              <PillarIcon pillar={p.id} />
+              <span>{p.label}</span>
+            </button>
           ))}
-        </ChipGroup>
+        </div>
 
-        <FieldHelp
-          label={
-            <label className={s.label} htmlFor="goal-title">
-              Goal
-            </label>
-          }
-          help={HELP.goal}
-        />
-        <input
+        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-title">Your goal</label>} help={HELP.goal} />
+        <textarea
           id="goal-title"
-          className={s.input}
+          className={s.goalInput}
+          rows={1}
           placeholder="What do you want to achieve?"
           value={draft.title}
           maxLength={120}
-          onChange={(e) => update({ title: e.target.value })}
+          ref={grow}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+          onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); grow(e.target); }}
         />
 
-        <FieldHelp
-          label={
-            <label className={s.label} htmlFor="goal-why">
-              Why it matters to you
-            </label>
-          }
-          help={HELP.why}
-        />
+        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>} help={HELP.why} />
+        <p className={s.help}>What would reaching this goal mean to you?</p>
         <textarea
           id="goal-why"
-          className={s.textarea}
-          placeholder="This shows when you open the goal"
+          className={s.whyInput}
+          rows={2}
+          placeholder="This shows when you open the goal, to keep you going on the hard days."
           value={draft.why ?? ''}
           maxLength={500}
-          onChange={(e) => update({ why: e.target.value })}
+          ref={grow}
+          onChange={(e) => { update({ why: e.target.value }); grow(e.target); }}
         />
 
-        <FieldHelp label={<span className={s.label}>Target this month</span>} help={HELP.target} />
-        <div className={s.target}>
-          <input
-            aria-label="Target number"
-            className={s.input}
-            inputMode="numeric"
-            placeholder="150"
-            value={draft.target_value ? String(draft.target_value) : ''}
-            onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
-          />
-          <input
-            aria-label="Target unit"
-            className={s.input}
-            placeholder="prayers on time"
-            value={draft.target_unit}
-            maxLength={40}
-            onChange={(e) => update({ target_unit: e.target.value })}
-          />
-        </div>
-
-        <div className={s.sectionHead}>
-          <FieldHelp label={<h2>Daily actions</h2>} help={HELP.actions} />
-          <button
-            type="button"
-            className={s.textLink}
-            onClick={() => {
-              update({ actions: [...draft.actions, { ...NEW_ACTION }] });
-              setOpenAction(draft.actions.length);
-            }}
-          >
-            Add an action
+        <FieldHelp label={<span className={s.capsLabel} id="target-label">Target this month</span>} help={HELP.target} />
+        <p className={s.help}>What does success look like by the end of the month?</p>
+        <div className={s.stepper} role="group" aria-labelledby="target-label">
+          <button type="button" className={s.stepButton} aria-label="Lower the target" disabled={draft.target_value <= 0}
+            onClick={() => setTarget(draft.target_value - 1)}>
+            <span aria-hidden="true">−</span>
+          </button>
+          <div className={s.targetValue}>
+            <input
+              aria-label="Target number"
+              className={s.bigNumber}
+              inputMode="numeric"
+              placeholder="0"
+              size={Math.max(1, String(draft.target_value || '').length)}
+              value={draft.target_value ? String(draft.target_value) : ''}
+              onChange={(e) => update({ target_value: Number(e.target.value.replace(/\D/g, '').slice(0, 6)) || 0 })}
+            />
+            <input
+              aria-label="Target unit"
+              className={s.unitInput}
+              placeholder="prayers on time"
+              value={draft.target_unit}
+              maxLength={40}
+              onChange={(e) => update({ target_unit: e.target.value })}
+            />
+          </div>
+          <button type="button" className={s.stepButton} aria-label="Raise the target" disabled={draft.target_value >= TARGET_TOP}
+            onClick={() => setTarget(draft.target_value + 1)}>
+            <span aria-hidden="true">+</span>
           </button>
         </div>
 
-        {draft.actions.map((action, index) =>
-          openAction === index ? (
-            <ActionEditor
-              key={index}
-              action={action}
-              onChange={(patch) => updateAction(index, patch)}
-              onSaveTarget={draft.id && action.id ? async (target) => {
-                await setActionTarget(action.id!, target);
-                void queryClient.invalidateQueries({ queryKey: ['goals'] });
-                void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
-              } : undefined}
-              onDone={() => setOpenAction(null)}
-              onRemove={() => {
-                update({ actions: draft.actions.filter((_, i) => i !== index) });
-                setOpenAction(null);
-              }}
-            />
-          ) : (
-            <div key={index} className={s.actionRowWrap}>
-              <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
-                <span>
-                  <span className={s.actionName}>{action.title || 'New action'}</span>
-                  {cleanTarget(action.target) && <span className={s.when}>{cleanTarget(action.target)}</span>}
-                  <span className={s.when}>{actionWhen(action)}</span>
-                </span>
-                {action.must && <span className={s.must}>MUST</span>}
-              </button>
-              {draft.id && action.id && (
-                <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-                  </svg>
-                </button>
-              )}
+        <FieldHelp label={<span className={s.capsLabel}>Daily actions</span>} help={HELP.actions} />
+        <p className={s.help}>Small things you can show up for. They appear on Today.</p>
+        <div className={s.actionsCard}>
+          {draft.actions.length === 0 && (
+            <div className={s.actionsEmpty}>
+              <SproutIcon />
+              <p>Big goals begin with small actions.</p>
             </div>
-          ),
-        )}
+          )}
+          {draft.actions.map((action, index) =>
+            openAction === index ? (
+              <ActionEditor
+                key={index}
+                action={action}
+                onChange={(patch) => updateAction(index, patch)}
+                onSaveTarget={draft.id && action.id ? async (target) => {
+                  await setActionTarget(action.id!, target);
+                  void queryClient.invalidateQueries({ queryKey: ['goals'] });
+                  void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
+                } : undefined}
+                onDone={() => setOpenAction(null)}
+                onRemove={() => {
+                  update({ actions: draft.actions.filter((_, i) => i !== index) });
+                  setOpenAction(null);
+                }}
+              />
+            ) : (
+              <div key={index} className={s.actionRowWrap}>
+                <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
+                  <span>
+                    <span className={s.actionName}>{action.title || 'New action'}</span>
+                    {cleanTarget(action.target) && <span className={s.when}>{cleanTarget(action.target)}</span>}
+                    <span className={s.when}>{actionWhen(action)}</span>
+                  </span>
+                  {action.must && <span className={s.mustPill}>MUST</span>}
+                </button>
+                {draft.id && action.id && (
+                  <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>
+                    <DotsIcon size={18} />
+                  </button>
+                )}
+              </div>
+            ),
+          )}
+        </div>
+        <button
+          type="button"
+          className={s.addAction}
+          onClick={() => {
+            update({ actions: [...draft.actions, { ...NEW_ACTION }] });
+            setOpenAction(draft.actions.length);
+          }}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>Add an action</span>
+        </button>
 
         {timeFor !== null && draft.actions[timeFor]?.id && (
           <ActionTimeSheet
@@ -298,15 +334,13 @@ export function Component() {
           />
         )}
 
-        <p className={s.note}>
-          {!change.allowed
-            ? windowSentence(goalWindow(today))
-            : starts.toDateString() === today.toDateString()
-              ? `Changes start today, ${shortDay(starts)}.`
-              : starts.toDateString() === tomorrowOf(today).toDateString()
-                ? `Changes start tomorrow, ${shortDay(starts)}.`
-                : `Changes start on ${shortDay(starts)}.`}
-        </p>
+        <div className={s.windowCard}>
+          <CalendarIcon />
+          <p>
+            <strong>Commitment window</strong>
+            <span>{windowText}</span>
+          </p>
+        </div>
 
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
@@ -317,14 +351,61 @@ export function Component() {
             </ul>
           </div>
         )}
+      </div>
 
-        <div className={s.save}>
-          <Button block onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
-            {busy ? 'Saving…' : 'Save goal'}
-          </Button>
-        </div>
+      <div className={s.saveBar}>
+        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+          {busy ? 'Saving…' : draft.id ? 'Save changes' : 'Save goal'}
+        </Button>
       </div>
     </>
+  );
+}
+
+/** Grows a textarea to fit its words (the goal stays one line until it wraps). */
+function grow(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight}px`;
+}
+
+const TARGET_TOP = 100000;
+
+function DotsIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
+    </svg>
+  );
+}
+
+function PillarIcon({ pillar }: { pillar: GoalDraft['pillar'] }) {
+  const path = {
+    faith: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />,
+    health: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />,
+    learning: <><path d="M3 5.5c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1Z" /><path d="M12 6.5v13" /></>,
+    work: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 12h18" /></>,
+  }[pillar];
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {path}
+    </svg>
+  );
+}
+
+function SproutIcon() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21v-9" /><path d="M12 12C12 8 9 6 5 6c0 4 3 6 7 6Z" /><path d="M12 14c0-3.5 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5Z" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg className={s.windowIcon} width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" />
+    </svg>
   );
 }
 
