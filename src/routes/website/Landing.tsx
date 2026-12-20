@@ -3,6 +3,7 @@ import { imageSet } from './imageSet';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Logo } from '../../components/Logo';
+import { useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
 
 const nav = [
@@ -79,6 +80,8 @@ export function SiteNav() {
       <nav className={s.links} aria-label="Website">
         <NavLinks />
       </nav>
+      {/* EVENTS (onboarding): a new person always sees how to sign up. */}
+      <Link to="/join/2027" className={s.joinNav}>Join WMT</Link>
       <Link to="/signin" className={s.signIn}>Sign in</Link>
       <MenuSheet />
     </header>
@@ -119,8 +122,9 @@ const scenes = [
     sub: 'Start the year with people who’ll check on you.',
     art: 'hero',
     button: 'Join WMT 2027',
-    other: 'Goal-Setting Night',
-    to: '/goal-setting-night',
+    // EVENTS: the next open event (from the database), or no second button when none is open.
+    other: '',
+    to: '',
   },
   {
     title: 'Every day counts',
@@ -174,6 +178,7 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
 }
 
 export function Landing() {
+  const [next] = useUpcoming(1);
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
@@ -196,16 +201,22 @@ export function Landing() {
               </div>
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
-                <div className={s.buttons}>
+                <div className={s.buttons + (i === 0 && !next ? ' ' + s.single : '')}>
                   <Link
                     className={s.button}
                     to={i === 1 ? '/how-it-works' : '/join/2027'}
                   >
                     {scene.button}
                   </Link>
-                  <Link className={s.ghost} to={scene.to}>
-                    {scene.other}
-                  </Link>
+                  {i === 0 ? next && (
+                    <Link className={s.ghost} to={'/events/' + next.key}>
+                      {next.title}
+                    </Link>
+                  ) : (
+                    <Link className={s.ghost} to={scene.to}>
+                      {scene.other}
+                    </Link>
+                  )}
                 </div>
                 {i === 0 && (
                   <small>

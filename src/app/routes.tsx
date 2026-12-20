@@ -21,7 +21,9 @@ export const routes: RouteObject[] = [
   { path: '/manifesto', Component: ManifestoPage },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
-  { path: '/goal-setting-night', lazy: () => import('../routes/website/GoalNight').then(({ GoalNight }) => ({ Component: GoalNight })) },
+  // EVENTS: every event is data (Admin › Events); Goal-Setting Night is the first.
+  { path: '/events/:key', lazy: () => import('../routes/website/EventPage').then(({ EventPage }) => ({ Component: EventPage })) },
+  { path: '/goal-setting-night', element: <Navigate to="/events/goal-setting-night-2027" replace /> },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),
@@ -72,6 +74,8 @@ export const routes: RouteObject[] = [
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
+          // EVENTS: create, edit, publish and close events; who registered.
+          { handle: { title: "Events · Admin" }, path: '/admin/events', lazy: () => import('../routes/admin/Events') },
           // D-12: free days (DEC-17).
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.

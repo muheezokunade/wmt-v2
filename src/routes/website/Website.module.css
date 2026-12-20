@@ -139,6 +139,22 @@
   grid-template-columns: 1fr 1fr;
   gap: 0.6rem;
 }
+/* EVENTS: the home page's first scene with no open event has one button. */
+.buttons.single { grid-template-columns: minmax(0, 21rem); justify-content: center; }
+/* EVENTS (onboarding): "Join WMT" next to "Sign in", so a new person sees how to sign up. */
+.joinNav {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 14px;
+  border-radius: var(--radius-button);
+  background: white;
+  color: var(--ink) !important;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
 .button,
 .ghost {
   display: inline-flex;
@@ -278,7 +294,10 @@
   .nav > .links {
     display: none;
   }
-  .signIn { margin-left: auto; }
+  /* EVENTS: Join WMT takes the free space; Sign in sits beside it. */
+  .nav { gap: 0.5rem; }
+  .joinNav { padding: 0 10px; }
+  .signIn { margin-left: 0; }
   .menu {
     display: block;
   }

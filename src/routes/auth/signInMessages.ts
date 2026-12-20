@@ -19,7 +19,8 @@ export const RESEND_STEPS_SECONDS = [RESEND_SECONDS, 120, 300];
 export const CODE_MINUTES = 10;
 
 /** Opens the season join page. /join/2027 moves into v2 with G-14; until then it is on the website. */
-export const JOIN_URL = 'https://wemovetomorrow.com/2027';
+// EVENTS (onboarding): the join page on this same site, so staging and previews stay on their own copy.
+export const JOIN_URL = '/join/2027';
 
 const EMAIL_KEY = 'wmt.signin.email';
 const SENT_AT_KEY = 'wmt.signin.sent_at';

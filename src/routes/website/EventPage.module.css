@@ -1,0 +1,49 @@
+/* EVENTS (#27, Reviewer 20 Dec): the register section under an event's scenes, in the join page's colours. */
+.register {
+  --field-help-ink: #fff;
+  background: #152740;
+  color: white;
+  scroll-margin-top: 1rem;
+}
+.registerBody {
+  width: min(100%, 31rem);
+  margin: auto;
+  padding: clamp(2.5rem, 8vh, 4.5rem) 1.2rem clamp(2.5rem, 8vh, 4.5rem);
+  display: grid;
+  gap: 1rem;
+}
+.registerBody h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.when { margin: 0; font-weight: 700; color: #ffc904; }
+.about { display: grid; gap: 0.75rem; }
+.about p { margin: 0; line-height: 1.6; color: #ffffffd9; }
+.ticks { display: grid; gap: 0.5rem; margin: 0; padding: 0; border: 0; }
+.ticks legend { padding: 0; margin-bottom: 0.25rem; font-weight: 700; }
+.tick { display: flex; align-items: flex-start; gap: 0.6rem; min-height: 44px; padding-top: 0.6rem; line-height: 1.4; }
+.tick input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: #ffc904; }
+.small { margin: 0; font-size: 0.875rem; color: #ffffffb3; line-height: 1.5; }
+.done { display: grid; gap: 0.75rem; }
+.done h3 { margin: 0; font-size: 1.5rem; font-weight: 600; }
+.done p { margin: 0; color: #ffffffd9; }
+.link { color: white; overflow-wrap: anywhere; }
+.ended {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-button);
+  background: #0a132ad9;
+  font-weight: 700;
+  text-align: center;
+}
+.status { min-height: 60vh; display: grid; place-content: center; gap: 1rem; padding: 2rem 1.2rem; text-align: center; }
+.status h1 { margin: 0; font-size: clamp(1.75rem, 5vw, 2.75rem); font-weight: 600; }
+.status p { margin: 0; color: #ffffffd9; }
+.upcoming { display: grid; gap: 0.5rem; margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.upcoming li { display: grid; gap: 0.125rem; }
+.upcoming a { font-weight: 700; }
+.upcoming span { color: #ffffffb3; font-size: 0.9375rem; }

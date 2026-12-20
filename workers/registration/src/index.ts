@@ -1,22 +1,10 @@
-export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_SERVICE_KEY: string;
-  ALLOWED_ORIGINS: string;
-  ALLOW_PREVIEW_ORIGINS?: string;
-  REGISTRATION_LIMIT: { limit(input: { key: string }): Promise<{ success: boolean }> };
-}
+import { handleEvents, isEventRoute } from './events';
+import { allowedOrigin, type Env } from './shared';
+
+export type { Env } from './shared';
 
 const ROUTE = '/v1/register';
 const MAX_BODY_BYTES = 4_096;
-const PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.wmt-v2\.pages\.dev$/;
-
-function allowedOrigin(request: Request, env: Env) {
-  const origin = request.headers.get('Origin');
-  if (!origin) return null;
-  const configured = env.ALLOWED_ORIGINS.split(',').map((value) => value.trim());
-  return configured.includes(origin) || (env.ALLOW_PREVIEW_ORIGINS === 'true' && PREVIEW_ORIGIN.test(origin))
-    ? origin : null;
-}
 
 async function readRegistration(request: Request) {
   const reader = request.body?.getReader();
@@ -101,6 +89,7 @@ export async function handleRegistration(request: Request, env: Env, send = fetc
 
 export default {
   fetch(request: Request, env: Env) {
-    return handleRegistration(request, env);
+    // EVENTS: event sign-ups and their calendar files share the origin rules and the rate limit.
+    return isEventRoute(request) ? handleEvents(request, env) : handleRegistration(request, env);
   },
 };
