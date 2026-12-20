@@ -26,7 +26,7 @@ on:
       step:
         description: "Which step"
         type: choice
-        options: [check, notify, quran, registration, payments, watchdog, owner, move, buddies]
+        options: [check, notify, quran, registration, payments, watchdog, owner, move, buddies, oneoff]
         default: check
       send:
         description: "notify only: send notifications (leave off to deploy it dry)"
@@ -34,6 +34,10 @@ on:
         default: false
       first_name:
         description: "owner only: the member's first name on production (must match exactly one WMT member)"
+        required: false
+        default: ""
+      script:
+        description: "oneoff only: file name in scripts/oneoff/ (e.g. 2026-12-20-buddies.sql), reviewed and merged first"
         required: false
         default: ""
       apply:
@@ -91,7 +95,7 @@ jobs:
           fi
           echo "Production project confirmed."
       - name: Production service key (masked)
-        if: inputs.step != 'check' && inputs.step != 'owner' && inputs.step != 'buddies'
+        if: inputs.step != 'check' && inputs.step != 'owner' && inputs.step != 'buddies' && inputs.step != 'oneoff'
         run: |
           service=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json --reveal \
             | jq -r '([.[] | select(.name == "service_role")] + [.[] | select(.type == "secret")]) | .[0].api_key // empty')
@@ -99,7 +103,7 @@ jobs:
           echo "::add-mask::$service"
           echo "SERVICE_KEY=$service" >> "$GITHUB_ENV"
       - name: Database address (masked)
-        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'buddies'
+        if: inputs.step == 'check' || inputs.step == 'owner' || inputs.step == 'move' || inputs.step == 'buddies' || inputs.step == 'oneoff'
         env:
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: bash scripts/backup/db-url.sh
@@ -261,6 +265,17 @@ jobs:
           echo "apply: $APPLY"
           # The pooler drops PGOPTIONS, so the setting goes in the same session before the file.
           psql "$DB_URL" -c "select set_config('buddies_again.apply', '$APPLY', false)" -f scripts/migration/buddies-again.sql
+
+      # ---- oneoff: a reviewed SQL file from scripts/oneoff/ ------------------------------------
+      - name: Run a one-off SQL file on production
+        if: inputs.step == 'oneoff'
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          if ! [[ "$SCRIPT" =~ ^[A-Za-z0-9._-]+\.sql$ ]] || [ ! -f "scripts/oneoff/$SCRIPT" ]; then
+            echo "::error::script must be a file name in scripts/oneoff/"; exit 1
+          fi
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
 
       # ---- move ------------------------------------------------------------------------------
       - name: Move old-app members into production (export, accounts, move, compare)
