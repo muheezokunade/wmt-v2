@@ -33,6 +33,7 @@
   --look-round-border: rgba(28,36,51,.06);
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
+  --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
   --look-box-past: rgba(28,36,51,.07);
   --look-box-ink: #fff;
   --look-face: #fff;
@@ -90,6 +91,7 @@
   --look-round-border: rgba(255,255,255,.28);
   --look-round-shadow: 0 0 transparent;
   --look-box: rgba(255,255,255,.06);
+  --look-post: #211e27; /* the old .06 white over the page, made solid (#616) */
   --look-box-past: rgba(255,255,255,.14);
   --look-box-ink: #141118;
   --look-face: rgba(255,255,255,.20);

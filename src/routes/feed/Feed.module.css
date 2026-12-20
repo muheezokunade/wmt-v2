@@ -264,7 +264,7 @@
 .start {
   margin: 0 calc(-1 * var(--page-x));
   padding: 12px var(--page-x) 4px;
-  background: var(--surface);
+  background: var(--look-post, var(--surface));
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
