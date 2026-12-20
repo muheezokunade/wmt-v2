@@ -91,4 +91,15 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
     const tint = mix(orange, hex(dawn, 'look-base')!, 0.12);
     expect(ratio(brightness(mix(hex(dawn, 'ink')!, tint, Number(soft))), brightness(tint))).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('A11Y-COMPOSE-5: the prompt over the empty writing box meets 4.5:1 on the rant tint in Dawn and Dusk', () => {
+    expect(compose).toContain(':global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.hintBig, .hintSmall) { color: var(--ink-muted); }');
+    for (const look of ['dawn', 'dusk']) {
+      const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+      const muted = /--ink-muted: rgba\((\d+),(\d+),(\d+),([\d.]+)\);/.exec(palette)!;
+      const fg = [muted[1], muted[2], muted[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+      const tint = mix(orange, hex(palette, 'look-base')!, 0.12);
+      expect(ratio(brightness(mix(fg, tint, Number(muted[4]))), brightness(tint)), look).toBeGreaterThanOrEqual(4.5);
+    }
+  });
 });

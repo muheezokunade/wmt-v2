@@ -110,6 +110,8 @@
 .boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: color-mix(in srgb, var(--ink) 60%, transparent); }
 /* In the looks, 60% ink was 3.8:1 on the tint (a11y-compose-goal, Reviewer 20 Dec). Plain stays as it was. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .boxFoot { color: var(--ink-soft); }
+/* The prompt over the empty box was 45% ink: 2.6:1 in Dawn, 4.3:1 in Dusk (signed-in TH-01 check). Plain stays. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.hintBig, .hintSmall) { color: var(--ink-muted); }
 
 .tools { display: flex; align-items: center; gap: 4px; }
 .tool { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
