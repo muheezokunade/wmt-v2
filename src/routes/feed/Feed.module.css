@@ -258,3 +258,32 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) :global([role="tablist"]) + .body { padding-top: 14px; }
 /* Room above the minaret where the circles would be. */
 .noFamily { padding-top: 1.5rem; }
+
+/* RANT-LINKEDIN (#27, 20 Dec): posts 10px apart, and the start-a-post card above them. */
+.feed { gap: 10px; }
+.start {
+  margin: 0 calc(-1 * var(--page-x));
+  padding: 12px var(--page-x) 4px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.startTop { display: flex; align-items: center; gap: 10px; }
+.startAvatar {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700;
+}
+.startBox {
+  flex: 1; min-width: 0; min-height: var(--tap); padding: 0 16px; text-align: left;
+  border: 1px solid var(--field-border); border-radius: var(--radius-pill, 999px);
+  background: var(--look-secondary, var(--surface)); color: var(--ink-muted); font: inherit; font-size: .9375rem; cursor: pointer;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.startMore { width: var(--tap); height: var(--tap); flex: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
+.quickButton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 4px;
+  border: 0; border-radius: var(--radius-button); background: transparent; color: var(--ink-soft); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer;
+}
+.quickButton svg { color: var(--look-label, var(--ink-muted)); }
+.sheetLink { display: flex; align-items: center; min-height: var(--tap); color: var(--ink); font-weight: 700; text-decoration: none; }

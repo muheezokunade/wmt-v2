@@ -5,7 +5,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
-import { useMyInitials } from '../../lib/you';
+import { useMyInitials, useProfile } from '../../lib/you';
 import { initials, useMyFamily } from '../../lib/families';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
@@ -13,12 +13,14 @@ import { VoiceNotes } from '../community/VoiceNotes';
 import { SeasonsTab } from '../seasons/SeasonsTab';
 import s from '../feed/Feed.module.css';
 
+// RANT-LINKEDIN (#27, 20 Dec): All first, then the four walls as filter pills; the other sections stay on the row.
 const sections = [
-  { id: 'rant', label: 'Rant' },
+  { id: 'all', label: 'All' },
+  { id: 'rant', label: 'Rants' },
   { id: 'dua', label: "Du'a" },
-  { id: 'seasons', label: 'Seasons' },
   { id: 'wins', label: 'Wins' },
   { id: 'deeds', label: 'Good deeds' },
+  { id: 'seasons', label: 'Seasons' },
   { id: 'family', label: 'Family' },
   { id: 'voices', label: 'Voice notes' },
   { id: 'announcement', label: 'Announcements' },
@@ -27,6 +29,7 @@ const sections = [
 export function Component() {
   const unread = useUnreadCount();
   const myInitials = useMyInitials();
+  const firstName = useProfile(useAuth().user?.id ?? null).data?.first_name ?? null;
   const { id: space } = useSpace();
   const user = useAuth().user?.id ?? null;
   const family = useMyFamily(space, user);
@@ -36,7 +39,7 @@ export function Component() {
   const themed = useThemed();
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
-  const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'rant';
+  const tab = sections.find((t) => t.id === params.get('tab'))?.id ?? 'all';
   const active = tab !== 'family' && tab !== 'seasons' && tab !== 'voices';
   const feed = useFeed(space, tab, page, session, active);
   const write = useCommunityWrite();
@@ -49,7 +52,7 @@ export function Component() {
         initials={myInitials}
         add={{
           label: 'New post',
-          onClick: () => navigate('/community/new?kind=' + tab),
+          onClick: () => navigate('/community/new?kind=' + (['rant', 'dua', 'wins', 'deeds', 'announcement'].includes(tab) ? tab : 'rant')),
         }}
       />
       {/* UI audit finding 16: the story row keeps its 104px while it loads, so the tabs don't jump. */}
@@ -84,6 +87,7 @@ export function Component() {
       {themed && !family.isLoading && !family.data && <div data-sky-end="" ref={skyEnd} className={s.noFamily} />}
       <Tabs
         label="Community sections"
+        variant="pills"
         tabs={sections}
         value={tab}
         onChange={(id) => {
@@ -95,6 +99,9 @@ export function Component() {
         feed.data ? (
           <FeedView
             kind={tab}
+            me={{ firstName, initials: myInitials }}
+            onCompose={(kind) => navigate('/community/new?kind=' + kind)}
+            savedTo="/community/saved"
             feed={feed.data}
             write={write}
             page={page}

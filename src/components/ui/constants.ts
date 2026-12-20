@@ -24,6 +24,17 @@ export function reactionCountText(kind: PostKind, count: number) {
   return `${count} ${count === 1 ? k.one : k.noun}`;
 }
 
+/** What follows "You" or "You and 3 others" on the counts line (RANT-LINKEDIN). */
+const AFTER_YOU: Record<PostKind, string> = { rant: 'felt this', dua: 'prayed', wins: 'said MashaAllah', deeds: 'tried this' };
+
+/** RANT-LINKEDIN: "You and 11 others felt this" once she has reacted; otherwise the count as before. */
+export function reactionLine(kind: PostKind, count: number, reacted: boolean) {
+  if (!reacted) return reactionCountText(kind, count);
+  const others = Math.max(0, count - 1);
+  if (others === 0) return `You ${AFTER_YOU[kind]}`;
+  return `You and ${others} ${others === 1 ? 'other' : 'others'} ${AFTER_YOU[kind]}`;
+}
+
 /** The five tabs (07 Part B). Tab 4 is Grow (Qur'an, Learn, Money), not Learn. */
 export const TABS = [
   { label: 'Today', to: '/today' },

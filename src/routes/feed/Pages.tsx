@@ -17,7 +17,7 @@ import {
   type ReviewPost,
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
-import { FeedCard } from './Feed';
+import { FeedCard, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
 
@@ -533,4 +533,38 @@ function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
     return () => URL.revokeObjectURL(objectUrl);
   }, [blob]);
   return url ? <img src={url} alt={label} /> : null;
+}
+
+/** RANT-LINKEDIN: Saved posts (/community/saved), newest saved first; Save on a post adds or removes it. */
+export function SavedView({ posts, write, base = '/community' }: { posts: PhotoPost[]; write: CommunityWrite; base?: string }) {
+  return (
+    <>
+      <SubHeader title="Saved posts" subline="Only you see these" backTo={base} />
+      <div className={`${s.body} ${s.feed}`}>
+        {posts.length ? posts.map((post) => <FeedCard key={post.id} post={post} write={write} base={base} />)
+          : <p>Nothing saved yet. Tap Save on a post to keep it here.</p>}
+      </div>
+    </>
+  );
+}
+
+export function Saved() {
+  const { id: space } = useSpace();
+  const user = useAuth().user?.id;
+  const write = useCommunityWrite();
+  const query = useQuery({
+    queryKey: ['community', space, user, 'saved'],
+    enabled: !!user,
+    queryFn: () => communityRpc<PhotoPost[]>('my_saved_posts', { p_space: space }),
+  });
+  if (!query.data)
+    return (
+      <>
+        <SubHeader title="Saved posts" backTo="/community" />
+        <p className={s.body} role={query.isError ? 'alert' : 'status'}>
+          {query.isError ? 'Couldn’t load your saved posts.' : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
+        </p>
+      </>
+    );
+  return <SavedView posts={query.data} write={write} />;
 }
