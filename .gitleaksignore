@@ -3,3 +3,5 @@
 1d7d40fe6950fce8c4473fd9f8cf6ce0662934f7:workers/notify/src/webpush.test.ts:generic-api-key:51
 # A localStorage key name, not a credential.
 bf3b1a8aa9aaf595fe949f76c79a994fb8d91d8b:src/lib/ticks.ts:generic-api-key:11
+# A made-up uuid test value named `token` in the EVENTS Worker test (#625), replaced in ab4a40266; not a credential.
+4b271aff28b9a7fc575dde6cbd5613ef6a2a650f:workers/registration/src/events.test.ts:generic-api-key:9
