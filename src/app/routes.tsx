@@ -21,6 +21,7 @@ export const routes: RouteObject[] = [
   { path: '/manifesto', Component: ManifestoPage },
   { path: '/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: JoinSeason })) },
   { path: '/2027', element: <Navigate to="/join/2027" replace /> },
+  { path: '/goal-setting-night', lazy: () => import('../routes/website/GoalNight').then(({ GoalNight }) => ({ Component: GoalNight })) },
   {
     // Signed-in members of a Space only (F-06); everyone else goes to sign in.
     lazy: () => import('./AppGate').then(({ AppGate }) => ({ Component: AppGate })),

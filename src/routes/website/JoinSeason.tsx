@@ -89,7 +89,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         ) : step === 3 ? (
           <>
             <h1>Your place is saved</h1>
-            <p>Goal-Setting Night is Wednesday 30 December at 8pm WAT.</p>
+            <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>
             {group && (
               <a
                 className={s.button}
@@ -100,6 +100,9 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 Join the WhatsApp group
               </a>
             )}
+            <a className={s.ghost} href="/goal-setting-night.ics" download>
+              Add to my calendar
+            </a>
             <Link className={s.ghost} to="/">
               Back to WMT
             </Link>
@@ -198,7 +201,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
               )}
             </form>
             <p className={s.center}>
-              Goal-Setting Night · Wed 30 Dec · 8pm WAT
+              Goal-Setting Night · Wed 30 Dec · 8:30pm WAT
             </p>
             <p className={s.center}>
               Already a member? <Link to="/signin">Sign in</Link> ·{' '}
