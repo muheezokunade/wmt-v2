@@ -20,8 +20,8 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--look-orange, #e0703d);
-  /* Dark ink on the orange: white was 2.69:1 (a11y-compose-goal, Reviewer 20 Dec). */
-  color: var(--look-orange-ink, var(--ink));
+  /* Dark ink on the looks' orange: white was 2.69:1 (a11y-compose-goal, Reviewer 20 Dec). Plain stays as it was. */
+  color: var(--look-orange-ink, #fff);
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -107,7 +107,9 @@
 .hint { position: absolute; top: 22px; left: 22px; right: 22px; pointer-events: none; }
 .hintBig { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 700; color: color-mix(in srgb, var(--ink) 45%, transparent); }
 .hintSmall { margin: 10px 0 0; font-size: var(--fs-body); color: color-mix(in srgb, var(--ink) 45%, transparent); }
-.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: var(--ink-soft); } /* 60% ink was 3.8:1 on the tint */
+.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: color-mix(in srgb, var(--ink) 60%, transparent); }
+/* In the looks, 60% ink was 3.8:1 on the tint (a11y-compose-goal, Reviewer 20 Dec). Plain stays as it was. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .boxFoot { color: var(--ink-soft); }
 
 .tools { display: flex; align-items: center; gap: 4px; }
 .tool { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }

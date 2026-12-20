@@ -73,7 +73,7 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
   };
 
   it('A11Y-COMPOSE-1: Publish is drawn in --look-orange-ink, which meets 4.5:1 on the orange', () => {
-    expect(rule('.publish')).toMatch(/color: var\(--look-orange-ink, var\(--ink\)\);/);
+    expect(rule('.publish')).toMatch(/color: var\(--look-orange-ink, #fff\);/);
     expect(orange).toBe('ff742c');
     for (const look of ['dawn', 'dusk']) {
       const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
@@ -84,7 +84,7 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
   });
 
   it('A11Y-COMPOSE-2: the subline under the writing box meets 4.5:1 on the rant tint in Dawn', () => {
-    const foot = /color: ([^;]+);/.exec(compose.split('\n.boxFoot {')[1] ?? '')?.[1] ?? '';
+    const foot = /color: ([^;]+);/.exec(compose.split(':global(html:is([data-look="dawn"], [data-look="dusk"])) .boxFoot {')[1] ?? '')?.[1] ?? '';
     expect(foot).toBe('var(--ink-soft)');
     const dawn = css.split('[data-look="dawn"] {')[1]?.split('}')[0] ?? '';
     const soft = /--ink-soft: rgba\(28,36,51,([\d.]+)\);/.exec(dawn)?.[1];
