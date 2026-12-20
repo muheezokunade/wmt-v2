@@ -35,3 +35,26 @@ describe('TH-01 solid palette text (photo and glass are checked separately)', ()
     }
   });
 });
+
+// Reviewer on #616 (20 Dec): the translucent --surface let the sky photo show through the first post's header.
+describe('RANT-LINKEDIN-R1 community posts sit on an opaque card in Dawn and Dusk', () => {
+  const social = readFileSync('src/components/ui/Social.module.css', 'utf8');
+  const feed = readFileSync('src/routes/feed/Feed.module.css', 'utf8');
+  const rule = (file: string, selector: string) => file.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+
+  it('the post and the start-a-post card are drawn on --look-post', () => {
+    expect(rule(social, '.post')).toMatch(/background: var\(--look-post, var\(--surface\)\);/);
+    expect(rule(feed, '.start')).toMatch(/background: var\(--look-post, var\(--surface\)\);/);
+  });
+
+  it.each(['dawn', 'dusk'])('%s: --look-post is a solid colour that its text reads on', (look) => {
+    const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+    const post = /--look-post: #([0-9a-f]{6}|[0-9a-f]{3});/i.exec(palette)?.[1];
+    expect(post, `${look}: --look-post must be a solid hex colour`).toBeDefined();
+    for (const fg of ['ink', 'look-label', 'look-accent-text']) {
+      const hex = new RegExp(`--${fg}: #([0-9a-f]{6}|[0-9a-f]{3});`, 'i').exec(palette)?.[1];
+      const [a, b] = [brightness(hex!), brightness(post!)];
+      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), `${look}: ${fg} on --look-post`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});

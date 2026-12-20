@@ -32,6 +32,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(win.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
     await expect(win.getByText('MashaAllah, that’s the push I needed.')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // RANT-LINKEDIN-R1 (Reviewer on #616): the start card and every post are opaque, so no photo shows behind their text.
+    const posts = page.getByRole('article').filter({ has: page.getByRole('button', { name: /^(Save|Saved)$/ }) });
+    await expect(posts.first()).toBeVisible();
+    const seeThrough = await posts.or(start).evaluateAll((els) => els
+      .map((el) => getComputedStyle(el).backgroundColor)
+      .filter((colour) => { const alpha = /rgba?\([^)]*,\s*([\d.]+)\)$/.exec(colour)?.[1]; return colour === 'transparent' || (alpha !== undefined && Number(alpha) < 1); }));
+    expect(seeThrough, `${look}: see-through cards`).toEqual([]);
     await checkScreen(page, testInfo, seen, `rant-linkedin-${look}`, 'Community');
     await noAxeFailures(page, 'feed');
 

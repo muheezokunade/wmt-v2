@@ -1,8 +1,8 @@
-/* RANT-LINKEDIN (Muheez's mockup, 20 Dec): each post edge to edge on --surface, a line above and below, 10px apart. */
+/* RANT-LINKEDIN (Muheez's mockup, 20 Dec): each post edge to edge on an opaque --look-post (Plain: --surface), a line above and below, 10px apart. */
 .post {
   margin: 0 calc(-1 * var(--page-x));
   padding: 14px 0 6px;
-  background: var(--surface);
+  background: var(--look-post, var(--surface));
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
