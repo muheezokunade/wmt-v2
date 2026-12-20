@@ -106,6 +106,7 @@ as $$
            order by e.starts_at, e.key
            limit least(greatest(coalesce(p_limit, 3), 1), 10)) e
 $$;
+revoke execute on function public.public_events(integer) from public;
 grant execute on function public.public_events(integer) to anon, authenticated;
 
 create function public.next_event()
@@ -117,6 +118,7 @@ set search_path = ''
 as $$
   select public.public_events(1) -> 0
 $$;
+revoke execute on function public.next_event() from public;
 grant execute on function public.next_event() to anon, authenticated;
 
 -- One published event's page, whatever its status (a closed event's page says it has ended). Null when not found.
@@ -129,6 +131,7 @@ set search_path = ''
 as $$
   select private.event_public(e) from public.events e where e.key = p_key and e.published
 $$;
+revoke execute on function public.event_page(text) from public;
 grant execute on function public.event_page(text) to anon, authenticated;
 
 create function public.register_event(
