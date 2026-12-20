@@ -84,3 +84,16 @@ test('EVENTS: the site nav shows Join WMT next to Sign in, and sign-in offers "N
   await expect(page.getByText('New to WMT?')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Join WMT 2027' })).toHaveAttribute('href', '/join/2027');
 });
+
+// FIX-JOIN-WMT (Muheez, 20 Dec, phone screenshot): in Dusk --ink is white, which made the white "Join WMT" button
+// white on white. Every white button on the website keeps dark text whatever the look: --ink is forced to white here.
+test('EVENTS: white buttons on the website keep dark text in Dusk', async ({ page }) => {
+  await page.goto('/dev/events');
+  await expect(page.getByRole('link', { name: 'Join WMT', exact: true })).toBeVisible();
+  await page.evaluate(() => document.documentElement.style.setProperty('--ink', '#ffffff'));
+  const colours = await page.evaluate(() => [...document.querySelectorAll('a, button')]
+    .filter((el) => getComputedStyle(el).backgroundColor === 'rgb(255, 255, 255)' && el.getClientRects().length > 0)
+    .map((el) => ({ text: (el as HTMLElement).innerText.trim(), colour: getComputedStyle(el).color })));
+  expect(colours.map((c) => c.text)).toContain('Join WMT');
+  for (const c of colours) expect(c.colour, c.text).not.toBe('rgb(255, 255, 255)');
+});

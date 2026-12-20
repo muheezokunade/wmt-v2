@@ -150,7 +150,8 @@
   padding: 0 14px;
   border-radius: var(--radius-button);
   background: white;
-  color: var(--ink) !important;
+  /* Like .button (#634): the website is always dark, but --ink is white in Dusk, so a fixed dark ink. */
+  color: #171a20 !important;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
