@@ -37,3 +37,68 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('dialog', { name: 'Goal options' }).getByRole('button', { name: 'Delete goal' })).toBeVisible();
   });
 }
+
+// Reviewer's four fixes on #615 (20 Dec), measured in the browser at 360 and 390 wide.
+for (const width of [360, 390]) {
+  test.describe(`GOAL-LOOK fixes at ${width}`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test('GOAL-LOOK-R1: the target number is 44px, weight 300, -0.04em', async ({ page }) => {
+      await page.goto('/dev/goals/g1/edit');
+      const number = page.getByRole('textbox', { name: 'Target number' });
+      await expect(number).toBeVisible();
+      const style = await number.evaluate((el) => {
+        const c = getComputedStyle(el);
+        return { size: c.fontSize, weight: c.fontWeight, spacing: parseFloat(c.letterSpacing) };
+      });
+      expect(style.size).toBe('44px');
+      expect(style.weight).toBe('300');
+      expect(style.spacing).toBeCloseTo(-1.76, 1);
+    });
+
+    test('GOAL-LOOK-R2: all four pillar labels show in full', async ({ page }) => {
+      await page.goto('/dev/goals/new');
+      const radios = page.getByRole('radiogroup', { name: 'Pillar' }).getByRole('radio');
+      await expect(radios).toHaveCount(4);
+      const cut = await radios.evaluateAll((els) => els.flatMap((el) => {
+        const label = el.querySelector('span')!;
+        const box = el.getBoundingClientRect();
+        const text = label.getBoundingClientRect();
+        const clipped = label.scrollWidth > label.clientWidth + 1 || text.left < box.left - 1 || text.right > box.right + 1;
+        return clipped ? [label.textContent] : [];
+      }));
+      expect(cut).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+
+    test('GOAL-LOOK-R3: the goal starts one line tall and Why about two', async ({ page }) => {
+      await page.goto('/dev/goals/new');
+      const goal = page.getByRole('textbox', { name: 'Your goal' });
+      const why = page.getByRole('textbox', { name: 'Why it matters' });
+      await expect(goal).toBeVisible();
+      expect((await goal.boundingBox())!.height).toBeLessThan(56);
+      expect((await why.boundingBox())!.height).toBeLessThan(72);
+      await goal.fill('Pray all five prayers on time every day this month, with the sunnah prayers too');
+      expect((await goal.boundingBox())!.height).toBeGreaterThan(56);
+    });
+
+    test('GOAL-LOOK-R4: "Add an action" has its icon and a gap, and nothing hides behind Save', async ({ page }) => {
+      await page.goto('/dev/goals/g1/edit');
+      const add = page.getByRole('button', { name: 'Add an action' });
+      const gap = await add.evaluate((el) => {
+        const icon = el.querySelector('svg');
+        const text = el.querySelector('span');
+        if (!icon || !text) return -1;
+        return text.getBoundingClientRect().left - icon.getBoundingClientRect().right;
+      });
+      expect(gap).toBeGreaterThanOrEqual(6);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.mouse.move(width / 2, 400);
+      await page.mouse.wheel(0, 5000);
+      const saveTop = (await page.getByRole('button', { name: 'Save changes' }).boundingBox())!.y - 12;
+      const card = (await page.getByText('Commitment window').locator('xpath=ancestor::div[1]').boundingBox())!;
+      expect(card.y + card.height).toBeLessThanOrEqual(saveTop);
+    });
+  });
+}
