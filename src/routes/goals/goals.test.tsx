@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
@@ -128,7 +128,7 @@ describe('Add or edit a goal (D-01)', () => {
     vi.mocked(goals.saveGoal).mockResolvedValue('new-goal');
     withGoals('/goals/new', { [JAN]: [GOAL] });
     await user.click(await screen.findByRole('radio', { name: 'Health' }));
-    await user.type(screen.getByLabelText('Goal'), 'Walk every day');
+    await user.type(screen.getByLabelText('Your goal'), 'Walk every day');
     await user.type(screen.getByLabelText('Target number'), '30');
     await user.type(screen.getByLabelText('Target unit'), 'walks');
     await user.type(screen.getByLabelText('Action'), 'Walk 20 minutes');
@@ -159,8 +159,10 @@ describe('Add or edit a goal (D-01)', () => {
   it('an existing goal is locked mid-month: Save and Delete are off and the window is explained', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
     expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(true);
+    // GOAL-LOOK: Delete is in the ⋯ menu now.
+    fireEvent.click(screen.getByRole('button', { name: 'Goal options' }));
+    expect(within(screen.getByRole('dialog', { name: 'Goal options' })).getByRole('button', { name: 'Delete goal' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('PLACE-ACTIONS: mid-month, with the goal locked, its action\'s time of day still changes at once, from today', async () => {
@@ -184,7 +186,7 @@ describe('Add or edit a goal (D-01)', () => {
     const feb = { ...GOAL, month: '2027-02-01' };
     withGoals('/goals/goal-1/edit', { '2027-02-01': [feb] });
     expect(await screen.findByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Save goal' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(goals.saveGoal).toHaveBeenCalled());
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1].actions.map((a) => a.id)).toEqual(['t1', 't2']);
   });
@@ -213,7 +215,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
     expect(walk.getAttribute('href')).toBe('/goals/new?month=2027-02-01&template=walk');
     expect(screen.getByRole('link', { name: 'Write my own' })).toBeTruthy();
     await user.click(walk);
-    expect(((await screen.findByLabelText('Goal')) as HTMLInputElement).value).toBe('Walk every day');
+    expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Walk every day');
     expect(screen.getByText('Changes start tomorrow, Mon 1 Feb.')).toBeTruthy();
   });
 
@@ -225,7 +227,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
     expect(screen.getByRole('button', { name: 'Confirm February plan' }).hasAttribute('disabled')).toBe(true);
     await user.click(screen.getByRole('button', { name: /Add a new goal/ }));
     await user.click(screen.getByRole('link', { name: /Sleep earlier/ }));
-    expect(((await screen.findByLabelText('Goal')) as HTMLInputElement).value).toBe('Sleep earlier');
+    expect(((await screen.findByLabelText('Your goal')) as HTMLInputElement).value).toBe('Sleep earlier');
     expect(screen.getByRole('button', { name: 'Save goal' }).hasAttribute('disabled')).toBe(false);
     expect(screen.getByText('Changes start on Mon 1 Feb.')).toBeTruthy();
   });
