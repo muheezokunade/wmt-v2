@@ -6,36 +6,38 @@ import s from './Website.module.css';
 
 /** GSN-PAGE (Muheez, 19 Dec): Goal-Setting Night, in the home page's scenes: one photo, one line, two buttons. */
 const WHATSAPP = 'https://chat.whatsapp.com/GOa5HllIyD5BNxTe30kqNe';
-type Action = { label: string; to: string; external?: boolean; download?: boolean };
+/** Android and Google users: the event straight into Google Calendar. iPhones open the .ics in Calendar. */
+const GOOGLE_CALENDAR = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=WMT+Goal-Setting+Night&dates=20261230T193000Z%2F20261230T203000Z&details=Plan+your+2027+with+WMT.+Join+on+Google+Meet%3A+https%3A%2F%2Fmeet.google.com%2Fjnr-knyb-wja.+WhatsApp+group%3A+https%3A%2F%2Fchat.whatsapp.com%2FGOa5HllIyD5BNxTe30kqNe&location=https%3A%2F%2Fmeet.google.com%2Fjnr-knyb-wja';
+type Action = { label: string; to: string; external?: boolean; file?: boolean };
 const scenes: Array<{ title: string; sub: string; art: string; main: Action; other: Action; note?: string }> = [
   {
     title: 'Goal-Setting Night',
     sub: 'Wednesday 30 December · 8:30pm WAT. Online and free.',
     art: 'gsn-hero',
-    main: { label: 'Save my seat', to: '/join/2027' },
-    other: { label: 'Add to calendar', to: '/goal-setting-night.ics', download: true },
-    note: 'One evening to plan your 2027, together.',
+    main: { label: 'Join the WhatsApp group', to: WHATSAPP, external: true },
+    other: { label: 'Add to calendar', to: '/goal-setting-night.ics', file: true },
+    note: 'Free, and open to everyone. No sign-up needed: join the group for the link.',
   },
   {
     title: 'Look back on 2026',
     sub: 'An honest hour on what worked, what didn’t, and why.',
     art: 'gsn-reflect',
-    main: { label: 'Save my seat', to: '/join/2027' },
+    main: { label: 'Join the WhatsApp group', to: WHATSAPP, external: true },
     other: { label: 'Read our manifesto', to: '/manifesto' },
   },
   {
     title: 'Plan 2027 together',
     sub: 'Set your goals for Faith, Health, Learning and Work, with people setting theirs beside you.',
     art: 'gsn-together',
-    main: { label: 'Save my seat', to: '/join/2027' },
-    other: { label: 'Join the WhatsApp group', to: WHATSAPP, external: true },
+    main: { label: 'Add to calendar', to: '/goal-setting-night.ics', file: true },
+    other: { label: 'Add to Google Calendar', to: GOOGLE_CALENDAR, external: true },
   },
   {
     title: 'Start on 1 January',
     sub: 'Leave with your first week of daily actions, ready to tick.',
     art: 'gsn-dawn',
-    main: { label: 'Save my seat', to: '/join/2027' },
-    other: { label: 'Add to calendar', to: '/goal-setting-night.ics', download: true },
+    main: { label: 'Join WMT 2027', to: '/join/2027' },
+    other: { label: 'Join the WhatsApp group', to: WHATSAPP, external: true },
   },
 ];
 
@@ -62,7 +64,8 @@ function Art({ name, opening }: { name: string; opening: boolean }) {
 
 function Go({ action, className }: { action: Action; className?: string }) {
   if (action.external) return <a className={className} href={action.to} target="_blank" rel="noopener noreferrer">{action.label}</a>;
-  if (action.download) return <a className={className} href={action.to} download>{action.label}</a>;
+  // No download attribute: iPhones then save the file instead of offering "Add to Calendar".
+  if (action.file) return <a className={className} href={action.to}>{action.label}</a>;
   return <Link className={className} to={action.to}>{action.label}</Link>;
 }
 

@@ -16,6 +16,11 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Calendar invite: served as a calendar so phones offer to add it (not save it as a file).
+/goal-setting-night.ics
+  Content-Type: text/calendar; charset=utf-8
+  Cache-Control: no-cache
+
 /sw.js
   Cache-Control: no-cache
 
