@@ -60,7 +60,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `admin-events-${look}`, 'Events');
     await noAxeFailures(page, 'admin events');
     await page.getByRole('button', { name: 'New event' }).click();
-    await expect(page.getByLabel('Title')).toBeVisible();
+    await expect(page.getByLabel('Title', { exact: true })).toBeVisible();
     await noAxeFailures(page, 'new event');
   });
 }
