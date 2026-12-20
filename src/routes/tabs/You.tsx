@@ -184,6 +184,7 @@ export function Component() {
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
+          {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
           {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
           {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}

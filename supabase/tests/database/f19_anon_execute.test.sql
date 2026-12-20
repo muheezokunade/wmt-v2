@@ -15,6 +15,9 @@ insert into f19_allow values ('public.verify_certificate(p_code text)');
 -- G-05b: the merch store sells to people without an account. store_catalogue shows what is on sale (nothing while the
 -- store is closed); store_order shows one receipt to whoever has its 128-bit code, without the buyer's details.
 insert into f19_allow values ('public.store_catalogue()'), ('public.store_order(p_code text)');
+-- EVENTS: the public event pages and the home page read published events without signing in, never with the Meet or
+-- WhatsApp links (those come only from register_event, which is service_role only).
+insert into f19_allow values ('public.public_events(p_limit integer DEFAULT 3)'), ('public.next_event()'), ('public.event_page(p_key text)'), ('public.event_going(p_key text)');
 
 create temp view f19_definer as
   select p.oid, n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as name, n.nspname

@@ -4,7 +4,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { BeltProgression, Landing, SiteNav as Navigation, Footer as SiteFooter } from './Landing';
 import { RoutedLinks, type Props } from './WebsiteNavigation';
 import { MANIFESTO_TITLE, ManifestoText } from '../manifesto/ManifestoText';
+import { useUpcoming } from '../../lib/publicEvents';
+import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
+import e from './EventPage.module.css';
 
 function RouterLink(props: Props) {
   return <Link {...props} />;
@@ -23,6 +26,25 @@ export function Footer() {
   return <RoutedLinks link={RouterLink}><SiteFooter /></RoutedLinks>;
 }
 
+/** EVENTS: the next one to three open events, from the database. Nothing when none is open. */
+function Upcoming() {
+  const events = useUpcoming(3);
+  if (events.length === 0) return null;
+  return (
+    <>
+      <h2 id="upcoming">Upcoming</h2>
+      <ul className={e.upcoming}>
+        {events.map((event) => (
+          <li key={event.key}>
+            <Link to={'/events/' + event.key}>{event.title}</Link>
+            <span>{eventWhen(event.starts_at)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 const info: Record<string, { title: string; body: ReactNode }> = {
   about: {
     title: 'About We Move Tomorrow',
@@ -35,14 +57,7 @@ const info: Record<string, { title: string; body: ReactNode }> = {
         <p>
           <Link to="/manifesto">Read our manifesto</Link>
         </p>
-        <h2 id="goal-setting-night">Goal-Setting Night</h2>
-        <p>
-          Wednesday 30 December 2026 at 8:30pm WAT. Bring one thing you want to
-          change, and we’ll help you turn it into a plan you can start.
-        </p>
-        <p>
-          <Link to="/goal-setting-night">See the night and add it to your calendar</Link>
-        </p>
+        <Upcoming />
       </>
     ),
   },
