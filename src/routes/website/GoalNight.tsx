@@ -60,7 +60,7 @@ function Art({ name, opening }: { name: string; opening: boolean }) {
   </picture>;
 }
 
-function Go({ action, className }: { action: Action; className: string }) {
+function Go({ action, className }: { action: Action; className?: string }) {
   if (action.external) return <a className={className} href={action.to} target="_blank" rel="noopener noreferrer">{action.label}</a>;
   if (action.download) return <a className={className} href={action.to} download>{action.label}</a>;
   return <Link className={className} to={action.to}>{action.label}</Link>;
