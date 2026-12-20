@@ -107,11 +107,11 @@ test('G-01: photo Rants load in view, swipe, and open the caption in place', asy
   await expect.poll(() => photos.evaluate((node) => Math.round(node.scrollLeft / node.clientWidth * 100))).toBe(100);
   await photos.press('ArrowLeft');
   await expect(post.getByText('1/2', { exact: true })).toBeVisible();
-  // Two lines, then all of it, without leaving the feed.
-  const caption = post.getByText('Sat in traffic for 3 hours');
+  // RANT-LINKEDIN: four lines, then "…see more" opens all of it, without leaving the feed.
+  const caption = post.getByText(/^Sat in traffic for 3 hours/);
   const before = (await caption.boundingBox())!.height;
-  await post.getByRole('button', { name: /more of Aisha/ }).click();
-  await expect(post.getByRole('button', { name: /more of Aisha/ })).toHaveCount(0);
+  await post.getByRole('button', { name: '…see more' }).click();
+  await expect(post.getByRole('button', { name: '…see more' })).toHaveCount(0);
   expect((await caption.boundingBox())!.height).toBeGreaterThan(before);
   await expect(page).toHaveURL(/\/photos$/);
   // Further down: four photos, and quick key presses add up.
