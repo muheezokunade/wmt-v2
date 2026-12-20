@@ -100,7 +100,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 Join the WhatsApp group
               </a>
             )}
-            <a className={s.ghost} href="/goal-setting-night.ics" download>
+            <a className={s.ghost} href="/goal-setting-night.ics">
               Add to my calendar
             </a>
             <Link className={s.ghost} to="/">
