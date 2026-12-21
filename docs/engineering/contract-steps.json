@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "kind": "table",
+    "name": "tasks",
+    "problem": "column excused",
+    "reason": "EXCUSED-PRIVATE (Fable audit H1, 21 Dec): privacy fix, contract on purpose. The old Goals screen reads tasks.excused and fails until the app release that follows the migration (same night, after the 11pm lock); the new app reads marks through my_excused_actions(). Remove this entry after that release."
+  }
+]
