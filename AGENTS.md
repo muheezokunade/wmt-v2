@@ -40,6 +40,10 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 - The production database goes first: a release whose migrations production lacks is held until they're applied.
 - One-off scripts that change data (`scripts/oneoff/`) wait for the full end-to-end run before merge. Read-only ones may merge on the build check.
 
+## Public logs (Fable audit, 21 Dec)
+
+The repo and its Actions logs are public. Never put a member's name, email, phone or per-person status in a commit title, a #27 comment, a test fixture taken from production, or anything a workflow prints. One-off scripts on production print counts only (go-live refuses scripts that mention name, email or phone columns); a `.private.sql` one-off may list members because go-live encrypts its whole output to the Reviewer's certificate (`ops/oneoff-recipient.pem`).
+
 ## Hard rules
 - **Staging only.** Never touch production (the project ref `hnrqxljywcecfucvtyrh`, live keys, production data) without Muheez.
 - **No secrets anywhere**: not in code, commits, PRs, #27 or logs. Use GitHub secrets and variables; mask anything you print.
