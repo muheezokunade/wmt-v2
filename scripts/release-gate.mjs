@@ -44,6 +44,8 @@ export function pagesApi({ token, account, project, fetcher = fetch }) {
   return {
     /** The deployment production serves now. */
     current: async () => (await call(''))?.canonical_deployment?.id ?? null,
+    /** The commit production serves now (RELEASE-SAFETY: a second nightly try releases nothing new). */
+    currentCommit: async () => (await call(''))?.canonical_deployment?.deployment_trigger?.metadata?.commit_hash ?? null,
     rollback: (id) => call(`/deployments/${encodeURIComponent(id)}/rollback`, 'POST'),
   };
 }
@@ -94,6 +96,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       console.log(`Smoke passed: ${a}`);
     } else {
       const api = pagesApi({ token: process.env.CLOUDFLARE_API_TOKEN, account: process.env.CLOUDFLARE_ACCOUNT_ID, project });
+      if (command === 'current-commit') {
+        console.log((await api.currentCommit()) ?? '');
+        return;
+      }
       if (command === 'current') {
         console.log((await api.current()) ?? '');
       } else if (command === 'guard') {
