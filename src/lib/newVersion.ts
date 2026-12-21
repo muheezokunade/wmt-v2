@@ -22,3 +22,23 @@ export function reloadOnceForNewVersion(storage: Storage = sessionStorage, reloa
   reload();
   return true;
 }
+
+const RETRIES = 'wmt.bootRetries';
+
+/**
+ * 21 Dec (a member, after a deploy): the one reload above can land while the host is still putting the
+ * new version out, so the files fail again and the member was left on "Something went wrong". At boot,
+ * keep trying a few more times, a few seconds apart, before giving up. Returns the wait in ms before the
+ * next reload, or null when it has tried enough (4 times in 2 minutes).
+ */
+export function nextBootRetry(storage: Storage = sessionStorage, now = Date.now()): number | null {
+  let tries: number[] = [];
+  try {
+    tries = (JSON.parse(storage.getItem(RETRIES) ?? '[]') as number[]).filter((t) => now - t < 120_000);
+  } catch {
+    tries = [];
+  }
+  if (tries.length >= 4) return null;
+  storage.setItem(RETRIES, JSON.stringify([...tries, now]));
+  return [3_000, 5_000, 8_000, 12_000][tries.length] ?? 12_000;
+}

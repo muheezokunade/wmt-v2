@@ -5,7 +5,7 @@ import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
-import { isChunkError, reloadOnceForNewVersion } from './lib/newVersion';
+import { isChunkError, nextBootRetry, reloadOnceForNewVersion } from './lib/newVersion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -53,7 +53,28 @@ void boot().catch(async (error: unknown) => {
       // No service worker access: the reload alone still asks the host for the new page.
     }
     if (reloadOnceForNewVersion()) return;
+    // The new version may still be going out: say so, and try again by itself a few more times.
+    const wait = nextBootRetry();
+    if (wait !== null) {
+      appRoot.render(<BootNotice title="WMT is updating" lead="A new version is arriving. This takes a few seconds." busy />);
+      window.setTimeout(() => window.location.reload(), wait);
+      return;
+    }
   }
-  appRoot.render(<main style={{ padding: '2rem' }}><h1>Something went wrong</h1>
-    <button type="button" onClick={() => window.location.reload()}>Try again</button></main>);
+  appRoot.render(<BootNotice title="WMT couldn't open" lead="Check your connection, then try again." />);
 });
+
+/** Shown before the app's own styles load, so it carries its own (Dawn colours). */
+function BootNotice({ title, lead, busy = false }: { title: string; lead: string; busy?: boolean }) {
+  return (
+    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: '2rem', background: '#f7f1e8', color: '#1f2328', fontFamily: 'system-ui, -apple-system, sans-serif', textAlign: 'center' }}>
+      <div style={{ maxWidth: 320 }}>
+        <h1 style={{ fontSize: '1.4rem', margin: '0 0 .5rem' }}>{title}</h1>
+        <p role="status" style={{ margin: '0 0 1.25rem', color: '#555b63' }}>{busy ? `${lead} Refreshing by itself…` : lead}</p>
+        <button type="button" onClick={() => window.location.reload()} style={{ font: 'inherit', fontWeight: 600, padding: '.75rem 1.5rem', borderRadius: 999, border: 0, background: '#171a20', color: '#fff' }}>
+          Try again now
+        </button>
+      </div>
+    </main>
+  );
+}
