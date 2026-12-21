@@ -34,6 +34,12 @@ Each task has one **Owner** on the tracker: `Codex`, `Claude` (the Claude Code b
 - Never edit a migration that's already on main; add a new one.
 - Functions: `security definer`, `set search_path = ''`, check the caller (`private.current_user_id()`, `private.require_admin`), and `revoke ... from public, anon`.
 
+## Releases (RELEASE-SAFETY, 21 Dec)
+
+- Merges to main go live at the 23:10 Lagos nightly release, after the 11pm lock. Only a real member-facing breakage gets **URGENT** in its PR title, which releases at once.
+- The production database goes first: a release whose migrations production lacks is held until they're applied.
+- One-off scripts that change data (`scripts/oneoff/`) wait for the full end-to-end run before merge. Read-only ones may merge on the build check.
+
 ## Hard rules
 - **Staging only.** Never touch production (the project ref `hnrqxljywcecfucvtyrh`, live keys, production data) without Muheez.
 - **No secrets anywhere**: not in code, commits, PRs, #27 or logs. Use GitHub secrets and variables; mask anything you print.
