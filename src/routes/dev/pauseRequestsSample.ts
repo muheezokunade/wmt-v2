@@ -55,7 +55,7 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
       id: 'p2', status: 'waiting', start_day: addDays(today, 3), end_day: addDays(today, 4), effective_from: null, all_actions: false,
       reason: 'Recovering from a sprained ankle, so no gym this week.', note: null, photo_file_id: null,
       created_at: new Date().toISOString(), decided_at: null, by_admin: false,
-      member: { id: 'u2', first_name: 'Tunde', time_zone: 'Africa/Lagos' }, family: 'Sabr', actions: ['Gym session', 'Morning walk'],
+      member: { id: 'u2', first_name: 'Tunde', time_zone: 'Africa/Lagos' }, family: 'Sabr', actions: ['Gym session', 'Morning walk'], overdue: ['missed_day', 'fee'],
       history: { pauses: [{ start_day: addDays(today, -40), end_day: addDays(today, -31) }], partial_pauses: 1, leave_days: 3, pardons: 2, missed_days: 6 },
     },
     {

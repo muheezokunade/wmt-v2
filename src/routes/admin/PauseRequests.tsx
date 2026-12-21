@@ -24,6 +24,12 @@ function Photo({ id }: { id: string }) {
   );
 }
 
+const OVERDUE = { missed_day: 'a missed-day item', fee: 'their membership fee' } as const;
+function Overdue({ kinds }: { kinds: NonNullable<AdminPauseRequest['overdue']> }) {
+  if (!kinds.length) return null;
+  return <p className={s.overdue}>Has something overdue: {kinds.map((k) => OVERDUE[k]).join(' and ')}</p>;
+}
+
 function History({ h }: { h: AdminPauseRequest['history'] }) {
   const pauses = h.pauses.length ? h.pauses.map((p) => pauseDates(p.start_day, p.end_day)).join('; ') : 'none';
   return (
@@ -67,6 +73,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      <Overdue kinds={r.overdue ?? []} />
       <History h={r.history} />
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -133,7 +140,9 @@ function PauseAMember() {
       </select>
       <label className={s.label} htmlFor="pause-member-reason">Reason (at least {MIN_REASON} characters)</label>
       <textarea id="pause-member-reason" className={s.textarea} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      <div style={{ marginTop: 12 }}>
+        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>

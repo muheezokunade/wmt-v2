@@ -49,3 +49,23 @@ end;
 $$;
 revoke all on function public.discard_pause_photo(uuid) from public, anon;
 grant execute on function public.discard_pause_photo(uuid) to authenticated;
+
+-- 3. PAUSE-OVERDUE (Muheez, 22 Dec): she can ask for a pause while something is overdue, and the admin deciding it
+--    sees that, by kind only: 'missed_day' (a voice note or donation owed for a missed day) or 'fee' (her membership).
+--    Only on a waiting request, and only through this function, which require_admin guards.
+do $$
+declare
+  f constant regprocedure := 'public.pause_requests_for_admin(uuid)';
+  def text := pg_get_functiondef(f);
+  old constant text := $o$             'history', jsonb_build_object($o$;
+begin
+  if (length(def) - length(replace(def, old, ''))) <> length(old) then
+    raise exception 'PAUSE-OVERDUE: % has changed; update this migration', f;
+  end if;
+  execute replace(def, old, $n$             'overdue', case when r.status = 'waiting' then (
+               select coalesce(jsonb_agg(k.kind order by k.kind desc), '[]'::jsonb) from (
+                 select distinct case when exists (select 1 from public.subscriptions s where s.id = o.id)
+                                      then 'fee' else 'missed_day' end as kind
+                   from private.overdue_items(r.space_id, r.user_id, private.rules_now()) o) k) else '[]'::jsonb end,
+$n$ || old);
+end $$;

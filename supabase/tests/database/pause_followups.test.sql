@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(12);
+select plan(18);
 
 insert into auth.users (id, email) select ('af600000-0000-4000-8000-0000000000e' || n)::uuid, 'pfu-' || n || '@example.test' from generate_series(1, 2) n;
 update public.profiles set time_zone = 'UTC' where id::text like 'af600000-%';
@@ -56,6 +56,29 @@ select results_eq($$ select id from private.files_due_for_deletion(5000) where i
   'PAUSE-FOLLOWUPS-11: the photo no request uses is due for deletion; the one in use is kept');
 select ok(not has_function_privilege('anon', 'public.cancel_booked_pause(uuid)', 'execute') and not has_function_privilege('anon', 'public.discard_pause_photo(uuid)', 'execute'),
   'PAUSE-FOLLOWUPS-12: nobody signed out can call either');
+
+-- PAUSE-OVERDUE. e3 is an admin; e1 and e2 share a family.
+insert into auth.users (id, email) values ('af600000-0000-4000-8000-0000000000e3', 'pfu-3@example.test');
+insert into public.memberships (space_id, user_id, role) values ('af600000-0000-4000-8000-0000000000a1', 'af600000-0000-4000-8000-0000000000e3', 'admin');
+create function pg_temp.overdue() returns text language sql as $$
+  select string_agg((r ->> 'status') || ' ' || (r ->> 'overdue'), '; ' order by r ->> 'status')
+    from jsonb_array_elements(public.pause_requests_for_admin('af600000-0000-4000-8000-0000000000a1')) r $$;
+create function pg_temp.admin_sees() returns text language plpgsql as $$
+declare v text; begin perform pg_temp.act_as(3); v := pg_temp.overdue(); reset role; return v; end $$;
+
+select is(pg_temp.admin_sees(), 'approved []; waiting []', 'PAUSE-OVERDUE-1: nothing owed, nothing shown');
+insert into public.miss_items (space_id, owner_id, member_id, day, kind, due_at, min_seconds) values
+  ('af600000-0000-4000-8000-0000000000a1', 'af600000-0000-4000-8000-0000000000e1', 'af600000-0000-4000-8000-0000000000e1', '2027-03-10', 'reflection_note', '2027-03-11 08:00+00', 300);
+select is(pg_temp.admin_sees(), 'approved []; waiting []', 'PAUSE-OVERDUE-2: nor something that isn''t due yet');
+update public.miss_items set due_at = '2027-03-10 08:00+00' where owner_id = 'af600000-0000-4000-8000-0000000000e1';
+select is(pg_temp.admin_sees(), 'approved []; waiting ["missed_day"]', 'PAUSE-OVERDUE-3: a missed-day item past its time, on the request that waits only');
+update public.subscriptions set status = 'past_due', grace_ends_at = '2027-03-09 08:00+00' where user_id = 'af600000-0000-4000-8000-0000000000e1';
+select is(pg_temp.admin_sees(), 'approved []; waiting ["missed_day", "fee"]', 'PAUSE-OVERDUE-4: and an unpaid fee');
+select pg_temp.act_as(2);
+select throws_ok($$ select pg_temp.overdue() $$, '42501', 'not_allowed', 'PAUSE-OVERDUE-5: another member can''t see any of it');
+select is((select count(*)::int from jsonb_object_keys(coalesce(public.my_pause_requests('af600000-0000-4000-8000-0000000000a1') -> 0, '{}')) k where k = 'overdue'), 0,
+  'PAUSE-OVERDUE-6: it isn''t in what a member reads');
+reset role;
 
 select * from finish();
 rollback;

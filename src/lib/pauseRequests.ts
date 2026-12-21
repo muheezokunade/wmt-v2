@@ -41,6 +41,8 @@ export type AdminPauseRequest = {
   member: { id: string; first_name: string | null; time_zone: string | null };
   family: string | null;
   actions: string[];
+  /** PAUSE-OVERDUE: what she owes now, by kind only, while the request waits. */
+  overdue?: Array<'missed_day' | 'fee'>;
   history: {
     pauses: Array<{ start_day: string; end_day: string }>;
     partial_pauses: number;

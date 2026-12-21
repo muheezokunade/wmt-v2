@@ -114,12 +114,19 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     const user = userEvent.setup();
     openPause();
     await user.type(await screen.findByLabelText('Reason'), reason);
-    const box = () => screen.getByLabelText(/^Photo/) as HTMLInputElement;
-    await user.upload(box(), new File(['x'], 'ticket.png', { type: 'image/png' }));
-    expect(box().files).toHaveLength(1);
+    const box = () => screen.getByLabelText(/^(Add a|Change the) photo/) as HTMLInputElement;
+    const ticket = new File(['x'], 'ticket.png', { type: 'image/png' });
+    await user.upload(box(), ticket);
+    expect(screen.getByText('ticket.png')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByText('ticket.png')).toBeNull();
+    expect(box().files).toHaveLength(0);
+    await user.upload(box(), ticket);
     await user.click(screen.getByRole('button', { name: 'Send request' }));
     await screen.findByText(/Sent. An admin will look at it/);
+    expect(vi.mocked(pauses.requestPause).mock.calls[0]![0].photo).toBe(ticket);
     expect(box().files).toHaveLength(0);
+    expect(screen.queryByText('ticket.png')).toBeNull();
   });
 });
 
@@ -158,6 +165,19 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     expect((card.getByRole('button', { name: 'Not approve' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(card.getByRole('button', { name: 'Approve' }));
     expect(pauses.decidePauseRequest).toHaveBeenCalledWith('r1', true, '');
+  });
+
+  it.each([
+    [['missed_day'], 'Has something overdue: a missed-day item'],
+    [['fee'], 'Has something overdue: their membership fee'],
+    [['missed_day', 'fee'], 'Has something overdue: a missed-day item and their membership fee'],
+    [[], null], [undefined, null],
+  ] as const)('PAUSE-OVERDUE-UI-1: %j is shown on the request as %j', async (overdue, line) => {
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [{ ...waiting, overdue }]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
+    const card = within(await screen.findByRole('region', { name: 'Aisha: pause request' }));
+    expect(card.queryByText(/overdue/)?.textContent ?? null).toBe(line);
   });
 
   it('PAUSE-REQUEST-UI-5: an admin pauses a member directly, with a reason', async () => {

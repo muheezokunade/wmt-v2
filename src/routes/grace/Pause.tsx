@@ -201,15 +201,21 @@ export function Component() {
         <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
           aria-describedby="pause-reason-help" onChange={(e) => setReason(e.target.value)} />
         <p id="pause-reason-help" className={s.help}>
-          At least {MIN_REASON} characters. Only the Space&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
+          At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
         </p>
 
-        <label className={s.h2} htmlFor="pause-photo" style={{ display: 'block' }}>
-          Photo (optional)
-        </label>
-        <input key={photoBox} id="pause-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-          aria-describedby="pause-photo-help" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        <p id="pause-photo-help" className={s.help}>A letter or a ticket, if you have one. Only admins see it.</p>
+        <h2 className={s.h2}>Photo (optional)</h2>
+        <div className={s.fileRow}>
+          <label className={s.fileButton}>
+            {photo ? 'Change the photo' : 'Add a photo'}
+            <input key={photoBox} className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+              aria-label={photo ? 'Change the photo' : 'Add a photo (optional)'} aria-describedby="pause-photo-help" disabled={busy}
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) setPhoto(file); }} />
+          </label>
+          {photo && <span role="status">{photo.name}</span>}
+          {photo && <button type="button" className={s.link} disabled={busy} onClick={() => { setPhoto(null); setPhotoBox((n) => n + 1); }}>Remove</button>}
+        </div>
+        <p id="pause-photo-help" className={s.help}>A letter or a ticket. Only admins see it.</p>
 
         <p className={s.notice}>{PAUSE_PENDING_LINE}</p>
         <div style={{ marginTop: 16 }}>
