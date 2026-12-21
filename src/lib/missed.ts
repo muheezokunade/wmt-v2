@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
 
@@ -33,14 +34,10 @@ export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100
 const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, file_id';
 
 async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
-  const ids = [...new Set(rows.map((r) => r.member_id))];
-  const { data } = ids.length
-    ? await supabase().from('profiles').select('id, first_name, gender').in('id', ids)
-    : { data: [] as Array<{ id: string; first_name: string | null; gender: 'brother' | 'sister' | null }> };
-  const byId = new Map((data ?? []).map((p) => [p.id as string, p]));
+  const byId = await peopleOrNone(rows.map((r) => r.member_id));
   return rows.map((r) => {
     const p = byId.get(r.member_id);
-    return { ...r, member: p ? { first_name: p.first_name ?? null, gender: p.gender ?? null } : null };
+    return { ...r, member: p ? { first_name: p.first_name, gender: p.gender } : null };
   });
 }
 

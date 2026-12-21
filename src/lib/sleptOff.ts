@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 
 /**
@@ -98,12 +99,8 @@ export function useSleptOffUses(spaceId: string, allowed: boolean) {
         .eq('space_id', spaceId).order('used_at', { ascending: false }).limit(200);
       if (error) throw error;
       const rows = (data ?? []) as Array<Omit<SleptOffUse, 'first_name'>>;
-      const ids = [...new Set(rows.map((r) => r.user_id))];
-      const { data: people } = ids.length
-        ? await db.from('profiles').select('id, first_name').in('id', ids)
-        : { data: [] as Array<{ id: string; first_name: string | null }> };
-      const names = new Map((people ?? []).map((p) => [p.id as string, (p.first_name as string | null) ?? null]));
-      return rows.map((r) => ({ ...r, first_name: names.get(r.user_id) ?? null }));
+      const people = await peopleOrNone(rows.map((r) => r.user_id));
+      return rows.map((r) => ({ ...r, first_name: people.get(r.user_id)?.first_name ?? null }));
     },
   });
 }
