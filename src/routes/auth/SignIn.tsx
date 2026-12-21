@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
-import { prepareCaptcha } from '../../lib/auth/turnstile';
+import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
@@ -17,6 +17,18 @@ export function Component() {
   const [error, setError] = useState<string | null>(null);
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
+  // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
+  const [verify, setVerify] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const on = (event: Event) => {
+      const needed = Boolean((event as CustomEvent<{ needed: boolean }>).detail?.needed);
+      setVerify(needed);
+      if (needed) anchor.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    };
+    window.addEventListener(INTERACTIVE_EVENT, on);
+    return () => window.removeEventListener(INTERACTIVE_EVENT, on);
+  }, []);
 
   // B-17 route D: Google's own button, when this build has it on. Until Google's script is in and its button is
   // drawn, and wherever it never is, today's button stays.
@@ -146,6 +158,12 @@ export function Component() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
+        <div ref={anchor} className={s.captcha} data-turnstile-anchor="" />
+        {verify && (
+          <p className={s.verifyHint} role="status">
+            Tick “Verify you are human” above, then we’ll send your code.
+          </p>
+        )}
         {error && (
           <p className={s.error} role="alert">
             {error}
@@ -153,7 +171,7 @@ export function Component() {
         )}
         <div className={s.actions}>
           <button type="submit" className={`${s.button} ${s.glassButton}`} disabled={busy !== null}>
-            {busy === 'code' ? 'Sending…' : 'Send me a code'}
+            {busy === 'code' ? (verify ? 'Waiting for the tick above…' : 'Sending…') : 'Send me a code'}
           </button>
         </div>
       </form>
