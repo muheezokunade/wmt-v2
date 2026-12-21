@@ -154,10 +154,15 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, lockLabel }
       {first && <PrayerLabel {...at(first.hour)} name={first.label} time={first.time} place="under" />}
       {/* A prayer after the lock isn't on this arc. One just before it keeps its dot, but its label would run into
           "of today" in the middle; the list below has its time. */}
-      {rest.filter((p) => p.hour < endHour).map((p) => {
+      {rest.filter((p) => p.hour < endHour).map((p, _i, all) => {
         const q = at(p.hour);
         if (q.u > 0.88) return <circle key={p.label} cx={q.x} cy={q.y} r="6" className={s.arcDot} />;
-        return <PrayerLabel key={p.label} {...q} name={p.label} time={p.time} place={q.u < 0.25 ? 'right' : q.u < 0.7 ? 'over' : 'left'} />;
+        if (q.u < 0.7) return <PrayerLabel key={p.label} {...q} name={p.label} time={p.time} place={q.u < 0.25 ? 'right' : 'over'} />;
+        // Outside the arc (Maghrib, Isha): Maghrib's label rises above its dot and Isha's drops below hers, so
+        // the two never run into each other.
+        const outside = all.filter((o) => { const u = at(o.hour).u; return u >= 0.7 && u <= 0.88; });
+        const second = outside.indexOf(p) % 2 === 1;
+        return <PrayerLabel key={p.label} {...q} name={p.label} time={p.time} place={second ? 'outsideDown' : 'outsideUp'} />;
       })}
       <PrayerLabel x={end.x} y={end.y} name="Lock" time={lockLabel} place="under" />
       <circle cx={now.x} cy={now.y} r="8" className={s.arcNow} />
@@ -165,13 +170,20 @@ function LookArc({ prayers = [], startHour, endHour, nowHour, tasks, lockLabel }
   );
 }
 
-function PrayerLabel({ x, y, name, time, place }: { x: number; y: number; name: string; time: string; place: 'under' | 'over' | 'left' | 'right' }) {
+function PrayerLabel({ x, y, name, time, place }: { x: number; y: number; name: string; time: string; place: 'under' | 'over' | 'left' | 'right' | 'outsideUp' | 'outsideDown' }) {
   const when = /^\d\d:\d\d(:\d\d)?$/.test(time) ? formatHHMM(time) : time;
   const beside = place === 'left' ? -12 : 12;
   return (
     <>
       <circle cx={x} cy={y} r="6" className={s.arcDot} />
-      {place === 'left' || place === 'right' ? (
+      {/* Muheez (21 Dec): Maghrib and Isha sat inside the arc, over the % area. Now outside it, to the right of
+          their dots, name over time, like the others. */}
+      {place === 'outsideUp' || place === 'outsideDown' ? (
+        <text textAnchor="start">
+          <tspan x={x + (place === 'outsideUp' ? 11 : 17)} y={place === 'outsideUp' ? y - 10 : y + 9} className={s.arcName}>{name}</tspan>
+          <tspan x={x + (place === 'outsideUp' ? 11 : 17)} y={place === 'outsideUp' ? y + 3 : y + 22} className={s.arcTime}>{when}</tspan>
+        </text>
+      ) : place === 'left' || place === 'right' ? (
         <text x={x + beside} y={y + 4} textAnchor={place === 'left' ? 'end' : 'start'} className={s.arcName}>{name} {when}</text>
       ) : (
         <text textAnchor="middle">
