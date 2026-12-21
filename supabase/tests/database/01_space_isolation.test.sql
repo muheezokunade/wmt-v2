@@ -171,6 +171,10 @@ insert into public.comeback_plans (space_id, user_id, start_day, end_day, task_i
 insert into public.pauses (space_id, user_id, start_day, end_day) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 40, current_date + 46),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 40, current_date + 46);
+-- PAUSE-REQUEST: a request to pause, in each Space.
+insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.');
 insert into public.support_plans (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');
