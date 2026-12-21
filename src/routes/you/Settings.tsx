@@ -398,7 +398,7 @@ export function Component() {
           <p className={s.help}>
             {sharing
               ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
-              : "Your Buddy Family doesn't see your goals, daily actions or day results."}{' '}
+              : "Your Buddy Family sees your daily %, but not your goals, daily actions or day results."}{' '}
             To leave your family, ask an admin.
           </p>
         </section>
