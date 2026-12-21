@@ -15,7 +15,7 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'today-close', path: '/today/close', heading: 'Close your day' },
   { name: 'you-grace', path: '/you/grace', heading: 'Leave and grace' },
   { name: 'you-grace-comeback', path: '/you/grace/comeback', heading: 'Comeback mode' },
-  { name: 'you-grace-pause', path: '/you/grace/pause', heading: 'Pause' },
+  { name: 'you-grace-pause', path: '/you/grace/pause', heading: 'Request a pause' },
   { name: 'today-week', path: '/today/week', heading: / of 5 · / },
   { name: 'notifications', path: '/notifications', heading: 'Notifications' },
   { name: 'goals-year', path: '/goals/year', heading: 'Goals' },

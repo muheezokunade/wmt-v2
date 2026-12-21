@@ -84,6 +84,9 @@ export const devRoutes: RouteObject[] = [
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
+      // PAUSE-REQUEST: asking for a pause, and the admins' list.
+      { path: 'pause', lazy: () => import('../routes/grace/Pause') },
+      { path: 'pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'invite', lazy: () => import('../routes/you/InviteFriend') }, // INVITE-1
       { path: 'invites-admin', lazy: () => import('../routes/admin/Invites') }, // INVITE-1

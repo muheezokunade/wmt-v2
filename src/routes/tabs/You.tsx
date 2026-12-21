@@ -7,6 +7,7 @@ import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { NO_BUDDY, buddyLine } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+import { useWaitingPauseRequests } from '../../lib/pauseRequests';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
@@ -38,6 +39,8 @@ export function Component() {
   const myBuddy = family.data && auth.user ? buddyOf(family.data, auth.user.id) : null;
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
+  // PAUSE-REQUEST: how many pause requests wait for an admin.
+  const waitingPauses = useWaitingPauseRequests(space.id, isAdmin).data ?? 0;
   const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
@@ -198,6 +201,10 @@ export function Component() {
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
+          {isAdmin && (
+            <Row title="Pause requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Approve or not, with their history'}
+              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/pause-requests" />
+          )}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}

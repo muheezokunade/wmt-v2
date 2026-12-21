@@ -197,6 +197,14 @@ describe('F-19: an upload must be the kind of file it says it is', () => {
     expect(r2.put).not.toHaveBeenCalled();
   });
 
+  it('PAUSE-REQUEST-PHOTO: takes a pause photo (an image or a PDF) and refuses a voice note labelled as one', async () => {
+    const r2 = storage();
+    for (const [type, body] of [['image/jpeg', withHeader(JPEG)], ['image/png', withHeader(PNG)], ['application/pdf', withHeader('%PDF-1.7')]] as const) {
+      expect((await handle(send('pause_photo', type, body), env, r2)).status, `pause_photo as ${type}`).toBe(201);
+    }
+    expect((await handle(send('pause_photo', 'audio/webm', withHeader(WEBM, 30 * 600)), env, r2)).status).toBe(415);
+  });
+
   it('takes every real format the app sends', async () => {
     const r2 = storage();
     const real: Array<[string, string, Uint8Array]> = [
