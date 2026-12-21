@@ -98,9 +98,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       const api = pagesApi({ token: process.env.CLOUDFLARE_API_TOKEN, account: process.env.CLOUDFLARE_ACCOUNT_ID, project });
       if (command === 'current-commit') {
         console.log((await api.currentCommit()) ?? '');
-        return;
-      }
-      if (command === 'current') {
+      } else if (command === 'current') {
         console.log((await api.current()) ?? '');
       } else if (command === 'guard') {
         const result = await guard({ newUrl: a, previousId: b, project, api });
@@ -114,7 +112,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
           process.exitCode = 1;
         }
       } else {
-        console.error('usage: release-gate.mjs current | smoke <url> | guard <new url> <previous id>');
+        console.error('usage: release-gate.mjs current | current-commit | smoke <url> | guard <new url> <previous id>');
         process.exitCode = 2;
       }
     }
