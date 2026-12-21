@@ -50,7 +50,7 @@ select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'week
 select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'days_on_track','2','Open Sunday uses saved ticks and leave does not count');
 select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'best_day','2026-11-24','The first of two equally good days wins');
 select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'prayers_done','10','Prayer actions use the member’s own ticks');
-select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'family_average','80','Family scores exclude a member who has not consented');
+select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'family_average','66','FAMILY-PCT: family scores include every member, consented or not');
 select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'best_moment','My gratitude','Another member’s journal cannot enter the story');
 select is(public.my_weekly_story('00000000-0000-0000-0000-000000000021')->>'average','86','The average uses tracked days and includes Sunday');
 select throws_ok($$select public.my_weekly_story('00000000-0000-0000-0000-000000000022')$$,'42501','not_a_member','Member cannot read another Space');
