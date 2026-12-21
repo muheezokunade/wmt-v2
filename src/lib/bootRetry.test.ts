@@ -40,3 +40,10 @@ describe('offline is not a new version', () => {
     spy.mockRestore();
   });
 });
+
+describe("Safari's words for a missing screen file", () => {
+  it("treats \"'text/html' is not a valid JavaScript MIME type\" as a new version (Sentry, 21 Dec)", async () => {
+    const { isChunkError } = await import('./newVersion');
+    expect(isChunkError(new TypeError("'text/html' is not a valid JavaScript MIME type."))).toBe(true);
+  });
+});
