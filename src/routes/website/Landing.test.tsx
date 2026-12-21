@@ -14,3 +14,18 @@ it('offers native links and a dismissible menu without a router', () => {
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+// EVENTS (#27, Reviewer 20 Dec): the first scene's second button is the next open event, or nothing.
+it('EVENTS: the home page shows the next open event, and no second button when none is open', async () => {
+  const upcoming = await import('../../lib/publicEvents');
+  const spy = vi.spyOn(upcoming, 'useUpcoming').mockReturnValue([{ key: 'pre-ramadan-2027', title: 'Pre-Ramadan webinar', subline: '', starts_at: '2027-02-06T19:00:00Z', ends_at: '2027-02-06T20:00:00Z' }]);
+  const { unmount } = render(<Landing />);
+  expect(screen.getByRole('link', { name: 'Pre-Ramadan webinar' }).getAttribute('href')).toBe('/events/pre-ramadan-2027');
+  expect(screen.getByRole('link', { name: 'Join WMT' }).getAttribute('href')).toBe('/join/2027');
+  unmount();
+  spy.mockReturnValue([]);
+  render(<Landing />);
+  const first = screen.getAllByRole('region')[0]!;
+  expect(first.querySelectorAll('a[href^="/events/"]').length).toBe(0);
+  spy.mockRestore();
+});

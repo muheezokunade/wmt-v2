@@ -238,6 +238,10 @@ async function assertSignedInScreen(page, pathname) {
     await expect(page.getByRole('heading', { name: 'Close your day', exact: true })).toBeVisible();
   } else if (route === '/today/week') {
     await expect(page.getByRole('region', { name: 'Weekly story' })).toBeVisible();
+  } else if (/^\/goals\/(?:new|[^/]+\/edit)$/.test(route)) {
+    // Add and Edit goal are full-screen flows with no tab bar (GOAL-LOOK, #615).
+    const title = route === '/goals/new' ? 'New goal' : 'Edit goal';
+    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
   } else {
     // A configuration/error gate can keep the requested URL, but not this signed-in tab bar.
     await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeVisible();
@@ -424,6 +428,12 @@ try {
       }
       statuses.push(row);
       console.log(`${width} ${slug}: ${row.error || JSON.stringify(row.plain)}; contrast failures ${Object.values(row.looks).reduce((n, look) => n + look.violations.length, 0)}`);
+      // Name each contrast failure, so the log alone says which text to fix.
+      for (const [label, look] of Object.entries(row.looks)) {
+        for (const item of look.violations) {
+          console.log(`  ${width} ${slug} ${label}: ${item.target.join(' ')}: ${String(item.detail).replace(/\s+/g, ' ').slice(0, 300)}`);
+        }
+      }
     }
   }));
 } finally {

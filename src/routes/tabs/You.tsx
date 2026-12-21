@@ -4,7 +4,9 @@ import { WatchHow } from '../../components/HowTo';
 import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
-import { familyTitle, initials, useMyFamily } from '../../lib/families';
+import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
+import { NO_BUDDY, buddyLine } from '../../lib/buddy';
+import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
@@ -32,6 +34,10 @@ export function Component() {
   const profile = useProfile(auth.user?.id ?? null);
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const isAdmin = space.role === 'owner' || space.role === 'admin';
+  // MY-BUDDY: the primary buddy (kind 'buddy'), and for admins how many members still have none.
+  const myBuddy = family.data && auth.user ? buddyOf(family.data, auth.user.id) : null;
+  const adminMembers = useAdminMembers(space.id, isAdmin);
+  const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
   const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
@@ -151,6 +157,10 @@ export function Component() {
         </section>
 
         <div className={s.rows}>
+          {/* MY-BUDDY: who your buddy is, at the top; no buddy yet says what happens next. */}
+          {myBuddy && family.data
+            ? <Row title="Your buddy" subline={buddyLine(myBuddy.firstName?.trim() || 'Your buddy', family.data.name)} to="/community/family" />
+            : family.isSuccess && <Row title="Your buddy" subline={NO_BUDDY} />}
           {/* HOWTO-VIDEOS: near the top, for anyone finding their way around. */}
           <Row title="How-to videos" subline="Signing in, Today, goals and more, with subtitles" to="how-to" />
           <Row title="Leave and grace" subline="Leave days, pardons and support" to="/you/grace" />
@@ -176,7 +186,13 @@ export function Component() {
           )}
           {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
           {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
-          {isAdmin && <Row title="Members" subline="Everyone's week, family, buddy and membership" to="/admin/members" />}
+          {isAdmin && (
+            <Row
+              title="Members"
+              subline={unpaired ? `Everyone's week and membership · ${unpaired} without a buddy` : "Everyone's week, family, buddy and membership"}
+              to="/admin/members"
+            />
+          )}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
           {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
@@ -184,6 +200,7 @@ export function Component() {
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
+          {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
           {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
           {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}

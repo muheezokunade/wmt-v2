@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { checkScreen, watch } from './support';
+
+// Evaluated, not added as a script tag: the page's Content-Security-Policy (AUD-07) refuses those.
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+async function noAxeFailures(page: Page, name: string) {
+  await page.evaluate(axe);
+  expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({
+    // The previews stand alone, without the app's own <main>.
+    rules: { region: { enabled: false }, 'landmark-one-main': { enabled: false } },
+  })).violations.map((v) => `${v.id}: ${JSON.stringify(v.nodes.map((n) => n.target))}`)), name).toEqual([]);
+}
+
+const NO_BUDDY = "You don't have a buddy yet. An admin will pair you soon.";
+
+// MY-BUDDY (#27, Reviewer 20 Dec): Your buddy on Today and You, sample data and no sign-in, in each look at 390, 820 and 1440.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`MY-BUDDY: Your buddy on Today and You in ${look}`, async ({ page }, testInfo) => {
+    test.slow();
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+
+    await page.goto('/dev/today?missed');
+    const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
+    else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    const card = page.getByRole('region', { name: 'Your buddy' });
+    await expect(card.getByRole('link', { name: /Abdullah/ })).toHaveAttribute('href', '/community/family');
+    await expect(card).toContainText('Ihsan family · 90% done today');
+    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
+    await noAxeFailures(page, 'today with a buddy');
+
+    await page.goto('/dev/today?heard');
+    await expect(page.getByRole('region', { name: 'Your buddy' }).getByRole('link', { name: 'Listen' })).toHaveAttribute('href', '/today/item/dev-heard');
+
+    await page.goto('/dev/today?nobuddy');
+    await expect(page.getByRole('region', { name: 'Your buddy' })).toContainText(NO_BUDDY);
+    await checkScreen(page, testInfo, seen, `my-buddy-today-none-${look}`, 'Today');
+    await noAxeFailures(page, 'today with no buddy');
+
+    await page.goto('/dev/you');
+    const row = page.getByRole('link', { name: /^Your buddy/ });
+    await expect(row).toContainText('Abdullah · Ihsan family');
+    await expect(row).toHaveAttribute('href', '/community/family');
+    await checkScreen(page, testInfo, seen, `my-buddy-you-${look}`, 'You');
+    await noAxeFailures(page, 'you with a buddy');
+
+    await page.goto('/dev/you?support');
+    await expect(page.getByText(NO_BUDDY)).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
+    await noAxeFailures(page, 'you with only a support pair');
+  });
+}

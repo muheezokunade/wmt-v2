@@ -34,6 +34,7 @@ import { makeStore } from './storeSample';
  *   long_plans is on); ?plans&paid (an active monthly member: move to a longer plan from the next payment).
  * INVITE-1: /dev/you/invite (?zero, ?off, ?nocode) and /dev/you/invites-admin (?zero).
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
+ * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -80,7 +81,12 @@ export function YouPreview() {
       } satisfies MyDay);
       qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     }
-    qc.setQueryData(['my-family', SPACE.id, USER.id], { id: 'fam-1', name: 'Ihsan', members: [], pairs: [] });
+    // MY-BUDDY: Abdullah is the buddy; ?nobuddy has none; ?support has only a support pair, which isn't a buddy.
+    qc.setQueryData(['my-family', SPACE.id, USER.id], {
+      id: 'fam-1', name: 'Ihsan',
+      members: [{ userId: 'me', firstName: 'Muheez', gender: 'brother' }, { userId: 'u1', firstName: 'Abdullah', gender: 'brother' }],
+      pairs: params.has('nobuddy') ? [] : [{ id: 'pair-1', a: 'me', b: 'u1', kind: params.has('support') ? 'support' : 'buddy' }],
+    });
     const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(

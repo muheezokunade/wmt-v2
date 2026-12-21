@@ -34,9 +34,10 @@ export type AdminMember = {
 
 export const adminMembersKey = (spaceId: string) => ['admin-members', spaceId] as const;
 
-export function useAdminMembers(spaceId: string) {
+export function useAdminMembers(spaceId: string, enabled = true) {
   return useQuery({
     queryKey: adminMembersKey(spaceId),
+    enabled,
     queryFn: async (): Promise<AdminMember[]> => {
       const { data, error } = await supabase().rpc('admin_members', { p_space: spaceId });
       if (error) throw error;
@@ -44,6 +45,11 @@ export function useAdminMembers(spaceId: string) {
     },
   });
 }
+
+/** Dec-57: an active member in a family with no buddy yet (the Members screen's "No buddy" chip). */
+export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_id'>) => m.status !== 'inactive' && m.family_id !== null && m.buddy_id === null;
+/** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
+export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
 export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
   const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
