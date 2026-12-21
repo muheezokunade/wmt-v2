@@ -165,7 +165,7 @@ export function Component() {
             return (
               <li key={m.userId} className={s.person}>
                 <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />
-                <span className={s.pct} aria-label={pct === null ? `${name}: no percentage to show` : `${name}: ${pct}% today`}>
+                <span className={s.pct} aria-label={pct === null ? `${name}: no ticks yet today` : `${name}: ${pct}% today`}>
                   {pct === null ? '—' : `${pct}%`}
                 </span>
                 {buddy?.userId === m.userId && <span className={s.tag}>Your buddy</span>}

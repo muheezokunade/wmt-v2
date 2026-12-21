@@ -411,8 +411,8 @@ export function Component() {
       <Frame step={6} onBack={back}>
         <h1 className={s.title}>Your family will see your day.</h1>
         <p className={s.lead}>
-          Your Buddy Family of up to ten sees your goals, your daily actions and whether each day was on track. That&apos;s how they
-          notice when you go quiet. Nobody outside your family sees them.
+          Your family always sees your daily %. Sharing lets them see your actions too: your goals, your daily actions and whether
+          each day was on track. That&apos;s how they notice when you go quiet. Nobody outside your family sees them.
         </p>
         <p className={s.note}>You can ask an admin about it any time.</p>
         <div className={s.spacer} />
