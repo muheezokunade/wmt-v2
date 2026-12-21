@@ -132,3 +132,19 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
     expect(ratio(brightness(muted), brightness(tint))).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// COMMUNITY-MOCKUP-ZOOM (#636 High contrast, 21 Dec): at 200% text the start-a-post box's one-line prompt set the
+// feed column's minimum width, so the column ran 158px past a 390 screen and the post actions (Share, Save) with it.
+describe('COMMUNITY-MOCKUP-ZOOM the feed column never grows past the screen at 200% text', () => {
+  const social = readFileSync('src/components/ui/Social.module.css', 'utf8');
+  const feed = readFileSync('src/routes/feed/Feed.module.css', 'utf8');
+  const rule = (file: string, selector: string) => file.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+
+  it('COMMUNITY-MOCKUP-ZOOM-1: the feed is one column that may shrink below its content, so long one-line text is cut, not widening the page', () => {
+    expect(rule(feed, '.feed')).toMatch(/grid-template-columns: minmax\(0, 1fr\);/);
+  });
+
+  it('COMMUNITY-MOCKUP-ZOOM-2: the post actions wrap to a second line rather than run off the side', () => {
+    expect(rule(social, '.actions')).toMatch(/flex-wrap: wrap;/);
+  });
+});

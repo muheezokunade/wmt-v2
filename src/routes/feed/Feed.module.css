@@ -260,7 +260,9 @@
 .noFamily { padding-top: 1.5rem; }
 
 /* RANT-LINKEDIN (#27, 20 Dec): posts 10px apart, and the start-a-post card above them. */
-.feed { gap: 10px; }
+/* COMMUNITY-MOCKUP-ZOOM: one column that can shrink below its content. At 200% text the start box's one-line prompt
+   otherwise sets the column's minimum, and the posts run past the screen. */
+.feed { gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .start {
   margin: 0 calc(-1 * var(--page-x));
   padding: 12px var(--page-x) 4px;
