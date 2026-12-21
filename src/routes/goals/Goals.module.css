@@ -510,6 +510,12 @@
   color: var(--look-primary-ink, var(--surface));
 }
 .pillarOption:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* High contrast drops backgrounds, so the chosen pillar gets a border the others don't have
+   (a11y-compose-goal, Reviewer 20 Dec; same as Close's modes). */
+@media (forced-colors: active) {
+  .pillarOption { border: 1px solid ButtonText; }
+  .pillarOption[aria-checked='true'] { border: 3px solid Highlight; }
+}
 /* Every label shows in full, never cut (Reviewer, #615 fix 2). Icon beside the label needs about
    92px per option ("Learning"), so below 440px the icon sits above the label instead. */
 @media (max-width: 439px) {

@@ -20,7 +20,8 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--look-orange, #e0703d);
-  color: #fff;
+  /* Dark ink on the looks' orange: white was 2.69:1 (a11y-compose-goal, Reviewer 20 Dec). Plain stays as it was. */
+  color: var(--look-orange-ink, #fff);
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -104,15 +105,18 @@
 .text:focus { outline: none; }
 .box:focus-within { box-shadow: 0 0 0 2px var(--ink-faint); }
 .hint { position: absolute; top: 22px; left: 22px; right: 22px; pointer-events: none; }
-.hintBig { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 700; color: color-mix(in srgb, var(--ink) 45%, transparent); }
-.hintSmall { margin: 10px 0 0; font-size: var(--fs-body); color: color-mix(in srgb, var(--ink) 45%, transparent); }
-.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: color-mix(in srgb, var(--ink) 60%, transparent); }
+.hintBig { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 700; color: var(--ink-muted); }
+.hintSmall { margin: 10px 0 0; font-size: var(--fs-body); color: var(--ink-muted); }
+.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: var(--ink-muted); }
+/* Muted ink in every look (a11y-compose-goal): 45% and 60% ink were 2.8:1 and 4.4:1 in Plain, 2.6:1 and 3.8:1 in Dawn. */
 
 .tools { display: flex; align-items: center; gap: 4px; }
 .tool { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
-.tool:disabled, .file:disabled + .tool { opacity: .4; cursor: not-allowed; }
+.tool:disabled, .tool:has(.file:disabled) { opacity: .4; cursor: not-allowed; }
+/* The photo field sits inside its label, so the ring is drawn round the whole 44px button. */
+label.tool { position: relative; }
 .file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.file:focus-visible + .tool { outline: 2px solid var(--ink); outline-offset: 2px; }
+.tool:has(.file:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 .count { margin-left: auto; color: var(--ink-muted); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 .count[data-near] { color: var(--danger); font-weight: 700; }
 

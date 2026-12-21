@@ -58,3 +58,61 @@ describe('RANT-LINKEDIN-R1 community posts sit on an opaque card in Dawn and Dus
     }
   });
 });
+
+// Reviewer on #27 (20 Dec, a11y-compose-goal): the New post screen's Publish pill and its subline.
+describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
+  const compose = readFileSync('src/routes/feed/Compose.module.css', 'utf8');
+  const rule = (selector: string) => compose.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
+  const hex = (palette: string, name: string) => new RegExp(`--${name}: #([0-9a-f]{6});`, 'i').exec(palette)?.[1];
+  const shared = css.split('html:is([data-look="dawn"], [data-look="dusk"]) {').slice(1).join('');
+  const orange = /--look-orange: #([0-9a-f]{6});/i.exec(shared)?.[1] ?? '';
+  const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const mix = (fg: string, bg: string, alpha: number) => {
+    const [f, g] = [rgb(fg), rgb(bg)];
+    return f.map((v, i) => Math.round((v * alpha + g[i]! * (1 - alpha)) * 255).toString(16).padStart(2, '0')).join('');
+  };
+
+  it('A11Y-COMPOSE-1: Publish is drawn in --look-orange-ink, which meets 4.5:1 on the orange', () => {
+    expect(rule('.publish')).toMatch(/color: var\(--look-orange-ink, #fff\);/);
+    expect(orange).toBe('ff742c');
+    for (const look of ['dawn', 'dusk']) {
+      const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+      const ink = hex(palette, 'look-orange-ink');
+      expect(ink, `${look}: --look-orange-ink`).toBeDefined();
+      expect(ratio(brightness(ink!), brightness(orange)), `${look}: Publish`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('A11Y-COMPOSE-2: the subline under the writing box meets 4.5:1 on the rant tint in Dawn', () => {
+    const foot = /color: ([^;]+);/.exec(compose.split('.boxFoot {')[1] ?? '')?.[1] ?? '';
+    expect(foot).toBe('var(--ink-muted)');
+    const dawn = css.split('[data-look="dawn"] {')[1]?.split('}')[0] ?? '';
+    const muted = /--ink-muted: rgba\(28,36,51,([\d.]+)\);/.exec(dawn)?.[1];
+    const tint = mix(orange, hex(dawn, 'look-base')!, 0.12);
+    expect(ratio(brightness(mix(hex(dawn, 'ink')!, tint, Number(muted))), brightness(tint))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('A11Y-COMPOSE-5: the prompt over the empty writing box meets 4.5:1 on the rant tint in Dawn and Dusk', () => {
+    for (const name of ['hintBig', 'hintSmall']) {
+      expect(/color: ([^;]+);/.exec(compose.split(`.${name} {`)[1] ?? '')?.[1], name).toBe('var(--ink-muted)');
+    }
+    for (const look of ['dawn', 'dusk']) {
+      const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
+      const muted = /--ink-muted: rgba\((\d+),(\d+),(\d+),([\d.]+)\);/.exec(palette)!;
+      const fg = [muted[1], muted[2], muted[3]].map((v) => Number(v).toString(16).padStart(2, '0')).join('');
+      const tint = mix(orange, hex(palette, 'look-base')!, 0.12);
+      expect(ratio(brightness(mix(fg, tint, Number(muted[4]))), brightness(tint)), look).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it('A11Y-COMPOSE-6: in Plain, the prompt and the line under the writing box meet AA on the rant tint', () => {
+    // Plain is what most members see; the Reviewer chose to change Plain on this screen (#27, 20 Dec).
+    for (const name of ['hintBig', 'hintSmall', 'boxFoot']) {
+      const rule = compose.split(`.${name} {`)[1]?.split('}')[0] ?? '';
+      expect(/color: ([^;]+);/.exec(rule)?.[1], name).toBe('var(--ink-muted)');
+    }
+    const tokens = readFileSync('src/styles/tokens.css', 'utf8');
+    const muted = /--ink-muted: #([0-9a-f]{6});/i.exec(tokens)![1]!;
+    const tint = /--tint-money: #([0-9a-f]{6});/i.exec(tokens)![1]!;
+    expect(ratio(brightness(muted), brightness(tint))).toBeGreaterThanOrEqual(4.5);
+  });
+});
