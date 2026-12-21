@@ -52,8 +52,18 @@ describe('MY-BUDDY: Today', () => {
     const card = await screen.findByRole('region', { name: 'Your buddy' });
     const who = within(card).getByRole('link', { name: /Aisha/ });
     expect(who.getAttribute('href')).toBe('/community/family');
-    expect(who.textContent).toContain('Falah family · 75% done today');
+    expect(who.textContent).toContain('Falah family');
+    // 21 Dec: the % sits big on the right, coloured; screen readers hear "75% done today".
+    const score = within(who).getByTestId('buddy-score');
+    expect(score.textContent).toBe('75%today75% done today');
+    expect(score.getAttribute('data-tone')).toBe('mid');
     expect(within(card).getByRole('link', { name: 'Check on them' }).getAttribute('href')).toBe('/community/family');
+  });
+
+  it('MY-BUDDY-1b: red below 50%, teal from 80%, a dash with no progress', async () => {
+    const { buddyTone } = await import('../../lib/buddy');
+    expect([buddyTone(0), buddyTone(49), buddyTone(50), buddyTone(79), buddyTone(80), buddyTone(100), buddyTone(null)])
+      .toEqual(['low', 'low', 'mid', 'mid', 'good', 'good', 'none']);
   });
 
   it('MY-BUDDY-2: a voice note owed to the buddy is the action due now', async () => {

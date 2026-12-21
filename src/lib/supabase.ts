@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { memberFetch } from './auth/fetch';
-import { authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
+import { AUTH_STORAGE_KEY, authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
 
 /**
  * The one Supabase client. Data code uses it for tables and functions (RLS protects every row).
@@ -9,7 +9,7 @@ import { authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-const STORAGE_KEY = 'wmt-auth';
+const STORAGE_KEY = AUTH_STORAGE_KEY;
 
 export const isSupabaseConfigured = Boolean(url && key);
 

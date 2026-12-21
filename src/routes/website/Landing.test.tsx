@@ -29,3 +29,17 @@ it('EVENTS: the home page shows the next open event, and no second button when n
   expect(first.querySelectorAll('a[href^="/events/"]').length).toBe(0);
   spy.mockRestore();
 });
+
+// 21 Dec (a member): signed in on this device, the header offers Today, not Join and Sign in.
+it('a member signed in on this device sees Open Today instead of Join and Sign in', () => {
+  localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r' }));
+  try {
+    render(<Landing />);
+    const header = screen.getByRole('banner');
+    expect(header.querySelector('a[href="/today"]')?.textContent).toBe('Open Today');
+    expect(header.querySelector('a[href="/signin"]')).toBeNull();
+    expect(header.querySelector('a[href="/join/2027"]')).toBeNull();
+  } finally {
+    localStorage.removeItem('wmt-auth');
+  }
+});

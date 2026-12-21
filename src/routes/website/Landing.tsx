@@ -3,6 +3,7 @@ import { imageSet } from './imageSet';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Logo } from '../../components/Logo';
+import { signedInHere } from '../../lib/auth/storage';
 import { useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
 
@@ -28,7 +29,7 @@ function NavLinks() {
  * UI audit 6 Dec, finding 11: on a phone the menu is a full-screen sheet (56px rows, a 44px close
  * button, and Join pinned at the bottom), not a small floating box of links.
  */
-function MenuSheet() {
+function MenuSheet({ member }: { member: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -62,9 +63,11 @@ function MenuSheet() {
             {nav.map(([label, to]) => (
               <Link key={label} to={to}>{label}</Link>
             ))}
-            <Link to="/signin">Sign in</Link>
+            {!member && <Link to="/signin">Sign in</Link>}
           </nav>
-          <Link to="/join/2027" className={s.menuJoin}>Join WMT 2027</Link>
+          {member
+            ? <Link to="/today" className={s.menuJoin}>Open Today</Link>
+            : <Link to="/join/2027" className={s.menuJoin}>Join WMT 2027</Link>}
         </div>
       )}
     </div>
@@ -72,6 +75,7 @@ function MenuSheet() {
 }
 
 export function SiteNav() {
+  const [member] = useState(signedInHere);
   return (
     <header className={s.nav}>
       <Link to="/" aria-label="We Move Tomorrow home">
@@ -80,10 +84,17 @@ export function SiteNav() {
       <nav className={s.links} aria-label="Website">
         <NavLinks />
       </nav>
-      {/* EVENTS (onboarding): a new person always sees how to sign up. */}
-      <Link to="/join/2027" className={s.joinNav}>Join WMT</Link>
-      <Link to="/signin" className={s.signIn}>Sign in</Link>
-      <MenuSheet />
+      {/* EVENTS (onboarding): a new person always sees how to sign up. 21 Dec (a member): someone already
+          signed in on this device sees the way back to Today instead of Join and Sign in. */}
+      {member ? (
+        <Link to="/today" className={s.joinNav}>Open Today</Link>
+      ) : (
+        <>
+          <Link to="/join/2027" className={s.joinNav}>Join WMT</Link>
+          <Link to="/signin" className={s.signIn}>Sign in</Link>
+        </>
+      )}
+      <MenuSheet member={member} />
     </header>
   );
 }
