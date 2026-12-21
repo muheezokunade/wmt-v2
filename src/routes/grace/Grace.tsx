@@ -187,9 +187,11 @@ export function Component() {
         </Link>
         <Link to="/you/grace/pause" className={s.row}>
           <span className={s.rowText}>
-            <span className={s.rowTitle}>Pause</span>
+            <span className={s.rowTitle}>Request a pause</span>
             <span className={s.rowSub}>
-              {g?.pause ? `Paused ${shortDay(g.pause.start_day)} to ${shortDay(g.pause.end_day)}.` : 'Once in 6 months, 7 to 30 days, booked a day ahead.'}
+              {g?.pause
+                ? `Paused ${shortDay(g.pause.start_day)} to ${shortDay(g.pause.end_day)}.`
+                : 'For a hard stretch: 1 to 30 days, all your actions or some. An admin approves it.'}
             </span>
           </span>
         </Link>

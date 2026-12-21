@@ -1,0 +1,180 @@
+import { useQuery } from '@tanstack/react-query';
+import { uploadFile } from './files';
+import { supabase } from './supabase';
+
+/**
+ * PAUSE-REQUEST (Reviewer, 21 Dec; Muheez's decision): a pause is a request that an admin approves or
+ * doesn't, for all her actions or some of them. Until it's approved her actions count as normal.
+ */
+
+export type PauseStatus = 'waiting' | 'approved' | 'not_approved' | 'cancelled';
+
+export type MyPauseRequest = {
+  id: string;
+  start_day: string;
+  end_day: string;
+  effective_from: string | null;
+  all_actions: boolean;
+  status: PauseStatus;
+  reason: string;
+  note: string | null;
+  has_photo: boolean;
+  created_at: string;
+  decided_at: string | null;
+  by_admin: boolean;
+  actions: string[];
+};
+
+export type AdminPauseRequest = {
+  id: string;
+  status: PauseStatus;
+  start_day: string;
+  end_day: string;
+  effective_from: string | null;
+  all_actions: boolean;
+  reason: string;
+  note: string | null;
+  photo_file_id: string | null;
+  created_at: string;
+  decided_at: string | null;
+  by_admin: boolean;
+  member: { id: string; first_name: string | null; time_zone: string | null };
+  family: string | null;
+  actions: string[];
+  history: {
+    pauses: Array<{ start_day: string; end_day: string }>;
+    partial_pauses: number;
+    leave_days: number;
+    pardons: number;
+    missed_days: number;
+  };
+};
+
+/** How long a request is (1 to 30 days) and the shortest reason (Muheez, 21 Dec). */
+export const MAX_PAUSE_DAYS = 30;
+export const MIN_REASON = 20;
+
+/** Until an admin approves, nothing changes: the line she reads before she sends (the Reviewer's words, 21 Dec). */
+export const PAUSE_PENDING_LINE = "Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.";
+
+export const myPauseRequestsKey = (spaceId: string) => ['pause-requests', 'mine', spaceId] as const;
+export const adminPauseRequestsKey = (spaceId: string) => ['pause-requests', 'admin', spaceId] as const;
+export const waitingPauseRequestsKey = (spaceId: string) => ['pause-requests', 'waiting', spaceId] as const;
+
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase().rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+export function useMyPauseRequests(spaceId: string, enabled = true) {
+  return useQuery({
+    queryKey: myPauseRequestsKey(spaceId),
+    enabled,
+    queryFn: async () => (await rpc<MyPauseRequest[] | null>('my_pause_requests', { p_space: spaceId })) ?? [],
+  });
+}
+
+export function useAdminPauseRequests(spaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: adminPauseRequestsKey(spaceId),
+    enabled,
+    queryFn: async () => (await rpc<AdminPauseRequest[] | null>('pause_requests_for_admin', { p_space: spaceId })) ?? [],
+  });
+}
+
+/** For the count beside "Pause requests" on You (admins only; RLS shows a member only her own). */
+export function useWaitingPauseRequests(spaceId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: waitingPauseRequestsKey(spaceId),
+    enabled,
+    queryFn: async () => {
+      const { count, error } = await supabase()
+        .from('pause_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('space_id', spaceId)
+        .eq('status', 'waiting');
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+}
+
+export async function requestPause(args: {
+  spaceId: string;
+  start: string;
+  end: string;
+  allActions: boolean;
+  taskIds: string[];
+  reason: string;
+  photo?: File | null;
+}): Promise<string> {
+  const photo = args.photo ? await uploadFile({ spaceId: args.spaceId, kind: 'pause_photo', blob: args.photo }) : null;
+  return rpc<string>('request_pause', {
+    p_space: args.spaceId, p_start: args.start, p_end: args.end, p_all_actions: args.allActions,
+    p_task_ids: args.allActions ? [] : args.taskIds, p_reason: args.reason.trim(), p_photo: photo?.id ?? null,
+  });
+}
+
+export const cancelPauseRequest = (id: string) => rpc<null>('cancel_pause_request', { p_request: id });
+
+export const decidePauseRequest = (id: string, approve: boolean, note: string) =>
+  rpc<null>('decide_pause_request', { p_request: id, p_approve: approve, p_note: note.trim() || null });
+
+export const adminCreatePause = (args: { spaceId: string; memberId: string; start: string; end: string; reason: string }) =>
+  rpc<string>('admin_create_pause', {
+    p_space: args.spaceId, p_member: args.memberId, p_start: args.start, p_end: args.end, p_all_actions: true,
+    p_task_ids: [], p_reason: args.reason.trim(),
+  });
+
+/** "Tue 3 Mar", or "Tue 3 Mar to Thu 5 Mar". */
+export function pauseDates(start: string, end: string): string {
+  const day = (iso: string) =>
+    new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+  return start === end ? day(start) : `${day(start)} to ${day(end)}`;
+}
+
+/** Days from start to end, both counted. */
+export function pauseLength(start: string, end: string): number {
+  return Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000) + 1;
+}
+
+/** A yyyy-mm-dd some days after another. */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export const STATUS_WORD: Record<PauseStatus, string> = {
+  waiting: 'Waiting for an admin',
+  approved: 'Approved',
+  not_approved: 'Not approved',
+  cancelled: 'Cancelled',
+};
+
+const FAILURES: Record<string, string> = {
+  start_tomorrow: 'A pause starts tomorrow at the earliest.',
+  start_today: 'A pause starts today at the earliest.',
+  one_to_thirty: 'A pause is 1 to 30 days.',
+  reason_too_short: `Say a little more: at least ${MIN_REASON} characters.`,
+  reason_too_long: 'Keep the reason under 1,000 characters.',
+  bad_actions: 'Pick actions from your goals for those days.',
+  bad_photo: 'That photo didn’t upload. Try adding it again.',
+  overlaps_pause: 'You already have a pause or a request for some of those days.',
+  already_started: 'It has started, so it can’t be cancelled now.',
+  already_decided: 'That request has already been decided.',
+  note_required: 'Add a note to say why it isn’t approved.',
+  too_late: 'Those days have passed, so there’s nothing left to pause.',
+  not_a_member: 'They aren’t a member of this Space.',
+  not_allowed: 'Only the Space’s admins can do that.',
+  not_found: 'That request is no longer there.',
+  too_large: 'That photo is over 10 MB.',
+  invalid_file: 'That file can’t be used. Send a photo or a PDF.',
+};
+
+export function pauseMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const key = Object.keys(FAILURES).find((k) => message.includes(k));
+  return key ? (FAILURES[key] ?? '') : 'Something went wrong on our side. Please try again.';
+}

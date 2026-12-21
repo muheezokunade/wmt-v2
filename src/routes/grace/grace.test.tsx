@@ -13,7 +13,6 @@ vi.mock('../../lib/grace', async (importOriginal) => {
     requestPardon: vi.fn().mockResolvedValue('p1'),
     votePardon: vi.fn().mockResolvedValue('open'),
     startComeback: vi.fn().mockResolvedValue('2027-03-12'),
-    bookPause: vi.fn().mockResolvedValue('2027-03-20'),
   };
 });
 afterEach(() => vi.clearAllMocks());
@@ -63,7 +62,7 @@ describe('Leave and grace (D-06)', () => {
 
   it('words what the database refuses', () => {
     expect(grace.graceMessage(new Error('own_pardon'))).toBe('Only your buddy can ask for a pardon for you.');
-    expect(grace.graceMessage(new Error('once_in_six_months'))).toBe('You can pause once in 6 months.');
+    expect(grace.graceMessage(new Error('no_leave_left'))).toBe('No leave days left for that month.');
   });
 
   it('comeback mode: up to 3 focus actions', async () => {
@@ -81,15 +80,5 @@ describe('Leave and grace (D-06)', () => {
     expect((screen.getByRole('button', { name: 'Action D' }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Start comeback mode' }));
     await waitFor(() => expect(grace.startComeback).toHaveBeenCalledWith(TEST_SPACE.id, ['A', 'B', 'C']));
-  });
-
-  it('pause: 7 to 30 days from a day ahead', async () => {
-    const user = userEvent.setup();
-    open('/you/grace/pause');
-    await user.selectOptions(await screen.findByLabelText('For'), '10');
-    await user.click(screen.getByRole('button', { name: 'Pause' }));
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-    await waitFor(() => expect(grace.bookPause).toHaveBeenCalledWith(TEST_SPACE.id, tomorrow, 10));
-    expect(await screen.findByText('Pause booked.')).toBeTruthy();
   });
 });

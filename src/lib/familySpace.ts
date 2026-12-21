@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { isSupabaseConfigured, supabase } from './supabase';
 
 /** D-13: the Family space's read, the check-in thread and nudges (07 C8). */
-export type SpaceMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null; quiet_days: number | null };
+export type SpaceMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null; quiet_days: number | null;
+  /** PAUSE-REQUEST: on a full pause today. */
+  paused?: boolean };
 export type FamilySpaceData = { id: string; name: string; target: number; week_pct: number | null; members: SpaceMember[] };
 export type FamilyPost = {
   id: string;

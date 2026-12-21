@@ -754,20 +754,25 @@ export function Component() {
               ))}
             </section>
           )}
-          {/* EXCUSED-2: her excused-days actions, set aside today: greyed, not ticked, not in the day's total. */}
-          {open && (data.set_aside?.length ?? 0) > 0 && (
-            <section aria-label="Set aside for excused days">
-              <h3 className={s.groupHead}>SET ASIDE FOR EXCUSED DAYS</h3>
-              <ul className={s.setAsideList}>
-                {data.set_aside!.map((t) => (
-                  <li key={t.id} className={s.setAside}>
-                    <span className={s.setAsideTitle}>{t.title}</span>
-                    <span className={s.setAsideNote}>Set aside for excused days</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {/* EXCUSED-2: her excused-days actions, set aside today: greyed, not ticked, not in the day's total.
+              PAUSE-REQUEST: the actions an approved partial pause sets aside sit here too. */}
+          {open && (data.set_aside?.length ?? 0) > 0 && (() => {
+            const allPaused = data.set_aside!.every((t) => t.why === 'paused');
+            const heading = allPaused ? 'Paused today' : data.set_aside!.some((t) => t.why === 'paused') ? 'Set aside today' : 'Set aside for excused days';
+            return (
+              <section aria-label={heading}>
+                <h3 className={s.groupHead}>{heading.toUpperCase()}</h3>
+                <ul className={s.setAsideList}>
+                  {data.set_aside!.map((t) => (
+                    <li key={t.id} className={s.setAside}>
+                      <span className={s.setAsideTitle}>{t.title}</span>
+                      <span className={s.setAsideNote}>{t.why === 'paused' ? 'Paused: an admin approved it' : 'Set aside for excused days'}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
           {/* EXCUSED-2: with no built-in prayers here, her excused-days row stands on its own. */}
           {open && sister && !tasks.some((t) => t.builtin) && (
             <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />
