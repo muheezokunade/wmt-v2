@@ -5,6 +5,7 @@ import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
 import { graceKey, type Grace } from '../../lib/grace';
+import { seedPauseRequests } from './pauseRequestsSample';
 import type { Course } from '../../lib/learn';
 import { missedDonationsKey, type DonationData } from '../../lib/missedDonations';
 import type { MissItem } from '../../lib/missed';
@@ -94,6 +95,9 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     pardonable: empty ? [] : [{ member_id: 'h', first_name: name, day: date(-2) }],
     toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: true }],
   } satisfies Grace);
+
+  // PAUSE-REQUEST: her requests and her actions for the request form (?state=empty: none).
+  seedPauseRequests(qc, SPACE_ID, USER.id, empty ? new URLSearchParams('none') : params);
 
   const task = (id: string, title: string) => ({
     id, title, anchor: 'any_time' as const, at_time: null, must: false, goal_id: 'g1', pillar: 'faith' as const, done: false,
