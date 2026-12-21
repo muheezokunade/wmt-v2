@@ -14,7 +14,10 @@ import {
   SCHEDULES,
   WEEKDAYS,
   GoalError,
+  actionProblems,
   actionWhen,
+  addGoalActions,
+  addStarts,
   GOAL_TEMPLATES,
   draftProblems,
   dropGoal,
@@ -56,6 +59,8 @@ const WHY: Record<string, string> = {
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
+  already_there: 'That action is already on this goal.',
+  no_days_left: 'This month has no days left. Add it when you plan next month.',
 };
 
 /** Add a goal (/goals/new) and Edit goal (/goals/:id/edit): canvas GoalEditor (07 C7). */
@@ -111,18 +116,24 @@ export function Component() {
 
   const change = goalChange(today, draft.month, draft.id ? { id: draft.id } : undefined);
   const starts = change.starts;
+  // ADD-ACTION: outside the window a saved goal still takes new actions, on their own.
+  const addFrom = draft.id && !change.allowed ? addStarts(today, draft.month) : null;
+  const added = draft.actions.filter((a) => !a.id);
+  const adding = Boolean(addFrom && added.length);
+  const otherEdits = adding && existing && JSON.stringify({ ...draft, actions: draft.actions.filter((a) => a.id) }) !== JSON.stringify(existing);
   const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
   const updateAction = (index: number, patch: Partial<Action>) =>
     update({ actions: draft.actions.map((a, i) => (i === index ? { ...a, ...patch } : a)) });
 
   async function onSave() {
-    if (!draft || !change.allowed) return;
-    const found = draftProblems(draft);
+    if (!draft || !(change.allowed || adding)) return;
+    const found = adding ? actionProblems(added) : draftProblems(draft);
     setProblems(found);
     if (found.length) return;
     setBusy(true);
     try {
-      await saveGoal(space.id, draft);
+      if (adding) await addGoalActions(draft.id!, added);
+      else await saveGoal(space.id, draft);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
       if (motion) {
@@ -152,9 +163,12 @@ export function Component() {
   }
 
   const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
-  const windowText = !change.allowed
-    ? windowSentence(goalWindow(today))
-    : starts.toDateString() === today.toDateString()
+  const win = goalWindow(today);
+  const windowText = addFrom
+    ? `You can add an action any day. One you add now counts from ${shortDay(addFrom)}. Changing or deleting opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`
+    : !change.allowed
+      ? windowSentence(win)
+      : starts.toDateString() === today.toDateString()
       ? `Changes start today, ${shortDay(starts)}.`
       : starts.toDateString() === tomorrowOf(today).toDateString()
         ? `Changes start tomorrow, ${shortDay(starts)}.`
@@ -312,6 +326,7 @@ export function Component() {
         <button
           type="button"
           className={s.addAction}
+          disabled={!change.allowed && !addFrom}
           onClick={() => {
             update({ actions: [...draft.actions, { ...NEW_ACTION }] });
             setOpenAction(draft.actions.length);
@@ -347,6 +362,7 @@ export function Component() {
           </p>
         </div>
 
+        {otherEdits && <p className={s.onlyNew} role="status">Only the new {added.length === 1 ? 'action' : 'actions'} will be saved. Your other changes can't be saved until the window opens.</p>}
         {problems.length > 0 && (
           <div className={s.errors} role="alert">
             <ul>
@@ -359,8 +375,8 @@ export function Component() {
       </div>
 
       <div className={s.saveBar}>
-        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
-          {busy ? 'Saving…' : draft.id ? 'Save changes' : 'Save goal'}
+        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !(change.allowed || adding)} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+          {busy ? 'Saving…' : adding ? (added.length === 1 ? 'Add the action' : `Add ${added.length} actions`) : draft.id ? 'Save changes' : 'Save goal'}
         </Button>
       </div>
     </>

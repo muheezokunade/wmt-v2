@@ -659,6 +659,8 @@
   cursor: pointer;
 }
 
+.addAction:disabled { opacity: .5; cursor: not-allowed; }
+.onlyNew { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .windowCard {
   display: flex;
   align-items: flex-start;
