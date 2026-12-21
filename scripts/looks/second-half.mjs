@@ -84,8 +84,7 @@ export const secondHalf = [
   ['grace-comeback-full', L + 'comeback?long', [['click', 'button', 'Morning adhkar'], ['click', 'button', 'Walk 6,000 steps'], ['click', 'button', 'One Python lesson']]],
   ['grace-comeback-empty', L + 'comeback?state=empty'],
   ['grace-pause', L + 'pause'],
-  // PAUSE-REQUEST: the request form with some actions to tick (Send stays off until it's filled, so it has no error state).
-  ['grace-pause-some', L + 'pause', [['click', 'radio', 'Some actions']]],
+  ['grace-pause-error', L + 'pause', [['click', 'button', 'Pause']]],
   ['grace-paused', L + 'pause?paused'],
   ['missed-voice', '/dev/today/item/dev-reflection'],
   ['missed-buddy', L + 'missed/buddy'],
