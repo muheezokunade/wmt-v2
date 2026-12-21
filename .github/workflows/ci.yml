@@ -42,7 +42,7 @@ jobs:
           node scripts/engineering/import-cycles.mjs
       - run: npm test
       - name: Release safety, carry-over of the previous version's files (RELEASE-SAFETY)
-        run: node --test scripts/build/carry-assets.test.mjs scripts/ci/release-window.test.mjs
+        run: node --test scripts/build/carry-assets.node-check.mjs scripts/ci/release-window.node-check.mjs
       - name: Browser tests run only on a local Supabase, with the comment and screenshots (AP-04)
         run: bash scripts/ci/e2e-local-only.test.sh
       - name: The production readiness check only reads production (AUD2-10)
