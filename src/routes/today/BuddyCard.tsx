@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { ButtonLink } from '../../components/ui';
 import { initials } from '../../lib/families';
-import { NO_BUDDY, buddyProgress, type Buddy, type BuddyAction } from '../../lib/buddy';
+import { NO_BUDDY, buddyProgress, buddyTone, type Buddy, type BuddyAction } from '../../lib/buddy';
 import s from './BuddyCard.module.css';
+
 
 /** MY-BUDDY: "Your buddy" on Today. The name opens the family; the action is what's due now. */
 export function BuddyCard({ buddy, action }: { buddy: Buddy | null; action: BuddyAction | null }) {
@@ -15,7 +16,11 @@ export function BuddyCard({ buddy, action }: { buddy: Buddy | null; action: Budd
             <span className={s.face} aria-hidden="true">{initials(buddy.firstName)}</span>
             <span className={s.text}>
               <span className={s.name}>{buddy.firstName}</span>
-              <span className={s.sub}>{buddy.familyName} · {buddyProgress(buddy.pct)}</span>
+              <span className={s.sub}>{buddy.familyName}</span>
+            </span>
+            <span className={s.score} data-tone={buddyTone(buddy.pct)} aria-label={buddyProgress(buddy.pct)}>
+              <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
+              <span className={s.today} aria-hidden="true">today</span>
             </span>
           </Link>
           {action && (

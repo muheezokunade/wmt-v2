@@ -76,6 +76,14 @@ export function honourOldChoice(key: string): void {
 }
 
 /** Is a sign-in saved on this device? The Supabase client removes it only when it has really ended. */
+/** Where the member's session is saved (supabase.ts uses it). */
+export const AUTH_STORAGE_KEY = 'wmt-auth';
+
+/** 21 Dec: the public website shows "Open Today" instead of Join / Sign in to a member signed in on this device. */
+export function signedInHere(): boolean {
+  return hasSavedSession(AUTH_STORAGE_KEY);
+}
+
 export function hasSavedSession(key: string): boolean {
   const raw = authStorage.getItem(key);
   return attempt(() => Boolean(raw && (JSON.parse(raw) as { refresh_token?: string } | null)?.refresh_token), false);

@@ -4,9 +4,17 @@
 .who { display: flex; align-items: center; gap: 12px; min-height: var(--tap); color: var(--ink); text-decoration: none; }
 .who:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 .face { width: 44px; height: 44px; flex: none; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: .875rem; font-weight: 700; background: var(--chip); color: var(--ink); }
-.text { min-width: 0; display: grid; }
+.text { min-width: 0; display: grid; flex: 1; }
 .name { font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
 .sub { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .action { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .actionText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
 .none { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+
+/* 21 Dec: the buddy's % on the right, coloured like the arc: teal on track (80%+), ink in between, red below 50%. */
+.score { flex: none; display: grid; justify-items: end; line-height: 1; }
+.pct { font-size: 1.75rem; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.today { margin-top: 2px; font-size: .75rem; color: var(--ink-muted); }
+.score[data-tone="good"] .pct { color: var(--accent); }
+.score[data-tone="low"] .pct { color: var(--danger); }
+.score[data-tone="none"] .pct { color: var(--ink-muted); }
