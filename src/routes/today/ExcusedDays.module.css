@@ -1,0 +1,11 @@
+/* EXCUSED-2: the excused-days row on a sister's Today, ink and line tokens so every look reads. */
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: var(--tap); padding: 4px 0; }
+.text { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
+.title { font-weight: 700; color: var(--ink); }
+.link { position: relative; min-height: var(--tap); padding: 0; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 700; color: var(--look-accent-text, var(--accent)); cursor: pointer; }
+.link:disabled { opacity: .6; cursor: not-allowed; }
+.link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+.help { margin: 0 0 12px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
+.field { display: grid; gap: 6px; margin-bottom: 14px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.field input { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--ink-muted); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; }
+.error { flex-basis: 100%; margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }

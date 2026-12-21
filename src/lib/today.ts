@@ -42,6 +42,9 @@ export type MyDay = {
   focus?: string[] | null;
   /** D-19: Taraweeh on a Ramadan night. Never counted in tasks, done or the %. */
   bonus?: DayTask[];
+  /** EXCUSED-2: her excused period (her own Today only), and the actions it sets aside today. */
+  excused?: { ends_on: string } | null;
+  set_aside?: Array<Pick<DayTask, 'id' | 'title' | 'anchor' | 'at_time' | 'must' | 'goal_id' | 'pillar'>>;
 };
 
 export const myDayKey = (spaceId: string, userId: string) => ['my-day', spaceId, userId] as const;

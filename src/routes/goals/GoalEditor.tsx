@@ -6,6 +6,8 @@ import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { EXCUSED_HELP } from '../../lib/excused';
+import { useProfile } from '../../lib/you';
 import {
   ANCHORS,
   PILLARS,
@@ -64,6 +66,8 @@ export function Component() {
   const queryClient = useQueryClient();
   const space = useSpace();
   const auth = useAuth();
+  // EXCUSED-2: only sisters see the "Excused-days action" switch.
+  const sister = useProfile(auth.user?.id ?? null).data?.gender === 'sister';
   const today = new Date();
   const month = params.get('month') ?? monthStart(today);
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
@@ -273,6 +277,7 @@ export function Component() {
               <ActionEditor
                 key={index}
                 action={action}
+                sister={sister}
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
                   await setActionTarget(action.id!, target);
@@ -415,8 +420,10 @@ function ActionEditor({
   onDone,
   onRemove,
   onSaveTarget,
+  sister = false,
 }: {
   action: Action;
+  sister?: boolean;
   onChange: (patch: Partial<Action>) => void;
   /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
   onSaveTarget?: (target: string | null) => Promise<void>;
@@ -567,6 +574,18 @@ function ActionEditor({
           help={HELP.must}
         />
       </div>
+
+      {sister && (
+        <div style={{ marginTop: 8 }}>
+          <Toggle
+            title="Excused-days action"
+            subline="Set aside on your excused days."
+            checked={Boolean(action.excused)}
+            onChange={(excused) => onChange({ excused })}
+            help={EXCUSED_HELP}
+          />
+        </div>
+      )}
 
       <div className={s.editorFoot}>
         <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
