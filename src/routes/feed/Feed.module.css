@@ -276,10 +276,11 @@
   background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700;
 }
 .startBox {
-  flex: 1; min-width: 0; min-height: var(--tap); padding: 0 16px; text-align: left;
+  flex: 1; min-width: 0; min-height: var(--tap); padding: 6px 16px; text-align: left;
   border: 1px solid var(--field-border); border-radius: var(--radius-pill, 999px);
   background: var(--look-secondary, var(--surface)); color: var(--ink-muted); font: inherit; font-size: .9375rem; cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* COMMUNITY-MOCKUP-ZOOM: at 200% text the prompt wraps onto a second line rather than being cut off. */
+  white-space: normal; overflow-wrap: anywhere;
 }
 .startMore { width: var(--tap); height: var(--tap); flex: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 /* COMMUNITY-MOCKUP: the four kinds as tinted pills, in the same colours as their tags on the posts. */

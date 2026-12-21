@@ -144,6 +144,12 @@ describe('COMMUNITY-MOCKUP-ZOOM the feed column never grows past the screen at 2
     expect(rule(feed, '.feed')).toMatch(/grid-template-columns: minmax\(0, 1fr\);/);
   });
 
+  it('COMMUNITY-MOCKUP-ZOOM-3: the start-a-post prompt wraps onto a second line at 200% text instead of being cut off', () => {
+    const box = rule(feed, '.startBox');
+    expect(box).toMatch(/white-space: normal;/);
+    expect(box).not.toMatch(/text-overflow: ellipsis|overflow: hidden/);
+  });
+
   it('COMMUNITY-MOCKUP-ZOOM-2: the post actions wrap to a second line rather than run off the side', () => {
     expect(rule(social, '.actions')).toMatch(/flex-wrap: wrap;/);
   });
