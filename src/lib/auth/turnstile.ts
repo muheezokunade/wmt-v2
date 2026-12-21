@@ -62,11 +62,31 @@ function loadTurnstile(): Promise<TurnstileApi> {
 /** A token is good for 300 s at Cloudflare; use a prepared one only well inside that. */
 export const FRESH_MS = 270_000;
 
+/** Told to the screen when Cloudflare wants a click, and again once it's done. */
+export const INTERACTIVE_EVENT = 'wmt:turnstile-interactive';
+function announce(needed: boolean) {
+  window.dispatchEvent(new CustomEvent(INTERACTIVE_EVENT, { detail: { needed } }));
+}
+const interactiveCallbacks = {
+  'before-interactive-callback': () => announce(true),
+  'after-interactive-callback': () => announce(false),
+};
+
+/**
+ * Where the check's box goes. A member (21 Dec) waited on "Sending…" because the box was pinned to the
+ * bottom of the screen, below the fold. A screen that has a [data-turnstile-anchor] (sign-in: just under
+ * the email, above the button) gets the box there, in the page; otherwise the bottom of the screen.
+ */
 function makeSlot(): HTMLElement {
   const slot = document.createElement('div');
   slot.setAttribute('data-turnstile-slot', '');
-  slot.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000';
-  document.body.appendChild(slot);
+  const anchor = document.querySelector<HTMLElement>('[data-turnstile-anchor]');
+  if (anchor) {
+    anchor.appendChild(slot);
+  } else {
+    slot.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000';
+    document.body.appendChild(slot);
+  }
   return slot;
 }
 
@@ -84,6 +104,7 @@ function dropWarm(why: string) {
     // Already gone.
   }
   w.slot.remove();
+  announce(false);
   for (const waiter of w.waiters.splice(0)) waiter.reject(new Error(`turnstile: ${why}`));
 }
 
@@ -120,6 +141,7 @@ export function prepareCaptcha(): () => void {
           action: 'sign-in-code',
           appearance: 'interaction-only',
           'refresh-expired': 'auto',
+          ...interactiveCallbacks,
           callback: deliver,
           'expired-callback': () => {
             state.ready = null;
@@ -203,6 +225,7 @@ export async function captchaToken(): Promise<string | undefined> {
         // Already gone.
       }
       slot.remove();
+      announce(false);
       fn();
     };
     const fail = (why: string) => finish(() => reject(new Error(`turnstile: ${why}`)));
@@ -212,6 +235,7 @@ export async function captchaToken(): Promise<string | undefined> {
         sitekey,
         action: 'sign-in-code',
         appearance: 'interaction-only',
+        ...interactiveCallbacks,
         callback: (token: string) => finish(() => resolve(token)),
         'error-callback': () => fail('check failed'),
         'expired-callback': () => fail('expired'),
