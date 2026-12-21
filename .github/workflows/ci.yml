@@ -10,7 +10,9 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # RELEASE-SAFETY (Fable audit H2, 21 Dec): main's CI is never cancelled, so every commit that can be released
+  # has a finished result for deploy.yml's gate. Pull requests still cancel older runs.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
