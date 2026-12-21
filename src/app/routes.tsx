@@ -84,6 +84,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
+          { handle: { title: "Pause requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
           // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
@@ -136,7 +138,7 @@ export const routes: RouteObject[] = [
       // D-06: leave and grace (07 C6).
       { handle: { title: "Leave and grace" }, path: '/you/grace', lazy: () => import('../routes/grace/Grace') },
       { handle: { title: "Come back" }, path: '/you/grace/comeback', lazy: () => import('../routes/grace/Comeback') },
-      { handle: { title: "Pause" }, path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
+      { handle: { title: "Request a pause" }, path: '/you/grace/pause', lazy: () => import('../routes/grace/Pause') },
     ],
   },
   // Sign in (07 C20) and joining a Space by invite link (F-06).

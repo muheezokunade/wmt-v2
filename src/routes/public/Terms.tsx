@@ -4,7 +4,7 @@ import s from './PublicPage.module.css';
 
 // Carried over from the live terms (wemovetomorrow.com/terms, effective 6 July 2026) with the v2
 // changes added: 18 and over (DEC-26), family visibility (DEC-15), trial and renewal (DEC-20),
-// blocked days (DEC-21), the early-exit charge (DEC-23, no "cancel anytime") and pause (DEC-24).
+// blocked days (DEC-21), the early-exit charge (DEC-23, no "cancel anytime") and pause (DEC-24; PAUSE-REQUEST, 21 Dec: an admin approves it).
 // Numbers are the WMT Space defaults (07 App Spec C1, C5, C6, C19).
 // This address is linked from Google's sign-in screen: keep it at /terms.
 export function Component() {
@@ -70,8 +70,8 @@ export function Component() {
         </p>
       </div>
       <ul>
-        <li>You can pause your membership once in 6 months, for 7 to 30 days, booked at least a day ahead and only when nothing is overdue.</li>
-        <li>While paused, your streak is frozen, no fee is charged, no XP or coins are earned, and your family seat is held.</li>
+        <li>You can ask an admin to pause your membership for 1 to 30 days, starting tomorrow at the earliest, for all your actions or some of them. Until an admin approves, your actions count as normal.</li>
+        <li>While fully paused, your streak is frozen, no fee is charged, no XP or coins are earned, and your family seat is held. On a partial pause, the paused actions don&apos;t count and the rest count as normal.</li>
         <li>When you cancel, your access continues to the end of the period you've paid for.</li>
       </ul>
 

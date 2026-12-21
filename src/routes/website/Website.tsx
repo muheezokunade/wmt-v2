@@ -104,6 +104,11 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           missed day.
         </p>
         <p>
+          For a hard stretch, ask an admin for a pause of 1 to 30 days, for all
+          your actions or just some, with a reason. Until it&apos;s approved,
+          your actions count as normal.
+        </p>
+        <p>
           <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
         </p>
       </>

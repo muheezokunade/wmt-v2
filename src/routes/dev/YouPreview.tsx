@@ -18,6 +18,7 @@ import { seedShop } from './shopSample';
 import { seedInvites } from './invitesSample';
 import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
+import { seedPauseRequests } from './pauseRequestsSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -36,6 +37,7 @@ import { makeStore } from './storeSample';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
 const USER = { id: 'me', email: 'member@example.test' };
@@ -188,6 +190,7 @@ export function YouPreview() {
     if (params.has('shop') || window.location.pathname.includes('/shop')) seedShop(qc, SPACE.id, USER.id, params);
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
+    seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });

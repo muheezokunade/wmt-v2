@@ -1,0 +1,137 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as pauses from '../../lib/pauseRequests';
+import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
+import { adminMembersKey } from '../../lib/adminMembers';
+import { StoryCircle, storyStatus } from '../../components/ui';
+import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
+
+vi.mock('../../lib/pauseRequests', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../lib/pauseRequests')>();
+  return {
+    ...real,
+    requestPause: vi.fn().mockResolvedValue('r-new'),
+    cancelPauseRequest: vi.fn().mockResolvedValue(null),
+    decidePauseRequest: vi.fn().mockResolvedValue(null),
+    adminCreatePause: vi.fn().mockResolvedValue('r-admin'),
+  };
+});
+afterEach(() => vi.clearAllMocks());
+
+const today = isoDate(new Date());
+const tomorrow = pauses.addDays(today, 1);
+const reason = 'My mother is in hospital and I am with her.';
+
+const GOALS: Goal[] = [{
+  id: 'g1', month: monthStart(new Date(`${tomorrow}T12:00:00`)), pillar: 'faith', title: 'Closer to the Quran', why: null, target_value: 30,
+  target_unit: 'days', position: 0, dropped_from: null,
+  actions: [
+    { id: 'a1', title: 'Read 2 pages', schedule: 'daily', days: null, anchor: 'after_fajr', at_time: null, must: true },
+    { id: 'a2', title: 'Listen to a lecture', schedule: 'daily', days: null, anchor: 'evening', at_time: null, must: false },
+  ],
+}];
+
+function openPause(requests: pauses.MyPauseRequest[] = []) {
+  const view = renderApp('/you/grace/pause');
+  view.queryClient.setQueryData(pauses.myPauseRequestsKey(TEST_SPACE.id), requests);
+  view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, GOALS[0]!.month), GOALS);
+  return view;
+}
+
+const mine = (over: Partial<pauses.MyPauseRequest> = {}): pauses.MyPauseRequest => ({
+  id: 'r1', start_day: pauses.addDays(today, 3), end_day: pauses.addDays(today, 5), effective_from: null, all_actions: true, status: 'waiting',
+  reason, note: null, has_photo: false, created_at: new Date().toISOString(), decided_at: null, by_admin: false, actions: [], ...over,
+});
+
+describe('Request a pause (PAUSE-REQUEST)', () => {
+  it('PAUSE-REQUEST-UI-1: says nothing changes until an admin approves, needs a 20-character reason, and sends all actions', async () => {
+    const user = userEvent.setup();
+    openPause();
+    expect(await screen.findByText(pauses.PAUSE_PENDING_LINE)).toBeTruthy();
+    const send = screen.getByRole('button', { name: 'Send request' }) as HTMLButtonElement;
+    await user.type(screen.getByLabelText('Reason'), 'Too short');
+    expect(send.disabled).toBe(true);
+    await user.clear(screen.getByLabelText('Reason'));
+    await user.type(screen.getByLabelText('Reason'), reason);
+    await user.selectOptions(screen.getByLabelText('For'), '3');
+    expect(send.disabled).toBe(false);
+    await user.click(send);
+    await waitFor(() => expect(pauses.requestPause).toHaveBeenCalledWith({
+      spaceId: TEST_SPACE.id, start: tomorrow, end: pauses.addDays(tomorrow, 2), allActions: true, taskIds: [], reason, photo: null,
+    }));
+    expect(await screen.findByText(/Sent. An admin will look at it/)).toBeTruthy();
+  });
+
+  it('PAUSE-REQUEST-UI-2: some actions: her actions grouped by goal, and only the ticked ones are sent', async () => {
+    const user = userEvent.setup();
+    openPause();
+    await user.click(await screen.findByRole('radio', { name: 'Some actions' }));
+    const group = within(screen.getByRole('group', { name: 'Closer to the Quran' }));
+    await user.click(group.getByRole('button', { name: 'Read 2 pages (MUST)' }));
+    await user.type(screen.getByLabelText('Reason'), reason);
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await waitFor(() => expect(pauses.requestPause).toHaveBeenCalledWith(expect.objectContaining({ allActions: false, taskIds: ['a1'] })));
+  });
+
+  it('PAUSE-REQUEST-UI-3: shows each request with its status and the admin\'s note, and cancels one that waits', async () => {
+    const user = userEvent.setup();
+    openPause([mine(), mine({ id: 'r2', status: 'not_approved', note: 'Please book leave days instead.', start_day: pauses.addDays(today, -9), end_day: pauses.addDays(today, -8) })]);
+    expect(await screen.findByText('WAITING FOR AN ADMIN')).toBeTruthy();
+    expect(screen.getByText('NOT APPROVED')).toBeTruthy();
+    expect(screen.getByText("Admin's note: “Please book leave days instead.”")).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel the request' }));
+    await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
+  });
+});
+
+describe('Pause requests for admins (PAUSE-REQUEST)', () => {
+  const waiting: pauses.AdminPauseRequest = {
+    id: 'r1', status: 'waiting', start_day: '2027-03-11', end_day: '2027-03-12', effective_from: null, all_actions: false, reason,
+    note: null, photo_file_id: null, created_at: '2027-03-10T09:00:00Z', decided_at: null, by_admin: false,
+    member: { id: 'u2', first_name: 'Aisha', time_zone: 'Africa/Lagos' }, family: 'Sabr', actions: ['Read 2 pages'],
+    history: { pauses: [{ start_day: '2027-01-04', end_day: '2027-01-10' }], partial_pauses: 0, leave_days: 2, pardons: 1, missed_days: 3 },
+  };
+
+  it('PAUSE-REQUEST-UI-4: shows who, her family, the actions, the reason and her last 90 days; not approving needs a note', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [waiting]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
+    const card = within(await screen.findByRole('region', { name: 'Aisha: pause request' }));
+    expect(card.getByText('Aisha asks to pause · Sabr')).toBeTruthy();
+    expect(card.getByText('Actions: Read 2 pages')).toBeTruthy();
+    expect(card.getByText(`“${reason}”`)).toBeTruthy();
+    expect(card.getByText(/Last 90 days: paused Mon 4 Jan to Sun 10 Jan · 2 leave days · 1 pardon · 3 missed days/)).toBeTruthy();
+    expect((card.getByRole('button', { name: 'Not approve' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(card.getByRole('button', { name: 'Approve' }));
+    expect(pauses.decidePauseRequest).toHaveBeenCalledWith('r1', true, '');
+  });
+
+  it('PAUSE-REQUEST-UI-5: an admin pauses a member directly, with a reason', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [{ user_id: 'u3', first_name: 'Bilal' }]);
+    await user.selectOptions(await screen.findByLabelText('Member'), 'u3');
+    await user.type(screen.getByLabelText(/^Reason/), 'Raised on WhatsApp: his phone was stolen.');
+    await user.click(screen.getByRole('button', { name: 'Pause them' }));
+    await waitFor(() => expect(pauses.adminCreatePause).toHaveBeenCalledWith({
+      spaceId: TEST_SPACE.id, memberId: 'u3', start: today, end: pauses.addDays(today, 2), reason: 'Raised on WhatsApp: his phone was stolen.',
+    }));
+  });
+
+  it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {
+    renderApp('/admin/pause-requests');
+    expect(await screen.findByText('Only the Space owner and admins can see pause requests.')).toBeTruthy();
+  });
+});
+
+describe('Family rings on a pause (PAUSE-REQUEST)', () => {
+  it('PAUSE-REQUEST-UI-7: a member on a full pause shows as "on pause", before quiet or a %', () => {
+    expect(storyStatus({ pct: 0, target: 80, quietDays: 5, paused: true })).toBe('paused');
+    expect(storyStatus({ pct: 0, target: 80, paused: false })).toBe('behind');
+    render(<StoryCircle name="Aisha" face="A" status="paused" />);
+    expect(screen.getByRole('img', { name: 'Aisha, on pause' })).toBeTruthy();
+  });
+});

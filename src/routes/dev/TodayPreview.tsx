@@ -103,7 +103,10 @@ function sample(): MyDay {
           { id: 'x1', title: "Read 2 pages of Qur'an from the Mushaf", anchor: 'after_fajr', at_time: null, must: false, goal_id: 'g1', pillar: 'faith' },
           { id: 'x2', title: 'Tahajjud', anchor: 'evening', at_time: null, must: true, goal_id: 'g1', pillar: 'faith' },
         ]
-      : [],
+      // PAUSE-REQUEST: ?paused is a day inside an approved partial pause: one action paused.
+      : params.has('paused')
+        ? [{ id: 'p1', title: 'Gym session', anchor: 'evening', at_time: null, must: true, goal_id: 'g2', pillar: 'health', why: 'paused' as const }]
+        : [],
     bonus: ramadan
       ? [{ id: 'taraweeh', title: 'Taraweeh', anchor: 'after_isha', at_time: null, must: false, goal_id: null, pillar: 'faith', done: false, builtin: 'taraweeh', bonus: true }]
       : [],

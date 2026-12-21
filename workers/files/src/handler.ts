@@ -56,7 +56,8 @@ export const MAX_BYTES = 10 * 1024 * 1024; // 10 MB per file (01 9)
 export const MAX_VOICE_SECONDS = 300; // 5 minutes (F-07)
 export const LINK_SECONDS = 600; // download links work for 10 minutes (01 9)
 
-const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'post_image', 'donation_proof', 'journal_note']);
+// PAUSE-REQUEST: 'pause_photo' is the letter or ticket with a pause request (an image or a PDF), private to her and admins.
+const KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'post_image', 'donation_proof', 'journal_note', 'pause_photo']);
 const SPACE_KINDS = new Set(['reflection_note', 'buddy_note']);
 const VOICE_KINDS = new Set(['reflection_note', 'buddy_note', 'post_voice_note', 'community_voice_note', 'journal_note']);
 const MIMES = new Set(['audio/webm', 'audio/ogg', 'audio/mp4', 'image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
