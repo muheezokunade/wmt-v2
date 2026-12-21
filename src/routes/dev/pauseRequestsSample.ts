@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { adminMembersKey } from '../../lib/adminMembers';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
 import {
-  addDays, adminPauseRequestsKey, myPauseRequestsKey, waitingPauseRequestsKey, type AdminPauseRequest, type MyPauseRequest,
+  addDays, adminPauseRequestsKey, bookedPausesKey, myPauseRequestsKey, waitingPauseRequestsKey, type AdminPauseRequest, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 
 /** PAUSE-REQUEST: sample pause requests for /dev/you/pause and /dev/you/pause-requests (?none: none). */
@@ -40,6 +40,9 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
     },
   ];
   qc.setQueryData(myPauseRequestsKey(spaceId), mine);
+  // ?booked: one she booked herself before pauses needed an admin.
+  const booked: BookedPause[] = params.has('booked') ? [{ id: 'b1', start_day: addDays(today, 9), end_day: addDays(today, 15) }] : [];
+  qc.setQueryData(bookedPausesKey(spaceId), booked);
   const admin: AdminPauseRequest[] = none ? [] : [
     {
       id: 'p1', status: 'waiting', start_day: tomorrow, end_day: addDays(today, 7), effective_from: null, all_actions: true,

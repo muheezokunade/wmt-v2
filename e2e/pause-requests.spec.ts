@@ -22,11 +22,14 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
 
-    await page.goto('/dev/you/pause');
+    // ?booked (PAUSE-FOLLOWUPS): also a pause she booked herself before pauses needed an admin.
+    await page.goto('/dev/you/pause?booked');
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await expect(page.getByText('WAITING FOR AN ADMIN')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Already booked' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel the pause' })).toBeEnabled();
     await expect(page.getByText(/Admin's note: “Leave days suit this better/)).toBeVisible();
     await expect(page.getByText("Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.")).toBeVisible();
     const send = page.getByRole('button', { name: 'Send request' });

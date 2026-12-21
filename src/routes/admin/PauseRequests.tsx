@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { useAdminMembers } from '../../lib/adminMembers';
+import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
 import { initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -101,8 +101,8 @@ function PauseAMember() {
     try {
       await adminCreatePause({ spaceId: space.id, memberId: member, start, end, reason });
       await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
-      const who = members.data?.find((m) => m.user_id === member)?.first_name ?? 'They';
-      setNotice(`${who} is paused ${pauseDates(start, end)}, and they've been told.`);
+      const who = members.data?.find((m) => m.user_id === member);
+      setNotice(`${who ? memberOption(who, members.data ?? []) : 'The member'}: paused ${pauseDates(start, end)}, and they've been told.`);
       setReason('');
       setMember('');
     } catch (err) {
@@ -119,8 +119,8 @@ function PauseAMember() {
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
-        {(members.data ?? []).map((m) => (
-          <option key={m.user_id} value={m.user_id}>{m.first_name ?? 'A member'}</option>
+        {(members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => (
+          <option key={m.user_id} value={m.user_id}>{memberOption(m, members.data ?? [])}</option>
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-start">Starts</label>

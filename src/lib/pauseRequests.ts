@@ -83,6 +83,32 @@ export function useAdminPauseRequests(spaceId: string, enabled: boolean) {
   });
 }
 
+/** A pause she booked herself before PAUSE-REQUEST: no request stands behind it. */
+export type BookedPause = { id: string; start_day: string; end_day: string };
+export const bookedPausesKey = (spaceId: string) => ['pause-requests', 'booked', spaceId] as const;
+
+/** Her booked pauses that aren't over. RLS shows a member her own rows; an admin sees everyone's, so ask by member. */
+export function useBookedPauses(spaceId: string, userId: string | null, today: string) {
+  return useQuery({
+    queryKey: bookedPausesKey(spaceId),
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const db = supabase();
+      const [pauses, asked] = await Promise.all([
+        db.from('pauses').select('id, start_day, end_day').eq('space_id', spaceId).eq('user_id', userId as string)
+          .is('cancelled_at', null).gte('end_day', today).order('start_day'),
+        db.from('pause_requests').select('pause_id').eq('space_id', spaceId).eq('user_id', userId as string).not('pause_id', 'is', null),
+      ]);
+      if (pauses.error) throw pauses.error;
+      if (asked.error) throw asked.error;
+      const fromRequest = new Set((asked.data as Array<{ pause_id: string }>).map((r) => r.pause_id));
+      return (pauses.data as BookedPause[]).filter((p) => !fromRequest.has(p.id));
+    },
+  });
+}
+
+export const cancelBookedPause = (id: string) => rpc<null>('cancel_booked_pause', { p_pause: id });
+
 /** For the count beside "Pause requests" on You (admins only; RLS shows a member only her own). */
 export function useWaitingPauseRequests(spaceId: string, enabled: boolean) {
   return useQuery({
@@ -110,10 +136,16 @@ export async function requestPause(args: {
   photo?: File | null;
 }): Promise<string> {
   const photo = args.photo ? await uploadFile({ spaceId: args.spaceId, kind: 'pause_photo', blob: args.photo }) : null;
-  return rpc<string>('request_pause', {
-    p_space: args.spaceId, p_start: args.start, p_end: args.end, p_all_actions: args.allActions,
-    p_task_ids: args.allActions ? [] : args.taskIds, p_reason: args.reason.trim(), p_photo: photo?.id ?? null,
-  });
+  try {
+    return await rpc<string>('request_pause', {
+      p_space: args.spaceId, p_start: args.start, p_end: args.end, p_all_actions: args.allActions,
+      p_task_ids: args.allActions ? [] : args.taskIds, p_reason: args.reason.trim(), p_photo: photo?.id ?? null,
+    });
+  } catch (err) {
+    // The request was refused, so its photo isn't needed (one a request does use is never discarded).
+    if (photo) await rpc<null>('discard_pause_photo', { p_file: photo.id }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export const cancelPauseRequest = (id: string) => rpc<null>('cancel_pause_request', { p_request: id });

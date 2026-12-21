@@ -51,6 +51,13 @@ export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
+/** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
+export function memberOption(m: AdminMember, all: AdminMember[]): string {
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;
+  const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
+  return same && m.email ? `${label(m)} · ${m.email}` : label(m);
+}
+
 export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
   const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
   if (error) throw new Error(error.message);

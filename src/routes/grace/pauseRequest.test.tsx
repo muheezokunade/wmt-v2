@@ -13,6 +13,7 @@ vi.mock('../../lib/pauseRequests', async (importOriginal) => {
     ...real,
     requestPause: vi.fn().mockResolvedValue('r-new'),
     cancelPauseRequest: vi.fn().mockResolvedValue(null),
+    cancelBookedPause: vi.fn().mockResolvedValue(null),
     decidePauseRequest: vi.fn().mockResolvedValue(null),
     adminCreatePause: vi.fn().mockResolvedValue('r-admin'),
   };
@@ -85,7 +86,58 @@ describe('Request a pause (PAUSE-REQUEST)', () => {
   });
 });
 
+describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', () => {
+  const booked = (over = {}) => ({ id: 'b1', start_day: pauses.addDays(today, 9), end_day: pauses.addDays(today, 15), ...over });
+  const openBooked = (rows: ReturnType<typeof booked>[]) => {
+    const view = openPause();
+    view.queryClient.setQueryData(['pause-requests', 'booked', TEST_SPACE.id], rows);
+    return view;
+  };
+
+  it('PAUSE-FOLLOWUPS-UI-1: a pause she booked herself shows, and she can cancel it before it starts', async () => {
+    const user = userEvent.setup();
+    openBooked([booked()]);
+    expect(await screen.findByRole('heading', { name: 'Already booked' })).toBeTruthy();
+    expect(screen.getByText('BOOKED')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
+    await waitFor(() => expect(pauses.cancelBookedPause).toHaveBeenCalledWith('b1'));
+    expect(await screen.findByText('Pause cancelled.')).toBeTruthy();
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-2: once it has started it only shows', async () => {
+    openBooked([booked({ start_day: today })]);
+    expect(await screen.findByText('BOOKED')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel the pause' })).toBeNull();
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-3: after sending, the photo box is empty again', async () => {
+    const user = userEvent.setup();
+    openPause();
+    await user.type(await screen.findByLabelText('Reason'), reason);
+    const box = () => screen.getByLabelText(/^Photo/) as HTMLInputElement;
+    await user.upload(box(), new File(['x'], 'ticket.png', { type: 'image/png' }));
+    expect(box().files).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await screen.findByText(/Sent. An admin will look at it/);
+    expect(box().files).toHaveLength(0);
+  });
+});
+
 describe('Pause requests for admins (PAUSE-REQUEST)', () => {
+  it('PAUSE-FOLLOWUPS-UI-4: "Pause a member" tells two members with one first name apart', async () => {
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    const row = (user_id: string, family_name: string | null, extra = {}) => ({ user_id, first_name: 'Aisha', family_name, email: `${user_id}@example.test`, ...extra });
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
+      row('a1', 'Noor'), row('a2', 'Sabr'), row('a3', 'Sabr'), row('a4', null), row('a5', 'Falah', { membership_status: 'left' }),
+    ]);
+    const list = await screen.findByLabelText('Member');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Choose a member', 'Aisha · Noor', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family',
+    ]);
+  });
+
+
   const waiting: pauses.AdminPauseRequest = {
     id: 'r1', status: 'waiting', start_day: '2027-03-11', end_day: '2027-03-12', effective_from: null, all_actions: false, reason,
     note: null, photo_file_id: null, created_at: '2027-03-10T09:00:00Z', decided_at: null, by_admin: false,
