@@ -117,6 +117,7 @@ jobs:
       # #27 (12 Dec): every build that isn't production shows a "Staging" badge, so nobody tests on
       # the wrong one. Pull request previews (and staging-test) talk to staging; main talks to production.
       - name: Which build this is
+        if: env.HOLD != 'true'
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
@@ -234,6 +235,7 @@ jobs:
       # DEV-PROD (#27, 18 Dec): the /dev sample pages (made-up members, a pretend store) never reach production, and
       # previews keep them for testing (Muheez's phone tests use /dev/share-cards and /dev/weekly-story).
       - name: The /dev pages are out of production and in previews (DEV-PROD)
+        if: env.HOLD != 'true'
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
         run: |
