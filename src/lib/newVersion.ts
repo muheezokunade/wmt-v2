@@ -9,7 +9,7 @@ export function isChunkError(error: unknown): boolean {
 
 /** The same check on a message alone, for an error report that carries only its text. */
 export function isChunkErrorMessage(message: string | undefined): boolean {
-  return typeof message === 'string' && /dynamically imported module|Importing a module script failed|module script|Unable to preload CSS|Failed to load module script/i.test(message);
+  return typeof message === 'string' && /dynamically imported module|Importing a module script failed|module script|Unable to preload CSS|Failed to load module script|is not a valid JavaScript MIME type/i.test(message);
 }
 
 /**
