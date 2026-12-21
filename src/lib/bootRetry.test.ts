@@ -16,3 +16,16 @@ describe('boot retries after a new version', () => {
     expect(nextBootRetry(s, t + 200_000)).toBe(3_000);
   });
 });
+
+describe('CSS that went with a deploy', () => {
+  it("treats Vite's 'Unable to preload CSS' as a new version and reloads on vite:preloadError", async () => {
+    const { isChunkError, watchPreloadErrors } = await import('./newVersion');
+    expect(isChunkError(new Error('Unable to preload CSS for /assets/Today-abc123.css'))).toBe(true);
+    let reloaded = 0;
+    watchPreloadErrors(window, () => { reloaded += 1; return true; });
+    const event = new Event('vite:preloadError', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(reloaded).toBe(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

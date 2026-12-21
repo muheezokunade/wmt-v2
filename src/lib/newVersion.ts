@@ -9,7 +9,18 @@ export function isChunkError(error: unknown): boolean {
 
 /** The same check on a message alone, for an error report that carries only its text. */
 export function isChunkErrorMessage(message: string | undefined): boolean {
-  return typeof message === 'string' && /dynamically imported module|Importing a module script failed|module script/i.test(message);
+  return typeof message === 'string' && /dynamically imported module|Importing a module script failed|module script|Unable to preload CSS|Failed to load module script/i.test(message);
+}
+
+/**
+ * 21 Dec (members after a deploy, "it's complaining about a CSS issue"): a screen opened from an older
+ * version asks for its styles, which the new deploy removed, and Vite throws "Unable to preload CSS for …".
+ * Vite announces that as 'vite:preloadError' first: take the new version (reload once) instead of crashing.
+ */
+export function watchPreloadErrors(target: Window = window, reload: () => boolean = () => reloadOnceForNewVersion()): void {
+  target.addEventListener('vite:preloadError', (event) => {
+    if (reload()) event.preventDefault();
+  });
 }
 
 const RELOADED = 'wmt.reloadedForNewVersion';
