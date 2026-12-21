@@ -263,9 +263,10 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
     expect(screen.queryByText(/Not praying these days/)).toBeNull();
     expect(screen.queryByRole('switch', { name: /Excused days/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start excused days' })).toBeNull();
   });
 
-  it('for a sister: a gentle line once, and Excused days relabels the five on this phone only', async () => {
+  it('for a sister: a gentle line once, and Excused days relabels the five (EXCUSED-2: on her account)', async () => {
     const user = userEvent.setup();
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
@@ -273,10 +274,12 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
-    await user.click(screen.getByRole('switch', { name: /Excused days/ }));
-    expect(screen.getByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy(); // other actions unchanged
-    expect(window.localStorage.getItem('wmt.excused-days')).toBe('1');
+    expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /Remember Allah/ })).toBeNull();
+    // EXCUSED-2: once her account has excused days, the five read "Remember Allah"; other actions are unchanged.
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...salahDay(), excused: { ends_on: '2027-03-13' } });
+    expect(await screen.findByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
   });
 });
 

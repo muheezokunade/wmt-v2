@@ -22,6 +22,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
+ * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allah, two actions set aside, End now).
  * MY-BUDDY: Abdullah is the buddy; ?nobuddy has none, ?missed owes him a voice note, ?heard has one from him to hear.
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
@@ -95,6 +96,14 @@ function sample(): MyDay {
     has_goals: true,
     plan_month: params.has('plan') ? `${day.slice(0, 8)}01` : null,
     // D-19: ?ramadan, or a ?date on a Ramadan night, shows the night's Taraweeh bonus.
+    // EXCUSED-2: ?excused (with ?sister) is a sister on excused days: back in three days, two actions set aside.
+    excused: params.has('excused') ? { ends_on: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10) } : null,
+    set_aside: params.has('excused')
+      ? [
+          { id: 'x1', title: "Read 2 pages of Qur'an from the Mushaf", anchor: 'after_fajr', at_time: null, must: false, goal_id: 'g1', pillar: 'faith' },
+          { id: 'x2', title: 'Tahajjud', anchor: 'evening', at_time: null, must: true, goal_id: 'g1', pillar: 'faith' },
+        ]
+      : [],
     bonus: ramadan
       ? [{ id: 'taraweeh', title: 'Taraweeh', anchor: 'after_isha', at_time: null, must: false, goal_id: null, pillar: 'faith', done: false, builtin: 'taraweeh', bonus: true }]
       : [],
