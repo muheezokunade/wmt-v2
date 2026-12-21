@@ -51,7 +51,9 @@
 .missed .word { color: var(--danger); }
 .onTrack .ring { border-color: var(--accent); }
 .behind .ring { border-color: var(--field-border); }
-.private .ring { border-color: var(--line); }
+.none .ring { border-color: var(--line); }
+/* PAUSE-REQUEST: on a full pause. The word under the name says it; the dashed ring only echoes it. */
+.paused .ring { border-color: var(--field-border); border-style: dashed; }
 .missed .ring { border-color: var(--danger); }
 .quiet .ring { border-color: var(--quiet); }
 .family .ring { border-color: var(--ink); }

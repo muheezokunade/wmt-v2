@@ -55,6 +55,8 @@ export type Action = {
   amount?: number;
   /** GOAL-REF: the daily target, e.g. "15-20 mins" (shown only; nothing scores it). */
   target?: string | null;
+  /** EXCUSED-2: a sister's "Excused-days action", set aside on her excused days. */
+  excused?: boolean;
 };
 
 export type Goal = {
@@ -267,11 +269,15 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
+  // EXCUSED-PRIVATE (21 Dec): the flag isn't readable from tasks by anyone; she reads her own marks here.
+  const { data: marked, error: markedError } = await db.rpc('my_excused_actions');
+  if (markedError) throw markedError;
+  const excusedIds = new Set(((marked ?? []) as Array<string | { my_excused_actions: string }>).map((m) => (typeof m === 'string' ? m : m.my_excused_actions)));
   return goals.map((g) => ({
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 
@@ -381,6 +387,8 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
       amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
       // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
       ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
+      // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
+      ...(a.excused !== undefined ? { excused: a.excused } : {}),
     })),
   };
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });

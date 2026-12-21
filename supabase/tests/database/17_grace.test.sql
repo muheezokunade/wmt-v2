@@ -126,11 +126,17 @@ select is(pg_temp.coins('e2'), 20, 'a rejected request refunds nothing');
 -- Pause (DEC-24) -----------------------------------------------------------------------------------------
 -- (Her buddy note for the 12th is overdue, which would rightly block a pause: settle it first.)
 update public.miss_items set status = 'confirmed', confirmed_at = '2026-09-13 07:00+00' where owner_id = 'd6000000-0000-4000-8000-0000000000e2';
+-- PAUSE-REQUEST: a member asks and an admin approves; she can no longer book one herself.
 select pg_temp.act_as('e2');
-select throws_ok($$ select public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', 5) $$, 'P0001', 'seven_to_thirty', '7 to 30 days');
-select is(public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', 10), '2026-09-29'::date, 'a 10-day pause, booked ahead');
-select throws_ok($$ select public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-12-01', 7) $$, 'P0001', 'once_in_six_months',
-  'once in 6 months');
+select throws_ok($$ select public.book_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', 10) $$, '42501',
+  'permission denied for function book_pause', 'PAUSE-REQUEST: a member can no longer book a pause herself');
+select public.request_pause('d6000000-0000-4000-8000-0000000000a1', '2026-09-20', '2026-09-29', true, '{}',
+  'Travelling for my sister''s wedding.');
+select is((select status from public.pause_requests), 'waiting', 'PAUSE-REQUEST: she asks for a 10-day pause instead');
+select pg_temp.act_as('ea');
+select public.decide_pause_request((select id from public.pause_requests where user_id = 'd6000000-0000-4000-8000-0000000000e2'), true);
+select results_eq($$ select start_day, end_day from public.pauses where user_id = 'd6000000-0000-4000-8000-0000000000e2' and cancelled_at is null $$,
+  $$ values ('2026-09-20'::date, '2026-09-29'::date) $$, 'PAUSE-REQUEST: an admin approves it: a 10-day pause');
 reset role;
 select pg_temp.at('2026-09-21 22:05+00');
 select is(private.close_member_day('d6000000-0000-4000-8000-0000000000a1', 'd6000000-0000-4000-8000-0000000000e2', '2026-09-21')::text,

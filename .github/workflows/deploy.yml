@@ -16,6 +16,17 @@ on:
   pull_request:
   push:
     branches: [main]
+  # RELEASE-SAFETY (21 Dec): the nightly release, 23:10 Lagos, just after the 11pm lock. A push to main in the
+  # day is built and checked but held for this run, unless its title says URGENT (docs/runbooks/deployment-safety.md).
+  # 21 Dec: GitHub dropped the 22:10 UTC run, so tonight's release didn't happen until it was started by hand.
+  # Three tries, 30 minutes apart (23:10, 23:40, 00:10 Lagos, all after the lock); a later one finding
+  # production already on this commit releases nothing (the "Already live" check in the gate step below).
+  schedule:
+    - cron: '10 22 * * *'
+    - cron: '40 22 * * *'
+    - cron: '10 23 * * *'
+  # A person (or migrations.yml right after production migrations) can release now.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,6 +51,7 @@ jobs:
       contents: read
       deployments: write
       pull-requests: write
+      checks: read
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_QURAN_READER_URL: ${{ vars.VITE_QURAN_READER_URL }}
@@ -59,10 +71,64 @@ jobs:
         if: env.HAS_CF == 'true'
         with:
           version: 2.122.1
+      # RELEASE-SAFETY (21 Dec): three checks before anything is built for production (window, green CI, database).
+      #   1. Release window: a push to main between 06:00 and 22:59 Lagos is held for tonight's 23:10 release
+      #      (every merge used to go live at once, mid-day, while members were ticking), unless its title says URGENT.
+      #   2. Database first: production must already have every migration in this commit. The app used to go live
+      #      before its migrations (they wait for Muheez's yes), so new code ran against the old schema.
+      #      A hold here fails the run, so AP-06 reports it; apply the migrations, then the release follows.
+      - name: Release window and database-first gate (RELEASE-SAFETY)
+        if: env.HAS_CF == 'true' && github.event_name != 'pull_request'
+        env:
+          EVENT: ${{ github.event_name }}
+          TITLE: ${{ github.event.head_commit.message }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ "$(node scripts/ci/release-window.mjs "$EVENT" "$(TZ=Africa/Lagos date +%H)" "${TITLE%%$'\n'*}")" = "hold" ]; then
+            echo "::notice::Held for tonight's 23:10 Lagos release (member-facing changes go out after the 11pm lock). Put URGENT in the PR title to release at once."
+            echo "HOLD=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # Already live (21 Dec): the nightly runs up to three times in case GitHub drops one; a later try
+          # finding production already on this commit releases nothing.
+          if [ "$EVENT" = "schedule" ] && [ "$(node scripts/release-gate.mjs current-commit 2>/dev/null)" = "$GITHUB_SHA" ]; then
+            echo "::notice::Production already serves ${GITHUB_SHA}; nothing new to release."
+            echo "HOLD=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          # Green first (Fable audit H2): this commit's CI build-and-test must have passed. A night-time push waits
+          # for it (up to 40 minutes); the nightly or a manual release reads its finished result.
+          for i in $(seq 1 80); do
+            ci=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=Type%20check%2C%20lint%2C%20test%2C%20build" \
+                   -q '[.check_runs[] | "\(.status) \(.conclusion)"] | first // "none"')
+            case "$ci" in
+              "completed success") break ;;
+              "completed "*) echo "::error::CI didn't pass for ${GITHUB_SHA} (${ci}). Nothing is released."; exit 1 ;;
+              *) [ "$EVENT" = "push" ] || { echo "::error::CI hasn't finished for ${GITHUB_SHA} (${ci}). Nothing is released."; exit 1; }; sleep 30 ;;
+            esac
+          done
+          [ "$ci" = "completed success" ] || { echo "::error::CI didn't finish within 40 minutes. Nothing is released."; exit 1; }
+          echo "CI passed for this commit."
+          if [ -z "$SUPABASE_DB_PASSWORD" ]; then
+            echo "::warning::No SUPABASE_DB_PASSWORD in this environment, so the database-first check was skipped."
+            exit 0
+          fi
+          supabase link --project-ref "$PROJECT_REF" >/dev/null
+          out=$(supabase db push --linked --dry-run 2>&1) || { echo "$out"; echo "::error::Couldn't compare production's migrations with this commit."; exit 1; }
+          if ! grep -q "Remote database is up to date" <<<"$out"; then
+            echo "$out"
+            echo "::error::Production is missing migrations this release needs. Apply them first (Database migrations, target production); the app is released right after."
+            exit 1
+          fi
+          echo "Production has every migration in this commit."
       # Only the public URL and the anon/publishable key go into the app; RLS protects the data.
       # jq keeps that one key; nothing else from the key list is printed or stored.
       - name: Supabase settings for this build
-        if: env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
@@ -79,6 +145,7 @@ jobs:
       # #27 (12 Dec): every build that isn't production shows a "Staging" badge, so nobody tests on
       # the wrong one. Pull request previews (and staging-test) talk to staging; main talks to production.
       - name: Which build this is
+        if: env.HOLD != 'true'
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
           LOOKS_OFF: ${{ vars.LOOKS_OFF }}
@@ -119,7 +186,7 @@ jobs:
           echo "VITE_GOOGLE_CLIENT_ID=${GOOGLE_WEB_CLIENT_ID}" >> "$GITHUB_ENV"
           echo "Google's own sign-in button: ${google}"
       - name: Files Worker address for this build (F-07)
-        if: env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
@@ -163,7 +230,7 @@ jobs:
       # PAY-02: the Paystack public key from this environment. Previews talk to staging, so they
       # must never carry a live key; live keys reach production only at go-live (B-15).
       - name: Paystack public key for this build
-        if: env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true'
         env:
           KEY: ${{ vars.VITE_PAYSTACK_PUBLIC_KEY }}
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
@@ -177,7 +244,7 @@ jobs:
             *) echo "::error::VITE_PAYSTACK_PUBLIC_KEY in ${TARGET} is not a Paystack public key (pk_test_ or pk_live_)"; exit 1 ;;
           esac
           echo "VITE_PAYSTACK_PUBLIC_KEY=${KEY}" >> "$GITHUB_ENV"
-      - if: env.HAS_CF == 'true'
+      - if: env.HAS_CF == 'true' && env.HOLD != 'true'
         env:
           # F-08: errors go to Sentry, tagged staging (previews) or production (main).
           VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
@@ -196,13 +263,21 @@ jobs:
       # DEV-PROD (#27, 18 Dec): the /dev sample pages (made-up members, a pretend store) never reach production, and
       # previews keep them for testing (Muheez's phone tests use /dev/share-cards and /dev/weekly-story).
       - name: The /dev pages are out of production and in previews (DEV-PROD)
+        if: env.HOLD != 'true'
         env:
           TARGET: ${{ github.event_name == 'pull_request' && 'staging' || 'production' }}
         run: |
           if [ "$TARGET" = "production" ]; then expect=absent; else expect=present; fi
           node scripts/build/dev-pages.mjs dist "$expect"
+      # RELEASE-SAFETY (21 Dec): keep the live version's files in this deploy, so a member who still has it open
+      # can open any screen (scripts/build/carry-assets.mjs). Production only; never blocks a release.
+      - name: Keep the previous version's files for pages still open (RELEASE-SAFETY)
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name != 'pull_request'
+        run: node scripts/build/carry-assets.mjs dist "${LIVE_URL:-https://app.wemovetomorrow.com}"
+        env:
+          LIVE_URL: ${{ vars.APP_URL }}
       - name: Create the Pages project if it does not exist
-        if: env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
@@ -216,13 +291,13 @@ jobs:
       # so the gate after the production deploy can roll back to it. docs/runbooks/deployment-safety.md.
       - name: Release gate, note the live production deployment
         id: live
-        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name != 'pull_request'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: echo "id=$(node scripts/release-gate.mjs current)" >> "$GITHUB_OUTPUT"
       - name: Release gate, deploy the release candidate (not production)
         id: candidate
-        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name != 'pull_request'
         uses: cloudflare/wrangler-action@v3
         with:
           wranglerVersion: "4.170.0"
@@ -230,13 +305,13 @@ jobs:
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=release-candidate --commit-hash=${{ github.sha }}
       - name: Release gate, smoke the release candidate (a failure stops the production deploy)
-        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name != 'pull_request'
         env:
           CANDIDATE_URL: ${{ steps.candidate.outputs.deployment-url }}
         run: node scripts/release-gate.mjs smoke "$CANDIDATE_URL"
       - name: Deploy
         id: deploy
-        if: env.HAS_CF == 'true'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           # The same wrangler as the Workers deploy (its default, 3.x, clashes with @sentry/cloudflare).
@@ -246,7 +321,7 @@ jobs:
           command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ github.head_ref || github.ref_name }} --commit-hash=${{ github.event.pull_request.head.sha || github.sha }}
       # F-13: smoke production; if it fails, roll back to the deployment noted above, timed.
       - name: Release gate, smoke production and roll back on failure
-        if: env.HAS_CF == 'true' && github.event_name == 'push'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name != 'pull_request'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           NEW_URL: ${{ steps.deploy.outputs.deployment-url }}
@@ -254,12 +329,12 @@ jobs:
         run: node scripts/release-gate.mjs guard "$NEW_URL" "$PREVIOUS"
       # F-13: fail before publishing the preview as reviewable or starting downstream QA.
       - name: Staging preview smoke gate
-        if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name == 'pull_request'
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: node scripts/preview-smoke.mjs "$PREVIEW_URL"
       - name: Comment the preview link on the pull request
-        if: env.HAS_CF == 'true' && github.event_name == 'pull_request'
+        if: env.HAS_CF == 'true' && env.HOLD != 'true' && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         env:
           URL: ${{ steps.deploy.outputs.deployment-url }}

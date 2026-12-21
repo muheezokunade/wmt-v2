@@ -1,5 +1,5 @@
 -- D-02: my_day(), the Today screen's one read. The member's open day, actions and ticks, lock
--- time, stats, the family's progress (only with consent, DEC-15) and when a month needs planning.
+-- time, stats, the family's progress (every member's %, FAMILY-PCT) and when a month needs planning.
 -- u1 is in Lagos; u2 (her buddy, consented) and u3 (not consented) share her family; u4 is in no
 -- Space. Every check looks only at this test's own members (F-09 restore test).
 begin;
@@ -89,8 +89,8 @@ select is(pg_temp.member(public.my_day('d2000000-0000-4000-8000-0000000000a1'), 
 select results_eq(
   $$ select m ->> 'pct', m ->> 'buddy' from pg_temp.member(public.my_day('d2000000-0000-4000-8000-0000000000a1'), 'd2000000-0000-4000-8000-0000000000e2') m $$,
   $$ values ('100', 'true') $$, 'her buddy, who consented: 100%, marked as her buddy');
-select is(pg_temp.member(public.my_day('d2000000-0000-4000-8000-0000000000a1'), 'd2000000-0000-4000-8000-0000000000e3') ->> 'pct', null,
-  'a family member who hasn''t consented shows no progress (DEC-15)');
+select is(pg_temp.member(public.my_day('d2000000-0000-4000-8000-0000000000a1'), 'd2000000-0000-4000-8000-0000000000e3') ->> 'pct', '100',
+  'FAMILY-PCT: a family member who hasn''t consented still shows their % (Muheez, 20 Dec; was hidden under DEC-15)');
 select is(public.my_day('d2000000-0000-4000-8000-0000000000a1') ->> 'plan_month', null, 'mid-month there is nothing to plan');
 
 -- The month-end window: plan April -----------------------------------------------------------

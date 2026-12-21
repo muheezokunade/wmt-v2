@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Toggle, skyEnd, useThemed } from '../../components/ui';
+import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -34,6 +34,8 @@ import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
+import { ExcusedDays } from './ExcusedDays';
+import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
 import { buddyAction, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
@@ -72,7 +74,6 @@ function hideForToday(day: string, id: string) {
 }
 
 // Dec-38: the sisters' "Excused days" switch and the first-time line live on this phone only.
-const EXCUSED_KEY = 'wmt.excused-days';
 const SALAH_NOTE_KEY = 'wmt.salah-note-seen';
 function readFlag(key: string): boolean {
   try {
@@ -140,7 +141,17 @@ export function Component() {
   const noteForMe = useBuddyNoteForMe(space.id, userId, buddy?.userId ?? null, query.data?.day);
   const profile = useProfile(userId);
   const sister = profile.data?.gender === 'sister';
-  const [excused, setExcused] = useState(() => readFlag(EXCUSED_KEY));
+  // EXCUSED-2: excused days live on her account now, with the day she's back (my_day says).
+  const excused = Boolean(query.data?.excused);
+  const refreshDay = () => void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId ?? 'none') });
+  // The old per-phone switch moves to the account on her first open: a 7-day period, then it's gone.
+  useEffect(() => {
+    const day = query.data?.day;
+    if (!sister || !day || !readLegacyExcused()) return;
+    clearLegacyExcused();
+    if (!query.data?.excused) void startExcused(addDay(day, 7)).then(refreshDay, () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sister, query.data?.day]);
   const [noteSeen, setNoteSeen] = useState(() => readFlag(SALAH_NOTE_KEY));
   // G-17: the member's prayer times for the day, when they've set a city. SALAH-LOC: or chosen "Use my location".
   const place = usePrayerPlace(profile.data, userId);
@@ -743,13 +754,36 @@ export function Component() {
               ))}
             </section>
           )}
+          {/* EXCUSED-2: her excused-days actions, set aside today: greyed, not ticked, not in the day's total.
+              PAUSE-REQUEST: the actions an approved partial pause sets aside sit here too. */}
+          {open && (data.set_aside?.length ?? 0) > 0 && (() => {
+            const allPaused = data.set_aside!.every((t) => t.why === 'paused');
+            const heading = allPaused ? 'Paused today' : data.set_aside!.some((t) => t.why === 'paused') ? 'Set aside today' : 'Set aside for excused days';
+            return (
+              <section aria-label={heading}>
+                <h3 className={s.groupHead}>{heading.toUpperCase()}</h3>
+                <ul className={s.setAsideList}>
+                  {data.set_aside!.map((t) => (
+                    <li key={t.id} className={s.setAside}>
+                      <span className={s.setAsideTitle}>{t.title}</span>
+                      <span className={s.setAsideNote}>{t.why === 'paused' ? 'Paused: an admin approved it' : 'Set aside for excused days'}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })()}
+          {/* EXCUSED-2: with no built-in prayers here, her excused-days row stands on its own. */}
+          {open && sister && !tasks.some((t) => t.builtin) && (
+            <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />
+          )}
           {open && bonus.length > 0 && (
             <p id="bonus-note" className={s.bonusNote}>
               Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.
             </p>
           )}
 
-          {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line and an "Excused days" switch, on this phone only. */}
+          {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line; EXCUSED-2: and her excused days, on her account. */}
           {open && tasks.some((t) => t.builtin) && (
             <div className={s.salah}>
               {sister && !noteSeen && (
@@ -775,17 +809,7 @@ export function Component() {
                   {sister ? ` ${SISTER_LINE}` : ''}
                 </HelpButton>
               </div>
-              {sister && (
-                <Toggle
-                  title="Excused days"
-                  subline="Shows the five as “Remember Allah” at each prayer time."
-                  checked={excused}
-                  onChange={(on) => {
-                    writeFlag(EXCUSED_KEY, on);
-                    setExcused(on);
-                  }}
-                />
-              )}
+              {sister && <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />}
             </div>
           )}
           </>

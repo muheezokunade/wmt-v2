@@ -69,11 +69,9 @@ export const requestPardon = (spaceId: string, memberId: string, day: string) =>
   rpc<string>('request_pardon', { p_space: spaceId, p_member: memberId, p_day: day });
 export const votePardon = (requestId: string, yes: boolean) => rpc<string>('vote_pardon', { p_request: requestId, p_yes: yes });
 export const startComeback = (spaceId: string, taskIds: string[]) => rpc<string>('start_comeback', { p_space: spaceId, p_task_ids: taskIds });
-export const bookPause = (spaceId: string, start: string, days: number) => rpc<string>('book_pause', { p_space: spaceId, p_start: start, p_days: days });
-export const cancelPause = (spaceId: string) => rpc('cancel_pause', { p_space: spaceId });
 
 const FAILURES: Record<string, string> = {
-  book_ahead: 'Leave and pauses are booked at least a day ahead.',
+  book_ahead: 'Leave is booked at least a day ahead.',
   too_far: 'Leave can be booked for this month or next.',
   already_free: "That's already a free day.",
   already_booked: "You've already booked that day.",
@@ -91,9 +89,6 @@ const FAILURES: Record<string, string> = {
   decided: 'That pardon has already been decided.',
   one_to_three: 'Choose 1 to 3 actions to focus on.',
   already_in_comeback: 'You’re already in comeback mode.',
-  seven_to_thirty: 'A pause is 7 to 30 days.',
-  something_overdue: 'Clear what’s overdue before pausing.',
-  once_in_six_months: 'You can pause once in 6 months.',
 };
 export function graceMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');

@@ -7,6 +7,7 @@ import { planningYear, shareCardsKey, yearGoalsKey } from '../../lib/shareCards'
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
+import { profileKey } from '../../lib/you';
 
 /**
  * /dev/goals: the D-01 screens with sample data and no sign-in, to check them against the canvas
@@ -68,6 +69,11 @@ export function GoalsPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     const today = new Date();
     qc.setQueryData(goalsKey(SPACE.id, USER.id, monthStart(today)), sampleGoals(monthStart(today)));
+    // EXCUSED-2: ?sister shows the "Excused-days action" switch in the action editor.
+    qc.setQueryData(profileKey(USER.id), {
+      id: USER.id, first_name: 'Muheez', gender: new URLSearchParams(window.location.search).has('sister') ? 'sister' : 'brother',
+      time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
+    });
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
     // ?progress: part way through the month, so the rings and the bar have something to show.
     if (new URLSearchParams(window.location.search).has('progress')) qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]]));

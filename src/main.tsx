@@ -5,7 +5,8 @@ import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
-import { isChunkError, reloadOnceForNewVersion } from './lib/newVersion';
+import { BootNotice } from './app/BootNotice';
+import { isChunkError, nextBootRetry, reloadOnceForNewVersion, watchPreloadErrors } from './lib/newVersion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -14,6 +15,8 @@ startInstallListener();
 markMotion();
 // INVITE-1: a friend's link (?friend=CODE) is kept for her first join, whichever page it opened.
 keepFriendCode();
+// A screen from an older version whose files are gone after a deploy: reload into the new one.
+watchPreloadErrors();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
@@ -53,7 +56,13 @@ void boot().catch(async (error: unknown) => {
       // No service worker access: the reload alone still asks the host for the new page.
     }
     if (reloadOnceForNewVersion()) return;
+    // The new version may still be going out: say so, and try again by itself a few more times.
+    const wait = nextBootRetry();
+    if (wait !== null) {
+      appRoot.render(<BootNotice title="WMT is updating" lead="A new version is arriving. This takes a few seconds." busy />);
+      window.setTimeout(() => window.location.reload(), wait);
+      return;
+    }
   }
-  appRoot.render(<main style={{ padding: '2rem' }}><h1>Something went wrong</h1>
-    <button type="button" onClick={() => window.location.reload()}>Try again</button></main>);
+  appRoot.render(<BootNotice title="WMT couldn't open" lead="Check your connection, then try again." />);
 });

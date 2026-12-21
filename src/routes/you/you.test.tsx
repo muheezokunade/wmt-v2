@@ -125,7 +125,7 @@ describe('Settings (G-10)', () => {
   it('A-02: consent given in another Space is not shown as given in this one', async () => {
     const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
     view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: null });
-    expect(await screen.findByText(/Your Buddy Family doesn't see your goals, daily actions or day results\./)).toBeTruthy();
+    expect(await screen.findByText(/Your Buddy Family sees your daily %, but not your goals, daily actions or day results\./)).toBeTruthy();
   });
 
   it('only shows the Space switcher to members of more than one Space', async () => {

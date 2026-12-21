@@ -161,12 +161,13 @@ export function Component() {
             const name = isMe ? 'You' : (m.firstName ?? 'Member');
             const st = stats.get(m.userId);
             const pct = st?.pct ?? null;
-            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS });
+            const paused = Boolean(st?.paused);
+            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS, paused });
             return (
               <li key={m.userId} className={s.person}>
                 <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />
-                <span className={s.pct} aria-label={pct === null ? `${name}: no percentage to show` : `${name}: ${pct}% today`}>
-                  {pct === null ? '—' : `${pct}%`}
+                <span className={s.pct} aria-label={paused ? `${name}: on pause` : pct === null ? `${name}: no ticks yet today` : `${name}: ${pct}% today`}>
+                  {paused ? 'On pause' : pct === null ? '—' : `${pct}%`}
                 </span>
                 {buddy?.userId === m.userId && <span className={s.tag}>Your buddy</span>}
               </li>

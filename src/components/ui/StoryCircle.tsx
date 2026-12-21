@@ -3,7 +3,7 @@ import type { StoryStatus } from './storyStatus';
 import s from './StoryCircle.module.css';
 
 const STATUS_WORD: Record<StoryStatus, string> = {
-  onTrack: 'on track', behind: 'not yet', missed: 'missed', quiet: 'quiet', private: 'private', family: 'family',
+  onTrack: 'on track', behind: 'not yet', missed: 'missed', quiet: 'quiet', none: 'no ticks yet', paused: 'on pause', family: 'family',
 };
 
 type StoryCircleProps = {

@@ -153,12 +153,15 @@ select is((pg_temp.sub()).status::text || ' to ' || to_char((pg_temp.sub()).curr
   'F18-P1 blocking: paying unblocks her for a month from the payment');
 
 -- ---- Pause: 7 days moves the paid period and the next charge; cancelling moves them back.
+-- PAUSE-REQUEST: she asks, and the admin approves.
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
-select public.book_pause('f1891000-0000-4000-8000-000000000001', '2027-04-20', 7);
+select public.request_pause('f1891000-0000-4000-8000-000000000001', '2027-04-20', '2027-04-26', true, '{}', 'Away for a family emergency this week.');
+select pg_temp.as_user('f1891000-0000-4000-8000-0000000000d1');
+select public.decide_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'), true);
 reset role;
 select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon'), '23 May', 'F18-P1 pause: a 7-day pause moves the paid period to 23 May');
 select pg_temp.as_user('f1891000-0000-4000-8000-0000000000a1');
-select public.cancel_pause('f1891000-0000-4000-8000-000000000001');
+select public.cancel_pause_request((select id from public.pause_requests where space_id = 'f1891000-0000-4000-8000-000000000001'));
 reset role;
 select is(to_char((pg_temp.sub()).current_period_end at time zone 'UTC', 'DD Mon') || ', ' ||
           pg_temp.audits('subscription.paused_fee_moved') || '+' || pg_temp.audits('subscription.pause_cancelled_fee_moved_back'),

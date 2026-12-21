@@ -81,8 +81,8 @@ select pg_temp.act_as('d1300000-0000-4000-8000-0000000000e1');
 select is((pg_temp.member('d1300000-0000-4000-8000-0000000000e2') ->> 'quiet_days')::int, 1, 'Bilqis last ticked a day ago: not quiet yet');
 select pg_temp.at('2027-03-11 12:00+00');
 select is((pg_temp.member('d1300000-0000-4000-8000-0000000000e2') ->> 'quiet_days')::int, 2, 'two days with no tick: quiet');
-select results_eq($$ select m ->> 'pct', m ->> 'quiet_days' from pg_temp.member('d1300000-0000-4000-8000-0000000000e3') m $$,
-  $$ values (null::text, null::text) $$, 'Chinedu hasn''t consented: no percentage, no quiet alert (DEC-15)');
+select results_eq($$ select m ->> 'pct', (m ->> 'quiet_days') is not null from pg_temp.member('d1300000-0000-4000-8000-0000000000e3') m $$,
+  $$ values (null::text, true) $$, 'FAMILY-PCT: Chinedu hasn''t consented, but his quiet days show (his % is empty only because he has no actions)');
 
 -- Nudges -------------------------------------------------------------------------------------------
 select is(public.nudge_family_member('d1300000-0000-4000-8000-0000000000a1', 'd1300000-0000-4000-8000-0000000000e2'), 'sent', 'Amina nudges Bilqis');

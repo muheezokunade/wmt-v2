@@ -275,6 +275,20 @@ jobs:
           if ! [[ "$SCRIPT" =~ ^[A-Za-z0-9._-]+\.sql$ ]] || [ ! -f "scripts/oneoff/$SCRIPT" ]; then
             echo "::error::script must be a file name in scripts/oneoff/"; exit 1
           fi
+          # PRIVACY (Fable audit, 21 Dec): this repo's run logs are public.
+          #  - name.sql: counts only. A script that mentions a name, email or phone column (outside comments) is refused.
+          #  - name.private.sql: may list members; its whole output is encrypted to the Reviewer's certificate
+          #    (ops/oneoff-recipient.pem, the private key never leaves the Reviewer's workspace), so the log shows only ciphertext.
+          if [[ "$SCRIPT" == *.private.sql ]]; then
+            set -o pipefail
+            echo "Encrypted result (only the Reviewer can read it):"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT" 2>&1 \
+              | openssl cms -encrypt -binary -aes256 -outform PEM ops/oneoff-recipient.pem
+            exit 0
+          fi
+          if sed -E 's/--.*$//' "scripts/oneoff/$SCRIPT" | grep -qiE '\b(first_name|last_name|full_name|display_name|username|email|whatsapp|phone)\b'; then
+            echo "::error::scripts/oneoff/$SCRIPT mentions a name, email or phone column. Run logs here are public: print counts only, or name it .private.sql so its output is encrypted."; exit 1
+          fi
           psql "$DB_URL" -v ON_ERROR_STOP=1 -f "scripts/oneoff/$SCRIPT"
 
       # ---- move ------------------------------------------------------------------------------
