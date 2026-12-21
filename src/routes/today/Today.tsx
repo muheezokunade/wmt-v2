@@ -21,7 +21,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -342,7 +342,7 @@ export function Component() {
     subline =
       r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
       : r === 'met' ? 'The day counted · +10 XP · +1 coin'
-      : r === 'missed' ? `Under ${data.standard_pct}%: a missed day.`
+      : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;

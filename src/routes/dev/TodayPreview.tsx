@@ -15,7 +15,7 @@ import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
-import { myDayKey, type MyDay } from '../../lib/today';
+import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey } from '../../lib/prayerLocation';
@@ -42,6 +42,23 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
+
+/** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
+const MISSED: Record<string, { undone: string[]; pct: number }> = {
+  must: { undone: ['t4', 't5'], pct: 80 },
+  overdue: { undone: [], pct: 100 },
+  under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
+};
+function closedAsMissed(data: MyDay): MyDay {
+  const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
+  const missed = reason ? MISSED[reason] : undefined;
+  if (!missed) return data;
+  return {
+    ...data,
+    tasks: data.tasks.slice(0, 10).map((t) => ({ ...t, done: !missed.undone.includes(t.id) })),
+    result: { status: 'missed', pct: missed.pct, reason },
+  };
+}
 
 function sample(): MyDay {
   const params = new URLSearchParams(window.location.search);
@@ -150,7 +167,7 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const first = sample();
+    const first = closedAsMissed(sample());
     const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
