@@ -265,15 +265,19 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, target, excused, effective_from, effective_to')
+    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
+  // EXCUSED-PRIVATE (21 Dec): the flag isn't readable from tasks by anyone; she reads her own marks here.
+  const { data: marked, error: markedError } = await db.rpc('my_excused_actions');
+  if (markedError) throw markedError;
+  const excusedIds = new Set(((marked ?? []) as Array<string | { my_excused_actions: string }>).map((m) => (typeof m === 'string' ? m : m.my_excused_actions)));
   return goals.map((g) => ({
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: t.excused ?? false, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 
