@@ -20,7 +20,7 @@ on:
   # day is built and checked but held for this run, unless its title says URGENT (docs/runbooks/deployment-safety.md).
   # 21 Dec: GitHub dropped the 22:10 UTC run, so tonight's release didn't happen until it was started by hand.
   # Three tries, 30 minutes apart (23:10, 23:40, 00:10 Lagos, all after the lock); a later one finding
-  # production already on this commit releases nothing (release-window.mjs "already live").
+  # production already on this commit releases nothing (the "Already live" check in the gate step below).
   schedule:
     - cron: '10 22 * * *'
     - cron: '40 22 * * *'
