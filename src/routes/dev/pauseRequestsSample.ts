@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { adminMembersKey } from '../../lib/adminMembers';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
+import { adminActionRequestsKey, waitingActionRequestsKey, type AdminActionRequest } from '../../lib/actionRequests';
 import {
   addDays, adminPauseRequestsKey, myPauseRequestsKey, waitingPauseRequestsKey, type AdminPauseRequest, type MyPauseRequest,
 } from '../../lib/pauseRequests';
@@ -65,5 +66,32 @@ export function seedPauseRequests(qc: QueryClient, spaceId: string, userId: stri
   ];
   qc.setQueryData(adminPauseRequestsKey(spaceId), admin);
   qc.setQueryData(waitingPauseRequestsKey(spaceId), admin.filter((r) => r.status === 'waiting').length);
+  // CHANGE-REQUEST: a change and a delete waiting, and a change approved last week, in the same Requests list.
+  const read = { title: "Read 2 pages of Qur'an", schedule: 'daily' as const, days: null, anchor: 'after_fajr' as const, at_time: null, must: true, amount: 1, target: null };
+  const changes: AdminActionRequest[] = none ? [] : [
+    {
+      id: 'c1', kind: 'edit', status: 'waiting', before: read, after: { ...read, schedule: 'days', days: [1, 3, 5], anchor: 'evening', must: false, amount: 2 },
+      reason: 'My new shift starts at 6am on Mondays, Wednesdays and Fridays.', note: null, photo_file_id: null, effective_from: null,
+      created_at: new Date(Date.now() - 3_600_000).toISOString(), decided_at: null, goal: 'Closer to the Quran',
+      member: { id: 'u4', first_name: 'Maryam', time_zone: 'Africa/Lagos' }, family: 'Sabr',
+      history: { pause_requests: 1, change_requests: 0, pauses: [], leave_days: 2, pardons: 0, missed_days: 1 },
+    },
+    {
+      id: 'c2', kind: 'delete', status: 'waiting', before: { ...read, title: 'Gym session', schedule: 'days', days: [1, 3, 5], anchor: 'evening', must: false },
+      after: null, reason: 'The gym near my office closed and the next one is far away.', note: null, photo_file_id: null, effective_from: null,
+      created_at: new Date(Date.now() - 1_800_000).toISOString(), decided_at: null, goal: 'Get fit',
+      member: { id: 'u2', first_name: 'Tunde', time_zone: 'Africa/Lagos' }, family: 'Sabr',
+      history: { pause_requests: 2, change_requests: 1, pauses: [{ start_day: addDays(today, -40), end_day: addDays(today, -31) }], leave_days: 3, pardons: 2, missed_days: 6 },
+    },
+    {
+      id: 'c3', kind: 'edit', status: 'approved', before: { ...read, title: 'Walk 20 minutes', must: false }, after: { ...read, title: 'Walk 30 minutes', must: false },
+      reason: 'I am ready for a longer walk now that my knee is better.', note: null, photo_file_id: null, effective_from: addDays(today, -4),
+      created_at: new Date(Date.now() - 6 * 86_400_000).toISOString(), decided_at: new Date(Date.now() - 5 * 86_400_000).toISOString(), goal: 'Get fit',
+      member: { id: 'u5', first_name: 'Aminat', time_zone: 'Africa/Lagos' }, family: 'Al-Noor',
+      history: { pause_requests: 0, change_requests: 0, pauses: [], leave_days: 0, pardons: 0, missed_days: 0 },
+    },
+  ];
+  qc.setQueryData(adminActionRequestsKey(spaceId), changes);
+  qc.setQueryData(waitingActionRequestsKey(spaceId), changes.filter((r) => r.status === 'waiting').length);
   if (!qc.getQueryData(adminMembersKey(spaceId))) qc.setQueryData(adminMembersKey(spaceId), []);
 }

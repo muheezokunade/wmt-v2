@@ -43,6 +43,7 @@ export const devRoutes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: ':goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') }, // CHANGE-REQUEST
       { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
     ],
   },
@@ -87,6 +88,7 @@ export const devRoutes: RouteObject[] = [
       // PAUSE-REQUEST: asking for a pause, and the admins' list.
       { path: 'pause', lazy: () => import('../routes/grace/Pause') },
       { path: 'pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
+      { path: 'requests', lazy: () => import('../routes/admin/PauseRequests') },
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'invite', lazy: () => import('../routes/you/InviteFriend') }, // INVITE-1
       { path: 'invites-admin', lazy: () => import('../routes/admin/Invites') }, // INVITE-1
