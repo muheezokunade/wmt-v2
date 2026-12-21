@@ -31,7 +31,7 @@ jobs:
           set -euo pipefail
           f=.github/workflows/deploy.yml
           n() { grep -n -- "$1" "$f" | head -1 | cut -d: -f1; }
-          live=$(n 'release-gate.mjs current'); cand=$(n 'branch=release-candidate'); smoke=$(n 'release-gate.mjs smoke'); prod=$(n '^      - name: Deploy$'); guard=$(n 'release-gate.mjs guard')
+          live=$(n 'release-gate.mjs current)'); cand=$(n 'branch=release-candidate'); smoke=$(n 'release-gate.mjs smoke'); prod=$(n '^      - name: Deploy$'); guard=$(n 'release-gate.mjs guard')
           echo "live=$live candidate=$cand smoke=$smoke production=$prod guard=$guard"
           [ -n "$live" ] && [ -n "$cand" ] && [ -n "$smoke" ] && [ -n "$prod" ] && [ -n "$guard" ]
           [ "$live" -lt "$cand" ] && [ "$cand" -lt "$smoke" ] && [ "$smoke" -lt "$prod" ] && [ "$prod" -lt "$guard" ]
