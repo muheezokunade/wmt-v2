@@ -35,7 +35,7 @@ describe('TH-01: what differs from Plain in more than style', () => {
     await act(async () => { root.dataset.look = 'dusk'; await Promise.resolve(); });
     // Three prayers, the lock and the point they're at; two actions, since Fajr's has its prayer's dot.
     expect(dots()).toBe(7);
-    expect(container.textContent).toContain('Isha 7:46pm');
+    expect(container.textContent).toContain('Isha7:46pm'); // 21 Dec: outside the arc, name over time
     expect(container.textContent).toContain('Lock11:00pm');
     await act(async () => { root.dataset.look = 'plain'; await Promise.resolve(); });
     expect(container.innerHTML).toBe(plain);
