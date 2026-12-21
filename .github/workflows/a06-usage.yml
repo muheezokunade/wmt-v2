@@ -31,7 +31,7 @@ jobs:
     env:
       SAMPLE_TARGET: ${{ matrix.target }}
       # Production moved to the Pro org on 15 Dec 2026 (Muheez); staging stays Free.
-      CAPACITY_PLAN: ${{ matrix.target == 'production' && vars.A06_PRODUCTION_PLAN || 'pro' }}
+      CAPACITY_PLAN: ${{ matrix.target == 'production' && (vars.A06_PRODUCTION_PLAN || 'pro') || 'free' }}
       PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
