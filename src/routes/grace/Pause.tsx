@@ -165,7 +165,7 @@ export function Component() {
         <label className={s.h2} htmlFor="pause-reason" style={{ display: 'block' }}>
           Reason
         </label>
-        <textarea id="pause-reason" className={s.input} style={{ height: 'auto', minHeight: 96, padding: 12 }} maxLength={1000} value={reason}
+        <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
           aria-describedby="pause-reason-help" onChange={(e) => setReason(e.target.value)} />
         <p id="pause-reason-help" className={s.help}>
           At least {MIN_REASON} characters. Only the Space&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
@@ -174,7 +174,7 @@ export function Component() {
         <label className={s.h2} htmlFor="pause-photo" style={{ display: 'block' }}>
           Photo (optional)
         </label>
-        <input id="pause-photo" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+        <input id="pause-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
           aria-describedby="pause-photo-help" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
         <p id="pause-photo-help" className={s.help}>A letter or a ticket, if you have one. Only admins see it.</p>
 
