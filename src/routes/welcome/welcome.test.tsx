@@ -70,7 +70,7 @@ describe('First 10 days (D-11)', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
     expect(onb.saveOnboarding).toHaveBeenCalledWith(TEST_SPACE.id, 5);
-    expect(screen.getByRole('img', { name: 'Step 2 of 3' })).toBeTruthy();
+    expect(await screen.findByRole('img', { name: 'Step 2 of 3' })).toBeTruthy();
     // Back goes to about me, and the skipped steps send them on to the covenant.
     await user.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/1'));

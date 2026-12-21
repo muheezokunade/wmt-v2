@@ -43,8 +43,9 @@ describe('Admin pages ask owners and admins for a second step (F-10)', () => {
     vi.mocked(mfa.verifyTotp).mockRejectedValueOnce(new mfa.MfaError('invalid code')).mockResolvedValueOnce(undefined);
     open('admin');
     expect(await screen.findByRole('heading', { name: 'Two-step sign-in' })).toBeTruthy();
+    // The heading is there while it's still checking; the box comes after.
+    await user.type(await screen.findByLabelText('6-digit code from the app'), '000000');
     expect(mfa.startTotpSetup).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText('6-digit code from the app'), '000000');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(await screen.findByText(/That code didn't work/)).toBeTruthy();
     expect(screen.queryByText('Fajr did not stay ticked.')).toBeNull();

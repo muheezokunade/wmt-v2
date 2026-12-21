@@ -116,7 +116,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
   const target = initialPlace?.ayah;
   const browsing = Boolean(initialPlace?.browse) || initialPage !== start.page;
   const minOffset = browsing ? 1 - initialPage : 0;
-  const lastLoadedPage = useRef<number>();
+  const lastLoadedPage = useRef<number | undefined>(undefined);
   const [opened, setOpened] = useState(false);
   const openedTarget = useRef(false);
   const [session] = useState(() => crypto.randomUUID());

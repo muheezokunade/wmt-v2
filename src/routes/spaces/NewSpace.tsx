@@ -157,7 +157,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
   );
 }
 
-function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string; heading: React.RefObject<HTMLHeadingElement>; onOpen: () => void }) {
+function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string; heading: React.RefObject<HTMLHeadingElement | null>; onOpen: () => void }) {
   const link = inviteUrl(made.code);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   async function share() {

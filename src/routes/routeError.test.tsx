@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ function Crash(): never {
   throw new Error('Cannot read properties of undefined');
 }
 
-function show(element: JSX.Element, path = '/crash') {
+function show(element: ReactElement, path = '/crash') {
   const router = createMemoryRouter([{ path: '/crash', element, errorElement: <RouteError /> }], { initialEntries: [path] });
   return render(<RouterProvider router={router} />);
 }

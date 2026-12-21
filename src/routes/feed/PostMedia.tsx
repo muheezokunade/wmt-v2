@@ -59,7 +59,7 @@ function Photos({ post, total, load }: { post: string; total: number; load: Load
   const [moved, setMoved] = useState(false);
   // Where the last key press is heading, so quick presses add up while the photo is still sliding.
   const aim = useRef(0);
-  const settle = useRef<number>();
+  const settle = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(settle.current), []);
 
   function go(n: number) {
