@@ -18,3 +18,5 @@
 .score[data-tone="good"] .pct { color: var(--accent); }
 .score[data-tone="low"] .pct { color: var(--danger); }
 .score[data-tone="none"] .pct { color: var(--ink-muted); }
+.score { position: relative; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

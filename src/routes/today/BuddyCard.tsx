@@ -18,9 +18,10 @@ export function BuddyCard({ buddy, action }: { buddy: Buddy | null; action: Budd
               <span className={s.name}>{buddy.firstName}</span>
               <span className={s.sub}>{buddy.familyName}</span>
             </span>
-            <span className={s.score} data-tone={buddyTone(buddy.pct)} aria-label={buddyProgress(buddy.pct)}>
+            <span className={s.score} data-tone={buddyTone(buddy.pct)} data-testid="buddy-score">
               <span className={s.pct} aria-hidden="true">{buddy.pct === null ? '–' : `${buddy.pct}%`}</span>
               <span className={s.today} aria-hidden="true">today</span>
+              <span className={s.hidden}>{buddyProgress(buddy.pct)}</span>
             </span>
           </Link>
           {action && (

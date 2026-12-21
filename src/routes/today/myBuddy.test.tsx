@@ -54,8 +54,8 @@ describe('MY-BUDDY: Today', () => {
     expect(who.getAttribute('href')).toBe('/community/family');
     expect(who.textContent).toContain('Falah family');
     // 21 Dec: the % sits big on the right, coloured; screen readers hear "75% done today".
-    const score = within(who).getByLabelText('75% done today');
-    expect(score.textContent).toBe('75%today');
+    const score = within(who).getByTestId('buddy-score');
+    expect(score.textContent).toBe('75%today75% done today');
     expect(score.getAttribute('data-tone')).toBe('mid');
     expect(within(card).getByRole('link', { name: 'Check on them' }).getAttribute('href')).toBe('/community/family');
   });
