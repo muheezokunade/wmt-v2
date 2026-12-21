@@ -108,7 +108,8 @@ test('G-01: photo Rants load in view, swipe, and open the caption in place', asy
   await photos.press('ArrowLeft');
   await expect(post.getByText('1/2', { exact: true })).toBeVisible();
   // RANT-LINKEDIN: four lines, then "…see more" opens all of it, without leaving the feed.
-  const caption = post.getByText(/^Sat in traffic for 3 hours/);
+  // COMMUNITY-MOCKUP: the caption starts with the name in bold, Instagram's way, then the words.
+  const caption = post.getByText(/Sat in traffic for 3 hours/);
   const before = (await caption.boundingBox())!.height;
   await post.getByRole('button', { name: '…see more' }).click();
   await expect(post.getByRole('button', { name: '…see more' })).toHaveCount(0);
