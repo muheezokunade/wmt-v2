@@ -4,12 +4,12 @@
 | today-first-day | 390 | dawn | ✅ |
 | today-overdue | 390 | dusk | ✅ |
 | goals-plan | 390 | dawn | ✅ |
-| goals | 390 | dusk | ✅ |
 | community | 390 | dusk | ✅ |
+| goals | 390 | dusk | ✅ |
 | family | 390 | dusk | ✅ |
 | settings | 390 | dawn | ✅ |
-| notifications | 390 | dusk | ✅ |
 | you | 390 | dawn | ✅ |
+| notifications | 390 | dusk | ✅ |
 | signin | 390 | dawn | ✅ |
 | signin-code | 390 | dusk | ✅ |
 | quran-index | 390 | dawn | ✅ |
@@ -27,11 +27,11 @@
 | admin-families | 390 | dawn | ✅ |
 | admin-members | 390 | dusk | ✅ |
 | admin-missed-days | 390 | dawn | ✅ |
-| route-error | 390 | dawn | ✅ |
 | admin-extensions | 390 | dusk | ✅ |
+| route-error | 390 | dawn | ✅ |
 | signin-filled | 390 | dusk | ✅ |
-| auth-callback | 390 | dusk | ✅ |
 | signin-code-filled | 390 | dawn | ✅ |
+| auth-callback | 390 | dusk | ✅ |
 | auth-not-this-space | 390 | dawn | ✅ |
 | auth-deleting | 390 | dusk | ✅ |
 | auth-not-configured | 390 | dawn | ✅ |
@@ -42,8 +42,8 @@
 | welcome-6 | 390 | dusk | ✅ |
 | welcome-1-moved | 390 | dawn | ✅ |
 | welcome-2-chosen | 390 | dusk | ✅ |
-| welcome-6-family | 390 | dusk | ✅ |
 | welcome-4-error | 390 | dawn | ✅ |
+| welcome-6-family | 390 | dusk | ✅ |
 | welcome-6-waiting | 390 | dawn | ✅ |
 | not-found-menu | 390 | dusk | ✅ |
 | quran-grow-form | 390 | dawn | ✅ |
@@ -51,8 +51,8 @@
 | quran-grow-browse | 390 | dawn | ✅ |
 | quran-grow-empty | 390 | dusk | ✅ |
 | quran-grow-failed | 390 | dawn | ✅ |
-| quran-revision-real | 390 | dawn | ✅ |
 | quran-grow-long | 390 | dusk | ✅ |
+| quran-revision-real | 390 | dawn | ✅ |
 | quran-revision-empty | 390 | dusk | ✅ |
 | quran-index-juz | 390 | dawn | ✅ |
 | quran-index-error | 390 | dusk | ✅ |
@@ -64,32 +64,32 @@
 | quran-memorise-words | 390 | dawn | ✅ |
 | quran-focus-card | 390 | dawn | ✅ |
 | learn-course | 390 | dusk | ✅ |
-| learn-course-long | 390 | dusk | ✅ |
 | learn-course-error | 390 | dawn | ✅ |
-| learn-missing | 390 | dawn | ✅ |
-| learn-loading | 390 | dusk | ✅ |
+| learn-course-long | 390 | dusk | ✅ |
 | learn-empty | 390 | dawn | ✅ |
-| money-failed | 390 | dusk | ✅ |
-| money-loading | 390 | dawn | ✅ |
+| learn-loading | 390 | dusk | ✅ |
+| learn-missing | 390 | dawn | ✅ |
 | money-over | 390 | dusk | ✅ |
+| money-loading | 390 | dawn | ✅ |
+| money-failed | 390 | dusk | ✅ |
 | money-new | 390 | dawn | ✅ |
 | money-plan | 390 | dawn | ✅ |
 | money-new-error | 390 | dusk | ✅ |
-| money-zakat | 390 | dawn | ✅ |
 | money-goals-open | 390 | dusk | ✅ |
+| money-zakat | 390 | dawn | ✅ |
 | money-zakat-result | 390 | dusk | ✅ |
 | grace-pick | 390 | dawn | ✅ |
-| grace-empty | 390 | dawn | ✅ |
 | grace-sheet | 390 | dusk | ✅ |
+| grace-empty | 390 | dawn | ✅ |
 | grace-loading | 390 | dusk | ✅ |
 | grace-comeback | 390 | dawn | ✅ |
 | grace-comeback-full | 390 | dusk | ✅ |
 | grace-pause | 390 | dawn | ✅ |
 | missed-buddy | 390 | dusk | ✅ |
-| grace-pause-error | 390 | dusk | ❌ Chromium could not reach it: locator.click: Timeout 5000ms exceeded. |
 | missed-voice | 390 | dawn | ✅ |
 | missed-again | 390 | dawn | ✅ |
 | missed-submitted | 390 | dusk | ✅ |
+| grace-pause-some | 390 | dusk | ❌ page 1671px tall, Chromium 1617 (input. 21 to 28, div._body_enp4e_2 1541 to 1595, div. 1617 to 1671); main: locator.click: Timeout 5000ms exceeded. |
 | missed-loading | 390 | dawn | ✅ |
 | donations-history-real | 390 | dusk | ✅ |
 | donations-history-loading | 390 | dawn | ✅ |
@@ -115,11 +115,11 @@
 | delete-error | 390 | dawn | ✅ |
 | admin-free-day-error | 390 | dawn | ✅ |
 | admin-missed-overdue | 390 | dusk | ✅ |
-| admin-extensions-admin | 390 | dawn | ✅ |
 | admin-member-open | 390 | dusk | ✅ |
+| admin-extensions-admin | 390 | dawn | ✅ |
+| admin-payments-check | 390 | dawn | ✅ |
 | admin-payments-open | 390 | dusk | ✅ |
 | admin-payments-check-empty | 390 | dusk | ✅ |
-| admin-payments-check | 390 | dawn | ✅ |
 | admin-problems-long | 390 | dawn | ✅ |
 | admin-problems-empty | 390 | dawn | ✅ |
 | admin-problems-handled | 390 | dusk | ✅ |
@@ -127,8 +127,8 @@
 | admin-problems-member | 390 | dawn | ✅ |
 | voice: recording | 390 | dusk | ✅ |
 | voice: playing it back | 390 | dawn | ✅ |
-| voice: uploading | 390 | dusk | ✅ |
 | voice: microphone blocked | 390 | dawn | ✅ |
+| voice: uploading | 390 | dusk | ✅ |
 | photo: one photo, before posting | 390 | dawn | ✅ |
 | photo: four photos, before posting | 390 | dusk | ✅ |
 | voice: voice rant, ready | 390 | dusk | ✅ |
@@ -144,8 +144,8 @@
 | early exit: couldn’t cancel | 390 | dusk | ✅ |
 | certificate: earned, in the list | 390 | dawn | ✅ |
 | certificate: earned, opened | 390 | dusk | ✅ |
-| recap: month so far | 390 | dawn | ✅ |
 | recap: month recap, review filled | 390 | dusk | ✅ |
+| recap: month so far | 390 | dawn | ✅ |
 | recap: year Wrapped | 390 | dawn | ✅ |
 | recap: year Wrapped, big numbers | 390 | dusk | ✅ |
 | long text: editing a goal | 390 | dusk | ✅ |
@@ -203,18 +203,18 @@
 | welcome-6-waiting | 820 | dawn | ✅ |
 | quran-grow | 820 | dusk | ✅ |
 | quran-grow-error | 820 | dawn | ✅ |
-| quran-grow-circle | 820 | dusk | ✅ |
 | quran-grow-empty | 820 | dawn | ✅ |
+| quran-grow-circle | 820 | dusk | ✅ |
 | quran-grow-loading | 820 | dusk | ✅ |
-| quran-grow-long | 820 | dawn | ✅ |
 | quran-revision-saved | 820 | dusk | ✅ |
+| quran-grow-long | 820 | dawn | ✅ |
 | quran-revision-empty | 820 | dawn | ✅ |
 | quran-check-real | 820 | dusk | ✅ |
 | quran-index-error | 820 | dawn | ✅ |
 | quran-index-none | 820 | dusk | ✅ |
 | quran-reader-tracked | 820 | dusk | ✅ |
-| quran-reader-verses | 820 | dawn | ✅ |
 | quran-ayah-words | 820 | dawn | ✅ |
+| quran-reader-verses | 820 | dawn | ✅ |
 | quran-memorise | 820 | dusk | ✅ |
 | quran-focus | 820 | dawn | ✅ |
 | quran-focus-journal | 820 | dusk | ✅ |
@@ -242,9 +242,9 @@
 | grace-comeback-empty | 820 | dusk | ✅ |
 | grace-paused | 820 | dusk | ✅ |
 | missed-buddy | 820 | dawn | ✅ |
-| grace-pause-error | 820 | dawn | ❌ Chromium could not reach it: locator.click: Timeout 5000ms exceeded. |
 | missed-donation | 820 | dusk | ✅ |
 | missed-submitted | 820 | dawn | ✅ |
+| grace-pause-some | 820 | dawn | ❌ page 1541px tall, Chromium 1487 (input. 21 to 28, div._body_enp4e_2 1411 to 1465, div. 1487 to 1541); main: locator.click: Timeout 5000ms exceeded. |
 | missed-gone | 820 | dusk | ✅ |
 | donations-history-real | 820 | dawn | ✅ |
 | donations-history-empty | 820 | dusk | ✅ |
@@ -273,8 +273,8 @@
 | admin-missed-overdue | 820 | dawn | ✅ |
 | admin-extension-error | 820 | dusk | ✅ |
 | admin-payments-open | 820 | dawn | ✅ |
-| admin-payments-exit | 820 | dusk | ✅ |
 | admin-payments-check-empty | 820 | dawn | ✅ |
+| admin-payments-exit | 820 | dusk | ✅ |
 | admin-problems | 820 | dusk | ✅ |
 | admin-problems-handled | 820 | dawn | ✅ |
 | admin-problems-error | 820 | dusk | ✅ |
@@ -286,25 +286,25 @@
 | voice: voice rant, ready | 820 | dawn | ✅ |
 | voice: upload failed | 820 | dusk | ✅ |
 | voice: voice rant, playing | 820 | dusk | ✅ |
-| photo: a file that isn’t a photo | 820 | dusk | ✅ |
 | photo: four photos, before posting | 820 | dawn | ✅ |
+| photo: a file that isn’t a photo | 820 | dusk | ✅ |
 | photo: 2 in a post | 820 | dawn | ✅ |
-| photo: 4 in a post | 820 | dusk | ✅ |
 | photo: donation proof chosen | 820 | dawn | ✅ |
+| photo: 4 in a post | 820 | dusk | ✅ |
 | recitation: ready | 820 | dusk | ✅ |
 | recitation: couldn’t play | 820 | dawn | ✅ |
 | recitation: none for this page | 820 | dusk | ✅ |
 | early exit: charge shown | 820 | dawn | ✅ |
 | early exit: still in the trial | 820 | dusk | ✅ |
 | early exit: couldn’t cancel | 820 | dawn | ✅ |
-| early exit: cancelled | 820 | dusk | ✅ |
 | certificate: earned, opened | 820 | dawn | ✅ |
+| early exit: cancelled | 820 | dusk | ✅ |
 | recap: month recap | 820 | dusk | ✅ |
 | recap: month recap, review filled | 820 | dawn | ✅ |
 | recap: month recap, couldn’t save | 820 | dusk | ✅ |
 | recap: year Wrapped, big numbers | 820 | dawn | ✅ |
-| long text: editing a goal | 820 | dawn | ✅ |
 | long text: goals | 820 | dusk | ✅ |
+| long text: editing a goal | 820 | dawn | ✅ |
 | long text: family and thread | 820 | dusk | ✅ |
 | long text: a post and reply | 820 | dusk | ✅ |
 | offline and errors: Community, not in a family yet | 820 | dawn | ✅ |
