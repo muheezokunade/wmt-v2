@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { nextBootRetry } from './newVersion';
 
 // 21 Dec: after a deploy, boot keeps trying a few times, seconds apart, instead of stopping at one reload.
@@ -27,5 +27,16 @@ describe('CSS that went with a deploy', () => {
     window.dispatchEvent(event);
     expect(reloaded).toBe(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+});
+
+describe('offline is not a new version', () => {
+  it('does not reload while the phone is offline', async () => {
+    const { reloadOnceForNewVersion } = await import('./newVersion');
+    const spy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let reloaded = 0;
+    expect(reloadOnceForNewVersion(sessionStorage, () => { reloaded += 1; })).toBe(false);
+    expect(reloaded).toBe(0);
+    spy.mockRestore();
   });
 });

@@ -27,6 +27,9 @@ const RELOADED = 'wmt.reloadedForNewVersion';
 
 /** Reload once to get the new version's files; not again within a minute (no reload loop). */
 export function reloadOnceForNewVersion(storage: Storage = sessionStorage, reload: () => void = () => window.location.reload()): boolean {
+  // Offline, a missing file means no connection, not a new version: a reload would only show the
+  // browser's own offline page (SESS-01, flight mode). Leave the screen as it is.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
   const last = Number(storage.getItem(RELOADED) ?? 0);
   if (Date.now() - last < 60_000) return false;
   storage.setItem(RELOADED, String(Date.now()));
