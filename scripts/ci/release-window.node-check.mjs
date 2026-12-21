@@ -26,5 +26,13 @@ test('deploy.yml: every production step after the gate respects the hold', () =>
   const steps = after.split('\n').filter((l) => /^\s+(- )?if: env\.HAS_CF == 'true'/.test(l) && !l.includes("== 'pull_request'"));
   assert.ok(steps.length >= 8);
   for (const line of steps) assert.ok(line.includes("env.HOLD != 'true'"), line);
+  // Every step of the deploy job after the gate, with or without HAS_CF, skips while held (21 Dec: the build
+  // steps had no condition and ran, then failed, on the first held run).
+  const job = after.slice(0, after.search(/\n  [a-z][\w-]*:\s*\n/));
+  for (const step of job.split(/\n\s+- /).slice(1)) {
+    const name = step.split('\n')[0];
+    if (/github\.event_name == 'pull_request'/.test(step)) continue;
+    assert.ok(step.includes("env.HOLD != 'true'"), `step without the hold: ${name}`);
+  }
   assert.match(text, /cron: '10 22 \* \* \*'/);
 });
