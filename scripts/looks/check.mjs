@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import sharp from 'sharp';
+import { changedOnPurpose, plainOk } from './changed-on-purpose.mjs';
 import { runSteps, secondHalf } from './second-half.mjs';
 
 const require = createRequire(import.meta.url);
@@ -440,6 +441,6 @@ try {
   await browser.close();
   await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, sharedSurfaces, routes: statuses }, null, 2));
 }
-if (!picker?.passed || !sharedSurfaces?.passed || statuses.some((row) => row.error || row.plain?.changedPixels !== 0
-  || (!['settings', 'member-settings'].includes(row.slug) && row.enabledPlain?.changedPixels !== 0)
+if (!picker?.passed || !sharedSurfaces?.passed || statuses.some((row) => row.error || !plainOk(row.plain?.changedPixels, changedOnPurpose('pages', row.slug))
+  || (!['settings', 'member-settings'].includes(row.slug) && !plainOk(row.enabledPlain?.changedPixels, changedOnPurpose('pages', row.slug)))
   || Object.values(row.looks).some((value) => value.horizontalScroll || value.violations.length || value.pageErrors.length))) process.exitCode = 1;

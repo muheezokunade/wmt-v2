@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import type { MissKind, MissStatus } from './missed';
 
@@ -45,16 +46,15 @@ export function useMissedQueue(spaceId: string) {
         .order('due_at');
       if (error) throw error;
       const rows = (data ?? []) as Array<Omit<QueueItem, 'owner' | 'member' | 'file' | 'pct'>>;
-      const people = [...new Set(rows.flatMap((r) => [r.owner_id, r.member_id]))];
+      const people = rows.flatMap((r) => [r.owner_id, r.member_id]);
       const files = rows.map((r) => r.file_id).filter((f): f is string => Boolean(f));
       const since = new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10);
-      const [profiles, fileRows, results, blocked] = await Promise.all([
-        people.length ? db.from('profiles').select('id, first_name, time_zone').in('id', people) : Promise.resolve({ data: [] }),
+      const [byId, fileRows, results, blocked] = await Promise.all([
+        peopleOrNone(people),
         files.length ? db.from('files').select('id, duration_seconds, mime').in('id', files) : Promise.resolve({ data: [] }),
         rows.length ? db.from('day_results').select('user_id, day, pct').eq('space_id', spaceId).in('user_id', [...new Set(rows.map((r) => r.member_id))]) : Promise.resolve({ data: [] }),
         db.from('day_results').select('user_id, day').eq('space_id', spaceId).eq('blocked', true).gte('day', since),
       ]);
-      const byId = new Map(((profiles.data ?? []) as Array<{ id: string; first_name: string | null; time_zone: string }>).map((p) => [p.id, p]));
       const fileById = new Map(((fileRows.data ?? []) as Array<{ id: string; duration_seconds: number | null; mime: string }>).map((f) => [f.id, f]));
       const pctOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; pct: number }>).map((r) => [`${r.user_id}:${r.day}`, r.pct]));
       const blockedDays = new Map<string, number>();
