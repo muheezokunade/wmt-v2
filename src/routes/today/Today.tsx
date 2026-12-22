@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -589,7 +589,7 @@ export function Component() {
         return (
           <li key={t.id} className={s.row}>
             <span className={s.when}>{whenOf(t, tmrPrayers)}</span>
-            <span className={s.planTitle}>{title}{t.must && <> <span className={s.tag}>Must do</span></>}{note && <span className={s.sub}>{note}</span>}</span>
+            <span className={s.planTitle}>{title}{t.must && <> <Tag kind="must" /></>}{note && <span className={s.sub}>{note}</span>}</span>
           </li>
         );
       })}
@@ -1023,7 +1023,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
       >
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
-          {tags.map((tag) => <Fragment key={tag}> <span className={s.tag}>{tag}</span></Fragment>)}
+          {tags.map((tag) => <Fragment key={tag}> {tag === 'Must do' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
           {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>
