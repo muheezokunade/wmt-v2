@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
 import { WatchHow } from '../../components/HowTo';
+import { useAdminWho } from '../../app/adminWho';
+import { needsYou, useAdminCounts } from '../../lib/adminPages';
 import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
@@ -50,6 +52,10 @@ export function Component() {
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
+  // UX-ADMIN (M-63): the same count as the admin home's "Needs you".
+  const adminWho = useAdminWho();
+  const adminCounts = useAdminCounts(space.id, isAdmin, adminWho.shop);
+  const waitingForAdmin = needsYou(adminCounts.data, adminWho).reduce((n, r) => n + r.count, 0);
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -181,7 +187,14 @@ export function Component() {
           <Row title="Medals and certificates" subline="Every belt and milestone, earned or still ahead" to="/you/certificates" />
           <Row title="Settings and covenant" subline="Profile, privacy, your data" to="/you/settings" />
           {canModerate && <p className={s.adminLabel}>ADMIN</p>}
-          {/* HOWTO-VIDEOS: at the top of the admin tools, the two admin videos. */}
+          {/* UX-ADMIN (M-63): the admin home first, with how many things wait for an admin. Its own entry at the top of
+              You waits for the redesign of You. */}
+          {isAdmin && (
+            <Row title="Admin home"
+              subline={waitingForAdmin ? `${waitingForAdmin} waiting for you` : 'What needs you, and every admin page'}
+              value={waitingForAdmin ? String(waitingForAdmin) : undefined} to="/admin" />
+          )}
+          {/* HOWTO-VIDEOS: the two admin videos. P-44: as two outlined buttons with a play icon, not small links. */}
           {isAdmin && (
             <div className={s.adminHowTo}>
               <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
@@ -198,7 +211,7 @@ export function Component() {
             />
           )}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
@@ -206,8 +219,8 @@ export function Component() {
             <Row title="Pause requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Approve or not, with their history'}
               value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/pause-requests" />
           )}
-          {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
-          {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
+          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && shop.data?.open && <Row title="Coin shop" subline="Requests and rewards" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}
           {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}

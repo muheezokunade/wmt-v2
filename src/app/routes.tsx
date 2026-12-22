@@ -73,6 +73,8 @@ export const routes: RouteObject[] = [
       {
         lazy: () => import('./AdminMfaGate').then(({ AdminMfaGate }) => ({ Component: AdminMfaGate })),
         children: [
+          // UX-ADMIN (M-63): the admin home, what needs you first, then every admin page.
+          { handle: { title: "Admin" }, path: '/admin', lazy: () => import('../routes/admin/Home') },
           { handle: { title: "Families · Admin" }, path: '/admin/families', lazy: () => import('../routes/admin/Families') },
           // EVENTS: create, edit, publish and close events; who registered.
           { handle: { title: "Events · Admin" }, path: '/admin/events', lazy: () => import('../routes/admin/Events') },

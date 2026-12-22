@@ -19,6 +19,8 @@ import { seedInvites } from './invitesSample';
 import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
+import { DevAdminFrame } from './DevAdminFrame';
+import { adminCountsKey } from '../../lib/adminPages';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -37,6 +39,7 @@ import { seedPauseRequests } from './pauseRequestsSample';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -191,6 +194,10 @@ export function YouPreview() {
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
+    // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
+    const calm = params.has('calm');
+    qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop')], calm ? { missed: 0, extensions: 0, pauses: 0, problems: 0, shop: 0 }
+      : { missed: 3, extensions: 2, pauses: 1, problems: 2, shop: params.has('shop') ? 1 : null });
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
@@ -199,9 +206,9 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+          <DevAdminFrame>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
-          </div>
+          </DevAdminFrame>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>
