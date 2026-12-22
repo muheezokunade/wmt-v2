@@ -548,7 +548,7 @@ export function Component() {
             })
           }
         >
-          I agree
+          I agree, my family can see my day
         </Go>
         {/* The WMT line (lib/support.ts) answers for WMT; it opens beside the app, so she doesn't lose her place. */}
         <TextButton className={s.ask} onClick={() => window.open(WHATSAPP, '_blank', 'noopener')}>
