@@ -19,7 +19,7 @@ describe('Plain, changed on purpose', () => {
   it('#636 names real states', () => {
     const names = new Set(Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`)));
     const found = [...names].filter((name) => changedOnPurpose('states', name, 'refs/pull/636/merge'));
-    expect(found).toHaveLength(10);
+    expect(found).toHaveLength(12);
   });
   it('#746 names real states', () => {
     const names = Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`));

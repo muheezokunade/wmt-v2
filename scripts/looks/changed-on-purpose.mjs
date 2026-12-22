@@ -12,7 +12,8 @@ const AGREED = [
       'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo',
       // Community's new look (Muheez's approved boards, 22 Dec).
       'long text: family and thread', 'offline and errors: Community, not in a family yet'], // run.mjs
-    pages: ['member-community', 'member-community-new', 'member-family-view', 'member-seasons-view', 'member-family'], // check.mjs
+    pages: ['community', 'community-new', 'community-post', 'community-moderation', 'family', 'seasons',
+      'member-community', 'member-community-new', 'member-family-view', 'member-seasons-view', 'member-family'], // check.mjs
   },
   { // B-03 and B-04 (UX Auditor, 22 Dec): an overspent month says so on one line, and Members' columns no longer print on top of each other beside the details, on a laptop only.
     pr: 692, states: [], pages: ['money-over', 'money-long'],

@@ -60,7 +60,7 @@ export function FamilyPreview() {
         <SpaceContext.Provider value={SPACE}>
           <div data-wmt-app-main="">
             <div style={{ maxWidth: 680, margin: '0 auto' }}><Outlet /></div>
-            <BottomNav />
+            {!window.location.pathname.endsWith('/admin') && <BottomNav />}
           </div>
         </SpaceContext.Provider>
       </AuthContext.Provider>
