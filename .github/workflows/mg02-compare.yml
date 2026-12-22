@@ -33,6 +33,13 @@ jobs:
         with:
           version: 2.122.1
       - run: supabase db start
+      - name: Who the move takes (running_on and moved_before, made-up rows)
+        run: |
+          set +e -uo pipefail
+          out=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -X -qAt -v ON_ERROR_STOP=1 \
+                -f scripts/migration/scope.test.sql 2>&1); rc=$?
+          echo "$out"
+          [ $rc -eq 0 ] && grep -qx '1\.\.9' <<<"$out" && ! grep -q '^not ok' <<<"$out"
       - name: MG-02 compare gate test
         run: |
           set +e -uo pipefail
