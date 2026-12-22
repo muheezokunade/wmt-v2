@@ -905,7 +905,7 @@ export function Component() {
                   quietAfter: QUIET_DAYS,
                 });
                 return (
-                  <StoryCircle key={m.user_id} size="sm" name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                  <StoryCircle key={m.user_id} size="sm" me={m.me} name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
                     status={status} word={status === 'quiet' ? undefined : pct === null ? 'No ticks' : `${pct}%`} />
                 );
               })}
