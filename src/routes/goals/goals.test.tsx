@@ -251,7 +251,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
   it('mid-month: Keep / Change / Drop wait for the window, but Add a new goal works', async () => {
     const user = userEvent.setup();
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
-    expect(await screen.findByText('Planning opens at noon on Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
+    expect(await screen.findByText('You can change your goals for February from noon Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
     // N-37: nothing grey to tap; the goals are listed with how far each one got.
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm February plan' })).toBeNull();

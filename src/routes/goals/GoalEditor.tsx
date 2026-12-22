@@ -777,7 +777,7 @@ export function ActionEditor({
         <div style={{ marginTop: 8 }}>
           <Toggle
             title="Skip on excused days"
-            subline="On your excused days it won't count for or against your day."
+            subline="Excused days are the days you're excused from prayer. On them, this won't count for or against your day."
             checked={Boolean(action.excused)}
             onChange={(excused) => onChange({ excused })}
             help={EXCUSED_HELP}
