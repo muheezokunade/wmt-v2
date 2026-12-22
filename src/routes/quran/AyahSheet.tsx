@@ -1,17 +1,15 @@
-import { createElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createElement, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Tabs } from '../../components/ui';
+import { Button, SegmentedControl, Tabs } from '../../components/ui';
 import type { AyahWord, QuranLanguage, Tafsir, TafsirName, Translation } from '../../lib/quranAyah';
-import { CARD_SIZES, ayahCardFits, canUseWordCard, drawAyahCard, type AyahCard, type CardSize } from '../../lib/ayahCard';
-import { cardPerson } from '../../lib/cardData';
-import { surahName } from '../../lib/surahNames';
-import { CardSheet, type CardPicture } from '../../components/ShareCardSheet';
+import { ayahName, surahName } from '../../lib/surahNames';
+import { AyahShare } from './AyahShare';
 import './quranFont.css';
 import s from './AyahSheet.module.css';
 
 type Load = <T>(path: string, signal: AbortSignal) => Promise<T>;
-const tafsirs: { id: TafsirName; label: string }[] = [
-  { id: 'ibn-kathir', label: 'Ibn Kathir' }, { id: 'sadi', label: 'As-Sa’di' },
+const tafsirs: { id: TafsirName; name: string }[] = [
+  { id: 'ibn-kathir', name: 'Ibn Kathir' }, { id: 'sadi', name: 'As-Sa’di' },
 ];
 
 const textTags = new Set(['P', 'UL', 'OL', 'LI', 'BR', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'EM', 'I', 'B', 'STRONG', 'SUP']);
@@ -63,26 +61,24 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   const heading = useId();
   const player = useRef<HTMLAudioElement>(null);
   const [view, setView] = useState('translation');
-  const [layout, setLayout] = useState('words');
   const [audioError, setAudioError] = useState(false);
-  const [expanded, setExpanded] = useState<TafsirName | null>(null);
+  const [tafsirOpen, setTafsirOpen] = useState(false);
+  const [source, setSource] = useState<TafsirName>('ibn-kathir');
+  const tafsirArea = useRef<HTMLElement>(null);
   const [saving, setSaving] = useState(false);
   const [bookmarking, setBookmarking] = useState(false);
   const [savedHere, setSavedHere] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [copiedAyah, setCopiedAyah] = useState(false);
-  // Muheez (6 Dec): Share sends a WMT card. Feed size by default; too long for one card offers Arabic only or the link.
-  const [size, setSize] = useState<CardSize>('feed');
-  // CARD-02: the card to look at before it's shared, with her own photo behind it if she likes.
-  const [card, setCard] = useState<AyahCard | null>(null);
-  const [cardState, setCardState] = useState<'idle' | 'too_long' | 'too_long_arabic'>('idle');
+  // N-74: Share is a step of its own, with the card to look at first (CARD-02).
+  const [sharing, setSharing] = useState(false);
   // G-15c: Next and Previous keep the sheet open on another ayah, so what belonged to the last one is cleared.
   const [shownAyah, setShownAyah] = useState(ayah);
   const [firstAyah] = useState(ayah);
   if (shownAyah !== ayah) {
     setShownAyah(ayah);
-    setSavedHere(false); setError(''); setCopied(false); setCopiedAyah(false); setCardState('idle'); setAudioError(false);
+    setSavedHere(false); setError(''); setCopied(false); setCopiedAyah(false);  setAudioError(false);
   }
   const translation = useQuery({
     queryKey: ['quran-ayah-translation', ayah, language],
@@ -97,7 +93,6 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
       '/v1/ayah/' + ayah + '/words/' + glossaryLanguage, signal),
   });
   const words = glossary.data?.words;
-  const wordCardAvailable = canUseWordCard(words);
 
   function playWord(word: AyahWord) {
     const audio = player.current;
@@ -110,15 +105,26 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
   }
 
   const tafsir = useQuery({
-    queryKey: ['quran-ayah-tafsir', ayah, expanded],
-    enabled: expanded !== null, retry: false,
-    queryFn: ({ signal }) => load<Tafsir>('/v1/ayah/' + ayah + '/tafsir/' + expanded, signal),
+    queryKey: ['quran-ayah-tafsir', ayah, source],
+    enabled: tafsirOpen, retry: false,
+    queryFn: ({ signal }) => load<Tafsir>('/v1/ayah/' + ayah + '/tafsir/' + source, signal),
   });
+
+  // It opens under the actions, which may be at the foot of the sheet. Once only: another ayah or another tafsir
+  // leaves the sheet where they've scrolled it.
+  const toTafsir = useRef(false);
+  const tafsirRead = !tafsir.isPending;
+  useEffect(() => {
+    if (!tafsirOpen || !toTafsir.current) return;
+    tafsirArea.current?.scrollIntoView?.({ block: 'nearest' });
+    if (tafsirRead) toTafsir.current = false;
+  }, [tafsirOpen, tafsirRead]);
 
   useEffect(() => {
     const element = dialog.current;
     const priorFocus = document.activeElement;
     if (element && !element.open) element.showModal();
+    element?.focus(); // The sheet itself, so no button opens with a focus ring (P-32).
     return () => {
       element?.close();
       if (priorFocus instanceof HTMLElement) priorFocus.focus();
@@ -151,44 +157,19 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     return text ? { text } : {};
   }
 
-  // Whether it fits is measured first; the picture itself is drawn in the sheet, before Share is tapped there.
-  async function shareAsCard(arabicOnly = false) {
-    if (!arabic) return void share();
-    setError('');
-    setCopied(false);
-    setCardState('idle');
-    const extra = arabicOnly ? {} : cardTranslation();
-    const next: AyahCard = {
-      key: ayah, arabic, translation: extra.text, size, person: cardPerson(cardName, null, null),
-      ...(extra.text && translation.data ? { credit: translation.data.name } : {}),
-      ...(!arabicOnly && layout === 'words' && wordCardAvailable ? { words } : {}),
-    };
-    try {
-      if (await ayahCardFits(next)) setCard(next);
-      else setCardState(extra.text ? 'too_long' : 'too_long_arabic');
-    } catch {
-      setError('Couldn’t make the card. You can share the ayah’s link instead.');
-    }
+  /** The ayah as the API sent it, its translation and where it is from. */
+  function ayahText() {
+    const translated = cardTranslation().text;
+    return [arabic, translated && translated + (translation.data ? '\n(' + translation.data.name + ')' : ''),
+      'Qur’an ' + ayah + ' · ' + surahName(ayah)].filter(Boolean).join('\n\n');
   }
-  const picture = useMemo((): CardPicture | null => card && {
-    words: 'Qur’an ' + card.key + (card.translation ? '. ' + card.translation : ''),
-    fileName: `wmt-ayah-${card.key.replace(':', '-')}.png`, text: 'Qur’an ' + card.key + ' · We Move Tomorrow',
-    draw: async (photo) => {
-      const result = await drawAyahCard({ ...card, photo });
-      if ('tooLong' in result) throw new Error('too_long');
-      return result.blob;
-    },
-  }, [card]);
 
-  // G-15c: Copy puts the ayah as the API sent it, its translation and where it is from on the clipboard.
+  // G-15c: Copy puts all of that on the clipboard.
   async function copyAyah() {
     setError('');
     setCopiedAyah(false);
-    const translated = cardTranslation().text;
-    const text = [arabic, translated && translated + (translation.data ? '\n(' + translation.data.name + ')' : ''),
-      'Qur’an ' + ayah + ' · ' + surahName(ayah)].filter(Boolean).join('\n\n');
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(ayahText());
       setCopiedAyah(true);
     } catch {
       setError('Couldn’t copy the ayah. Your browser didn’t allow it.');
@@ -197,7 +178,7 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
 
   function stepKeys(event: KeyboardEvent<HTMLDialogElement>) {
     if (!onStep || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (!(event.target instanceof Element) || event.target.closest('input, select, textarea, [role="tab"], [contenteditable="true"]')) return;
+    if (!(event.target instanceof Element) || event.target.closest('input, select, textarea, [role="tab"], [role="radiogroup"], [contenteditable="true"]')) return;
     // As on the page: the next ayah is to the left in the Mushaf's right-to-left order.
     const key = event.key === 'ArrowLeft' ? next : event.key === 'ArrowRight' ? previous : null;
     if (!key) return;
@@ -220,27 +201,31 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
     }
   }
 
-  return <dialog ref={dialog} className={s.sheet} aria-labelledby={heading} onKeyDown={stepKeys} onCancel={(event) => {
+  return <dialog ref={dialog} className={s.sheet} tabIndex={-1} aria-labelledby={heading} onKeyDown={stepKeys} onCancel={(event) => {
     event.preventDefault();
     // Escape closes the card first, then the ayah.
-    if (card) setCard(null);
+    if (sharing) setSharing(false);
     else onClose();
   }}>
     <header className={s.header}>
-      <div><h2 id={heading}>Ayah {ayah}</h2><p className={s.surahName}>{surahName(ayah)}</p></div>
-      <Button variant="secondary" onClick={onClose}>Close</Button>
+      <h2 id={heading}>{ayahName(ayah)}</h2>
+      {onBookmark && <Button variant="secondary" disabled={bookmarking} aria-pressed={Boolean(bookmarked)}
+        className={s.bookmark} onClick={() => void bookmark()}>Bookmark</Button>}
+      <button type="button" className={s.close} aria-label="Close" onClick={onClose}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
     </header>
     {onStep && <nav className={s.steps} aria-label="Other ayat">
       <Button variant="secondary" disabled={!next} aria-keyshortcuts="ArrowLeft"
-        aria-label={next ? 'Next ayah, ' + next : 'Next ayah, none after this one'} onClick={() => { if (next) onStep(next); }}>
+        aria-label={next ? 'Next ayah, ' + ayahName(next) : 'Next ayah, none after this one'} onClick={() => { if (next) onStep(next); }}>
         <span aria-hidden="true">←</span> Next ayah
       </Button>
       <Button variant="secondary" disabled={!previous} aria-keyshortcuts="ArrowRight"
-        aria-label={previous ? 'Previous ayah, ' + previous : 'Previous ayah, none before this one'} onClick={() => { if (previous) onStep(previous); }}>
+        aria-label={previous ? 'Previous ayah, ' + ayahName(previous) : 'Previous ayah, none before this one'} onClick={() => { if (previous) onStep(previous); }}>
         Previous ayah <span aria-hidden="true">→</span>
       </Button>
     </nav>}
-    <p className={s.assistive} aria-live="polite">{ayah !== firstAyah ? 'Ayah ' + ayah + ', ' + surahName(ayah) : ''}</p>
+    <p className={s.assistive} aria-live="polite">{ayah !== firstAyah ? ayahName(ayah) : ''}</p>
     <Tabs label="Ayah reading view" tabs={[{ id: 'translation', label: 'Ayah' }, { id: 'words', label: 'Word by word' }]}
       value={view} onChange={(next) => { player.current?.pause(); setView(next); }} />
     {view === 'translation' && arabic && <p className={s.arabic} lang="ar" dir="rtl" translate="no">{arabic}</p>}
@@ -267,59 +252,35 @@ export function AyahSheet({ ayah, arabic, language, load, saved, onSave, bookmar
         <p className={s.credit}>{translation.data.name} · {translation.data.source}</p>
       </>}
     </section>}
-    <section className={s.tafsir} aria-labelledby={heading + '-tafsir'}>
-      <h3 id={heading + '-tafsir'}>Tafsir</h3>
-      {tafsirs.map((option) => <div className={s.commentary} key={option.id}>
-        <Button variant="secondary" aria-expanded={expanded === option.id}
-          onClick={() => setExpanded(expanded === option.id ? null : option.id)}>{option.label}</Button>
-        {expanded === option.id && <>
-          {tafsir.isPending && <p role="status">Loading tafsir…</p>}
-          {tafsir.isError && <p role="status">Tafsir is unavailable. <button type="button" onClick={() => void tafsir.refetch()}>Try again</button></p>}
-          {tafsir.data && <>
-            <p className={s.credit}>{tafsir.data.name} · Quran Foundation</p>
-            <div lang={tafsir.data.language} dir={tafsir.data.language === 'ar' ? 'rtl' : 'ltr'}>
-              <SourceText markup={tafsir.data.text} />
-            </div>
-          </>}
-        </>}
-      </div>)}
-    </section>
-    <div className={s.actions}>
-      <Button disabled={saved || savedHere || saving} onClick={() => void save()}>
-        {saved || savedHere ? 'Added to revision bank' : saving ? 'Adding…' : 'Add to revision bank'}
+    <div className={s.actions + (hideCard ? ' ' + s.three : '')} role="group" aria-label={'With ' + ayahName(ayah)}>
+      <Button variant="secondary" aria-expanded={tafsirOpen} onClick={() => { toTafsir.current = !tafsirOpen; setTafsirOpen(!tafsirOpen); }}>Tafsir</Button>
+      <Button variant="secondary" disabled={saved || savedHere || saving} onClick={() => void save()}>
+        {saved || savedHere ? 'Saved for revision' : saving ? 'Saving…' : 'Save for revision'}
       </Button>
-      <Button variant="secondary" aria-label={'Copy ayah ' + ayah} onClick={() => void copyAyah()}>Copy</Button>
+      <Button variant="secondary" aria-label={'Copy ' + ayahName(ayah)} onClick={() => void copyAyah()}>Copy</Button>
+      {!hideCard && <Button disabled={Boolean(arabic) && (glossary.isPending || (language !== 'ar' && translation.isPending))}
+        onClick={() => { setError(''); setCopied(false); if (arabic) setSharing(true); else void share(); }}>Share</Button>}
     </div>
-    {!hideCard && <section className={s.share} aria-label="Share">
-      <label htmlFor={heading + '-size'}>Card size</label>
-      <select id={heading + '-size'} value={size} onChange={(event) => { setSize(event.target.value as CardSize); setCardState('idle'); }}>
-        {(Object.keys(CARD_SIZES) as CardSize[]).map((key) => <option key={key} value={key}>{CARD_SIZES[key].label}</option>)}
-      </select>
-      {wordCardAvailable && <>
-        <label htmlFor={heading + '-layout'}>Card layout</label>
-        <select id={heading + '-layout'} value={layout} onChange={(event) => {
-          setLayout(event.target.value); setCardState('idle');
-        }}>
-          <option value="words">Word by word</option>
-          <option value="plain">Ayah and translation</option>
-        </select>
-      </>}
-      <Button variant="secondary" disabled={glossary.isPending && Boolean(arabic)} onClick={() => void shareAsCard()}>Share card</Button>
-      {cardState === 'too_long' && <p role="status">This ayah is too long for one card with its translation.{' '}
-        <Button variant="secondary" onClick={() => void shareAsCard(true)}>Share Arabic only</Button>{' '}
-        <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
-      {cardState === 'too_long_arabic' && <p role="status">This ayah is too long for one card.{' '}
-        <Button variant="secondary" onClick={() => void share()}>Share the link</Button></p>}
-    </section>}
     {copied && <p role="status">Ayah link copied.</p>}
-    {copiedAyah && <p role="status">Ayah {ayah} copied.</p>}
-    {onBookmark && <Button variant="secondary" disabled={bookmarking} aria-pressed={Boolean(bookmarked)}
-      onClick={() => void bookmark()}>Bookmark</Button>}
+    {copiedAyah && <p role="status">{ayahName(ayah)} copied.</p>}
     {error && <p role="alert">{error}</p>}
     {error.includes('share') && <a href={'https://quran.com/' + ayah}>Open the ayah link</a>}
+    {tafsirOpen && <section ref={tafsirArea} className={s.tafsir} aria-labelledby={heading + '-tafsir'}>
+      <h3 id={heading + '-tafsir'}>Tafsir</h3>
+      <SegmentedControl label="Whose tafsir" options={tafsirs} value={source} onChange={setSource} />
+      {tafsir.isPending && <p role="status">Loading tafsir…</p>}
+      {tafsir.isError && <p role="status">Tafsir is unavailable. <button type="button" onClick={() => void tafsir.refetch()}>Try again</button></p>}
+      {tafsir.data && <>
+        <p className={s.credit}>{tafsir.data.name} · Quran Foundation</p>
+        <div lang={tafsir.data.language} dir={tafsir.data.language === 'ar' ? 'rtl' : 'ltr'}>
+          <SourceText markup={tafsir.data.text} />
+        </div>
+      </>}
+    </section>}
     {/* Nothing it does moves the ayah behind it: arrow keys and Escape stay in the card's sheet. */}
-    {picture && <div onKeyDown={(event) => event.stopPropagation()}>
-      <CardSheet picture={picture} onClose={() => setCard(null)}
+    {sharing && arabic && <div onKeyDown={(event) => event.stopPropagation()}>
+      <AyahShare ayah={ayah} arabic={arabic} words={words} translation={cardTranslation().text} credit={translation.data?.name}
+        name={cardName} text={ayahText()} onClose={() => setSharing(false)}
         // No share sheet here: the card is saved, and the ayah's link is copied too.
         onSaved={() => { void navigator.clipboard?.writeText('https://quran.com/' + ayah).then(() => setCopied(true), () => undefined); }} />
     </div>}

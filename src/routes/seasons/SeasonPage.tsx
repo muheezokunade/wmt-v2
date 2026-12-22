@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, Row, ScreenSkeleton, SubHeader, Toggle } from '../../components/ui';
+import { LoadError, Button, Hero, Row, ScreenSkeleton, SubHeader, Toggle } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useProfile } from '../../lib/you';
@@ -64,8 +65,8 @@ export function Component() {
       <>
         <SubHeader title="Season" backTo="/community?tab=seasons" />
         <div className={s.body}>
-          {standings.isError ? (
-            <p className={s.muted} role="alert">We couldn&apos;t load this season. Check your connection.</p>
+          {notLoaded(standings) ? (
+            <LoadError what="this season" reads={[standings]} />
           ) : (
             <ScreenSkeleton label="Loading the season" rows={4} />
           )}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, ButtonLink, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { graceKey } from '../../lib/grace';
 import { sleptOffDayKey, sleptOffDayName, sleptOffKey, sleptOffMessage, tickReopenedDay, useSleptOffDay, type SleptOffTask } from '../../lib/sleptOff';
@@ -31,7 +32,10 @@ export function Component() {
       <>
         <SubHeader title="I slept off" backTo="/today" />
         <div className={s.body}>
-          <p className={s.help}>{query.error ? sleptOffMessage(query.error) : "That day isn't open to tick."}</p>
+          {/* A plain "no" from the server has its reason; anything else is a read that failed. */}
+          {notLoaded(query) && sleptOffMessage(query.error) === sleptOffMessage(null)
+            ? <LoadError what="that day" reads={[query]} />
+            : <p className={s.help}>{query.error ? sleptOffMessage(query.error) : "That day isn't open to tick."}</p>}
           <div style={{ marginTop: 16 }}>
             <ButtonLink variant="secondary" to="/today">
               Back to Today

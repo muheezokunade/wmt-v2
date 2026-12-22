@@ -92,7 +92,7 @@ describe('Close your day (D-04)', () => {
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
     expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toMatch(/^Saved\..* 4 days of gratitude\.$/);
-    expect(journal.pendingEntries()[0]?.share_with).toEqual(['buddy']);
+    expect(journal.pendingEntries(TEST_USER.id)[0]?.share_with).toEqual(['buddy']);
     // D-18: the past entries are on the thanks screen too.
     expect(screen.getByRole('heading', { name: 'Your past entries' })).toBeTruthy();
     // Live bug (4 Dec): the list kept yesterday's state; today's entry must be fetched in.
@@ -132,8 +132,8 @@ describe('Close your day (D-04)', () => {
     await user.type(await screen.findByLabelText('One thing you are grateful for'), 'Sleep');
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
     expect(await screen.findByText("Saved on this phone. It'll sync when you're back online.")).toBeTruthy();
-    await waitFor(() => expect(journal.pendingEntries()).toHaveLength(1));
-    expect(journal.pendingEntries()[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
+    await waitFor(() => expect(journal.pendingEntries(TEST_USER.id)).toHaveLength(1));
+    expect(journal.pendingEntries(TEST_USER.id)[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
   });
 
   it('keeps what was typed across a refresh', async () => {

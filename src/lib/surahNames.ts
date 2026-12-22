@@ -3,3 +3,9 @@ export const SURAH_NAMES: readonly string[] = ["Al-Fatihah", "Al-Baqarah", "Ali 
 
 /** "Al-Ikhlas" for "112:1". */
 export const surahName = (key: string) => SURAH_NAMES[Number(key.split(':')[0]) - 1] ?? '';
+
+/** N-72: an ayah by its surah's name: "Al-Ikhlas, ayah 1" for "112:1". */
+export const ayahName = (key: string) => surahName(key) + ', ayah ' + key.split(':')[1];
+
+/** N-63: the number as the Mushaf prints it: "١٢" for 12. */
+export const mushafNumber = (value: string | number) => String(value).replace(/\d/g, (digit) => String.fromCharCode(0x660 + Number(digit)));

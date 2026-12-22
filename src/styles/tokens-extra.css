@@ -4,6 +4,8 @@
  * Recorded in the WMT Design System (D-10) as "to add to tokens.css or replace".
  */
 :root {
+  /* N-06: normal spacing for the big numbers (the design package has -0.04em, made for fixed-width digits). */
+  --ls-hero: 0;
   --quiet: #8d8f93;                        /* quiet story ring, toggle off track (DEC-28: 3.2:1 on white) */
   --accent-track: rgba(15, 110, 98, 0.18); /* track behind a hero progress line (canvas) */
   --avatar: 36px;                          /* tab header initials avatar */

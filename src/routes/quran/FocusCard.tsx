@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Button } from '../../components/ui';
+import { ayahName } from '../../lib/surahNames';
 import type { MushafPage, MushafVerse, ReaderSettings } from '../../lib/quranReader';
 import { ReaderText } from './ReaderText';
 import { Field, QuranForm } from './QuranForms';
@@ -50,7 +51,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     try {
       await actions.addRevision(verse.key, page.page);
       setRevision('saved');
-      setStatus('Added to your revision bank.');
+      setStatus('Saved for revision.');
     } catch {
       setRevision('idle');
       setStatus('Couldn’t add this ayah. Try again.');
@@ -78,7 +79,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     }
   }
 
-  return <section className={s.card} aria-label={'Ayah ' + verse.key}>
+  return <section className={s.card} aria-label={ayahName(verse.key)}>
     <div className={s.swipe} onPointerDown={(event) => {
       if (event.isPrimary) {
         pointer.current = { x: event.clientX, y: event.clientY };
@@ -97,7 +98,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
         </Field>
       </>}
       <Button variant="secondary" disabled={revision !== 'idle'} onClick={() => void addRevision()}>
-        {revision === 'saved' ? 'Added to revision' : revision === 'saving' ? 'Adding…' : 'Add to revision bank'}
+        {revision === 'saved' ? 'Saved for revision' : revision === 'saving' ? 'Saving…' : 'Save for revision'}
       </Button>
       <Button variant="secondary" onClick={() => note === null ? void openNote() : setNote(null)}>
         {note === null ? 'Write a note' : 'Close note'}

@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
+import { pendingEntries } from './journalQueue';
 import { supabase } from './supabase';
 import { taskWhen } from './today';
 
 /**
  * Close your day (D-04, 07 C4). Entries go to a queue in the browser first, so closing the day
  * works offline and syncs later (a client id makes a retried save safe; the database takes days
- * up to 14 back). The draft is kept per day too, so a refresh doesn't lose what was typed.
+ * up to 14 back). The draft is kept per day too, so a refresh doesn't lose what was typed. Both are in
+ * journalQueue.ts, each with its owner.
  */
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOODS: Array<{ value: Mood; label: string }> = [
@@ -51,13 +53,13 @@ export function draftShare(draft: Partial<JournalEntry>): ShareTarget[] {
 /** The 30 muhasabah prompts, from the 03 Copy Deck ("rotate; 30 to start"). */
 export const PROMPTS = [
   'What did today reveal about the state of my heart?',
-  'Where did I feel closest to Allah today?',
+  'Where did I feel closest to Allaah today?',
   'What did I delay today, and why?',
   'Who did I make easier for today?',
   'What would I do differently if I lived today again?',
   "What did I say today that I wish I hadn't?",
   'Which prayer did I pray best today? What helped?',
-  'What am I worried about that I can hand over to Allah tonight?',
+  'What am I worried about that I can hand over to Allaah tonight?',
   'What small win today deserves a quiet alhamdulillah?',
   'Where did my time go today?',
   'Did my actions today match the goals I set this month?',
@@ -70,7 +72,7 @@ export const PROMPTS = [
   'How did I treat the people at home today?',
   'What is one sin I want to leave this week?',
   'What sunnah could I revive tomorrow?',
-  'What did I do today only for Allah?',
+  'What did I do today only for Allaah?',
   'What drained me today, and what refilled me?',
   'Who helped me today, and have I thanked them?',
   'What am I proud of today, honestly?',
@@ -88,78 +90,7 @@ export function promptFor(day: string, offset = 0): string {
   return PROMPTS[((n % PROMPTS.length) + PROMPTS.length) % PROMPTS.length] ?? PROMPTS[0];
 }
 
-const QUEUE = 'wmt.pending-journal.v1';
-const DRAFT = 'wmt.journal-draft.v1';
-
-function read<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-function write(key: string, value: unknown): void {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage blocked: the save still goes straight to the server.
-  }
-}
-
-const newId = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
-
-/** The draft for a day, kept as the member types. */
-export function loadDraft(day: string): Partial<JournalEntry> | null {
-  const d = read<Partial<JournalEntry> | null>(DRAFT, null);
-  return d?.day === day ? d : null;
-}
-export const saveDraft = (draft: Partial<JournalEntry>) => write(DRAFT, draft);
-
-/** Queues the entry (latest per day wins, keeping its client id) and clears the draft. */
-export function queueEntry(entry: Omit<JournalEntry, 'client_id'> & { client_id?: string }): JournalEntry {
-  const list = read<JournalEntry[]>(QUEUE, []);
-  const same = list.find((e) => e.space_id === entry.space_id && e.day === entry.day);
-  const full: JournalEntry = { ...entry, client_id: entry.client_id ?? same?.client_id ?? newId() };
-  write(QUEUE, [...list.filter((e) => e !== same), full]);
-  write(DRAFT, null);
-  return full;
-}
-
-export const pendingEntries = () => read<JournalEntry[]>(QUEUE, []);
-
-/** Sends queued entries. Stops at a connection problem; drops one the database refuses. Returns the last gratitude streak. */
-export async function flushEntries(): Promise<{ sent: number; streak: number | null; offline: boolean; refused: number; refusedReason?: string }> {
-  let list = pendingEntries();
-  const result = { sent: 0, streak: null as number | null, offline: false, refused: 0, refusedReason: undefined as string | undefined };
-  for (const entry of [...list]) {
-    let data: unknown = null;
-    let error: { message: string } | null = null;
-    try {
-      ({ data, error } = await supabase().rpc('save_journal_entry', { p: entry }));
-    } catch (err) {
-      error = { message: err instanceof Error ? err.message : 'offline' };
-    }
-    if (error) {
-      if (!/day_out_of_range|wrong_file|not_allowed/.test(error.message)) {
-        result.offline = true;
-        break;
-      }
-      result.refused += 1;
-      result.refusedReason = /wrong_file/.test(error.message) ? 'wrong_file' : /not_allowed/.test(error.message) ? 'not_allowed' : 'day_out_of_range';
-    } else {
-      result.sent += 1;
-      result.streak = typeof data === 'number' ? data : result.streak;
-    }
-    list = list.filter((e) => e.client_id !== entry.client_id);
-    write(QUEUE, list.length ? list : null);
-  }
-  return result;
-}
+export { flushEntries, loadDraft, pendingEntries, queueEntry, saveDraft } from './journalQueue';
 
 export type Tomorrow = { title: string; anchor: string; at_time: string | null; must: boolean };
 export function useTomorrowActions(spaceId: string, enabled: boolean) {
@@ -180,7 +111,7 @@ export function useClosedToday(spaceId: string, userId: string | null, day: stri
     queryKey: ['journal-closed', spaceId, userId, day],
     enabled: Boolean(userId && day) && enabled,
     queryFn: async () => {
-      if (pendingEntries().some((e) => e.space_id === spaceId && e.day === day)) return true;
+      if (pendingEntries(userId as string).some((e) => e.space_id === spaceId && e.day === day)) return true;
       const { count, error } = await supabase()
         .from('journal_entries')
         .select('id', { count: 'exact', head: true })
