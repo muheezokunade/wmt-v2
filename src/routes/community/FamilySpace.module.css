@@ -50,6 +50,6 @@
 /* QA-1g: the way to Admin › Families. */
 .emptyLink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
-@media (min-width: 768px) and (max-width: 1023.98px) {
+@media (min-width: 48em) and (max-width: 1023.98px) {
   .write { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
 }

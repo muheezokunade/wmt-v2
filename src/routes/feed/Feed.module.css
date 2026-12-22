@@ -304,7 +304,7 @@
 .voices { padding-top: 14px; }
 
 /* Tablet: a photo is 420px tall, cropped, so the words under it stay on screen. */
-@media (min-width: 768px) and (max-width: 1023.98px) {
+@media (min-width: 48em) and (max-width: 1023.98px) {
   .frame { aspect-ratio: auto; height: 420px; }
   .comments { margin-inline: 0; }
   .comments h2, .comments > p { padding-inline: 0; }

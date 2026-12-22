@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
+import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -158,7 +159,7 @@ export function NewPostView({
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
-    <div className={c.page}>
+    <TabletColumn><div className={c.page}>
       <header className={c.head}>
         <button type="button" className={c.back} aria-label="Close" onClick={() => navigate(base)}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -295,7 +296,7 @@ export function NewPostView({
           </button>
         </div>
       </form>
-    </div>
+    </div></TabletColumn>
   );
 }
 
@@ -366,7 +367,7 @@ export function DetailView({
     }
   }
   return (
-    <>
+    <TabletColumn>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
         <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} />
@@ -393,7 +394,7 @@ export function DetailView({
           </div>
         </form>
       </div>
-    </>
+    </TabletColumn>
   );
 }
 
@@ -410,14 +411,14 @@ export function Post() {
   });
   if (!query.data)
     return (
-      <>
+      <TabletColumn>
         <SubHeader title="Post" backTo="/community" />
         <div className={s.body}>
           {query.isError && query.error.message === 'post_unavailable' ? 'This post is unavailable.'
             : notLoaded(query) ? <LoadError what="this post" reads={[query]} />
               : <ScreenSkeleton label="Loading the post" hero={false} rows={3} />}
         </div>
-      </>
+      </TabletColumn>
     );
   return <DetailView detail={query.data} write={write} initials={myInitials} />;
 }
@@ -527,13 +528,13 @@ function PhotoThumb({ blob, label }: { blob: Blob; label: string }) {
 /** RANT-LINKEDIN: Saved posts (/community/saved), newest saved first; Save on a post adds or removes it. */
 export function SavedView({ posts, write, base = '/community' }: { posts: PhotoPost[]; write: CommunityWrite; base?: string }) {
   return (
-    <>
+    <TabletColumn>
       <SubHeader title="Saved posts" subline="Only you see these" backTo={base} />
       <div className={`${s.body} ${s.feed}`}>
         {posts.length ? posts.map((post) => <FeedCard key={post.id} post={post} write={write} base={base} />)
           : <EmptyState art="saved" action={<ButtonLink variant="secondary" to={base}>Go to Community</ButtonLink>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>}
       </div>
-    </>
+    </TabletColumn>
   );
 }
 
@@ -548,12 +549,12 @@ export function Saved() {
   });
   if (!query.data)
     return (
-      <>
+      <TabletColumn>
         <SubHeader title="Saved posts" backTo="/community" />
         <div className={s.body}>
           {notLoaded(query) ? <LoadError what="your saved posts" reads={[query]} /> : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
         </div>
-      </>
+      </TabletColumn>
     );
   return <SavedView posts={query.data} write={write} />;
 }

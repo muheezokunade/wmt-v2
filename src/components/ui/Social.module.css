@@ -156,6 +156,6 @@
 .speed:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 
 /* Tablet (the UX Auditor's boards, 22 Dec): a post no longer touches the edges, so it's a card. */
-@media (min-width: 768px) and (max-width: 1023.98px) {
+@media (min-width: 48em) and (max-width: 1023.98px) {
   .post { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none); }
 }
