@@ -180,7 +180,7 @@ export function Component() {
             <textarea id="change-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
               aria-describedby="change-reason-help" onChange={(e) => setReason(e.target.value)} />
             <p id="change-reason-help" className={s.help}>
-              At least {MIN_REASON} characters. Only the Space&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
+              At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
             </p>
 
             <label className={s.h2} htmlFor="change-photo" style={{ display: 'block' }}>

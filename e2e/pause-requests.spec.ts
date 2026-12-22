@@ -22,11 +22,20 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
 
-    await page.goto('/dev/you/pause');
+    // ?booked (PAUSE-FOLLOWUPS): also a pause she booked herself before pauses needed an admin.
+    await page.goto('/dev/you/pause?booked');
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await expect(page.getByText('WAITING FOR AN ADMIN')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Already booked' })).toBeVisible();
+    // UX Auditor (22 Dec): cancelling a pause asks first.
+    await page.getByRole('button', { name: 'Cancel the pause' }).click();
+    const ask = page.getByRole('dialog', { name: 'Cancel this pause?' });
+    await expect(ask.getByText(/^To pause again, you’ll need to ask an admin\./)).toBeVisible();
+    await page.screenshot({ path: `test-results/screens/${testInfo.project.name}/pause-cancel-ask-${look}.png` });
+    await ask.getByRole('button', { name: 'Keep it' }).click();
+    await expect(ask).toHaveCount(0);
     await expect(page.getByText(/Admin's note: “Leave days suit this better/)).toBeVisible();
     await expect(page.getByText("Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts.")).toBeVisible();
     const send = page.getByRole('button', { name: 'Send request' });

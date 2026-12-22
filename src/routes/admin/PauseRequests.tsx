@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
-import { useAdminMembers } from '../../lib/adminMembers';
+import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
 import { initials } from '../../lib/families';
 import { isoDate } from '../../lib/goals';
@@ -28,6 +28,12 @@ function Photo({ id }: { id: string }) {
   ) : (
     <p className={s.detailLine}>Loading the photo…</p>
   );
+}
+
+const OVERDUE = { missed_day: 'a missed-day item', fee: 'their membership fee' } as const;
+function Overdue({ kinds }: { kinds: NonNullable<AdminPauseRequest['overdue']> }) {
+  if (!kinds.length) return null;
+  return <p className={s.overdue}>Has something overdue: {kinds.map((k) => OVERDUE[k]).join(' and ')}</p>;
 }
 
 function History({ h }: { h: AdminPauseRequest['history'] }) {
@@ -73,6 +79,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
       {!r.all_actions && <p className={s.detailLine}>Actions: {r.actions.join(', ')}</p>}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
+      <Overdue kinds={r.overdue ?? []} />
       <History h={r.history} />
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -174,9 +181,9 @@ function PauseAMember() {
     try {
       await adminCreatePause({ spaceId: space.id, memberId: member, start, end, reason });
       await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
-      const paused = members.data?.find((m) => m.user_id === member);
-      const { subject } = pronouns(paused?.gender);
-      setNotice(`${paused?.first_name ?? 'The member'} is paused ${pauseDates(start, end)}, and ${subject}${subject === 'they' ? "'ve" : "'s"} been told.`);
+      const who = members.data?.find((m) => m.user_id === member);
+      const { subject } = pronouns(who?.gender);
+      setNotice(`${who ? memberOption(who, members.data ?? []) : 'The member'}: paused ${pauseDates(start, end)}, and ${subject}${subject === 'they' ? "'ve" : "'s"} been told.`);
       setReason('');
       setMember('');
     } catch (err) {
@@ -193,8 +200,8 @@ function PauseAMember() {
       <label className={s.label} htmlFor="pause-member">Member</label>
       <select id="pause-member" className={s.input} value={member} onChange={(e) => setMember(e.target.value)}>
         <option value="">Choose a member</option>
-        {(members.data ?? []).map((m) => (
-          <option key={m.user_id} value={m.user_id}>{m.first_name ?? 'A member'}</option>
+        {(members.data ?? []).filter((m) => m.membership_status !== 'left' && m.membership_status !== 'removed').map((m) => (
+          <option key={m.user_id} value={m.user_id}>{memberOption(m, members.data ?? [])}</option>
         ))}
       </select>
       <label className={s.label} htmlFor="pause-member-start">Starts</label>
@@ -207,7 +214,9 @@ function PauseAMember() {
       </select>
       <label className={s.label} htmlFor="pause-member-reason">Reason (at least {MIN_REASON} characters)</label>
       <textarea id="pause-member-reason" className={s.textarea} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
-      <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      <div style={{ marginTop: 12 }}>
+        <Button disabled={busy || !member || !start || reason.trim().length < MIN_REASON} onClick={() => void create()}>Pause them</Button>
+      </div>
       {notice && <p className={s.detailLine} role="status">{notice}</p>}
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
