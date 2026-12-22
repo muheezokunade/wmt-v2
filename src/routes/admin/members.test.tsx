@@ -61,6 +61,8 @@ describe('Admin members (A-02)', () => {
     await user.click(await screen.findByRole('button', { name: 'Rules not accepted 1' }));
     expect(screen.getByRole('button', { name: /Zainab/ }).textContent).toContain('Rules not accepted');
     expect(screen.queryByRole('button', { name: /Halimah|Aisha|Xavier/ })).toBeNull();
+    expect(screen.getByText("1 hasn't accepted the rules yet.")).toBeTruthy();
+    expect(screen.queryByText(/need(s)? you today/)).toBeNull();
   });
 
   it('RULES-FIRST: when who accepted couldn’t be read, it says so and names nobody', async () => {

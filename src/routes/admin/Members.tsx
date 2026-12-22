@@ -188,7 +188,11 @@ export function Component() {
         </div>
 
 
-        {members.data && <p className={s.needLine} role="status">{needsLine(all)}</p>}
+        {/* About everyone, so not above a list of only some. */}
+        {members.data && filter !== "rules" && <p className={s.needLine} role="status">{needsLine(all)}</p>}
+        {members.data && filter === "rules" && accepted.data && counts.rules > 0 && (
+          <p className={s.needLine} role="status">{counts.rules === 1 ? "1 hasn't" : `${counts.rules} haven't`} accepted the rules yet.</p>
+        )}
 
         <div className={`${s.split} ${s.membersSplit}`}>
           <div className={`${s.lookList} ${s.membersList}`}>
