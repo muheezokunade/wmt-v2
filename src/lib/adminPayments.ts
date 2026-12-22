@@ -176,7 +176,7 @@ export const isOpenDispute = (status: string) => status === 'awaiting-merchant-f
 export const openDispute = (payment: AdminPayment) => payment.dispute !== null && isOpenDispute(payment.dispute);
 
 /** Mark paid refuses a reference we already hold, whatever its status. */
-const LOCKED_OUT = 'They may be without access. Mark paid won’t take this reference: check it in Paystack, then send it to us with Report a problem.';
+const LOCKED_OUT = 'They may be without access. Mark paid won’t take this reference: check it in Paystack, then send it to the WMT team with Report a problem.';
 
 /**
  * Everything waiting, once each, most urgent first: the nightly check with Paystack, and what the payments themselves

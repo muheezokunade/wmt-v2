@@ -196,6 +196,7 @@ export function SortOut({ report, payments = [], names = new Map(), onMember, fa
   if (!failed && !status && !items.length) return null;
   return <section className={`${s.sortOut} ${items.length || failed ? s.sortOpen : ''}`} aria-label="To sort out">
     {items.length > 0 && <h2>To sort out <span className={s.count}>{items.length}</span></h2>}
+    {items.some((item) => item.action === 'paystack') && <p className={s.why}>To find a payment in Paystack, copy its reference and search for it there.</p>}
     {items.length > 0 && <ul className={s.sortList}>{items.map((item) => {
       const name = item.user ? names.get(item.user) ?? 'A former member' : 'We don’t know who paid';
       return <li key={item.reference} className={s.sortItem}>
@@ -344,6 +345,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
       {member && <section ref={detail} className={s.member} key={member.id} aria-label={member.name + ' payments'}>
         <div className={s.back}><TextButton onClick={() => navigate(-1)}>Back to the list</TextButton></div>
         <h2>{member.name}</h2>
+        {(({ word, tone }) => <p className={TONE[tone]}>{word}</p>)(memberStanding(member, formatDate))}
         {member.paid_until && <p>Paid until {formatDate(member.paid_until)}</p>}
         {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} />}

@@ -47,6 +47,13 @@ describe('A-03: payments across every member', () => {
     expect(await within(member).findByText('Refund requested. The status will update when Paystack responds.')).toBeTruthy();
   });
 
+  it('an opened member shows the same status as the list', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getAllByRole('button', { name: /Safiyyah.*Blocked/ })[0]!);
+    expect(within(screen.getByRole('region', { name: 'Safiyyah payments' })).getByText('Blocked')).toBeTruthy();
+  });
+
   // REFUND-UI (second audit): the payments Worker refunds test payments only, so with live money the button always failed.
   it('REFUND-UI: with live payments there is no refund button, only the steps in Paystack', async () => {
     const user = userEvent.setup();
