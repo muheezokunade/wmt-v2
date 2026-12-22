@@ -17,7 +17,9 @@
   display: grid; place-items: center; font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .text { flex: 1; min-width: 0; font-size: 0.9375rem; line-height: 1.3125rem; overflow: hidden; text-overflow: ellipsis; }
-.sub { display: block; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+.sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); overflow: hidden; }
+.unreadTitle { font-weight: 600; }
+.chevron { flex: none; color: var(--ink-muted); }
 .time { flex: none; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .dot, .noDot { flex: none; width: 8px; height: 8px; border-radius: var(--radius-pill); }
 .dot { background: var(--accent); } /* finding 28: red means missed or due; unread is accent */

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as inbox from '../../lib/inbox';
@@ -63,6 +63,25 @@ describe('Notifications screen (G-20)', () => {
     expect(screen.getAllByLabelText('Unread').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Mark all read' }));
     await waitFor(() => expect(inbox.markRead).toHaveBeenCalledWith());
+  });
+
+  it('N-22, N-11, P-10: a row says more on a second line, the missed-day reminder is a voice note, unread is semibold', async () => {
+    const user = userEvent.setup();
+    const view = open();
+    const due = { id: 'f', kind: 'deadline' as const, title: 'Your reflection is due', body: '5 minutes on yesterday. Due 9am.', url: '/today/item/i1', read_at: null, send_after: new Date(Date.now() - 30_000).toISOString() };
+    view.queryClient.setQueryData(inbox.inboxKey(TEST_USER.id), [due, ...(view.queryClient.getQueryData(inbox.inboxKey(TEST_USER.id)) as inbox.InboxItem[])]);
+    const row = await screen.findByRole('button', { name: /Your missed-day voice note is due/ });
+    expect(row.textContent).toContain('5 minutes on yesterday. Due 9am.');
+    expect(row.querySelector('svg:last-child')).not.toBeNull();
+    expect(screen.queryByText('Your reflection is due')).toBeNull();
+    expect(within(row).getByText('Your missed-day voice note is due').className).toMatch(/unreadTitle/);
+    // The digest has a time, like every other row.
+    const digest = screen.getByRole('button', { name: /Daily digest/ });
+    expect(digest.textContent).toMatch(/\d{1,2}:\d{2}(am|pm)/);
+    // Quiet hours are fixed: no "Change" that leads nowhere, and why a deadline can come at night.
+    expect(screen.queryByRole('link', { name: 'Change' })).toBeNull();
+    expect(screen.getByText(/Deadline reminders and the last-hour warning still come\./)).toBeTruthy();
+    await user.click(digest);
   });
 
   it('opening a row marks it read and goes where it points', async () => {

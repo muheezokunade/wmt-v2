@@ -174,11 +174,13 @@ export function TodayPreview() {
     if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-    const note = (id: string, kind: string, title: string, h: number, read = false) => ({
-      id, kind, title, body: title, url: '/today', read_at: read ? ago(0) : null, send_after: ago(h),
+    const note = (id: string, kind: string, title: string, h: number, read = false, body = title, url = '/today') => ({
+      id, kind, title, body, url, read_at: read ? ago(0) : null, send_after: ago(h),
     });
     qc.setQueryData(['inbox', USER.id], [
-      note('n1', 'last_call', 'Your actions lock in 1 hour. 2 more for 80%.', 0.2),
+      // N-22: titles and bodies as the server writes them.
+      note('n0', 'deadline', 'Your reflection is due', 0.1, false, '5 minutes on yesterday. Due 9am.', '/today/item/dev-reflection'),
+      note('n1', 'last_call', 'One hour to the lock', 0.2, false, '2 more and today counts.'),
       note('n2', 'nudge', "You're at 40% today. One more action?", 1),
       note('n3', 'morning', 'Your plan for today: 4 actions.', 3, true),
       note('n4', 'morning', 'Your plan for today: 4 actions.', 26, true),
