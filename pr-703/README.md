@@ -1,6 +1,6 @@
 # Pull request #703
 
-Commit `b7d209de1aad1cc95c1772c1cb32221da2e498a1`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50982876640
+Commit `95ee1ddabba662f4167f1541e6f861c5b8d39879`, run https://github.com/muheezokunade/wmt-v2/actions/runs/51001397292
 
 ## 390 px
 
@@ -333,6 +333,9 @@ Commit `b7d209de1aad1cc95c1772c1cb32221da2e498a1`, run https://github.com/muheez
 - [store-product-dawn](390/store-product-dawn.png)
 - [store-product-dusk](390/store-product-dusk.png)
 - [store-product-plain](390/store-product-plain.png)
+- [today-fast-dawn](390/today-fast-dawn.png)
+- [today-fast-dusk](390/today-fast-dusk.png)
+- [today-fast-plain](390/today-fast-plain.png)
 - [today-first-day](390/today-first-day.png)
 - [today-friday](390/today-friday.png)
 - [today-ramadan-night](390/today-ramadan-night.png)
@@ -644,6 +647,9 @@ Commit `b7d209de1aad1cc95c1772c1cb32221da2e498a1`, run https://github.com/muheez
 - [store-product-dawn](820/store-product-dawn.png)
 - [store-product-dusk](820/store-product-dusk.png)
 - [store-product-plain](820/store-product-plain.png)
+- [today-fast-dawn](820/today-fast-dawn.png)
+- [today-fast-dusk](820/today-fast-dusk.png)
+- [today-fast-plain](820/today-fast-plain.png)
 - [today-first-day](820/today-first-day.png)
 - [today-friday](820/today-friday.png)
 - [today-ramadan-night](820/today-ramadan-night.png)
@@ -957,6 +963,9 @@ Commit `b7d209de1aad1cc95c1772c1cb32221da2e498a1`, run https://github.com/muheez
 - [store-product-dawn](1440/store-product-dawn.png)
 - [store-product-dusk](1440/store-product-dusk.png)
 - [store-product-plain](1440/store-product-plain.png)
+- [today-fast-dawn](1440/today-fast-dawn.png)
+- [today-fast-dusk](1440/today-fast-dusk.png)
+- [today-fast-plain](1440/today-fast-plain.png)
 - [today-first-day](1440/today-first-day.png)
 - [today-friday](1440/today-friday.png)
 - [today-ramadan-night](1440/today-ramadan-night.png)
