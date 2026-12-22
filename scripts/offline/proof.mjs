@@ -196,7 +196,9 @@ async function phone(name) {
     if (last?.session === cuts[name]) last.excuse = 'cut off before the answer was noted';
     for (const list of receipts.values()) for (const x of list) {
       if (x.session < launched || x.excuse || !x.op.startsWith(`${name}m`)) continue;
-      if (how === 'killed' && (ops.get(x.op)?.old || ops.get(x.op)?.on === 'memory')) x.excuse = 'the browser was killed before localStorage reached the disk';
+      // With the database blocked there was nowhere else to send it from, or to note the answer.
+      const blocked = /blocked|nothing works/.test(sessions.get(`${name}/${x.session}`) ?? '');
+      if (how === 'killed' && (blocked || ops.get(x.op)?.old || ops.get(x.op)?.on === 'memory')) x.excuse = 'the browser was killed before localStorage reached the disk';
     }
     cuts[name] += 1;
   }
