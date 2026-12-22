@@ -47,9 +47,9 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     // QA-1g: the owner with no family.
     await page.goto('/dev/family?none');
     await expect(page.getByText("You're not in a family.", { exact: false })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Admin › Families' })).toHaveAttribute('href', '/admin/families');
+    await expect(page.getByRole('link', { name: 'See all families' })).toHaveAttribute('href', '/admin/families');
     await expect(page.getByText(/within 24 hours/)).toHaveCount(0);
-    await checkScreen(page, testInfo, seen, `qa1g-family-owner-${look}`, 'Family');
+    await checkScreen(page, testInfo, seen, `qa1g-family-owner-${look}`, 'Community');
     await noAxeFailures(page, 'family-owner');
   });
 }

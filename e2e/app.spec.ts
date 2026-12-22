@@ -8,7 +8,7 @@ const SCREENS: Array<{ name: string; path: string; heading?: string | RegExp }> 
   { name: 'goals-plan', path: '/goals/plan' },
   { name: 'goals-new', path: '/goals/new' },
   { name: 'community', path: '/community', heading: 'Community' },
-  { name: 'community-family', path: '/community/family', heading: 'Family' },
+  { name: 'community-family', path: '/community/family', heading: 'Community' },
   { name: 'grow', path: '/grow', heading: 'Grow' },
   { name: 'you', path: '/you', heading: 'You' },
   { name: 'you-settings', path: '/you/settings', heading: 'Settings' },

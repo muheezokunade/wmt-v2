@@ -34,6 +34,15 @@
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
   --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #f7dfb5;
+  --look-tag-rant-fg: #632d02;
+  --look-tag-dua-bg: #dcefe9;
+  --look-tag-dua-fg: #0b5a50;
+  --look-tag-wins-bg: #fbefc9;
+  --look-tag-wins-fg: #6b4d00;
+  --look-tag-deeds-bg: #e3e9f5;
+  --look-tag-deeds-fg: #2c4f86;
   --look-box-past: rgba(28,36,51,.07);
   --look-box-ink: #fff;
   --look-face: #fff;
@@ -92,6 +101,15 @@
   --look-round-shadow: 0 0 transparent;
   --look-box: rgba(255,255,255,.06);
   --look-post: #211e27; /* the old .06 white over the page, made solid (#616) */
+  /* COMMUNITY-MOCKUP: each post kind's tag, beside the author's name. */
+  --look-tag-rant-bg: #392917;
+  --look-tag-rant-fg: #ffd497;
+  --look-tag-dua-bg: #1d3a36;
+  --look-tag-dua-fg: #7fe0cf;
+  --look-tag-wins-bg: #3d3022;
+  --look-tag-wins-fg: #ffc27a;
+  --look-tag-deeds-bg: #263049;
+  --look-tag-deeds-fg: #b9ccf2;
   --look-box-past: rgba(255,255,255,.14);
   --look-box-ink: #141118;
   --look-face: rgba(255,255,255,.20);
@@ -164,6 +182,13 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --l
     --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
   }
 }
+/* Community (approved boards, 22 Dec): only the top of the sky stands behind the title and tabs, with no skyline. Seasons,
+   which opens with a big number, marks its own end (data-sky-end) and keeps the whole photo. */
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="community"], [data-look-sky="family"]):not(:has([data-sky-end])) {
+  --look-sky-height: 13.125rem;
+  --look-sky-drop: 0px;
+  --look-sky-at: top center;
+}
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
    Community and Qur’an keep theirs until their redesign. */
@@ -196,7 +221,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   content: '';
   pointer-events: none;
   background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: top center, top center, bottom center;
+  background-position: top center, top center, var(--look-sky-at, bottom center);
   background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
   background-repeat: no-repeat;
   /* P-01: the sky melts into the page itself. Ending it in --look-base left a line across Dusk, whose page is lighter there. */
