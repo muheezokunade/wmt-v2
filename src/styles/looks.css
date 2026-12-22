@@ -1,6 +1,11 @@
 /* TH-01. Plain retains tokens.css and does not match either palette.
    Preview-only constants keep the Plain swatch white inside either palette. */
 :root {
+  /* N-40 (Reviewer, 22 Dec): Health is olive, so it can't be mistaken for Faith's teal. tokens.css stays the design
+     package's; this replaces its #3e7d3a (56° of hue from Faith's #0f6e62) with #5a7000 (100° away, 5.6:1 on white). */
+  --health: #5a7000;
+}
+:root {
   --look-plain-white: #fff;
   --look-plain-line: #ececec;
 }
