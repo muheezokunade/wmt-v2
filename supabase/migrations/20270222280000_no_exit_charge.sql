@@ -5,6 +5,9 @@
 -- early, and an unpaid renewal is settled first. Charges already recorded are left exactly as they are, and an admin can
 -- still collect or waive them. No row is changed here.
 
+-- The Supabase CLI runs every update in one session, so a helper left by an earlier one is still here: clear it before and after.
+drop function if exists pg_temp.patch(regprocedure, text, text);
+drop function if exists pg_temp.patch(regprocedure, text, text, integer);
 create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare def text := pg_get_functiondef(p_fn);
 begin
@@ -28,3 +31,5 @@ $n$);
 select pg_temp.patch('private.exit_quote(uuid, uuid)',
   $o$'voice_notes', case when v_months > 1 then 0 else v_days end,$o$,
   $n$'voice_notes', 0,$n$);
+
+drop function if exists pg_temp.patch(regprocedure, text, text);
