@@ -11,8 +11,10 @@ const AGREED = [
       'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: a file that isn’t a photo', 'photo: donation proof chosen',
       'photo: four photos, before posting', 'photo: one photo, before posting', 'photo: photo that can’t open',
       'recitation: listening settings', 'voice: voice rant, playing', 'voice: voice rant, ready'], // states/run.mjs
-    pages: ['member-today', 'member-week', 'member-goals-new', 'member-goal-edit', 'member-community', 'member-seasons-view', 'member-family',
+    pages: ['member-week', 'member-goals-new', 'member-goal-edit', 'member-community', 'member-seasons-view', 'member-family',
       'member-community-new', 'member-notifications', 'member-quran-index', 'member-money', 'member-money-budget', 'member-money-plan', 'member-settings'], // check.mjs
+    admin: ['All payments', 'CSV downloaded', 'Disputes', 'Pending or failed', 'Possible duplicates', 'Refunds', 'as an admin', 'early-exit fee',
+      'no match', 'with the nightly check'].flatMap((name) => [390, 820, 1440].map((width) => `${width} Payments, ${name}`)), // states/admin.mjs
   },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
