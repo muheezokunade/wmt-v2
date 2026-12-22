@@ -177,18 +177,24 @@ describe('Building families (D-07, owners and admins)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
   });
 
-  it('lets an admin change Brother/Sister after confirming (DEC-33)', async () => {
+  it('M-21: Remove says who it affects and asks, and brother or sister is not beside it', async () => {
     const user = userEvent.setup();
-    vi.mocked(families.setMemberGender).mockResolvedValue(1);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const admin = { ...TEST_SPACE, role: 'admin' as const };
-    const view = renderApp('/admin/families', { spaces: [admin] });
-    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
-    const buttons = await screen.findAllByRole('button', { name: 'Make sister' });
-    await user.click(buttons[0]!);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('A buddy pair that would be mixed ends today.'));
-    await waitFor(() => expect(families.setMemberGender).toHaveBeenCalledWith(TEST_SPACE.id, 'u0', 'sister'));
-    confirm.mockRestore();
+    vi.mocked(families.removeFamilyMember).mockResolvedValue(undefined as never);
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    const family = { id: 'fam-9', name: 'Sabr', members: [{ userId: 'h', firstName: 'Hafsa', gender: 'sister' as const }, { userId: 'z', firstName: 'Zainab', gender: 'sister' as const }],
+      pairs: [{ id: 'p', a: 'h', b: 'z', kind: 'buddy' as const }] };
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [family], unassigned: [] });
+    await user.click(await screen.findByRole('button', { name: 'Remove Hafsa' }));
+    const sheet = screen.getByRole('dialog', { name: 'Remove Hafsa from Sabr family?' });
+    expect(sheet.textContent).toContain('The pair with Zainab ends tomorrow too, so both will need a new buddy.');
+    expect(families.removeFamilyMember).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(families.removeFamilyMember).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Remove Hafsa' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(families.removeFamilyMember).toHaveBeenCalledWith('fam-9', 'h'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Make (brother|sister)/ })).toBeNull();
   });
 
   it('M-59: members with no family come first, each with a family to pick', async () => {

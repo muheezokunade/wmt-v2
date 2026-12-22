@@ -164,3 +164,10 @@
 .need p { margin: 0; font-weight: 600; color: var(--ink); }
 .place { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 16px; }
 .place label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+
+/* M-21: a row's one action, big enough to tap, and what its sheet says. */
+.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--danger); cursor: pointer; }
+.effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.sheetAct { margin-top: 14px; }
+.dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .dangerBtn { background: var(--look-danger-badge) !important; }
