@@ -7,6 +7,9 @@ import { Hero } from './Hero';
 import { skyEnd } from './sky';
 import { updateDocumentLook } from '../../lib/looks';
 
+// The skies only exist while looks are on, so the test turns them on itself instead of relying on the machine's setting.
+vi.hoisted(() => { vi.stubEnv('VITE_LOOKS', 'true'); });
+
 const root = document.documentElement;
 const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top, x: 0, y: top, toJSON: () => null });
 afterEach(() => { cleanup(); delete root.dataset.look; vi.restoreAllMocks(); });
