@@ -10,7 +10,10 @@ import {
   actionWhen,
   daysLeftInMonth,
   goalPercent,
+  monthGone,
   monthPercent,
+  reviewOpens,
+  shortDay,
   goalWindow,
   monthName,
   monthStart,
@@ -20,14 +23,14 @@ import {
   useGoals,
   usePastMonths,
   startsLine,
-  windowShort,
+  windowSentence,
   type Goal,
 } from '../../lib/goals';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
 import { aboutPrayer, planningYear, shareCardsKey, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
-import { YearGoals } from '../goals/YearGoals';
+import { YearAhead, YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials } from '../../lib/you';
@@ -85,7 +88,7 @@ export function Component() {
     <>
       <TabHeader
         title="Goals"
-        subline={count === undefined ? '\u00a0' : count === 1 ? '1 goal this month' : `${count} goals this month`}
+        subline={view === '/goals/year' ? 'Your year' : view === '/goals/archive' ? 'Your past months' : count === undefined ? '\u00a0' : count === 1 ? '1 goal this month' : `${count} goals this month`}
         unread={unread}
         initials={myInitials}
         add={{ label: 'Add a goal', onClick: () => navigate('/goals/new') }}
@@ -103,10 +106,10 @@ export function Component() {
             {wrapped}
           </>
         ) : (
-          <div data-sky-end="" ref={skyEnd} >
-            <p className={s.empty}>Your year goals come from Goal-Setting Night. Each month&apos;s goals feed them.</p>
+          <>
+            <YearAhead year={planningYear(today)} />
             {wrapped}
-          </div>
+          </>
         ))}
         {view === '/goals/archive' && <Archive spaceId={space.id} userId={auth.user?.id ?? null} before={month} />}
       </div>
@@ -169,8 +172,9 @@ function ThisMonth({
           label={`${name} · ${left === 0 ? 'LAST DAY' : left === 1 ? '1 DAY LEFT' : `${left} DAYS LEFT`}`}
           value={String(monthPct)}
           unit="%"
-          line="of this month's targets reached"
+          line={<>of the way to this month&apos;s targets<br />{monthGone(today)}% of the month gone</>}
           progress={themed ? monthPct : undefined}
+          mark={monthGone(today)}
           progressLabel="This month's targets"
           large
         >
@@ -191,19 +195,12 @@ function ThisMonth({
             )) : undefined} />
         ))}
       </div>
-      {/* TH-01: in Dawn and Dusk, the pillar key and a way to add a goal, as in the designs. */}
-      <ul className={`${s.lookOnly} ${s.legend}`} aria-label="Pillars">
-        {PILLARS.map((p) => (
-          <li key={p.id}><span className={`${s.legendDot} ${s[`dot_${p.id}`]}`} aria-hidden="true" />{p.label}</li>
-        ))}
-      </ul>
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
-      {!win.open && <p className={s.windowLine}>{windowShort(win)}</p>}
+      {!win.open && <p className={s.windowLine}>{windowSentence(win)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
       <WeeklyCard />
-      {/* G-13: the month review, open from the last 3 days. In Dawn and Dusk it's a card. With the weekly
-          review on, it shows in the month's last 3 days, when the month review opens (Claude 5's plan). */}
-      <MonthCard month={month} left={left} />
+      {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}
+      {left > 2 ? <p className={s.windowLine}>Your {monthName(month)} review opens {shortDay(reviewOpens(today))}.</p> : <MonthCard month={month} />}
       {/* A new goal starts the next day, so on the month's last day it's for next month (Claude 5's review). */}
       <Link to={left === 0 ? `/goals/new?month=${nextMonthStart(today)}` : '/goals/new'} className={`${s.lookOnly} ${s.addGoal}`}>
         + Add a goal for {monthName(left === 0 ? nextMonthStart(today) : month)}
@@ -212,11 +209,7 @@ function ThisMonth({
   );
 }
 
-function MonthCard({ month, left }: { month: string; left: number }) {
-  const space = useSpace();
-  const auth = useAuth();
-  const wr = useWeeklyReview(space.id, auth.user?.id ?? null);
-  if (wr.data?.enabled && left > 2) return null;
+function MonthCard({ month }: { month: string }) {
   return (
     <div className={s.reviewCard}>
       <p className={`${s.lookOnly} ${s.reviewEyebrow}`}>Month review</p>
@@ -270,7 +263,7 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
         <span className={s.goalText}>
           <span className={s.goalTitle}>{goal.title}</span>
           <span className={s.goalSub}>
-            <span className={s.lookOnly}>{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
+            <span className={s.lookOnly}><span className={`${s.legendDot} ${s[`dot_${goal.pillar}`]}`} aria-hidden="true" />{PILLARS.find((p) => p.id === goal.pillar)?.label} · </span>
             <span>{ticks} of {goal.target_value} {goal.target_unit}</span>
           </span>
         </span>

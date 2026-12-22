@@ -12,6 +12,8 @@ type HeroProps = {
   /** 0 to 100: shows a 4px progress line. */
   progress?: number;
   progressLabel?: string;
+  /** 0 to 100: a mark on the progress line for where today is, on a thicker line in one colour. */
+  mark?: number | undefined;
   tint?: HeroTint;
   /** Today's 80px number; every other hero uses 64px. */
   large?: boolean;
@@ -20,7 +22,7 @@ type HeroProps = {
 };
 
 /** One tinted panel per screen carrying the number that matters (07 A3). Runs full width. */
-export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, tint = 'today', large, children }: HeroProps) {
+export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, mark, tint = 'today', large, children }: HeroProps) {
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   return (
     <section className={`${s.hero} ${s[tint]}`} aria-label={label}>
@@ -33,7 +35,7 @@ export function Hero({ label, headingDecoration, value, unit, line, progress, pr
       {line && <p className={s.line}>{line}</p>}
       {pct !== undefined && (
         <div
-          className={s.track}
+          className={`${s.track} ${mark === undefined ? '' : s.marked}`}
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -41,6 +43,7 @@ export function Hero({ label, headingDecoration, value, unit, line, progress, pr
           aria-label={progressLabel ?? label}
         >
           <span className={s.fill} style={{ width: `${pct}%` }} />
+          {mark !== undefined && <span className={s.mark} style={{ left: `${mark}%` }} aria-hidden="true" />}
         </div>
       )}
       {children && <div className={s.actions}>{children}</div>}

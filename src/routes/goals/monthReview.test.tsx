@@ -51,16 +51,17 @@ describe('Month review (G-13)', () => {
     expect(screen.queryByText(/Check your connection/)).toBeNull();
   });
 
-  it('shows days on track, each goal HIT or MISSED at 80%, and saves the three answers', async () => {
+  it('shows days on track, each goal hit or missed at 80%, and saves the three answers', async () => {
     const user = userEvent.setup();
     vi.mocked(review.saveMonthReview).mockResolvedValue(true);
     const view = renderApp('/goals/review/2027-03-01');
     view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
     expect(await screen.findByText('22')).toBeTruthy();
-    expect(screen.getByText('on track · 4 perfect · 1 of 2 goals hit')).toBeTruthy();
+    expect(screen.getByText('of 28 days on track')).toBeTruthy();
+    expect(screen.getByText(/^4 perfect days · 1 of 2 goals hit/).textContent).toContain('On track: you did enough of your actions that day.');
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
-    expect(screen.getByText('HIT')).toBeTruthy();
-    expect(screen.getByText('MISSED')).toBeTruthy();
+    expect(screen.getByText('Hit')).toBeTruthy();
+    expect(screen.getByText('Missed')).toBeTruthy();
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
     await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
     await user.type(screen.getByLabelText('Where did you fall short, and why?'), 'Evenings');
@@ -71,6 +72,19 @@ describe('Month review (G-13)', () => {
     // G-04: the XP and the belt it may have earned are read again for Today.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-day', TEST_SPACE.id] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
+  });
+
+  it('M-36: a month with nothing in it says so and offers no card; one of anything is singular', async () => {
+    const view = renderApp('/goals/review/2027-03-01');
+    const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');
+    view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 0, days_counted: 0, perfect_days: 0, goals: [] });
+    expect(await screen.findByText('You had no goals in March.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share my month' })).toBeNull();
+    expect(screen.queryByText(/0 of 0/)).toBeNull();
+    expect(screen.queryByText(/counts as hit/)).toBeNull();
+    view.queryClient.setQueryData(key, { ...RECAP, days_on_track: 1, days_counted: 1, perfect_days: 1, goals: RECAP.goals.slice(0, 1) });
+    expect(await screen.findByText('of 1 day on track')).toBeTruthy();
+    expect(screen.getByText(/^1 perfect day · 1 of 1 goal hit/)).toBeTruthy();
   });
 
   it('shares the month as a card (CARD-02)', async () => {

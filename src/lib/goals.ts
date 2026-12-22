@@ -158,14 +158,31 @@ export function addStarts(now: Date, month: string): Date | null {
   return monthStart(starts) === month ? starts : null;
 }
 
-/** The Goals tab's one short line (UI audit finding 37): "You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
-export function windowShort(win: GoalWindow): string {
-  return `You can add an action any day, and change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+/** The one sentence about when goals change (UX-GOALS, M-33), the same on Goals, Edit goal and Plan the month. */
+export function windowSentence(win: GoalWindow): string {
+  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal or an action any time.`;
 }
 
-/** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
-export function windowSentence(win: GoalWindow): string {
-  return `You can add a goal any time; it starts the next day. Changing or dropping goals opens from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+/**
+ * Why a saved goal can't be changed now, and when it can (M-35). A goal is set for its month: the next window changes
+ * the copy that carries on into the month after it, unless the goal is already for that month.
+ */
+export function lockedLine(now: Date, month: string): string {
+  const win = goalWindow(now);
+  const from = `from noon ${shortDay(win.opens)}`;
+  if (win.month === month) return `You can change this goal ${from}.`;
+  if (win.open) return `This goal is set for ${monthName(month)}. Plan ${monthName(win.month)} to change it.`;
+  return `This goal is set for ${monthName(month)}. You can change it for ${monthName(win.month)} ${from}.`;
+}
+
+/** How much of the month has gone, today included: 71 on 22 December (N-41). */
+export function monthGone(now: Date): number {
+  return Math.round((now.getDate() * 100) / (now.getDate() + daysLeftInMonth(now)));
+}
+
+/** The first day a month's review can be saved: 3 days before the month ends (the database's rule). */
+export function reviewOpens(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth() + 1, -2);
 }
 
 // Templates (07 C7: Plan the month adds new goals from templates) ---------------------------
