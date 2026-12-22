@@ -34,9 +34,15 @@ export function Component() {
             <p className={s.summary}>
               {list.length} {list.length === 1 ? 'group' : 'groups'}, {people(list.reduce((n, x) => n + x.members, 0))}{asking ? `. ${asking} asking for a price` : ''}.
             </p>
-            <ul className={p.list}>
-              {list.map((x) => <Item key={x.id} x={x} took={(next) => queryClient.setQueryData(platformKey, next)} />)}
-            </ul>
+            {/* N-129 (UX Auditor): on a laptop the groups are rows of one table, with the headings once at the top. */}
+            <div className={p.table}>
+              <div className={p.head} aria-hidden="true">
+                <span>Group</span><span>Members</span><span>Ticked this week</span><span>Started</span><span>Plan with WMT</span><span>Price</span>
+              </div>
+              <ul className={p.list}>
+                {list.map((x) => <Item key={x.id} x={x} took={(next) => queryClient.setQueryData(platformKey, next)} />)}
+              </ul>
+            </div>
           </>
         )}
       </div>
@@ -81,15 +87,15 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
         {x.status !== 'active' && <span className={`${s.badge} ${s.badgeBad}`}>{x.status === 'suspended' ? 'PAUSED' : 'CLOSED'}</span>}
         {x.charging === 'waiting' && <span className={s.badge}>ASKING FOR A PRICE</span>}
       </div>
-      <p className={s.itemLine}>{x.is_wmt ? 'WMT itself' : x.owner ? `${x.owner.first_name ?? 'No name yet'} · ${x.owner.email}` : 'No owner'}</p>
+      <p className={`${s.itemLine} ${p.who}`}>{x.is_wmt ? 'WMT itself' : x.owner ? `${x.owner.first_name ?? 'No name yet'} · ${x.owner.email}` : 'No owner'}</p>
       <dl className={p.facts}>
-        <div><dt>Members</dt><dd>{x.members.toLocaleString('en-GB')}</dd></div>
-        <div><dt>Ticked this week</dt><dd>{x.active_week.toLocaleString('en-GB')}</dd></div>
-        <div><dt>Started</dt><dd>{day(x.created_at)}</dd></div>
-        {x.plan && <div><dt>Plan with WMT</dt><dd>{x.plan}</dd></div>}
+        <div><dt>Members</dt><dd className={p.members}>{x.members.toLocaleString('en-GB')}</dd></div>
+        <div><dt>Ticked this week</dt><dd className={p.ticked}>{x.active_week.toLocaleString('en-GB')}</dd></div>
+        <div><dt>Started</dt><dd className={p.started}>{day(x.created_at)}</dd></div>
+        {x.plan && <div><dt>Plan with WMT</dt><dd className={p.plan}>{x.plan}</dd></div>}
       </dl>
-      <p className={s.itemLine}>{price}</p>
-      {x.last && <p className={s.itemLine}>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</p>}
+      <p className={`${s.itemLine} ${p.price}`}>{price}</p>
+      {x.last && <p className={`${s.itemLine} ${p.last}`}>{LAST[x.last.action] ?? 'Changed'} {day(x.last.at)}: {x.last.reason}</p>}
       {!x.is_wmt && !doing && x.status !== 'archived' && (
         <div className={p.acts}>
           {x.charging === 'waiting' && <Button aria-label={`Approve the price: ${x.name}`} onClick={() => start('allow')}>Approve the price</Button>}

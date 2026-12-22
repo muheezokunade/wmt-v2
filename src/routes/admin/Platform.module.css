@@ -1,6 +1,5 @@
 /* MT-05: the platform console. */
 .list { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-@media (min-width: 1024px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 .item { padding: 16px; border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
 .item p { margin: 0; overflow-wrap: anywhere; }
 .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 2px; }
@@ -8,6 +7,7 @@
 .facts { margin: 14px 0; display: flex; flex-wrap: wrap; gap: 10px 28px; }
 .facts dt { font-size: 0.8125rem; color: var(--ink-muted); }
 .facts dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.head { display: none; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 14px; }
 /* M-21: Pause locks everyone out, so it isn't beside the everyday answers. */
 .apart { margin-left: auto; }
@@ -15,3 +15,28 @@
 .what { font-size: 0.9375rem; line-height: 1.375rem; }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .item { border-color: transparent; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
+
+/* N-129 (UX Auditor): from 900px of page column, one table across the width: a group to a row, the headings once. */
+.table { container-type: inline-size; }
+@container (min-width: 900px) {
+  .head, .item {
+    display: grid; column-gap: 20px; align-items: start;
+    grid-template-columns: minmax(0, 1.5fr) 72px 104px 112px minmax(0, .8fr) minmax(0, 1.5fr) 200px;
+  }
+  .head { margin-top: 16px; padding: 0 16px 6px; font-size: 0.8125rem; color: var(--ink-muted); }
+  .list { margin-top: 0; gap: 8px; }
+  .item {
+    grid-template-areas: 'name members ticked started plan price acts' 'who . . . . last acts' 'form form form form form form form';
+    padding: 12px 16px; row-gap: 2px;
+  }
+  .top { grid-area: name; margin: 0; }
+  .who { grid-area: who; }
+  .facts, .facts > div { display: contents; }
+  .facts dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .facts dd { margin: 0; }
+  .members { grid-area: members; } .ticked { grid-area: ticked; } .started { grid-area: started; } .plan { grid-area: plan; }
+  .price { grid-area: price; } .last { grid-area: last; }
+  .acts { grid-area: acts; margin: 0; justify-content: flex-end; align-self: center; }
+  .apart { margin-left: 0; }
+  .form { grid-area: form; }
+}
