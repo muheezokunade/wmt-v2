@@ -68,6 +68,7 @@
   cursor: pointer;
 }
 .action[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
+@media (forced-colors: active) { .action[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }
 .action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .iconBtn { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: none; background: transparent; color: var(--ink); cursor: pointer; margin: -8px -8px 0 0; }
 .reply { display: flex; align-items: flex-start; gap: 8px; padding: 6px var(--page-x) 8px; }
