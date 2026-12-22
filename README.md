@@ -3,10 +3,11 @@
 **UX Auditor.** These are pictures of the boards on the design canvas, which is private. They are here so builders who can't open the canvas can see them. This branch holds pictures and notes only: no app code, and nothing here runs.
 
 - **Every board** is drawn for a 390-wide phone and shown in Dawn, Dusk and Plain. Pictures are 1 pixel to 1 CSS pixel, so sizes can be measured straight off them.
+- **Tablet (820) and laptop (1440)** are drawn for Community so far, in [the last section](#tablet-and-laptop-widths). Today, You and the Qur'an home are next.
 - **Outline** is the same board measured into text: each line is `top left  what`, in px. Text is `size/weight "words"`. `[button w×h radius r filled|outlined]` is the control the words sit in, `[tap]` a plain tappable row, `box` a card. Spacing is the difference between two tops.
 - **Colours** for the three looks are in [tokens.css](tokens.css). Font: Manrope, with tabular figures for numbers.
 - **Names, numbers, prices and dates are made up.**
-- **Not drawn:** tablet and laptop widths.
+- **Not drawn:** tablet and laptop widths for any other screen.
 
 ## What is approved
 
@@ -358,6 +359,41 @@ Amounts are samples.
 4. Zakat check: the answer first, then what you typed, then how it was worked out in three rows. It says it is an estimate, not a ruling.
 
 To confirm: "on pace for" dates on money goals need a target date for each goal, which the app does not ask for today. Goals, prices and amounts are samples.
+
+</details>
+
+## Tablet and laptop widths
+
+Same parts as the phone boards, laid out wider. Nothing new is added. The rules are in the note under the table.
+
+![Tablet and laptop widths](sheets/wide.png)
+
+| Board | Dawn | Dusk | Plain | Measured |
+|---|---|---|---|---|
+| Community feed, tablet (820) | [picture](pictures/CommunityFeedTablet-dawn.png) | [picture](pictures/CommunityFeedTablet-dusk.png) | [picture](pictures/CommunityFeedTablet-plain.png) | [outline](outlines/CommunityFeedTablet.txt) |
+| Community › Family, tablet (820) | [picture](pictures/CommunityFamilyTablet-dawn.png) | [picture](pictures/CommunityFamilyTablet-dusk.png) | [picture](pictures/CommunityFamilyTablet-plain.png) | [outline](outlines/CommunityFamilyTablet.txt) |
+| Community › Voice notes, tablet (820) | [picture](pictures/CommunityVoicesTablet-dawn.png) | [picture](pictures/CommunityVoicesTablet-dusk.png) | [picture](pictures/CommunityVoicesTablet-plain.png) | [outline](outlines/CommunityVoicesTablet.txt) |
+| Community feed, laptop (1440) | [picture](pictures/CommunityFeedLaptop-dawn.png) | [picture](pictures/CommunityFeedLaptop-dusk.png) | [picture](pictures/CommunityFeedLaptop-plain.png) | [outline](outlines/CommunityFeedLaptop.txt) |
+| Community › Family, laptop (1440) | [picture](pictures/CommunityFamilyLaptop-dawn.png) | [picture](pictures/CommunityFamilyLaptop-dusk.png) | [picture](pictures/CommunityFamilyLaptop-plain.png) | [outline](outlines/CommunityFamilyLaptop.txt) |
+| Community › Voice notes, laptop (1440) | [picture](pictures/CommunityVoicesLaptop-dawn.png) | [picture](pictures/CommunityVoicesLaptop-dusk.png) | [picture](pictures/CommunityVoicesLaptop-plain.png) | [outline](outlines/CommunityVoicesLaptop.txt) |
+
+<details><summary><b>Tablet and laptop: the rules</b></summary>
+
+Nothing new is added. Every part is one already on the phone boards, laid out wider.
+
+Tablet (drawn at 820)
+1. One column, 680 wide, in the middle. The sky and the tab bar run the full width.
+2. The tab bar stays at the bottom, as on a phone.
+3. Posts become cards, because they no longer touch the edges. A photo is 420 tall and cropped, so one photo doesn't fill the screen.
+
+Laptop (drawn at 1440)
+1. The five tabs move to a rail on the left, 240 wide, as the admin pages already do. There is no tab bar.
+2. The page is 1,072 wide beside the rail: a main column and a side column.
+3. Feed: the composer, the filter and the posts are the main column (640). Your family and the announcement sit beside them (368). The family is a list here, not a row of circles.
+4. Family: the count and the members on the left, the chat on the right, with the message box under the last message.
+5. Voice notes: two cards across.
+
+To confirm: where laptop starts. I suggest 1,100, so a tablet on its side gets the rail too. The rail shows "We Move Tomorrow" in words; the logo goes there.
 
 </details>
 

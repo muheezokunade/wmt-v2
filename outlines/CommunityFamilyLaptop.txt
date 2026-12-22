@@ -1,0 +1,62 @@
+CommunityFamilyLaptop · 1440 × 900
+  20 320  24/700 "Community"
+  20 1274  button 44×44 "Notifications, 3 unread"
+  24  16  12/700 caps "We Move Tomorrow"
+  24 1296  11/700 "3" [button 44×44 radius 999 filled]
+  24 1324  13/700 "MU"
+  52 320  14/400 "Your family and all of WMT"
+  78  16  15/600 "Today" [tap]
+  82 320  16/500 "Feed" [tap]
+  82 378  16/700 "Family" [tap]
+  82 450  16/500 "Voice notes" [tap]
+  82 559  16/500 "Seasons" [tap]
+ 128  16  15/600 "Goals" [tap]
+ 146 320  12/700 caps "Ihsan family · today"
+ 146 840  12/700 caps "Family chat"
+ 166 320  64/300 "2 of 5"
+ 174 840  12/700 "TODAY"
+ 178  16  15/700 "Community" [button 207×48 radius 4 filled]
+ 202 880  box 440×86 radius 16 pad 10 14 border 1px
+ 206 479  16/500 "on track"
+ 213 895  13/700 "Halimah"
+ 213 1259  13/400 "5:52am"
+ 228  16  15/600 "Grow" [tap]
+ 233 895  15/400 "Fajr in the masjid today, alhamdulillah. Who is joining tomorrow?"
+ 248 320  box 488×354 radius 14 pad 6 16 border 1px
+ 256 840  12/700 "HA"
+ 267 668  14/700 "Voice note" [button 123×44 radius 4 filled]
+ 268 397  16/700 "Yusuf"
+ 269 342  14/700 "YU"
+ 278  16  15/600 "You" [tap]
+ 290 397  14/600 "Missed yesterday"
+ 300 880  box 440×88 radius 16 pad 10 14 border 1px
+ 311 895  13/700 "Abdullah"
+ 311 1259  13/400 "6:10am"
+ 333 895  button 44×44 "Play Abdullah's voice note, 42 seconds"
+ 335 704  14/700 "Check in" [button 87×44 radius 4 filled]
+ 336 397  16/700 "Zainab"
+ 337 342  14/700 "ZA"
+ 346 1277  13/400 "0:42"
+ 356 840  12/700 "AB"
+ 358 397  14/600 "Quiet for 2 days"
+ 404 397  16/700 "Muheez"
+ 404 467  11/700 "YOU"
+ 405 342  14/700 "MU"
+ 410 959  15/400 "In shaa Allaah. Yusuf, we missed you yesterday. All good?"
+ 411 745  22/600 "53%"
+ 426 397  14/600 "4 more for 80%"
+ 434 959  12/400 "6:31am"
+ 472 397  16/700 "Abdullah"
+ 473 342  14/700 "AB"
+ 473 474  11/700 "YOUR BUDDY"
+ 479 745  22/600 "90%"
+ 480 840  box 520×64 radius 999 pad 8 border 1px
+ 489 849  button 46×46 "Record a voice note"
+ 489 903  16/400 "Write to your family"
+ 489 903  input 394×46 "Write to your family"
+ 489 1305  button 46×46 "Send"
+ 494 397  14/600 "On track"
+ 540 397  16/700 "Halimah"
+ 542 342  14/700 "HA"
+ 547 745  22/600 "85%"
+ 562 397  14/600 "On track"

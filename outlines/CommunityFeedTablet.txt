@@ -1,0 +1,98 @@
+CommunityFeedTablet · 820 × 1995
+  20  86  24/700 "Community"
+  20 648  button 44×44 "Notifications, 3 unread"
+  24 670  11/700 "3" [button 44×44 radius 999 filled]
+  24 698  13/700 "MU"
+  52  86  14/400 "Your family and all of WMT"
+  82  86  16/700 "Feed" [tap]
+  82 145  16/500 "Family" [tap]
+  82 215  16/500 "Voice notes" [tap]
+  82 324  16/500 "Seasons" [tap]
+ 140 654  14/700 "Open family" [tap]
+ 143  86  12/700 caps "Ihsan family · 2 of 5 on track"
+ 177 126  15/700 "MU" [tap]
+ 177 256  15/700 "AB" [tap]
+ 177 386  15/700 "YU" [tap]
+ 177 517  15/700 "HA" [tap]
+ 177 647  15/700 "ZA" [tap]
+ 232 138  13/600 "You" [tap]
+ 232 252  13/600 "Abdullah" [tap]
+ 232 393  13/600 "Yusuf" [tap]
+ 232 515  13/600 "Halimah" [tap]
+ 232 650  13/600 "Zainab" [tap]
+ 254 130  12/600 "4 to go" [tap]
+ 254 256  12/600 "On track" [tap]
+ 254 390  12/600 "Missed" [tap]
+ 254 516  12/600 "On track" [tap]
+ 254 655  12/600 "Quiet" [tap]
+ 286  86  box 648×132 radius 14 pad 14 border 1px
+ 301 151  15/400 "Share with WMT, Muheez" [button 514×46 radius 999 outlined]
+ 302 675  button 44×44 "Add photos"
+ 304 101  13/700 "MU"
+ 359 101  14/700 "Rant" [button 149×44 radius 999 filled]
+ 359 258  14/700 "Du'a" [button 149×44 radius 999 filled]
+ 359 414  14/700 "Win" [button 149×44 radius 999 filled]
+ 359 571  14/700 "Deed" [button 149×44 radius 999 filled]
+ 430  86  box 648×64 radius 14 pad 12 8 12 14 border 1px
+ 443 149  12/700 caps "Announcement" [button 648×64 radius 14 outlined]
+ 459 149  15/600 "Goal-Setting Night, Wed 30 Dec" [button 648×64 radius 14 outlined]
+ 510  86  14/700 "All" [button 49×44 radius 999 filled on]
+ 510 143  14/600 "Rants" [button 73×44 radius 999 outlined]
+ 510 224  14/600 "Du'a" [button 63×44 radius 999 outlined]
+ 510 296  14/600 "Wins" [button 67×44 radius 999 outlined]
+ 510 371  14/600 "Deeds" [button 76×44 radius 999 outlined]
+ 566  86  box 648×357 radius 14 pad 0 border 1px
+ 583 163  16/700 "Anonymous member"
+ 583 681  button 44×44 "More options"
+ 584 330  11/700 "RANT"
+ 605 163  13/400 "Faith pillar · 38 days in a row"
+ 623 163  13/400 "4h · Only members see this"
+ 653 103  16/400 "I don't want to say I'm tired, but maybe I really am. Growing up, my parents pushed hard for Arabic and Qur'an classes. I went to madrasah after madrasah and learned almost nothing, while my siblings came out well grounded. Years later I finally get it, and I want it badly. Every time I open the mushaf, I"
+ 725 462  16/700 "… see more" [tap]
+ 761 103  14/400 "Aisha and 23 others felt this"
+ 761 637  14/400 "6 comments" [tap]
+ 794  95  14/700 "Felt this" [tap]
+ 794 289  14/700 "Comment" [tap]
+ 794 483  14/700 "Share" [tap]
+ 794 677  button 48×48 "Save"
+ 846 103  12/700 "YA"
+ 856 157  14/700 "Yusuf Adeyemi"
+ 876 157  14/400 "Double reward, akhi. The stammer is part of the climb, not proof you are failing."
+ 935  86  box 648×690 radius 14 pad 0 border 1px
+ 952 163  16/700 "Aisha Bello"
+ 952 681  button 44×44 "More options"
+ 953 256  11/700 "WIN"
+ 957 108  14/700 "AB"
+ 974 163  13/400 "Green belt · Al-Noor family"
+ 992 163  13/400 "2h · Only members see this"
+1022  87  img 646×420 "An open mushaf on a wooden stand by a window at first light"
+1034 669  12/700 "1 of 3"
+1446  91  button 48×48 "Maa shaa Allaah" (on)
+1446 139  button 48×48 "Comment"
+1446 187  button 48×48 "Share"
+1446 681  button 48×48 "Save"
+1494 103  14/700 "You and 128 others said Maa shaa Allaah"
+1520 103  15/400 "Finished my first full Juz this morning, right after Fajr. Six months ago I couldn't read a line. Keep going, everyone."
+1520 103  15/700 "Aisha Bello"
+1564 103  14/400 "View all 12 comments" [tap]
+1637  86  box 648×229 radius 14 pad 0 border 1px
+1654 103  14/700 "AO"
+1654 163  16/700 "Abdulrahman Olatunji"
+1654 681  button 44×44 "More options"
+1655 340  11/700 "DU'A"
+1676 163  13/400 "Yellow belt · Sabr family"
+1694 163  13/400 "6h · Only members see this"
+1724 103  16/400 "First job interview in eight months, tomorrow at 10am. Please remember me in your du'a."
+1784 103  14/400 "41 people said Ameen"
+1784 637  14/400 "3 comments" [tap]
+1817  95  14/700 "Ameen" [tap]
+1817 289  14/700 "Comment" [tap]
+1817 483  14/700 "Share" [tap]
+1817 677  button 48×48 "Save"
+1898  86  14/400 "That's everything from today."
+1898 448  14/700 "See earlier posts" [tap]
+1939   4  12/500 "Today" [tap]
+1939 166  12/500 "Goals" [tap]
+1939 329  12/700 "Community" [tap]
+1939 491  12/500 "Grow" [tap]
+1939 654  12/500 "You" [tap]

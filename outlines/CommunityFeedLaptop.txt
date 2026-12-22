@@ -1,0 +1,100 @@
+CommunityFeedLaptop · 1440 × 1758
+  20 320  24/700 "Community"
+  20 1274  button 44×44 "Notifications, 3 unread"
+  24  16  12/700 caps "We Move Tomorrow"
+  24 1296  11/700 "3" [button 44×44 radius 999 filled]
+  24 1324  13/700 "MU"
+  52 320  14/400 "Your family and all of WMT"
+  78  16  15/600 "Today" [tap]
+  82 320  16/700 "Feed" [tap]
+  82 379  16/500 "Family" [tap]
+  82 449  16/500 "Voice notes" [tap]
+  82 558  16/500 "Seasons" [tap]
+ 128  16  15/600 "Goals" [tap]
+ 146 320  box 640×132 radius 14 pad 14 border 1px
+ 146 992  box 368×330 radius 14 pad 14 16 4 border 1px
+ 161 385  15/400 "Share with WMT, Muheez" [button 506×46 radius 999 outlined]
+ 161 1263  14/700 "Open family" [tap]
+ 162 901  button 44×44 "Add photos"
+ 164 335  13/700 "MU"
+ 164 1009  12/700 caps "Ihsan family · 2 of 5 on track"
+ 178  16  15/700 "Community" [button 207×48 radius 4 filled]
+ 200 1014  13/700 "MU" [tap]
+ 204 1061  15/600 "You" [tap]
+ 206 1301  13/600 "4 to go" [tap]
+ 219 335  14/700 "Rant" [button 147×44 radius 999 filled]
+ 219 490  14/700 "Du'a" [button 147×44 radius 999 filled]
+ 219 644  14/700 "Win" [button 147×44 radius 999 filled]
+ 219 799  14/700 "Deed" [button 147×44 radius 999 filled]
+ 228  16  15/600 "Grow" [tap]
+ 257 1014  13/700 "AB" [tap]
+ 261 1061  15/600 "Abdullah" [tap]
+ 263 1291  13/600 "On track" [tap]
+ 278  16  15/600 "You" [tap]
+ 294 320  14/700 "All" [button 49×44 radius 999 filled on]
+ 294 377  14/600 "Rants" [button 73×44 radius 999 outlined]
+ 294 458  14/600 "Du'a" [button 63×44 radius 999 outlined]
+ 294 530  14/600 "Wins" [button 67×44 radius 999 outlined]
+ 294 605  14/600 "Deeds" [button 76×44 radius 999 outlined]
+ 314 1014  13/700 "YU" [tap]
+ 318 1061  15/600 "Yusuf" [tap]
+ 320 1299  13/600 "Missed" [tap]
+ 350 320  box 640×357 radius 14 pad 0 border 1px
+ 367 397  16/700 "Anonymous member"
+ 367 907  button 44×44 "More options"
+ 368 564  11/700 "RANT"
+ 371 1014  13/700 "HA" [tap]
+ 375 1061  15/600 "Halimah" [tap]
+ 377 1291  13/600 "On track" [tap]
+ 389 397  13/400 "Faith pillar · 38 days in a row"
+ 407 397  13/400 "4h · Only members see this"
+ 428 1014  13/700 "ZA" [tap]
+ 432 1061  15/600 "Zainab" [tap]
+ 434 1309  13/600 "Quiet" [tap]
+ 437 337  16/400 "I don't want to say I'm tired, but maybe I really am. Growing up, my parents pushed hard for Arabic and Qur'an classes. I went to madrasah after madrasah and learned almost nothing, while my siblings came out well grounded. Years later I finally get it, and I want it badly. Every time I open the mushaf, I"
+ 488 992  box 368×64 radius 14 pad 12 8 12 14 border 1px
+ 501 1055  12/700 caps "Announcement" [button 368×64 radius 14 outlined]
+ 509 696  16/700 "… see more" [tap]
+ 517 1055  15/600 "Goal-Setting Night, Wed 30 Dec" [button 368×64 radius 14 outlined]
+ 545 337  14/400 "Aisha and 23 others felt this"
+ 545 863  14/400 "6 comments" [tap]
+ 578 329  14/700 "Felt this" [tap]
+ 578 520  14/700 "Comment" [tap]
+ 578 712  14/700 "Share" [tap]
+ 578 903  button 48×48 "Save"
+ 630 337  12/700 "YA"
+ 640 391  14/700 "Yusuf Adeyemi"
+ 660 391  14/400 "Double reward, akhi. The stammer is part of the climb, not proof you are failing."
+ 719 320  box 640×690 radius 14 pad 0 border 1px
+ 736 397  16/700 "Aisha Bello"
+ 736 907  button 44×44 "More options"
+ 737 490  11/700 "WIN"
+ 741 342  14/700 "AB"
+ 758 397  13/400 "Green belt · Al-Noor family"
+ 776 397  13/400 "2h · Only members see this"
+ 806 321  img 638×420 "An open mushaf on a wooden stand by a window at first light"
+ 818 895  12/700 "1 of 3"
+1230 325  button 48×48 "Maa shaa Allaah" (on)
+1230 373  button 48×48 "Comment"
+1230 421  button 48×48 "Share"
+1230 907  button 48×48 "Save"
+1278 337  14/700 "You and 128 others said Maa shaa Allaah"
+1304 337  15/400 "Finished my first full Juz this morning, right after Fajr. Six months ago I couldn't read a line. Keep going, everyone."
+1304 337  15/700 "Aisha Bello"
+1348 337  14/400 "View all 12 comments" [tap]
+1421 320  box 640×229 radius 14 pad 0 border 1px
+1438 337  14/700 "AO"
+1438 397  16/700 "Abdulrahman Olatunji"
+1438 907  button 44×44 "More options"
+1439 574  11/700 "DU'A"
+1460 397  13/400 "Yellow belt · Sabr family"
+1478 397  13/400 "6h · Only members see this"
+1508 337  16/400 "First job interview in eight months, tomorrow at 10am. Please remember me in your du'a."
+1568 337  14/400 "41 people said Ameen"
+1568 863  14/400 "3 comments" [tap]
+1601 329  14/700 "Ameen" [tap]
+1601 520  14/700 "Comment" [tap]
+1601 712  14/700 "Share" [tap]
+1601 903  button 48×48 "Save"
+1670 320  14/400 "That's everything from today."
+1670 678  14/700 "See earlier posts" [tap]

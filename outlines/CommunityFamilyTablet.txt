@@ -1,0 +1,61 @@
+CommunityFamilyTablet · 820 × 1180
+  20  86  24/700 "Community"
+  20 648  button 44×44 "Notifications, 3 unread"
+  24 670  11/700 "3" [button 44×44 radius 999 filled]
+  24 698  13/700 "MU"
+  52  86  14/400 "Your family and all of WMT"
+  82  86  16/500 "Feed" [tap]
+  82 144  16/700 "Family" [tap]
+  82 216  16/500 "Voice notes" [tap]
+  82 325  16/500 "Seasons" [tap]
+ 146  86  12/700 caps "Ihsan family · today"
+ 166  86  64/300 "2 of 5"
+ 206 245  16/500 "on track"
+ 248  86  box 648×354 radius 14 pad 6 16 border 1px
+ 267 594  14/700 "Voice note" [button 123×44 radius 4 filled]
+ 268 163  16/700 "Yusuf"
+ 269 108  14/700 "YU"
+ 290 163  14/600 "Missed yesterday"
+ 335 630  14/700 "Check in" [button 87×44 radius 4 filled]
+ 336 163  16/700 "Zainab"
+ 337 108  14/700 "ZA"
+ 358 163  14/600 "Quiet for 2 days"
+ 404 163  16/700 "Muheez"
+ 404 233  11/700 "YOU"
+ 405 108  14/700 "MU"
+ 411 671  22/600 "53%"
+ 426 163  14/600 "4 more for 80%"
+ 472 163  16/700 "Abdullah"
+ 473 108  14/700 "AB"
+ 473 240  11/700 "YOUR BUDDY"
+ 479 671  22/600 "90%"
+ 494 163  14/600 "On track"
+ 540 163  16/700 "Halimah"
+ 542 108  14/700 "HA"
+ 547 671  22/600 "85%"
+ 562 163  14/600 "On track"
+ 630  86  12/700 caps "Family chat"
+ 658  86  12/700 "TODAY"
+ 686 126  box 568×64 radius 16 pad 10 14 border 1px
+ 697 141  13/700 "Halimah"
+ 697 633  13/400 "5:52am"
+ 717 141  15/400 "Fajr in the masjid today, alhamdulillah. Who is joining tomorrow?"
+ 718  86  12/700 "HA"
+ 762 126  box 568×88 radius 16 pad 10 14 border 1px
+ 773 141  13/700 "Abdullah"
+ 773 633  13/400 "6:10am"
+ 795 141  button 44×44 "Play Abdullah's voice note, 42 seconds"
+ 808 651  13/400 "0:42"
+ 818  86  12/700 "AB"
+ 872 333  15/400 "In shaa Allaah. Yusuf, we missed you yesterday. All good?"
+ 896 333  12/400 "6:31am"
+ 942  86  box 648×64 radius 999 pad 8 border 1px
+ 951  95  button 46×46 "Record a voice note"
+ 951 149  16/400 "Write to your family"
+ 951 149  input 522×46 "Write to your family"
+ 951 679  button 46×46 "Send"
+1124   4  12/500 "Today" [tap]
+1124 166  12/500 "Goals" [tap]
+1124 329  12/700 "Community" [tap]
+1124 491  12/500 "Grow" [tap]
+1124 654  12/500 "You" [tap]

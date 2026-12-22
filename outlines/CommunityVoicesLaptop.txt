@@ -1,0 +1,47 @@
+CommunityVoicesLaptop · 1440 × 900
+  20 320  24/700 "Community"
+  20 1274  button 44×44 "Notifications, 3 unread"
+  24  16  12/700 caps "We Move Tomorrow"
+  24 1296  11/700 "3" [button 44×44 radius 999 filled]
+  24 1324  13/700 "MU"
+  52 320  14/400 "Your family and all of WMT"
+  78  16  15/600 "Today" [tap]
+  82 320  16/500 "Feed" [tap]
+  82 378  16/500 "Family" [tap]
+  82 448  16/700 "Voice notes" [tap]
+  82 560  16/500 "Seasons" [tap]
+ 128  16  15/600 "Goals" [tap]
+ 146 320  15/400 "Voice notes members record after a missed day. Every member can listen. Each one is deleted after 90 days."
+ 178  16  15/700 "Community" [button 207×48 radius 4 filled]
+ 184 320  14/700 "All" [button 43×44 radius 999 filled on]
+ 184 371  14/600 "Reflections" [button 105×44 radius 999 outlined]
+ 184 485  14/600 "Buddy notes" [button 111×44 radius 999 outlined]
+ 184 604  14/600 "Yours" [button 65×44 radius 999 outlined]
+ 228  16  15/600 "Grow" [tap]
+ 244 320  box 512×136 radius 14 pad 2 16 border 1px
+ 244 848  box 512×136 radius 14 pad 2 16 border 1px
+ 261 865  13/700 "MU"
+ 261 1299  button 44×44 "More options for your voice note"
+ 262 393  16/700 "Halimah"
+ 262 921  16/700 "You"
+ 266 342  14/700 "HA"
+ 278  16  15/600 "You" [tap]
+ 284 393  14/400 "Reflection · Wed 16 Dec"
+ 284 921  14/400 "Note to Halimah · Wed 16 Dec"
+ 315 337  button 48×48 "Pause"
+ 315 865  button 48×48 "Play You's voice note"
+ 317 771  13/700 "1×" [tap]
+ 330 684  13/600 "1:48 of 5:12"
+ 330 1315  13/600 "2:05"
+ 396 320  box 512×136 radius 14 pad 2 16 border 1px
+ 396 848  box 512×136 radius 14 pad 2 16 border 1px
+ 414 393  16/700 "Abdulrahman-Oluwaseun Ajibola"
+ 414 921  16/700 "Aisha"
+ 418 342  14/700 "AA"
+ 418 870  14/700 "AI"
+ 436 393  14/400 "Reflection · Mon 14 Dec"
+ 436 921  14/400 "Note to Abdulrahman-Oluwaseun · Sat 12 Dec"
+ 467 337  button 48×48 "Play Abdulrahman-Oluwaseun Ajibola's voice note"
+ 467 865  button 48×48 "Play Aisha's voice note"
+ 482 787  13/600 "5:00"
+ 482 1315  13/600 "2:11"
