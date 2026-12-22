@@ -1,5 +1,6 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { ButtonLink, SegmentedControl, Skeleton, TextLink } from '../../components/ui';
+import { LoadError, ButtonLink, SegmentedControl, Skeleton, TextLink } from '../../components/ui';
 import { donationNaira, useMissedDonations, type DonationData, type DonationPeriod } from '../../lib/missedDonations';
 import { useSpace } from '../../app/space';
 import { CardOffer } from '../../components/CardOffer';
@@ -54,7 +55,7 @@ export function DonationSectionView({ data, history, upload, giving, sample }: {
 export function DonationSection() {
   const query = useMissedDonations();
   const giving = useMyShareCards(useSpace().id, useAuth().user?.id).giving;
-  if (query.isError) return <p className={s.muted} role="alert">Could not load missed-day donations.</p>;
+  if (notLoaded(query)) return <LoadError what="your donations" reads={[query]} />;
   if (!query.data) return <Skeleton width="100%" height={160} />;
   return <DonationSectionView data={query.data} giving={giving} history="/grow/money/donations" upload={(id) => '/today/item/' + id + '?from=money'} />;
 }

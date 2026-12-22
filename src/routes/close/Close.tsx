@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
@@ -77,7 +78,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Close your day" backTo="/today" />
-        {day.isError ? <p className={s.body} role="alert">We couldn&apos;t load your day. Check your connection.</p> : <div className={s.body}><ScreenSkeleton label="Loading your day" hero={false} rows={5} /></div>}
+        {notLoaded(day) ? <div className={s.body}><LoadError what="your day" reads={[day]} /></div> : <div className={s.body}><ScreenSkeleton label="Loading your day" hero={false} rows={5} /></div>}
       </>
     );
   }
