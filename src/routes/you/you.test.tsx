@@ -201,6 +201,17 @@ describe('Delete my account (G-10)', () => {
     expect(auth.signOut).not.toHaveBeenCalled();
   });
 
+  it('M-49: says what happens to the membership and card, offers the download here, and a way out', async () => {
+    const user = userEvent.setup();
+    vi.mocked(you.buildMyDataZip).mockRejectedValue({ code: 'PT429' });
+    open('/you/delete');
+    expect(await screen.findByText(/If you have a membership, it ends as soon as you confirm\. Your saved card is switched off and won't be charged again\. What you've already paid isn't refunded\./)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Download my data first' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('try again in an hour');
+    expect(screen.getByRole('link', { name: 'Keep my account' }).getAttribute('href')).toBe('/you/settings');
+    expect(you.requestAccountDeletion).not.toHaveBeenCalled();
+  });
+
   it('still signs out here when the other devices could not be reached', async () => {
     const user = userEvent.setup();
     vi.mocked(auth.signOutEverywhere).mockRejectedValueOnce(new Error('network'));
