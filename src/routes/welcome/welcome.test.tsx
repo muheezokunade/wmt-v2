@@ -72,7 +72,7 @@ describe('First 10 days (D-11)', () => {
     const user = userEvent.setup();
     const moved = { step: 1, focus: [], blockers: [], completed_at: null, from_old_app: true };
     const view = open('/welcome/1', moved, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    expect(await screen.findByText('Welcome to the new WMT.')).toBeTruthy();
+    expect(await screen.findByText('Welcome back to WMT.')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Step 1 of 3' })).toBeTruthy();
     // The name is filled from the profile by an effect after the page first draws (Welcome.tsx), so wait
     // for it: read at once, it was '' under CI's load (main and #625, 20 Dec).

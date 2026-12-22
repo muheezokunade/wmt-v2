@@ -28,7 +28,7 @@ test('a member moved from the old app: code sign-in, about me, covenant, consent
 
   // No invite: the move already made them a member, so they go straight to their welcome.
   await expect(page).toHaveURL(/\/welcome\/1$/, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Welcome to the new WMT.' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Welcome back to WMT.' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('img', { name: 'Step 1 of 3' })).toBeVisible();
   await expect(page.getByLabel('What should we call you?')).toHaveValue('Maryam');
   await expect(page.getByText('You’re joining as a Sister.')).toBeVisible();

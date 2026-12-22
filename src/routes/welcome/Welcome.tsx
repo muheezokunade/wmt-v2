@@ -201,8 +201,8 @@ export function Component() {
       <Frame step={1}>
         {fromOldApp ? (
           <>
-            <h1 className={s.title}>Welcome to the new WMT.</h1>
-            <p className={s.lead}>Your goals, days, coins and belt came with you. Check a few things first.</p>
+            <h1 className={s.title}>Welcome back to WMT.</h1>
+            <p className={s.lead}>Your goals, days, coins and belt are here. Check a few things first.</p>
           </>
         ) : (
           <>
