@@ -23,11 +23,11 @@ function open(missed: undo.MissedDay[], role: 'admin' | 'member' = 'admin') {
 describe('UNDO-MISS: Admin › Missed days › Undo a missed day', () => {
   it('asks for a reason, then says which days were undone', async () => {
     const user = userEvent.setup();
-    vi.mocked(undo.undoMissedDay).mockResolvedValue([
+    vi.mocked(undo.undoMissedDay).mockResolvedValue({ kept_own: [], undone: [
       { user_id: 'h', first_name: 'Halimah', day: '2027-03-10', followed: false },
       { user_id: 'h', first_name: 'Halimah', day: '2027-03-11', followed: true },
       { user_id: 'z', first_name: 'Zainab', day: '2027-03-11', followed: true },
-    ]);
+    ] });
     open([row('h', 'Halimah', '2027-03-10'), row('t', 'Tunde', '2027-03-09')]);
     await user.type(await screen.findByLabelText('Find a member'), 'hal');
     expect(screen.queryByRole('button', { name: /Tunde/ })).toBeNull();
@@ -41,6 +41,11 @@ describe('UNDO-MISS: Admin › Missed days › Undo a missed day', () => {
     expect(undo.undoMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'h', '2027-03-10', 'Ticks did not save that night');
     expect((await screen.findByRole('status')).textContent).toMatch(/^Undone: Halimah, Wed,? 10 Mar\. Also undone, because they were missed only for that reason: Halimah, Thu,? 11 Mar; Zainab, Thu,? 11 Mar\.$/);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says when your own day stays missed', () => {
+    expect(undo.undoneWords({ undone: [{ user_id: 'h', first_name: 'Halimah', day: '2027-03-10', followed: false }], kept_own: ['2027-03-12'] }))
+      .toMatch(/^Undone: Halimah, Wed,? 10 Mar\. Your own day on Fri,? 12 Mar stays missed: another admin can undo it\.$/);
   });
 
   it('your own day and one the panel is voting on can\'t be picked, and say why', async () => {

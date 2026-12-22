@@ -17,7 +17,11 @@ export type MissedDay = {
 };
 export type UndoneDay = { day: string; reason: string; followed: boolean; undone_at: string; by: string | null; member: Person };
 export type MissedDays = { missed: MissedDay[]; undone: UndoneDay[] };
-export type UndoResult = Array<{ user_id: string; first_name: string | null; day: string; followed: boolean }>;
+export type UndoResult = {
+  undone: Array<{ user_id: string; first_name: string | null; day: string; followed: boolean }>;
+  /** The admin's own days that would have come undone too: left as missed, for another admin. */
+  kept_own: string[];
+};
 
 export const MIN_UNDO_REASON = 10;
 export const undoMissedKey = (spaceId: string) => ['admin-undo-missed', spaceId] as const;
@@ -37,7 +41,7 @@ export function useMissedDays(spaceId: string, enabled: boolean) {
 export async function undoMissedDay(spaceId: string, userId: string, day: string, reason: string): Promise<UndoResult> {
   const { data, error } = await supabase().rpc('undo_missed_day', { p_space: spaceId, p_user: userId, p_day: day, p_reason: reason.trim() });
   if (error) throw new Error(error.message);
-  return (data as { undone: UndoResult }).undone;
+  return data as UndoResult;
 }
 
 /** "Sun 20 Dec". */
@@ -52,12 +56,17 @@ export function whyMissed(d: Pick<MissedDay, 'blocked' | 'must_missed' | 'done' 
   return score;
 }
 
-/** What the admin reads after: the day chosen, then any that followed from it. */
+/** What the admin reads after: the day chosen, any that followed from it, and their own that didn't. */
 export function undoneWords(result: UndoResult): string {
-  const name = (r: UndoResult[number]) => `${r.first_name ?? 'A member'}, ${shortDay(r.day)}`;
-  const chosen = result.filter((r) => !r.followed).map(name).join('; ');
-  const after = result.filter((r) => r.followed);
-  return after.length ? `Undone: ${chosen}. Also undone, because they were missed only for that reason: ${after.map(name).join('; ')}.` : `Undone: ${chosen}.`;
+  const name = (r: UndoResult['undone'][number]) => `${r.first_name ?? 'A member'}, ${shortDay(r.day)}`;
+  const chosen = result.undone.filter((r) => !r.followed).map(name).join('; ');
+  const after = result.undone.filter((r) => r.followed);
+  const out = [`Undone: ${chosen}.`];
+  if (after.length) out.push(`Also undone, because they were missed only for that reason: ${after.map(name).join('; ')}.`);
+  if (result.kept_own.length) {
+    out.push(`Your own ${result.kept_own.length === 1 ? 'day' : 'days'} on ${result.kept_own.map(shortDay).join(' and ')} ${result.kept_own.length === 1 ? 'stays' : 'stay'} missed: another admin can undo ${result.kept_own.length === 1 ? 'it' : 'them'}.`);
+  }
+  return out.join(' ');
 }
 
 const FAILURES: Record<string, string> = {
