@@ -112,6 +112,11 @@ describe('StoryCircle', () => {
     wrap(<StoryCircle name="Halimah" face="HA" status="missed" />);
     expect(screen.getByRole('img', { name: 'Halimah, missed' })).toBeTruthy();
   });
+  it('with a word of its own (Today shows the %), it still says the status, and says "No ticks" once', () => {
+    wrap(<><StoryCircle name="Halimah" face="HA" status="onTrack" word="90%" to="/x" /><StoryCircle name="Zainab" face="ZA" status="none" word="No ticks" /></>);
+    expect(screen.getByRole('link', { name: 'Halimah, on track, 90%' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Zainab, No ticks' })).toBeTruthy();
+  });
 });
 
 describe('PostCard', () => {
