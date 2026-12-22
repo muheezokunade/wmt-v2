@@ -11,6 +11,10 @@
   gap: 10px;
   min-width: 0;
 }
+article.block { gap: 16px; }
+article.block p { margin: 0; }
+.reported { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--tint-today); font-size: .875rem; line-height: 1.25rem; }
+.reported ul { margin: 0; padding: 0; list-style: none; }
 .form fieldset {
   min-width: 0;
   border: 0;

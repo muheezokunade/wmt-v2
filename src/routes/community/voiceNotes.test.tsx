@@ -56,6 +56,9 @@ describe('Community → Voice notes', () => {
     rpc.mockResolvedValue(page([AISHA, MINE]));
     open();
     const [first, second] = await screen.findAllByRole('listitem') as [HTMLElement, HTMLElement];
+    // N-45
+    expect(screen.getByText(/Every member can listen\./)).toBeTruthy();
+    expect(screen.queryByText(/Reflections and buddy notes/)).toBeNull();
     expect(within(first).getByRole('heading', { name: 'Aisha' })).toBeTruthy();
     expect(first.textContent).toContain('Reflection · Wed 16 Dec · 5 minutes');
     expect(within(second).getByRole('heading', { name: 'You' })).toBeTruthy();
