@@ -1,5 +1,5 @@
 // UX-TRUTH, B-01 (UX audit, 22 Dec): when a read fails, a screen says so and offers "Try again". It never fills the gap
-// with a fact it doesn't know: "0 goals this month", "NOT PAID YET", "0 leave days left". There's no Supabase here, so
+// with a fact it doesn't know: "0 goals this month", "NOT STARTED YET", "0 leave days left". There's no Supabase here, so
 // every read fails.
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -33,7 +33,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/community/family', what: 'your family', never: [/within 24 hours/] },
   { path: '/community/post/p1', what: 'this post', never: [/unavailable/] },
   { path: '/you', what: 'your streak, XP and belt', never: [/0 of 7 days/, /White belt/, /0 of 1,000 XP/] },
-  { path: '/you/membership', what: 'your membership', never: [/NOT PAID YET/, /No card saved/, /No payments yet/] },
+  { path: '/you/membership', what: 'your membership', never: [/NOT STARTED YET/, /No card saved/, /No payments yet/] },
   { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/] },
   { path: '/you/grace/pause', what: 'your requests', never: [] },
   { path: '/you/grace/comeback', what: "today's actions", never: [/no actions today/] },
