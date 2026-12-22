@@ -7,6 +7,7 @@
 --   20270221450000_d05c_whatsapp.sql
 --   20270221456000_d21b_slept_off_above_80.sql
 --   20270221580000_aud2_03_whatsapp_late.sql
+--   20270222060000_undo_missed_day.sql
 
 CREATE OR REPLACE FUNCTION private.overdue_items(p_space uuid, p_user uuid, p_at timestamp with time zone)
  RETURNS SETOF miss_items
@@ -17,6 +18,9 @@ AS $function$
   select * from public.miss_items i
    where i.space_id = p_space and i.owner_id = p_user and i.status <> 'void'
      and i.due_at <= p_at
+     -- UNDO-MISS: what an undone day asked for never blocked anything.
+     and not exists (select 1 from public.missed_day_undos m
+                      where m.space_id = i.space_id and m.user_id = i.member_id and m.day = i.day)
      -- AUD2-03: a note sent on WhatsApp counts from the moment an admin confirms it, never from the tap, so a
      -- confirmation after the 11pm lock can't reach back into a day that has closed.
      and coalesce(least(case when i.submitted_via = 'whatsapp' then null else i.submitted_at end,

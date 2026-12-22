@@ -17,6 +17,8 @@
 --   20270221785000_card02_share_cards.sql
 --   20270221890000_excused_periods.sql
 --   20270221900000_pause_requests.sql
+--   20270222000000_action_requests.sql
+--   20270222060000_undo_missed_day.sql
 
 CREATE OR REPLACE FUNCTION public.export_my_data()
  RETURNS jsonb
@@ -55,6 +57,7 @@ begin
       ('pauses',                'user_id = $1'),
       ('excused_periods',       'user_id = $1'),
       ('pause_requests',        'user_id = $1'),
+      ('action_requests',       'user_id = $1'),
       ('pardon_requests',       'member_id = $1'),         -- pardons for the member's own days
       ('pardon_votes',          'reviewer_id = $1'),       -- votes the member cast
       ('comeback_plans',        'user_id = $1'),
@@ -113,6 +116,9 @@ begin
       into v_rows using v_user;
     v_out := v_out || jsonb_build_object(v_item.tbl, v_rows);
   end loop;
+  v_out := v_out || jsonb_build_object('missed_day_undos', (
+    select coalesce(jsonb_agg(jsonb_build_object('day', u.day, 'undone_at', u.undone_at) order by u.day), '[]'::jsonb)
+      from public.missed_day_undos u where u.user_id = v_user));
   return v_out;
 end;
 $function$;

@@ -4,6 +4,7 @@
 --   20261206090000_goals.sql
 --   20270221810000_goal_ref_action_target.sql
 --   20270221920000_keep_excused.sql
+--   20270222040000_goal_names.sql
 
 CREATE OR REPLACE FUNCTION public.confirm_month_plan(p_space uuid, p_month date, p_decisions jsonb)
  RETURNS jsonb
@@ -30,7 +31,7 @@ begin
     select id into v_new from public.goals where kept_from = v_old.id and month = p_month and owner_id = v_user;
     if v_new is null then
       insert into public.goals (space_id, owner_id, month, pillar, title, why, target_value, target_unit, position, kept_from)
-      values (p_space, v_user, p_month, v_old.pillar, v_old.title, v_old.why, v_old.target_value, v_old.target_unit, v_old.position, v_old.id)
+      values (p_space, v_user, p_month, v_old.pillar, regexp_replace(v_old.title, '^(Faith|Health|Learning|Work) \(moved from old app\)$', '\1'), v_old.why, v_old.target_value, v_old.target_unit, v_old.position, v_old.id)
       returning id into v_new;
       -- KEEP-EXCUSED: next month's copy is the whole action (private.task_copy).
       insert into public.tasks

@@ -6,6 +6,7 @@
 --   20261216090000_grace.sql
 --   20270109090000_rewards_engine.sql
 --   20270221220000_a01_day_close_sync.sql
+--   20270222060000_undo_missed_day.sql
 
 CREATE OR REPLACE FUNCTION private.close_member_day(p_space uuid, p_user uuid, p_day date)
  RETURNS day_status
@@ -63,6 +64,12 @@ begin
   -- A granted pardon (C6) turns a missed day into a pardoned one.
   if v_status = 'missed' and exists (select 1 from public.pardon_requests
                                       where space_id = p_space and member_id = p_user and day = p_day and status = 'granted') then
+    v_status := 'pardoned';
+  end if;
+
+  -- UNDO-MISS: so does an admin undoing it.
+  if v_status = 'missed' and exists (select 1 from public.missed_day_undos
+                                      where space_id = p_space and user_id = p_user and day = p_day) then
     v_status := 'pardoned';
   end if;
 
