@@ -133,10 +133,6 @@
   color: var(--look-primary-ink);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .filter:not(.filterOn) { border-color: var(--field-border); }
-/* Windows high contrast paints every filter the same, so the chosen one keeps a thicker edge. */
-@media (forced-colors: active) {
-  .filter.filterOn, :global(html:is([data-look="dawn"], [data-look="dusk"])) .filterOn { border: 3px solid Highlight; }
-}
 /* In px, so large text doesn't push these rows past the side of a phone. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList { padding-inline: 14px; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookList .item { padding-inline: 8px; }
