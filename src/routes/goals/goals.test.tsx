@@ -141,20 +141,20 @@ describe('Add or edit a goal (D-01)', () => {
     expect(vi.mocked(goals.saveGoal).mock.calls[0]![1]).toMatchObject({ pillar: 'health', title: 'Walk every day', target_value: 30 });
   });
 
-  it('explains each field in plain words under "What\'s this?" (Dec-35)', async () => {
+  it('explains the three terms a member may not know, and nothing else (Dec-35, N-07)', async () => {
     const user = userEvent.setup();
     withGoals('/goals/new', { [JAN]: [GOAL] });
     // UI audit finding 13: each explanation is an info button ("About <field>") that opens a sheet.
     const buttons = await screen.findAllByRole('button', { name: /^About / });
-    expect(buttons).toHaveLength(7); // Pillar, Goal, Why, Target, Daily actions, Each tick adds, Non-negotiable (the new action is open)
+    expect(buttons).toHaveLength(3); // Target, Each tick adds, Non-negotiable (the new action is open)
     expect(screen.queryByText(/your days are judged on your daily actions/)).toBeNull();
-    await user.click(buttons[3]!);
+    await user.click(buttons[0]!);
     expect(within(screen.getByRole('dialog')).getByText(/your days are judged on your daily actions/)).toBeTruthy();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Got it' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     // MUST is explained on the Non-negotiable switch itself, not as a second row.
     expect(screen.queryByText('MUST', { selector: 'span' })).toBeNull();
-    await user.click(buttons[6]!);
+    await user.click(buttons[2]!);
     expect(screen.getByText(/Non-negotiable \(shown as MUST on Today\)/).hidden).toBe(false);
     expect(screen.getByRole('switch', { name: /^Non-negotiable/ })).toBeTruthy();
   });

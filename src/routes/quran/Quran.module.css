@@ -50,6 +50,7 @@
   padding: 0;
 }
 
+.hint { margin-top: -4px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .field input, .field select, .field textarea {
   border: 1px solid var(--field-border);
   border-radius: var(--radius-button);

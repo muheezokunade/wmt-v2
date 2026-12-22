@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
+import { Button, ButtonLink, EmptyState, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
@@ -157,14 +157,11 @@ export function FeedCard({
       )}
       {report && (
         <form className={s.form} onSubmit={sendReport}>
-          <FieldHelp
-            label={
-              <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
-            }
-            help="Explain what the moderators should look at. Other members won’t see your report."
-          />
+          <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
+          <small id={'reason-' + post.id + '-h'}>Only the moderators see your report.</small>
           <textarea
             id={'reason-' + post.id}
+            aria-describedby={'reason-' + post.id + '-h'}
             name="reason"
             minLength={2}
             maxLength={500}

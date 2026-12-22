@@ -485,7 +485,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           <SegmentedControl label="Reading mode" value={settings.mode}
             options={[{ id: 'mushaf', name: 'Page by page' }, { id: 'verse', name: 'Verse by verse' }, { id: 'translation', name: 'Translation only' }]}
             onChange={(mode) => { if (!savingSettings && !locked && mode !== settings.mode) void updateSettings({ mode }); }} />
-          <Field label="Reciter" help="Choose whose recitation you want to hear.">
+          <Field label="Reciter">
           {(id) => <select id={id} value={reciter?.id ?? ''} disabled={!reciters.data?.length || savingSettings || locked}
             onChange={(event) => void updateSettings({ reciter: Number(event.target.value) })}>
             {!reciter && <option value="">Choose a reciter</option>}
@@ -495,12 +495,12 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           </select>}
         </Field>
           {/* G-15c c2: listening for hifz. */}
-          <Field label="Repeat each ayah" help="Hear each ayah this many times before the next one. Useful when memorising.">
+          <Field label="Repeat each ayah">
             {(id) => <select id={id} value={repeat} onChange={(event) => setRepeat(Number(event.target.value))}>
               {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'Once' : n + ' times'}</option>)}
             </select>}
           </Field>
-          <Field label="Repeat ayat from" help="Loop a few ayat on this page until you stop. Choose the first here and the last below.">
+          <Field label="Repeat ayat from" hint="Loops until you stop.">
             {(id) => <select id={id} value={range?.from ?? ''} disabled={!audioVerses.length}
               onChange={(event) => {
                 const from = event.target.value === '' ? null : Number(event.target.value);
@@ -510,18 +510,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
               {audioVerses.map((verse, index) => <option key={verse.key} value={index}>{verse.key}</option>)}
             </select>}
           </Field>
-          {range && <Field label="Repeat ayat to" help="The last ayah of the loop.">
+          {range && <Field label="Repeat ayat to">
             {(id) => <select id={id} value={range.to} onChange={(event) => setRange({ from: range.from, to: Number(event.target.value) })}>
               {audioVerses.map((verse, index) => index >= range.from &&
                 <option key={verse.key} value={index}>{verse.key}</option>)}
             </select>}
           </Field>}
-          <Field label="Speed" help="Slower helps you follow each word; faster helps revision.">
+          <Field label="Speed">
             {(id) => <select id={id} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
               {[0.75, 1, 1.25, 1.5].map((n) => <option key={n} value={n}>{n === 1 ? 'Normal' : n + '×'}</option>)}
             </select>}
           </Field>
-          <Field label="Theme" help="Sepia and dark are easier on the eyes at night. This phone remembers it.">
+          <Field label="Theme">
             {(id) => <select id={id} value={theme} onChange={(event) => setTheme(event.target.value as ReaderTheme)}>
               <option value="light">Light</option>
               <option value="sepia">Sepia</option>
@@ -529,7 +529,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </select>}
           </Field>
           <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
-        {onLanguage && <Field label="Translation language" help="For the ayah sheet and verse mode. Arabic only hides the translation.">
+        {onLanguage && <Field label="Translation language">
           {(id) => <select id={id} value={language} disabled={locked}
             onChange={async (event) => {
               setLanguageError(false);

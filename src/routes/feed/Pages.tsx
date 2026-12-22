@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, EmptyState, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, EmptyState, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -379,14 +379,9 @@ export function DetailView({
           ))}
         </section>
         <form onSubmit={submit} className={s.form}>
-          <FieldHelp
-            label={
-              <label htmlFor="reply-text">
+          <label htmlFor="reply-text">
                 {parent ? 'Reply to ' + parent.author : 'Write a reply'}
               </label>
-            }
-            help="Keep your reply kind and relevant to the post."
-          />
           <textarea
             id="reply-text"
             value={draft}

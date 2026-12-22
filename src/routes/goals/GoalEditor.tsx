@@ -38,11 +38,7 @@ import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
-  pillar: 'The part of your life this goal is about: Faith, Health, Learning or Work. It colours the goal so you can see your balance at a glance.',
-  goal: 'What you want to achieve this month, in a few words. For example, "Pray all five on time" or "Walk every day".',
-  why: 'Your own reason, in your own words. It shows when you open the goal, to keep you going on the hard days.',
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
-  actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
   must: 'Non-negotiable (shown as MUST on Today): an action you can\'t skip. If you miss it, the day counts as missed, even if you ticked everything else.',
   amount: 'How much one tick adds toward your target. "Read 2 pages" toward "Read 60 pages" adds 2 each time you tick it. Leave it at 1 when each tick is one of what you count.',
 };
@@ -189,7 +185,7 @@ export function Component() {
       )}
 
       <div className={`${s.body} ${s.editorBody}`}>
-        <FieldHelp label={<span className={s.capsLabel} id="pillar-label">Pillar</span>} help={HELP.pillar} />
+        <span className={s.capsLabel} id="pillar-label">Pillar</span>
         <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
             <button
@@ -206,7 +202,7 @@ export function Component() {
           ))}
         </div>
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-title">Your goal</label>} help={HELP.goal} />
+        <label className={s.capsLabel} htmlFor="goal-title">Your goal</label>
         <textarea
           id="goal-title"
           className={s.goalInput}
@@ -219,7 +215,7 @@ export function Component() {
           onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); grow(e.target); }}
         />
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>} help={HELP.why} />
+        <label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>
         <p className={s.help}>What would reaching this goal mean to you?</p>
         <textarea
           id="goal-why"
@@ -264,8 +260,8 @@ export function Component() {
           </button>
         </div>
 
-        <FieldHelp label={<span className={s.capsLabel}>Daily actions</span>} help={HELP.actions} />
-        <p className={s.help}>Small things you can show up for. They appear on Today.</p>
+        <span className={s.capsLabel}>Daily actions</span>
+        <p className={s.help}>Small things you can show up for. You tick them on Today, and they decide whether the day counts.</p>
         <div className={s.actionsCard}>
           {draft.actions.length === 0 && (
             <div className={s.actionsEmpty}>
@@ -360,7 +356,7 @@ export function Component() {
       </div>
 
       <div className={s.saveBar}>
-        <Button block className={s.saveButton} onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+        <Button block onClick={() => void onSave()} disabled={busy || !change.allowed} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
           {busy ? 'Saving…' : draft.id ? 'Save changes' : 'Save goal'}
         </Button>
       </div>

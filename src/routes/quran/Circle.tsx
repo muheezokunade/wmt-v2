@@ -20,8 +20,8 @@ export function CircleWeek({ members }: { members: CircleMember[] }) {
   );
 }
 
-function MemberPicker({ members, label, help, field = 'person' }: { members: CircleMember[]; label: string; help: string; field?: string }) {
-  return <Field label={label} help={help}>
+function MemberPicker({ members, label, hint, field = 'person' }: { members: CircleMember[]; label: string; hint?: string; field?: string }) {
+  return <Field label={label} hint={hint}>
     {(id) => <select id={id} name={field} required defaultValue="">
       <option value="" disabled>Select a member</option>
       {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.first_name || 'Circle member'}</option>)}
@@ -72,10 +72,10 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
         {save && admin && <QuranForm button="Add meeting" save={(data) => send('add_quran_meeting', {
           p_title: readForm(data, 'title'), p_start: new Date(readForm(data, 'start')).toISOString(),
         })}>
-          <Field label="Meeting title" help="Give the members a short name for the session.">
+          <Field label="Meeting title">
             {(id) => <input id={id} name="title" required maxLength={100} />}
           </Field>
-          <Field label="Meeting date and time" help="Enter the start in your local time. WMT shows it in each member’s local time.">
+          <Field label="Meeting date and time" hint="In your own time. Each member sees it in theirs.">
             {(id) => <input id={id} name="start" type="datetime-local" required />}
           </Field>
         </QuranForm>}
@@ -88,11 +88,11 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
         {save && !!others.length && <QuranForm button="Send to member" save={(data) => send('send_quran_peer_note', {
           p_recipient: readForm(data, 'person'), p_kind: readForm(data, 'kind'), p_body: readForm(data, 'body'),
         })}>
-          <MemberPicker members={others} label="Circle member" help="Your note is visible to this member and you." />
-          <Field label="Kind of note" help="Choose review for practice feedback or encouragement to cheer them on.">
+          <MemberPicker members={others} label="Circle member" hint="Only they and you can see it." />
+          <Field label="Kind of note">
             {(id) => <select id={id} name="kind"><option value="encouragement">Encouragement</option><option value="review">Peer review</option></select>}
           </Field>
-          <Field label="Message" help="Keep it kind and specific.">
+          <Field label="Message">
             {(id) => <textarea id={id} name="body" maxLength={500} required />}
           </Field>
         </QuranForm>}
@@ -108,7 +108,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
         {circle.role === 'facilitator' && !!others.length && <QuranForm button="Save role" save={(data) => send('set_quran_circle_role', {
           p_user: readForm(data, 'person'), p_role: readForm(data, 'role'),
         })}>
-          <MemberPicker members={others} label="Member to assign" help="Choose the circle member whose role you want to update." />
+          <MemberPicker members={others} label="Member to assign" />
           <Field label="Circle role" help="Deputies manage requests and meetings. Checkers can rate recitations.">
             {(id) => <select id={id} name="role"><option value="member">Member</option><option value="deputy">Deputy</option><option value="checker">Checker</option></select>}
           </Field>
@@ -142,10 +142,10 @@ export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]
         if (typeof id === 'string') onSelect(id);
         setCreating(false);
       }}>
-        <Field label="Circle name" help="Other members of this Space can find the circle by this name.">
+        <Field label="Circle name" hint="Other members can find it by this name.">
           {(id) => <input id={id} name="name" maxLength={80} required />}
         </Field>
-        <Field label="Weekly circle goal (optional)" help="A shared practice members can mark done each week.">
+        <Field label="Weekly circle goal (optional)" hint="Something members can mark done each week.">
           {(id) => <input id={id} name="goal" maxLength={160} />}
         </Field>
       </QuranForm>
@@ -171,13 +171,13 @@ export function CircleChecks({ circle, details, user, save }: {
       {check.rating === null && <QuranForm button="Save recitation rating" save={(data) => save('complete_quran_check', {
         p_check: check.id, p_rating: Number(readForm(data, 'rating')), p_feedback: readForm(data, 'feedback'),
       })}>
-        <Field label="Recitation rating" help="Choose Strong if it passes. If they need more revision, choose Manageable or Poor.">
+        <Field label="Recitation rating" hint="Strong passes. Manageable or Poor means more revision.">
           {(id) => <select name="rating" id={id} required defaultValue="">
             <option value="" disabled>Choose a rating</option>
             <option value="3">Strong</option><option value="2">Manageable</option><option value="1">Poor</option>
           </select>}
         </Field>
-        <Field label="Feedback (optional)" help="Give one practical thing to work on. Only the member and you can see this.">
+        <Field label="Feedback (optional)" hint="Only the member and you can see this.">
           {(id) => <textarea id={id} name="feedback" maxLength={500} />}
         </Field>
       </QuranForm>}
@@ -187,9 +187,9 @@ export function CircleChecks({ circle, details, user, save }: {
       <QuranForm button="Assign recitation" save={(data) => save('assign_quran_check', {
         p_circle: circle.id, p_member: readForm(data, 'member'), p_checker: readForm(data, 'checker'), p_portion: readForm(data, 'portion'),
       })}>
-        <MemberPicker members={members} field="member" label="Member reciting" help="Choose the member who's preparing the portion." />
-        <MemberPicker members={checkers} field="checker" label="Checker" help="Choose a different member who can rate the recitation." />
-        <Field label="Portion to recite" help="Enter the surah and the ayat for this recitation.">
+        <MemberPicker members={members} field="member" label="Member reciting" />
+        <MemberPicker members={checkers} field="checker" label="Checker" hint="Someone other than the member reciting." />
+        <Field label="Portion to recite" hint="The surah and the ayat.">
           {(id) => <input id={id} name="portion" required maxLength={120} />}
         </Field>
       </QuranForm>

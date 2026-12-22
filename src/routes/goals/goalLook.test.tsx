@@ -65,7 +65,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     }
     expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
     expect(screen.getByText('What does success look like by the end of the month?')).toBeTruthy();
-    expect(screen.getByText('Small things you can show up for. They appear on Today.')).toBeTruthy();
+    expect(screen.getByText('Small things you can show up for. You tick them on Today, and they decide whether the day counts.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
   });
