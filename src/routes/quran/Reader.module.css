@@ -188,8 +188,8 @@
 .printed * {
   transition: none;
 }
-/* Not visibility: hidden, which sometimes left the medallions beside a surah's name undrawn once the page showed (22 Dec). */
-.printed[data-settling] { opacity: 0; }
+/* Not visibility: Chromium then sometimes never draws the stars beside a surah's name. */
+.printed[data-settling] { opacity: 0; pointer-events: none; }
 
 .printed[data-text] {
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
