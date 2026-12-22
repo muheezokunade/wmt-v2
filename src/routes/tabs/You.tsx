@@ -143,7 +143,7 @@ export function Component() {
                   <div className={s.bar}>
                     {/* UI audit finding 35: the belt in progress shows its progress in accent, never less than 4px. */}
                     {i <= beltIndex ? (
-                      <div className={s.barFill} style={{ width: '100%', background: b.color }} />
+                      <div className={`${s.barFill} ${i === beltIndex ? s.barNow : ''}`} data-belt={b.name.toLowerCase()} style={{ width: '100%', background: b.color }} />
                     ) : i === beltIndex + 1 && next ? (
                       <div className={s.barFill} style={{ width: `max(4px, ${fill}%)`, background: 'var(--accent)' }} />
                     ) : null}

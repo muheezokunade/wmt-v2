@@ -150,3 +150,9 @@
 /* SALAH-LOC: prayer times from her location, in Settings. */
 .locationNow { display: grid; gap: 4px; justify-items: start; }
 .adminHowTo { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+
+/* P-34: in Dawn the White belt sat on a near-white card and read as the only empty segment. The belt she holds gets
+   a visible fill and a 1px outline at 40% ink, and the belts not yet earned stay lighter than it. */
+:global(html[data-look="dawn"]) .bar { background: color-mix(in srgb, var(--line) 55%, transparent); }
+:global(html[data-look="dawn"]) .barNow { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
+:global(html[data-look="dawn"]) .barNow[data-belt="white"] { background: #fbf1dc !important; }
