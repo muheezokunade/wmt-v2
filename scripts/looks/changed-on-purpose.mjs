@@ -5,7 +5,7 @@
  */
 const AGREED = [
   { // B-04 (UX Auditor, 22 Dec): Members' columns were printed on top of each other beside the details, on a laptop only.
-    pr: 0, states: [], pages: [],
+    pr: 692, states: [], pages: [],
     admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
   },
 ];
