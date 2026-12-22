@@ -37,7 +37,7 @@ test.describe('the pictures', () => {
           };
           const teal = [47, 191, 159];
           let label = 0;
-          for (let y = 200; y < 1800 && !label; y += 1) {
+          for (let y = 360; y < 1800 && !label; y += 1) { // under the name and logo (N-56)
             for (let x = 64; x < 300; x += 1) if (at(x, y).every((c, i) => Math.abs(c - teal[i]!) < 4)) { label = y; break; }
           }
           const worst = Math.max(...[10, 30, 50].map((x) => lum(at(x, label + 12))), ...[1030, 1050, 1070].map((x) => lum(at(x, label + 12))));
@@ -48,7 +48,7 @@ test.describe('the pictures', () => {
         });
         const name = (await card.getAttribute('alt')) ?? 'share card';
         expect(found, name).toMatchObject({ type: 'image/png', size: [1080, 1920] });
-        expect(found.label, `${name}: its label`).toBeGreaterThan(240);
+        expect(found.label, `${name}: its label`).toBeGreaterThan(384);
         // The design's own skies are 3:1 or better there; a photo is darkened until it's 4.5:1.
         expect(found.contrast, `${name}: the label against ${photo}`).toBeGreaterThanOrEqual(photo === 'sky' ? 2.9 : 4.4);
       }

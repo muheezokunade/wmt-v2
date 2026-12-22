@@ -43,7 +43,7 @@ describe('Year Wrapped (G-13)', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Share my year' }));
     await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({
-      label: 'MY 2027 WRAPPED', value: '280', line: 'days on track out of 330.',
+      label: 'MY 2027 WRAPPED', value: '280', unit: '/330', line: 'days on track.',
       stats: [{ value: '41', label: 'longest run' }, { value: '64', label: 'perfect days' }, { value: 'Blue', label: 'belt' }],
     }), expect.anything()));
   });
