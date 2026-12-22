@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { SubHeader, TextLink } from '../../components/ui';
+import { SubHeader, TextLink, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
 import { useProfile } from '../../lib/you';
@@ -85,13 +86,13 @@ export function Component() {
       </li>
     ));
 
-  const empty = !inbox.isPending && (inbox.data ?? []).length === 0;
+  const empty = inbox.data?.length === 0;
 
   return (
     <>
       <SubHeader title="Notifications" backTo="/today" action={anyUnread ? { label: 'Mark all read', onClick: () => void markAll() } : undefined} />
       <div className={s.body}>
-        {inbox.isError && <p className={s.note}>Couldn&apos;t load your notifications. Check your connection.</p>}
+        {notLoaded(inbox) && <LoadError what="your notifications" reads={[inbox]} />}
         {empty && <p className={s.note}>Nothing yet. Your reminders and family news will show here.</p>}
 
         {groups.today.length > 0 && (
