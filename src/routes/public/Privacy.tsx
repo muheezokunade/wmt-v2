@@ -13,7 +13,7 @@ export function Component() {
       eyebrow="Your information"
       title="Privacy at We Move Tomorrow"
       lead="This notice explains the information WMT uses to run its accountability community, who can see it, and the choices members have."
-      meta="For the new WMT app. Last updated 1 December 2026."
+      meta="For the new WMT app. Last updated 22 December 2026."
     >
       <h2>Information we collect</h2>
       <h3>Account and profile</h3>
