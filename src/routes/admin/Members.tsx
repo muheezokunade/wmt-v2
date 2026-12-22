@@ -26,6 +26,7 @@ import {
   setBuddyPair,
   useFamiliesAdmin,
 } from "../../lib/families";
+import { MemberGender } from "./MemberGender";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -199,7 +200,7 @@ export function Component() {
                 <span className={s.memberWho}>
                   <span className={s.ini}>{initials(m.first_name)}</span>
                   <span className={s.itemBody}>
-                    <span className={s.itemName}>
+                    <span className={s.itemName} title={m.first_name ?? undefined}>
                       {m.first_name ?? "No name yet"}
                     </span>
                     <span className={s.itemLine} style={{ display: "block" }}>
@@ -212,7 +213,7 @@ export function Component() {
                     </span>
                   </span>
                 </span>
-                <span className={s.itemLine}>
+                <span className={s.itemLine} title={m.family_name ?? undefined}>
                   {m.family_name ?? "No family"}
                 </span>
                 <span className={s.memberPct}>
@@ -495,6 +496,8 @@ function MemberDetail({
               Move
             </Button>
           </div>
+
+          <MemberGender member={m} spaceId={spaceId} onChanged={onChanged} />
 
           {family && (
             <>

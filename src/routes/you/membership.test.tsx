@@ -17,7 +17,7 @@ const ACTIVE: membership.Membership = {
   subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
   plan: PLAN,
   card: { card_brand: 'visa', last4: '4081', channel: 'card' },
-  payments: [{ id: 'p1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card' }],
+  payments: [{ id: 'p1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card', kind: 'membership', reference: 'wmt_ref_1' }],
 };
 
 function open(data: membership.Membership) {
@@ -32,7 +32,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.startCheckout).mockResolvedValue({ access_code: 'ACCESS_test', reference: 'wmt_abc' });
     vi.mocked(membership.openPopup).mockResolvedValue('closed');
     open({ subscription: null, plan: PLAN, card: null, payments: [] });
-    expect(await screen.findByText('MEMBERSHIP · NOT PAID YET')).toBeTruthy();
+    expect(await screen.findByText('MEMBERSHIP · NOT STARTED YET')).toBeTruthy();
     expect(screen.getByText('₦5,000')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pay ₦5,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id);
@@ -50,10 +50,10 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.fetchMembership).mockResolvedValue(ACTIVE);
     open({ subscription: null, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Pay ₦5,000' }));
-    expect(await screen.findByText(/^Payment received\. You're a member until/)).toBeTruthy();
+    expect(await screen.findByText(/^Payment received\. You're paid up to/)).toBeTruthy();
     expect(membership.verifyPayment).toHaveBeenCalledWith('wmt_abc'); // PAY-08: verified on return
     expect(screen.getByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
-    expect(screen.getByText(/Visa ending 4081/)).toBeTruthy();
+    expect(screen.getByText(/^Visa ending 4081\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('Membership: join and pay (PAY-02)', () => {
     vi.mocked(membership.fetchExitQuote).mockResolvedValue({ in_trial: true, access_until: inDays(20), days_remaining: 0, fee_kobo: 300000, amount_kobo: 0, voice_notes: 0 });
     open({ subscription: { id: 's1', status: 'trialing', under_notice: true, trial_ends_at: inDays(20), current_period_end: null, next_charge_at: null }, plan: { ...PLAN, amount_kobo: 300000 }, card: null, payments: [] });
     expect(await screen.findByText('MEMBERSHIP · FREE FOR NOW')).toBeTruthy();
-    expect(screen.getByText(/never charged unless you pay/)).toBeTruthy();
+    expect(screen.getByText(/never charged unless you choose to pay/)).toBeTruthy();
     expect(screen.queryByText(/trial/i)).toBeNull();
     expect(screen.getByRole('button', { name: 'Pay ₦3,000' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a card' })).toBeNull();
@@ -70,10 +70,22 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(await screen.findByText(/It’s still free for you, so there's nothing to pay/)).toBeTruthy();
   });
 
+  it('M-53, M-54: a late payment asks for more time in its own card, and Add a card says what it costs', async () => {
+    open({ subscription: { id: 's1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: null, grace_ends_at: inDays(3) }, plan: PLAN, card: null, payments: [] });
+    expect(await screen.findByText(/Pay by .* to keep ticking\. Your history stays safe either way\./)).toBeTruthy();
+    expect(await screen.findByText('Need a few more days? Ask, and the owner will decide.')).toBeTruthy();
+    expect(screen.getByText(/^Add a card: we charge ₦50 once to check it\./)).toBeTruthy();
+  });
+
   it('paid up for more than a week: no Pay button', async () => {
     open(ACTIVE);
     expect(await screen.findByText('MEMBERSHIP · ACTIVE')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pay/ })).toBeNull();
+    // N-99: each payment opens to its receipt.
+    await userEvent.setup().click(screen.getByText('Receipt'));
+    expect(screen.getByText('wmt_ref_1')).toBeTruthy();
+    // M-53: what the ₦50 is, and what happens to it.
+    expect(screen.getByText(/^To save a new card we charge ₦50 once to check it\. It isn't refunded or taken off your next payment\.$/)).toBeTruthy();
     expect(screen.queryByText(/Donations for missed days are separate/)).toBeNull();
   });
 
@@ -121,7 +133,7 @@ describe('Membership: next payment and cancel (PAY-06, DEC-23)', () => {
   it('shows the next payment: amount, date and card', async () => {
     open(ACTIVE);
     expect(await screen.findByRole('heading', { name: 'Next payment' })).toBeTruthy();
-    expect(screen.getByText(/^₦5,000 on .*, from your card ending 4081\.$/)).toBeTruthy();
+    expect(screen.getByText(/^₦5,000 on .*, from your Visa ending 4081\.$/)).toBeTruthy();
   });
 
   it('shows the early-exit charge before cancelling; "Keep my membership" changes nothing', async () => {

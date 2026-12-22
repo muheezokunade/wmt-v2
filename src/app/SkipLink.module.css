@@ -1,0 +1,19 @@
+/* Off the screen until a keyboard reaches it. Its own colours, so it reads on any photo or sky. */
+.skip {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 8px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-button);
+  background: #16191f;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(calc(-100% - 24px - env(safe-area-inset-top, 0px)));
+}
+.skip:focus { transform: none; }
+a.skip:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }

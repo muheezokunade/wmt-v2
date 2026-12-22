@@ -18,6 +18,7 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
   const step = (label: string, month: string | undefined, icon: ReactNode) => (
     <button type="button" className={s.monthStep} aria-label={label} disabled={!month} onClick={() => month && onMonth(month)}>{icon}</button>
   );
+  const long = naira(left).length;
   const link = (part: string) => base + '/' + part + '?month=' + money.month;
   return (
     <div className={s.body}>
@@ -30,7 +31,7 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
             </select>
             {step('Later month', money.months[at - 1], <ChevronIcon size={20} />)}
           </div>}
-          value={<Amount kobo={left} className={overspent ? s.overspent : undefined} />} progress={used} tone={used === undefined || used < 80 ? 'good' : overspent ? 'over' : 'near'} progressLabel="Spending budget used"
+          value={<Amount kobo={left} className={[long > 11 ? s.longest : long > 9 && s.long, overspent && s.overspent].filter(Boolean).join(' ')} />} progress={used} tone={used === undefined || used < 80 ? 'good' : overspent ? 'over' : 'near'} progressLabel="Spending budget used"
           line={used === undefined ? (budget === null ? (overspent ? 'More went out than came in' : nothingYet ? 'Add what came in to see what’s left' : 'After spending and saving') : 'Monthly budget is ₦0') : used + '% of budget used'}>
           <div className={s.summary}>
             <div><strong className={s.income}><Amount kobo={money.income} columns={3} /></strong>came in</div>

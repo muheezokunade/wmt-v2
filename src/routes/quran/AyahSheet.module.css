@@ -19,17 +19,16 @@
   background: rgb(23 26 32 / 45%);
 }
 
-.header,
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-}
+.sheet:focus { outline: none; }
 
-.header h2 {
-  margin: 0;
+.header { display: flex; align-items: center; gap: .5rem; }
+.header h2 { flex: 1 1 8rem; min-width: 0; margin: 0; font-size: 1.25rem; line-height: 1.625rem; }
+.header .bookmark { flex: none; }
+.bookmark[aria-pressed="true"]::before { content: '✓'; margin-inline-end: .35rem; }
+/* P-32: a quiet ×. Its ring is the page's own, for a keyboard. */
+.close {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-inline-end: -.5rem; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer;
 }
 
 .arabic {
@@ -46,10 +45,6 @@
   margin: .25rem 0;
 }
 
-.commentary {
-  margin: .5rem 0;
-}
-
 .credit {
   font-size: var(--fs-small);
   color: var(--ink-muted);
@@ -59,30 +54,16 @@
   color: var(--look-accent-text, var(--accent));
 }
 
-.actions {
-  margin-top: 1rem;
-  justify-content: flex-start;
-}
+/* N-74: one row of actions. At a very large text size they wrap instead. */
+.actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(4.75rem, 100%), 1fr)); gap: .5rem; margin-top: 1rem; }
+.actions > button { min-width: 0; padding-inline: .25rem; font-size: var(--fs-meta); line-height: 1.125rem; white-space: normal; overflow-wrap: normal; }
+.tafsir { margin-top: 1rem; }
+.tafsir h3 { margin: 0 0 .5rem; }
 
-/* Share: the card size and Share card. */
-.share {
-  display: grid;
-  gap: .5rem;
-  margin-top: 1rem;
-}
-
-.share select {
-  font: inherit;
-  font-size: 1rem;
-  min-height: var(--tap);
-}
-
-.surahName {
-  margin: .2rem 0 0;
-  color: var(--ink-muted);
-  font-size: var(--fs-meta);
-  font-weight: 500;
-}
+/* The Share step. */
+.choices { display: grid; gap: .5rem; margin-bottom: .75rem; }
+.tooLong { display: grid; gap: .5rem; }
+.tooLong p { margin: .5rem 0; }
 
 .wordGrid {
   display: grid;

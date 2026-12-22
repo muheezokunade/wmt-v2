@@ -53,3 +53,44 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await check(page, project, `admin-members-open-${look}`);
   });
 }
+
+test('B-03: a long overspent figure stays on one line with its minus', async ({ page }) => {
+  for (const [spent, shown] of [['200000000', '−₦1,500,000'], ['1300000000', '−₦12,500,000']] as const) {
+    await page.goto('/dev/money?spent=' + spent);
+    await page.getByRole('combobox', { name: 'Month' }).selectOption('2026-10-01');
+    const figure = page.getByText(shown, { exact: true });
+    await expect(figure).toBeVisible();
+    const spentLine = page.getByText('₦' + (Number(spent) / 100).toLocaleString('en-GB'), { exact: true });
+    expect(await spentLine.evaluate((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects().length; })).toBe(1);
+    for (const text of ['100%', '200%']) {
+      await page.evaluate((size) => { document.documentElement.style.fontSize = size; }, text);
+      const box = await figure.evaluate((el) => ({ lines: el.getClientRects().length, tall: el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize),
+        left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }));
+      expect(box.lines, `${shown} at ${text}`).toBe(1);
+      expect(box.tall).toBeLessThan(2);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(page.viewportSize()!.width);
+    }
+  }
+});
+
+test('B-04: a long name ends inside its own column', async ({ page }, testInfo) => {
+  const widths = testInfo.project.name === '1440' ? [1024, 1280, 1366, 1440, 1920] : [page.viewportSize()!.width];
+  await page.goto('/dev/you/members');
+  const row = page.getByRole('button', { name: /Halimah/ });
+  await row.locator('[title="Halimah"]').evaluate((el) => { el.textContent = 'Abdulrahmanabdulrahmanabdulrahm'; });
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 });
+    // The console's own width beside its menu; the preview's column is a phone's.
+    if (width >= 1024) await page.locator('[data-wmt-app-main]').evaluate((main, w) => { (main as HTMLElement).style.maxWidth = Math.min(1152, w - 288) + 'px'; }, width);
+    const over = await page.getByText('Abdulrahmanabdulrahmanabdulrahm').evaluate((el) => {
+      const cell = el.closest('button > span')!;
+      const next = [...el.closest('button')!.children].find((child) => child !== cell && child.getClientRects().length)!;
+      return { past: el.getBoundingClientRect().right - next.getBoundingClientRect().left, clipped: getComputedStyle(el).overflowX };
+    });
+    // On a phone it wraps, as it always has; a single word this long is the laptop's case.
+    if (width < 1024) { expect(over.clipped).toBe('visible'); continue; }
+    expect(over.past, `at ${width}`).toBeLessThanOrEqual(0);
+    expect(over.clipped).toBe('hidden');
+  }
+});
