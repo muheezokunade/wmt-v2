@@ -63,6 +63,7 @@
 }
 
 [data-look="dusk"] {
+  --health: #a3b53c; /* N-40: the olive, lit for a dark page (6.9:1 on a Dusk card; #5a7000 would be 2.8) */
   --look-base: #141118;
   --look-on-sky-muted: rgba(255,255,255,.88);
   --look-sky-contrast: linear-gradient(180deg, rgba(20,17,24,.30) 0%, rgba(20,17,24,.52) 50%, transparent 80%);

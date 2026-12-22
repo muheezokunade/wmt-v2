@@ -32,7 +32,7 @@
 
   /* Pillars */
   --faith: #0f6e62;
-  --health: #3e7d3a;
+  --health: #5a7000;        /* N-40: olive, 100° of hue from Faith's teal (it was #3e7d3a, 56°); 5.6:1 on white */
   --learning: #2c64a0;
   --work: #7a4a9b;
 
