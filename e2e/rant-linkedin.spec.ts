@@ -27,7 +27,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(start.getByRole('button', { name: 'What’s weighing on you today?' })).toBeVisible();
     const win = page.getByRole('article').filter({ hasText: 'Yusuf' });
     await expect(win.getByText('Green belt · Al-Noor · 3 Dec')).toBeVisible();
-    await expect(win.getByText('You and 11 others said MashaAllah')).toBeVisible();
+    await expect(win.getByText('You and 11 others said Maa shaa Allaah')).toBeVisible();
     await expect(win.getByRole('button', { name: '6 comments' })).toBeVisible();
     await expect(win.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
     await expect(win.getByText('MashaAllah, that’s the push I needed.')).toBeVisible();
