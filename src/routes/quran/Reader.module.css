@@ -188,7 +188,8 @@
 .printed * {
   transition: none;
 }
-.printed[data-settling] { visibility: hidden; }
+/* Not visibility: hidden, which sometimes left the medallions beside a surah's name undrawn once the page showed (22 Dec). */
+.printed[data-settling] { opacity: 0; }
 
 .printed[data-text] {
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
