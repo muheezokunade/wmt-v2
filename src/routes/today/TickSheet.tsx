@@ -10,7 +10,7 @@ import s from './TickSheet.module.css';
 type Props = {
   mode: 'tick' | 'untick';
   title: string;
-  /** A sister's Excused days (Dec-38): the built-in prayer becomes "remember Allah at Fajr time". */
+  /** A sister's Excused days (Dec-38): the built-in prayer becomes "remember Allaah at Fajr time". */
   excusedPrayer?: string | null;
   onYes: () => void;
   onNo: () => void;
@@ -63,7 +63,7 @@ export function TickSheet({ mode, title, excusedPrayer, onYes, onNo }: Props) {
               We don&apos;t see what you do in private, but <strong>Allaah sees you</strong>.{' '}
               {excusedPrayer ? (
                 <>
-                  Did you remember Allah at <strong>{excusedPrayer} time</strong>?
+                  Did you remember Allaah at <strong>{excusedPrayer} time</strong>?
                 </>
               ) : (
                 <>
