@@ -50,7 +50,7 @@ function UndoSheet({ item, onClose, onDone }: { item: MissedDay; onClose: () => 
       <label className={s.label} htmlFor="undo-reason">Why was it wrong?</label>
       <textarea id="undo-reason" className={s.textarea} maxLength={500} value={reason} aria-describedby="undo-reason-help" onChange={(e) => setReason(e.target.value)} />
       <p id="undo-reason-help" className={s.itemLine}>
-        Only admins see it, and it goes in the audit log{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
+        Admins see this, and it&apos;s in {name}&apos;s own data download{reason.trim() && left > 0 ? ` (${left} more ${left === 1 ? 'character' : 'characters'})` : ''}.
       </p>
       {error && <p className={s.errors} role="alert">{error}</p>}
       <div className={u.action}>
