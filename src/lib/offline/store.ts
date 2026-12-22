@@ -340,16 +340,25 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
   async function all(): Promise<{ waiting: Item[]; refused: Refused[] }> {
     let rows: Item[] = [];
     let refused: Refused[] = [];
+    let days: DayRow[] = [];
     try {
-      [rows, refused] = await run('readonly', async (t) => [
+      [rows, refused, days] = await run('readonly', async (t) => [
         (await ask(t.sends.getAll())) as SendRow[],
         (await ask(t.refused.getAll())) as Refused[],
+        (await ask(t.days.getAll())) as DayRow[],
       ]);
     } catch {
       // Only what is outside it, then.
     }
     const seen = new Set(rows.map((r) => r.rev));
-    const more = outside().filter((i) => !seen.has(i.rev));
+    // The rules of `put`, for what a full phone doesn't let in: an older entry doesn't go after a newer one for that day.
+    const more = outside().filter((i) => !seen.has(i.rev)).flatMap((i): Item[] => {
+      const { send } = i;
+      const day = send.kind === 'entry' && !i.refused ? days.find((d) => d.spaceId === send.spaceId && d.day === send.day) : undefined;
+      if (!day) return [i];
+      if (i.undated) return [{ ...i, refused: { reason: 'replaced', at: Date.now() } }];
+      return send.madeAt < day.madeAt ? [] : [i];
+    });
     return {
       waiting: [...rows, ...more.filter((i) => !i.refused)].filter((i) => !unwritten.has(i.rev) && !answered.has(i.rev)),
       refused: [...refused, ...more.flatMap((i) => (i.refused ? [{ send: i.send, reason: i.refused.reason, refusedAt: i.refused.at }] : []))],
@@ -409,8 +418,12 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
         if (refused && !onlyHere) await ask(t.refused.put(refused));
       });
     /** With no room for even that: only take it off the queue, which needs none. What we knew of it is kept in this page. */
+    let inDatabase = true;
     const onlyRemove = async () => {
       if (refused && !onlyHere) putAside(memberId, { ...item, refused: { reason: refused.reason, at } });
+      // Kept until the database has it: what is older for that day must not go out after this.
+      if (!refused && !onlyHere) quiet(() => noteSent(memberId, item, at, true));
+      inDatabase = false;
       await run('readwrite', async (t) => {
         const row = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
         if (!row) return;
@@ -428,8 +441,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
       const ifFull = (next: () => Promise<void>) => (error: unknown) => (isFull(error) ? next() : Promise.reject(error));
       await writeDown(false).catch(ifFull(() => writeDown(true))).catch(ifFull(onlyRemove));
       unwritten.delete(item.rev);
-      // The database knows now.
-      if (wasOutside) quiet(() => dropOld(memberId, one));
+      if (wasOutside && inDatabase) quiet(() => dropOld(memberId, one));
       if (refused && onlyHere) memory.push({ ...item, refused: { reason: refused.reason, at }, why: 'asked' });
     } catch {
       if (isCleared()) return refused;

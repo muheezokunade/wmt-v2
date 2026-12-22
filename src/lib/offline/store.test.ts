@@ -434,6 +434,52 @@ describe('OFFLINE-1: sending', () => {
     await createSender(await reopen(), transport).flush();
     expect(got).toHaveLength(1);
   });
+
+  const older = () => localStorage.setItem(ENTRIES, JSON.stringify([{ ...entry('older'), client_id: 'c1', user_id: 'amina' }]));
+
+  it('no room to note the answer: an older entry for that day still doesn’t go after it', async () => {
+    const store = await reopen();
+    await store.addEntry(entry('newer'));
+    const { got, transport } = server(() => {
+      fillDatabase();
+      return { status: 'sent' };
+    });
+    await createSender(store, transport).flush();
+    older();
+    await createSender(await reopen(), transport).flush();
+    mend();
+    const after = await reopen();
+    await createSender(after, transport).flush();
+    expect(words(got)).toEqual(['newer']);
+    expect(await after.refused()).toMatchObject([{ reason: 'replaced', send: { entry: { reflection: 'older' } } }]);
+  });
+
+  it('no room to move an old entry: it doesn’t go after what the phone knows was sent for that day', async () => {
+    const store = await reopen();
+    await store.addEntry(entry('newer'));
+    const { got, transport } = server();
+    await createSender(store, transport).flush();
+    older();
+    fillDatabase();
+    const full = await reopen();
+    await createSender(full, transport).flush();
+    expect(words(got)).toEqual(['newer']);
+    expect(await full.refused()).toMatchObject([{ reason: 'replaced' }]);
+  });
+
+  it('no room to note that it was refused: the member still sees it, also later', async () => {
+    fillDatabase();
+    const store = await reopen();
+    await store.addEntry(entry('words'));
+    const { got, transport } = server(() => ({ status: 'refused', reason: 'day_locked' }));
+    await createSender(store, transport).flush();
+    expect(await (await reopen()).refused()).toMatchObject([{ reason: 'day_locked' }]);
+    mend();
+    const after = await reopen();
+    await createSender(after, transport).flush();
+    expect(got).toHaveLength(1);
+    expect(await after.refused()).toMatchObject([{ reason: 'day_locked', send: { entry: { reflection: 'words' } } }]);
+  });
 });
 
 describe('OFFLINE-1: when it sends', () => {
