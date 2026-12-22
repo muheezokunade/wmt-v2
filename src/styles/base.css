@@ -98,6 +98,12 @@ select {
 :root:root select { padding-right: 40px; }
 select:disabled { opacity: 0.4; }
 
+/* M-08: one focus ring for every field, in every browser (the look's buttons and links have the same one). */
+:where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 /* Textarea: no resize handle; grows with what's typed where the browser can. */
 textarea {
   resize: none;

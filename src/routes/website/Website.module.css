@@ -297,7 +297,8 @@
     display: none;
   }
   /* EVENTS: Join WMT takes the free space; Sign in sits beside it. */
-  .nav { gap: 0.5rem; }
+  /* M-09: at large text Join, Sign in and Menu go under the logo instead of off the side. */
+  .nav { gap: 0.5rem; flex-wrap: wrap; }
   .joinNav { padding: 0 10px; }
   .signIn { margin-left: 0; }
   .menu {

@@ -552,8 +552,9 @@
 .whyInput::placeholder,
 .unitInput::placeholder,
 .bigNumber::placeholder { color: var(--ink-faint); font-weight: inherit; }
+/* These have no box of their own, so the ring keeps clear of the words. */
 .goalInput:focus-visible,
-.whyInput:focus-visible { outline: none; border-bottom: 2px solid var(--look-accent-text, var(--accent)); }
+.whyInput:focus-visible { outline-offset: 5px; }
 
 .stepper {
   display: grid;
