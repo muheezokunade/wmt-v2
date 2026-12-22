@@ -326,7 +326,7 @@ function softSun(sky: HTMLImageElement): HTMLCanvasElement {
   return canvas;
 }
 
-export type CardOptions = { person?: CardPerson | null; photo?: Backdrop | null };
+export type CardOptions = { person?: CardPerson | null; photo?: Backdrop | null; /** A `CARD_STYLES` id; a photo wins over it. */ style?: string };
 
 /** Draws the card and returns it as a PNG. */
 export async function drawShareCard(card: ShareCard, { person = null, photo = null }: CardOptions = {}): Promise<Blob> {
