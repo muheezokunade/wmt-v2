@@ -1,0 +1,125 @@
+// JOIN-SWITCH (Muheez, 22 Dec): sign-ups open at launch, 30 December. Until then the public pages say so, and point to
+// the current site's sign-up. The page asks the database, so opening them needs no build.
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as events from '../../lib/publicEvents';
+import { joinSoon, joinWhen } from '../../lib/joinOpen';
+import { keepFriendCode, readFriendCode } from '../../lib/friendCode';
+import { SignUps } from '../admin/SignUps';
+import { JoinSeason } from './JoinSeason';
+import { Landing } from './Landing';
+import { Info } from './Website';
+
+const NIGHT = { key: 'goal-setting-night-2027', title: 'Goal-Setting Night', subline: '', starts_at: '2026-12-30T19:30:00Z', ends_at: '2026-12-30T21:30:00Z' };
+const EVE = Date.parse('2026-12-22T09:00:00Z');
+const join = (path = '/join/2027') => render(
+  <MemoryRouter initialEntries={[path]}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>,
+);
+/** The database's answer to "is 2027 open?", which can change. */
+let answer: boolean | 'offline';
+const ask = vi.fn(async (url: string) => {
+  if (answer === 'offline') throw new TypeError('offline');
+  return String(url).endsWith('/rpc/season_open') ? Response.json(answer) : Response.json({ error: 'join_closed' }, { status: 403 });
+});
+beforeEach(() => {
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test');
+  vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'k');
+  vi.stubEnv('VITE_WMT_BUILD', 'production');
+  vi.stubGlobal('fetch', ask);
+  vi.spyOn(Date, 'now').mockReturnValue(EVE);
+  vi.spyOn(events, 'useUpcoming').mockReturnValue([NIGHT]);
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); ask.mockClear(); window.localStorage.clear(); });
+
+describe('JOIN-SWITCH: while sign-ups are closed', () => {
+  beforeEach(() => { answer = false; });
+
+  it('the Join page says when they open, links to the current sign-up, and keeps a friend’s code', async () => {
+    keepFriendCode('?friend=k7mq2rxa', EVE);
+    join('/join/2027?friend=k7mq2rxa');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign-ups open on 30 December' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign up today' }).getAttribute('href')).toBe('https://wemovetomorrow.com/2027');
+    expect(screen.getByText(/Your friend’s invite is saved on this device/)).toBeTruthy();
+    expect(readFriendCode(EVE)).toBe('K7MQ2RXA');
+    expect(screen.getByRole('link', { name: 'Goal-Setting Night' }).getAttribute('href')).toBe('/events/goal-setting-night-2027');
+    expect(screen.getAllByRole('link', { name: 'Sign in' }).at(-1)!.getAttribute('href')).toBe('/signin');
+  });
+
+  it('the home page and the other public pages don’t say Join, and ask once between them', async () => {
+    const home = render(<Landing />);
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(home.container.textContent).not.toMatch(/Join WMT/);
+    expect(screen.getAllByRole('link', { name: /^Opens 30 Dec/ }).every((a) => a.getAttribute('href') === '/join/2027')).toBe(true);
+    // What someone can do today comes first.
+    expect(screen.getAllByRole('region')[0]!.querySelector('[class*=buttons] a')?.textContent).toBe('Goal-Setting Night');
+    expect(ask).toHaveBeenCalledTimes(1);
+    home.unmount();
+    const about = render(<MemoryRouter initialEntries={['/about']}><Info /></MemoryRouter>);
+    expect(await screen.findAllByRole('link', { name: 'Opens 30 December' })).not.toHaveLength(0);
+    expect(about.container.textContent).not.toMatch(/Join WMT/);
+  });
+
+  it('a page someone is waiting on opens by itself within 20 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    join();
+    await screen.findByRole('heading', { level: 1, name: 'Sign-ups open on 30 December' });
+    answer = true;
+    await act(async () => { vi.advanceTimersByTime(20_000); });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+  });
+
+  it('a page left open since before they closed: the database refuses, and the page says why', async () => {
+    answer = true;
+    vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
+    join();
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
+    fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sign-ups open on 30 December' })).toBeTruthy();
+  });
+});
+
+describe('JOIN-SWITCH: open, or no answer', () => {
+  it('open: the form, as before', async () => {
+    answer = true;
+    join();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+  });
+  it('no connection: what it was last time on this device, and closed before launch on a new one', async () => {
+    answer = 'offline';
+    const first = join();
+    expect(await screen.findByRole('heading', { level: 1, name: /Sign-ups open/ })).toBeTruthy();
+    first.unmount();
+    window.localStorage.setItem('wmt.join', 'open');
+    join();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
+  });
+  it('after the 30th it no longer names the day', () => {
+    const after = Date.parse('2026-12-31T08:00:00Z');
+    expect([joinSoon(EVE), joinWhen(EVE), joinSoon(after), joinWhen(after)]).toEqual(['Opens 30 December', 'on 30 December', 'Opening soon', 'very soon']);
+  });
+});
+
+describe('JOIN-SWITCH: the owner’s switch', () => {
+  it('asks first, then opens; a refusal is said and changes nothing', async () => {
+    const change = vi.fn<(open: boolean) => Promise<void>>().mockRejectedValueOnce({ message: 'not_allowed' }).mockResolvedValue(undefined);
+    const view = render(<SignUps open={false} change={change} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Open sign-ups' }));
+    expect(change).not.toHaveBeenCalled();
+    const confirm = () => screen.getByRole('dialog').querySelectorAll('button');
+    await userEvent.click([...confirm()].find((b) => b.textContent === 'Open sign-ups')!);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Only WMT’s owner/);
+    await userEvent.click([...confirm()].find((b) => b.textContent === 'Open sign-ups')!);
+    expect(change).toHaveBeenLastCalledWith(true);
+    view.rerender(<SignUps open change={change} />);
+    expect(screen.getByRole('heading', { name: 'Sign-ups are open' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Open. Anyone can sign up from now.');
+  });
+});
