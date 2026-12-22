@@ -1,12 +1,15 @@
 # Pull request #677
 
-Commit `5e12b072c246a246aad6e877a899b652f9526a04`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50928973541
+Commit `8bfdc7db8e2cbbe9b5f7370994c1b350c657ccef`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50941427788
 
 ## 390 px
 
 - [add-action-dawn](390/add-action-dawn.png)
 - [add-action-dusk](390/add-action-dusk.png)
 - [add-action-plain](390/add-action-plain.png)
+- [add-action-refused-dawn](390/add-action-refused-dawn.png)
+- [add-action-refused-dusk](390/add-action-refused-dusk.png)
+- [add-action-refused-plain](390/add-action-refused-plain.png)
 - [admin-events-dawn](390/admin-events-dawn.png)
 - [admin-events-dusk](390/admin-events-dusk.png)
 - [admin-events-plain](390/admin-events-plain.png)
@@ -356,6 +359,9 @@ Commit `5e12b072c246a246aad6e877a899b652f9526a04`, run https://github.com/muheez
 - [add-action-dawn](820/add-action-dawn.png)
 - [add-action-dusk](820/add-action-dusk.png)
 - [add-action-plain](820/add-action-plain.png)
+- [add-action-refused-dawn](820/add-action-refused-dawn.png)
+- [add-action-refused-dusk](820/add-action-refused-dusk.png)
+- [add-action-refused-plain](820/add-action-refused-plain.png)
 - [admin-events-dawn](820/admin-events-dawn.png)
 - [admin-events-dusk](820/admin-events-dusk.png)
 - [admin-events-plain](820/admin-events-plain.png)
@@ -645,6 +651,9 @@ Commit `5e12b072c246a246aad6e877a899b652f9526a04`, run https://github.com/muheez
 - [add-action-dawn](1440/add-action-dawn.png)
 - [add-action-dusk](1440/add-action-dusk.png)
 - [add-action-plain](1440/add-action-plain.png)
+- [add-action-refused-dawn](1440/add-action-refused-dawn.png)
+- [add-action-refused-dusk](1440/add-action-refused-dusk.png)
+- [add-action-refused-plain](1440/add-action-refused-plain.png)
 - [admin-events-dawn](1440/admin-events-dawn.png)
 - [admin-events-dusk](1440/admin-events-dusk.png)
 - [admin-events-plain](1440/admin-events-plain.png)
