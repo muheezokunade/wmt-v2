@@ -2,25 +2,19 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, HoldButton, Sheet } from '../../components/ui';
 import { signOutEverywhere } from '../../lib/auth';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import s from './You.module.css';
 
 /** Settings > Account (SESS-01): for a lost or shared phone. Sign out on You ends this device only. */
 export function SignOutEverywhere() {
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { leave, busy, sheet } = useLeavePhone(signOutEverywhere);
 
-  async function onConfirm() {
-    setBusy(true);
+  function onConfirm() {
     setFailed(false);
-    try {
-      await signOutEverywhere();
-      navigate('/signin', { replace: true });
-    } catch {
-      setFailed(true);
-      setBusy(false);
-    }
+    void leave(() => navigate('/signin', { replace: true }), () => setFailed(true));
   }
 
   return (
@@ -31,7 +25,8 @@ export function SignOutEverywhere() {
           Sign out everywhere
         </Button>
       </div>
-      {asking && (
+      {sheet}
+      {asking && !sheet && (
         <Sheet title="Sign out everywhere?" closeLabel="Cancel" onClose={() => { if (!busy) setAsking(false); }}>
           <p className={s.readOnly}>This signs you out on every phone and computer, this one too. To come back, you&apos;ll sign in again.</p>
           {failed && (
@@ -40,7 +35,7 @@ export function SignOutEverywhere() {
             </p>
           )}
           <div className={s.actions}>
-            <HoldButton block disabled={busy} onConfirm={() => void onConfirm()}>
+            <HoldButton block disabled={busy} onConfirm={onConfirm}>
               {busy ? 'Signing out…' : 'Sign out everywhere'}
             </HoldButton>
           </div>

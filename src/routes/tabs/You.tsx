@@ -4,7 +4,8 @@ import { WatchHow } from '../../components/HowTo';
 import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
-import { signOut, useAuth } from '../../lib/auth';
+import { useLeavePhone } from '../offline/useLeavePhone';
+import { useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { NO_BUDDY, buddyLine } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
@@ -34,6 +35,7 @@ export function Component() {
   const myInitials = useMyInitials();
   const auth = useAuth();
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   const space = useSpace();
   const profile = useProfile(auth.user?.id ?? null);
   const family = useMyFamily(space.id, auth.user?.id ?? null);
@@ -230,11 +232,12 @@ export function Component() {
           bare
           className={s.signOut}
           onConfirm={() => {
-            void signOut().then(() => navigate('/signin', { replace: true }));
+            void leave(() => navigate('/signin', { replace: true }));
           }}
         >
           Sign out
         </HoldButton>
+        {sheet}
       </div>
     </>
   );

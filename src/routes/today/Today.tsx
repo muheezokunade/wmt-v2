@@ -374,6 +374,8 @@ export function Component() {
       : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
+      // OFFLINE-2: opened from the phone, perhaps the next morning.
+      : offlineOn && !navigator.onLine ? `Locked at ${lockLabel}. Your result comes when you’re back online.`
       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
   } else if (data.day_off) {
     subline =

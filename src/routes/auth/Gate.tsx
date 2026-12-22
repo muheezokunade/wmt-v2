@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { signOut, useAuth } from '../../lib/auth';
+import { useAuth } from '../../lib/auth';
 import { nextInvite, setNext } from '../../app/next';
 import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { mySpacesKey } from '../../lib/spaces';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import { APP_HOST } from '../../lib/spaceHost';
@@ -35,6 +36,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   const auth = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { leave, sheet } = useLeavePhone();
   const canCreate = useCanCreateSpace(true).data === true;
   const join = useJoinOpen(true);
   const [busy, setBusy] = useState(false);
@@ -106,10 +108,9 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
             <button
               type="button"
               className={`${s.button} ${s.glassButton}`}
-              onClick={async () => {
+              onClick={() => {
                 keepJoinIntent();
-                await signOut();
-                navigate('/signin', { replace: true });
+                void leave(() => navigate('/signin', { replace: true }));
               }}
             >
               Use a different account
@@ -129,15 +130,13 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
           <button
             type="button"
             className={`${s.button} ${s.glassButton}`}
-            onClick={async () => {
-              await signOut();
-              navigate('/signin', { replace: true });
-            }}
+            onClick={() => void leave(() => navigate('/signin', { replace: true }))}
           >
             Sign out
           </button>
         )}
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
@@ -145,6 +144,7 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
 /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
 export function AccountDeleting() {
   const navigate = useNavigate();
+  const { leaveNow: leave, sheet } = useLeavePhone();
   return (
     <AuthScreen
       documentTitle="Account being deleted"
@@ -156,14 +156,12 @@ export function AccountDeleting() {
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
           Sign out
         </button>
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
@@ -174,6 +172,7 @@ export function AccountDeleting() {
  */
 export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   return (
     <AuthScreen documentTitle="Not your group" title="You're not in this group" lead="Check the address, or open the invite link you were sent.">
       <div className={s.actions}>
@@ -181,14 +180,12 @@ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
           Sign out
         </button>
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
@@ -226,7 +223,7 @@ const STEADY_MS = 1500;
  */
 export function Reconnecting() {
   const navigate = useNavigate();
-  const [leaving, setLeaving] = useState(false);
+  const { leave, busy, sheet } = useLeavePhone();
   useEffect(() => {
     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
     let held: number | undefined;
@@ -245,16 +242,13 @@ export function Reconnecting() {
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
-          disabled={leaving}
-          onClick={async () => {
-            setLeaving(true);
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
+          disabled={busy}
+          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
         >
-          {leaving ? 'Signing out…' : 'Sign out'}
+          {busy ? 'Signing out…' : 'Sign out'}
         </button>
       </div>
+      {sheet}
     </AuthScreen>
   );
 }

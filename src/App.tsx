@@ -6,6 +6,8 @@ import { routes } from './app/routes';
 import { SkipLink } from './app/SkipLink';
 import { UpdateBar } from './app/UpdateBar';
 import { AuthProvider } from './lib/auth';
+import { keepSending, openOffline } from './lib/offline';
+import { OfflineOpen } from './lib/offline/open/OfflineOpen';
 import { queryClient } from './lib/queryClient';
 import { LOOK_CHANGED_EVENT, looksEnabled, updateDocumentLook } from './lib/looks';
 
@@ -43,9 +45,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <SkipLink />
-        <RouterProvider router={router} />
-        <UpdateBar />
+        {import.meta.env.VITE_OFFLINE === 'true' ? <OfflineOpen open={openOffline} keepSending={keepSending}><SkipLink /><RouterProvider router={router} /><UpdateBar /></OfflineOpen> : <><SkipLink /><RouterProvider router={router} /><UpdateBar /></>}
       </AuthProvider>
     </QueryClientProvider>
   );

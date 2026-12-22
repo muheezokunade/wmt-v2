@@ -1,11 +1,15 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { BottomNav, ButtonLink } from '../components/ui';
 import { AdminNav } from './AdminNav';
 import { OfflineBar } from './OfflineBar';
 import { useSpace } from './space';
+import { offlineOn } from '../lib/offline';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
+
+/** OFFLINE-3: one bar, never two. With the switch on, this one says what waits as well. */
+const PhoneLine = offlineOn ? lazy(() => import('../routes/offline/PhoneLine').then((m) => ({ default: m.PhoneLine }))) : OfflineBar;
 
 /** The member app: one column, the tab's screen, and the five-tab bottom navigation (07 Part B). */
 export function AppShell() {
@@ -33,7 +37,7 @@ export function AppShell() {
       </main>
       {!flow && (
         <div className={s.nav}>
-          <OfflineBar />
+          <Suspense><PhoneLine /></Suspense>
           <BottomNav />
         </div>
       )}

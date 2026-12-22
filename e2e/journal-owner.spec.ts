@@ -72,6 +72,19 @@ class Phone {
     await expect(this.page).toHaveURL(/\/signin/);
   }
 
+  /**
+   * This member's sign-in is over and the next one's turn has come, with nothing asked. With the switch on, signing out
+   * warns and then removes what they wrote (the test after these), so there it's the server that ended the sign-in.
+   */
+  async nextPerson() {
+    if (!OFFLINE) return this.signOut();
+    await this.page.goto('/privacy');
+    await this.page.evaluate(() => localStorage.removeItem('wmt-auth'));
+    await this.page.goto('/signin');
+    // Long enough for the app to tidy up after her.
+    await this.page.waitForTimeout(1000);
+  }
+
   /** Another screen, without loading the app again. */
   async goInside(path: string) {
     await this.page.evaluate((to) => { window.history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
@@ -98,13 +111,13 @@ test('a draft: the next member doesn’t see it, and it’s there when its write
   await phone.signIn(AMINA);
   await phone.openClose();
   await phone.reflection().fill(AMINA.words);
-  await phone.signOut();
+  await phone.nextPerson();
 
   await phone.signIn(MARYAM);
   await phone.openClose();
   await expect(phone.reflection()).toHaveValue('');
   await phone.reflection().fill(MARYAM.words);
-  await phone.signOut();
+  await phone.nextPerson();
 
   await phone.signIn(AMINA);
   await phone.openClose();
@@ -121,7 +134,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await phone.reflection().fill(AMINA.words);
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByText(/Saved on this phone/)).toBeVisible();
-  await phone.signOut();
+  await phone.nextPerson();
   phone.dropSaves = false;
 
   await phone.signIn(MARYAM);
@@ -131,7 +144,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await page.getByRole('button', { name: 'Close my day' }).click();
   await expect(page.getByRole('link', { name: 'Back to Today' })).toBeVisible();
   expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[MARYAM.id, MARYAM.words]]);
-  await phone.signOut();
+  await phone.nextPerson();
 
   // Back as Amina: hers goes by itself, once, as hers.
   await phone.signIn(AMINA);
@@ -139,6 +152,54 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await expect.poll(() => phone.saves.map((s) => [s.by, s.reflection])).toEqual([[MARYAM.id, MARYAM.words], [AMINA.id, AMINA.words]]);
   expect(phone.saves.every((s) => !('user_id' in s.body)), 'whose it is stays on the phone').toBe(true);
   await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
+});
+
+test('OFFLINE-5: signing out names what isn’t sent; staying keeps it, and leaving takes it off the phone', async ({ page }) => {
+  test.skip(!OFFLINE, 'with the switch off it stays on the phone (the two tests above)');
+  const phone = new Phone(page);
+  await phone.start();
+  const signOut = async () => {
+    await page.goto('/you');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    return page.getByRole('dialog');
+  };
+  const lose = async () => {
+    await page.getByRole('button', { name: 'Sign out and lose it' }).press('Enter');
+    await expect(page).toHaveURL(/\/signin/);
+    await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
+  };
+
+  // A draft.
+  await phone.signIn(AMINA);
+  await phone.openClose();
+  await phone.reflection().fill(AMINA.words);
+  let sheet = await signOut();
+  await expect(sheet).toContainText('Your journal entry, not finished');
+  await expect(sheet).not.toContainText(AMINA.words);
+  await sheet.getByRole('button', { name: 'Stay signed in' }).click();
+  await phone.openClose();
+  await expect(phone.reflection()).toHaveValue(AMINA.words);
+  await signOut();
+  await lose();
+
+  // An entry that can't be sent.
+  await phone.signIn(AMINA);
+  phone.dropSaves = true;
+  await phone.openClose();
+  await expect(phone.reflection()).toHaveValue('');
+  await phone.reflection().fill(AMINA.words);
+  await page.getByRole('button', { name: 'Close my day' }).click();
+  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
+  sheet = await signOut();
+  await expect(sheet).toContainText('1 thing hasn’t been sent');
+  await expect(sheet).not.toContainText(AMINA.words);
+  await lose();
+  phone.dropSaves = false;
+
+  await phone.signIn(AMINA);
+  await page.goto('/today');
+  await page.waitForTimeout(1500);
+  expect(phone.saves).toEqual([]);
 });
 
 test('signing out sends an entry that waits, once', async ({ page }) => {

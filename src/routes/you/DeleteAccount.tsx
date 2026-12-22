@@ -3,11 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import { HoldButton, SubHeader } from '../../components/ui';
 import { signOut, signOutEverywhere } from '../../lib/auth';
 import { requestAccountDeletion } from '../../lib/you';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import s from './You.module.css';
+
+// The account is going, so every sign-in ends now. If that can't be done, this one still does.
+const endAll = () => signOutEverywhere().catch(signOut);
 
 /** Delete my account (/you/delete; 07 C18). Wording from the 03 Copy Deck (You). */
 export function Component() {
   const navigate = useNavigate();
+  const { leaveNow } = useLeavePhone(endAll);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,9 +22,7 @@ export function Component() {
     setError(null);
     try {
       await requestAccountDeletion();
-      // The account is going, so every sign-in ends now. If that can't be done, this one still does.
-      await signOutEverywhere().catch(signOut);
-      navigate('/signin', { replace: true });
+      await leaveNow(() => navigate('/signin', { replace: true }));
     } catch {
       setError('Something went wrong on our side. Nothing was deleted. Please try again.');
       setBusy(false);

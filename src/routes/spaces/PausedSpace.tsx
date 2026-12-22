@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { JoinLink } from '../website/JoinLink';
-import { signOut } from '../../lib/auth';
+import { useLeavePhone } from '../offline/useLeavePhone';
 import { useWhyPaused } from '../../lib/platform';
 import { otherSpaceUrl, rememberSpace, useWhoRuns, type MySpace } from '../../lib/spaces';
 import { AuthScreen } from '../auth/AuthScreen';
@@ -12,6 +12,7 @@ import s from '../auth/AuthScreen.module.css';
  */
 export function PausedSpace({ space, others, onRefresh }: { space: MySpace; others: MySpace[]; onRefresh: () => void }) {
   const navigate = useNavigate();
+  const { leave, sheet } = useLeavePhone();
   const closed = space.status === 'archived';
   const why = useWhyPaused(space.id, space.role === 'owner' && !closed).data;
   const runs = useWhoRuns(space.id, space.role !== 'owner' && !closed).data;
@@ -26,7 +27,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
       lead={closed ? 'Your record is kept. If you have a question about a payment or anything else, message WMT.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}
       footer={
         <>
-          <button type="button" onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
+          <button type="button" onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
           <br />
           <Link className={s.quiet} to="/you/delete">Delete my account</Link>
         </>
@@ -42,6 +43,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
         {closed && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
         {!closed && <button type="button" className={`${s.button} ${open.length || asks ? s.glassButton : ''}`} onClick={onRefresh}>See if it’s open</button>}
       </div>
+      {sheet}
     </AuthScreen>
   );
 }
