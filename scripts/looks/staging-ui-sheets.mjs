@@ -76,7 +76,7 @@ const sheets = [
     answers: { 'rpc/my_day': (real) => untickFirst(real) }, open: (p) => p.getByRole('checkbox', { checked: true, disabled: false }).first().click() },
   { name: 'belt', who: 'member', path: '/today', once: ['rpc/my_belt'], answers: { 'rpc/my_belt': (real) => ({ ...(real ?? {}), belt: 'yellow', unseen: { belt: 'yellow', reached_at: new Date().toISOString() } }) },
     open: () => undefined },
-  { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: 'About the built-in prayers' }).click() },
+  { name: 'help', who: 'member', path: '/today', open: (p) => p.getByRole('button', { name: /^About the (built-in|five) prayers$/ }).click() },
   { name: 'slept-off-today', who: 'member', path: '/today', answers: missed(),
     open: (p) => p.getByRole('button', { name: 'I slept off' }).first().click() },
   // Through Today first, so the made-up missed day knows the test member's Space.
@@ -84,7 +84,7 @@ const sheets = [
     open: (p) => p.getByRole('button', { name: 'I sent it on WhatsApp' }).click() },
   { name: 'voice-note-delete', who: 'member', path: '/community?tab=voices',
     answers: { 'rpc/space_voice_notes': (real) => ({ more: false, can_remove: false, ...(real ?? {}), notes: [note(), ...(real?.notes ?? [])] }) },
-    open: (p) => p.getByRole('button', { name: /^Delete / }).first().click() },
+    open: async (p) => { await p.getByRole('button', { name: /^More options for your voice note/ }).first().click(); await p.getByRole('button', { name: /^Delete / }).first().click(); } },
   { name: 'report-problem', who: 'member', path: '/you/settings', open: (p) => p.getByRole('button', { name: 'Report a problem' }).click() },
   { name: 'sign-out-everywhere', who: 'member', path: '/you/settings', open: (p) => p.getByRole('button', { name: 'Sign out everywhere' }).click() },
   { name: 'quran-settings', who: 'member', path: '/grow/quran/read', note: 'the reader has no tab bar',

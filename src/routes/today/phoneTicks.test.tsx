@@ -37,7 +37,12 @@ function open(data = today()) {
   return view;
 }
 const box = async (name: RegExp) => screen.findByRole('checkbox', { name });
-const isDone = async (name: RegExp) => (await box(name)).getAttribute('aria-checked') === 'true';
+async function isDone(name: RegExp) {
+  // Ticked actions fold into one line; opened, they can be read.
+  const line = screen.queryByRole('button', { name: /^\d+ done/ });
+  if (line?.getAttribute('aria-expanded') === 'false') act(() => line.click());
+  return (await box(name)).getAttribute('aria-checked') === 'true';
+}
 async function tap(name: RegExp, yes: RegExp = /Yes/) {
   const user = userEvent.setup();
   await user.click(await box(name));

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, TextButton, VoiceNotePlayer } from '../../components/ui';
+import { Button, TextButton } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { useSpace } from '../../app/space';
 import { isOwnItem, queueKey, reviewErrorMessage, reviewItem, type QueueItem } from '../../lib/adminMissed';
 import { fileLink } from '../../lib/files';

@@ -18,12 +18,16 @@ begin
      set first_name = 'Beltfix', adult_confirmed_at = coalesce(adult_confirmed_at, now()), time_zone = 'Africa/Lagos',
          family_visibility_at = coalesce(family_visibility_at, now()), gender = coalesce(gender, 'brother')
    where id = v_user;
-  insert into public.memberships (space_id, user_id, role, status) values (v_space, v_user, 'member', 'active')
-  on conflict (user_id, space_id) do update set status = 'active';
+  -- Someone with 3,995 XP didn't join today. A member who did starts tomorrow, with nothing to tick or close yet.
+  insert into public.memberships (space_id, user_id, role, status, created_at) values (v_space, v_user, 'member', 'active', now() - interval '30 days')
+  on conflict (user_id, space_id) do update set status = 'active', created_at = least(memberships.created_at, excluded.created_at);
   insert into public.onboarding (space_id, user_id, step, completed_at) values (v_space, v_user, 6, now())
   on conflict (space_id, user_id) do update set step = 6, completed_at = coalesce(onboarding.completed_at, now());
   insert into public.covenant_acceptances (space_id, user_id, version) values (v_space, v_user, private.covenant_version())
   on conflict do nothing;
+
+  update public.tasks set effective_from = current_date - 1
+   where space_id = v_space and owner_id = v_user and builtin is not null and effective_to is null and effective_from >= current_date;
 
   -- 3,995 XP through the usual gate (as staging-proofs g04-green), then the belts reached on the way seen.
   v_xp := coalesce((select xp from public.member_stats where space_id = v_space and user_id = v_user), 0);

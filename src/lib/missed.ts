@@ -141,13 +141,13 @@ export function missMessage(error: unknown): string {
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString('en-GB')}`;
 
-/** "9:00am", "11:00pm Sat 13 Mar": the deadline on the member's own clock. */
+/** "9:00am today", "9:00am tomorrow", "11:00pm Sat 13 Mar": the deadline on the member's own clock, always with its day (M-27). */
 export function dueText(dueAt: string, timeZone: string, now = Date.now()): string {
   const at = new Date(dueAt);
   const clock = formatTimeIn(at, timeZone);
-  if (at.getTime() - now < 20 * 60 * 60 * 1000) return clock;
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
-  return `${clock} ${day}`;
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(ms);
+  const due = day(at.getTime());
+  return `${clock} ${due === day(now) ? 'today' : due === day(now + 86_400_000) ? 'tomorrow' : due}`;
 }
 
 const pronoun = (g: Gender) => pronouns(g).object;
