@@ -3,6 +3,7 @@
 .hero { padding: 10px 0 8px; text-align: center; }
 .side, .more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .more:empty { display: none; }
+.side > [role='alert'] { margin: 0; }
 
 /* The arc and its centre text share one grid cell, so larger text grows the hero instead of printing over what's under it. */
 .arc { display: grid; width: 100%; max-width: 420px; margin: 0 auto; }

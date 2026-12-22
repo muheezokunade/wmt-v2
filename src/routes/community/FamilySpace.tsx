@@ -141,7 +141,7 @@ export function FamilyPanel() {
     try {
       await new Audio(await fileLink(fileId)).play();
     } catch {
-      setChatError("That voice note won't play right now. Check your connection.");
+      setChatError("That voice note won't play right now. Check your connection and try again.");
     }
   }
 

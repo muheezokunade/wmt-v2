@@ -30,7 +30,7 @@ export function Component() {
           : list.isPending ? <ScreenSkeleton label="Loading sign-ups" hero={false} rows={6} />
             : list.data === undefined ? (
               <>
-                <p className={a.errors} role="alert">Couldn&apos;t load the sign-ups. Check your connection.</p>
+                <p className={a.errors} role="alert">We couldn&apos;t load the sign-ups. Check your connection and try again.</p>
                 <Button variant="secondary" onClick={() => void list.refetch()}>Try again</Button>
               </>
             ) : <SignedUp rows={list.data} onExport={download} />}

@@ -703,8 +703,8 @@ export function Component() {
 
         {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
         {(missedUnread || notLoaded(membershipRead)) && (
-          <LoadError
-            what={[missedUnread && 'your missed days', notLoaded(membershipRead) && 'your membership'].filter(Boolean).join(' or ')}
+          <LoadError strip
+            what={missedUnread && notLoaded(membershipRead) ? 'your missed days or membership fee' : missedUnread ? 'your missed days' : 'your membership fee'}
             reads={[missItems, membershipRead]} />
         )}
 
