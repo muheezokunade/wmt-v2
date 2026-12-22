@@ -115,8 +115,8 @@ export function Component() {
   return (
     <>
       <TabHeader title="You" unread={unread} settingsTo="/you/settings" initials={myInitials} />
-      {/* TABLET: who she is on the left, everything she opens on the right. One after the other on a phone. */}
-      <div className={`${s.body} ${m.columns}`} data-tablet="">
+      {/* TABLET and LAPTOP: who she is on the left, everything she opens on the right. One after the other on a phone. */}
+      <div className={`${s.body} ${m.columns}`} data-tablet="" data-laptop="">
         <div>
         <section className={`${s.lookProfile} ${m.profile}`} aria-label="Profile" data-sky-end="" data-sky-panel="" ref={skyEnd}>
           {avatar}

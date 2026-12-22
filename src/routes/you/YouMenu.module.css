@@ -51,6 +51,12 @@
 /* TABLET: two columns, as wide as each other. With very large text there's no room for both, and they stack again. */
 @media (min-width: 48em) and (max-width: 1023.98px) {
   .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 12px 32px; align-items: start; }
+}
+/* LAPTOP: 408 and 600, beside the menu (the board Muheez approved). */
+@media (min-width: 82em) {
+  .columns { display: grid; grid-template-columns: minmax(0, 408px) minmax(0, 600px); gap: 32px; align-items: start; }
+}
+@media (min-width: 48em) and (max-width: 1023.98px), (min-width: 82em) {
   .columns > div { min-width: 0; }
   .columns > div > :first-child, .columns > div > :first-child > .groupTitle:first-child { margin-top: 0; }
   .columns .profile { padding-top: 24px; padding-inline: 16px; }
