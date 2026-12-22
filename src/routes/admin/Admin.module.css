@@ -63,8 +63,16 @@
 .textarea { width: 100%; box-sizing: border-box; min-height: 72px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.875rem; }
 .row2 { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-/* Members (A-02): a list in the app's 600px column, a table when the console is wide enough */
-.members { container-type: inline-size; }
+/* Members (A-02): a list in a narrow column, a table when the list itself is wide enough (B-04: it went by the whole
+   page, so beside the details the columns printed on top of each other). */
+.members { container: members / inline-size; }
+.membersList { container: members-list / inline-size; }
+@container members (min-width: 1060px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 360px; } }
+/* Family, time zone and email: all of it, on as many lines as it needs. */
+@media (min-width: 1024px) {
+  .membersSplit .detail .memberWho > * { min-width: 0; }
+  .membersSplit .detail .memberWho .itemLine { white-space: normal; overflow-wrap: anywhere; }
+}
 .memberRow { align-items: center; }
 .memberHead { display: none; }
 .memberWho { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -72,10 +80,13 @@
 .memberRow > .itemLine, .memberRow > .memberPct { display: none; }
 .memberPct { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .memberRow > .badge + .badge { display: none; }
-@container (min-width: 760px) {
+@container members-list (min-width: 640px) {
   .memberRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 64px minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
-  .memberHead { display: grid; padding: 0 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
+  .memberHead { display: grid; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
   .memberRow > .itemLine, .memberRow > .memberPct, .memberRow > .badge + .badge { display: block; }
+  /* A long name ends in … inside its own column; its title has all of it. On a phone it wraps. */
+  .memberRow > .memberWho > .itemBody { min-width: 0; }
+  .memberRow .itemName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .facts { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 0.875rem; }
 .facts dt { color: var(--ink-muted); }
