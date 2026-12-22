@@ -179,6 +179,10 @@ insert into public.pause_requests (space_id, user_id, start_day, end_day, all_ac
 insert into public.action_requests (space_id, user_id, kind, series_id, before, reason) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'delete', gen_random_uuid(), '{"title":"Walk"}', 'My knee is injured, walking is out for now.'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'delete', gen_random_uuid(), '{"title":"Walk"}', 'My knee is injured, walking is out for now.');
+-- UNDO-MISS: a missed day an admin undid, in each Space.
+insert into public.missed_day_undos (space_id, user_id, day) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 3),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 3);
 insert into public.support_plans (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');

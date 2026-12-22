@@ -85,6 +85,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       // PAUSE-REQUEST: asking for a pause, and the admins' list.

@@ -44,6 +44,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_action_change`, `cancel_action_request` (CHANGE-REQUEST) | the task's Space; `is_member`; cancel reads the Space from the row and the caller must own it | self; own goal actions only (not built-in prayers, not ended), own photo only, one waiting request per action, refused in the month-end window; changes nothing until approved | OK |
 | `decide_action_request` (CHANGE-REQUEST) | from the row | owner or admin; applies from the member's next day on the existing versioning; refuses if the action changed since; audited | OK |
 | `discard_pause_photo` (CHANGE-REQUEST's version, replacing PAUSE-FOLLOWUPS') | from the row; the caller must own it | self; only the caller's own pause photo that neither a pause request nor a change request uses | OK |
+| `undo_missed_day`, `missed_days_for_admin` (UNDO-MISS) | `p_space`; the member must belong to it | owner or admin (`require_admin`); never the admin's own day, chosen or followed; 31 days back; only a missed day with no open pardon; every day audited. The reason is only in the audit log, never in the member's rows or download. The list gives first names, day, score and reason to admins only | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
 | `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |
