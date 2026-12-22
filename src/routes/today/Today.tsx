@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -295,10 +296,8 @@ export function Component() {
       <>
         <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
         <div className={s.body}>
-          {query.isError ? (
-            <p className={s.empty} role="alert">
-              We couldn&apos;t load your day. Check your connection and pull to refresh.
-            </p>
+          {notLoaded(query) ? (
+            <LoadError what="your day" reads={[query]} />
           ) : (
             <ScreenSkeleton label="Loading your day" />
           )}
