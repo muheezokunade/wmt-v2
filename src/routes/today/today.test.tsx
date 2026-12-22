@@ -623,6 +623,13 @@ describe('Share cards on Today (G-11)', () => {
     expect(await screen.findByText('Perfect day, alhamdulillah. Share it?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
+
+  it('MISS-REASON: with everything ticked but the day missed, no perfect day is offered', async () => {
+    const all = day({ result: { status: 'missed', pct: 100, reason: 'overdue' } }, '2027-03-10T22:05:00Z');
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByText(/overdue: a missed day\.$/)).toBeTruthy();
+    expect(screen.queryByText('Perfect day, alhamdulillah. Share it?')).toBeNull();
+  });
 });
 
 describe('QA-1e: "Your week is ready" waits for a full week', () => {

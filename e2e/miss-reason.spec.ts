@@ -25,6 +25,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
       else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
       await expect(page.getByText(line)).toBeVisible();
+      await expect(page.getByText(/^Perfect day/)).toHaveCount(0);
       await checkScreen(page, testInfo, seen, `miss-reason-${reason}-${look}`);
       await page.evaluate(axe);
       expect(await page.evaluate(async () => (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: unknown }> }> }> } }).axe.run({

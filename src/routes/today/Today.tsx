@@ -484,7 +484,8 @@ export function Component() {
       });
     }
   // CARD-02: something worth sharing, as a card for WhatsApp status.
-  if (sc.perfect || data.result?.status === 'perfect') {
+  // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
+  if (data.result ? data.result.status === 'perfect' : sc.perfect) {
     cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
