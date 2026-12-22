@@ -2,6 +2,7 @@
 -- Can run it: authenticated, service_role
 -- Migrations that create or patch it:
 --   20270221900000_pause_requests.sql
+--   20270221960000_pause_followups.sql
 
 CREATE OR REPLACE FUNCTION public.pause_requests_for_admin(p_space uuid)
  RETURNS jsonb
@@ -24,6 +25,11 @@ begin
                          order by fm.joined_on desc limit 1),
              'actions', (select coalesce(jsonb_agg(t.title order by t.title), '[]'::jsonb)
                            from public.tasks t where t.id = any (r.task_ids)),
+             'overdue', case when r.status = 'waiting' then (
+               select coalesce(jsonb_agg(k.kind order by k.kind desc), '[]'::jsonb) from (
+                 select distinct case when exists (select 1 from public.subscriptions s where s.id = o.id)
+                                      then 'fee' else 'missed_day' end as kind
+                   from private.overdue_items(r.space_id, r.user_id, private.rules_now()) o) k) else '[]'::jsonb end,
              'history', jsonb_build_object(
                'pauses', (select coalesce(jsonb_agg(jsonb_build_object('start_day', p.start_day, 'end_day', p.end_day)
                                                     order by p.start_day desc), '[]'::jsonb)
