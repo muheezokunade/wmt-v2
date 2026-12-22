@@ -41,7 +41,6 @@
   font-size: var(--fs-meta);
   line-height: 1.25rem;
   color: var(--ink-muted);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .actions {
   padding: 0 0 16px 66px;
@@ -604,7 +603,6 @@
   line-height: 3rem;
   font-weight: 300;
   letter-spacing: -.04em;
-  font-variant-numeric: lining-nums tabular-nums;
   text-align: center;
   field-sizing: content;
 }
