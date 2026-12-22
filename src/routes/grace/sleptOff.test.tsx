@@ -108,7 +108,7 @@ describe('D-21 I slept off', () => {
     const view = renderApp('/today/slept-off/2027-03-08');
     view.queryClient.setQueryData(slept.sleptOffDayKey(TEST_SPACE.id, '2027-03-08'), null);
     expect(await screen.findByRole('heading', { level: 2, name: 'Mon 8 Mar isn’t open to tick' })).toBeTruthy();
-    expect(screen.getByText(/stays open until 11pm that night/)).toBeTruthy();
+    expect(screen.getByText(/stays open until the day closes that night, and for at least an hour\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Today' }).getAttribute('href')).toBe('/today');
     expect(screen.getByRole('link', { name: 'Leave and grace' }).getAttribute('href')).toBe('/you/grace');
   });
