@@ -99,7 +99,7 @@
 }
 .monthStep:disabled { opacity: .3; cursor: default; }
 .month select {
-  min-height: var(--tap); padding: 0 6px; border: 0; background: transparent; color: var(--ink);
+  min-height: var(--tap); padding: 0 6px; border: 0; background-color: transparent; color: var(--ink);
   font: inherit; font-weight: 600; text-align: center; text-align-last: center; appearance: none; cursor: pointer;
 }
 /* At 200% text the month still fits between its two arrows. Never under 16px, so iPhones don't zoom. */
