@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { SubHeader, TextLink } from '../../components/ui';
+import { SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
 import { useMyMissItems } from '../../lib/missed';
@@ -38,6 +38,17 @@ function Icon({ badge }: { badge: Badge }) {
 }
 
 const time = (iso: string) => formatTimeIn(new Date(iso));
+
+/**
+ * N-22: "reflection" is only the nightly one in Close your day. The missed-day reminder was stored as "Your reflection
+ * is due"; it's shown as the voice note it is. (The words the server writes are unchanged here.)
+ */
+export const rowTitle = (row: Pick<InboxRow, 'title' | 'url'>) =>
+  row.url.startsWith('/today/item/') && row.title === 'Your reflection is due' ? 'Your missed-day voice note is due' : row.title;
+
+const Chevron = () => (
+  <svg className={s.chevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+);
 const weekday = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(iso));
 const weekdayLong = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long' }).format(new Date(iso));
 
@@ -83,12 +94,17 @@ export function Component() {
           <span className={s.circle} aria-hidden="true">
             {row.count > 1 ? row.count : <Icon badge={badgeFor(row.kind, row.title, row.topic)} />}
           </span>
+          {/* N-22: the title, one grey line saying more, and a chevron; P-10: unread titles in semibold. */}
           <span className={s.text}>
-            {row.title}
-            {row.count > 1 ? ` · ${row.count} times` : ''}
+            <span className={row.unread ? s.unreadTitle : undefined}>
+              {rowTitle(row)}
+              {row.count > 1 ? ` · ${row.count} times` : ''}
+            </span>
+            {row.body && row.body !== row.title && <span className={s.sub}>{row.body}</span>}
           </span>
           <span className={s.time}>{when(row.at)}</span>
           <span className={row.unread ? s.dot : s.noDot} aria-label={row.unread ? 'Unread' : undefined} />
+          <Chevron />
         </button>
       </li>
     ));
@@ -123,12 +139,15 @@ export function Component() {
                     {groups.yesterday.length}
                   </span>
                   <span className={s.text}>
-                    Daily digest
+                    <span className={groups.yesterday.some((r) => r.unread) ? s.unreadTitle : undefined}>Daily digest</span>
                     <span className={s.sub}>
                       {groups.yesterday.length} {groups.yesterday.length === 1 ? 'update' : 'updates'} from {weekdayLong(groups.yesterday[0]!.at)}
                     </span>
                   </span>
+                  {/* P-10: the digest has a time like every other row: its newest update's. */}
+                  <span className={s.time}>{time(groups.yesterday[0]!.at)}</span>
                   <span className={groups.yesterday.some((r) => r.unread) ? s.dot : s.noDot} />
+                  <Chevron />
                 </button>
               </li>
               {digestOpen && list(groups.yesterday, time)}
@@ -143,8 +162,9 @@ export function Component() {
           </section>
         )}
 
+        {/* N-11: the hours are fixed, so there's nothing to change; N-22: say why a deadline can show at night. */}
         <p className={s.note}>
-          Quiet hours 11:30pm to 5am. <TextLink to="/you/settings">Change</TextLink>
+          Quiet hours are 11:30pm to 5am: most notifications wait until 5am. Deadline reminders and the last-hour warning still come.
         </p>
       </div>
     </>
