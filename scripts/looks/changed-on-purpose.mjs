@@ -144,7 +144,7 @@ AGREED.push(
       'Payments, CSV downloaded', 'Payments, Disputes', 'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds',
       'Payments, a member open with refund and mark paid', 'Payments, as an admin', 'Payments, early-exit fee', 'Payments, no match',
       'Payments, with the nightly check', 'Problems', 'Problems, handled', 'Second step, code asked',
-    ].map((name) => `${width} ${name}`)),
+    ].map((name) => `${width} ${name}`)).concat('1440 Free days', '1440 Free days, remove asked'), // the laptop's menu says "Slept-off days"
   },
 );
 
