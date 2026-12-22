@@ -1,313 +1,313 @@
 | State | Width | Look | Result |
 | --- | --- | --- | --- |
-| today | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today |
-| today-first-day | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?new |
-| today-locked | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?locked |
-| goal-new | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/new |
-| goals-plan | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/plan |
-| quran | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran |
-| you | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you |
-| close | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close |
-| settings | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings |
-| sheet | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today |
-| invite | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/invite/looks-synthetic |
-| signin | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin |
-| quran-index | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-check | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/check |
-| learn | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn |
-| money-goals | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money/goals |
-| money-budget | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money/budget |
-| donations-history | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/donations/history |
-| seasons | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons |
-| community-new | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| community-post | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample |
-| renewal | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?renewal |
-| membership | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| admin-payments | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments |
-| admin-families | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family/admin |
-| admin-free-days | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/free-days |
-| admin-missed-days | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days |
-| not-found | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/not-a-real-looks-route |
-| route-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/crash |
-| signin-error | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin |
-| signin-code-filled | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin/code |
-| auth-no-space | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/no-space |
-| auth-load-failed | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/load-failed |
-| auth-not-this-space | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/not-this-space |
-| auth-not-configured | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/not-configured |
-| welcome-2 | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2 |
-| welcome-1 | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1 |
-| welcome-4 | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/4 |
-| welcome-5 | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/5 |
-| welcome-1-empty | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1?state=empty |
-| welcome-1-moved | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1?old |
-| welcome-3-chosen | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/3 |
-| welcome-4-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/4 |
-| welcome-6-long | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/6?family&long |
-| welcome-6-waiting | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/6?family&state=empty |
-| quran-grow | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-form | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-browse | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-circle | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-loading | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran?state=loading |
-| quran-grow-failed | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran?state=error |
-| quran-revision-saved | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/revision |
-| quran-revision-real | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran/revision |
-| quran-check-real | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran/check |
-| quran-index-juz | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-index-none | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-reader-settings | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604 |
-| quran-reader-tracked | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?track=1 |
-| quran-ayah-sheet | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/share |
-| quran-memorise | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/memorise?page=604 |
-| quran-memorise-words | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/memorise?page=604 |
-| quran-focus-journal | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran-focus |
-| quran-focus-card | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran-focus |
-| learn-course-forms | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/course |
-| learn-course-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/course |
-| learn-add | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn |
-| learn-empty | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn?state=empty |
-| learn-failed | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn?state=error |
-| learn-missing | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/none |
-| money-loading | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money?state=loading |
-| money-empty | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money?state=empty |
-| money-long | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money?long |
-| money-new | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/new |
-| money-entry | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/entry/food |
-| money-plan | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/plan |
-| money-zakat | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/zakat |
-| money-goals-empty | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/goals?state=empty |
-| grace | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace |
-| grace-pick | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace |
-| grace-error | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace |
-| grace-empty | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace?state=empty |
-| grace-long | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace?long |
-| grace-comeback | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/comeback |
-| grace-comeback-empty | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/comeback?state=empty |
-| grace-pause | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/pause |
-| grace-paused | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/pause?paused |
-| missed-voice | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/item/dev-reflection |
-| missed-donation | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/open |
-| missed-again | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/again?long |
-| missed-gone | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/gone |
-| missed-loading | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/open?state=loading |
-| donations-history-empty | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/donations/history?state=empty |
-| donations-history-loading | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/donations/history?state=loading |
-| certificates | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates |
-| certificates-empty | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates?state=empty |
-| certificate | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/c1 |
-| certificate-long | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/c1?long |
-| certificate-missing | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/none |
-| season-running | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now |
-| season-failed | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/none |
-| story-card-2 | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| story-card-5 | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| story-card-4 | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| feed-reply | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample |
-| feed-new-record | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| membership-owner | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?owner |
-| membership-more-time | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?renewal |
-| you-move | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| you-move-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| you-move-kept | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections?move=kept_on_old_app |
-| you-report | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| delete-filled | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/delete |
-| delete-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/delete |
-| admin-members-none | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members |
-| admin-free-day-error | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/free-days |
-| admin-extension-error | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/extensions |
-| admin-extensions-admin | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/extensions?admin |
-| admin-payments-exit | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments |
-| admin-payments-check | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/payments-check |
-| admin-problems | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems |
-| admin-problems-long | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?long |
-| admin-problems-error | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems |
-| admin-problems-empty | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?state=empty |
-| admin-problems-failed | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?state=error |
-| admin-problems-member | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?role=member |
-| voice: recorded, ready to send | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: playing it back | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: upload failed | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: microphone blocked | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: voice rant, playing | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/voice |
-| photo: one photo, before posting | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| photo: 1 in a post | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/photo-1 |
-| photo: a file that isn’t a photo | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| photo: 4 in a post | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/photo-4 |
-| photo: photo that can’t open | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/failed |
-| recitation: ready | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| recitation: playing, word marked | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| recitation: none for this page | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader?silent |
-| recitation: listening settings | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| early exit: still in the trial | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| early exit: cancelling | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| early exit: cancelled | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| certificate: earned, in the list | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates |
-| recap: month recap | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01 |
-| recap: month so far | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?early |
-| recap: month recap, couldn’t save | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?review |
-| recap: year Wrapped | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/wrapped/2026 |
-| long text: goals | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/goals |
-| long text: a goal open | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/goals |
-| long text: family and thread | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/family |
-| long text: month recap | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?long |
-| long text: a post and reply | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/voice |
-| offline and errors: Close your day, saved on this phone | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close |
-| offline and errors: goal not saved | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/goals/n1/edit?month=2027-01-01 |
-| offline and errors: certificates didn’t load | 390 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates?state=error |
-| offline and errors: bail-out refused | 390 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/open |
-| today-locked | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?locked |
-| today | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today |
-| today-first-day | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?new |
-| goal-new | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/new |
-| goals-plan | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/plan |
-| quran | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran |
-| you | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you |
-| close | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close |
-| settings | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings |
-| sheet | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today |
-| signin | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin |
-| invite | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/invite/looks-synthetic |
-| quran-index | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-check | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/check |
-| learn | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn |
-| money-goals | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money/goals |
-| money-budget | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money/budget |
-| donations-history | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/donations/history |
-| seasons | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons |
-| community-new | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| community-post | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample |
-| membership | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| renewal | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?renewal |
-| admin-payments | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments |
-| admin-families | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family/admin |
-| admin-free-days | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/free-days |
-| admin-missed-days | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days |
-| not-found | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/not-a-real-looks-route |
-| route-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/crash |
-| signin-error | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin |
-| signin-code-filled | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin/code |
-| auth-no-space | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/no-space |
-| auth-not-this-space | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/not-this-space |
-| auth-load-failed | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/load-failed |
-| auth-not-configured | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/auth/not-configured |
-| welcome-1 | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1 |
-| welcome-2 | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2 |
-| welcome-4 | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/4 |
-| welcome-5 | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/5 |
-| welcome-1-empty | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1?state=empty |
-| welcome-1-moved | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/1?old |
-| welcome-3-chosen | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/3 |
-| welcome-4-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/4 |
-| welcome-6-long | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/6?family&long |
-| quran-grow-form | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| welcome-6-waiting | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/6?family&state=empty |
-| quran-grow-browse | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran |
-| quran-grow-failed | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran?state=error |
-| quran-grow-empty | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran?state=empty |
-| quran-revision-real | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran/revision |
-| quran-grow-long | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran?long |
-| quran-revision-empty | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/quran/revision?state=empty |
-| quran-reader-settings | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604 |
-| quran-index-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-index-juz | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/index |
-| quran-reader-verses | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604 |
-| quran-ayah-sheet | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/share |
-| quran-ayah-words | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/share |
-| quran-memorise-words | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/memorise?page=604 |
-| quran-focus | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran-focus |
-| quran-focus-card | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran-focus |
-| learn-course | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn/python |
-| learn-course-error | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/course |
-| learn-course-long | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/course?long |
-| learn-missing | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn/none |
-| learn-empty | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn?state=empty |
-| learn-loading | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/learn?state=loading |
-| money-loading | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money?state=loading |
-| money-over | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money |
-| money-failed | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money?state=error |
-| money-new-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/new |
-| money-new | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/new |
-| money-plan | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/plan |
-| money-goals-open | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/goals |
-| money-zakat | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/zakat |
-| money-zakat-result | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grow/money/zakat |
-| grace-pick | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace |
-| grace-sheet | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace |
-| grace-empty | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace?state=empty |
-| grace-loading | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace?state=loading |
-| grace-comeback | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/comeback |
-| grace-comeback-full | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/comeback?long |
-| grace-pause | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/pause |
-| grace-pause-some | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/pause |
-| missed-voice | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/item/dev-reflection |
-| missed-buddy | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| missed-again | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/again?long |
-| missed-submitted | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/submitted |
-| missed-loading | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/open?state=loading |
-| donations-history-real | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/donations/history |
-| donations-history-loading | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/donations/history?state=loading |
-| donations-history-failed | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/donations/history?state=error |
-| certificates-empty | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates?state=empty |
-| certificates-failed | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates?state=error |
-| certificate-long | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/c1?long |
-| certificate-withdrawn | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/c2 |
-| season-running | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now |
-| season-ended | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-old |
-| story-card-2 | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| story-card-3 | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| story-card-5 | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/weekly-story |
-| feed-options | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample |
-| feed-new-record | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| membership-unpaid | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership |
-| membership-more-time | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?renewal |
-| membership-cancel-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| you-move-queued | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections?move=queued |
-| you-move-error | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| you-report | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| delete-error | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/delete |
-| you-report-error | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/you-sections |
-| admin-member-open | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members |
-| admin-free-day-error | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/free-days |
-| admin-missed-overdue | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days |
-| admin-extensions-admin | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/extensions?admin |
-| admin-payments-open | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments |
-| admin-payments-check | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/payments-check |
-| admin-payments-check-empty | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/payments-check?state=empty |
-| admin-problems-long | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?long |
-| admin-problems-handled | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems |
-| admin-problems-empty | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?state=empty |
-| admin-problems-loading | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?state=loading |
-| admin-problems-member | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/problems?role=member |
-| voice: recording | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: playing it back | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: uploading | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: microphone blocked | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/buddy |
-| voice: voice rant, ready | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/voice |
-| photo: one photo, before posting | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| photo: four photos, before posting | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new |
-| photo: 1 in a post | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/photo-1 |
-| photo: 2 in a post | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/photo-2 |
-| photo: photo that can’t open | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/post/failed |
-| photo: donation proof chosen | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/missed/open |
-| recitation: playing, word marked | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| recitation: couldn’t play | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| recitation: listening settings | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/reader |
-| early exit: charge shown | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| early exit: cancelling | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| early exit: couldn’t cancel | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
-| certificate: earned, in the list | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates |
-| certificate: earned, opened | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates/c1 |
-| recap: month so far | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?early |
-| recap: month recap, review filled | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?review |
-| recap: year Wrapped | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/wrapped/2026 |
-| recap: year Wrapped, big numbers | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/wrapped/2026?long |
-| long text: a goal open | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/goals |
-| long text: editing a goal | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/goals/g1/edit |
-| long text: month recap | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01?long |
-| long text: Today | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?long |
-| offline and errors: Close your day, saved on this phone | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close |
-| offline and errors: Community, not in a family yet | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/community?nofamily |
-| offline and errors: certificates didn’t load | 820 | dawn | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates?state=error |
-| offline and errors: early-exit charge didn’t load | 820 | dusk | ❌ Chromium could not reach it: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid |
+| today-locked | 390 | dawn | ✅ |
+| today-first-day | 390 | dusk | ✅ |
+| today | 390 | dusk | ✅ |
+| goal-new | 390 | dawn | ✅ |
+| goals-plan | 390 | dusk | ✅ |
+| quran | 390 | dawn | ✅ |
+| close | 390 | dawn | ✅ |
+| settings | 390 | dusk | ✅ |
+| you | 390 | dusk | ✅ |
+| signin | 390 | dusk | ✅ |
+| invite | 390 | dawn | ✅ |
+| quran-index | 390 | dusk | ✅ |
+| quran-check | 390 | dawn | ✅ |
+| sheet | 390 | dawn | ✅ |
+| learn | 390 | dusk | ✅ |
+| money-goals | 390 | dawn | ✅ |
+| money-budget | 390 | dusk | ✅ |
+| donations-history | 390 | dawn | ✅ |
+| seasons | 390 | dusk | ✅ |
+| community-new | 390 | dawn | ✅ |
+| community-post | 390 | dusk | ✅ |
+| membership | 390 | dawn | ✅ |
+| admin-payments | 390 | dawn | ✅ |
+| renewal | 390 | dusk | ✅ |
+| admin-families | 390 | dusk | ✅ |
+| admin-free-days | 390 | dawn | ✅ |
+| admin-missed-days | 390 | dusk | ✅ |
+| not-found | 390 | dawn | ✅ |
+| route-error | 390 | dusk | ✅ |
+| signin-error | 390 | dawn | ✅ |
+| signin-code-filled | 390 | dusk | ✅ |
+| auth-no-space | 390 | dawn | ✅ |
+| auth-not-this-space | 390 | dusk | ✅ |
+| auth-load-failed | 390 | dawn | ✅ |
+| auth-not-configured | 390 | dusk | ✅ |
+| welcome-1 | 390 | dawn | ✅ |
+| welcome-2 | 390 | dusk | ✅ |
+| welcome-4 | 390 | dawn | ✅ |
+| welcome-5 | 390 | dusk | ✅ |
+| welcome-1-empty | 390 | dawn | ✅ |
+| welcome-1-moved | 390 | dusk | ✅ |
+| welcome-3-chosen | 390 | dawn | ✅ |
+| welcome-6-long | 390 | dawn | ✅ |
+| welcome-4-error | 390 | dusk | ✅ |
+| welcome-6-waiting | 390 | dusk | ✅ |
+| quran-grow | 390 | dawn | ✅ |
+| quran-grow-form | 390 | dusk | ✅ |
+| quran-grow-loading | 390 | dawn | ✅ |
+| quran-grow-browse | 390 | dusk | ✅ |
+| quran-grow-circle | 390 | dawn | ✅ |
+| quran-grow-failed | 390 | dusk | ✅ |
+| quran-revision-saved | 390 | dawn | ✅ |
+| quran-revision-real | 390 | dusk | ✅ |
+| quran-check-real | 390 | dawn | ✅ |
+| quran-index-juz | 390 | dusk | ✅ |
+| quran-index-none | 390 | dawn | ✅ |
+| quran-reader-settings | 390 | dusk | ✅ |
+| quran-reader-tracked | 390 | dawn | ✅ |
+| quran-ayah-sheet | 390 | dusk | ✅ |
+| quran-memorise | 390 | dawn | ✅ |
+| quran-focus-journal | 390 | dawn | ✅ |
+| quran-memorise-words | 390 | dusk | ✅ |
+| quran-focus-card | 390 | dusk | ✅ |
+| learn-course-error | 390 | dusk | ✅ |
+| learn-course-forms | 390 | dawn | ✅ |
+| learn-add | 390 | dawn | ✅ |
+| learn-empty | 390 | dusk | ✅ |
+| learn-failed | 390 | dawn | ✅ |
+| learn-missing | 390 | dusk | ✅ |
+| money-empty | 390 | dawn | ✅ |
+| money-loading | 390 | dusk | ✅ |
+| money-long | 390 | dawn | ✅ |
+| money-new | 390 | dusk | ✅ |
+| money-entry | 390 | dawn | ✅ |
+| money-plan | 390 | dusk | ✅ |
+| money-goals-empty | 390 | dawn | ✅ |
+| money-zakat | 390 | dusk | ✅ |
+| grace | 390 | dawn | ✅ |
+| grace-pick | 390 | dusk | ✅ |
+| grace-error | 390 | dawn | ✅ |
+| grace-empty | 390 | dusk | ✅ |
+| grace-long | 390 | dawn | ✅ |
+| grace-comeback | 390 | dusk | ✅ |
+| grace-comeback-empty | 390 | dawn | ✅ |
+| grace-pause | 390 | dusk | ✅ |
+| grace-paused | 390 | dawn | ✅ |
+| missed-donation | 390 | dawn | ✅ |
+| missed-again | 390 | dusk | ✅ |
+| missed-voice | 390 | dusk | ✅ |
+| missed-gone | 390 | dawn | ✅ |
+| missed-loading | 390 | dusk | ✅ |
+| donations-history-empty | 390 | dawn | ✅ |
+| donations-history-loading | 390 | dusk | ✅ |
+| certificates | 390 | dawn | ✅ |
+| certificates-empty | 390 | dusk | ✅ |
+| certificate | 390 | dawn | ✅ |
+| certificate-long | 390 | dusk | ✅ |
+| certificate-missing | 390 | dawn | ✅ |
+| season-running | 390 | dusk | ✅ |
+| season-failed | 390 | dawn | ✅ |
+| story-card-2 | 390 | dusk | ✅ |
+| story-card-4 | 390 | dawn | ✅ |
+| story-card-5 | 390 | dusk | ✅ |
+| feed-reply | 390 | dawn | ✅ |
+| feed-new-record | 390 | dusk | ✅ |
+| membership-owner | 390 | dawn | ✅ |
+| you-move | 390 | dawn | ✅ |
+| membership-more-time | 390 | dusk | ✅ |
+| you-move-error | 390 | dusk | ✅ |
+| you-move-kept | 390 | dawn | ✅ |
+| you-report | 390 | dusk | ✅ |
+| delete-filled | 390 | dawn | ✅ |
+| delete-error | 390 | dusk | ✅ |
+| admin-members-none | 390 | dawn | ✅ |
+| admin-free-day-error | 390 | dusk | ✅ |
+| admin-extensions-admin | 390 | dusk | ✅ |
+| admin-extension-error | 390 | dawn | ✅ |
+| admin-payments-exit | 390 | dawn | ✅ |
+| admin-payments-check | 390 | dusk | ✅ |
+| admin-problems | 390 | dawn | ✅ |
+| admin-problems-long | 390 | dusk | ✅ |
+| admin-problems-empty | 390 | dusk | ✅ |
+| admin-problems-error | 390 | dawn | ✅ |
+| admin-problems-failed | 390 | dawn | ✅ |
+| admin-problems-member | 390 | dusk | ✅ |
+| voice: recorded, ready to send | 390 | dawn | ✅ |
+| voice: playing it back | 390 | dusk | ✅ |
+| voice: microphone blocked | 390 | dusk | ✅ |
+| voice: upload failed | 390 | dawn | ✅ |
+| photo: a file that isn’t a photo | 390 | dawn | ✅ |
+| photo: one photo, before posting | 390 | dusk | ✅ |
+| voice: voice rant, playing | 390 | dawn | ✅ |
+| photo: photo that can’t open | 390 | dusk | ✅ |
+| photo: 1 in a post | 390 | dusk | ✅ |
+| photo: 4 in a post | 390 | dawn | ✅ |
+| recitation: ready | 390 | dawn | ✅ |
+| recitation: playing, word marked | 390 | dusk | ✅ |
+| recitation: none for this page | 390 | dawn | ✅ |
+| recitation: listening settings | 390 | dusk | ✅ |
+| early exit: still in the trial | 390 | dawn | ✅ |
+| early exit: cancelling | 390 | dusk | ✅ |
+| early exit: cancelled | 390 | dawn | ✅ |
+| certificate: earned, in the list | 390 | dusk | ✅ |
+| recap: month recap | 390 | dawn | ✅ |
+| recap: month so far | 390 | dusk | ✅ |
+| recap: month recap, couldn’t save | 390 | dawn | ✅ |
+| recap: year Wrapped | 390 | dusk | ✅ |
+| long text: goals | 390 | dawn | ✅ |
+| long text: family and thread | 390 | dawn | ✅ |
+| long text: a goal open | 390 | dusk | ✅ |
+| long text: month recap | 390 | dusk | ✅ |
+| offline and errors: Close your day, saved on this phone | 390 | dusk | ✅ |
+| long text: a post and reply | 390 | dawn | ✅ |
+| offline and errors: certificates didn’t load | 390 | dusk | ✅ |
+| offline and errors: goal not saved | 390 | dawn | ❌ page 1264px tall, Chromium 1310 (textarea._goalInput_1gf9p_530 143 to 118, textarea._whyInput_1gf9p_531 101 to 80, div._body_1gf9p_2 1093 to 1047, div. 1310 to 1264) |
+| offline and errors: bail-out refused | 390 | dawn | ✅ |
+| today | 820 | dusk | ✅ |
+| today-locked | 820 | dawn | ✅ |
+| today-first-day | 820 | dusk | ✅ |
+| goal-new | 820 | dawn | ✅ |
+| goals-plan | 820 | dusk | ✅ |
+| quran | 820 | dawn | ✅ |
+| close | 820 | dawn | ✅ |
+| settings | 820 | dusk | ✅ |
+| you | 820 | dusk | ✅ |
+| signin | 820 | dusk | ✅ |
+| invite | 820 | dawn | ✅ |
+| quran-index | 820 | dusk | ✅ |
+| sheet | 820 | dawn | ✅ |
+| quran-check | 820 | dawn | ✅ |
+| learn | 820 | dusk | ✅ |
+| money-goals | 820 | dawn | ✅ |
+| money-budget | 820 | dusk | ✅ |
+| donations-history | 820 | dawn | ✅ |
+| seasons | 820 | dusk | ✅ |
+| community-new | 820 | dawn | ✅ |
+| community-post | 820 | dusk | ✅ |
+| membership | 820 | dawn | ✅ |
+| renewal | 820 | dusk | ✅ |
+| admin-payments | 820 | dawn | ✅ |
+| admin-families | 820 | dusk | ✅ |
+| admin-free-days | 820 | dawn | ✅ |
+| admin-missed-days | 820 | dusk | ✅ |
+| not-found | 820 | dawn | ✅ |
+| route-error | 820 | dusk | ✅ |
+| signin-error | 820 | dawn | ✅ |
+| signin-code-filled | 820 | dusk | ✅ |
+| auth-no-space | 820 | dawn | ✅ |
+| auth-not-this-space | 820 | dusk | ✅ |
+| auth-load-failed | 820 | dawn | ✅ |
+| auth-not-configured | 820 | dusk | ✅ |
+| welcome-1 | 820 | dawn | ✅ |
+| welcome-2 | 820 | dusk | ✅ |
+| welcome-4 | 820 | dawn | ✅ |
+| welcome-1-empty | 820 | dawn | ✅ |
+| welcome-5 | 820 | dusk | ✅ |
+| welcome-1-moved | 820 | dusk | ✅ |
+| welcome-6-long | 820 | dawn | ✅ |
+| welcome-3-chosen | 820 | dawn | ✅ |
+| welcome-4-error | 820 | dusk | ✅ |
+| welcome-6-waiting | 820 | dusk | ✅ |
+| quran-grow-error | 820 | dusk | ✅ |
+| quran-grow-form | 820 | dawn | ✅ |
+| quran-grow-browse | 820 | dawn | ✅ |
+| quran-grow-failed | 820 | dawn | ✅ |
+| quran-grow-empty | 820 | dusk | ✅ |
+| quran-grow-long | 820 | dusk | ✅ |
+| quran-revision-empty | 820 | dusk | ✅ |
+| quran-revision-real | 820 | dawn | ✅ |
+| quran-index-juz | 820 | dawn | ✅ |
+| quran-index-error | 820 | dusk | ✅ |
+| quran-reader-settings | 820 | dawn | ✅ |
+| quran-reader-verses | 820 | dusk | ✅ |
+| quran-ayah-sheet | 820 | dawn | ✅ |
+| quran-ayah-words | 820 | dusk | ✅ |
+| quran-focus | 820 | dusk | ✅ |
+| quran-memorise-words | 820 | dawn | ✅ |
+| quran-focus-card | 820 | dawn | ✅ |
+| learn-course | 820 | dusk | ✅ |
+| learn-course-error | 820 | dawn | ✅ |
+| learn-course-long | 820 | dusk | ✅ |
+| learn-empty | 820 | dawn | ✅ |
+| learn-loading | 820 | dusk | ✅ |
+| learn-missing | 820 | dawn | ✅ |
+| money-over | 820 | dusk | ✅ |
+| money-loading | 820 | dawn | ✅ |
+| money-failed | 820 | dusk | ✅ |
+| money-new | 820 | dawn | ✅ |
+| money-new-error | 820 | dusk | ✅ |
+| money-plan | 820 | dawn | ✅ |
+| money-goals-open | 820 | dusk | ✅ |
+| money-zakat | 820 | dawn | ✅ |
+| money-zakat-result | 820 | dusk | ✅ |
+| grace-sheet | 820 | dusk | ✅ |
+| grace-pick | 820 | dawn | ✅ |
+| grace-empty | 820 | dawn | ✅ |
+| grace-loading | 820 | dusk | ✅ |
+| grace-comeback | 820 | dawn | ✅ |
+| grace-comeback-full | 820 | dusk | ✅ |
+| grace-pause | 820 | dawn | ✅ |
+| missed-voice | 820 | dawn | ✅ |
+| missed-buddy | 820 | dusk | ✅ |
+| missed-again | 820 | dawn | ✅ |
+| grace-pause-some | 820 | dusk | ✅ |
+| missed-submitted | 820 | dusk | ✅ |
+| missed-loading | 820 | dawn | ✅ |
+| donations-history-real | 820 | dusk | ✅ |
+| donations-history-loading | 820 | dawn | ✅ |
+| donations-history-failed | 820 | dusk | ✅ |
+| certificates-empty | 820 | dawn | ✅ |
+| certificates-failed | 820 | dusk | ✅ |
+| certificate-long | 820 | dawn | ✅ |
+| certificate-withdrawn | 820 | dusk | ✅ |
+| season-running | 820 | dawn | ✅ |
+| season-ended | 820 | dusk | ✅ |
+| story-card-2 | 820 | dawn | ✅ |
+| story-card-3 | 820 | dusk | ✅ |
+| story-card-5 | 820 | dawn | ✅ |
+| feed-options | 820 | dusk | ✅ |
+| feed-new-record | 820 | dawn | ✅ |
+| membership-unpaid | 820 | dusk | ✅ |
+| membership-more-time | 820 | dawn | ✅ |
+| membership-cancel-error | 820 | dusk | ✅ |
+| you-move-error | 820 | dawn | ✅ |
+| you-move-queued | 820 | dusk | ✅ |
+| you-report | 820 | dawn | ✅ |
+| you-report-error | 820 | dusk | ✅ |
+| delete-error | 820 | dawn | ✅ |
+| admin-member-open | 820 | dusk | ✅ |
+| admin-free-day-error | 820 | dawn | ✅ |
+| admin-missed-overdue | 820 | dusk | ✅ |
+| admin-extensions-admin | 820 | dawn | ✅ |
+| admin-payments-check | 820 | dawn | ✅ |
+| admin-payments-open | 820 | dusk | ✅ |
+| admin-payments-check-empty | 820 | dusk | ✅ |
+| admin-problems-long | 820 | dawn | ✅ |
+| admin-problems-empty | 820 | dawn | ✅ |
+| admin-problems-handled | 820 | dusk | ✅ |
+| admin-problems-loading | 820 | dusk | ✅ |
+| admin-problems-member | 820 | dawn | ✅ |
+| voice: recording | 820 | dusk | ✅ |
+| voice: playing it back | 820 | dawn | ✅ |
+| voice: microphone blocked | 820 | dawn | ✅ |
+| voice: uploading | 820 | dusk | ✅ |
+| voice: voice rant, ready | 820 | dusk | ✅ |
+| photo: one photo, before posting | 820 | dawn | ✅ |
+| photo: four photos, before posting | 820 | dusk | ✅ |
+| photo: 1 in a post | 820 | dawn | ✅ |
+| photo: photo that can’t open | 820 | dawn | ✅ |
+| photo: 2 in a post | 820 | dusk | ✅ |
+| photo: donation proof chosen | 820 | dusk | ✅ |
+| recitation: playing, word marked | 820 | dawn | ✅ |
+| recitation: couldn’t play | 820 | dusk | ✅ |
+| recitation: listening settings | 820 | dawn | ✅ |
+| early exit: charge shown | 820 | dusk | ✅ |
+| early exit: cancelling | 820 | dawn | ✅ |
+| early exit: couldn’t cancel | 820 | dusk | ✅ |
+| certificate: earned, opened | 820 | dusk | ✅ |
+| certificate: earned, in the list | 820 | dawn | ✅ |
+| recap: month so far | 820 | dawn | ✅ |
+| recap: month recap, review filled | 820 | dusk | ✅ |
+| recap: year Wrapped | 820 | dawn | ✅ |
+| recap: year Wrapped, big numbers | 820 | dusk | ✅ |
+| long text: editing a goal | 820 | dusk | ✅ |
+| long text: a goal open | 820 | dawn | ✅ |
+| long text: month recap | 820 | dawn | ✅ |
+| offline and errors: Close your day, saved on this phone | 820 | dawn | ✅ |
+| offline and errors: Community, not in a family yet | 820 | dusk | ✅ |
+| offline and errors: certificates didn’t load | 820 | dawn | ✅ |
+| offline and errors: early-exit charge didn’t load | 820 | dusk | ✅ |
+| long text: Today | 820 | dusk | ✅ |
