@@ -1,6 +1,7 @@
 .body {
   padding: 0 var(--page-x) 28px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   overflow-wrap: anywhere;
 }
@@ -80,7 +81,7 @@
 .field .large input { font-size: inherit; font-weight: inherit; }
 
 /* M-18: --chars is how long the amount is, --columns how many share the row. */
-.amountText { white-space: nowrap; font-size: min(1em, calc((100vw - 5rem) / var(--columns) / (var(--chars) * .62))); }
+.amountText { white-space: nowrap; font-size: min(1em, calc((100vw - 80px) / var(--columns) / (var(--chars) * .62))); }
 
 .month { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px; }
 .monthStep {
@@ -92,6 +93,8 @@
   min-height: var(--tap); padding: 0 6px; border: 0; background: transparent; color: var(--ink);
   font: inherit; font-weight: 600; text-align: center; text-align-last: center; appearance: none; cursor: pointer;
 }
+/* At 200% text the month still fits between its two arrows. Never under 16px, so iPhones don't zoom. */
+.hero .month select { min-width: 0; font-size: max(16px, min(1rem, calc((100vw - 200px) / 8.5))); }
 .month option { background: var(--surface); color: var(--ink); }
 
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -107,7 +110,7 @@
 .lookPanel .progress { padding: 8px 0; }
 .progress strong { font-size: var(--fs-row); }
 .body .progress p, .progressLine { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; margin: 0; }
-.oneLine { white-space: nowrap; }
+.oneLine { white-space: nowrap; font-size: min(1em, calc((100vw - 90px) / 16)); }
 .bar { display: block; height: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
 .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--look-accent-text, var(--accent)); }
 .bar > .near { background: var(--must); }

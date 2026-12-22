@@ -50,3 +50,15 @@ for (const width of [320, 390]) {
     }
   });
 }
+
+test('UX-GROW: Money fits a phone set to 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/dev/money', '/dev/money/plan', '/dev/money/goals', '/dev/money/zakat', '/dev/money/new']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    // The tab bar has its own fix (UX-SYSTEM).
+    expect(await page.evaluate(() => [...document.querySelectorAll('#root *')]
+      .filter((el) => !el.closest('nav') && el.checkVisibility() && el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.textContent)), path).toEqual([]);
+  }
+});
