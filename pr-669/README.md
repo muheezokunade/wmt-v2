@@ -1,6 +1,6 @@
 # Pull request #669
 
-Commit `dffeeb566b32937c1f56ce8db873d7cf48cb4fbb`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50927884214
+Commit `1ec12b28b7d5faf98ae30e7438f1559c336ebf97`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50940875353
 
 ## 390 px
 
@@ -180,6 +180,9 @@ Commit `dffeeb566b32937c1f56ce8db873d7cf48cb4fbb`, run https://github.com/muheez
 - [overdue-fee-dawn](390/overdue-fee-dawn.png)
 - [overdue-fee-dusk](390/overdue-fee-dusk.png)
 - [overdue-fee-plain](390/overdue-fee-plain.png)
+- [pause-cancel-ask-dawn](390/pause-cancel-ask-dawn.png)
+- [pause-cancel-ask-dusk](390/pause-cancel-ask-dusk.png)
+- [pause-cancel-ask-plain](390/pause-cancel-ask-plain.png)
 - [pause-request-dawn](390/pause-request-dawn.png)
 - [pause-request-dusk](390/pause-request-dusk.png)
 - [pause-request-plain](390/pause-request-plain.png)
@@ -510,6 +513,9 @@ Commit `dffeeb566b32937c1f56ce8db873d7cf48cb4fbb`, run https://github.com/muheez
 - [new-space-5-ready-dawn](820/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](820/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](820/new-space-5-ready-plain.png)
+- [pause-cancel-ask-dawn](820/pause-cancel-ask-dawn.png)
+- [pause-cancel-ask-dusk](820/pause-cancel-ask-dusk.png)
+- [pause-cancel-ask-plain](820/pause-cancel-ask-plain.png)
 - [pause-request-dawn](820/pause-request-dawn.png)
 - [pause-request-dusk](820/pause-request-dusk.png)
 - [pause-request-plain](820/pause-request-plain.png)
@@ -796,6 +802,9 @@ Commit `dffeeb566b32937c1f56ce8db873d7cf48cb4fbb`, run https://github.com/muheez
 - [new-space-5-ready-dawn](1440/new-space-5-ready-dawn.png)
 - [new-space-5-ready-dusk](1440/new-space-5-ready-dusk.png)
 - [new-space-5-ready-plain](1440/new-space-5-ready-plain.png)
+- [pause-cancel-ask-dawn](1440/pause-cancel-ask-dawn.png)
+- [pause-cancel-ask-dusk](1440/pause-cancel-ask-dusk.png)
+- [pause-cancel-ask-plain](1440/pause-cancel-ask-plain.png)
 - [pause-request-dawn](1440/pause-request-dawn.png)
 - [pause-request-dusk](1440/pause-request-dusk.png)
 - [pause-request-plain](1440/pause-request-plain.png)
