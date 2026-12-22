@@ -102,7 +102,7 @@ describe('Goals tab (D-01)', () => {
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
-    expect(screen.getByText(/You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy(); // finding 37
+    expect(screen.getByText(/You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
     expect(screen.getByText('MUST')).toBeTruthy();
   });
@@ -161,7 +161,8 @@ describe('Add or edit a goal (D-01)', () => {
 
   it('an existing goal is locked mid-month: Save and Delete are off and the window is explained', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
-    expect(await screen.findByText(/Changing or dropping goals opens from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy();
+    // ADD-ACTION: adding is open any day, so the card says that first.
+    expect(await screen.findByText(/^You can add an action any day\..* Changing or deleting opens from noon on Sun 31 Jan to noon on Mon 1 Feb\.$/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(true);
     // GOAL-LOOK: Delete is in the ⋯ menu now.
     fireEvent.click(screen.getByRole('button', { name: 'Goal options' }));

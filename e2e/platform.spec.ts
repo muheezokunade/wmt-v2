@@ -37,7 +37,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText('Say why, in a few words.')).toBeVisible();
     await check('asking', 'All Spaces');
     await page.goto('/dev/you/membership?notice');
-    await expect(page.getByText(/You’re never charged unless you pay\./)).toBeVisible();
+    await expect(page.getByText(/You are never charged unless you choose to pay\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancel membership' })).toBeVisible();
     await check('notice', 'Membership');
     await page.goto('/dev/paused-space?owner&others');

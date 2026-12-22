@@ -32,7 +32,7 @@ story (`src/routes/story`), Grow: Qur'an, courses and money (`src/routes/quran`,
 You and Settings (`src/routes/you`), the welcome (`src/routes/welcome`), our manifesto on the website, in Settings and as the welcome's last step (`src/routes/manifesto`), sign-in (`src/routes/auth`),
 admin (`src/routes/admin`), public pages and the website (`src/routes/public`, `src/routes/website`), and
 `/dev/*` previews with sample data (`src/routes/dev`). Routes are lazy. CI adds up all the JavaScript each opening
-downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200 KB compressed; Today is over that and held at 250 KB until it is lighter.
+downloads (`scripts/check-bundle-size.mjs`): the website and sign-in at most 200 KB compressed; Today is over that and held at 230 KB until it is lighter.
 
 ## Database
 

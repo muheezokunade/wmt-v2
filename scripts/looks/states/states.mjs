@@ -126,6 +126,6 @@ export const areas = {
     ['goal not saved', S + 'goals/n1/edit?month=2027-01-01', { now: lastDay, api: { 'rpc/': 'offline' }, steps: async (page) => { await press(page, /^Save/); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
     ['certificates didn’t load', L + 'certificates?state=error', { api: { '/rest/': 'fail' }, steps: (page) => expect(page.getByRole('alert').or(page.getByText(/couldn.t/i)).first()).toBeVisible() }],
     ['early-exit charge didn’t load', '/dev/you/membership?paid', { api: { 'rpc/membership_exit_quote': 'offline' }, steps: async (page) => { await press(page, 'Cancel membership'); await alertSays(page, "We couldn't work out your early-exit charge"); } }],
-    ['bail-out refused', L + 'missed/open', { api: { 'rpc/bail_out_miss_item': 'fail' }, steps: async (page) => { page.on('dialog', (d) => d.accept()); await press(page, 'Use 50 coins instead'); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
+    ['bail-out refused', L + 'missed/open', { api: { 'rpc/bail_out_miss_item': 'fail' }, steps: async (page) => { await press(page, 'Use 50 coins instead'); await press(page, /^Use 50 coins$/); await expect(page.getByRole('alert').first()).toBeVisible(); } }],
   ],
 };

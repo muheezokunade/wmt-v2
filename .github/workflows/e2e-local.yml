@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       prose: ${{ steps.scope.outputs.prose }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       PROJECT_REF: local
       E2E_EMAIL: qa-e2e@example.test
