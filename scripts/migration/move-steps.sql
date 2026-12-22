@@ -7,3 +7,11 @@ select format('select migration.run(%L)', email) from scope_old order by email \
 select format('select migration.run_history(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 select format('select migration.run_records(%L, %L)', email, :'cutover') from scope_old order by email \gexec
 \o
+-- DAY-30 (a) (Muheez's yes, 22 Dec): in the run that moves everyone on the night of 29 Dec (moved_before given, cutover
+-- 30 Dec), 30 Dec is a leave day WMT gives, since they first hear about v2 that morning. It uses none of their own
+-- leave. Only that run: never the beta families (not in scope_old) and not the 1 Jan run (another cutover).
+select :'moved_before' <> '' and :'cutover' = '2026-12-30' as give_move_leave \gset
+\if :give_move_leave
+  select coalesce(sum(migration.give_move_leave(email, :'cutover')), 0) as move_leave_given from scope_old \gset
+  \echo 'Leave day given on the cutover day (count):' :move_leave_given
+\endif
