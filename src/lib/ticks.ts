@@ -3,31 +3,63 @@ import { supabase } from './supabase';
 /**
  * Ticks that haven't reached the server yet (07 C1, DEC-22). Every tap is saved here first with
  * its own mutation id and the time it was made, so it survives a refresh or going offline; the
- * app sends it with set_task_done (D-03), which ignores a mutation id it has already seen. The
- * database accepts a tick made before the cutoff for up to 14 days.
+ * app sends it with set_task_done (D-03), which ignores a mutation id it has already seen.
+ *
+ * The server's cutoff (AUD-01): a tick made before the day's lock is taken if it arrives within 2 hours
+ * of the lock; after that it's refused as day_locked, unless "I slept off" reopened the day. The 14 days
+ * below only clear out what the phone still holds.
+ *
+ * TICK-STORAGE (second audit): the phone's storage can be full or blocked. A tap that can't be written there
+ * is kept in memory and sent straight away, and `unsavedFor` tells the screen to say "Not saved" until the
+ * server has it: a reload before then would lose it.
  */
 export type PendingTick = { id: string; userId: string; taskId: string; day: string; done: boolean; tickedAt: string };
 
 const KEY = 'wmt.pending-ticks.v1';
 const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
 
-function read(): PendingTick[] {
+/** Ticks the phone couldn't store. */
+let memory: PendingTick[] = [];
+/** Ticks that are finished with, but that the phone couldn't remove from its storage. */
+const finished = new Set<string>();
+
+function stored(): PendingTick[] {
   try {
     const raw = window.localStorage.getItem(KEY);
     const list = raw ? (JSON.parse(raw) as PendingTick[]) : [];
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter((t) => !finished.has(t.id)) : [];
   } catch {
     return [];
   }
 }
 
-function write(list: PendingTick[]): void {
+const read = (): PendingTick[] => [...stored(), ...memory];
+
+/** True only if the phone really has the list now: some browsers accept a write and keep nothing. */
+function store(list: PendingTick[]): boolean {
   try {
-    if (list.length) window.localStorage.setItem(KEY, JSON.stringify(list));
-    else window.localStorage.removeItem(KEY);
+    const value = list.length ? JSON.stringify(list) : null;
+    if (value === null) window.localStorage.removeItem(KEY);
+    else window.localStorage.setItem(KEY, value);
+    if (window.localStorage.getItem(KEY) !== value) return false;
+    finished.clear();
+    return true;
   } catch {
-    // Storage blocked (private window): the tick still goes straight to the server.
+    return false;
   }
+}
+
+/** There may be room by now: writes down what was only in memory. */
+function storeMemory(): void {
+  if (memory.length && store(read())) memory = [];
+}
+
+function remove(id: string): void {
+  if (memory.some((t) => t.id === id)) {
+    memory = memory.filter((t) => t.id !== id);
+    return;
+  }
+  if (!store(stored().filter((t) => t.id !== id))) finished.add(id);
 }
 
 const newId = () =>
@@ -35,10 +67,12 @@ const newId = () =>
     ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
-export function queueTick(tick: Omit<PendingTick, 'id' | 'tickedAt'>, now = new Date()): PendingTick {
+/** Queues a tap. `saved` is false when the phone couldn't store it: it's in memory only, so send it now. */
+export function queueTick(tick: Omit<PendingTick, 'id' | 'tickedAt'>, now = new Date()): { tick: PendingTick; saved: boolean } {
   const entry = { ...tick, id: newId(), tickedAt: now.toISOString() };
-  write([...read(), entry]);
-  return entry;
+  const saved = store([...stored(), entry]);
+  if (!saved) memory.push(entry);
+  return { tick: entry, saved };
 }
 
 /** The member's unsent ticks for a day, newest tap per action. */
@@ -50,6 +84,11 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
   return out;
 }
 
+/** The actions with a tap for this day that is only in memory: not on the phone, and not yet taken by the server. */
+export function unsavedFor(userId: string, day: string): Set<string> {
+  return new Set(memory.filter((t) => t.userId === userId && t.day === day).map((t) => t.taskId));
+}
+
 export type FlushResult = { sent: number; refused: Array<{ tick: PendingTick; reason: string }>; offline: boolean };
 
 // What the database refuses for good. Anything else (no connection, a lapsed sign-in) waits.
@@ -58,7 +97,7 @@ const REFUSALS = ['day_locked', 'day_not_started', 'task_not_on_day', 'not_allow
 /**
  * Sends the unsent ticks, oldest first. Stops at the first connection problem (they wait for the
  * next try); drops a tick the database refuses (locked day, action no longer on that day) and
- * reports it; drops ticks older than 14 days, which the database would refuse anyway.
+ * reports it; drops ticks older than 14 days, which the database refused long ago.
  *
  * G-03 rapid taps (#27, 15 Dec): one send at a time, each reading the queue afresh, and a tick leaves
  * the queue by its own id. Every tap starts a send; a send that started earlier used to write its old
@@ -75,6 +114,7 @@ export function flushTicks(userId: string, now = Date.now(), onSent?: (tick: Pen
 
 async function send(userId: string, now: number, onSent?: (tick: PendingTick) => void | Promise<void>): Promise<FlushResult> {
   const result: FlushResult = { sent: 0, refused: [], offline: false };
+  storeMemory();
   const list = read().sort((a, b) => a.tickedAt.localeCompare(b.tickedAt));
   for (const tick of list.filter((t) => t.userId === userId)) {
     if (now - Date.parse(tick.tickedAt) > FOURTEEN_DAYS) {
@@ -108,7 +148,7 @@ async function send(userId: string, now: number, onSent?: (tick: PendingTick) =>
         }
       }
     }
-    write(read().filter((t) => t.id !== tick.id));
+    remove(tick.id);
   }
   return result;
 }

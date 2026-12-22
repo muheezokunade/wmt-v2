@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, Sheet, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, Sheet, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { bookLeave, cancelLeave, graceKey, graceMessage, requestPardon, useGrace, votePardon } from '../../lib/grace';
@@ -65,15 +66,16 @@ export function Component() {
     <>
       <SubHeader title="Leave and grace" subline="For the days that go wrong" backTo="/you" />
       <div className={s.body}>
+        {notLoaded(grace) ? <LoadError what="your leave days" reads={[grace]} /> : (
         <section className={s.hero} aria-label="Leave days">
           <div className={s.heroLabel}>{month}</div>
           <div className={s.heroNum}>
-            {left}
+            {g ? left : '…'}
             <span className={s.heroUnit}> leave day{left === 1 ? '' : 's'} left</span>
           </div>
           <div className={s.heroLine}>You get 1 leave day a month; an unused day carries over, up to 2.</div>
           <div className={s.pair}>
-            <Button disabled={busy} onClick={() => setPicking((p) => !p)}>
+            <Button disabled={busy || !g} onClick={() => setPicking((p) => !p)}>
               Take a leave day
             </Button>
             {bailable ? (
@@ -106,6 +108,7 @@ export function Component() {
             </p>
           ))}
         </section>
+        )}
 
         {notice && (
           <p className={s.notice} role="status">
@@ -198,7 +201,7 @@ export function Component() {
         <div className={s.row}>
           <span className={s.rowText}>
             <span className={s.rowTitle}>Support plan</span>
-            <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : 'None needed right now'}</span>
+            <span className={s.rowSub}>{g?.support ? `Active${g.support.mentor ? ` with ${g.support.mentor}` : ''}` : g ? 'None needed right now' : '…'}</span>
           </span>
         </div>
         </div>
