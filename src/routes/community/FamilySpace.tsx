@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -91,14 +91,9 @@ export function FamilyPanel() {
     return (
       <section className={s.noFamily}>
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
-        <EmptyState art="family">
-          {space.role === 'owner' || space.role === 'admin' ? (
-            <>
-              You&apos;re not in a family. Admins can see every family in{' '}
-              <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
-            </>
-          ) : "We'll match you with a family within 24 hours."}
-        </EmptyState>
+        {space.role === 'owner' || space.role === 'admin' ? (
+          <EmptyState art="family" action={<ButtonLink variant="secondary" to="/admin/families">See all families</ButtonLink>}>You&apos;re not in a family.</EmptyState>
+        ) : <EmptyState art="family">We&apos;ll match you with a family within 24 hours.</EmptyState>}
       </section>
     );
   }

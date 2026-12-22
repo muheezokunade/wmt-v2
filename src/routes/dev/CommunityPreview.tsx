@@ -128,7 +128,8 @@ export function Component() {
                     body: post.body,
                     author: 'Sample member',
                     anonymous: true,
-                    reasons: ['Possible personal details'],
+                    reasons: ['Possible personal details', 'It says where they work'],
+                    newest: '2026-12-20T10:00:00Z',
                   },
                 ]
           }

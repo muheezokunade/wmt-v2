@@ -153,8 +153,8 @@ describe('Family space (D-07)', () => {
       const view = renderApp('/community/family', { spaces: [{ ...TEST_SPACE, role }] });
       view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
       expect((await screen.findByText(/You're not in a family/)).textContent)
-        .toBe("You're not in a family. Admins can see every family in Admin › Families.");
-      expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
+        .toBe("You're not in a family.");
+      expect(screen.getByRole('link', { name: 'See all families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
       view.unmount();
     }

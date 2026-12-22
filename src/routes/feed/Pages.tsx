@@ -422,6 +422,8 @@ export function Post() {
   return <DetailView detail={query.data} write={write} initials={myInitials} />;
 }
 
+const reportDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
+
 export function ModerationView({
   posts,
   write,
@@ -458,11 +460,15 @@ export function ModerationView({
               </strong>
               <p>{post.body}</p>
               {post.attachment && <PostMedia post={post.id} kind={post.attachment} count={post.images} />}
-              <ul>
-                {post.reasons.map((reason, i) => (
-                  <li key={i}>{reason}</li>
-                ))}
-              </ul>
+              {/* N-49: a person can report a post once, so each reason is one person. */}
+              <div className={s.reported}>
+                <strong>Reported by {post.reasons.length} {post.reasons.length === 1 ? 'person' : 'people'}{post.newest && `${post.reasons.length === 1 ? '' : ', last'} on ${reportDay(post.newest)}`}</strong>
+                <ul aria-label="What they said">
+                  {post.reasons.map((reason, i) => (
+                    <li key={i}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
               <div className={s.actions}>
                 <Button
                   disabled={busy}

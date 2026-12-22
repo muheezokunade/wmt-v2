@@ -47,5 +47,3 @@
 .error { margin: 0 0 6px; color: var(--danger); font-size: var(--fs-meta); }
 
 .noFamily { padding: 24px var(--page-x); }
-/* QA-1g: the way to Admin › Families. */
-.emptyLink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
