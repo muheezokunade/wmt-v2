@@ -23,6 +23,8 @@ it('on a laptop the five tabs come before the page, under the logo, with the cur
   expect(names(nav)).toEqual(['Today', 'Goals', 'Community', 'Grow', 'You']);
   expect(within(nav).getByRole('link', { name: 'You' }).getAttribute('aria-current')).toBe('page');
   expect(before(nav, screen.getByRole('main'))).toBe(true);
+  // Only the bar at the bottom says so: what sits above it (Community's boxes) measures it, and must not measure the menu.
+  expect(document.querySelector('[data-tab-bar]')).toBeNull();
   expect(screen.getByRole('link', { name: 'We Move Tomorrow, Today' }).getAttribute('href')).toBe('/today');
   expect(screen.getAllByRole('navigation', { name: 'Main' })).toHaveLength(1);
 });
@@ -32,6 +34,7 @@ it('on a phone or tablet they stay under the page, with no logo', async () => {
   renderApp('/you');
   const nav = await screen.findByRole('navigation', { name: 'Main' });
   expect(before(screen.getByRole('main'), nav)).toBe(true);
+  expect(document.querySelector('[data-tab-bar]')).toBe(nav);
   expect(screen.queryByRole('link', { name: 'We Move Tomorrow, Today' })).toBeNull();
 });
 

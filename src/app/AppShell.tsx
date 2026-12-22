@@ -35,14 +35,14 @@ export function AppShell() {
       {/* Its place in the grid is kept while it loads, so the screen beside it doesn't jump. */}
       {admin && <Suspense fallback={<div className={s.adminNav} />}><AdminNav /></Suspense>}
       {rail && (
-        <div className={s.rail}>
+        <header className={s.rail}>
           <Link to="/today" className={s.railLogo} aria-label="We Move Tomorrow, Today">
             <span className={s.logoLight}><Logo variant="coloured-on-light" height={48} alt="" /></span>
             <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
           </Link>
           <BottomNav rail />
           <div className={s.railOffline}><OfflineBar on="device" /></div>
-        </div>
+        </header>
       )}
       <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
