@@ -35,7 +35,11 @@ function Join({ code }: { code: string }) {
     joinSpace(code)
       .then(async (spaceId) => {
         rememberSpace(spaceId);
-        await queryClient.invalidateQueries({ queryKey: ['my-spaces'] });
+        // JOIN-ANSWERS: joining may have filled in the name from a saved place, so read the profile again too.
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['profile'], refetchType: 'all' }),
+          queryClient.invalidateQueries({ queryKey: ['my-spaces'] }),
+        ]);
         navigate('/today', { replace: true });
       })
       .catch((err: unknown) =>

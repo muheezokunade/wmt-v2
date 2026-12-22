@@ -1,5 +1,5 @@
 -- JOIN-ANSWERS (#27, Claude 9's walk-through, 22 Dec): the Join page asks for a first name and what to work on, and the
--- welcome asked for both again, empty. Whoever signs up with a saved place (the same email they signed in with) now finds
+-- welcome asked for both again, empty. Whoever signs up with a saved place (the same email they signed in with, confirmed) now finds
 -- them filled in, on any device, and can still change them. Nothing they have already answered is replaced.
 create function private.fill_from_place(p_space uuid, p_user uuid)
 returns void
@@ -13,7 +13,7 @@ declare
 begin
   select r.* into v_place
     from public.website_registrations r
-    join auth.users u on r.email = lower(btrim(u.email))
+    join auth.users u on r.email = lower(btrim(u.email)) and u.email_confirmed_at is not null
    where r.space_id = p_space and u.id = p_user
    order by r.created_at desc limit 1;
   if v_place.id is null then return; end if;

@@ -6,6 +6,7 @@ import { nextInvite, setNext } from '../../app/next';
 import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { mySpacesKey } from '../../lib/spaces';
+import { profileKey } from '../../lib/you';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import { APP_HOST } from '../../lib/spaceHost';
@@ -47,8 +48,12 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
     setFailure(null);
     try {
       await joinOpenSeason();
-      // The app opens in WMT, and the welcome steps start by themselves.
-      if (userId) await queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) });
+      // The app opens in WMT, and the welcome steps start by themselves. JOIN-ANSWERS: joining may have filled in the name
+      // from the saved place, so the profile read before it is out of date.
+      if (userId) await Promise.all([
+        queryClient.invalidateQueries({ queryKey: profileKey(userId), refetchType: 'all' }),
+        queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) }),
+      ]);
       navigate('/today', { replace: true });
     } catch (cause) {
       setFailure(cause instanceof JoinDirectError ? cause.reason : 'unknown');
