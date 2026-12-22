@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practiceRange } from '../../lib/quranMemorise';
@@ -104,10 +104,12 @@ function nextVerse(progress: QuranProgress, memoriseTo: string) {
   return range ? { label: `Practise verse ${verse}`, to: memorisePath(memoriseTo, range) } : null;
 }
 
-export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', place, khatm, sample, logs = [], space = '', user = '', week }: {
+export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/quran/read', memoriseTo = '/grow/quran/memorise', place, khatm, sample, logs = [], space = '', user = '', week, aside }: {
   progress: QuranProgress; save: QuranWrite; revisionTo: string; readerTo?: string; memoriseTo?: string; place?: ReaderPlace;
   /** For the next memorisation step and the last 7 days. */
   logs?: HifdhLog[]; space?: string; user?: string;
+  /** TABLET: what goes under Memorising in the right-hand column (the circle). */
+  aside?: ReactNode;
   /** A sample week, for the preview. */
   week?: Array<{ day: string; pages: number }>;
   /** CARD-02: a khatm she finished in the last two weeks, if she's happy to be offered worship cards. */
@@ -127,8 +129,9 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
   const surah = surahAtPage(progress.page);
 
   return (
-    <>
-      <div data-sky-end="" ref={skyEnd} className={s.hero}>
+    <div className={s.columns}>
+      <div className={s.column}>
+      <div data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero}>
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
         <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'YOUR KHATM · JUZ ' + juzAt(progress.page) + ' OF 30'} value={<>{progress.page}<span className={s.heroUnit}>of 604 pages</span></>} tone="good"
           progress={progress.page / 604 * 100} progressLabel={`${Math.floor(progress.page / 604 * 100)}% of the Qur’an read`}>
@@ -161,6 +164,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         </li>)}</ul>
       </section>}
       {week ? <LastSevenDays week={week} /> : space && user && <ReadingWeek space={space} user={user} today={progress.today} />}
+      </div>
+      <div className={s.column}>
       <h2 className={s.sectionLabel} id="quran-memorising">Memorising</h2>
       <section className={`${s.lookPanel} ${s.lookRows}`} aria-labelledby="quran-memorising">
         {/* UX-GROW (Qur'an home board, N-67): the focus with its ring, its next verse to practise, then Revision and Goals. */}
@@ -207,6 +212,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </QuranForm>
         </div>}
       </section>
-    </>
+      {aside}
+      </div>
+    </div>
   );
 }

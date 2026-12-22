@@ -143,15 +143,17 @@ export function Component() {
       <TabHeader title="Grow" subline="Qur'an, learning and money" unread={0} />
       <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]}
         value={section} onChange={setSection} />
-      {section === 'quran' && <div className={s.body}>
+      {section === 'quran' && <div className={s.body} data-tablet="">
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" memoriseTo="/dev/quran/memorise" place={place}
           khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
-          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
-        <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
-        <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
-          <CircleWorkspace circle={circle}
-            details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
-        </section>
+          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))}
+          aside={<>
+          <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+          <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
+            <CircleWorkspace circle={circle}
+              details={details} user="0" checkTo="/dev/quran/check" memoriseTo="/dev/quran/memorise" />
+          </section>
+          </>} />
       </div>}
       <BottomNav />
     </div>
