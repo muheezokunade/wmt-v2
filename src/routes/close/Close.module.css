@@ -23,7 +23,7 @@
 .must { margin-left: 8px; }
 .muted { font-size: 0.875rem; color: var(--ink-muted); }
 .done { padding-top: 48px; text-align: center; }
-.doneTitle { margin: 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; }
+.doneTitle { margin: 0; font-size: min(1.5rem, 11vw); line-height: 1.875rem; font-weight: 700; }
 .doneLine { margin: 10px 0 24px; font-size: 0.9375rem; color: var(--ink-muted); }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); color: var(--danger); }
 .actions {
