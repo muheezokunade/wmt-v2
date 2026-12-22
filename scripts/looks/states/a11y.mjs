@@ -67,6 +67,13 @@ const faint = () => {
 
 /** Text cut off by its own box, and pieces of text lying on each other. */
 const squeezed = () => {
+  // The space that ends a line can hang past the box's edge. Nobody sees it, so only the words count as cut.
+  const words = (node) => [...node.textContent.matchAll(/\S+/g)].flatMap((word) => {
+    const range = document.createRange();
+    range.setStart(node, word.index);
+    range.setEnd(node, word.index + word[0].length);
+    return [...range.getClientRects()];
+  });
   const out = [];
   const seen = [];
   const walker = document.createTreeWalker(document.getElementById('root'), NodeFilter.SHOW_TEXT);
@@ -88,7 +95,7 @@ const squeezed = () => {
       if (['fixed', 'sticky'].includes(c.position)) pinned = true;
       if (el.offsetWidth <= 2 || el.offsetHeight <= 2) { pinned = true; break; }
       const box = el.getBoundingClientRect();
-      const cutX = ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2);
+      const cutX = ['hidden', 'clip'].includes(c.overflowX) && rects.some((r) => r.right > box.right + 2 || r.left < box.left - 2) && words(node).some((r) => r.right > box.right + 2 || r.left < box.left - 2);
       const cutY = ['hidden', 'clip'].includes(c.overflowY) && rects.some((r) => r.bottom > box.bottom + 3 || r.top < box.top - 3);
       if (cutX || cutY) { out.push(`cut off: "${text.slice(0, 40)}"`); break; }
     }
