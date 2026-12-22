@@ -15,7 +15,7 @@ import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNow } from '../../lib/membership';
+import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
@@ -141,7 +141,7 @@ export function Component() {
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
-  const membership = useMembershipNow(space.id, userId, later);
+  const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
   const buddy = myBuddy(query.data?.family);
@@ -698,6 +698,13 @@ export function Component() {
           <p className={s.notice} role="alert">
             {notice}
           </p>
+        )}
+
+        {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
+        {(notLoaded(missItems) || notLoaded(membershipRead)) && (
+          <LoadError
+            what={notLoaded(missItems) && notLoaded(membershipRead) ? 'your missed days or your membership' : notLoaded(missItems) ? 'your missed days' : 'your membership'}
+            reads={[missItems, membershipRead]} />
         )}
 
         {/* UI audit finding 1: the list comes straight after the hero. The only ink button on the
