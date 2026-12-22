@@ -6,7 +6,9 @@ import { LoadError, Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '..
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
-import { monthFromParam, monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { monthName } from '../../lib/goals';
+import { useMustRule } from '../../lib/today';
+import { count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
@@ -25,6 +27,7 @@ export function Component() {
   const asked = monthFromParam(param);
   const month = asked ?? '';
   const space = useSpace();
+  const mustRule = useMustRule(space.id).data ?? true;
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -66,6 +69,7 @@ export function Component() {
     }
   }
 
+  const noDays = r?.days_counted === 0;
   const hit = r?.goals.filter((g) => g.hit).length ?? 0;
   if (asked && asked !== param) return <Navigate to={`/goals/review/${asked}`} replace />;
   if (!asked) {
@@ -88,22 +92,28 @@ export function Component() {
           notLoaded(recap) ? <LoadError what="your month" reads={[recap]} /> : <ScreenSkeleton label="Loading your month" rows={4} />
         ) : (
           <>
-            <div className={s.heroBleed}>
+            {noDays ? (
+              <p className={s.empty}>{r.goals.length ? `No days counted in ${monthName(month)}${r.ready ? '' : ' yet'}.` : r.ready ? `You had no goals in ${monthName(month)}.` : `You have no goals in ${monthName(month)} yet.`}</p>
+            ) : <div className={s.heroBleed}>
               <Hero
                 label={`${monthLabel(month).toUpperCase()}${r.ready ? '' : ' · SO FAR'}`}
                 value={String(r.days_on_track)}
-                unit={` of ${r.days_counted} days`}
-                line={`on track${r.perfect_days ? ` · ${r.perfect_days} perfect` : ''}${r.goals.length ? ` · ${hit} of ${r.goals.length} goals hit` : ''}`}
+                line={<>
+                  <span className={s.recapOf}>of {count(r.days_counted, 'day')} on track</span>
+                  {[r.perfect_days ? count(r.perfect_days, 'perfect day') : '', r.goals.length ? `${hit} of ${count(r.goals.length, 'goal')} hit` : ''].filter(Boolean).join(' · ')}
+                  {(r.perfect_days > 0 || r.goals.length > 0) && <br />}
+                  {onTrackMeans(mustRule)}
+                </>}
                 large
               />
-            </div>
+            </div>}
             <div>
               {r.goals.map((g) => (
                 <div key={g.id} className={s.goalHead} style={{ cursor: 'default' }}>
                   <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} />
                   <span className={s.goalText}>
                     <span className={s.goalTitle}>
-                      {g.title} <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'HIT' : 'MISSED'}</span>
+                      {g.title} <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span>
                     </span>
                     <span className={s.goalSub}>
                       {g.progress} of {g.target} {g.unit}
@@ -112,7 +122,7 @@ export function Component() {
                 </div>
               ))}
             </div>
-            <p className={s.empty}>A goal is HIT at 80% of its target or more.</p>
+            {r.goals.length > 0 && <p className={s.empty}>A goal counts as hit at 80% of its target.</p>}
             {/* G-WR (Muheez, 3 B): the weekly reviews of the month, and what she wrote in them. */}
             {r.weekly && (
               <section className={s.weekly} aria-label="Weekly reviews">
@@ -133,17 +143,17 @@ export function Component() {
             )}
 
             <label className={s.label} htmlFor="mr-worked">What worked this month?</label>
-            <textarea id="mr-worked" className={s.input} rows={3} maxLength={1000} value={worked} onChange={(e) => setWorked(e.target.value)} />
+            <textarea id="mr-worked" className={s.input} rows={3} maxLength={1000} placeholder="e.g. Praying Fajr before I touched my phone" value={worked} onChange={(e) => setWorked(e.target.value)} />
             <label className={s.label} htmlFor="mr-short">Where did you fall short, and why?</label>
-            <textarea id="mr-short" className={s.input} rows={3} maxLength={1000} value={fellShort} onChange={(e) => setFellShort(e.target.value)} />
+            <textarea id="mr-short" className={s.input} rows={3} maxLength={1000} placeholder="e.g. I skipped evenings because I got home late" value={fellShort} onChange={(e) => setFellShort(e.target.value)} />
             <label className={s.label} htmlFor="mr-change">One thing you'll change next month</label>
-            <textarea id="mr-change" className={s.input} rows={2} maxLength={1000} value={change} onChange={(e) => setChange(e.target.value)} />
+            <textarea id="mr-change" className={s.input} rows={2} maxLength={1000} placeholder="e.g. Read after Asr, not before bed" value={change} onChange={(e) => setChange(e.target.value)} />
             <div className={s.reviewActions}>
               <Button block disabled={busy} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
                 {busy ? 'Saving…' : 'Save review'}
               </Button>
               {/* CARD-02: the month as a card for WhatsApp status. */}
-              <Button
+              {!noDays && <Button
                 block
                 variant="secondary"
                 onClick={() =>
@@ -153,7 +163,7 @@ export function Component() {
                 }
               >
                 Share my month
-              </Button>
+              </Button>}
             </div>
             {notice && (
               <p className={s.empty} role="status">
