@@ -118,6 +118,8 @@ p.foot { padding: 11px 16px; }
 .aside .when, .aside .planTitle { color: var(--ink-muted); }
 .asideTag { flex: none; padding: 1px 9px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); }
 
+.soon { display: flex; gap: 12px; align-items: center; }
+.soonIcon { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--look-accent-text, var(--accent)); }
 .soonTitle { margin: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 700; }
 .family { display: block; padding: 6px 0 4px; color: var(--ink); text-decoration: none; }
 .familyHead { min-height: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; }

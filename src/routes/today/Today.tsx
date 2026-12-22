@@ -839,8 +839,13 @@ export function Component() {
 
         {!family && tmr?.first_day ? (
           <section className={`${s.box} ${s.pad} ${s.soon}`} aria-label="Your buddy and family">
-            <p className={s.soonTitle}>Your buddy and family</p>
-            <p className={s.closedText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+            <span className={s.soonIcon} aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M5 20a7 7 0 0 1 14 0" /></svg>
+            </span>
+            <div>
+              <p className={s.soonTitle}>Your buddy and family</p>
+              <p className={s.closedText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+            </div>
           </section>
         ) : (
           // MY-BUDDY: who their buddy is and what's due.
