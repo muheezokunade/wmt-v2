@@ -1,3 +1,4 @@
+import f from '../feed/Feed.module.css';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Outlet, useNavigate } from 'react-router-dom';
@@ -60,7 +61,7 @@ export function SeasonsTabPreview() {
   const navigate = useNavigate();
   return (
     <CommunityHead tab="seasons" onTab={(id) => navigate({ feed: '/dev/community', family: '/dev/family', voices: '/dev/community/voices', seasons: '/dev/seasons' }[id])} unread={3} initials="AM">
-      <SeasonsTab spaceId={SPACE.id} userId={USER.id} />
+      <div className={f.season}><SeasonsTab spaceId={SPACE.id} userId={USER.id} /></div>
     </CommunityHead>
   );
 }

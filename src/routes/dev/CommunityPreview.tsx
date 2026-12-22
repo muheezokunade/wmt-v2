@@ -8,6 +8,7 @@ import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
 import { PinnedPost } from '../feed/PinnedPost';
 import { WallFilter } from '../feed/WallFilter';
 import { CommunityHead } from '../community/CommunityHead';
+import { FeedColumns } from '../community/FeedColumns';
 import { FamilyStrip } from '../community/FamilyStrip';
 import { VoiceNotes } from '../community/VoiceNotes';
 import type { Family } from '../../lib/families';
@@ -159,10 +160,11 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          {new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
-          <FeedView
+          <FeedColumns family={new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
+            pinned={<PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} />}
+            feed={(pinned) => <FeedView
             kind={wall}
-            above={<><PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} /><WallFilter wall={wall} onWall={setWall} /></>}
+            above={<>{pinned}<WallFilter wall={wall} onWall={setWall} /></>}
             me={{ firstName: 'Aisha', initials: 'A' }}
             onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
             feed={{
@@ -176,7 +178,7 @@ export function Component() {
             onPage={() => {}}
             base={base}
             loadMedia={loadMedia}
-          />
+          />} />
           </CommunityHead>
         </>
       )}

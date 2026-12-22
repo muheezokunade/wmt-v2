@@ -22,7 +22,7 @@ export function CommunityHead({ tab, onTab, unread, initials, children }: {
   children: ReactNode;
 }) {
   return (
-    <TabletColumn>
+    <TabletColumn laptop>
       <TabHeader
         title="Community"
         subline="Your family and all of WMT"
