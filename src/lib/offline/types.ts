@@ -26,13 +26,18 @@ type SendBase = {
   madeAt: number;
   /** How often it was tried and got an answer that was neither yes nor no. */
   attempts: number;
+  /** Only in what waiting() returns: this one isn't on the phone (see Kept), so it goes if the page closes first. */
+  inMemory?: true;
 };
 
 export type TickSend = SendBase & { kind: 'tick'; taskId: string; done: boolean };
 export type EntrySend = SendBase & { kind: 'entry'; spaceId: string; entry: JournalEntry };
 export type Send = TickSend | EntrySend;
 
-/** The database's own word for it, as in ticks.ts and journal.ts. 'too_old' is ours: made over 14 days ago, never sent. */
+/**
+ * The database's own word for it, as in ticks.ts and journal.ts. Two are ours, for work that was never sent:
+ * 'too_old' (a tick made over 14 days ago) and 'replaced' (claimed, but the member had already closed that day again).
+ */
 export type RefusedReason =
   | 'day_locked'
   | 'day_not_started'
@@ -42,7 +47,8 @@ export type RefusedReason =
   | 'not_allowed'
   | 'day_out_of_range'
   | 'wrong_file'
-  | 'too_old';
+  | 'too_old'
+  | 'replaced';
 
 /** Kept, with what the member wrote, until dismissRefused(). A tick here no longer shows as done. */
 export type Refused = { send: Send; reason: RefusedReason; refusedAt: number };
@@ -116,7 +122,7 @@ export interface MemberStore {
   discardUnclaimed(id: string): Promise<void>;
 
   // Saved copies (OFFLINE-2). spaceId null: the member's own, such as the profile.
-  /** False: not saved (full or blocked). Nothing to tell the member; an older read never replaces a newer one. */
+  /** False: not saved (full or blocked). Nothing to tell the member. Only an older `readAt` is ignored; the same one replaces. */
   saveCopy<T>(spaceId: string | null, name: string, value: T, readAt: number): Promise<boolean>;
   copy<T>(spaceId: string | null, name: string): Promise<SavedCopy<T> | null>;
   removeCopy(spaceId: string | null, name: string): Promise<void>;
@@ -124,7 +130,10 @@ export interface MemberStore {
   /** Calls back on every change, in this tab or another. Returns an unsubscribe. */
   subscribe(listener: (event: StoreEvent) => void): () => void;
 
-  /** Removes everything of this member's from the phone, what is waiting included. Ask first if waiting() isn't empty. */
+  /**
+   * Removes everything of this member's from the phone, what is waiting included. Ask first if waiting() isn't empty.
+   * Rejects if the phone didn't confirm it. Safe to run again, also after it was cut off or on a closed store.
+   */
   clear(): Promise<void>;
   /** Lets go of the database. What is stored stays. */
   close(): void;

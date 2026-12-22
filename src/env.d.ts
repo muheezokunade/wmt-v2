@@ -11,6 +11,8 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string;
   /** G-18: 3D medals on You, off unless "true". */
   readonly VITE_MEDALS?: string;
+  /** OFFLINE-1: "true" keeps ticks and journal entries in the phone's own database (src/lib/offline). Off by default. */
+  readonly VITE_OFFLINE?: string;
   /** https://<project-ref>.supabase.co. Set at build time by the deploy workflow. */
   /** 'production' on main deploys; anything else (PR previews, staging-test, local) shows the Staging badge. */
   readonly VITE_WMT_BUILD?: string;
