@@ -122,7 +122,8 @@ describe('PLANS-01: leaving a longer plan (Muheez, option B)', () => {
     open(ACTIVE, { mine: PLANS[3]! });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
     expect(await screen.findByRole('heading', { name: 'Cancel your membership?' })).toBeTruthy();
-    expect(screen.getByText(/^Your access runs to/).textContent).toContain("What you've already paid isn't refunded.");
+    expect(screen.getByText('You keep your access')).toBeTruthy();
+    expect(screen.getByText("What you've already paid isn't refunded")).toBeTruthy();
     expect(screen.queryByText(/for each day/)).toBeNull();
     await user.click(screen.getAllByRole('button', { name: 'Cancel membership' }).at(-1)!);
     expect(membership.cancelMembership).toHaveBeenCalledWith(TEST_SPACE.id, 0);

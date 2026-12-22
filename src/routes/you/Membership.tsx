@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
@@ -386,30 +387,38 @@ export function Component() {
 
         {(cancellable || cancelPhase === 'done') && (
           <section className={`${s.section} ${look.card}`} aria-labelledby="cancel-h">
-            <h2 id="cancel-h">Cancel membership</h2>
+            <h2 id="cancel-h">{cancelPhase === 'asking' || cancelPhase === 'cancelling' ? 'Cancel your membership?' : 'Cancel membership'}</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged to your card.
+                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged{m?.card ? ' to your card' : ''}.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
-                <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
-                  <h3 id="exit-h" className={s.exitTitle}>Cancel your membership?</h3>
-                  {quote.in_trial ? (
-                    <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.
-                      {quote.status === 'active' && ' What you’ve already paid isn’t refunded.'}</p>
-                  ) : (
-                    <p className={s.help}>
-                      Your access runs to {longDate(quote.access_until)}, and nothing more will be charged. What you&apos;ve already paid isn&apos;t refunded.
-                    </p>
-                  )}
-                  <div className={s.exitActions}>
-                    <Button variant="secondary" disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
+                <div className={own.leave} role="group" aria-labelledby="cancel-h">
+                  {/* M-51, the board Muheez approved, without the charge he took away (22 Dec): what happens, a row each
+                      (private.exit_quote and cancel_membership), and two things to try first. */}
+                  <h3 id="exit-if" className={own.leaveTitle}>If you cancel</h3>
+                  <ul className={own.leaveRows} aria-labelledby="exit-if">
+                    <li><span><b>You keep your access</b><span>Until {longDate(quote.access_until)}</span></span></li>
+                    <li><span><b>No more payments</b><span>{m?.card ? "Your card isn't charged again" : 'Nothing more will be charged'}</span></span></li>
+                    {quote.in_trial && quote.status !== 'active'
+                      ? <li><span><b>Nothing to pay</b><span>{sub?.under_notice ? "It's still free for you" : "You're in your free trial"}</span></span></li>
+                      : <li><span><b>No refund</b><span>What you&apos;ve already paid isn&apos;t refunded</span></span></li>}
+                  </ul>
+                  <h3 id="exit-before" className={own.leaveTitle}>Before you go</h3>
+                  <ul className={own.leaveRows} aria-labelledby="exit-before">
+                    <li><Link to="/you/grace/pause"><span><b>Request a pause</b><span>1 to 30 days off, once an admin approves it</span></span><Next /></Link></li>
+                    <li><Link to="/you/grace/comeback"><span><b>Comeback mode</b><span>Up to three actions, for three days</span></span><Next /></Link></li>
+                  </ul>
+                  <div className={own.leaveActions}>
+                    <Button block disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
                       Keep my membership
                     </Button>
-                    <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
-                      {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
-                    </HoldButton>
+                    <div>
+                      <HoldButton block variant="secondary" className={own.leaveNow} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
+                        {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
+                      </HoldButton>
+                    </div>
                   </div>
                 </div>
               )
@@ -431,6 +440,14 @@ export function Component() {
         )}
       </div>
     </>
+  );
+}
+
+function Next() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 5 7 7-7 7" />
+    </svg>
   );
 }
 

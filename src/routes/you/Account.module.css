@@ -9,12 +9,6 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card > :first-child { margin-top: 0; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card ul > :last-child { border-bottom: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .exit {
-  background: var(--look-alert);
-  border-color: var(--look-alert-border);
-  border-radius: var(--look-card-radius, var(--radius-button));
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .exit p { color: var(--ink-soft); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .field {
   background: var(--surface);
   color: var(--ink);

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as membership from '../../lib/membership';
@@ -67,7 +67,8 @@ describe('Membership: join and pay (PAY-02)', () => {
     expect(screen.getByRole('button', { name: 'Pay ₦3,000' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a card' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByText(/It’s still free for you, so there's nothing to pay/)).toBeTruthy();
+    expect((await screen.findByText('Nothing to pay')).nextSibling?.textContent).toBe("It's still free for you");
+    expect(screen.queryByText(/trial/i)).toBeNull();
   });
 
   it('M-53, M-54: a late payment asks for more time in its own card, and Add a card says what it costs', async () => {
@@ -143,7 +144,13 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
     expect(await screen.findByText('There’s no charge for leaving. Nothing changes until you confirm.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel membership' }));
     const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
-    expect(sheet.textContent).toMatch(/Your access runs to .*, and nothing more will be charged\. What you've already paid isn't refunded\./);
+    // M-51: what happens, a row each (the approved board, without the charge that's gone), and two things to try first.
+    const rows = (name: string) => within(within(sheet).getByRole('list', { name })).getAllByRole('listitem').map((li) => li.textContent);
+    expect(rows('If you cancel')).toEqual([
+      expect.stringMatching(/^You keep your accessUntil \d+ \w+ 20\d\d$/), "No more paymentsYour card isn't charged again", "No refundWhat you've already paid isn't refunded"]);
+    expect(rows('Before you go')).toEqual(['Request a pause1 to 30 days off, once an admin approves it', 'Comeback modeUp to three actions, for three days']);
+    expect(within(sheet).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/you/grace/pause', '/you/grace/comeback']);
+    expect(within(sheet).getAllByRole('button').map((b) => b.textContent)).toEqual(['Keep my membership', 'Cancel membership']);
     expect(document.body.textContent).not.toMatch(/early-exit|voice note|\bowe\b/i);
     await user.click(screen.getByRole('button', { name: 'Keep my membership' }));
     expect(screen.queryByRole('group', { name: 'Cancel your membership?' })).toBeNull();
@@ -174,7 +181,11 @@ describe('Membership: next payment and cancel (PAY-06, NO-EXIT-CHARGE)', () => {
     vi.mocked(membership.fetchExitQuote).mockResolvedValue({ ...QUOTE, in_trial: true, days_remaining: 0, amount_kobo: 0, voice_notes: 0 });
     open({ subscription: { id: 's2', status: 'trialing', trial_ends_at: inDays(4), current_period_end: null, next_charge_at: null }, plan: PLAN, card: null, payments: [] });
     await user.click(await screen.findByRole('button', { name: 'Cancel membership' }));
-    expect(await screen.findByText(/You’re in your free trial, so there's nothing to pay\. Your access ends on/)).toBeTruthy();
+    const sheet = await screen.findByRole('group', { name: 'Cancel your membership?' });
+    expect(within(sheet).getByText('Nothing to pay').nextSibling?.textContent).toBe("You're in your free trial");
+    expect(within(sheet).queryByText('No refund')).toBeNull();
+    // No card saved, so nothing is said about one.
+    expect(sheet.textContent).not.toMatch(/card/);
     expect(screen.getByRole('button', { name: 'Cancel membership' })).toBeTruthy();
   });
 
