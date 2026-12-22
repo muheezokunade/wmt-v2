@@ -176,7 +176,7 @@ export function Component() {
             const pct = st?.pct ?? null;
             const paused = Boolean(st?.paused);
             const left = paused ? null : mustLeftWords(st?.must_left);
-            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS, paused });
+            const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS, paused, mustLeft: st?.must_left });
             return (
               <li key={m.userId} className={s.person}>
                 <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />

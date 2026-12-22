@@ -864,6 +864,7 @@ export function Component() {
                       target: data.standard_pct,
                       quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                       quietAfter: QUIET_DAYS,
+                      mustLeft: m.must_left,
                     })}
                   />
                 ))}
