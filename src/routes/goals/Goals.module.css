@@ -42,7 +42,6 @@
   font-size: var(--fs-meta);
   line-height: 1.25rem;
   color: var(--ink-muted);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .actions {
   padding: 0 0 16px 66px;
@@ -127,7 +126,7 @@
   padding: 0 14px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-button);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
@@ -268,8 +267,15 @@ textarea.input,
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+/* The radio button itself is see-through and lies over the answer it stands for, 44px tall for a thumb. */
+.choiceBox { position: relative; display: grid; }
+.choiceInput { position: absolute; inset: -3px 0; z-index: 1; width: 100%; height: calc(100% + 6px); margin: 0; opacity: 0; cursor: pointer; }
+.choiceInput:disabled { cursor: not-allowed; }
+.choiceInput:focus-visible + .choice { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: 2px; }
 .choice {
-  min-height: var(--tap);
+  display: grid;
+  place-items: center;
+  min-height: 38px;
   border: none;
   border-radius: var(--radius-button);
   background: var(--chip);
@@ -277,9 +283,11 @@ textarea.input,
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
-  cursor: pointer;
 }
-.choice[aria-checked='true'] {
+.choiceInput:disabled + .choice {
+  opacity: 0.5;
+}
+.choiceInput:checked + .choice {
   background: var(--ink);
   color: #ffffff;
 }
@@ -361,7 +369,7 @@ textarea.input,
 /* Keep long unbroken goal titles inside the themed card and its summary. */
 
 /* --ink is white in Dusk, where the chosen answer's label was white too. */
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice[aria-checked='true'] {
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .choiceInput:checked + .choice {
   background: var(--look-primary);
   color: var(--look-primary-ink);
 }
@@ -546,8 +554,9 @@ textarea.input,
 .whyInput { font-size: 1rem; line-height: 1.375rem; min-height: calc(2 * 1.375rem + 14px); }
 .goalInput::placeholder,
 .whyInput::placeholder { color: var(--ink-faint); font-weight: inherit; }
+/* These have no box of their own, so the ring keeps clear of the words. */
 .goalInput:focus-visible,
-.whyInput:focus-visible { outline: none; border-bottom: 2px solid var(--look-accent-text, var(--accent)); }
+.whyInput:focus-visible { outline-offset: 5px; }
 
 /* UX-GOALS (M-34): the number is a field between its two buttons, and what it counts is a field of its own. */
 .stepper { display: grid; grid-template-columns: 44px 7rem 44px 1fr; align-items: center; gap: 0 10px; padding: 4px 0 0; }
@@ -603,6 +612,9 @@ textarea.input,
   font-weight: 700;
   letter-spacing: .06em;
 }
+/* The labels carry their own space above; keep the help icon level with the words. */
+.capsLabel + button { translate: 0 9px; }
+.label + button { translate: 0 5px; }
 .addAction {
   display: flex;
   align-items: center;
@@ -611,7 +623,7 @@ textarea.input,
   min-height: var(--button-h, 48px);
   margin-top: 12px;
   border: 1px solid var(--look-secondary-border, var(--field-border));
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-button);
   background: var(--look-secondary, var(--surface));
   color: var(--look-secondary-ink, var(--ink));
   font: inherit;
@@ -645,11 +657,6 @@ textarea.input,
   background: var(--look-nav, var(--surface));
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-}
-.saveButton {
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-primary, var(--ink));
-  color: var(--look-primary-ink, var(--surface));
 }
 .deleteButton { color: var(--danger); }
 
@@ -688,3 +695,9 @@ textarea.input,
 /* Dec-35: a label with its "What's this?" keeps the label's space above and below. */
 .helpRow { margin: 18px 0 8px; }
 .label.inHelp { margin: 0; }
+/* CHANGE-REQUEST: under a saved action outside the window, its latest request and "Request a change". */
+.requestRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.requestLink { color: var(--ink); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+/* One line under each action and its request, none under the card's last. */
+.actionRowWrap:has(+ .requestRow) > .actionRow, .actionRowWrap:has(+ .requestRow) > .actionMore { border-bottom: 0; }
+.actionsCard > .requestRow:last-child { border-bottom: 0; }

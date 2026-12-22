@@ -3,7 +3,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DayArc } from '../../routes/today/DayArc';
 import { TabHeader } from './TabHeader';
+import { Hero } from './Hero';
 import { skyEnd } from './sky';
+import { updateDocumentLook } from '../../lib/looks';
+
+// The skies only exist while looks are on, so the test turns them on itself instead of relying on the machine's setting.
+vi.hoisted(() => { vi.stubEnv('VITE_LOOKS', 'true'); });
 
 const root = document.documentElement;
 const box = (top: number, bottom: number) => ({ top, bottom, left: 0, right: 390, width: 390, height: bottom - top, x: 0, y: top, toJSON: () => null });
@@ -14,6 +19,20 @@ const arc = (
     prayers={[{ label: 'Fajr', hour: 5.5, time: '05:34' }, { label: 'Dhuhr', hour: 12.7, time: '12:42' }, { label: 'Isha', hour: 19.8, time: '19:46' }]}
     tasks={[{ hour: 5.5, done: true }, { hour: 9, done: true }, { hour: 17, done: false }]} />
 );
+
+describe('M-11: one sky for every screen that opens with a big number', () => {
+  it('stands behind those routes, a month or a season included, and nowhere else', () => {
+    const sky = (path: string) => { updateDocumentLook(path, false); return root.dataset.lookSky; };
+    for (const path of ['/you/shop', '/you/grace/', '/goals/plan', '/goals/review/2026-11-01', '/community/seasons/s1']) expect(sky(path), path).toBe('page');
+    for (const path of ['/you/settings', '/goals/g1/edit', '/goals/review', '/admin/members']) expect(sky(path), path).toBeUndefined();
+  });
+  it('ends with the hero that asks for it', () => {
+    const { container, rerender } = render(<Hero label="Coins" value="5" sky />);
+    expect(container.querySelector('[data-sky-end]')).not.toBeNull();
+    rerender(<Hero label="Coins" value="5" />);
+    expect(container.querySelector('[data-sky-end]')).toBeNull();
+  });
+});
 
 describe('TH-01: the sky ends under the top section', () => {
   it('stops the sky at the section’s bottom edge, and forgets it when the section goes', () => {

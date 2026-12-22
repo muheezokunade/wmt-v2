@@ -71,12 +71,12 @@ test('an ayah opens its sheet with translation and tafsir, and it fits the scree
   await page.goto('/dev/quran/read');
   // G-15c c1: on the printed page the ayah-number marker opens the sheet; other taps hide the controls.
   await page.locator('[data-ayah-end][data-key="113:1"]').first().click();
-  const sheet = page.getByRole('dialog', { name: 'Ayah 113:1' });
+  const sheet = page.getByRole('dialog', { name: 'Al-Falaq, ayah 1' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByText('Preview: the translation shows here.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Ibn Kathir' }).click();
+  await sheet.getByRole('button', { name: 'Tafsir' }).click();
   await expect(sheet.getByText(/Preview: the tafsir of 113:1/)).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'Add to revision bank' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Save for revision' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toBeHidden();
@@ -135,4 +135,19 @@ test('listening: repeat an ayah, loop a range, change the speed', async ({ page 
     expect(await field.evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('N-74, P-32: one row of actions on the ayah sheet, and no button opens with a ring', async ({ page }, testInfo) => {
+  await page.goto('/dev/quran/share?ayah=112:1');
+  const sheet = page.getByRole('dialog', { name: 'Al-Ikhlas, ayah 1' });
+  await expect(sheet).toBeFocused();
+  const close = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!;
+  expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+  const actions = sheet.getByRole('group', { name: 'With Al-Ikhlas, ayah 1' }).getByRole('button');
+  await expect(actions).toHaveText(['Tafsir', 'Save for revision', 'Copy', 'Share']);
+  const boxes = await actions.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  if (testInfo.project.name === '390') expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+  expect(Math.min(...boxes.map((box) => box.height))).toBeGreaterThanOrEqual(44);
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

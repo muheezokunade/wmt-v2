@@ -42,6 +42,16 @@ export function peekNext(fallback = '/today'): string {
   }
 }
 
+/** The code of the invite link she opened before signing in, if that's how she got here (M-68). */
+export function nextInvite(): string | null {
+  const code = /^\/invite\/([^/?#]+)/.exec(peekNext(''))?.[1];
+  try {
+    return code ? decodeURIComponent(code) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearNext(): void {
   try {
     window.sessionStorage.removeItem(NEXT_KEY);

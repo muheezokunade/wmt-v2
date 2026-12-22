@@ -35,10 +35,14 @@ import s from './Close.module.css';
  * (D-18), and on the thanks screen.
  */
 export function Component() {
+  const userId = useAuth().user?.id ?? null;
+  // JOURNAL-OWNER: a screen of its own for each member, so nothing typed by one is still here for the next.
+  return <CloseDay key={userId} userId={userId} />;
+}
+
+function CloseDay({ userId }: { userId: string | null }) {
   const space = useSpace();
-  const auth = useAuth();
   const queryClient = useQueryClient();
-  const userId = auth.user?.id ?? null;
   const day = useMyDay(space.id, userId);
   const d = day.data;
   const tomorrow = useTomorrowActions(space.id, Boolean(d));
@@ -61,18 +65,18 @@ export function Component() {
 
   // Pick up a draft for this day (a refresh or a lost connection keeps what was typed).
   useEffect(() => {
-    if (!d) return;
-    const draft = loadDraft(d.day);
+    if (!d || !userId) return;
+    const draft = loadDraft(userId, d.day);
     if (draft) {
       setMood((draft.mood as Mood | null) ?? null);
       setGratitude(draft.gratitude ?? '');
       setReflection(draft.reflection ?? '');
       setShare(draftShare(draft));
     }
-  }, [d]);
+  }, [d, userId]);
   useEffect(() => {
-    if (d) saveDraft({ day: d.day, mood, gratitude, reflection, share_with: share });
-  }, [d, mood, gratitude, reflection, share]);
+    if (d && userId) saveDraft(userId, { day: d.day, mood, gratitude, reflection, share_with: share });
+  }, [d, userId, mood, gratitude, reflection, share]);
 
   if (!d) {
     return (
@@ -95,6 +99,10 @@ export function Component() {
   const prompt = promptFor(d.day, offset);
   const now = new Date();
   const lock = clockIn(d.time_zone, new Date(d.lock_at));
+  // M-12: an empty form closes nothing. One answer is enough, and a recording counts.
+  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
+  // M-12: closing saves the entry; the day itself stays open until its lock.
+  const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`));
   const timeLine = clockIn(d.time_zone, now).toUpperCase();
 
@@ -110,7 +118,7 @@ export function Component() {
   }
 
   async function close() {
-    if (!d) return;
+    if (!d || !userId) return;
     setError(null);
     let voice = voiceId;
     if (mode === 'record' && !voice) {
@@ -129,8 +137,8 @@ export function Component() {
         }
       }
     }
-    queueEntry({ space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
-    const result = await flushEntries();
+    queueEntry(userId, { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
+    const result = await flushEntries(userId);
     // Today's entry joins the past entries and the gratitude count on the thanks screen.
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -152,13 +160,13 @@ export function Component() {
         <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
         <div className={`${s.body} ${s.done}`}>
           <div data-sky-end="" ref={skyEnd}>
-            <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
+            <h2 className={s.doneTitle}>Jazaakumullahu khayran for showing up today.</h2>
             <p className={s.doneLine} role="status">
               {closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."
                 : closed.streak
-                  ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`
-                  : 'Your day is closed.'}
+                  ? `${saved} ${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude.`
+                  : saved}
             </p>
             <ButtonLink to="/today" block>
               Back to Today
@@ -276,7 +284,8 @@ export function Component() {
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
-          <Button className={s.closeButton} block disabled={closing} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
+          {!answered && <p className={s.hint} id="close-hint">Answer at least one question to close your day.</p>}
+          <Button className={s.closeButton} block disabled={closing || !answered} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
             setClosing(true);
             void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
           }}>

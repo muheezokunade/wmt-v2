@@ -46,7 +46,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await check('empty');
     await page.goto('/dev/you/shop-admin');
     await expect(page.getByText('This is your own request. Another admin has to answer it.')).toBeVisible();
+    await page.getByRole('button', { name: 'Decline' }).first().click();
+    await page.getByRole('button', { name: 'Decline and give back 1,000 coins' }).click();
+    await expect(page.getByText('Say why, so Halimah knows.')).toBeVisible();
+    await check('admin-decline');
+    await page.getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: /^Sample bottle/ }).click();
+    await expect(page.getByRole('heading', { name: 'Change this reward' })).toBeInViewport();
     await expect(page.getByRole('form', { name: 'Change Sample bottle' })).toBeVisible();
     await check('admin');
   });

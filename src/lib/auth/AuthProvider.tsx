@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
+import { flushEntries } from '../journalQueue';
 import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
 import { dropPushHere, keepPushHere } from '../pushOff';
@@ -50,6 +51,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('online', settle);
     return () => window.removeEventListener('online', settle);
   }, [push, userId]);
+
+  // JOURNAL-OWNER: what this member closed a day with and couldn't send goes when the app opens and when the connection
+  // is back, as Close your day says it will. Before, it waited until they closed another day.
+  useEffect(() => {
+    if (state.status !== 'signed-in' || !userId) return undefined;
+    const sendWaiting = () => void flushEntries(userId);
+    sendWaiting();
+    window.addEventListener('online', sendWaiting);
+    return () => window.removeEventListener('online', sendWaiting);
+  }, [state.status, userId]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

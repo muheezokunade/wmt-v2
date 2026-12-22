@@ -15,10 +15,10 @@ test('missed day: Today card, bail out of the voice note, send the donation proo
   await expect(page.getByText(/You missed yesterday\. Record your voice note by/)).toBeVisible();
   await page.getByRole('link', { name: 'Record voice note' }).click();
   await expect(page.getByText('You missed a day')).toBeVisible();
-  await expect(page.getByText(/5-minute voice note · due by/)).toBeVisible();
+  await expect(page.getByText(/5-minute voice note · due (today|tomorrow), /)).toBeVisible(); // M-27: with its day
   await checkScreen(page, testInfo, seen, 'missed-voice-note', 'Voice note');
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Use 100 coins instead' }).click();
+  await page.getByRole('dialog', { name: 'Use 100 coins instead?' }).getByRole('button', { name: 'Use 100 coins' }).click();
 
   // Back on Today, the donation is next.
   await expect(page).toHaveURL(/\/today$/);

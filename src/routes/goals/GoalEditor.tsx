@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError } from '../../components/ui';
@@ -42,14 +42,11 @@ import s from './Goals.module.css';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
 import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
+import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionRequests';
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
-  pillar: 'The part of your life this goal is about: Faith, Health, Learning or Work. It colours the goal so you can see your balance at a glance.',
-  goal: 'What you want to achieve this month, in a few words. For example, "Pray all five on time" or "Walk every day".',
-  why: 'Your own reason, in your own words. It shows when you open the goal, to keep you going on the hard days.',
   target: 'A number to aim for by the end of the month and what you are counting, like 150 prayers on time. It shows how far along you are; your days are judged on your daily actions, not on this number.',
-  actions: 'The small things you do to reach the goal. They show on Today for you to tick, and they decide whether each day is on track.',
   must: 'An action you can\'t skip. It shows MUST beside it on Today. If you miss it, the day counts as missed, even if you ticked everything else.',
   amount: 'How much one tick counts toward your target. If your target is 60 pages and this action is "Read 2 pages", each tick counts as 2. Leave it at 1 when each tick is one of what you count.',
 };
@@ -60,7 +57,7 @@ const WHY: Record<string, string> = {
   needs_an_action: 'Add at least one daily action.',
   month_closed: 'That month has ended, so its goals can no longer change.',
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
-  not_a_member: "You're not a member of this Space.",
+  not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',
@@ -104,6 +101,8 @@ export function Component() {
   const [timeFor, setTimeFor] = useState<number | null>(null);
   // GOAL-LOOK: the ⋯ menu, which holds Delete.
   const [menu, setMenu] = useState(false);
+  // CHANGE-REQUEST: her requests, shown on each action they're about.
+  const changeRequests = useMyActionRequests(space.id, Boolean(id && auth.user));
   const motion = useMotion();
   const tick = useTick();
 
@@ -272,7 +271,7 @@ export function Component() {
           </div>
         )}
         {!locked && <>
-        <FieldHelp label={<span className={s.capsLabel} id="pillar-label">Pillar</span>} help={HELP.pillar} />
+        <span className={s.capsLabel} id="pillar-label">Pillar</span>
         <div className={s.pillarTrack} role="radiogroup" aria-labelledby="pillar-label">
           {PILLARS.map((p) => (
             <button
@@ -289,7 +288,7 @@ export function Component() {
           ))}
         </div>
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-title">Your goal</label>} help={HELP.goal} />
+        <label className={s.capsLabel} htmlFor="goal-title">Your goal</label>
         <GrowingText
           id="goal-title"
           className={s.goalInput}
@@ -301,7 +300,7 @@ export function Component() {
           onChange={(e) => { update({ title: e.target.value.replace(/\n/g, ' ') }); }}
         />
 
-        <FieldHelp label={<label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>} help={HELP.why} />
+        <label className={s.capsLabel} htmlFor="goal-why">Why it matters</label>
         <p className={s.help}>What would reaching this goal mean to you?</p>
         <GrowingText
           id="goal-why"
@@ -346,8 +345,8 @@ export function Component() {
         <p className={s.example}>e.g. 150 prayers on time, 12 lessons, 30 days</p>
         </>}
 
-        <FieldHelp label={<span className={s.capsLabel}>Daily actions</span>} help={HELP.actions} />
-        <p className={s.help}>Small things you can show up for. They appear on Today.</p>
+        <span className={s.capsLabel}>Daily actions</span>
+        <p className={s.help}>Small things you can show up for. You tick them on Today, and they decide whether the day counts.</p>
         <div className={s.actionsCard}>
           {draft.actions.length === 0 && (
             <div className={s.actionsEmpty}>
@@ -355,10 +354,26 @@ export function Component() {
               <p>Big goals begin with small actions.</p>
             </div>
           )}
-          {draft.actions.map((action, index) =>
-            openAction === index ? (
+          {draft.actions.map((action, index) => {
+            // CHANGE-REQUEST: outside the window a saved action changes by request; its latest request shows on it.
+            const canRequest = Boolean(draft.id && action.id && !change.allowed);
+            const latest = (changeRequests.data ?? []).find((r) => (r.series_id === action.series_id || r.task_id === action.id) && r.status !== 'cancelled');
+            const requestLine = latest
+              ? latest.status === 'approved' && latest.effective_from
+                ? `${latest.kind === 'delete' ? 'Delete' : 'Change'} approved: from ${dayWord(latest.effective_from)}`
+                : `${latest.kind === 'delete' ? 'Delete' : 'Change'} request: ${STATUS_WORD[latest.status]}`
+              : null;
+            const requestLink = canRequest ? (
+              <div className={s.requestRow}>
+                {requestLine && <span className={s.when}>{requestLine}</span>}
+                <Link className={s.requestLink} to={`/goals/${draft.id}/change/${action.id}?month=${draft.month}`}>
+                  {latest?.status === 'waiting' ? 'See your request' : 'Request a change'}
+                </Link>
+              </div>
+            ) : null;
+            return openAction === index ? (
+              <Fragment key={index}>
               <ActionEditor
-                key={index}
                 action={action}
                 invalid={badAction === index}
                 focus={tapped}
@@ -379,8 +394,11 @@ export function Component() {
                   setOpenAction(null);
                 }}
               />
+              {requestLink}
+              </Fragment>
             ) : (
-              <div key={index} className={s.actionRowWrap}>
+              <Fragment key={index}>
+              <div className={s.actionRowWrap}>
                 <button type="button" className={s.actionRow} onClick={() => { setTapped(true); setOpenAction(index); }}>
                   <span>
                     <span className={s.actionName}>{action.title || 'New action'}</span>
@@ -394,8 +412,10 @@ export function Component() {
                   </button>
                 )}
               </div>
-            ),
-          )}
+              {requestLink}
+              </Fragment>
+            );
+          })}
         </div>
         <button
           type="button"
@@ -469,7 +489,8 @@ function GrowingText(props: ComponentProps<'textarea'>) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fit = () => {
     const el = ref.current;
-    if (!el) return;
+    // With no width for a moment every word is a line of its own, and the box stayed thousands of pixels tall.
+    if (!el?.clientWidth) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   };
@@ -528,7 +549,7 @@ function CalendarIcon() {
   );
 }
 
-function ActionEditor({
+export function ActionEditor({
   action,
   onChange,
   onDone,
@@ -559,8 +580,9 @@ function ActionEditor({
   onChange: (patch: Partial<Action>) => void;
   /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
   onSaveTarget?: (target: string | null) => Promise<void>;
-  onDone: () => void;
-  onRemove: () => void;
+  /** CHANGE-REQUEST: the request screen reuses the fields without Remove / Done. */
+  onDone?: () => void;
+  onRemove?: () => void;
 }) {
   const [savedTarget, setSavedTarget] = useState(() => cleanTarget(saved));
   const [targetBusy, setTargetBusy] = useState(false);
@@ -604,7 +626,8 @@ function ActionEditor({
     </>
   );
   // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
-  const [more, setMore] = useState(false);
+  // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
+  const [more, setMore] = useState(!onDone);
   const set = [
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
@@ -763,14 +786,16 @@ function ActionEditor({
       )}
       </>}
 
-      <div className={s.editorFoot}>
-        <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
-          Remove action
-        </button>
-        <button type="button" className={s.textLink} onClick={onDone}>
-          Done
-        </button>
-      </div>
+      {onRemove && onDone && (
+        <div className={s.editorFoot}>
+          <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
+            Remove action
+          </button>
+          <button type="button" className={s.textLink} onClick={onDone}>
+            Done
+          </button>
+        </div>
+      )}
     </div>
   );
 }

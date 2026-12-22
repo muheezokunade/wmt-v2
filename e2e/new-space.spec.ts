@@ -25,10 +25,12 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Group name' }).fill('a');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('Give it a name of 3 to 60 letters.')).toBeVisible();
-    await check('1-name', 'Name your Space');
-    await page.getByRole('textbox', { name: 'Name' }).fill('Sample Circle');
+    await check('1-name', 'Name your group');
+    await page.getByRole('textbox', { name: 'Group name' }).fill('Sample Circle');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText(/donation/i)).toHaveCount(0);
     await check('2-rules', 'Set the rules');
@@ -39,7 +41,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByText('₦3,000 a month, once approved')).toBeVisible();
     await check('4-invite', 'Invite your people');
-    await page.getByRole('button', { name: 'Make my Space' }).click();
+    await page.getByRole('button', { name: 'Make my group' }).click();
     await expect(page.getByLabel('Invite link')).toHaveValue(/\/invite\/SampleInviteCode$/);
     await check('5-ready', 'Sample Circle is ready');
   });
@@ -52,15 +54,15 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   const seen = watch(page);
   await signIn(page, fixtureSession('space'));
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Start your own Space' }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('We Move Tomorrow 2');
+  await page.getByRole('button', { name: 'Start your own group' }).click();
+  await page.getByRole('textbox', { name: 'Group name' }).fill('We Move Tomorrow 2');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Make my Space' }).click();
+  await page.getByRole('button', { name: 'Make my group' }).click();
   await expect(page.getByRole('alert')).toHaveText(/too close to We Move Tomorrow’s/);
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Back' }).click();
-  await page.getByRole('textbox', { name: 'Name' }).fill('Sample Circle');
+  await page.getByRole('textbox', { name: 'Group name' }).fill('Sample Circle');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Make my Space' }).click();
+  await page.getByRole('button', { name: 'Make my group' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Circle is ready' })).toBeVisible();
   const link = await page.getByLabel('Invite link').inputValue();
   await checkScreen(page, testInfo, seen, 'new-space-made', 'Sample Circle is ready');
@@ -68,7 +70,7 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   // The new Space's own first days, or its Today: either way they're in, not at "you're not in a Space".
   await expect(page).not.toHaveURL(/spaces\/new/);
   await expect(page.locator('h1').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start your own Space' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start your own group' })).toHaveCount(0);
   await checkScreen(page, testInfo, seen, 'new-space-opened');
   // The link it gave is a real one.
   await page.goto(new URL(link).pathname);

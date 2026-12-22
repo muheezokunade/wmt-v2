@@ -16,8 +16,8 @@ const rules = (text) => Object.fromEntries(text.split('; ').map((rule) => [rule.
 describe('AUD-07 Content-Security-Policy', () => {
   const policy = contentSecurityPolicy(env, html);
 
-  it('runs our files, the one script in the page, Paystack and Turnstile, and no other script', () => {
-    expect(rules(policy)['script-src']).toEqual(["'self'", expect.stringMatching(/^'sha256-[A-Za-z0-9+/]{43}='$/), 'https://js.paystack.co',
+  it('runs our files, the two scripts in the page (the look, and the BOOT-RECOVERY guard), Paystack and Turnstile, and no other script', () => {
+    expect(rules(policy)['script-src']).toEqual(["'self'", ...Array(2).fill(expect.stringMatching(/^'sha256-[A-Za-z0-9+/]{43}='$/)), 'https://js.paystack.co',
       'https://checkout.paystack.com', 'https://applepay.cdn-apple.com', 'https://pay.google.com', 'https://challenges.cloudflare.com']);
     expect(rules(policy)['object-src']).toEqual(["'none'"]);
     expect(rules(policy)['frame-ancestors']).toEqual(["'none'"]);

@@ -9,14 +9,6 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card > :first-child { margin-top: 0; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card ul > :last-child { border-bottom: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-  text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: var(--look-band-at);
-  background-size: cover;
-  padding-bottom: var(--look-skyline);
-}
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero > * { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .exit {
   background: var(--look-alert);
   border-color: var(--look-alert-border);
@@ -28,10 +20,3 @@
   color: var(--ink);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .field::placeholder { color: var(--ink-muted); }
-
-/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
-@media (min-width: 700px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
-  }
-}

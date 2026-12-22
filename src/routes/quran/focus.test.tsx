@@ -69,13 +69,13 @@ describe('Focus session', () => {
   it('restores the selected card and records a session once', async () => {
     const first = renderFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
-    await screen.findByRole('region', { name: 'Ayah 1:1' });
+    await screen.findByRole('region', { name: 'Al-Fatihah, ayah 1' });
     fireEvent.click(screen.getByRole('button', { name: 'Next ayah' }));
-    await screen.findByRole('region', { name: 'Ayah 1:2' });
+    await screen.findByRole('region', { name: 'Al-Fatihah, ayah 2' });
     first.unmount();
     const second = renderFocus();
-    await screen.findByRole('region', { name: 'Ayah 1:2' });
-    expect(screen.getByText('1/10 verses · 10%')).toBeTruthy();
+    await screen.findByRole('region', { name: 'Al-Fatihah, ayah 2' });
+    expect(screen.getByText('1/10 ayat · 10%')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'I’m done' }));
     await screen.findByRole('heading', { name: 'Session complete' });
     expect(second.onFinish).toHaveBeenCalledTimes(1);

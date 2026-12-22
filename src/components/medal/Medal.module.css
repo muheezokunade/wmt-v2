@@ -16,7 +16,7 @@
 .canvas.ready { opacity: 1; }
 .canvas:active { cursor: grabbing; }
 .shadow { width: min(48vw, 210px); height: 14px; margin-top: -4px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / 0.26), transparent); }
-.turn { min-height: 44px; margin-top: 10px; padding: 0 18px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
+.turn { min-height: 44px; margin-top: 10px; padding: 0 18px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
 
 /* MEDAL-ART: Muheez's pictures, cut out; a streak's number engraved over its blank; grey at 45% while ahead. */
 .art { position: relative; display: block; width: 100%; aspect-ratio: 1; }

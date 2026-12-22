@@ -47,6 +47,20 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(within(menu).getByText('Its daily actions stop tomorrow. Your history stays.')).toBeTruthy();
   });
 
+  it('a moment with no width leaves the goal and why boxes the height they were', async () => {
+    let width = 358;
+    const size = (name: 'clientWidth' | 'scrollHeight', get: () => number) => vi.spyOn(Element.prototype, name, 'get').mockImplementation(get);
+    size('clientWidth', () => width);
+    size('scrollHeight', () => (width ? 118 : 2692)); // with no width, every word is a line of its own
+    open('/goals/goal-1/edit');
+    const title = await screen.findByLabelText('Your goal');
+    await waitFor(() => expect(title.style.height).toBe('118px'));
+    width = 0;
+    fireEvent(window, new Event('resize'));
+    expect(title.style.height).toBe('118px');
+    vi.restoreAllMocks();
+  });
+
   it('GOAL-LOOK: deleting from the menu still asks first and drops the goal', async () => {
     vi.mocked(goals.dropGoal).mockResolvedValue(undefined as never);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -66,7 +80,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
     expect(screen.getByLabelText('What are you counting?')).toBeTruthy(); // M-34: the unit is a field of its own
     expect(screen.getByText('e.g. 150 prayers on time, 12 lessons, 30 days')).toBeTruthy();
-    expect(screen.getByText('Small things you can show up for. They appear on Today.')).toBeTruthy();
+    expect(screen.getByText('Small things you can show up for. You tick them on Today, and they decide whether the day counts.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
   });

@@ -27,7 +27,6 @@
   line-height: 1.03;
   font-weight: var(--fw-hero);
   letter-spacing: var(--ls-hero);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .large { font-size: min(5rem, 21vw); }
 .unit {
@@ -75,3 +74,7 @@
 .track.marked { position: relative; height: 6px; overflow: visible; background: color-mix(in srgb, var(--ink) 24%, transparent); }
 .track.marked .fill { background: var(--look-accent-text, var(--accent)); }
 .mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+/* P-31: after the looks' own fill, which it replaces. */
+.fill.fill.good { background: var(--look-accent-text, var(--accent)); }
+.fill.fill.near { background: var(--must); }
+.fill.fill.over { background: var(--danger); }

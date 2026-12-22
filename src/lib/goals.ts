@@ -59,6 +59,8 @@ export type Action = {
   excused?: boolean;
   /** A saved action's first day, "YYYY-MM-DD". Never sent back. */
   starts?: string;
+  /** CHANGE-REQUEST: the action across its versions (tasks.series_id), to show her requests on it. */
+  series_id?: string;
 };
 
 export type Goal = {
@@ -301,7 +303,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
+    .select('id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
@@ -313,7 +315,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, series_id: t.series_id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 

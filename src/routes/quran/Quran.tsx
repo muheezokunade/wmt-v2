@@ -2,13 +2,14 @@ import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
 import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
-import { QuranPersonal, QuranRevision } from './Personal';
+import { QuranPersonal } from './Personal';
+import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
 const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle']);
@@ -25,6 +26,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
     ?? quran.data?.circles.find((item) => item.status === 'active');
   const details = useQuranCircle(circle?.id, quran.user);
   const savedAyahs = useRevisionAyahs(quran.space, quran.user, screen === 'revision');
+
+  const revisionReads = circle ? [details, savedAyahs] : [savedAyahs];
 
   const save: QuranWrite = async (action, args) => {
     const data = await writeQuran(action, SPACE_ACTIONS.has(action) ? { ...args, p_space: quran.space } : args);
@@ -45,15 +48,21 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   if (screen === 'revision') return <>
     <SubHeader title="Revision" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
-        checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />
+      {/* What's due can come from a circle check, so nothing is counted until both have answered. */}
+      {revisionReads.some(notLoaded) ? <LoadError what="your revision" reads={revisionReads} />
+        : revisionReads.some((read) => read.data === undefined) ? <p role="status">Loading your revision…</p>
+          : <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
+            checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />}
     </div>
   </>;
 
   if (screen === 'recitation') return <>
     <SubHeader title="Recitation check" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      {!circle || circle.role === 'member' ? <p>This screen is for assigned checkers.</p>
+      {!circle || circle.role === 'member' ? <div className={s.block}>
+          <p>Only circle checkers use this screen.</p>
+          <ButtonLink variant="secondary" to={quranPath()}>Back to Qur’an</ButtonLink>
+        </div>
         : notLoaded(details) ? <LoadError what="the recitations" reads={[details]} />
           : details.data ? <CircleChecks circle={circle} details={details.data} user={quran.user} save={save} />
             : <p role="status">Loading recitations…</p>}

@@ -109,7 +109,7 @@ export function Component() {
             {noDays ? (
               <p className={s.empty}>{r.goals.length ? `No days counted in ${monthName(month)}${r.ready ? '' : ' yet'}.` : r.ready ? `You had no goals in ${monthName(month)}.` : `You have no goals in ${monthName(month)} yet.`}</p>
             ) : <div className={s.heroBleed}>
-              <Hero
+              <Hero sky
                 label={`${monthLabel(month).toUpperCase()}${r.ready ? '' : ' · SO FAR'}`}
                 value={String(r.days_on_track)}
                 line={<>

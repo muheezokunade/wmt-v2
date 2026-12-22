@@ -47,11 +47,11 @@ function open(data: MyDay, gender: 'sister' | 'brother' = 'sister') {
 }
 
 describe('EXCUSED-2 on Today', () => {
-  it('EXCUSED-2-UI-1: during her period: until when, End now, Remember Allah, and her marked actions set aside', async () => {
+  it('EXCUSED-2-UI-1: during her period: until when, End now, Remember Allaah, and her marked actions set aside', async () => {
     open(day(onExcused()));
     expect(await screen.findByText(/until Sat 13 Mar/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'End now' })).toBeTruthy();
-    expect(screen.getByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeTruthy();
     const aside = screen.getByRole('region', { name: 'Set aside for excused days' });
     expect(within(aside).getByText('Read from the Mushaf')).toBeTruthy();
     expect(within(aside).getByText('Set aside for excused days')).toBeTruthy();
