@@ -101,8 +101,8 @@ export function YouPreview() {
             subscription: { id: 'sub-1', status: 'past_due', trial_ends_at: null, current_period_end: inDays(-2), next_charge_at: inDays(1), grace_ends_at: inDays(3) },
             plan, card: null, payments: [],
           }
-        : params.has('plans') && !params.has('paid')
-        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
+        : (params.has('plans') || params.has('trial')) && !params.has('paid')
+        ? { subscription: { id: 'sub-1', status: 'trialing', trial_ends_at: inDays(params.has('trial') ? 7 : 3), current_period_end: null, next_charge_at: null }, plan, card: null, payments: [] }
         : params.has('notice')
         ? { subscription: { id: 'sub-1', status: 'trialing', under_notice: true, trial_ends_at: inDays(24), current_period_end: null, next_charge_at: null }, plan: { ...plan, amount_kobo: 300000 }, card: null, payments: [] }
         : params.has('paid')
@@ -110,7 +110,7 @@ export function YouPreview() {
             subscription: { id: 'sub-1', status: 'active', trial_ends_at: null, current_period_end: inDays(30), next_charge_at: inDays(30) },
             plan,
             card: { card_brand: 'visa', last4: '4081', channel: 'card' },
-            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card' }],
+            payments: [{ id: 'pay-1', amount_kobo: 500000, currency: 'NGN', paid_at: new Date().toISOString(), channel: 'card', kind: 'membership', reference: 'wmt_sample_0001' }],
           }
         : { subscription: null, plan, card: null, payments: [] },
     );
