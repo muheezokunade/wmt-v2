@@ -21,10 +21,12 @@ import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
 import { seedUndoMissed } from './undoMissedSample';
+import { DevAdminFrame } from './DevAdminFrame';
+import { adminCountsKey } from '../../lib/adminPages';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
- * /dev/you?week has a day and its week, for the seven boxes in Dawn and Dusk.
+ * YOU-LOOK: /dev/you?week&member&paid (a member with a week behind them); ?new&member&nobuddy&trial&zero (their first evening).
  * /dev/you (You), /dev/you/settings, /dev/you/delete, /dev/you/free-days, /dev/you/missed-days, /dev/you/slept-off and /dev/you/members. Nothing talks to Supabase.
  * PAY-02: /dev/you/membership (not paid yet; ?paid for an active member with a card and a payment; ?owner for an owner, exempt).
  * MT-05: /dev/you/membership?notice (here before the Space had a price, and choosing).
@@ -39,6 +41,7 @@ import { seedUndoMissed } from './undoMissedSample';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * UX-ADMIN: /dev/you/admin, the admin home (?calm: nothing waiting). Add ?shell to any admin page for the laptop frame.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -76,18 +79,19 @@ export function YouPreview() {
       const day = '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 }, family: null, has_goals: true, plan_month: null,
+        stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 },
+        family: { id: 'fam-1', name: 'Ihsan', members: [{ user_id: 'u1', first_name: 'Abdullah', me: false, buddy: true, pct: 100 }] }, has_goals: true, plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
+      qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], [{ day: '2026-12-11', status: 'met' }, { day: '2026-12-12', status: 'leave' }, { day: '2026-12-13', status: 'met' }, { day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
       // Nothing earned yet: the day has loaded, and it's all zeros. M-46: on /dev/you/history, today is four days
       // after the sample's last closed day, so the calendar shows days not counted, and today.
       const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
-        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,
+        stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: params.has('new'), plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
+      qc.setQueryData(['my-last-days', SPACE.id, USER.id, day], []);
     }
     // MY-BUDDY: Abdullah is the buddy; ?nobuddy has none; ?support has only a support pair, which isn't a buddy.
     qc.setQueryData(['my-family', SPACE.id, USER.id], {
@@ -95,6 +99,7 @@ export function YouPreview() {
       members: [{ userId: 'me', firstName: 'Muheez', gender: 'brother' }, { userId: 'u1', firstName: 'Abdullah', gender: 'brother' }],
       pairs: params.has('nobuddy') ? [] : [{ id: 'pair-1', a: 'me', b: 'u1', kind: params.has('support') ? 'support' : 'buddy' }],
     });
+    qc.setQueryData(['grace', SPACE.id, 'left', USER.id], 2); // YOU-LOOK: the leave days on the row
     const plan = { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 };
     const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
     qc.setQueryData(
@@ -204,6 +209,15 @@ export function YouPreview() {
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
+    // UX-ADMIN: the admin home's "Needs you" (?calm: nothing waiting).
+    const calm = params.has('calm');
+    // ?unread: no count could be read (a weak connection).
+    const none = { missed: null, extensions: null, pauses: null, changes: null, problems: null, shop: null };
+    for (const owner of [true, false]) {
+      qc.setQueryData([...adminCountsKey(SPACE.id), params.has('shop'), owner], params.has('unread') ? none : calm
+        ? { missed: 0, extensions: owner ? 0 : null, pauses: 0, changes: 0, problems: 0, shop: params.has('shop') ? 0 : null }
+        : { missed: 3, extensions: owner ? 2 : null, pauses: 1, changes: 1, problems: 2, shop: params.has('shop') ? 1 : null });
+    }
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;
   });
@@ -212,9 +226,9 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div data-wmt-app-main="" style={{ maxWidth: window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600, margin: '0 auto' }}>
+          <DevAdminFrame maxWidth={window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600}>
             <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
-          </div>
+          </DevAdminFrame>
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>

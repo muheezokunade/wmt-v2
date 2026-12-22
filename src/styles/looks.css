@@ -155,9 +155,9 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
-/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
+/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today,
    Community and Qur’an keep theirs until their redesign. */
-html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"]) {
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"], [data-look-sky="you"]) {
   --look-skyline: max(7.5rem, calc(.1956 * min(100vw, 600px) + 58px));
 }
 @media (min-width: 480px) {

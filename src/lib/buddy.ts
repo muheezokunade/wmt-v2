@@ -21,8 +21,6 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
   return { userId: m.user_id, firstName: m.first_name?.trim() || 'Your buddy', familyName: familyTitle(family.name), pct: m.pct };
 }
 
-/** "Aisha · Falah family": the You row's line. */
-export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
 /** "90% done today", or a plain line when the buddy's day can't be shown (no actions, or they haven't agreed to share). */
 export const buddyProgress = (pct: number | null) => (pct === null ? 'No progress to show today' : `${pct}% done today`);
