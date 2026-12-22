@@ -55,9 +55,10 @@ describe('weekly review helpers (G-WR)', () => {
 });
 
 describe('Weekly review on Goals (G-WR)', () => {
-  it('shows nothing while the Space has it switched off, and keeps the month review link', async () => {
+  it('shows nothing while the Space has it switched off, and says when the month review opens (N-38)', async () => {
     goalsTab({ enabled: false });
-    expect(await screen.findByRole('link', { name: 'Review March' })).toBeTruthy();
+    expect(await screen.findByText('Your March review opens Mon 29 Mar.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Review March' })).toBeNull();
     expect(screen.queryByText('Weekly review · Sunday')).toBeNull();
   });
   it('on Sunday, offers the review; the month review waits for the month\'s last 3 days', async () => {
@@ -116,10 +117,11 @@ describe('Weekly review page (G-WR)', () => {
     expect(await screen.findByText(/Your weekly review opens on Sunday/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save my review' })).toBeNull();
   });
-  it('says it isn\'t on when the Space has it off', async () => {
+  it('M-31: when it\'s off, says it isn\'t open yet and goes back to Goals', async () => {
     const view = renderApp('/goals/week');
     view.queryClient.setQueryData(KEY, { enabled: false });
-    expect(await screen.findByText(/isn.t on in this Space yet/)).toBeTruthy();
+    expect(await screen.findByText(/^The weekly review isn.t open yet\.$/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Goals' }).getAttribute('href')).toBe('/goals');
   });
 });
 

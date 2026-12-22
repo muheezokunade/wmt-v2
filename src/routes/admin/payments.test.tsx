@@ -1,9 +1,13 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { adminPaymentsCsv } from '../../lib/adminPayments';
+import { adminPaymentsCsv, memberStanding, toSortOut } from '../../lib/adminPayments';
 import { samplePayments } from '../dev/paymentsFixture';
-import { PaymentsScreen } from './Payments';
+import { MemoryRouter } from 'react-router-dom';
+import { PaymentsScreen as Screen, SortOut } from './Payments';
+
+const PaymentsScreen = (props: Parameters<typeof Screen>[0]) => <MemoryRouter><Screen {...props} /></MemoryRouter>;
+const item = (text: string) => screen.getByText(text).closest('li')!;
 
 afterEach(cleanup);
 
@@ -30,50 +34,101 @@ it('escapes CSV cells including spreadsheet formulas and preserves numeric minor
   expect(csv).toContain('"Early-exit fee"');
 });
 
-describe('PAY-05: the nightly check with Paystack on Admin Payments (audit, 6 Dec)', () => {
-  it('says when everything matches, and lists a payment Paystack has that WMT lacks', async () => {
-    const { ReconciliationReport } = await import('./Payments');
-    const base = { id: 'r1', run_at: '2027-03-10T00:30:00Z', paystack_count: 12, wmt_count: 12, missing_in_paystack: [], amount_mismatch: [] };
-    const { rerender } = render(<ReconciliationReport report={{ ...base, ok: true, missing_in_wmt: [] }} />);
-    expect(screen.getByText(/Everything matches: 12 on Paystack, 12 in WMT\./)).toBeTruthy();
-    rerender(<ReconciliationReport report={{ ...base, ok: false, wmt_count: 11, missing_in_wmt: [{ reference: 'wmt_abc123', amount_kobo: 500000, paid_at: '2027-03-09T18:00:00Z' }] }} />);
-    expect(screen.getByText('1 to look at.', { exact: false })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Paid on Paystack, missing in WMT (1)' })).toBeTruthy();
-    expect(screen.getByText('wmt_abc123')).toBeTruthy();
-    rerender(<ReconciliationReport report={null} />);
-    expect(screen.getByText(/No check has run yet/)).toBeTruthy();
-  });
-});
+const REPORT = { id: 'r1', run_at: '2027-03-10T00:30:00Z', paystack_count: 12, wmt_count: 12, missing_in_wmt: [], missing_in_paystack: [], amount_mismatch: [] };
 
-describe('F-09: status differences in the nightly check with Paystack', () => {
-  it('lists a payment whose status differs, and one whose invoice is still open, and counts them', async () => {
-    const { ReconciliationReport } = await import('./Payments');
-    render(<ReconciliationReport report={{
-      id: 'r2', run_at: '2027-04-11T00:32:00Z', paystack_count: 3, wmt_count: 3, ok: false,
-      missing_in_wmt: [], missing_in_paystack: [], amount_mismatch: [],
+describe('M-61: the nightly check with Paystack (PAY-05, F-09)', () => {
+  it('is one line when everything matches, and before the first check', () => {
+    const { rerender } = render(<SortOut report={{ ...REPORT, ok: true }} />);
+    expect(screen.getByRole('status').textContent).toBe('Checked 10 Mar, 1:30am. All payments match.');
+    expect(screen.queryByRole('heading')).toBeNull();
+    rerender(<SortOut report={null} />);
+    expect(screen.getByText('No check with Paystack has run yet. It runs every night at 1:30am.')).toBeTruthy();
+  });
+
+  it('counts what is waiting, and gives each one its amount, what it means and one next step', () => {
+    render(<SortOut report={{ ...REPORT, ok: false,
+      missing_in_wmt: [{ reference: 'wmt_abc123', amount_kobo: 500000, paid_at: '2027-03-09T18:00:00Z' }],
       status_mismatch: [
         { reference: 'wmt_rev1', paystack_status: 'reversed', wmt_status: 'success', invoice_status: 'paid' },
         { reference: 'wmt_inv1', paystack_status: 'success', wmt_status: 'success', invoice_status: 'open' },
       ],
+      possible_duplicate: [{ reference: 'wmt_second', amount_kobo: 500000, paid_at: '2027-04-10T09:05:00Z', other_reference: 'wmt_first' }],
     }} />);
-    expect(screen.getByText('2 to look at.', { exact: false })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Different status (2)' })).toBeTruthy();
-    expect(screen.getByText(/Paystack reversed, WMT paid$/)).toBeTruthy();
-    expect(screen.getByText(/Paystack paid, WMT paid, invoice open$/)).toBeTruthy();
+    expect(screen.getByRole('heading').textContent).toBe('To sort out 4');
+    const missing = item('Paid on Paystack, not recorded here');
+    expect(missing).toBe(screen.getAllByRole('listitem')[0]);
+    expect(missing.textContent).toContain('We don’t know who paid');
+    expect(missing.textContent).toContain('₦5,000.00 · 9 Mar 2027');
+    expect(missing.querySelector('a')?.getAttribute('href')).toBe('https://dashboard.paystack.com/#/transactions');
+    expect(item('Paystack says reversed, we say paid')).toBeTruthy();
+    expect(item('Paystack says paid, we say paid').textContent).toContain('Its invoice is open.');
+    expect(item('May have paid twice').textContent).toContain('The other is wmt_first.');
+  });
+
+  it('names the member, opens them, and copies the reference', async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    render(<SortOut report={{ ...REPORT, ok: false, possible_duplicate: [{ reference: 'fixture-payment', amount_kobo: 500000 }] }}
+      payments={samplePayments.payments} names={new Map([['mariam', 'Mariam']])} onMember={open} />);
+    await user.click(screen.getByRole('button', { name: 'Copy the reference fixture-payment' }));
+    expect(await navigator.clipboard.readText()).toBe('fixture-payment');
+    expect(await screen.findByText('Copied')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Open Mariam' }));
+    expect(open).toHaveBeenCalledWith('mariam');
+  });
+
+  it('leaves out what has been put right since, never suggests Mark paid for a payment we hold as pending, and lists each once', () => {
+    const paid = samplePayments.payments[0]!;
+    const report = { ...REPORT, ok: false, missing_in_wmt: [{ reference: 'fixture-payment', amount_kobo: 500000 }],
+      possible_duplicate: [{ reference: 'fixture-payment', amount_kobo: 500000 }] };
+    expect(toSortOut([{ ...paid, status: 'reversed' }], report)).toEqual([]);
+    expect(toSortOut([paid], { ...report, possible_duplicate: [] })).toEqual([]);
+    const [pending, ...rest] = toSortOut([{ ...paid, status: 'pending' }], report);
+    expect(rest).toEqual([]);
+    expect(pending).toMatchObject({ user: 'mariam', what: 'Paid on Paystack, still pending here', urgent: true, action: 'paystack' });
+    expect(pending?.why).toContain('Mark paid won’t take this reference');
+  });
+
+  it.each(['failed', 'abandoned'])('puts a payment Paystack took and we hold as %s with the urgent ones: the member may be locked out', (status) => {
+    const paid = samplePayments.payments[0]!;
+    const items = toSortOut([{ ...paid, id: 'twice', reference: 'twice', duplicate: true }, { ...paid, status }], { ...REPORT, ok: false,
+      status_mismatch: [{ reference: paid.reference, paystack_status: 'success', wmt_status: status, invoice_status: 'open' }] });
+    expect(items.map((i) => i.what)).toEqual([`Paid on Paystack, ${status} here`, 'Paid twice']);
+    expect(items[0]).toMatchObject({ user: 'mariam', urgent: true, action: 'paystack' });
+    expect(items[0]!.why).toContain('They may be without access');
+  });
+
+  it('leaves a reversed payment where it was: nobody is waiting for access', () => {
+    const [reversed] = toSortOut([], { ...REPORT, ok: false, status_mismatch: [{ reference: 'r', paystack_status: 'reversed', wmt_status: 'success', invoice_status: 'paid' }] });
+    expect(reversed).toMatchObject({ what: 'Paystack says reversed, we say paid', urgent: false });
+  });
+
+  it('puts a dispute waiting for an answer with the urgent ones, and not one that is with the bank', () => {
+    const paid = samplePayments.payments[0]!;
+    const twice = { ...paid, id: 'b', reference: 'b', duplicate: true };
+    expect(toSortOut([twice, { ...paid, dispute: 'awaiting-merchant-feedback' }], null).map((i) => i.what)).toEqual(['Dispute to answer', 'Paid twice']);
+    for (const dispute of ['awaiting-bank-feedback', 'resolved: merchant-accepted']) expect(toSortOut([{ ...paid, dispute }], null)).toEqual([]);
   });
 });
 
-describe('PAY-05: possible duplicates in the nightly check with Paystack', () => {
-  it('lists the second payment with the one it may duplicate, and counts it', async () => {
-    const { ReconciliationReport } = await import('./Payments');
-    render(<ReconciliationReport report={{
-      id: 'r3', run_at: '2027-04-11T00:32:00Z', paystack_count: 2, wmt_count: 2, ok: false,
-      missing_in_wmt: [], missing_in_paystack: [], amount_mismatch: [], status_mismatch: [],
-      possible_duplicate: [{ reference: 'wmt_second', amount_kobo: 500000, paid_at: '2027-04-10T09:05:00Z', other_reference: 'wmt_first' }],
-    }} />);
-    expect(screen.getByText('1 to look at.', { exact: false })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Possible duplicates (1)' })).toBeTruthy();
-    expect(screen.getByText('wmt_second').closest('li')?.textContent).toContain('₦5,000.00, after wmt_first');
+describe('M-62: who needs attention', () => {
+  const NOW = Date.parse('2026-12-22T10:00:00Z');
+  const member = { ...samplePayments.members[0]!, paid_until: '2026-12-20', next_payment: null };
+  const at = (over: object) => { const m = memberStanding({ ...member, ...over }, (iso) => iso.slice(5, 10), NOW); return [m.word, m.tone, m.fact]; };
+  it('says the status, and the date that matters', () => {
+    expect(at({ subscription: 'blocked' })).toEqual(['Blocked', 'bad', 'Due since 12-20']);
+    expect(at({ subscription: 'past_due', paid_until: null })).toEqual(['Past due', 'warn', 'First payment due']);
+    expect(at({ subscription: 'active', paid_until: '2027-01-21' })).toEqual(['Paid', 'ok', 'Paid until 01-21']);
+    expect(at({ subscription: 'active', next_payment: '2026-12-28' })).toEqual(['Paid', 'ok', 'Has until 12-28 to pay']);
+    expect(at({ subscription: 'trialing', paid_until: null })).toEqual(['Trial', 'quiet', '']);
+    expect(at({ subscription: null, paid_until: null })).toEqual(['No paid plan', 'quiet', '']);
+    expect(at({ membership: 'left', subscription: 'blocked' })).toEqual(['Left', 'quiet', '']);
+  });
+  it('lists blocked, past due and cancelled first, and counts the ones to act on', () => {
+    const people = ['active', null, 'cancelled', 'past_due', 'blocked'].map((subscription, i) => ({ ...member, id: `m${i}`, name: `Member ${i}`, subscription }));
+    render(<PaymentsScreen data={{ members: people, payments: [], exits: [] }} owner={false} actions={{ mark: vi.fn(), refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    expect(screen.getByText('2 need attention')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Member/ }).map((row) => /Member \d/.exec(row.textContent!)![0])).toEqual(['Member 4', 'Member 3', 'Member 2', 'Member 0', 'Member 1']);
   });
 });
 
@@ -82,9 +137,9 @@ describe('F18-11: a payment that arrived after the member cancelled', () => {
     const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
     const data = { ...samplePayments, payments: samplePayments.payments.map((p) => ({ ...p, after_cancel: true })) };
     render(<PaymentsScreen data={data} owner={false} testMode actions={actions} onExport={vi.fn()} />);
-    expect(screen.getByRole('status').textContent).toContain('1 payment arrived after the member cancelled');
-    await userEvent.setup().click(screen.getByRole('button', { name: /Mariam/ }));
-    expect(screen.getByText(/Paid after the member cancelled\. It didn't restart her membership: refund it by hand\./)).toBeTruthy();
+    expect(item('Paid after cancelling').textContent).toContain('Mariam');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open Mariam' }));
+    expect(screen.getByText(/Paid after the member cancelled\. It didn't restart the membership: refund it by hand\./)).toBeTruthy();
     expect(screen.getByText('Refund payment')).toBeTruthy();
   });
 });
@@ -94,13 +149,13 @@ describe('F18-12: two checkouts open at once, both paid', () => {
     const actions = { mark: vi.fn(), refund: vi.fn(), settle: vi.fn() };
     const data = { ...samplePayments, payments: samplePayments.payments.map((p) => ({ ...p, possible_duplicate: true, duplicate: true })) };
     const view = render(<PaymentsScreen data={data} owner={false} testMode actions={actions} onExport={vi.fn()} />);
-    expect(screen.getByRole('status').textContent).toBe("1 payment was made twice for the same month. Refund the second by hand from the member's payments.");
-    await userEvent.setup().click(screen.getByRole('button', { name: /Mariam/ }));
+    expect(item('Paid twice').textContent).toContain('this one didn’t add a month');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open Mariam' }));
     expect(screen.getByText("Paid twice: two checkouts were open. This one didn't add a month: refund it by hand.")).toBeTruthy();
     expect(screen.queryByText('Possible duplicate payment.')).toBeNull();
     expect(screen.getByText('Refund payment')).toBeTruthy();
     view.rerender(<PaymentsScreen data={{ ...data, payments: data.payments.map((p) => ({ ...p, status: 'reversed', refundable: false, refund: 'processed' })) }} owner={false} testMode actions={actions} onExport={vi.fn()} />);
-    expect(screen.queryByText(/made twice for the same month/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: /To sort out/ })).toBeNull();
     expect(screen.queryByText(/Paid twice/)).toBeNull();
   });
 });
