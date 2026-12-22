@@ -11,7 +11,7 @@ import {
 } from '../../lib/seasonJoin';
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
-import { JOIN_NOW_URL, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { Footer, SiteNav } from './Website';
 import s from './Website.module.css';
@@ -136,7 +136,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
         ) : step === 3 ? (
           <>
             <h1>Your place is saved</h1>
-            <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>
+            {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
             {group && (
               <a
                 className={s.button}
@@ -147,9 +147,11 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 Join the WhatsApp group
               </a>
             )}
-            <a className={s.ghost} href="/goal-setting-night.ics">
-              Add to my calendar
-            </a>
+            {beforeLaunch() && (
+              <a className={s.ghost} href="/goal-setting-night.ics">
+                Add to my calendar
+              </a>
+            )}
             <Link className={s.ghost} to="/">
               Back to WMT
             </Link>
@@ -247,9 +249,11 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 </button>
               )}
             </form>
-            <p className={s.center}>
-              Goal-Setting Night · Wed 30 Dec · 8:30pm WAT
-            </p>
+            {beforeLaunch() && (
+              <p className={s.center}>
+                Goal-Setting Night · Wed 30 Dec · 8:30pm WAT
+              </p>
+            )}
             <p className={s.center}>
               Already a member? <Link to="/signin">Sign in</Link> ·{' '}
               <Link to="/privacy">Privacy</Link>

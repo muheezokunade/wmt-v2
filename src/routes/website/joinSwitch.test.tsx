@@ -92,6 +92,22 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     join();
     expect(await screen.findByRole('heading', { level: 1, name: 'Save your place' })).toBeTruthy();
   });
+  it.each([['on the night', '2026-12-30T22:59:00Z', true], ['from midnight in Lagos', '2026-12-30T23:00:00Z', false]])('%s, the form and "Your place is saved" name the Goal-Setting Night or not', async (_when, now, named) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+    vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
+    vi.stubGlobal('fetch', async (url: string) => (String(url).endsWith('/rpc/season_open') ? Response.json(true) : Response.json({ ok: true })));
+    const { container } = join();
+    fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
+    expect(/Goal-Setting Night/.test(container.textContent!)).toBe(named);
+    fireEvent.change(screen.getByLabelText('WhatsApp number'), { target: { value: '0801 234 5678' } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'example@example.test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save my place' }));
+    await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
+    expect(/Goal-Setting Night/.test(container.textContent!)).toBe(named);
+    expect(screen.queryByRole('link', { name: 'Add to my calendar' }) !== null).toBe(named);
+  });
   it('no connection: what it was last time on this device, and closed before launch on a new one', async () => {
     answer = 'offline';
     const first = join();
