@@ -1,8 +1,13 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { cspPlugin } from './scripts/security/csp';
+import { todayPreload } from './scripts/build/todayPreload';
+
+// TODAY-FAST: the parts of supabase-js this app doesn't use, and what stands in for them.
+const unusedSupabase = ['@supabase/realtime-js', '@supabase/storage-js', '@supabase/functions-js'];
 
 let looksEnabled = false;
 let buildEnv: Record<string, string | undefined> = {};
@@ -31,6 +36,7 @@ export default defineConfig({
           : [];
       },
     },
+    todayPreload(),
     cspPlugin(() => buildEnv),
     // Service worker (F-04): precaches the app shell so it opens offline and installs as an app.
     // The manifest is our own public/manifest.webmanifest (DS-02), so the plugin does not write one.
@@ -56,8 +62,13 @@ export default defineConfig({
       },
     }),
   ],
+  resolve: {
+    alias: unusedSupabase.map((find) => ({ find, replacement: fileURLToPath(new URL('./src/lib/supabaseUnused.ts', import.meta.url)) })),
+  },
   build: {
     target: 'es2022',
+    // Vite 8's CSS minifier drops prefixes and writes newer syntax unless it's told which phones to keep working.
+    cssTarget: ['es2022', 'safari15', 'ios15'],
     sourcemap: true,
   },
   test: {
