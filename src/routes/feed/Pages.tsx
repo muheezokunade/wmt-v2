@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { TabletColumn } from '../community/TabletColumn';
 import { uploadFile } from '../../lib/files';
@@ -82,7 +82,14 @@ export function NewPostView({
   const [error, setError] = useState('');
   const attached = voice !== null || photos.length > 0;
   const canBeAnonymous = kind === 'rant' || kind === 'dua';
+  /** The kind picked while something only a rant can have is attached: ask before it's thrown away. */
+  const [asking, setAsking] = useState<CommunityKind | null>(null);
   function pick(next: CommunityKind) {
+    if ((attached || record) && next !== 'rant') setAsking(next);
+    else change(next);
+  }
+  function change(next: CommunityKind) {
+    setAsking(null);
     setKind(next);
     setVoice(null);
     setPhotos([]);
@@ -154,7 +161,7 @@ export function NewPostView({
   const bar = useRef<HTMLDivElement>(null);
   useAboveTabBar(bar);
   const words = kind ? prompts[kind] : unpicked;
-  // Only a rant holds photos or a voice note, so adding one before picking a type picks Rant.
+  // Only a rant holds photos or a voice note, so adding a photo before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
@@ -222,9 +229,9 @@ export function NewPostView({
                 <PhotoIcon size={20} /><span aria-hidden="true">{photos.length ? 'Add another' : 'Add photos'}</span>
               </label>
             )}
-            {mayAttach && !voice && !record && photos.length === 0 && (
+            {kind === 'rant' && !voice && !record && photos.length === 0 && (
               <button type="button" className={c.tool} aria-label="Record a voice rant"
-                disabled={preparingPhoto || busy} onClick={() => { setKind('rant'); setRecord(true); }}>
+                disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
                 <MicIcon size={20} /><span aria-hidden="true">Voice rant</span>
               </button>
             )}
@@ -296,6 +303,12 @@ export function NewPostView({
           </button>
         </div>
       </form>
+      {asking && (
+        <Sheet title="Remove what you attached?" closeLabel="Keep my rant" onClose={() => setAsking(null)}>
+          <p className={c.ask}>Only a rant can have photos or a voice note. Remove them?</p>
+          <Button block onClick={() => change(asking)}>Remove and change</Button>
+        </Sheet>
+      )}
     </div></TabletColumn>
   );
 }

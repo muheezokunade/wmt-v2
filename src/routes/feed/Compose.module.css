@@ -91,3 +91,4 @@
 @media (min-width: 48em) and (max-width: 1023.98px) {
   .publishBar { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
 }
+.ask { margin: 0 0 16px; }

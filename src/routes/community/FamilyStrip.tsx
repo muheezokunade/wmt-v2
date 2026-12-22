@@ -13,11 +13,14 @@ export const onTrackCount = (family: Family, live: FamilySpaceData | null | unde
   family.members.filter((m) => statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user) === 'onTrack').length;
 
 /** The top of the feed: the family's day at a glance, and the way into the Family tab. */
-export function FamilyStrip({ family, live, loading, user, to }: {
+export function FamilyStrip({ family, live, loading, user, to, missed }: {
   family: Family | null | undefined; live: FamilySpaceData | null | undefined; loading: boolean; user: string | null; to: string;
+  /** My buddy, when they missed a day and I owe them a voice note. */
+  missed?: string | null;
 }) {
   const ready = family && !loading;
-  const faces = family ? [...family.members.filter((m) => m.userId === user), ...family.members.filter((m) => m.userId !== user)].slice(0, 5) : [];
+  const rank = (id: string) => (id === user ? 0 : id === missed ? 1 : 2);
+  const faces = family ? [...family.members].sort((a, b) => rank(a.userId) - rank(b.userId)).slice(0, 5) : [];
   return (
     <section className={s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
@@ -28,7 +31,7 @@ export function FamilyStrip({ family, live, loading, user, to }: {
         {ready
           ? faces.map((m) => (
               <StoryCircle key={m.userId} size="sm" me={m.userId === user} name={m.userId === user ? 'You' : (m.firstName ?? 'Member')} face={initials(m.firstName)}
-                status={statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user)} to={to} />
+                status={m.userId === missed ? 'missed' : statusOf(live?.members.find((x) => x.user_id === m.userId), m.userId === user)} to={to} />
             ))
           : Array.from({ length: 5 }, (_, i) => (
               <span key={i} className={s.skeleton} aria-hidden="true"><Skeleton className={s.skeletonFace} /><Skeleton className={s.skeletonLine} /></span>

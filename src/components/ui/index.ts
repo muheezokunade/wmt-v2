@@ -15,7 +15,7 @@ export { Hero, type HeroTint } from './Hero';
 export { Comment, KindIcon, PostCard } from './PostCard';
 export { Row, Tag, type TagKind } from './Row';
 export { StoryCircle } from './StoryCircle';
-export { storyStatus, type StoryStatus } from './storyStatus';
+export { STORY_WORD, storyStatus, type StoryStatus } from './storyStatus';
 export { ScreenSkeleton, Skeleton } from './Skeleton';
 export { SegmentedControl } from './SegmentedControl';
 export { SubHeader } from './SubHeader';
