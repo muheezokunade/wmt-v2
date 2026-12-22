@@ -31,6 +31,7 @@
   padding: 12px var(--page-x) calc(12px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line); background: var(--surface);
 }
+.hint { margin: 0 0 8px; font-size: var(--fs-meta); color: var(--ink-muted); text-align: center; }
 .pastRow { margin-top: 24px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
 /* D-18: who to share with, and the history. */
