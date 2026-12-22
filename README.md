@@ -37,7 +37,7 @@ npm run dev
 ## How work lands
 
 - One tracker task per branch and pull request. Never push straight to `main`.
-- Every pull request runs CI (`.github/workflows/ci.yml`: type check, lint, tests, build, a 200 KB budget on first-route JavaScript) and gets a Cloudflare Pages preview link.
+- Every pull request runs CI (`.github/workflows/ci.yml`: type check, lint, tests, build, a 200 KB budget on the JavaScript to open the app) and gets a Cloudflare Pages preview link.
 - Test every change at 390, 820 and 1440 px wide before the task is marked Done.
 - Never use real member data or live Paystack keys in staging.
 
