@@ -32,6 +32,8 @@ import {
 import { MemberGender } from "./MemberGender";
 import { useAuth } from "../../lib/auth";
 import { DeactivateMember, ReactivateMember } from "./MemberActive";
+import { ROLE_WORD } from "../../lib/memberRole";
+import { MemberRole } from "./MemberRole";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -244,6 +246,7 @@ export function Component() {
                 everyone={all}
                 spaceId={space.id}
                 mayDeactivate={current.user_id !== me && current.role !== "owner" && (current.role !== "admin" || space.role === "owner")}
+                canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -334,6 +337,7 @@ function MemberDetail({
   everyone,
   spaceId,
   mayDeactivate,
+  canSetRole,
   families,
   onChanged,
 }: {
@@ -342,6 +346,7 @@ function MemberDetail({
   spaceId: string;
   /** DEACTIVATE: never oneself or the owner; an admin only by the owner. */
   mayDeactivate: boolean;
+  canSetRole: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -413,6 +418,8 @@ function MemberDetail({
       </p>
 
       <dl className={s.facts}>
+        <dt>Role</dt>
+        <dd>{ROLE_WORD[m.role]}</dd>
         <dt>Buddy</dt>
         <dd>{m.buddy_name ?? "None"}</dd>
         <dt>Belt and XP</dt>
@@ -505,6 +512,11 @@ function MemberDetail({
           </div>
 
           <MemberGender member={m} spaceId={spaceId} onChanged={onChanged} />
+
+          {/* ADMIN-ROLE: the owner only, and never the owner's own role. */}
+          {canSetRole && m.role !== "owner" && (
+            <MemberRole member={m} spaceId={spaceId} onChanged={onChanged} />
+          )}
 
           {family && (
             <>
