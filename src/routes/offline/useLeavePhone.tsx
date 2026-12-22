@@ -1,11 +1,11 @@
 import { Suspense, lazy, useCallback, useState, type ReactNode } from 'react';
 import { signOut } from '../../lib/auth';
 import { useOfflineNow } from '../../lib/offline/open/context';
-import { leavePhone } from '../../lib/offline/open/leave';
-import { readBox, type WaitingItem } from '../../lib/offline/open/box';
-import { unfinished, type Unfinished } from '../../lib/offline/open/unfinished';
+import type { WaitingItem } from '../../lib/offline/open/box';
+import type { Unfinished } from '../../lib/offline/open/unfinished';
 
-/** Seldom needed, and signing out is in the app's first download. */
+/** Seldom needed, and signing out is in the app's first download. The app's files are all on the phone, so both open offline. */
+const leaving = () => import('../../lib/offline/open/leaving');
 const UnsentSheet = lazy(() => import('./UnsentSheet').then((m) => ({ default: m.UnsentSheet })));
 
 /** How long signing out waits for unsent work to go. After that she decides. */
@@ -32,7 +32,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
   const go = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
     try {
-      if (store) await leavePhone(store, end);
+      if (store) await (await leaving()).leavePhone(store, end);
       else await end();
       setAsking(null);
       done();
@@ -48,6 +48,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
   /** What the server still doesn't have after a last try, or none. Fails when the phone can't say. */
   const trySending = useCallback(async (): Promise<WaitingItem[]> => {
     if (!store) return [];
+    const { readBox } = await leaving();
     const waiting = async () => (await readBox(store)).waiting;
     if (!(await waiting()).length) return [];
     if (navigator.onLine && sender) {
@@ -60,7 +61,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
     setBusy(true);
     // null: the store can't be read. That isn't "nothing waiting": she is told, and can still sign out.
     const left = await trySending().catch(() => null);
-    const open = store ? unfinished(store.memberId) : [];
+    const open = store ? await leaving().then((m) => m.unfinished(store.memberId), () => []) : [];
     if (left === null || left.length || open.length) { setAsking({ left, open, done, onFailed }); setBusy(false); return; }
     await go(done, onFailed);
   }, [go, store, trySending]);

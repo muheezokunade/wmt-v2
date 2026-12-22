@@ -5,7 +5,6 @@ import { freshAccessToken, type AuthUser } from '../../auth/session';
 import type { MemberStore, Sender } from '../types';
 import { OfflineContext, useNoConnection } from './context';
 import type { OpenOffline } from './kit';
-import { tidyPhone } from './leave';
 import { openPass } from './pass';
 
 /** Connected, but Today hasn't come after this long: the copy is shown meanwhile. The same wait as "Reconnecting" (SESS-01). */
@@ -67,7 +66,7 @@ export function OfflineOpen({ open, keepSending, children }: { open: OpenOffline
       else void client.invalidateQueries();
     }
     setOpened(undefined);
-    void tidyPhone(open);
+    void import('./leave').then((m) => m.tidyPhone(open)).catch(() => undefined); // Not in the first download, and not urgent.
   }, [auth.status, signedIn, client, open]);
 
   // Signed in, but the first read is slow or can't get out: show the copy meanwhile. The same pass is needed.

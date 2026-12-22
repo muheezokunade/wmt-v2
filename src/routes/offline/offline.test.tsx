@@ -86,8 +86,8 @@ describe('OFFLINE-5: signing out', () => {
   it('nothing waiting: signs out at once', async () => {
     const { end, done, out } = await show(kitWith({}));
     await out();
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1));
     expect(end).toHaveBeenCalledTimes(1);
-    expect(done).toHaveBeenCalledTimes(1);
   });
 
   it('unsent work and no connection: warns, and staying loses nothing', async () => {

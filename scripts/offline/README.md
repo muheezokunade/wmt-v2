@@ -4,7 +4,7 @@ For OFFLINE-2, 3 and 5 until they are connected. A made-up Supabase (`server.mjs
 
 **`connect.patch` is the real connection,** ready for after the release of 22 December: opening (`App.tsx`, `supabase.ts`), the
 line (`AppShell.tsx`), every way to sign out, Today's sentence the next morning, and `e2e/journal-owner.spec.ts` for the
-switch. Written on this branch with `tonight-2` (`a8f5cec8`) and Claude 6's half, `offline-store` (`a2b567c2`), merged in.
+switch. Written on this branch with `tonight-2` (`a8f5cec8`) and Claude 6's half, `offline-store` (`c69c1f18`), merged in.
 
 1. Merge `main`, then `offline-store`, then `git apply --3way scripts/offline/connect.patch`. If `offline-store` doesn't have
    the release yet, six files clash, only because #766 is in both: `git merge-file` with `7a8cbe8f` as the base settles all but
@@ -17,3 +17,5 @@ The pictures put work in the stand-in store. On this branch without `main`: `git
 `VITE_STAND_IN=true` as well, then `OUT=/tmp/pictures node scripts/offline/pictures.mjs`.
 
 **The app's own browser tests on a build with the switch on:** set `OFFLINE_ON=1` for `journal-owner` and `tick-storage`.
+
+**Size, as CI measures it** (22 December, limit 230 KB for Today): `tonight-2` 226.6, switched off 228.2, switched on 233.1.
