@@ -63,9 +63,9 @@ export function ScheduleFields({ schedule }: { schedule?: Schedule }) {
       <fieldset>
         <legend>Study days</legend>
         <FieldHelp label="Weekdays" help="Pick the same number of weekdays as your weekly plan." />
-        <div className={s.actions}>
+        <div className={s.days}>
           {courseWeekdays.map((day, index) => (
-            <label key={day}><input name="weekday" type="checkbox" value={index + 1} defaultChecked={schedule?.weekdays.includes(index + 1)} /> {day}</label>
+            <label key={day}><input name="weekday" type="checkbox" value={index + 1} defaultChecked={schedule?.weekdays.includes(index + 1)} />{day}</label>
           ))}
         </div>
       </fieldset>

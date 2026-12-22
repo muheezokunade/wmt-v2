@@ -15,6 +15,7 @@
 .line { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9375rem; }
 .line > span:first-child { flex: 1; }
 .link {
+  display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap);
   padding: 0; border: none; background: none; font: inherit; font-size: var(--fs-meta);
   font-weight: 600; color: var(--danger); cursor: pointer;
 }
