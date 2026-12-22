@@ -1,25 +1,26 @@
 diff --git a/src/App.tsx b/src/App.tsx
-index b02e50e..5e9557f 100644
+index b02e50e..9b1323a 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
-@@ -6,6 +6,11 @@ import { routes } from './app/routes';
+@@ -6,6 +6,12 @@ import { routes } from './app/routes';
  import { UpdateBar } from './app/UpdateBar';
  import { AuthProvider } from './lib/auth';
  import { queryClient } from './lib/queryClient';
-+import { offlineOn } from './lib/offline/open/context';
++import { offlineOn, openOffline } from './lib/offline';
 +import { OfflineOpen } from './lib/offline/open/OfflineOpen';
 +import { standIn } from './lib/offline/open/standIn';
-+const kit = offlineOn ? standIn('trial') : null;
-+if (kit) kit.answer = () => ({ status: 'offline' });
++const pretend = standIn('trial');
++pretend.answer = () => ({ status: 'offline' });
++const open = import.meta.env.VITE_STAND_IN === 'true' ? pretend.open : openOffline;
  import { LOOK_CHANGED_EVENT, looksEnabled, updateDocumentLook } from './lib/looks';
  
  const router = createBrowserRouter(routes);
-@@ -42,7 +47,7 @@ export function App() {
+@@ -42,7 +48,7 @@ export function App() {
    return (
      <QueryClientProvider client={queryClient}>
        <AuthProvider>
 -        <RouterProvider router={router} />
-+        {kit ? <OfflineOpen kit={kit}><RouterProvider router={router} /></OfflineOpen> : <RouterProvider router={router} />}
++        {offlineOn ? <OfflineOpen open={open}><RouterProvider router={router} /></OfflineOpen> : <RouterProvider router={router} />}
          <UpdateBar />
        </AuthProvider>
      </QueryClientProvider>
@@ -44,13 +45,13 @@ index e8fd4ed..64639d1 100644
          </div>
        )}
 diff --git a/src/lib/supabase.ts b/src/lib/supabase.ts
-index bdaef7c..148f3f9 100644
+index bdaef7c..1561bd5 100644
 --- a/src/lib/supabase.ts
 +++ b/src/lib/supabase.ts
 @@ -1,5 +1,7 @@
  import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  import { memberFetch } from './auth/fetch';
-+import { offlineOn } from './offline/open/context';
++import { offlineOn } from './offline';
 +import { noteSignIn } from './offline/open/pass';
  import { AUTH_STORAGE_KEY, authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
  

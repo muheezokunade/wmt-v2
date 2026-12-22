@@ -21,6 +21,16 @@ async function phone(shared = false) {
   return { ctx, p, srv, cut, expire, errs };
 }
 const today = (p, ms = 12000) => p.getByRole('checkbox', { name: /Read a page/ }).waitFor({ timeout: ms }).then(() => true, () => false);
+/** Everything the phone keeps for this address, as one text: localStorage and every database. */
+const kept = (p) => p.evaluate(async () => {
+  const all = [JSON.stringify(Object.entries(localStorage))];
+  for (const { name } of await indexedDB.databases()) {
+    const db = await new Promise((res, rej) => { const r = indexedDB.open(name); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    for (const table of db.objectStoreNames) all.push(name, JSON.stringify(await new Promise((res) => { const r = db.transaction(table).objectStore(table).getAll(); r.onsuccess = () => res(r.result); })));
+    db.close();
+  }
+  return all.join('\n');
+});
 const text = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300));
 const on = process.env.OFF !== '1';
 
@@ -37,7 +47,9 @@ const on = process.env.OFF !== '1';
     let loads = 0; p.on('load', () => loads++);
     await cut('up'); await p.waitForTimeout(3000);
     let sent = srv.ticks.length; for (let i = 0; i < 40 && !srv.ticks.length; i++) await p.waitForTimeout(500);
-    ok(`4 back online: sent once, no reload (${srv.ticks.length} sent, ${loads} loads)`, srv.ticks.length === 1 && loads === 0);
+    // Until ticks.ts is connected, its old queue sends too. The server ignores a repeat with the same id.
+    const ids = new Set(srv.ticks.map((t) => t.p_mutation));
+    ok(`4 back online: one change, no reload (${srv.ticks.length} sends, ${ids.size} id, ${loads} loads)`, ids.size === 1 && loads === 0, JSON.stringify(srv.ticks));
     await p.waitForTimeout(1500);
     ok('5 the line has gone', (await p.getByText(/offline|Last updated/).count()) === 0, await text(p));
     // Refused while away.
@@ -47,7 +59,7 @@ const on = process.env.OFF !== '1';
     ok('6 back online and refused: sign in', /signin/.test(p.url()), p.url());
     await cut('down'); await p.goto(BASE + '/today'); await p.waitForTimeout(6000);
     ok('7 after a refusal nothing opens offline', !(await today(p, 500)), await text(p));
-    ok('8 and her copies are gone', !(await p.evaluate(() => localStorage.getItem('trial') ?? '')).includes('Walk 6,000'));
+    ok('8 and her copies are gone', !(await kept(p)).includes('Walk 6,000'));
   }
   ok('9 no page errors', !errs.length, errs.join('\n')); await ctx.close(); }
 
@@ -66,17 +78,18 @@ for (const [name, exp] of [['a token that still works', false], ['an expired tok
   ok(`11 "connected" but nothing gets through, ${name}: ${on ? 'opens' : 'as now'} (${Date.now() - t} ms)`, up === on, await text(p)); await p.screenshot({ path: out + `hang-${exp}.png` }); await ctx.close(); }
 
 if (on) { const { ctx, p, cut } = await phone(true);
-  ok('12 shared device: nothing kept', !(await p.evaluate(() => localStorage.getItem('trial') ?? '')).includes('Walk 6,000')); await ctx.close(); }
+  ok('12 shared device: nothing kept', !(await kept(p)).includes('Walk 6,000')); await ctx.close(); }
 
 if (on) { const { ctx, p, cut } = await phone();
-  await p.evaluate((id) => { const t = JSON.parse(localStorage.getItem('trial')); t[id].waiting = [{ kind: 'tick', id: 'w1', taskId: 't1', done: true, spaceId: null, day: '2026-12-22', madeAt: Date.now(), attempts: 0 }]; localStorage.setItem('trial', JSON.stringify(t)); }, user.id);
-  await cut('down'); await p.goto(BASE + '/you'); await p.getByRole('button', { name: 'Sign out', exact: true }).click();
+  ok('   (the copy is there before)', (await kept(p)).includes('Walk 6,000'));
+  await cut('down'); await p.getByRole('checkbox', { name: /Walk 6,000/ }).click(); await p.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click(); await p.waitForTimeout(500);
+  ok('   (and the tick is on the phone)', /"t1"/.test(await kept(p))); await p.goto(BASE + '/you'); await p.getByRole('button', { name: 'Sign out', exact: true }).click();
   const dlg = p.getByRole('dialog'); await dlg.waitFor({ timeout: 5000 }).catch(() => {});
   ok('13 signing out with unsent work warns, and names it', (await dlg.innerText().catch(() => '')).includes('Walk 6,000 steps'), await text(p));
   await p.screenshot({ path: out + 'signout.png' });
-  await dlg.getByRole('button', { name: 'Stay signed in' }).click(); ok('14 staying keeps everything', (await p.evaluate(() => localStorage.getItem('trial'))).includes('"w1"'));
+  await dlg.getByRole('button', { name: 'Stay signed in' }).click(); ok('14 staying keeps everything', /"t1"/.test(await kept(p)) && !/signin/.test(p.url()));
   await p.getByRole('button', { name: 'Sign out', exact: true }).click(); await dlg.getByRole('button', { name: /Sign out and lose it/ }).click();
   await p.waitForURL(/signin/, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1000);
-  const left = await p.evaluate(() => Object.keys(localStorage).map((k) => `${k}=${localStorage.getItem(k)}`).filter((x) => x.includes('Walk') || x.includes('0fa502') || /^wmt\.(space|pending|offline)/.test(x)));
+  const left = (await kept(p)).split('\n').filter((x) => /Walk|"t1"|0fa502|wmt\.space/.test(x));
   ok('15 signed out offline: nothing of hers is left', /signin/.test(p.url()) && !left.length, p.url() + ' ' + left.join(' | ').slice(0, 400)); await ctx.close(); }
 await b.close(); console.log(bad ? `${bad} failed` : 'all passed');
