@@ -78,7 +78,7 @@ describe('First 10 days (D-11)', () => {
     // for it: read at once, it was '' under CI's load (main and #625, 20 Dec).
     await waitFor(() => expect((screen.getByLabelText('What should we call you?') as HTMLInputElement).value).toBe('Amina'));
     // M-23: Brother or Sister is already set, so it's said, not asked.
-    expect(screen.getByText(/You’re joining as a/).textContent).toBe('You’re joining as a Sister. Your buddy will be a sister too. Not right? Tell an admin.');
+    expect(screen.getByText(/We have you as a/).textContent).toBe('We have you as a Sister. Not right? Tell an admin.');
     expect(screen.queryByRole('radio')).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: /18 or over/ }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
