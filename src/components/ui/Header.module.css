@@ -238,7 +238,8 @@
   color: var(--look-secondary-ink, var(--ink));
   font-weight: 600;
 }
-.pillTabs .tab[aria-selected='true'] {
+.pillTabs .tab[aria-selected='true'],
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .pillTabs .tab[aria-selected='true'] { /* P-13: no orange edge under the chosen pill */
   border-color: transparent;
   background: var(--look-primary, var(--ink));
   color: var(--look-primary-ink, var(--surface));

@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, FieldHelp, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { Button, Comment, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -17,6 +17,8 @@ import {
   type ReviewPost,
 } from '../../lib/community';
 import { PostMedia } from './PostMedia';
+import { useMyInitials } from '../../lib/you';
+import { PersonIcon, ShareIcon } from '../../components/ui/icons';
 import { FeedCard, type PhotoPost } from './Feed';
 import s from './Feed.module.css';
 import c from './Compose.module.css';
@@ -26,17 +28,20 @@ const VoiceRecorder = lazy(() => import('../../components/VoiceRecorder').then((
 const MAX_POST = 2000;
 
 /** RANT-COMPOSE: each wall's title, prompt and colour in the composer (Muheez, 19 Dec). */
-const prompts: Record<CommunityKind, { title: string; emoji: string; big: string; small: string; foot: string }> = {
-  rant: { title: 'New rant', emoji: '🔥', big: 'What’s on your mind?', small: 'Let it out. This is your space.', foot: 'Take your time. Find your words.' },
-  dua: { title: 'New du’a request', emoji: '🤲', big: 'What should we pray for?', small: 'Share your du’a request. The community will make du’a for you.', foot: 'Allaah hears every du’a.' },
-  wins: { title: 'New win', emoji: '🏆', big: 'What did you win today?', small: 'Big or small, share it. Your win can lift someone else.', foot: 'Alhamdulillah for every step.' },
-  deeds: { title: 'New good deed', emoji: '🌱', big: 'What good did you do?', small: 'Inspire someone else to do good too.', foot: 'Small deeds, done consistently.' },
-  announcement: { title: 'New announcement', emoji: '📣', big: 'What’s the news?', small: 'Everyone in WMT will see this.', foot: 'Keep it clear and short.' },
+const prompts: Record<CommunityKind, { title: string; big: string; small: string }> = {
+  rant: { title: 'New rant', big: 'What’s on your mind?', small: 'Let it out. This is your space.' },
+  dua: { title: 'New du’a request', big: 'What should we pray for?', small: 'Share your du’a request. The community will make du’a for you.' },
+  wins: { title: 'New win', big: 'What did you win today?', small: 'Big or small, share it. Your win can lift someone else.' },
+  deeds: { title: 'New good deed', big: 'What good did you do?', small: 'Inspire someone else to do good too.' },
+  announcement: { title: 'New announcement', big: 'What’s the news?', small: 'Everyone in WMT will see this.' },
 };
+
+/** N-42: opened from "+" with no type picked yet. */
+const unpicked = { title: 'New post', big: 'What’s on your mind?', small: 'Pick what kind of post it is, then write.' };
 
 const types: { value: CommunityKind; label: string }[] = [
   { value: 'rant', label: 'Rant' },
-  { value: 'dua', label: 'Du’a request' },
+  { value: 'dua', label: 'Du’a' },
   { value: 'wins', label: 'Win' },
   { value: 'deeds', label: 'Good deed' },
   { value: 'announcement', label: 'Announcement' },
@@ -57,11 +62,11 @@ export function NewPostView({
 }) {
   const [search] = useSearchParams();
   const navigate = useNavigate();
-  const [kind, setKind] = useState<CommunityKind>(
+  const [kind, setKind] = useState<CommunityKind | null>(
     () =>
       types.find(
         (x) => x.value === search.get('kind') && (canModerate || x.value !== 'announcement'),
-      )?.value ?? 'rant',
+      )?.value ?? null,
   );
   const [id] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
@@ -75,8 +80,15 @@ export function NewPostView({
   const [error, setError] = useState('');
   const attached = voice !== null || photos.length > 0;
   const canBeAnonymous = kind === 'rant' || kind === 'dua';
+  function pick(next: CommunityKind) {
+    setKind(next);
+    setVoice(null);
+    setPhotos([]);
+    setRecord(false);
+  }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!kind) return;
     setBusy(true);
     setError('');
     const data = new FormData(event.currentTarget);
@@ -133,11 +145,14 @@ export function NewPostView({
     }
   }
   const [text, setText] = useState('');
+  // A rant or a du'a starts anonymous (N-42). Once the member has chosen, changing the type keeps that choice.
   const [anonymous, setAnonymous] = useState(true);
   const [audience, setAudience] = useState<'space' | 'family'>('space');
   const form = useRef<HTMLFormElement>(null);
-  const words = prompts[kind];
-  const ready = text.trim().length >= 2 || (kind === 'rant' && attached);
+  const words = kind ? prompts[kind] : unpicked;
+  // Only a rant holds photos or a voice note, so adding one before picking a type picks Rant.
+  const mayAttach = kind === 'rant' || kind === null;
+  const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add a photo';
   return (
     <div className={c.page}>
@@ -151,6 +166,16 @@ export function NewPostView({
         </button>
       </header>
       <form id="new-post" ref={form} className={c.form} onSubmit={submit}>
+        <fieldset className={c.types} disabled={preparingPhoto || busy}>
+          <legend>What kind of post is it?</legend>
+          {types.filter((x) => canModerate || x.value !== 'announcement').map((x) => (
+            <label key={x.value} className={`${c.type} ${c[x.value]}`}>
+              <input type="radio" name="kind" value={x.value} checked={kind === x.value} onChange={() => pick(x.value)} />
+              {x.value !== 'announcement' && <KindIcon kind={x.value} />}
+              {x.label}
+            </label>
+          ))}
+        </fieldset>
         {canBeAnonymous && (
           <div className={c.who}>
             <span className={c.whoIcon} aria-hidden="true">
@@ -178,32 +203,8 @@ export function NewPostView({
               <option value="family">My family only</option>
             </select>
           </label>
-          <label className={c.chip}>
-            <span aria-hidden="true">{words.emoji}</span>
-            {types.find((x) => x.value === kind)?.label}
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-            <select
-              aria-label="Post type"
-              value={kind}
-              disabled={preparingPhoto || busy}
-              onChange={(e) => {
-                setKind(e.target.value as CommunityKind);
-                setVoice(null);
-                setPhotos([]);
-                setRecord(false);
-              }}
-            >
-              {types
-                .filter((x) => canModerate || x.value !== 'announcement')
-                .map((x) => (
-                  <option key={x.value} value={x.value}>
-                    {x.label}
-                  </option>
-                ))}
-            </select>
-          </label>
         </div>
-        <div className={`${c.box} ${c[kind]}`}>
+        <div className={kind ? `${c.box} ${c[kind]}` : c.box}>
           {!text && (
             <div className={c.hint} aria-hidden="true">
               <p className={c.hintBig}>{words.big}</p>
@@ -222,10 +223,9 @@ export function NewPostView({
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <p className={c.boxFoot}>{words.foot}</p>
         </div>
         <div className={c.tools}>
-          {kind === 'rant' && !voice && !record && photos.length < 4 && (
+          {mayAttach && !voice && !record && photos.length < 4 && (
             <label className={c.tool} title={photoLabel}>
               <input id="post-photo" className={c.file} type="file" accept="image/jpeg,image/png,image/webp" multiple
                 aria-label={photoLabel}
@@ -234,6 +234,7 @@ export function NewPostView({
                   const input = event.currentTarget;
                   const files = Array.from(input.files ?? []);
                   if (!files.length) return;
+                  setKind('rant');
                   setPreparingPhoto(true);
                   setError('');
                   try {
@@ -251,14 +252,14 @@ export function NewPostView({
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></svg>
             </label>
           )}
-          {kind === 'rant' && !voice && !record && photos.length === 0 && (
+          {mayAttach && !voice && !record && photos.length === 0 && (
             <button type="button" className={c.tool} aria-label="Record a voice rant" title="Record a voice rant"
-              disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
+              disabled={preparingPhoto || busy} onClick={() => { setKind('rant'); setRecord(true); }}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg>
             </button>
           )}
           <span className={c.count} data-near={text.length > MAX_POST - 100 || undefined} aria-live="polite">
-            {text.length === 1 ? '1 character' : `${text.length} characters`}
+            {text.length.toLocaleString('en-GB')} / {MAX_POST.toLocaleString('en-GB')}
           </span>
         </div>
         {kind === 'rant' && (photos.length > 0 || record || voice) && (
@@ -326,8 +327,11 @@ export function DetailView({
   write,
   base = '/community',
   loadMedia,
+  initials = '',
 }: {
   detail: PostDetail;
+  /** The member's own, beside the comment box. */
+  initials?: string;
   write: CommunityWrite;
   base?: string;
   loadMedia?: (post: string, n: number) => Promise<Blob>;
@@ -335,6 +339,27 @@ export function DetailView({
   const [parent, setParent] = useState<CommunityReply | null>(null);
   const [id, setId] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The box grows with the words, up to its max-height.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = '';
+    if (draft) el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft]);
+  // The row sits on top of the tab bar, which is taller at large text sizes.
+  const row = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    const bar = document.querySelector('nav[aria-label="Main"]');
+    if (!bar || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => row.current?.style.setProperty('--tab-bar', `${bar.getBoundingClientRect().height}px`));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+  const answer = (reply: CommunityReply | null) => {
+    setParent(reply);
+    box.current?.focus();
+  };
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -361,48 +386,28 @@ export function DetailView({
     <>
       <SubHeader title="Post" backTo={base} />
       <div className={s.body}>
-        <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} />
-        <section>
-          <h2>Replies</h2>
-          {detail.replies.map((reply) => (
-            <article
-              key={reply.id}
-              className={s.reply + (reply.parent_id ? ' ' + s.nested : '')}
-            >
-              <strong>{reply.author}</strong>
-              <p>{reply.body}</p>
-              <Button variant="soft" onClick={() => setParent(reply)}>
-                Reply to {reply.author}
-              </Button>
-            </article>
-          ))}
+        <FeedCard post={detail.post} write={write} base={base} loadMedia={loadMedia} onComment={() => answer(null)} />
+        <section className={s.comments}>
+          <h2>Comments</h2>
+          {detail.replies.length ? detail.replies.map((reply) => (
+            <Comment key={reply.id} name={reply.author} text={reply.body} nested={Boolean(reply.parent_id)} onReply={() => answer(reply)} />
+          )) : <p>No comments yet. Yours can be the first.</p>}
         </section>
-        <form onSubmit={submit} className={s.form}>
-          <FieldHelp
-            label={
-              <label htmlFor="reply-text">
-                {parent ? 'Reply to ' + parent.author : 'Write a reply'}
-              </label>
-            }
-            help="Keep your reply kind and relevant to the post."
-          />
-          <textarea
-            id="reply-text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            required
-            minLength={2}
-            maxLength={1000}
-          />
+        <form ref={row} onSubmit={submit} className={s.write}>
           {parent && (
-            <Button variant="soft" onClick={() => setParent(null)}>
-              Reply to the post instead
-            </Button>
+            <div className={s.replyingTo}>
+              <span>Replying to {parent.author}</span>
+              <button type="button" onClick={() => answer(null)}>Cancel</button>
+            </div>
           )}
-          {error && <p role="alert">Couldn’t send your reply.</p>}
-          <Button type="submit" disabled={busy}>
-            Send reply
-          </Button>
+          {error && <p role="alert">Couldn’t send that. Try again.</p>}
+          <div className={s.writeRow}>
+            <span className={s.startAvatar} aria-hidden="true">{initials || <PersonIcon />}</span>
+            <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} required minLength={2} maxLength={1000}
+              aria-label={parent ? 'Reply to ' + parent.author : 'Write a comment'}
+              placeholder={parent ? 'Write a reply…' : 'Write a comment…'} />
+            <button type="submit" className={s.send} aria-label="Send" disabled={busy || draft.trim().length < 2}><ShareIcon /></button>
+          </div>
         </form>
       </div>
     </>
@@ -413,6 +418,7 @@ export function Post() {
   const { id } = useParams();
   const { id: space } = useSpace();
   const user = useAuth().user?.id;
+  const myInitials = useMyInitials();
   const write = useCommunityWrite();
   const query = useQuery({
     queryKey: ['community', space, user, 'post', id],
@@ -428,7 +434,7 @@ export function Post() {
         </p>
       </>
     );
-  return <DetailView detail={query.data} write={write} />;
+  return <DetailView detail={query.data} write={write} initials={myInitials} />;
 }
 
 export function ModerationView({

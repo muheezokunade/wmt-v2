@@ -16,15 +16,16 @@ it('lets a moderator hide a reported post',async()=>{
   expect(write).toHaveBeenCalledWith('moderate_community_post',{p_post:'test',p_hide:true});
 });
 
-it.each([[true, 'announcement'], [false, 'rant']])(
+it.each([[true, 'Announcement'], [false, null]])(
   'opens the announcements composer for authorised members (%s)',
-  (canModerate, kind) => {
+  (canModerate, picked) => {
     render(
       <MemoryRouter initialEntries={['/community/new?kind=announcement']}>
         <NewPostView space="test" canModerate={canModerate} save={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('combobox', { name: 'Post type' })).toHaveProperty('value', kind);
+    expect(screen.queryByRole('radio', { checked: true })).toBe(picked && screen.getByRole('radio', { name: picked }));
+    expect(screen.queryAllByRole('radio', { name: 'Announcement' })).toHaveLength(canModerate ? 1 : 0);
     expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
   },
 );

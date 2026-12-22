@@ -65,14 +65,14 @@ describe('RANT-LINKEDIN: the post card', () => {
     expect(await screen.findByText('Saved. Find it in Saved posts.')).toBeTruthy();
   });
 
-  it('RANT-LINKEDIN: a long post shows 4 lines with "…see more", which opens in place', async () => {
+  it('RANT-LINKEDIN: a long post shows 6 lines with "…see more", which opens in place', async () => {
     const big = { ...post, body: 'Line\n'.repeat(30) };
     const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
     Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return 400; } });
     try {
       render(<MemoryRouter><FeedCard post={big} write={vi.fn(async () => {})} /></MemoryRouter>);
-      await userEvent.click(await screen.findByRole('button', { name: '…see more' }));
-      expect(screen.queryByRole('button', { name: '…see more' })).toBeNull();
+      await userEvent.click(await screen.findByRole('button', { name: '… see more' }));
+      expect(screen.queryByRole('button', { name: '… see more' })).toBeNull();
     } finally {
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', original);
     }
@@ -88,11 +88,10 @@ describe('RANT-LINKEDIN: the feed', () => {
       feed={feed} write={vi.fn(async () => {})} page={1} onPage={() => {}} /></MemoryRouter>);
     const start = within(screen.getByRole('region', { name: 'Start a post' }));
     await userEvent.click(start.getByRole('button', { name: 'What’s on your mind, Aisha?' }));
-    expect(onCompose).toHaveBeenLastCalledWith('rant');
+    expect(onCompose).toHaveBeenLastCalledWith(undefined); // N-42: no type picked yet
     await userEvent.click(start.getByRole('button', { name: "Du'a" }));
     expect(onCompose).toHaveBeenLastCalledWith('dua');
-    await userEvent.click(start.getByRole('button', { name: 'Feed options' }));
-    expect(within(screen.getByRole('dialog', { name: 'Feed options' })).getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
+    expect(start.getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
   });
 
   it('RANT-LINKEDIN: Community opens on All, as pills, and asks the feed for all kinds', async () => {

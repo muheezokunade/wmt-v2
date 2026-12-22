@@ -52,7 +52,7 @@ export function Component() {
         initials={myInitials}
         add={{
           label: 'New post',
-          onClick: () => navigate('/community/new?kind=' + (['rant', 'dua', 'wins', 'deeds', 'announcement'].includes(tab) ? tab : 'rant')),
+          onClick: () => navigate('/community/new' + (['rant', 'dua', 'wins', 'deeds', 'announcement'].includes(tab) ? '?kind=' + tab : '')),
         }}
       />
       {/* UI audit finding 16: the story row keeps its 104px while it loads, so the tabs don't jump. */}
@@ -100,7 +100,7 @@ export function Component() {
           <FeedView
             kind={tab}
             me={{ firstName, initials: myInitials }}
-            onCompose={(kind) => navigate('/community/new?kind=' + kind)}
+            onCompose={(kind) => navigate('/community/new' + (kind ? '?kind=' + kind : ''))}
             savedTo="/community/saved"
             feed={feed.data}
             write={write}

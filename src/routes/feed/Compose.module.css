@@ -15,13 +15,13 @@
 .back { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .title { margin: 0; text-align: center; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); }
 .publish {
-  min-height: 40px;
+  min-height: var(--tap);
   padding: 0 20px;
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--look-orange, #e0703d);
-  /* Dark ink on the looks' orange: white was 2.69:1 (a11y-compose-goal, Reviewer 20 Dec). Plain stays as it was. */
-  color: var(--look-orange-ink, #fff);
+  /* Dark ink on the orange in every look: white was 2.69:1 in Dawn and Dusk, 3.2:1 in Plain. */
+  color: var(--look-orange-ink, #16191f);
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: 700;
@@ -37,38 +37,33 @@
 .whoText { min-width: 0; }
 .whoTitle { margin: 0; font-weight: 700; font-size: var(--fs-body); line-height: 1.375rem; }
 .whoSub { margin: 0; color: var(--ink-muted); font-size: var(--fs-meta); line-height: 1.25rem; }
-/* A checkbox drawn as a switch: the form still reads it the same way. */
-.switch {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 52px;
-  height: 32px;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: var(--ink-faint);
-  cursor: pointer;
-  transition: background .15s;
-}
+/* A checkbox drawn as a switch: the form still reads it the same way. The track is 32px tall in a 44px tap target. */
+.switch { appearance: none; -webkit-appearance: none; position: relative; width: 52px; height: var(--tap); margin: 0; border-radius: var(--radius-pill); cursor: pointer; }
+.switch::before { content: ''; position: absolute; inset: 6px 0; border-radius: var(--radius-pill); background: var(--ink-faint); transition: background .15s; }
 .switch::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / .25);
-  transition: transform .15s;
+  content: ''; position: absolute; top: 9px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .15s;
 }
-.switch:checked { background: var(--accent, #0f6e62); }
+.switch:checked::before { background: var(--accent, #0f6e62); }
 .switch:checked::after { transform: translateX(20px); }
+/* P-18: Dusk's accent is a pale mint, so the knob is dark there. */
+:global(html[data-look="dusk"]) .switch:checked::after { background: var(--look-primary-ink); }
 .switch:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .switch::before, .switch::after { transition: none; } }
+
+/* N-42: the types in one row, a tap each. */
+.types { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.types legend { padding: 0 0 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.type { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 12px; border: 1px solid var(--field-border); border-radius: var(--radius-pill); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; cursor: pointer; }
+.type input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.type svg { width: 18px; height: 18px; flex: none; }
+.type:has(:checked) { background: var(--compose-tint); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.type:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.types:disabled .type { opacity: .45; cursor: not-allowed; }
+@media (forced-colors: active) { .type:has(:checked) { outline: 3px solid Highlight; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--chip, var(--line)); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; }
+.chip { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 14px; border-radius: var(--radius-pill); background: var(--chip, var(--line)); color: var(--ink); font-size: var(--fs-meta); font-weight: 600; }
 /* The real select sits on top, invisible, so a tap opens the phone's own picker. */
 .chip select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .chip select:focus-visible { opacity: 0; }
@@ -82,7 +77,7 @@
   display: flex;
   flex-direction: column;
   border-radius: 20px;
-  background: var(--compose-tint, var(--tint-money));
+  background: var(--compose-tint, var(--chip));
 }
 .rant { --compose-tint: var(--tint-money); }
 .dua { --compose-tint: var(--tint-quran); }
@@ -103,11 +98,11 @@
   resize: none;
 }
 .text:focus { outline: none; }
-.box:focus-within { box-shadow: 0 0 0 2px var(--ink-faint); }
+/* M-08: the ring goes round the whole box, in full ink. */
+.box:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .hint { position: absolute; top: 22px; left: 22px; right: 22px; pointer-events: none; }
 .hintBig { margin: 0; font-size: 1.625rem; line-height: 2rem; font-weight: 700; color: var(--ink-muted); }
 .hintSmall { margin: 10px 0 0; font-size: var(--fs-body); color: var(--ink-muted); }
-.boxFoot { margin: 0; padding: 0 22px 18px; font-size: var(--fs-meta); color: var(--ink-muted); }
 /* Muted ink in every look (a11y-compose-goal): 45% and 60% ink were 2.8:1 and 4.4:1 in Plain, 2.6:1 and 3.8:1 in Dawn. */
 
 .tools { display: flex; align-items: center; gap: 4px; }

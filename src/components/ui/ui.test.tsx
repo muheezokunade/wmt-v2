@@ -134,7 +134,7 @@ describe('PostCard', () => {
       return <PostCard kind="rant" author={null} meta="3h" text="Testing" reacted={r} othersCount={0} onReact={() => setR(!r)} />;
     }
     wrap(<T />);
-    expect(screen.getByText('0 people felt this')).toBeTruthy();
+    expect(screen.queryByText('0 people felt this')).toBeNull(); // N-14: no count until someone reacts
     await userEvent.click(screen.getByRole('button', { name: 'Felt this' }));
     // The button and the counts line both say it now.
     expect(screen.getAllByText('You felt this')).toHaveLength(2);

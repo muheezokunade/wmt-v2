@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BottomNav, TabHeader } from '../../components/ui';
+import { BottomNav, TabHeader, skyEnd } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
@@ -135,6 +135,7 @@ export function Component() {
           write={write}
           base={base}
           loadMedia={loadMedia}
+          initials="A"
         />
       ) : (
         <>
@@ -143,10 +144,13 @@ export function Component() {
             unread={0}
             add={{ label: 'New post', onClick: () => navigate(base + '/new') }}
           />
+          {/* N-48: the sky ends above the start-a-post card, as it does on the real screen. */}
+          <div data-sky-end="" ref={skyEnd} style={{ height: 24 }} />
           <FeedView
             kind="rant"
             me={{ firstName: 'Aisha', initials: 'A' }}
-            onCompose={(kind) => navigate(base + '/new?kind=' + kind)}
+            onCompose={(kind) => navigate(base + '/new' + (kind ? '?kind=' + kind : ''))}
+            savedTo="/community/saved"
             feed={{
               posts: hidden ? [] : [post, named],
               more: false,

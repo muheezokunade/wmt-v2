@@ -7,11 +7,13 @@ test('Community feed, composer and moderation fit the viewport',async({page})=>{
   const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
   await page.goto('/dev/community');
   await expect(page.getByText('Anonymous',{exact:true})).toBeVisible();
-  await expect(page.getByText('What’s weighing on you today?')).toBeVisible(); // finding 18: the Rant wall's own prompt
+  await expect(page.getByRole('button',{name:'What’s on your mind, Aisha?'})).toBeVisible(); // N-47: one prompt on every wall
   await page.getByRole('button',{name:'Felt this',exact:true}).click();
   await expect(page.getByRole('button',{name:'You felt this'})).toBeVisible();
   expect(await fits()).toBe(true);
   await page.getByRole('button',{name:'New post'}).click();
+  await expect(page.getByRole('heading',{name:'New post'})).toBeVisible(); // N-42: the member picks the type
+  await page.getByRole('radio',{name:'Rant'}).check();
   await expect(page.getByRole('heading',{name:'New rant'})).toBeVisible();
   await expect(page.getByLabel('Post anonymously', { exact: true })).toBeChecked();
   expect(await fits()).toBe(true);
@@ -108,10 +110,11 @@ test('G-01: photo Rants load in view, swipe, and open the caption in place', asy
   await photos.press('ArrowLeft');
   await expect(post.getByText('1/2', { exact: true })).toBeVisible();
   // RANT-LINKEDIN: four lines, then "…see more" opens all of it, without leaving the feed.
-  const caption = post.getByText(/^Sat in traffic for 3 hours/);
+  // COMMUNITY-MOCKUP: the caption starts with the name in bold, Instagram's way, then the words.
+  const caption = post.getByText(/Sat in traffic for 3 hours/);
   const before = (await caption.boundingBox())!.height;
-  await post.getByRole('button', { name: '…see more' }).click();
-  await expect(post.getByRole('button', { name: '…see more' })).toHaveCount(0);
+  await post.getByRole('button', { name: '… see more' }).click();
+  await expect(post.getByRole('button', { name: '… see more' })).toHaveCount(0);
   expect((await caption.boundingBox())!.height).toBeGreaterThan(before);
   await expect(page).toHaveURL(/\/photos$/);
   // Further down: four photos, and quick key presses add up.
