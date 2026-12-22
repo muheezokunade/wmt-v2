@@ -196,6 +196,20 @@ describe('N-84, N-101: how coins are earned, and what she asked for', () => {
   });
 });
 
+describe('N-09: nothing in the coin shop moves down as it loads', () => {
+  it('waits to know if invites are on, so the invite line never pushes her history down', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    answers(() => open());
+    const usual = rpc.getMockImplementation()!;
+    rpc.mockImplementation((name: string) => (name === 'my_friend_invites' ? new Promise((done) => { answer = done; }) : usual(name)));
+    renderApp('/you/shop');
+    await screen.findByRole('button', { name: 'Redeem Sample tote' });
+    expect(screen.queryByRole('region', { name: 'How you earn coins' })).toBeNull();
+    answer({ data: { on: true, code: null, friends: [] }, error: null });
+    expect(within(await screen.findByRole('region', { name: 'How you earn coins' })).getAllByRole('listitem')).toHaveLength(4);
+  });
+});
+
 describe('SHOW-REWARDS: how coins are earned', () => {
   const stats = (coins: number) => ({ stats: { coins, xp: 0, streak: 0, best_streak: 0 } });
   const rules = () => screen.getByRole('region', { name: 'How you earn coins' });

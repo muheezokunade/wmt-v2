@@ -142,7 +142,7 @@ export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]
         if (typeof id === 'string') onSelect(id);
         setCreating(false);
       }}>
-        <Field label="Circle name" hint="Other members of this group can find the circle by this name.">
+        <Field label="Circle name" hint="Other members can find it by this name.">
           {(id) => <input id={id} name="name" maxLength={80} required />}
         </Field>
         <Field label="Weekly circle goal (optional)" hint="Something members can mark done each week.">

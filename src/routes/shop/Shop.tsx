@@ -31,7 +31,7 @@ export function Component() {
   const coins = myDay.data?.stats.coins;
   // Read here once: a second reader mounting after a failed read would start it again, for ever.
   const ledger = useMyCoinHistory(space.id, userId);
-  const invites = useMyFriends(space.id, userId).data?.on === true;
+  const friends = useMyFriends(space.id, userId);
   const [picked, setPicked] = useState<Reward | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -58,11 +58,10 @@ export function Component() {
   // N-09: nothing below the balance shows until what sits above it has its final height.
   const waiting = shop.isPending || (data?.open === false && myDay.isLoading && myDay.failureCount === 0);
   // N-101: how coins are earned comes before the list of what she earned.
-  const coinSections = <>
-    <EarnCoins invites={invites} />
-    {ledger.isLoading && ledger.failureCount === 0
-      ? <ScreenSkeleton label="Loading your coin history" hero={false} rows={4} />
-      : <CoinHistory ledger={ledger} />}
+  const coming = (q: { isLoading: boolean; failureCount: number }) => q.isLoading && q.failureCount === 0;
+  const coinSections = coming(friends) ? <ScreenSkeleton label="Loading how you earn coins" hero={false} rows={4} /> : <>
+    <EarnCoins invites={friends.data?.on === true} />
+    {coming(ledger) ? <ScreenSkeleton label="Loading your coin history" hero={false} rows={4} /> : <CoinHistory ledger={ledger} />}
   </>;
   return (
     <>
