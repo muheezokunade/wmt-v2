@@ -37,8 +37,8 @@ describe('sign in (07 C20)', () => {
   it('says so when the sign-in was ended from somewhere else, and doesn’t offer to join', async () => {
     window.sessionStorage.setItem('wmt.signed-out-elsewhere', '1');
     renderApp('/signin', { auth: signedOut });
-    expect(await screen.findByRole('heading', { level: 1, name: 'You’ve been signed out' })).toBeTruthy();
-    expect(screen.getByText(/Your sign-in on this device was ended/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'You’re signed out' })).toBeTruthy();
+    expect(screen.getByText('You were signed out on this device. Sign in again to carry on.')).toBeTruthy();
     expect(screen.queryByText('New to WMT?')).toBeNull();
   });
 

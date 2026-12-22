@@ -145,7 +145,7 @@ export function Component() {
   return (
     <AuthScreen
       documentTitle="Sign in"
-      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : ended ? 'You’ve been signed out' : 'As salaamu alaykum'}
+      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : ended ? 'You’re signed out' : 'As salaamu alaykum'}
       // P-48: a hyphen that can't break, so "8-" never ends a line on its own.
       lead={
         invited
@@ -153,7 +153,7 @@ export function Component() {
           : joining
           ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
           : ended
-          ? `Your sign-in on this device was ended. To carry on, use Google or get your ${CODE_LENGTH}‑digit code by email.`
+          ? 'You were signed out on this device. Sign in again to carry on.'
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={
