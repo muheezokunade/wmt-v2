@@ -1,0 +1,283 @@
+[
+  {
+    "line": "1",
+    "printed": "glyphs",
+    "font": "WmtQpc1",
+    "words": [
+      {
+        "key": "1:1",
+        "end": false,
+        "codes": "fc41",
+        "box": [
+          258,
+          152,
+          47,
+          59
+        ]
+      },
+      {
+        "key": "1:1",
+        "end": false,
+        "codes": "fc42",
+        "box": [
+          225,
+          152,
+          23,
+          59
+        ]
+      },
+      {
+        "key": "1:1",
+        "end": false,
+        "codes": "fc43",
+        "box": [
+          181,
+          152,
+          35,
+          59
+        ]
+      },
+      {
+        "key": "1:1",
+        "end": false,
+        "codes": "fc44",
+        "box": [
+          117,
+          152,
+          54,
+          59
+        ]
+      },
+      {
+        "key": "1:1",
+        "end": true,
+        "codes": "fc45",
+        "box": [
+          85,
+          152,
+          22,
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "line": "2",
+    "printed": "glyphs",
+    "font": "WmtQpc1",
+    "words": [
+      {
+        "key": "1:2",
+        "end": false,
+        "codes": "fc46",
+        "box": [
+          309,
+          211,
+          65,
+          59
+        ]
+      },
+      {
+        "key": "1:2",
+        "end": false,
+        "codes": "fc47",
+        "box": [
+          257,
+          211,
+          25,
+          59
+        ]
+      },
+      {
+        "key": "1:2",
+        "end": false,
+        "codes": "fc48",
+        "box": [
+          181,
+          211,
+          50,
+          59
+        ]
+      },
+      {
+        "key": "1:2",
+        "end": false,
+        "codes": "fc49",
+        "box": [
+          65,
+          211,
+          89,
+          59
+        ]
+      },
+      {
+        "key": "1:2",
+        "end": true,
+        "codes": "fc4a",
+        "box": [
+          16,
+          211,
+          22,
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "line": "3",
+    "printed": "glyphs",
+    "font": "WmtQpc1",
+    "words": [
+      {
+        "key": "1:3",
+        "end": false,
+        "codes": "fc4b",
+        "box": [
+          313,
+          270,
+          61,
+          59
+        ]
+      },
+      {
+        "key": "1:3",
+        "end": false,
+        "codes": "fc4c",
+        "box": [
+          241,
+          270,
+          66,
+          59
+        ]
+      },
+      {
+        "key": "1:3",
+        "end": true,
+        "codes": "fc4d",
+        "box": [
+          210,
+          270,
+          25,
+          59
+        ]
+      },
+      {
+        "key": "1:4",
+        "end": false,
+        "codes": "fc4e",
+        "box": [
+          146,
+          270,
+          58,
+          59
+        ]
+      },
+      {
+        "key": "1:4",
+        "end": false,
+        "codes": "fc4f",
+        "box": [
+          109,
+          270,
+          30,
+          59
+        ]
+      },
+      {
+        "key": "1:4",
+        "end": false,
+        "codes": "fc50",
+        "box": [
+          44,
+          270,
+          59,
+          59
+        ]
+      },
+      {
+        "key": "1:4",
+        "end": true,
+        "codes": "fc51",
+        "box": [
+          16,
+          270,
+          22,
+          59
+        ]
+      }
+    ]
+  },
+  {
+    "line": "4",
+    "printed": "glyphs",
+    "font": "WmtQpc1",
+    "words": [
+      {
+        "key": "1:5",
+        "end": false,
+        "codes": "fc52",
+        "box": [
+          326,
+          329,
+          48,
+          59
+        ]
+      },
+      {
+        "key": "1:5",
+        "end": false,
+        "codes": "fc53",
+        "box": [
+          273,
+          329,
+          46,
+          59
+        ]
+      },
+      {
+        "key": "1:5",
+        "end": false,
+        "codes": "fc54",
+        "box": [
+          207,
+          329,
+          59,
+          59
+        ]
+      },
+      {
+        "key": "1:5",
+        "end": false,
+        "codes": "fc55",
+        "box": [
+          113,
+          329,
+          88,
+          59
+        ]
+      },
+      {
+        "key": "1:5",
+        "end": true,
+        "codes": "fc56",
+        "box": [
+          85,
+          329,
+          21,
+          59
+        ]
+      },
+      {
+        "key": "1:6",
+        "end": false,
+        "codes": "fc57",
+        "box": [
+          16,
+          329,
+          62,
+          59
+        ]
+      }
+    ]
+  }
+]
