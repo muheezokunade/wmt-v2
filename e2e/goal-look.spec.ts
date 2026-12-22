@@ -36,7 +36,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'new goal, more options');
 
     await page.goto('/dev/goals/g1/edit');
-    await expect(page.getByText(/^This goal is set for December\. You can change it for January from noon Thu 31 Dec\./)).toBeInViewport();
+    await expect(page.getByText(/^This goal is set for December\. You can change it for January from noon on Thu 31 Dec\./)).toBeInViewport();
     await expect(page.getByRole('radio')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `goal-edit-${look}`, 'Edit goal');
     await noAxeFailures(page, 'edit goal');
