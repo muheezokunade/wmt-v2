@@ -13,6 +13,8 @@
 
 .hero { margin-inline: calc(-1 * var(--page-x)); }
 
+.perDay { white-space: nowrap; color: var(--ink); }
+.fixBudget { box-sizing: border-box; }
 .summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
