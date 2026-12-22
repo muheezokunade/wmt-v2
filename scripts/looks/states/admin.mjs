@@ -52,6 +52,8 @@ const sessions = { owner: await signIn(OWNER), admin: await signIn(ADMIN) };
 
 const press = (page, name) => page.getByRole('button', { name }).first().click();
 const unfold = (page, text) => page.locator('details:not([open]) > summary', { hasText: text }).first().click();
+/** The payment lists are behind Members | Payments; on a main without that switch they're already there. */
+const paymentLists = async (page) => { const lists = page.getByRole('radio', { name: 'Payments' }); if (await lists.count()) await lists.click(); };
 const tone = { '/link': { url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' } };
 /** New on #456 (A-03); these run once it is merged. */
 const filters = ['All payments', 'Possible duplicates', 'Refunds', 'Disputes', 'Pending or failed'];
@@ -73,7 +75,7 @@ const states = [
   ['Extensions, as an admin', '/admin/extensions', async (page) => { await expect(page.getByText('My salary comes in on Friday').first()).toBeVisible(); }, 'admin'],
   ['Problems', '/admin/problems', async (page) => { await expect(page.getByText('I ticked Fajr').first()).toBeVisible(); }],
   ['Problems, handled', '/admin/problems', (page) => press(page, /^Handled/)],
-  ['Payments, with the nightly check', '/admin/payments', async (page) => { await expect(page.getByText('3 to look at.')).toBeVisible(); }],
+  ['Payments, with the nightly check', '/admin/payments', async (page) => { await expect(page.getByText(/3 to look at\.|^To sort out/)).toBeVisible(); }],
   ['Payments, a member open with refund and mark paid', '/admin/payments', async (page) => { await press(page, /Halimah/); await unfold(page, 'Mark membership paid'); await unfold(page, 'Refund payment'); }],
   ['Payments, early-exit fee', '/admin/payments', async (page) => { await press(page, /Yusuf/); await unfold(page, 'Record fee collected'); await unfold(page, 'Waive fee'); }],
   ['Payments, as an admin', '/admin/payments', (page) => press(page, /Halimah/), 'admin'],
@@ -83,7 +85,7 @@ const states = [
     const csv = await readFile(await file.path(), 'utf8');
     if (!/^﻿?"Record","Member"/.test(csv) || !csv.includes('"th01-first"')) throw new Error('The CSV is missing its header or a payment');
   }],
-  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', (page) => press(page, new RegExp('^' + name))]),
+  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', async (page) => { await paymentLists(page); await press(page, new RegExp('^' + name)); }]),
   ['Second step, code asked', '/admin/members', async (page) => { await expect(page.getByLabel(/code/i).first()).toBeVisible(); }, 'first'],
 ];
 
