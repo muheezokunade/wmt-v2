@@ -92,7 +92,7 @@ function sample(): MyDay {
       task('t4', '90-minute deep work', 'at_time', '09:00', true, true),
       task('t5', 'Drink 2 litres of water', 'any_time', null, true),
       task('t6', 'Walk 6,000 steps', 'at_time', '17:00', false),
-      task('t7', 'One Python lesson', 'at_time', '20:30', false),
+      task('t7', 'One Python lesson', 'at_time', '20:30', false, true),
       task('t8', 'Evening muhasabah', 'evening', null, false),
       ]),
     ],
@@ -131,7 +131,9 @@ function sample(): MyDay {
   };
 }
 
-const isNew = () => new URLSearchParams(window.location.search).has('new');
+/** ?rules: a new member who hasn't accepted the rules yet (RULES-FIRST). */
+const noRules = () => new URLSearchParams(window.location.search).has('rules');
+const isNew = () => noRules() || new URLSearchParams(window.location.search).has('new');
 
 /** D-16: what a new member's tomorrow holds: the five prayers and a starter plan. */
 function tomorrowSample() {
@@ -170,7 +172,7 @@ export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
     const first = closedAsMissed(sample());
-    const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
+    const day = isNew() ? { ...first, rules_first: noRules(), has_goals: !noRules(), tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
     // (?moved), none otherwise.
@@ -185,7 +187,7 @@ export function TodayPreview() {
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
     qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
-    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
+    qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: noRules() ? 3 : 6, focus: [], blockers: [], completed_at: noRules() ? null : '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);

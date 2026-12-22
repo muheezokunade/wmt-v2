@@ -70,7 +70,7 @@
 .task[aria-disabled='true'] .taskName { color: var(--ink-muted); }
 .taskTitle, .planTitle { flex: 1; min-width: 0; font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
 .taskDone .taskName { color: var(--ink-muted); }
-.tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--look-badge-bg, #f4efe8); color: var(--look-badge-fg, #7a4d22); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 2px; white-space: nowrap; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--look-badge-bg, #f4efe8); color: var(--look-badge-fg, #7a4d22); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; vertical-align: 2px; white-space: nowrap; }
 .check { width: 30px; height: 30px; flex: none; box-sizing: border-box; display: grid; place-items: center; border: 2px solid var(--ink-muted); border-radius: var(--radius-pill); color: var(--ink-muted); }
 .checkOn { background: var(--accent); border-color: var(--accent); color: var(--look-box-ink, var(--surface)); }
 .lock { flex: none; }

@@ -49,6 +49,7 @@ function open(path: string, progress: onb.Onboarding | null, profile: you.Profil
   view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
   view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), RULES);
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
+  view.queryClient.setQueryData(['rules-accepted', TEST_SPACE.id, TEST_USER.id], new Date().toISOString());
   return view;
 }
 
@@ -213,6 +214,7 @@ describe('First 10 days (D-11)', () => {
     open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
     const commit = (await screen.findByRole('button', { name: 'I commit, bi’idhnillah' })) as HTMLButtonElement;
     expect(commit.disabled).toBe(true);
+    expect(screen.getByText('Your first day starts the day after you accept. Until then, nothing counts against you.')).toBeTruthy();
     await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
     await user.click(commit);
     await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
@@ -239,6 +241,14 @@ describe('First 10 days (D-11)', () => {
     const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).not.toContain('first day');
     expect(next.textContent).not.toContain('Nothing is counted');
+  });
+
+  it('RULES-FIRST: who finishes the welcome days after accepting the rules has started already, so nothing says "tomorrow"', async () => {
+    const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' }, { perSpace: true, at: '2027-01-02T09:00:00Z' });
+    view.queryClient.setQueryData(['rules-accepted', TEST_SPACE.id, TEST_USER.id], new Date(Date.now() - 3 * 86_400_000).toISOString());
+    const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
+    expect(next.textContent).not.toContain('first day');
+    expect(next.textContent).toContain('Within 24 hours: we match you with a family.');
   });
 
   it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {

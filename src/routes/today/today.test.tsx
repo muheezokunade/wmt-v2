@@ -1,3 +1,4 @@
+import { finishLater, onboardingKey } from '../../lib/onboarding';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -379,6 +380,22 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(await screen.findByText('actions tomorrow')).toBeTruthy();
     expect(screen.queryByText(/Welcome, Muheez/)).toBeNull();
     expect(screen.queryByText(/placed within 24 hours/)).toBeNull();
+  });
+
+  it('RULES-FIRST: before the rules are accepted it says when Day 1 comes, and never "tomorrow"', async () => {
+    finishLater(TEST_SPACE.id);
+    const view = open(day({ tasks: [], family: null, has_goals: false, rules_first: true }));
+    view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: true, tasks: day().tasks });
+    view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), { step: 3, focus: [], blockers: [], completed_at: null });
+    expect(await screen.findByText(/Your first day starts the day after you accept the rules/)).toBeTruthy();
+    const finish = screen.getByRole('link', { name: 'Finish setting up' });
+    expect(finish.getAttribute('href')).toBe('/welcome/3');
+    expect(finish.className).toMatch(/primary/); // NEW-TODAY: under the dial, where the first-day welcome is, so there's no Later
+    expect(screen.getAllByText(/Finish setting up/)).toHaveLength(1);
+    expect(screen.getByText('Nothing counts yet.')).toBeTruthy();
+    expect(screen.queryByText('3'), 'how many actions tomorrow has').toBeNull();
+    expect(screen.queryByText('Walk 6,000 steps')).toBeNull();
+    expect(screen.queryByText(/tomorrow/i)).toBeNull();
   });
 
   it('shows the family once there is one', async () => {

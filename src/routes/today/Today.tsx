@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
@@ -339,8 +339,9 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
+  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted.
   const preview =
-    total === 0 && tmr && tmr.tasks.length > 0
+    total === 0 && !data.rules_first && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
@@ -369,7 +370,8 @@ export function Component() {
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
   else if (locked && !nothingToCount) {
     subline = closedAs ? `${isWas} · ${closedAs.status === 'missed' ? 'missed' : closedAs.status === 'perfect' ? 'perfect day' : 'on track'}` : `${isWas} · your result comes in a few minutes`;
-  } else if (total === 0) {
+  } else if (total === 0 && data.rules_first) subline = 'Nothing counts yet.';
+  else if (total === 0) {
     subline = preview
       ? tmrTimes ? 'Fajr tomorrow' : `action${preview.length === 1 ? '' : 's'} tomorrow`
       : data.has_goals
@@ -441,7 +443,8 @@ export function Component() {
     });
   }
   // D-16: the welcome, on a new member's empty first day, is under the dial. Only a payment comes with it.
-  const welcoming = Boolean(preview && tmr?.first_day && (!locked || nothingToCount));
+  // RULES-FIRST: or, if they put the welcome off before the rules, when Day 1 comes.
+  const welcoming = Boolean(data.rules_first || (preview && tmr?.first_day && (!locked || nothingToCount)));
   const withWelcome = welcoming ? cards.length : Infinity;
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
@@ -462,7 +465,7 @@ export function Component() {
     const m = monthName(data.plan_month);
     cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
   }
-  if (!data.has_goals) {
+  if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
@@ -501,7 +504,7 @@ export function Component() {
     });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
-  if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
+  if (onboarding.data !== undefined && !onboarding.data?.completed_at && !data.rules_first) {
     const step = onboarding.data?.step ?? 1;
     const progress = welcomeProgress(onboarding.data);
     cards.push({
@@ -517,11 +520,11 @@ export function Component() {
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
-      <div className={s.cardActions}>
+      <div className={`${s.cardActions} ${welcoming ? s.welcomeActions : ''}`}>
         {card.action?.to ? (
-          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+          <ButtonLink variant={welcoming ? 'primary' : 'secondary'} to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
-          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+          <Button variant={welcoming ? 'primary' : 'secondary'} onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {sleptOffDay && card.id.startsWith('miss:') && userId && (
           <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
@@ -579,7 +582,7 @@ export function Component() {
         return (
           <li key={t.id} className={s.row}>
             <span className={s.when}>{whenOf(t, tmrPrayers)}</span>
-            <span className={s.planTitle}>{title}{t.must && <span className={s.tag}>Must do</span>}{note && <span className={s.sub}>{note}</span>}</span>
+            <span className={s.planTitle}>{title}{t.must && <> <span className={s.tag}>Must do</span></>}{note && <span className={s.sub}>{note}</span>}</span>
           </li>
         );
       })}
@@ -634,7 +637,12 @@ export function Component() {
               <Link to="/you/settings">Change your time zone</Link> if you live there.
             </p>
           )}
-          {welcoming && preview ? (
+          {data.rules_first ? (
+            <div className={s.welcome}>
+              <p className={s.welcomeText}>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
+              <ButtonLink block to={`/welcome/${onboarding.data?.step ?? 1}`}>Finish setting up</ButtonLink>
+            </div>
+          ) : welcoming && preview ? (
             <div className={s.welcome}>
               <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
               <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick tonight.</p>
@@ -755,7 +763,7 @@ export function Component() {
               )}
               <section className={s.box} aria-label="Today's actions">
                 {total === 0 && (
-                  <p className={s.empty}>{data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
+                  <p className={s.empty}>{data.rules_first ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
                 )}
                 {left.filter((t) => t !== next).map((t) => row(t))}
                 {bonus.length > 0 && <p id="bonus-note" className={s.foot}>Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.</p>}
@@ -1004,7 +1012,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
       >
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
-          {tags.map((tag) => <span key={tag} className={s.tag}>{tag}</span>)}
+          {tags.map((tag) => <Fragment key={tag}> <span className={s.tag}>{tag}</span></Fragment>)}
           {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>
