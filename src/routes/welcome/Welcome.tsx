@@ -566,10 +566,12 @@ export function Component() {
       {/* QA-1f: what happens next, and the short video on Today. */}
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
-        <ul className={s.nextList}>
-          {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
-          <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>
-        </ul>
+        {(!family.data || !fromOldApp) && (
+          <ul className={s.nextList}>
+            {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
+            {!fromOldApp && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
+          </ul>
+        )}
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />
       </section>
       <div className={s.spacer} />

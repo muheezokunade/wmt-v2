@@ -232,6 +232,14 @@ describe('First 10 days (D-11)', () => {
     expect(await screen.findByRole('heading', { name: 'One final connection.' })).toBeTruthy();
   });
 
+  it("doesn't tell a member moved from the old app that her first day is tomorrow: her days already count", async () => {
+    open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null, from_old_app: true }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'I agree' }));
+    const next = await screen.findByRole('region', { name: 'WHAT HAPPENS NEXT' });
+    expect(next.textContent).not.toContain('first day');
+    expect(next.textContent).not.toContain('Nothing is counted');
+  });
+
   it('step 6: a separate consent first, then the family, then the manifesto, then done (MAN-01)', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/6', { step: 6, focus: [], blockers: [], completed_at: null }, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
