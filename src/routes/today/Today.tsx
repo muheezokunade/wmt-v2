@@ -534,11 +534,11 @@ export function Component() {
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
-      <div className={s.cardActions}>
+      <div className={`${s.cardActions} ${welcoming ? s.welcomeActions : ''}`}>
         {card.action?.to ? (
           <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
-          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+          <Button variant={welcoming ? 'primary' : 'secondary'} onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {sleptOffDay && card.id.startsWith('miss:') && userId && (
           <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
