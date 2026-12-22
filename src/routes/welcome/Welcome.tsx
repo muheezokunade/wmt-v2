@@ -11,7 +11,7 @@ import { myGoalTitles, saveGoal } from '../../lib/goals';
 import {
   BLOCKERS, FOCUS, STARTER_PLAN, acceptCovenant, completeOnboarding, finishLater, giveFamilyConsent, onboardingKey,
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
-  clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
+  clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, starterMonths, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
 import { profileKey, setMyTimeZone, timeZones, useProfile } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
@@ -330,7 +330,6 @@ export function Component() {
     // Actions start tomorrow (DEC-29): the goal belongs to tomorrow's month.
     // Audit (6 Dec): tomorrow in the member's own time zone, not UTC.
     const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: profile.data?.time_zone ?? 'Africa/Lagos' }).format(new Date(Date.now() + 86_400_000));
-    const month = `${tomorrow.slice(0, 7)}-01`;
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
@@ -372,10 +371,12 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
-              const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
-              for (const key of chosen) {
-                const a = STARTER_PLAN.find((p) => p.key === key);
-                if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
+              for (const month of starterMonths(tomorrow)) {
+                const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
+                for (const key of chosen) {
+                  const a = STARTER_PLAN.find((p) => p.key === key);
+                  if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
+                }
               }
               await saveOnboarding(space.id, 5);
               await queryClient.invalidateQueries({ queryKey: ['goals'] });

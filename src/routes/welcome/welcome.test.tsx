@@ -177,6 +177,35 @@ describe('First 10 days (D-11)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
   });
 
+  it.each([
+    ['in the middle of a month, for that month', '2027-03-10', ['2027-03-01']],
+    ['8 days from its end, still only that month', '2027-03-24', ['2027-03-01']],
+    ['in its last 7 days, for the next month too', '2027-03-25', ['2027-03-01', '2027-04-01']],
+    ['joining on 30 December, for January too', '2026-12-31', ['2026-12-01', '2027-01-01']],
+    ['joining on the last day, for the new month only', '2027-01-01', ['2027-01-01']],
+    ['in a short February', '2027-02-22', ['2027-02-01', '2027-03-01']],
+  ])('FIRST-DAY: a starter plan that starts %s', (_, tomorrow, months) => {
+    expect(onb.starterMonths(tomorrow)).toEqual(months);
+  });
+
+  it('FIRST-DAY: joining on 30 December, the plan is saved for December and January, once each', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-30T20:00:00Z'));
+    try {
+      vi.mocked(goals.myGoalTitles).mockImplementation(async (_space, _user, month) => (month === '2027-01-01' ? ['Walk every day'] : []));
+      const user = userEvent.setup();
+      const view = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+      await user.click(await screen.findByRole('button', { name: 'Looks good' }));
+      await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+      const saved = vi.mocked(goals.saveGoal).mock.calls.map(([, goal]) => `${goal.month} ${goal.title}`);
+      expect(saved.filter((x) => x.startsWith('2026-12-01'))).toHaveLength(3);
+      expect(saved.filter((x) => x.startsWith('2027-01-01'))).toHaveLength(2);
+      expect(saved).not.toContain('2027-01-01 Walk every day');
+    } finally {
+      vi.mocked(Date.now).mockRestore();
+      vi.mocked(goals.myGoalTitles).mockResolvedValue([]);
+    }
+  });
+
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
   it('QA-1a: step 4 reads Tomorrow\'s plan afresh, so Today shows the new actions at once', async () => {
     const user = userEvent.setup();

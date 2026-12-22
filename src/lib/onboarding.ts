@@ -188,6 +188,18 @@ export function suggestPlan(focus: string[]): string[] {
   return picked.slice(0, 5);
 }
 
+/**
+ * The months the starter plan is for, as their first days. Goals belong to one month and actions start tomorrow (DEC-29),
+ * so a plan that starts in a month's last 7 days is saved for the next month too: someone joining on 30 December would
+ * otherwise lose every action she chose on 1 January (FIRST-DAY, #27, 22 Dec).
+ */
+export function starterMonths(tomorrow: string): string[] {
+  const [y = 0, m = 1, d = 1] = tomorrow.split('-').map(Number);
+  const first = (month: number) => new Date(Date.UTC(y, month, 1)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return last - d < 7 ? [first(m - 1), first(m)] : [first(m - 1)];
+}
+
 /** "Save and finish later": the app opens normally for the rest of the day; Today keeps a checklist card. */
 const LATER_KEY = 'wmt.onboarding-later';
 export function finishLater(spaceId: string): void {
