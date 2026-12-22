@@ -164,7 +164,7 @@ export function Component() {
               Members chosen by your admins vote on it: the pardon panel.
             </p>
             <p className={s.cardText}>
-              It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back.
+              It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don&apos;t get the 10 back. If it doesn&apos;t decide within 7 days, you do.
             </p>
             <Button disabled={busy} onClick={() => void run(() => requestPardon(space.id, p.member_id, p.day), 'Asked. The panel will vote.')}>
               Stand in for 10 coins

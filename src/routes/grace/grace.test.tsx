@@ -58,7 +58,7 @@ describe('Leave and grace (D-06)', () => {
     await user.click(screen.getByRole('button', { name: 'Stand in for 10 coins' }));
     await waitFor(() => expect(grace.requestPardon).toHaveBeenCalledWith(TEST_SPACE.id, 'u2', '2027-03-09'));
 
-    expect(screen.getByText('It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don\'t get the 10 back.')).toBeTruthy();
+    expect(screen.getByText('It costs 10 coins. If the panel says yes, you get 15 back. If it says no, you don\'t get the 10 back. If it doesn\'t decide within 7 days, you do.')).toBeTruthy();
     expect(screen.getByText('Yusuf missed Mon 8 Mar. Ibrahim is standing in for them. Should the miss be pardoned?')).toBeTruthy();
     expect(screen.getByText(/^1 yes and 0 no so far\./)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Yes, pardon it' }));
