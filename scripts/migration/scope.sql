@@ -37,6 +37,10 @@ declare
   v_name text;
   v_found integer;
 begin
+  -- A stray comma or space names no family, and must never mean "everyone".
+  if cardinality(v_names) = 0 and current_setting('wmt.families') <> '' then
+    raise exception 'families is "%", which names no family. Leave it empty for everyone.', current_setting('wmt.families');
+  end if;
   if cardinality(v_names) = 0 then
     insert into scope_old select id, email from migration.old_users;
   else
@@ -79,9 +83,9 @@ select :'running_on' <> '' as scope_running_only \gset
   \echo 'Left on the old app, no running membership (counts only):'
   select count(*) as left_out,
          count(*) filter (where exists (select 1 from migration.old_checkins c where c.user_id = l.id and c.completed
-                                           and c.date > current_setting('wmt.running_on')::date - 14)) as ticked_in_last_14_days,
+                                           and c.date > least(current_setting('wmt.running_on')::date, (now() at time zone 'Africa/Lagos')::date) - 14)) as ticked_in_last_14_days,
          count(*) filter (where u.is_admin) as admins,
-         count(*) filter (where u.created_at > current_setting('wmt.running_on')::date - 30) as joined_in_last_30_days,
+         count(*) filter (where u.created_at > least(current_setting('wmt.running_on')::date, (now() at time zone 'Africa/Lagos')::date) - 30) as joined_in_last_30_days,
          count(*) filter (where exists (select 1 from migration.old_membership_payments p where p.user_id = l.id
                                            and not (p.confirmed and p.confirmed_at is not null)
                                            and p.month_start + interval '1 month' > current_setting('wmt.running_on')::date)) as payment_not_confirmed
