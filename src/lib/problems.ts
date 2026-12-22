@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /**
@@ -64,12 +65,14 @@ export function useProblemReports(spaceId: string, enabled = true) {
     queryFn: async () => {
       const { data, error } = await supabase()
         .from('problem_reports')
-        .select('id, user_id, message, screen, app_version, created_at, handled_at, member:profiles!problem_reports_user_id_fkey(first_name)')
+        .select('id, user_id, message, screen, app_version, created_at, handled_at')
         .eq('space_id', spaceId)
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;
-      return (data ?? []) as unknown as ProblemReport[];
+      const rows = (data ?? []) as Array<Omit<ProblemReport, 'member'>>;
+      const people = await loadPeople(rows.map((r) => r.user_id));
+      return rows.map((r): ProblemReport => ({ ...r, member: people.get(r.user_id) ?? null }));
     },
   });
 }
