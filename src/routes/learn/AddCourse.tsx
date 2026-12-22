@@ -38,6 +38,8 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState('');
   const form = useRef<HTMLFormElement>(null);
+  // Next was tapped and something was missing: go to it once, not each time a message clears.
+  const checked = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const suggested = lessonDates(starts, weekdays, lessons.length);
   const dateOf = (index: number) => lessons[index]!.date ?? suggested[index] ?? starts;
@@ -49,7 +51,8 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
     shown.current = step;
   }, [step]);
   useEffect(() => {
-    if (Object.keys(problems).length) form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
+    if (checked.current) form.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
+    checked.current = false;
   }, [problems]);
 
   function check(): Problems {
@@ -73,6 +76,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
   async function next(event: FormEvent) {
     event.preventDefault();
     const found = check();
+    checked.current = Object.keys(found).length > 0;
     setProblems(found);
     setFailed('');
     if (Object.keys(found).length) return;
@@ -102,7 +106,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
     <form ref={form} className={`${s.body} ${s.steps}`} noValidate onSubmit={(event) => { void next(event); }}>
       <div className={s.stepHead}>
         <h2 ref={heading} tabIndex={-1}>{STEPS[step]}</h2>
-        <HelpButton about="how Learn works">{HELP}</HelpButton>
+        <HelpButton about="How Learn works">{HELP}</HelpButton>
       </div>
 
       {step === 0 && <>
@@ -121,7 +125,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
       {step === 1 && <>
         <div className={s.field} role="group" aria-labelledby="course-days-label" aria-describedby={problems.days ? 'course-days-error' : undefined}>
           <span id="course-days-label">Study days{weekdays.length ? ` · ${weekdays.length} a week` : ''}</span>
-          <DayPicker value={weekdays} onChange={setWeekdays} invalid={!!problems.days} />
+          <DayPicker value={weekdays} onChange={(days) => { setWeekdays(days); if (problems.days && days.length) setProblems({ ...problems, days: undefined }); }} invalid={!!problems.days} />
           {problem('days')}
         </div>
         <div className={s.pair}>

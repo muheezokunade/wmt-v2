@@ -99,6 +99,10 @@ describe('Learn', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByText('Choose at least one day.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mon' }));
+    // The message goes as soon as it stops being true, and what they're doing keeps the focus.
+    await user.click(screen.getByRole('button', { name: 'Tue' }));
+    expect(screen.queryByText('Choose at least one day.')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Tue' }));
     // Back keeps what was typed.
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect((screen.getByRole('textbox', { name: 'Course name' }) as HTMLInputElement).value).toBe('Data skills');
