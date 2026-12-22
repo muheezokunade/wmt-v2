@@ -18,4 +18,4 @@ The pictures put work in the stand-in store. On this branch without `main`: `git
 
 **The app's own browser tests on a build with the switch on:** set `OFFLINE_ON=1` for `journal-owner` and `tick-storage`.
 
-**Size, as CI measures it** (22 December, limit 230 KB for Today): `tonight-2` 226.6, switched off 228.2, switched on 233.1.
+**Size, as CI measures it** (22 December, limit 230 KB for Today): `tonight-2` 226.6, switched off 228.3, switched on 233.1.

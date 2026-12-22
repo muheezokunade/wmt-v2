@@ -1,12 +1,16 @@
-import { Suspense, lazy, useCallback, useState, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { signOut } from '../../lib/auth';
 import { useOfflineNow } from '../../lib/offline/open/context';
 import type { WaitingItem } from '../../lib/offline/open/box';
 import type { Unfinished } from '../../lib/offline/open/unfinished';
 
-/** Seldom needed, and signing out is in the app's first download. The app's files are all on the phone, so both open offline. */
-const leaving = () => import('../../lib/offline/open/leaving');
-const UnsentSheet = lazy(() => import('./UnsentSheet').then((m) => ({ default: m.UnsentSheet })));
+/** Seldom needed, and signing out is in the app's first download. Both are fetched when a page with the button opens. */
+const sheetFile = () => import('./UnsentSheet');
+const leaving = async () => (await Promise.all([import('../../lib/offline/open/leaving'), sheetFile()]))[0];
+/** null: they can't be fetched, or not soon. Signing out must still work then. */
+const FETCH_MS = 3000;
+const leavingSoon = () => Promise.race([leaving().catch(() => null), new Promise<null>((resolve) => { setTimeout(resolve, FETCH_MS, null); })]);
+const UnsentSheet = lazy(() => sheetFile().then((m) => ({ default: m.UnsentSheet })));
 
 /** How long signing out waits for unsent work to go. After that she decides. */
 export const SEND_FIRST_MS = 8000;
@@ -29,10 +33,15 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<{ left: WaitingItem[] | null; open: Unfinished[]; done: () => void; onFailed?: (error: unknown) => void } | null>(null);
 
+  useEffect(() => { if (store) void leaving().catch(() => undefined); }, [store]);
+
   const go = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
     try {
-      if (store) await (await leaving()).leavePhone(store, end);
+      const kit = store && await leavingSoon();
+      // Without them, what's unsent stays on the phone for this member, and tidyPhone takes the copies off when the app
+      // next opens.
+      if (store && kit) await kit.leavePhone(store, end);
       else await end();
       setAsking(null);
       done();
@@ -59,9 +68,11 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
 
   const leave = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
+    const kit = store && await leavingSoon();
+    if (!store || !kit) { await go(done, onFailed); return; }
     // null: the store can't be read. That isn't "nothing waiting": she is told, and can still sign out.
     const left = await trySending().catch(() => null);
-    const open = store ? await leaving().then((m) => m.unfinished(store.memberId), () => []) : [];
+    const open = kit.unfinished(store.memberId);
     if (left === null || left.length || open.length) { setAsking({ left, open, done, onFailed }); setBusy(false); return; }
     await go(done, onFailed);
   }, [go, store, trySending]);
