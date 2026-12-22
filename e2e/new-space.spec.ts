@@ -52,7 +52,7 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   const seen = watch(page);
   await signIn(page, fixtureSession('space'));
   await page.goto('/today');
-  await page.getByRole('button', { name: 'Start your own Space' }).click();
+  await page.getByRole('button', { name: 'Start your own group' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('We Move Tomorrow 2');
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Make my Space' }).click();
@@ -68,7 +68,7 @@ test('MT-01: someone with no Space starts one', async ({ page }, testInfo) => {
   // The new Space's own first days, or its Today: either way they're in, not at "you're not in a Space".
   await expect(page).not.toHaveURL(/spaces\/new/);
   await expect(page.locator('h1').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start your own Space' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start your own group' })).toHaveCount(0);
   await checkScreen(page, testInfo, seen, 'new-space-opened');
   // The link it gave is a real one.
   await page.goto(new URL(link).pathname);
