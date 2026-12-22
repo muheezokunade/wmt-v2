@@ -48,7 +48,7 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    const sheet = screen.getByRole('dialog', { name: 'Did you genuinely sleep off?' });
+    const sheet = await screen.findByRole('dialog', { name: 'Did you genuinely sleep off?' });
     expect(within(sheet).getByText('Allaah is witness to what you say.')).toBeTruthy();
     expect(within(sheet).getByText(/It reopens Mon 8 Mar/)).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
@@ -60,7 +60,7 @@ describe('D-21 I slept off', () => {
     const user = userEvent.setup();
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
-    await user.click(screen.getByRole('button', { name: 'Yes, I genuinely slept off' }));
+    await user.click(await screen.findByRole('button', { name: 'Yes, I genuinely slept off' }));
     await waitFor(() => expect(slept.spendSleptOff).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-08'));
     expect(await screen.findByRole('heading', { name: 'I slept off' })).toBeTruthy();
     expect(screen.getByText(/1 of 2 done · 40%/)).toBeTruthy();
