@@ -158,9 +158,12 @@ export function addStarts(now: Date, month: string): Date | null {
   return monthStart(starts) === month ? starts : null;
 }
 
-/** The one sentence about when goals change (UX-GOALS, M-33), the same on Goals, Edit goal and Plan the month. */
-export function windowSentence(win: GoalWindow): string {
-  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal or an action any time.`;
+/**
+ * The one sentence about when goals change (UX-GOALS, M-33), the same on Goals, Edit goal and Plan the month.
+ * On the month's last day an action has no day left to start on, so only a goal is offered (`canAdd` false).
+ */
+export function windowSentence(win: GoalWindow, canAdd = true): string {
+  return `You can change or drop goals between noon ${shortDay(win.opens)} and noon ${shortDay(win.closes)}. You can add a goal${canAdd ? ' or an action' : ''} any time.`;
 }
 
 /**

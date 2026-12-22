@@ -6,7 +6,8 @@ import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
 import { wrappedCard } from '../../lib/shareCard';
-import { ON_TRACK, count } from '../../lib/monthReview';
+import { count, onTrackMeans } from '../../lib/monthReview';
+import { useMustRule } from '../../lib/today';
 import { useWrapped } from '../../lib/wrapped';
 import s from './Goals.module.css';
 
@@ -21,6 +22,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const query = useWrapped(space.id, userId, year);
   const w = query.data;
+  const mustRule = useMustRule(space.id).data ?? true;
   const { share, sheet } = useShareCard();
 
   return (
@@ -36,7 +38,7 @@ export function Component() {
         ) : (
           <>
             <div className={s.heroBleed}>
-              <Hero label={`${year} · YOUR YEAR`} value={n(w.days_on_track)} line={<><span className={s.recapOf}>of {count(w.days_counted, 'day')} on track</span>{ON_TRACK}</>} large />
+              <Hero label={`${year} · YOUR YEAR`} value={n(w.days_on_track)} line={<><span className={s.recapOf}>of {count(w.days_counted, 'day')} on track</span>{onTrackMeans(mustRule)}</>} large />
             </div>
             <ul className={s.wrapped}>
               <li>

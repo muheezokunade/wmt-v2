@@ -80,6 +80,8 @@ describe('the month-end window (DEC-29)', () => {
     expect(goals.windowSentence(goals.goalWindow(MID_MONTH))).toBe(
       'You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.',
     );
+    // On the month's last day there is no day left for a new action.
+    expect(goals.windowSentence(goals.goalWindow(new Date(2027, 0, 31, 9)), false)).toContain('You can add a goal any time.');
   });
 });
 

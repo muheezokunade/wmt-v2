@@ -7,7 +7,8 @@ import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { monthName } from '../../lib/goals';
-import { ON_TRACK, count, monthFromParam, monthLabel, monthRecapKey, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
+import { useMustRule } from '../../lib/today';
+import { count, monthFromParam, monthLabel, monthRecapKey, onTrackMeans, saveMonthReview, useMonthRecap } from '../../lib/monthReview';
 import { useShareCard } from '../../components/useShareCard';
 import { lastOfMonth, myDays } from '../../lib/cardData';
 import { monthCard } from '../../lib/shareCard';
@@ -26,6 +27,7 @@ export function Component() {
   const asked = monthFromParam(param);
   const month = asked ?? '';
   const space = useSpace();
+  const mustRule = useMustRule(space.id).data ?? true;
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -91,7 +93,7 @@ export function Component() {
         ) : (
           <>
             {noDays ? (
-              <p className={s.empty}>{r.goals.length ? `No days counted in ${monthName(month)} yet.` : r.ready ? `You had no goals in ${monthName(month)}.` : `You have no goals in ${monthName(month)} yet.`}</p>
+              <p className={s.empty}>{r.goals.length ? `No days counted in ${monthName(month)}${r.ready ? '' : ' yet'}.` : r.ready ? `You had no goals in ${monthName(month)}.` : `You have no goals in ${monthName(month)} yet.`}</p>
             ) : <div className={s.heroBleed}>
               <Hero
                 label={`${monthLabel(month).toUpperCase()}${r.ready ? '' : ' · SO FAR'}`}
@@ -100,7 +102,7 @@ export function Component() {
                   <span className={s.recapOf}>of {count(r.days_counted, 'day')} on track</span>
                   {[r.perfect_days ? count(r.perfect_days, 'perfect day') : '', r.goals.length ? `${hit} of ${count(r.goals.length, 'goal')} hit` : ''].filter(Boolean).join(' · ')}
                   {(r.perfect_days > 0 || r.goals.length > 0) && <br />}
-                  {ON_TRACK}
+                  {onTrackMeans(mustRule)}
                 </>}
                 large
               />

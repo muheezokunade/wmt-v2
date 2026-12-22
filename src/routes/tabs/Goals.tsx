@@ -8,6 +8,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
   actionWhen,
+  addStarts,
   daysLeftInMonth,
   goalPercent,
   monthGone,
@@ -196,7 +197,7 @@ function ThisMonth({
         ))}
       </div>
       {/* UI audit finding 37: the rings already show progress; one short line about when goals can change. */}
-      {!win.open && <p className={s.windowLine}>{windowSentence(win)}</p>}
+      {!win.open && <p className={s.windowLine}>{windowSentence(win, addStarts(today, month) !== null)}</p>}
       {/* G-WR: the weekly review card, when the Space has it on (the designs' "Weekly review · Sunday"). */}
       <WeeklyCard />
       {/* G-13, N-38: the month review, a card once it can be saved (the month's last 3 days) and one quiet line before. */}

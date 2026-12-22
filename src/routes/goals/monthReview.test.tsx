@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as review from '../../lib/monthReview';
+import { mustRuleKey } from '../../lib/today';
 import { drawShareCard } from '../../lib/drawShareCard';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
@@ -45,6 +46,18 @@ describe('Month review (G-13)', () => {
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/goals/review/2027-03-01'));
   });
 
+  it('leaves MUST out where a missed MUST does not fail the day, and "yet" once the month can be reviewed', async () => {
+    const view = renderApp('/goals/review/2027-03-01');
+    const key = review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01');
+    view.queryClient.setQueryData(mustRuleKey(TEST_SPACE.id), false);
+    view.queryClient.setQueryData(key, RECAP);
+    expect(await screen.findByText(/you did enough of your actions that day\. Perfect/)).toBeTruthy();
+    view.queryClient.setQueryData(key, { ...RECAP, days_counted: 0 });
+    expect(await screen.findByText('No days counted in March.')).toBeTruthy();
+    view.queryClient.setQueryData(key, { ...RECAP, days_counted: 0, ready: false });
+    expect(await screen.findByText('No days counted in March yet.')).toBeTruthy();
+  });
+
   it('says a link that is not a month is wrong, instead of blaming the connection', async () => {
     renderApp('/goals/review/2027-13');
     expect(await screen.findByText(/That link doesn.t point to a month/)).toBeTruthy();
@@ -58,7 +71,7 @@ describe('Month review (G-13)', () => {
     view.queryClient.setQueryData(review.monthRecapKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), RECAP);
     expect(await screen.findByText('22')).toBeTruthy();
     expect(screen.getByText('of 28 days on track')).toBeTruthy();
-    expect(screen.getByText(/^4 perfect days · 1 of 2 goals hit/).textContent).toContain('On track: you did enough of your actions that day.');
+    expect(screen.getByText(/^4 perfect days · 1 of 2 goals hit/).textContent).toContain('On track: you did enough of your actions that day, and every MUST. Perfect');
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(screen.getByText('Hit')).toBeTruthy();
     expect(screen.getByText('Missed')).toBeTruthy();

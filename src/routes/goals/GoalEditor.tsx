@@ -27,6 +27,7 @@ import {
   saveGoal,
   goalChange,
   goalWindow,
+  goalsKey,
   lockedLine,
   shortDay,
   startsLine,
@@ -34,6 +35,7 @@ import {
   useGoals,
   windowSentence,
   type Action,
+  type Goal,
   type GoalDraft,
 } from '../../lib/goals';
 import s from './Goals.module.css';
@@ -82,7 +84,7 @@ export function Component() {
   const existing = id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const template = GOAL_TEMPLATES.find((t) => t.key === params.get('template'));
-  const [draft, setDraft] = useState<GoalDraft | null>(() => {
+  const [written, setDraft] = useState<GoalDraft | null>(() => {
     if (id) return null;
     if (template) {
       const { key: _key, ...rest } = template;
@@ -106,10 +108,10 @@ export function Component() {
   const tick = useTick();
 
   useEffect(() => {
-    if (existing && !draft) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
-  }, [existing, draft]);
+    if (existing && !written) setDraft({ ...existing, actions: existing.actions.map((a) => ({ ...a })) });
+  }, [existing, written]);
 
-  if (id && !draft) {
+  if (id && !written) {
     return (
       <>
         <SubHeader title="Edit goal" backTo="/goals" />
@@ -119,9 +121,20 @@ export function Component() {
       </>
     );
   }
-  if (!draft) return null;
+  if (!written) return null;
 
-  const change = goalChange(today, draft.month, draft.id ? { id: draft.id } : undefined);
+  const change = goalChange(today, written.month, written.id ? { id: written.id } : undefined);
+  // M-35: outside the window a saved goal reads as set, and only what still works stays a control.
+  const locked = Boolean(written.id) && !change.allowed;
+  // The window can close (noon on the 1st) with changes on the screen that were never saved. What is set is shown,
+  // with what can still be sent: new actions, and how much each day.
+  const draft: GoalDraft = locked && existing ? {
+    ...existing,
+    actions: [
+      ...existing.actions.map((a) => { const mine = written.actions.find((w) => w.id === a.id); return mine ? { ...a, target: mine.target } : { ...a }; }),
+      ...written.actions.filter((a) => !a.id),
+    ],
+  } : written;
   const starts = change.starts;
   // ADD-ACTION: outside the window a saved goal still takes new actions, on their own.
   const addFrom = draft.id && !change.allowed ? addStarts(today, draft.month) : null;
@@ -129,7 +142,13 @@ export function Component() {
   const adding = Boolean(addFrom && added.length);
   // "How much each day" has its own Save. One changed and then closed is said, so it isn't lost quietly.
   const savedHowMuch = (a: Action) => existing?.actions.find((e) => e.id === a.id)?.target;
-  const unsaved = draft.id && !change.allowed ? draft.actions.find((a, i) => a.id && i !== openAction && cleanTarget(a.target) !== cleanTarget(savedHowMuch(a))) : undefined;
+  const unsaved = draft.id && !change.allowed ? draft.actions.find((a, i) => a.id && (adding || i !== openAction) && cleanTarget(a.target) !== cleanTarget(savedHowMuch(a))) : undefined;
+  /** What an action's own Save changed, on this screen's copy at once: the read after it can fail. */
+  const saved = (actionId: string, patch: Partial<Action>) => {
+    queryClient.setQueryData<Goal[]>(goalsKey(space.id, auth.user?.id ?? '', month), (all) =>
+      all?.map((g) => g.id !== draft.id ? g : { ...g, actions: g.actions.map((a) => (a.id === actionId ? { ...a, ...patch } : a)) }));
+    void queryClient.invalidateQueries({ queryKey: ['goals'] });
+  };
   const update = (patch: Partial<GoalDraft>) => setDraft({ ...draft, ...patch });
   const updateAction = (index: number, patch: Partial<Action>) => {
     if (index === badAction) {
@@ -156,7 +175,22 @@ export function Component() {
     }
     setBusy(true);
     try {
-      if (adding) await addGoalActions(draft.id!, added);
+      if (adding) {
+        // This closes the screen, so an amount typed and not yet saved goes first. If it can't, nothing is added.
+        for (const a of draft.actions) {
+          if (!a.id || cleanTarget(a.target) === cleanTarget(savedHowMuch(a))) continue;
+          try {
+            await setActionTarget(a.id, cleanTarget(a.target));
+          } catch {
+            setProblems([`The change to “${a.title}” didn't save, so nothing was added yet. Try again.`]);
+            setBusy(false);
+            return;
+          }
+          saved(a.id, { target: cleanTarget(a.target) });
+          void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
+        }
+        await addGoalActions(draft.id!, added);
+      }
       else await saveGoal(space.id, draft);
       await queryClient.invalidateQueries({ queryKey: ['goals'] });
       // UI-MOTION: the button's tick shows for a moment before Goals opens.
@@ -192,8 +226,6 @@ export function Component() {
 
   const subline = draft.month !== monthStart(today) ? `For ${monthName(draft.month)}` : 'Small actions. Meaningful progress.';
   const win = goalWindow(today);
-  // M-35: outside the window a saved goal reads as set, and only what still works stays a control.
-  const locked = Boolean(draft.id) && !change.allowed;
   const day = starts.toDateString() === today.toDateString() ? `today, ${shortDay(starts)}` : starts.toDateString() === tomorrowOf(today).toDateString() ? `tomorrow, ${shortDay(starts)}` : `on ${shortDay(starts)}`;
   const startLine = draft.id ? `Your changes start ${day}.` : `This goal starts ${day}.`;
   const setTarget = (value: number) => update({ target_value: Math.min(TARGET_TOP, Math.max(0, value)) });
@@ -220,7 +252,7 @@ export function Component() {
           <HoldButton variant="secondary" block className={s.deleteButton} onConfirm={() => { setMenu(false); void onDelete(motion); }} disabled={busy || !change.allowed}>
             Delete goal
           </HoldButton>
-          <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(win)}</p>
+          <p className={s.help}>{change.allowed ? 'Its daily actions stop tomorrow. Your history stays.' : windowSentence(win, addFrom !== null)}</p>
         </Sheet>
       )}
 
@@ -338,7 +370,7 @@ export function Component() {
                 onChange={(patch) => updateAction(index, patch)}
                 onSaveTarget={draft.id && action.id ? async (target) => {
                   await setActionTarget(action.id!, target);
-                  void queryClient.invalidateQueries({ queryKey: ['goals'] });
+                  saved(action.id!, { target });
                   void queryClient.invalidateQueries({ queryKey: ['task-targets'] });
                 } : undefined}
                 onDone={() => setOpenAction(null)}
@@ -390,7 +422,7 @@ export function Component() {
               const index = timeFor;
               await setActionTime(draft.actions[index]!.id!, anchor, atTime);
               updateAction(index, { anchor, at_time: atTime });
-              void queryClient.invalidateQueries({ queryKey: ['goals'] });
+              saved(draft.actions[index]!.id!, { anchor, at_time: atTime });
               void queryClient.invalidateQueries({ queryKey: ['my-day'] });
             }}
             onClose={() => setTimeFor(null)}
@@ -410,7 +442,7 @@ export function Component() {
           </div>
         )}
 
-        {unsaved && <p className={s.onlyNew} role="status">The change to “{unsaved.title}” isn&apos;t saved yet. Open it and tap Save.</p>}
+        {unsaved && <p className={s.onlyNew} role="status">The change to “{unsaved.title}” isn&apos;t saved yet. {adding ? 'It saves when you add the new action.' : 'Open it and tap Save.'}</p>}
       </div>
 
       {/* UX Auditor (22 Dec): the message sits with the button, which stays on screen, not below the form. */}
@@ -555,6 +587,7 @@ function ActionEditor({
       <input
         id="action-target"
         className={s.input}
+        autoFocus={locked && focus}
         placeholder="e.g. 15-20 mins"
         value={action.target ?? ''}
         maxLength={TARGET_MAX}
