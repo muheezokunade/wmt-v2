@@ -31,6 +31,7 @@ const WHY: Record<string, string> = {
   space_paused: 'Your group is paused, and days don’t count while it is.',
   not_allowed: 'You’re not in that group any more.',
   day_out_of_range: 'That day is more than 14 days ago.',
+  replaced: 'You closed that day again later, and that one was kept.',
   too_old: 'It waited more than 14 days to be sent.',
   wrong_file: 'Its voice note couldn’t be found.',
 };

@@ -1,9 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { MemberStore, Sender } from '../types';
 
-/** VITE_OFFLINE: off by default, and then none of this is in the build's way (OFFLINE, #27). */
-export const offlineOn = import.meta.env.VITE_OFFLINE === 'true';
-
 export type OfflineNow = {
   /** Null while the switch is off or nobody is signed in: every offline screen then stays away. */
   store: MemberStore | null;

@@ -1,5 +1,5 @@
-import type { Added, MemberStore, Outcome, Refused, SavedCopy, Send, Sender, StoreEvent, Unclaimed } from '../types';
-import type { OfflineKit } from './kit';
+import type { Added, MemberStore, OpenStore, Outcome, Refused, SavedCopy, Send, Sender, StoreEvent, Unclaimed } from '../types';
+import type { OpenOffline } from './kit';
 
 /**
  * A stand-in for OFFLINE-1's store, for the previews and tests only: the app itself never uses it. It follows types.ts,
@@ -7,9 +7,12 @@ import type { OfflineKit } from './kit';
  */
 type Member = { waiting: Send[]; refused: Refused[]; unclaimed: Unclaimed[]; copies: Record<string, SavedCopy<unknown>> };
 const nobody = (): Member => ({ waiting: [], refused: [], unclaimed: [], copies: {} });
-type Loose = Send & { inMemory?: boolean };
 
-export type StandIn = OfflineKit & {
+export type StandIn = {
+  /** Stands in for openOffline. */
+  open: OpenOffline;
+  openStore: OpenStore;
+  senderFor: (store: MemberStore) => Sender;
   /** What the server says to each send. The default: yes when connected, no answer otherwise. */
   answer: (send: Send) => Outcome;
   /** The phone has no room. */
@@ -32,13 +35,17 @@ export function standIn(key?: string): StandIn {
     answer: () => (navigator.onLine ? { status: 'sent' } : { status: 'offline' }),
     put: change,
     peek: member,
+    async open(memberId) {
+      const store = await kit.openStore(memberId);
+      return { store, sender: kit.senderFor(store) };
+    },
     async openStore(memberId) {
       let seq = 0;
       const name = (spaceId: string | null, what: string) => `${spaceId ?? ''}/${what}`;
       const inSpace = (spaceId?: string) => (send: Send) => !spaceId || send.spaceId === null || send.spaceId === spaceId;
       function add<S extends Send>(send: S, memoryOnly: boolean): Added<S> {
         const loose = memoryOnly || kit.full;
-        change(memberId, { waiting: [...member(memberId).waiting, loose ? ({ ...send, inMemory: true } as Loose) : send] });
+        change(memberId, { waiting: [...member(memberId).waiting, loose ? ({ ...send, inMemory: true as const }) : send] });
         return { send, kept: loose ? { on: 'memory', why: memoryOnly ? 'asked' : 'full' } : { on: 'phone' } };
       }
       const store: MemberStore = {

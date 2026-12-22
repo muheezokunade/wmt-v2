@@ -35,7 +35,7 @@ function Screen({ client }: { client: QueryClient }) {
 const shown = () => screen.getByTestId('s').textContent?.replace(/\s+/g, ' ');
 function show(kit: StandIn, auth: AuthState, client = newClient()) {
   const tree = (state: AuthState) => (
-    <QueryClientProvider client={client}><AuthContext.Provider value={state}><OfflineOpen kit={kit}><Screen client={client} /></OfflineOpen></AuthContext.Provider></QueryClientProvider>
+    <QueryClientProvider client={client}><AuthContext.Provider value={state}><OfflineOpen open={kit.open}><Screen client={client} /></OfflineOpen></AuthContext.Provider></QueryClientProvider>
   );
   const view = render(tree(auth));
   return { client, to: (state: AuthState) => view.rerender(tree(state)) };
@@ -125,7 +125,7 @@ describe('OFFLINE-2: opening with no connection', () => {
     expect(shown()).toContain('reconnecting');
     cleanup();
     const hung = await usedPhone();
-    hung.openStore = () => new Promise(() => undefined);
+    hung.open = () => new Promise(() => undefined);
     show(hung, RECONNECTING);
     await wait(STORE_WAIT_MS + 1);
     expect(shown()).toContain('reconnecting');

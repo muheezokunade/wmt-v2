@@ -16,12 +16,6 @@ export type RefusedItem = WaitingItem & { reason: string };
 export type Box = { waiting: WaitingItem[]; refused: RefusedItem[]; unclaimed: Unclaimed[] };
 export const EMPTY_BOX: Box = { waiting: [], refused: [], unclaimed: [] };
 
-/**
- * The agreement (types.ts) says at the time of a tap whether the phone could keep it, but not later. Asked for on #27;
- * a store that can say marks the send with `inMemory`.
- */
-const isOnPhone = (send: Send): boolean => (send as Send & { inMemory?: boolean }).inMemory !== true;
-
 /** Entries she has already said aren't hers. They stay on the phone for whoever wrote them, and she isn't asked again. */
 const NOT_MINE = 'not-mine';
 
@@ -32,7 +26,7 @@ export async function readBox(store: MemberStore): Promise<Box> {
   ]);
   const titles = await titlesIn(store, [...waiting, ...refused.map((r) => r.send)]);
   const item = (send: Send): WaitingItem => ({
-    id: send.id, kind: send.kind, day: send.day, madeAt: send.madeAt, onPhone: isOnPhone(send),
+    id: send.id, kind: send.kind, day: send.day, madeAt: send.madeAt, onPhone: !send.inMemory,
     title: send.kind === 'tick' ? (titles.get(send.taskId) ?? null) : null,
   });
   return {

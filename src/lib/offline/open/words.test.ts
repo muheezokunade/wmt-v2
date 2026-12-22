@@ -42,7 +42,7 @@ describe('OFFLINE-3: the words', () => {
   });
   it('every reason the store can give has its own words', () => {
     const all: Record<RefusedReason, true> = {
-      day_locked: true, day_not_started: true, task_not_on_day: true, ticking_blocked: true, space_paused: true, not_allowed: true, day_out_of_range: true, wrong_file: true, too_old: true,
+      day_locked: true, day_not_started: true, task_not_on_day: true, ticking_blocked: true, space_paused: true, not_allowed: true, day_out_of_range: true, wrong_file: true, too_old: true, replaced: true,
     };
     const said = Object.keys(all).map((r) => whyText(no(r)));
     expect(new Set(said).size).toBe(said.length);

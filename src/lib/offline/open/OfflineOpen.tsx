@@ -8,7 +8,7 @@ import { profileKey, type Profile } from '../../you';
 import type { MemberStore, Sender } from '../types';
 import { OfflineContext, useNoConnection } from './context';
 import { dropCopies, saveCopies, showCopies } from './copy';
-import type { OfflineKit } from './kit';
+import type { OpenOffline } from './kit';
 import { noteMemberHere, tidyPhone } from './leave';
 import { isSharedDevice, openPass } from './pass';
 
@@ -29,7 +29,7 @@ const mayOpen = (userId: string) => () => openPass()?.id === userId;
  * read waits for the connection, and every tap is stored on the phone first. It also keeps the copy up to date, and
  * takes it away when the sign-in ends.
  */
-export function OfflineOpen({ kit, children }: { kit: OfflineKit; children: ReactNode }) {
+export function OfflineOpen({ open, children }: { open: OpenOffline; children: ReactNode }) {
   const auth = useAuth();
   const client = useQueryClient();
   const offline = useNoConnection();
@@ -42,7 +42,7 @@ export function OfflineOpen({ kit, children }: { kit: OfflineKit; children: Reac
   const signedIn = auth.status === 'signed-in' ? auth.user.id : null;
   const candidate = useMemo(() => (stuck ? (opened ?? openPass()) : null), [stuck, opened]);
   const memberId = signedIn ?? candidate?.id ?? null;
-  const held = useMemberStore(kit, memberId);
+  const held = useMemberStore(open, memberId);
   const store = held?.store ?? null;
 
   useEffect(() => {
@@ -66,8 +66,8 @@ export function OfflineOpen({ kit, children }: { kit: OfflineKit; children: Reac
       else void client.invalidateQueries();
     }
     setOpened(undefined);
-    void tidyPhone(kit.openStore);
-  }, [auth.status, signedIn, client, kit]);
+    void tidyPhone(open);
+  }, [auth.status, signedIn, client, open]);
 
   // Signed in, but the first read is slow or can't get out: show the copy meanwhile. The same pass is needed.
   useEffect(() => {
@@ -114,22 +114,21 @@ export function OfflineOpen({ kit, children }: { kit: OfflineKit; children: Reac
 }
 
 /** The member's store and its sender, open for as long as she is the member here. */
-function useMemberStore({ openStore, senderFor }: OfflineKit, memberId: string | null): { store: MemberStore; sender: Sender } | null {
+function useMemberStore(open: OpenOffline, memberId: string | null): { store: MemberStore; sender: Sender } | null {
   const [held, setHeld] = useState<{ store: MemberStore; sender: Sender } | null>(null);
   useEffect(() => {
     if (!memberId) return undefined;
     let here = true;
     let stop = () => {};
-    void openStore(memberId).then((store) => {
-      if (!here) { store.close(); return; }
-      const sender = senderFor(store);
+    void open(memberId).then(({ store, sender }) => {
+      if (!here) return;
       const stopSending = sender.start();
       const stopHearing = store.subscribe((event) => { if (event.type === 'cleared') setHeld(null); });
-      stop = () => { stopSending(); stopHearing(); store.close(); };
+      stop = () => { stopSending(); stopHearing(); };
       setHeld({ store, sender });
     }).catch(() => undefined);
     return () => { here = false; stop(); setHeld(null); };
-  }, [openStore, senderFor, memberId]);
+  }, [open, memberId]);
   return held?.store.memberId === memberId ? held : null;
 }
 

@@ -1,5 +1,6 @@
-import type { MemberStore, OpenStore } from '../types';
+import type { MemberStore } from '../types';
 import { dropCopies } from './copy';
+import type { OpenOffline } from './kit';
 import { endPass, savedMember } from './pass';
 
 /**
@@ -28,6 +29,8 @@ export const SHARED_KEYS = [PENDING_TICKS, PENDING_JOURNAL, DRAFTS, OLD_DRAFT] a
 export const PHONE_KEYS = [
   'wmt.look', 'wmt-reader-theme', 'wmt-reader-bismillah', 'wmt.store.bag', 'wmt.friend', 'wmt.next', 'wmt.bootRetries',
   'wmt.reloadedForNewVersion', 'wmt.sentrySeen', 'wmt:install-later', 'wmt.offline.pass', 'wmt.offline.members', 'wmt.offline.leaving',
+  // The store's own (OFFLINE-1): its clear() removes this member's.
+  'wmt.offline-item:', 'wmt-offline:', 'wmt-offline-send:',
   // The sign-in itself: src/lib/auth and the sign-in pages look after these.
   'wmt-auth', 'wmt.session_only', 'wmt.remember_until', 'wmt.google-sign-in-started', 'wmt.signin.email', 'wmt.signin.resend_at', 'wmt.signin.sends', 'wmt.signin.sent_at',
 ] as const;
@@ -123,16 +126,6 @@ async function clear(store: MemberStore): Promise<void> {
   drop(HERE, store.memberId);
 }
 
-/** Opens someone's store for one job, and lets go of it again. */
-async function within(openStore: OpenStore, userId: string, job: (store: MemberStore) => Promise<void>): Promise<void> {
-  const store = await openStore(userId);
-  try {
-    await job(store);
-  } finally {
-    store.close();
-  }
-}
-
 let tidying: Promise<void> = Promise.resolve();
 /**
  * Run when the app opens and whenever a sign-in ends, however it ended.
@@ -140,22 +133,22 @@ let tidying: Promise<void> = Promise.resolve();
  * - Anyone else whose copies are here loses the copies: their sign-in was refused, or someone else signed in after them.
  *   Work the server doesn't have yet stays, and is sent when they sign in again; losing it needs their own yes.
  */
-export function tidyPhone(openStore: OpenStore): Promise<void> {
-  tidying = tidying.then(() => tidy(openStore)).catch(() => undefined);
+export function tidyPhone(open: OpenOffline): Promise<void> {
+  tidying = tidying.then(() => tidy(open)).catch(() => undefined);
   return tidying;
 }
 
-async function tidy(openStore: OpenStore): Promise<void> {
+async function tidy(open: OpenOffline): Promise<void> {
   const here = () => savedMember()?.id ?? null;
   for (const userId of readList(LEAVING)) {
     if (userId === here()) { drop(LEAVING, userId); continue; }
     // With someone else signed in by now, what doesn't say whose it is could be theirs.
     if (!here()) clearMemberKeys(userId);
-    await within(openStore, userId, clear);
+    await clear((await open(userId)).store);
   }
   for (const userId of readList(HERE)) {
     if (userId === here()) continue;
-    await within(openStore, userId, dropCopies);
+    await dropCopies((await open(userId)).store);
     drop(HERE, userId);
   }
 }

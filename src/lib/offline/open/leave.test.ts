@@ -48,7 +48,7 @@ describe('OFFLINE-5: signing out', () => {
     kit.put('u1', full());
     signedIn('u1'); acceptSignIn('u1');
     await expect(leavePhone(await kit.openStore('u1'), async () => { throw new Error('offline'); })).rejects.toThrow('offline');
-    await tidyPhone(kit.openStore);
+    await tidyPhone(kit.open);
     expect(kit.peek('u1').waiting).toHaveLength(1);
     expect(openPass()?.id).toBe('u1');
   });
@@ -61,7 +61,7 @@ describe('OFFLINE-5: signing out', () => {
     vi.spyOn(store, 'clear').mockRejectedValue(new Error('closed'));
     await leavePhone(store, async () => signedIn(null));
     expect(kit.peek('u1').waiting, 'still there').toHaveLength(1);
-    await tidyPhone(kit.openStore);
+    await tidyPhone(kit.open);
     expect(kit.peek('u1').waiting).toHaveLength(0);
     expect(window.localStorage.getItem('wmt.offline.leaving')).toBeNull();
   });
@@ -71,7 +71,7 @@ describe('OFFLINE-5: signing out', () => {
     kit.put('u1', full());
     signedIn('u1');
     void leavePhone(await kit.openStore('u1'), () => new Promise(() => undefined));
-    await tidyPhone(kit.openStore);
+    await tidyPhone(kit.open);
     expect(kit.peek('u1').waiting).toHaveLength(1);
   });
 
@@ -81,7 +81,7 @@ describe('OFFLINE-5: signing out', () => {
     window.localStorage.setItem('wmt.offline.leaving', '["u1"]');
     window.localStorage.setItem('wmt.card-later', 'could be u2’s');
     signedIn('u2');
-    await tidyPhone(kit.openStore);
+    await tidyPhone(kit.open);
     expect(kit.peek('u1').copies).toEqual({});
     expect(window.localStorage.getItem('wmt.card-later')).not.toBeNull();
   });
@@ -91,7 +91,7 @@ describe('OFFLINE-5: signing out', () => {
     kit.put('u1', full());
     noteMemberHere('u1');
     signedIn(null);
-    await tidyPhone(kit.openStore);
+    await tidyPhone(kit.open);
     expect(kit.peek('u1').copies).toEqual({});
     expect(kit.peek('u1').waiting).toHaveLength(1);
   });

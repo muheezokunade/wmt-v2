@@ -1,4 +1,7 @@
-import type { MemberStore, OpenStore, Sender } from '../types';
+import type { MemberStore, Sender } from '../types';
 
-/** What the screens need from OFFLINE-1: a way to open a member's store, and a sender for it. */
-export type OfflineKit = { openStore: OpenStore; senderFor: (store: MemberStore) => Sender };
+/**
+ * How the screens reach the store: openOffline (src/lib/offline), or the stand-in for previews and tests. Asked twice
+ * for a member it gives the same store, shared by every screen, so nobody here closes it.
+ */
+export type OpenOffline = (memberId: string) => Promise<{ store: MemberStore; sender: Sender }>;
