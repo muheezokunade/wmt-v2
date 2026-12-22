@@ -9,6 +9,7 @@ import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families'
 import { NO_BUDDY, buddyLine } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import { useWaitingPauseRequests } from '../../lib/pauseRequests';
+import { useWaitingActionRequests } from '../../lib/actionRequests';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
@@ -41,7 +42,8 @@ export function Component() {
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
   // PAUSE-REQUEST: how many pause requests wait for an admin.
-  const waitingPauses = useWaitingPauseRequests(space.id, isAdmin).data ?? 0;
+  // CHANGE-REQUEST: and change or delete requests, in the same Requests list.
+  const waitingPauses = (useWaitingPauseRequests(space.id, isAdmin).data ?? 0) + (useWaitingActionRequests(space.id, isAdmin).data ?? 0);
   const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
@@ -207,8 +209,8 @@ export function Component() {
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && (
-            <Row title="Pause requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Approve or not, with their history'}
-              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/pause-requests" />
+            <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
+              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
           )}
           {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}

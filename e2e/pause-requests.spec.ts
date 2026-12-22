@@ -52,15 +52,16 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const halimah = page.getByRole('region', { name: 'Halimah: pause request' });
     await expect(halimah.getByText('Halimah asks to pause · Al-Noor')).toBeVisible();
     await expect(halimah.getByText(/Last 90 days: paused none · 1 leave day · 0 pardons · 1 missed day/)).toBeVisible();
-    await expect(halimah.getByRole('button', { name: 'Not approve' })).toBeDisabled();
+    await expect(halimah.getByRole('button', { name: "Don't approve" })).toBeDisabled();
     await halimah.getByLabel('Note to Halimah (needed if you don\'t approve)').fill('Take care of her.');
-    await expect(halimah.getByRole('button', { name: 'Not approve' })).toBeEnabled();
+    await expect(halimah.getByRole('button', { name: "Don't approve" })).toBeEnabled();
     await expect(page.getByRole('region', { name: 'Pause a member' }).getByRole('button', { name: 'Pause them' })).toBeDisabled();
-    await checkScreen(page, testInfo, seen, `pause-requests-admin-${look}`, 'Pause requests');
+    // CHANGE-REQUEST: the screen is now Requests (pauses and action changes).
+    await checkScreen(page, testInfo, seen, `pause-requests-admin-${look}`, 'Requests');
     await noAxeFailures(page, 'pause requests for admins');
 
     await page.goto('/dev/you?admin');
-    await expect(page.getByText('2 waiting for an answer')).toBeVisible();
+    await expect(page.getByText('4 waiting for an answer')).toBeVisible(); // 2 pauses and 2 action changes
 
     await page.goto('/dev/today?paused');
     const paused = page.getByRole('region', { name: 'Paused today' });

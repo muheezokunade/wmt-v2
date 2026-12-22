@@ -57,6 +57,8 @@ export const routes: RouteObject[] = [
       // G-WR: the weekly goals review (switched off per Space until Muheez turns it on).
       { handle: { title: "Weekly review" }, path: '/goals/week', lazy: () => import('../routes/goals/WeeklyReview') },
       { handle: { title: "New goal" }, path: '/goals/new', lazy: () => import('../routes/goals/GoalEditor') },
+      // CHANGE-REQUEST: ask to change or delete an action outside the month-end window.
+      { handle: { title: "Request a change · Goals" }, path: '/goals/:goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') },
       { handle: { title: "Plan the month" }, path: '/goals/plan', lazy: () => import('../routes/goals/PlanMonth') },
       { handle: { title: "Edit goal" }, path: '/goals/:id/edit', lazy: () => import('../routes/goals/GoalEditor') },
       { handle: { title: "New post · Community" }, path: '/community/new', lazy: () => import('../routes/feed/Pages').then(({ NewPost }) => ({ Component: NewPost })) },
@@ -85,7 +87,9 @@ export const routes: RouteObject[] = [
           // D-21: every "I slept off" in the Space.
           { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
-          { handle: { title: "Pause requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
+          // CHANGE-REQUEST: one Requests list (pauses, action changes, deletes); the old address still opens it.
+          { handle: { title: "Requests · Admin" }, path: '/admin/requests', lazy: () => import('../routes/admin/PauseRequests') },
+          { handle: { title: "Requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
           // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
