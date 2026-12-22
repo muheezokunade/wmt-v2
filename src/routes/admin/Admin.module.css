@@ -71,6 +71,9 @@
 /* Family, time zone and email: all of it, on as many lines as it needs. */
 @media (min-width: 1024px) {
   .membersSplit .detail .memberWho > * { min-width: 0; }
+  /* The list beside the details is narrow: a long name ends in … before the badge. */
+  .memberRow > .memberWho > .itemBody { min-width: 0; }
+  .memberRow .itemName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .membersSplit .detail .memberWho .itemLine { white-space: normal; overflow-wrap: anywhere; }
 }
 .memberRow { align-items: center; }
