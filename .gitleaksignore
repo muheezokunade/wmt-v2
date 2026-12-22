@@ -8,3 +8,6 @@ bf3b1a8aa9aaf595fe949f76c79a994fb8d91d8b:src/lib/ticks.ts:generic-api-key:11
 # The same localStorage key name, in TICK-STORAGE's tests (#696); not a credential.
 6f0921996134f47f0db974d08e358cb147970095:e2e/tick-storage.spec.ts:generic-api-key:22
 6f0921996134f47f0db974d08e358cb147970095:src/lib/tickStorage.test.ts:generic-api-key:8
+# The same localStorage key name (wmt.pending-ticks.v1) in #696's two tests; not a credential.
+4512ea3919a66ab0520e816acac9a4ca6ac5b7e8:e2e/tick-storage.spec.ts:generic-api-key:22
+4512ea3919a66ab0520e816acac9a4ca6ac5b7e8:src/lib/tickStorage.test.ts:generic-api-key:8
