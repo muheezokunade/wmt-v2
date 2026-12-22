@@ -12,8 +12,6 @@ type HeroProps = {
   /** 0 to 100: shows a 4px progress line. */
   progress?: number;
   progressLabel?: string;
-  /** P-31: one solid colour. 'good' where more is better; 'near' and 'over' for a limit being reached. Unset keeps the look's own. */
-  tone?: 'good' | 'near' | 'over' | undefined;
   tint?: HeroTint;
   /** Today's 80px number; every other hero uses 64px. */
   large?: boolean;
@@ -22,7 +20,7 @@ type HeroProps = {
 };
 
 /** One tinted panel per screen carrying the number that matters (07 A3). Runs full width. */
-export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, tone, tint = 'today', large, children }: HeroProps) {
+export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, tint = 'today', large, children }: HeroProps) {
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   return (
     <section className={`${s.hero} ${s[tint]}`} aria-label={label}>
@@ -42,7 +40,7 @@ export function Hero({ label, headingDecoration, value, unit, line, progress, pr
           aria-valuemax={100}
           aria-label={progressLabel ?? label}
         >
-          <span className={`${s.fill} ${tone ? s[tone] : ''}`} style={{ width: `${pct}%` }} />
+          <span className={s.fill} style={{ width: `${pct}%` }} />
         </div>
       )}
       {children && <div className={s.actions}>{children}</div>}

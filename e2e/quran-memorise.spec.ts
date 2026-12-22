@@ -42,3 +42,14 @@ test('N-64: revise a portion on its ayat, then say how firm it felt', async ({ p
   await expect(finished.getByRole('status')).toContainText('Revision logged.');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('the page buttons keep their arrows on a phone set to 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dev/quran/memorise?page=1');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  for (const name of ['Next page', 'Previous page']) {
+    const button = page.getByRole('button', { name });
+    expect((await button.locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(18);
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  }
+});
