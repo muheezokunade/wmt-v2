@@ -12,17 +12,17 @@ const READING_ACTION = /Read 2 pages of Qur/;
 /** The current khatm page and this month's pages, as Grow → Qur'an shows them. */
 async function progress(page: Page) {
   await page.goto('/grow/quran');
-  const hero = page.getByRole('region', { name: /^PAGE · JUZ \d+ OF 30$/ });
+  const hero = page.getByRole('region', { name: /^YOUR KHATM · JUZ \d+ OF 30$/ });
   await expect(hero).toBeVisible();
-  const text = (await hero.innerText()).replace(/PAGE · JUZ \d+ OF 30/i, '');
-  const month = page.getByText(/^\d+ pages this month · goal \d+$/);
-  return { page: Number(text.match(/\d+/)?.[0]), month: Number((await month.innerText()).match(/^\d+/)?.[0]) };
+  const text = (await hero.innerText()).replace(/YOUR KHATM · JUZ \d+ OF 30/i, '');
+  const month = page.getByText(/^(Surah .+ · )?\d+ of \d+ pages this month$/);
+  return { page: Number(text.match(/\d+/)?.[0]), month: Number((await month.innerText()).match(/(\d+) of \d+ pages this month$/)?.[1]) };
 }
 
 /** Moves the starting page so the khatm's current page is `target` (the pages logged stay). */
 async function startAt(page: Page, target: number) {
   const now = await progress(page);
-  await page.getByText('Reading and memorisation goals').click();
+  await page.getByRole('button', { name: /^Goals/ }).click();
   const field = page.getByLabel('Starting page', { exact: true });
   const start = Number(await field.inputValue());
   const next = 1 + ((((start - 1 + target - now.page) % 604) + 604) % 604);

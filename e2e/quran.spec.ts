@@ -7,16 +7,16 @@ test('Qur’an preview logs pages and opens the revision bank without sideways s
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   await page.goto('/dev/quran');
-  // UI audit finding 38: the hero shows the page number alone, with "PAGE · JUZ …" as its label.
-  const khatm = page.getByRole('region', { name: /^PAGE · JUZ \d+ OF 30$/ });
+  // UI audit finding 38: the hero shows the page number, with "YOUR KHATM · JUZ …" as its label.
+  const khatm = page.getByRole('region', { name: /^YOUR KHATM · JUZ \d+ OF 30$/ });
   await expect(khatm).toContainText('134');
   await page.getByRole('button', { name: 'Log pages read elsewhere' }).click();
   await page.getByLabel('Pages read today', { exact: true }).fill('2');
   await page.getByRole('button', { name: 'Save pages' }).click();
   await expect(khatm).toContainText('136');
-  await expect(page.getByRole('heading', { name: 'Qur’an Circle' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your Qur’an circle' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('link', { name: 'Revision bank' }).click();
+  await page.getByRole('link', { name: /^Revision/ }).click();
   await expect(page.getByText('Al-Mulk 10–12', { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Back' }).click();
