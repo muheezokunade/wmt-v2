@@ -64,6 +64,9 @@
 .aboutLink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--look-accent-text, var(--accent)); } /* MAN-01: a 44 px target */
 .spaceRow { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }
+.spaceRow > button { min-width: 44px; }
+/* "Open now" beside the group's name, not between it and the line under it. */
+.spaceRow > .help { align-self: flex-start; margin: 0; padding-top: 1px; }
 .readOnly { margin: 4px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink); }
 
 /* PAY-02: Membership payments. */

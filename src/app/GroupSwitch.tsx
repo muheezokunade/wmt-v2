@@ -7,7 +7,7 @@ import { useSpace } from './space';
 import s from './GroupSwitch.module.css';
 
 /**
- * SPACES-EXIT (Muheez, 21 Dec: he couldn't find his way back to WMT): the group's name at the top of Today and You.
+ * SPACES-EXIT (Muheez, 21 Dec: they couldn't find their way back to WMT): the group's name at the top of Today and You.
  * Tap it to open another. Someone in one group sees nothing here.
  */
 export function GroupSwitch() {
