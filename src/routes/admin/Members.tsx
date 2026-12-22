@@ -166,8 +166,8 @@ export function Component() {
           </p>
         )}
 
-        <div className={s.split}>
-          <div className={s.lookList}>
+        <div className={`${s.split} ${s.membersSplit}`}>
+          <div className={`${s.lookList} ${s.membersList}`}>
             <div
               className={`${s.memberRow} ${s.memberHead}`}
               aria-hidden="true"

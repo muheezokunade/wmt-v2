@@ -31,4 +31,26 @@ describe('Money', () => {
     expect(screen.getByText('₦184,500')).toBeTruthy();
     expect(screen.getByText('₦150,000')).toBeTruthy();
   });
+
+  it('B-03: an overspent month shows a minus, a warning colour and the word, with or without a budget', () => {
+    const base: Money = {
+      today: '2026-12-03', month: '2026-11-01', months: ['2026-11-01'],
+      spent: '62500000', income: '65000000', saved: '0',
+      plan: { budget_kobo: 50000000, income_target_kobo: null, savings_target_kobo: null, note: '' },
+      budget_items: [], recent: [], goals: [],
+    };
+    const show = (money: Money) => render(<MemoryRouter><MoneyOverview money={money} base="/grow/money" onMonth={() => {}} /></MemoryRouter>);
+    show(base);
+    expect(screen.getByText('−₦125,000').className).toMatch(/overspent/);
+    expect(screen.getByText('November 2026 · overspent')).toBeTruthy();
+    expect(screen.getByText('125% of budget used')).toBeTruthy();
+    cleanup();
+    show({ ...base, plan: null, income: '50000000' });
+    expect(screen.getByText('−₦125,000').className).toMatch(/overspent/);
+    expect(screen.getByText('More went out than came in')).toBeTruthy();
+    cleanup();
+    show({ ...base, spent: '50000000' });
+    for (const zero of screen.getAllByText('₦0')) expect(zero.className).not.toMatch(/overspent/);
+    expect(screen.getByText('November 2026 · left to spend')).toBeTruthy();
+  });
 });
