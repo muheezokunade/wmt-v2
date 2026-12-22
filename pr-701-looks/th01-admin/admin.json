@@ -6,88 +6,70 @@
     "problems": []
   },
   {
-    "state": "Members",
+    "state": "Members, long name open",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
-    "state": "Members",
+    "state": "Members, one open",
     "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Members",
     "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, long name open",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
-    "state": "Members, one open",
-    "width": 390,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": []
   },
   {
     "state": "Members, long name open",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, one open",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Members",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Members, long name open",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, one open",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Members",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Members, long name open",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, one open",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, no match",
@@ -99,85 +81,67 @@
     "state": "Members, no match",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Families",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Missed days, to confirm",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Members, no match",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, to confirm",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Families",
+    "width": 390,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Members, no match",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Missed days, to confirm",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Missed days, to confirm",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, to confirm",
-    "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Families",
     "width": 390,
-    "look": "plain (off)",
+    "look": "dawn",
     "problems": []
   },
   {
     "state": "Missed days, to confirm",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
+    "problems": []
   },
   {
     "state": "Families",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
@@ -189,85 +153,67 @@
     "state": "Missed days, note playing",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Missed days, all",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Missed days, all",
+    "width": 390,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Missed days, overdue",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, all",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Missed days, all",
+    "state": "Missed days, overdue",
     "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, donations",
@@ -279,85 +225,67 @@
     "state": "Missed days, donations",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Free days",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Missed days, donations",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Free days",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 390,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Missed days, donations",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Free days",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days, remove asked",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Free days, remove asked",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Free days, remove asked",
+    "state": "Free days",
     "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Free days, remove asked",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "problems": []
   },
   {
     "state": "Extensions",
@@ -369,85 +297,67 @@
     "state": "Extensions",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Extensions, as an admin",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Extensions, as an admin",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 390,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Extensions, as an admin",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Extensions, as an admin",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Extensions, as an admin",
-    "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Extensions, as an admin",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Problems",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Problems",
+    "state": "Extensions, as an admin",
     "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Problems",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "problems": []
   },
   {
     "state": "Problems, handled",
@@ -459,85 +369,61 @@
     "state": "Problems, handled",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, with the nightly check",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Problems, handled",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, a member open with refund and mark paid",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Payments, with the nightly check",
+    "width": 390,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Problems, handled",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 390,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, a member open with refund and mark paid",
-    "width": 390,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, with the nightly check",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, with the nightly check",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, a member open with refund and mark paid",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, early-exit fee",
@@ -546,28 +432,16 @@
     "problems": []
   },
   {
-    "state": "Payments, early-exit fee",
+    "state": "Payments, a member open with refund and mark paid",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, early-exit fee",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, early-exit fee",
     "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Payments, as an admin",
@@ -576,28 +450,16 @@
     "problems": []
   },
   {
+    "state": "Payments, early-exit fee",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Payments, as an admin",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, as an admin",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, as an admin",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, no match",
@@ -606,28 +468,34 @@
     "problems": []
   },
   {
-    "state": "Payments, no match",
+    "state": "Payments, early-exit fee",
     "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, no match",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, no match",
     "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, as an admin",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, as an admin",
+    "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, CSV downloaded",
@@ -636,28 +504,16 @@
     "problems": []
   },
   {
+    "state": "Payments, no match",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, CSV downloaded",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, CSV downloaded",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, CSV downloaded",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, All payments",
@@ -666,58 +522,52 @@
     "problems": []
   },
   {
-    "state": "Payments, All payments",
-    "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, All payments",
+    "state": "Payments, CSV downloaded",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 390,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Payments, All payments",
     "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
-    "state": "Payments, Possible duplicates",
+    "state": "Payments, CSV downloaded",
     "width": 390,
-    "look": "plain (off)",
+    "look": "dusk",
     "problems": []
   },
   {
     "state": "Payments, Possible duplicates",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, All payments",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Payments, Possible duplicates",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, Possible duplicates",
+    "state": "Payments, All payments",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Refunds",
@@ -726,28 +576,16 @@
     "problems": []
   },
   {
+    "state": "Payments, Possible duplicates",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, Refunds",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Refunds",
-    "width": 390,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Refunds",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Disputes",
@@ -756,28 +594,10 @@
     "problems": []
   },
   {
-    "state": "Payments, Disputes",
-    "width": 390,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Disputes",
+    "state": "Payments, Refunds",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Disputes",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Pending or failed",
@@ -786,28 +606,40 @@
     "problems": []
   },
   {
+    "state": "Payments, Disputes",
+    "width": 390,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, Refunds",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, Pending or failed",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Disputes",
+    "width": 390,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Payments, Pending or failed",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, Pending or failed",
+    "state": "Payments, Disputes",
     "width": 390,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Second step, code asked",
@@ -816,28 +648,22 @@
     "problems": []
   },
   {
+    "state": "Payments, Pending or failed",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Second step, code asked",
     "width": 390,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Second step, code asked",
     "width": 390,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Second step, code asked",
-    "width": 390,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members",
@@ -846,31 +672,43 @@
     "problems": []
   },
   {
-    "state": "Members",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "state": "Second step, code asked",
+    "width": 390,
+    "look": "dusk",
+    "problems": []
   },
   {
-    "state": "Members",
+    "state": "Members, one open",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Members",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Members",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Members, one open",
+    "width": 820,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Members",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Members, long name open",
     "width": 820,
     "look": "plain (off)",
     "problems": []
@@ -878,26 +716,20 @@
   {
     "state": "Members, one open",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Members, one open",
+    "state": "Members, long name open",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Members, one open",
     "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, no match",
@@ -909,12 +741,16 @@
     "state": "Members, no match",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, long name open",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Families",
     "width": 820,
     "look": "plain (off)",
     "problems": []
@@ -923,71 +759,31 @@
     "state": "Members, no match",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, long name open",
     "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Families",
+    "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, no match",
     "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, long name open",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, long name open",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 820,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Families",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, to confirm",
@@ -996,118 +792,70 @@
     "problems": []
   },
   {
-    "state": "Missed days, to confirm",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, to confirm",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
     "state": "Missed days, note playing",
     "width": 820,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Families",
+    "width": 820,
+    "look": "dusk",
     "problems": []
   },
   {
     "state": "Missed days, to confirm",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, to confirm",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 820,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Missed days, to confirm",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 820,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Missed days, overdue",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, donations",
-    "width": 820,
-    "look": "plain (off)",
     "problems": []
   },
   {
-    "state": "Missed days, donations",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, donations",
+    "state": "Missed days, overdue",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, donations",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, all",
@@ -1116,28 +864,40 @@
     "problems": []
   },
   {
-    "state": "Missed days, all",
+    "state": "Missed days, donations",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
-    "state": "Missed days, all",
+    "state": "Missed days, overdue",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Missed days, donations",
+    "width": 820,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Missed days, all",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Missed days, donations",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Free days",
@@ -1146,28 +906,28 @@
     "problems": []
   },
   {
+    "state": "Missed days, all",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Missed days, donations",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Free days",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "problems": []
   },
   {
     "state": "Free days",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "problems": []
   },
   {
     "state": "Free days, remove asked",
@@ -1176,58 +936,40 @@
     "problems": []
   },
   {
-    "state": "Free days, remove asked",
+    "state": "Extensions",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
-    "state": "Free days, remove asked",
+    "state": "Free days",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Free days, remove asked",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Extensions",
-    "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": []
   },
   {
     "state": "Extensions",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Extensions",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
   },
   {
     "state": "Extensions, as an admin",
@@ -1236,58 +978,34 @@
     "problems": []
   },
   {
-    "state": "Extensions, as an admin",
+    "state": "Free days, remove asked",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
-    "state": "Extensions, as an admin",
+    "state": "Extensions",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Extensions, as an admin",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Extensions, as an admin",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Problems",
     "width": 820,
     "look": "plain (off)",
     "problems": []
-  },
-  {
-    "state": "Problems",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
   },
   {
     "state": "Problems, handled",
@@ -1296,28 +1014,40 @@
     "problems": []
   },
   {
-    "state": "Problems, handled",
+    "state": "Extensions, as an admin",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
-    "state": "Problems, handled",
+    "state": "Problems",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Problems, handled",
     "width": 820,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Problems, handled",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, with the nightly check",
@@ -1326,28 +1056,22 @@
     "problems": []
   },
   {
+    "state": "Problems, handled",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, with the nightly check",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, with the nightly check",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, with the nightly check",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
@@ -1356,58 +1080,34 @@
     "problems": []
   },
   {
-    "state": "Payments, a member open with refund and mark paid",
+    "state": "Payments, early-exit fee",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "plain (off)",
+    "problems": []
   },
   {
-    "state": "Payments, a member open with refund and mark paid",
+    "state": "Payments, with the nightly check",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, early-exit fee",
-    "width": 820,
-    "look": "plain (off)",
+    "look": "plain",
     "problems": []
   },
   {
     "state": "Payments, early-exit fee",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, early-exit fee",
+    "state": "Payments, a member open with refund and mark paid",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, early-exit fee",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, as an admin",
@@ -1416,58 +1116,40 @@
     "problems": []
   },
   {
-    "state": "Payments, as an admin",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, as an admin",
+    "state": "Payments, early-exit fee",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, a member open with refund and mark paid",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, as an admin",
     "width": 820,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, early-exit fee",
+    "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, as an admin",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Payments, no match",
     "width": 820,
     "look": "plain (off)",
     "problems": []
-  },
-  {
-    "state": "Payments, no match",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, no match",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, no match",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
   },
   {
     "state": "Payments, CSV downloaded",
@@ -1476,28 +1158,34 @@
     "problems": []
   },
   {
-    "state": "Payments, CSV downloaded",
+    "state": "Payments, as an admin",
     "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
-    "state": "Payments, CSV downloaded",
+    "state": "Payments, no match",
     "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Payments, CSV downloaded",
     "width": 820,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, All payments",
@@ -1506,28 +1194,22 @@
     "problems": []
   },
   {
+    "state": "Payments, CSV downloaded",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Payments, All payments",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, All payments",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, All payments",
+    "state": "Payments, CSV downloaded",
     "width": 820,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Possible duplicates",
@@ -1536,28 +1218,16 @@
     "problems": []
   },
   {
-    "state": "Payments, Possible duplicates",
-    "width": 820,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Possible duplicates",
+    "state": "Payments, All payments",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Possible duplicates",
     "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Payments, Refunds",
@@ -1566,28 +1236,34 @@
     "problems": []
   },
   {
+    "state": "Payments, All payments",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Payments, Refunds",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, Refunds",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Refunds",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Disputes",
@@ -1596,28 +1272,16 @@
     "problems": []
   },
   {
+    "state": "Payments, Refunds",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, Disputes",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Disputes",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Disputes",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Pending or failed",
@@ -1626,28 +1290,16 @@
     "problems": []
   },
   {
+    "state": "Payments, Disputes",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Payments, Pending or failed",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Pending or failed",
-    "width": 820,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Pending or failed",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Second step, code asked",
@@ -1656,28 +1308,34 @@
     "problems": []
   },
   {
+    "state": "Payments, Disputes",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Payments, Pending or failed",
+    "width": 820,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Second step, code asked",
     "width": 820,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Pending or failed",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Second step, code asked",
     "width": 820,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Second step, code asked",
-    "width": 820,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members",
@@ -1686,28 +1344,16 @@
     "problems": []
   },
   {
-    "state": "Members",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "state": "Second step, code asked",
+    "width": 820,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Members",
     "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Members, one open",
@@ -1716,28 +1362,16 @@
     "problems": []
   },
   {
+    "state": "Members",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Members, one open",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, one open",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, one open",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, long name open",
@@ -1746,28 +1380,22 @@
     "problems": []
   },
   {
+    "state": "Members",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Members, long name open",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
-    "state": "Members, long name open",
+    "state": "Members, one open",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, long name open",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Members, no match",
@@ -1776,28 +1404,34 @@
     "problems": []
   },
   {
+    "state": "Members, long name open",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Members, one open",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Members, no match",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Members, long name open",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Members, no match",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
-  },
-  {
-    "state": "Members, no match",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   },
   {
     "state": "Families",
@@ -1806,28 +1440,16 @@
     "problems": []
   },
   {
+    "state": "Members, no match",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Families",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
-  },
-  {
-    "state": "Families",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/families"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, to confirm",
@@ -1839,25 +1461,13 @@
     "state": "Missed days, to confirm",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
-    "state": "Missed days, to confirm",
+    "state": "Families",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, to confirm",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
@@ -1866,28 +1476,34 @@
     "problems": []
   },
   {
+    "state": "Missed days, to confirm",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Families",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Missed days, note playing",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, to confirm",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Missed days, note playing",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, note playing",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, overdue",
@@ -1896,33 +1512,21 @@
     "problems": []
   },
   {
-    "state": "Missed days, overdue",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
-  },
-  {
-    "state": "Missed days, overdue",
+    "state": "Missed days, note playing",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 1440,
     "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 1440,
+    "look": "plain",
     "problems": []
   },
   {
@@ -1935,49 +1539,49 @@
     "state": "Missed days, all",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Missed days, donations",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Missed days, overdue",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, donations",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, all",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Missed days, donations",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/missed-days"
-    ]
+    "problems": []
   },
   {
     "state": "Free days",
@@ -1989,25 +1593,7 @@
     "state": "Free days",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "problems": []
   },
   {
     "state": "Free days, remove asked",
@@ -2016,58 +1602,58 @@
     "problems": []
   },
   {
-    "state": "Free days, remove asked",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
-    "state": "Free days, remove asked",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
-  },
-  {
     "state": "Extensions",
     "width": 1440,
     "look": "plain (off)",
     "problems": []
   },
   {
+    "state": "Free days",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
     "state": "Free days, remove asked",
     "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/free-days"
-    ]
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Free days",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Free days, remove asked",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Extensions",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
   },
   {
     "state": "Extensions, as an admin",
@@ -2079,85 +1665,67 @@
     "state": "Extensions, as an admin",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Problems, handled",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Extensions, as an admin",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Problems, handled",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Problems",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Extensions, as an admin",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/extensions"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
-    "state": "Problems",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Problems",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
-  },
-  {
-    "state": "Problems, handled",
-    "width": 1440,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Problems, handled",
     "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Problems, handled",
+    "state": "Problems",
     "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Problems, handled",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/problems"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, with the nightly check",
@@ -2169,85 +1737,61 @@
     "state": "Payments, with the nightly check",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, a member open with refund and mark paid",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Payments, early-exit fee",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
   },
   {
     "state": "Payments, with the nightly check",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, a member open with refund and mark paid",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, early-exit fee",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Payments, with the nightly check",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, a member open with refund and mark paid",
-    "width": 1440,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Payments, a member open with refund and mark paid",
     "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, a member open with refund and mark paid",
-    "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, a member open with refund and mark paid",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, early-exit fee",
-    "width": 1440,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Payments, early-exit fee",
     "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, early-exit fee",
-    "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, early-exit fee",
+    "state": "Payments, a member open with refund and mark paid",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, as an admin",
@@ -2256,28 +1800,16 @@
     "problems": []
   },
   {
+    "state": "Payments, early-exit fee",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
     "state": "Payments, as an admin",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, as an admin",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, as an admin",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, no match",
@@ -2286,58 +1818,58 @@
     "problems": []
   },
   {
-    "state": "Payments, no match",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, no match",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, no match",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
     "state": "Payments, CSV downloaded",
     "width": 1440,
     "look": "plain (off)",
     "problems": []
   },
   {
+    "state": "Payments, as an admin",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
     "state": "Payments, CSV downloaded",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, as an admin",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Payments, CSV downloaded",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, no match",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, CSV downloaded",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, All payments",
@@ -2349,85 +1881,67 @@
     "state": "Payments, All payments",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Payments, Refunds",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
   },
   {
     "state": "Payments, All payments",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Refunds",
+    "width": 1440,
+    "look": "plain",
+    "problems": []
+  },
+  {
+    "state": "Payments, Possible duplicates",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
   },
   {
     "state": "Payments, All payments",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Possible duplicates",
-    "width": 1440,
-    "look": "plain (off)",
-    "problems": []
-  },
-  {
-    "state": "Payments, Possible duplicates",
-    "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Possible duplicates",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Possible duplicates",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Refunds",
-    "width": 1440,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Payments, Refunds",
     "width": 1440,
-    "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dawn",
+    "problems": []
   },
   {
-    "state": "Payments, Refunds",
+    "state": "Payments, Possible duplicates",
     "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Payments, Refunds",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
     "state": "Payments, Disputes",
@@ -2436,31 +1950,19 @@
     "problems": []
   },
   {
+    "state": "Payments, Pending or failed",
+    "width": 1440,
+    "look": "plain (off)",
+    "problems": []
+  },
+  {
     "state": "Payments, Disputes",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, Disputes",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Disputes",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Pending or failed",
+    "state": "Second step, code asked",
     "width": 1440,
     "look": "plain (off)",
     "problems": []
@@ -2469,54 +1971,48 @@
     "state": "Payments, Pending or failed",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
+    "problems": []
   },
   {
-    "state": "Payments, Pending or failed",
+    "state": "Payments, Disputes",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Payments, Pending or failed",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/payments"
-    ]
-  },
-  {
-    "state": "Second step, code asked",
-    "width": 1440,
-    "look": "plain (off)",
     "problems": []
   },
   {
     "state": "Second step, code asked",
     "width": 1440,
     "look": "plain",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Pending or failed",
+    "width": 1440,
+    "look": "dawn",
+    "problems": []
+  },
+  {
+    "state": "Payments, Disputes",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Second step, code asked",
     "width": 1440,
     "look": "dawn",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
+  },
+  {
+    "state": "Payments, Pending or failed",
+    "width": 1440,
+    "look": "dusk",
+    "problems": []
   },
   {
     "state": "Second step, code asked",
     "width": 1440,
     "look": "dusk",
-    "problems": [
-      "could not reach: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/admin/members"
-    ]
+    "problems": []
   }
 ]
