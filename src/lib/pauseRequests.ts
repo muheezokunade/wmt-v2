@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { uploadFile } from './files';
+import type { Subscription } from './membership';
 import { supabase } from './supabase';
 
 /**
@@ -171,6 +172,19 @@ export function pauseDates(start: string, end: string): string {
 /** Days from start to end, both counted. */
 export function pauseLength(start: string, end: string): number {
   return Math.round((Date.parse(`${end}T12:00:00Z`) - Date.parse(`${start}T12:00:00Z`)) / 86_400_000) + 1;
+}
+
+/**
+ * What cancelling a pause of all her actions does to her fee, as private.pause_moves_fee does it: an active
+ * membership's next charge, or a trial's end, comes back by the pause's length. Nothing else moves.
+ */
+export function feeMoveLine(sub: Subscription | null | undefined, days: number): string {
+  const trial = sub?.status === 'trialing';
+  const at = trial ? sub.trial_ends_at : sub?.status === 'active' ? sub.next_charge_at : null;
+  if (!at) return '';
+  const day = (ms: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(ms));
+  const [now, back] = [day(Date.parse(at)), day(Date.parse(at) - days * 86_400_000)];
+  return trial ? ` Your free trial ends on ${back} instead of ${now}.` : ` Your next fee moves back from ${now} to ${back}.`;
 }
 
 /** A yyyy-mm-dd some days after another. */

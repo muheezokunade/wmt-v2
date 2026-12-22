@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, SubHeader } from '../../components/ui';
+import { Button, SegmentedControl, Sheet, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceKey } from '../../lib/grace';
 import { isoDate, monthStart, useGoals } from '../../lib/goals';
+import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, myPauseRequestsKey, pauseDates, pauseMessage, requestPause,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, feeMoveLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 import s from './Grace.module.css';
@@ -81,6 +82,9 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // UX Auditor (22 Dec): a pause can't be put back without an admin, so cancelling one asks first.
+  const [asking, setAsking] = useState<{ cancel: () => Promise<unknown>; feeDays: number } | null>(null);
+  const membership = useMembership(space.id, userId);
   const end = addDays(start || tomorrow, days - 1);
   // Her actions in the month the pause starts, grouped by goal.
   const goals = useGoals(space.id, userId, monthStart(new Date(`${start || tomorrow}T12:00:00`)));
@@ -126,6 +130,12 @@ export function Component() {
   return (
     <>
       <SubHeader title="Request a pause" subline="An admin approves it" backTo="/you/grace" />
+      {asking && (
+        <Sheet title="Cancel this pause?" closeLabel="Keep it" onClose={() => setAsking(null)}>
+          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays)}</p>
+          <Button block onClick={() => { setAsking(null); void run(asking.cancel, 'Pause cancelled.'); }}>Cancel the pause</Button>
+        </Sheet>
+      )}
       <div className={s.body}>
         <p className={s.help}>
           For a hard stretch: illness, travel, a family emergency. Ask for 1 to 30 days from tomorrow, for all your actions or just some. An admin looks
@@ -136,7 +146,7 @@ export function Component() {
           <>
             <h2 className={s.h2}>Already booked</h2>
             {(booked.data ?? []).map((p) => (
-              <BookedCard key={p.id} p={p} today={today} busy={busy} onCancel={(id) => void run(() => cancelBookedPause(id), 'Pause cancelled.')} />
+              <BookedCard key={p.id} p={p} today={today} busy={busy} onCancel={(id) => setAsking({ cancel: () => cancelBookedPause(id), feeDays: pauseLength(p.start_day, p.end_day) })} />
             ))}
           </>
         )}
@@ -146,7 +156,10 @@ export function Component() {
             <h2 className={s.h2}>Your requests</h2>
             {list.map((r) => (
               <RequestCard key={r.id} r={r} today={today} busy={busy}
-                onCancel={(id) => void run(() => cancelPauseRequest(id), r.status === 'waiting' ? 'Request cancelled.' : 'Pause cancelled.')} />
+                onCancel={(id) => {
+                  if (r.status === 'waiting') void run(() => cancelPauseRequest(id), 'Request cancelled.');
+                  else setAsking({ cancel: () => cancelPauseRequest(id), feeDays: r.all_actions ? pauseLength(r.effective_from ?? r.start_day, r.end_day) : 0 });
+                }} />
             ))}
           </>
         )}

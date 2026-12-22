@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pauses from '../../lib/pauseRequests';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
+import { membershipKey } from '../../lib/membership';
 import { adminMembersKey } from '../../lib/adminMembers';
 import { StoryCircle, storyStatus } from '../../components/ui';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -100,8 +101,41 @@ describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', (
     expect(await screen.findByRole('heading', { name: 'Already booked' })).toBeTruthy();
     expect(screen.getByText('BOOKED')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
+    // UX Auditor (22 Dec): it asks first, since a new pause needs an admin.
+    expect(pauses.cancelBookedPause).not.toHaveBeenCalled();
+    const ask = within(screen.getByRole('dialog', { name: 'Cancel this pause?' }));
+    expect(ask.getByText('To pause again, you’ll need to ask an admin.')).toBeTruthy();
+    await user.click(ask.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pauses.cancelBookedPause).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel the pause' }));
     await waitFor(() => expect(pauses.cancelBookedPause).toHaveBeenCalledWith('b1'));
     expect(await screen.findByText('Pause cancelled.')).toBeTruthy();
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-5: an approved pause asks too, and says when the fee moves back to', async () => {
+    const user = userEvent.setup();
+    const start = pauses.addDays(today, 3);
+    const view = openPause([mine({ status: 'approved', effective_from: start })]); // 3 days, all her actions
+    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), {
+      subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z' },
+      plan: null, card: null, payments: [],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
+    const ask = within(screen.getByRole('dialog', { name: 'Cancel this pause?' }));
+    expect(ask.getByText('To pause again, you’ll need to ask an admin. Your next fee moves back from Sat 20 Mar to Wed 17 Mar.')).toBeTruthy();
+    await user.click(ask.getByRole('button', { name: 'Cancel the pause' }));
+    await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-6: the fee isn’t mentioned when it won’t move', () => {
+    const sub = (over: object) => ({ id: 's1', status: 'active' as const, trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z', ...over });
+    expect(pauses.feeMoveLine(null, 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'past_due' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'cancelled' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ next_charge_at: null }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free trial ends on Wed 17 Mar instead of Sat 20 Mar.');
   });
 
   it('PAUSE-FOLLOWUPS-UI-2: once it has started it only shows', async () => {
