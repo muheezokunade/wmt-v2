@@ -1,3 +1,4 @@
+import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
 import { peopleOrNone } from './people';
 import { supabase } from './supabase';
@@ -149,7 +150,7 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${day}`;
 }
 
-const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother' ? 'him' : g === 'sister' ? 'her' : 'them');
+const pronoun = (g: Gender) => pronouns(g).object;
 
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
