@@ -26,6 +26,8 @@ type SendBase = {
   madeAt: number;
   /** How often it was tried and got an answer that was neither yes nor no. */
   attempts: number;
+  /** Only in what waiting() returns: this one isn't on the phone (see Kept), so it goes if the page closes first. */
+  inMemory?: true;
 };
 
 export type TickSend = SendBase & { kind: 'tick'; taskId: string; done: boolean };
@@ -120,7 +122,7 @@ export interface MemberStore {
   discardUnclaimed(id: string): Promise<void>;
 
   // Saved copies (OFFLINE-2). spaceId null: the member's own, such as the profile.
-  /** False: not saved (full or blocked). Nothing to tell the member; an older read never replaces a newer one. */
+  /** False: not saved (full or blocked). Nothing to tell the member. Only an older `readAt` is ignored; the same one replaces. */
   saveCopy<T>(spaceId: string | null, name: string, value: T, readAt: number): Promise<boolean>;
   copy<T>(spaceId: string | null, name: string): Promise<SavedCopy<T> | null>;
   removeCopy(spaceId: string | null, name: string): Promise<void>;
@@ -128,7 +130,10 @@ export interface MemberStore {
   /** Calls back on every change, in this tab or another. Returns an unsubscribe. */
   subscribe(listener: (event: StoreEvent) => void): () => void;
 
-  /** Removes everything of this member's from the phone, what is waiting included. Ask first if waiting() isn't empty. */
+  /**
+   * Removes everything of this member's from the phone, what is waiting included. Ask first if waiting() isn't empty.
+   * Rejects if the phone didn't confirm it. Safe to run again, also after it was cut off or on a closed store.
+   */
   clear(): Promise<void>;
   /** Lets go of the database. What is stored stays. */
   close(): void;

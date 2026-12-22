@@ -483,7 +483,9 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     },
 
     async waiting(spaceId) {
-      return (await all()).waiting.map((i) => i.send).filter(inSpace(spaceId));
+      const { waiting } = await all();
+      const only = new Set(memory.map((m) => m.rev));
+      return waiting.map((i): Send => (only.has(i.rev) ? { ...i.send, inMemory: true } : i.send)).filter(inSpace(spaceId));
     },
     async refused(spaceId) {
       return (await all()).refused.filter((r) => inSpace(spaceId)(r.send));
@@ -533,6 +535,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     },
 
     async clear() {
+      if (ended === 'closed') return (await openQueueStore(memberId)).clear();
       if (ended) return;
       await adding;
       memory = [];
@@ -572,8 +575,10 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
       return run('readwrite', async (t) => {
         const held = (await ask(t.meta.get('sending'))) as { owner: string; until: number } | undefined;
         // One that ends further off than any lease can is from a clock that has since been put back.
-        if (held && held.owner !== owner && held.until > now && held.until <= now + ms) return false;
-        await ask(t.meta.put({ owner, until: now + ms }, 'sending'));
+        if (held && held.owner !== owner && (!ms || (held.until > now && held.until <= now + ms))) return false;
+        // Giving it back needs no room.
+        if (ms) await ask(t.meta.put({ owner, until: now + ms }, 'sending'));
+        else await ask(t.meta.delete('sending'));
         return true;
       }).catch(() => true);
     },
