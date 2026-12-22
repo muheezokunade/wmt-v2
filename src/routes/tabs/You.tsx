@@ -55,10 +55,11 @@ export function Component() {
   const forAdmin = needsYou(adminCounts.data, adminWho);
   const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
   // #759 review: a count that couldn't be read is never shown as "nothing waiting".
-  const waitingWords = [waitingForAdmin && `${waitingForAdmin} waiting${unpaired ? '' : ' for you'}`, unpaired && `${unpaired} without a buddy`].filter(Boolean).join(' · ');
-  const adminLine = adminCounts.isError && !adminCounts.data ? 'We couldn’t check what’s waiting. Open to try again.'
-    : !adminCounts.data || forAdmin.complete ? waitingWords || 'What needs you, and every admin page'
-    : waitingForAdmin ? `${waitingForAdmin} waiting. We couldn’t check everything.` : 'We couldn’t check what’s waiting. Open to try again.';
+  // The number shows once, as the red badge; the line says only what the badge can't.
+  const notChecked = (adminCounts.data || adminCounts.isError) && !forAdmin.complete;
+  const adminLine = notChecked
+    ? (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.')
+    : unpaired ? `${unpaired} without a buddy` : 'What needs you, and every admin page';
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -110,6 +111,16 @@ export function Component() {
         </div>
       ))}
     </div>
+  );
+
+  // UX-ADMIN (M-63) and the canvas: one row for everything an admin does, leading with what waits. While something does,
+  // it comes before her own rows.
+  const admin = (isAdmin || space.role === 'moderator') && (
+    <MenuGroup title="Admin">
+      {isAdmin
+        ? <MenuRow icon="shield" title="Admin tools" to="/admin" count={waitingForAdmin} rest={adminLine} />
+        : <MenuRow icon="shield" title="Moderation queue" to="/community/moderation" rest="Reported Community posts to review" />}
+    </MenuGroup>
   );
 
   return (
@@ -177,19 +188,30 @@ export function Component() {
                 </span>
                 <span className={m.next}><Icon name="next" /></span>
               </Link>
+            ) : isAdmin ? (
+              <Link to="/admin/families" className={m.row}>
+                <span className={m.face} data-none="" aria-hidden="true"><Icon name="person" /></span>
+                <span className={m.words}>
+                  <span className={m.eyebrow}>Your buddy</span>
+                  <span className={m.title}>No buddy yet</span>
+                  <span className={m.line}>Admins pair buddies in Families.</span>
+                </span>
+                <span className={m.next}><Icon name="next" /></span>
+              </Link>
             ) : (
               <div className={m.row}>
                 <span className={m.face} data-none="" aria-hidden="true"><Icon name="person" /></span>
                 <span className={m.words}>
                   <span className={m.eyebrow}>Your buddy</span>
                   <span className={m.title}>No buddy yet</span>
-                  <span className={m.line}>{isAdmin ? 'Admins pair buddies in Families.' : 'An admin will pair you within 24 hours.'}</span>
+                  <span className={m.line}>An admin will pair you within 24 hours.</span>
                 </span>
               </div>
             )}
           </section>
         )}
 
+        {waitingForAdmin > 0 && admin}
         <MenuGroup title="Your account">
           {/* G-05: the shop is named only where it's open; the balance shows either way. */}
           <MenuRow icon="coins" title="Coins" to="/you/shop" fact={coins} rest={shop.data?.open ? 'shop and history' : 'earned and spent'} />
@@ -204,15 +226,7 @@ export function Component() {
           <MenuRow icon="medal" title="Medals and certificates" to="/you/certificates" {...medals} />
         </MenuGroup>
 
-        {/* UX-ADMIN (M-63) and the canvas: one row for everything an admin does, leading with what waits. */}
-        {(isAdmin || space.role === 'moderator') && (
-          <MenuGroup title="Admin">
-            {isAdmin
-              ? <MenuRow icon="shield" title="Admin tools" to="/admin" count={waitingForAdmin} rest={adminLine} />
-              : <MenuRow icon="shield" title="Moderation queue" to="/community/moderation" rest="Reported Community posts to review" />}
-          </MenuGroup>
-        )}
-
+        {!waitingForAdmin && admin}
         <MenuGroup title="Help and settings">
           <MenuRow icon="video" title="How-to videos" to="how-to" rest="Short videos with subtitles" />
           <MenuRow icon="gear" title="Settings and covenant" to="/you/settings" rest="Profile, privacy, your data" />

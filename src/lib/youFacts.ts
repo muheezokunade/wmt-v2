@@ -19,7 +19,7 @@ export function membershipFact(sub: Subscription | null | undefined, exempt: boo
         : { fact: `Paid to ${short(sub.current_period_end, timeZone)}`, rest };
     case 'trialing': {
       const until = sub.trial_ends_at ? ` to ${short(sub.trial_ends_at, timeZone)}` : '';
-      return { fact: sub.under_notice ? `Free${until}` : `Free trial${until}`, rest: until ? 'plan' : 'plan and payments' };
+      return { fact: sub.under_notice ? `Free${until}` : `Free trial${until}`, rest: 'plan and payments' };
     }
     case 'past_due':
     case 'blocked':

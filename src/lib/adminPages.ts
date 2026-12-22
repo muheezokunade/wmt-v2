@@ -27,7 +27,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { to: '/admin/families', label: 'Families', subline: 'Build families and pair buddies', show: admin },
       { to: '/admin/invites', label: 'Invites', subline: 'Who brought whom, and their coins', show: admin },
       { to: '/admin/signed-up', label: 'Who signed up', subline: 'Everyone from the 2027 Join page', show: (w) => w.admin && w.wmt },
-      { to: '/admin/sign-ups', label: 'Sign-ups', subline: 'Open or close WMT 2027 sign-ups', show: (w) => w.owner && w.wmt },
+      { to: '/admin/sign-ups', label: 'Open or close sign-ups', subline: 'WMT 2027', show: (w) => w.owner && w.wmt },
     ],
   },
   {
@@ -123,7 +123,7 @@ export function needsYou(counts: AdminCounts | undefined, who: AdminWho): { rows
   const wanted: Array<{ to: string; label: string; count: number | null; whole: boolean }> = [
     { to: '/admin/missed-days', label: 'Voice notes and proofs to confirm', count: counts.missed, whole: counts.missed !== null },
     ...(who.owner ? [{ to: '/admin/extensions', label: 'Requests for more time', count: counts.extensions, whole: counts.extensions !== null }] : []),
-    { to: '/admin/requests', label: 'Requests', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },
+    { to: '/admin/requests', label: 'Pauses and action changes', count: read.length ? read.reduce((a, b) => a + b, 0) : null, whole: read.length === halves.length },
     { to: '/admin/problems', label: 'Problems reported', count: counts.problems, whole: counts.problems !== null },
     ...(who.shop ? [{ to: '/admin/shop', label: 'Shop requests', count: counts.shop, whole: counts.shop !== null }] : []),
   ];

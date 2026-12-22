@@ -48,8 +48,7 @@ export function MenuRow({ icon, title, to, fact, rest, due, count }: { icon: Ico
         <span className={s.title}>{title}</span>
         <span className={s.line}>{fact && <><b className={due ? s.due : undefined}>{fact}</b>{' · '}</>}{rest}</span>
       </span>
-      {/* The line beside it says the number in words. */}
-      {count ? <span className={s.count} aria-hidden="true">{count > 99 ? '99+' : count}</span> : null}
+      {count ? <span className={s.count}><span aria-hidden="true">{count > 99 ? '99+' : count}</span><span className={s.said}> {count} waiting</span></span> : null}
       <span className={s.next}><Icon name="next" /></span>
     </Link>
   );
