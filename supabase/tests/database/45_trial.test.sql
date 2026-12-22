@@ -1,7 +1,7 @@
 -- PAY-07. Done when: a new member is asked to pay on day 8 and is charged when they pay; the next
--- charge is a month later on that date.
+-- charge is a month after the free days end.
 -- u1 ticks first on 2 Mar: the trial runs to the lock of 11 Mar; asked on day 8 (9 Mar); pays on
--- 9 Mar; renews 9 Apr. u2 never pays: 5 days' grace from the trial's end. The owner and a member
+-- 9 Mar; FREE-DAYS: the month starts when the trial ends, so it renews 11 Apr. u2 never pays: 5 days' grace from the trial's end. The owner and a member
 -- moved from the old app never start a trial.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -72,7 +72,7 @@ select results_eq(
   $$ values ('Your free trial ends Thursday 11 March', '/you/membership') $$, 'asked to pay on day 8, once');
 select is((pg_temp.sub('f7000000-0000-4000-8000-0000000000e1')).status::text, 'trialing', 'still in the trial');
 
--- u1 pays on day 8: charged now, renews on that date ------------------------------------------------------
+-- u1 pays on day 8: charged now, and keeps the free days left (FREE-DAYS) ------------------------------------------------------
 create temp table started as
 select public.begin_membership_payment('f7000000-0000-4000-8000-0000000000a1', 'f7000000-0000-4000-8000-0000000000e1', 'p7-u1@example.test') j;
 select is(public.apply_payment_success((select j ->> 'reference' from started),
@@ -81,8 +81,9 @@ select is(public.apply_payment_success((select j ->> 'reference' from started),
   'applied', 'paying in the trial is charged when they pay');
 select results_eq(
   $$ select status::text, current_period_start, next_charge_at, trial_ends_at from pg_temp.sub('f7000000-0000-4000-8000-0000000000e1') $$,
-  $$ values ('active', '2027-03-09 09:00+00'::timestamptz, '2027-04-09 09:00+00'::timestamptz, null::timestamptz) $$,
-  'the membership starts on the payment date and the next charge is a month later, on that date');
+  $$ select 'active', x, x + interval '1 month', null::timestamptz
+       from private.lock_at('f7000000-0000-4000-8000-0000000000a1', 'f7000000-0000-4000-8000-0000000000e1', '2027-03-11') x $$,
+  'the first month starts when the trial ends, and the next charge is a month later');
 
 -- u2 never pays: 5 days' grace from the trial's end, then blocked as for any unpaid fee ----------------------
 select set_config('wmt.test_now', '2027-03-11 23:00+00', true);   -- just past the trial's last lock

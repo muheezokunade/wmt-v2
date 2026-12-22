@@ -32,7 +32,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
     if (m.ended || m.payments.length) return { word: 'NOT ACTIVE', line: 'Pay to start your membership again.' };
     // "New members", because someone who moved here from before doesn't get the free days.
     return { word: 'NOT STARTED YET', line: !m.plan ? '' : m.plan.trial_days > 0 && price
-      ? `New members get ${m.plan.trial_days} free days, from their first check-in. After that it’s ${each(price)}, from the day you pay.`
+      ? `New members get ${m.plan.trial_days} free days, from their first check-in. After that it’s ${each(price)}.`
       : 'Your membership starts the day you pay.' };
   }
   const due = price ? naira(price.amount_kobo) : 'payment';
@@ -53,7 +53,7 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
       const left = Math.ceil((Date.parse(ends) - now) / DAY);
       return {
         word: left > 1 ? `FREE TRIAL · ${left} DAYS LEFT` : 'FREE TRIAL · LAST DAY',
-        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}, from the day you pay.` : ''}`,
+        line: `Your first payment is due on ${longDate(ends)}, when your free trial ends.${price ? ` After that it’s ${each(price)}.` : ''}`,
       };
     }
     case 'past_due':
@@ -74,13 +74,14 @@ export function membershipStatus(m: Membership | undefined, price: Price | null,
   }
 }
 
-/** M-52: what a first payment buys and when, said above Pay. The paid months start the day they pay, even in the trial. */
+/** M-52: what a first payment buys and when, said above Pay. FREE-DAYS (Muheez): paid in the free days, the months start when those end. */
 export function firstPaymentTerms(price: Price, sub: Subscription | null, now = new Date()): string[] {
   const one = price.months === 1;
   const free = sub?.status === 'trialing' && sub.trial_ends_at && Date.parse(sub.trial_ends_at) > now.getTime() ? sub.trial_ends_at : null;
+  const bought = `${one ? 'month starts' : `${price.months} months start`} ${free ? `on ${longDate(free)}` : 'today'} and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(free ? new Date(free) : now, price.months))}`;
   return [
-    `Pay ${naira(price.amount_kobo)} today and your ${one ? 'month starts' : `${price.months} months start`} today and ${one ? 'runs' : 'run'} to ${longDate(lastPaidDay(now, price.months))}. This payment can’t be refunded if you leave early.`,
-    ...(free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}.`] : []),
+    ...(free ? [`You don’t have to pay yet: it’s free until ${longDate(free)}. If you pay now, you keep those free days.`] : []),
+    `Pay ${naira(price.amount_kobo)} today and your ${bought}. This payment can’t be refunded if you leave early.`,
   ];
 }
 
