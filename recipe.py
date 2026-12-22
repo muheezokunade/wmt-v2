@@ -1,7 +1,7 @@
 # Dawn's own colours on the crisp edges of the photo it was made from (a guided filter: colour = a*guide + b, near each pixel).
 import numpy as np, io
 from PIL import Image, ImageDraw
-S='./'; # a folder with public/ from main in ph/
+S='./'; r='public/img/'  # run it where main's public/ is; it writes its files there
 load=lambda n: np.asarray(Image.open(r+n+'.webp').convert('RGB'),dtype=np.float64)/255
 def box(x,k):
     p=np.pad(x,((k+1,k),(k+1,k)),mode='edge').cumsum(0).cumsum(1); n=2*k+1
