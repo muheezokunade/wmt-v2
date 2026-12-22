@@ -5,6 +5,7 @@ import { BottomNav } from '../../components/ui';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
+import { todayIn } from '../../lib/prayerLocation';
 import { shareCardsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 
@@ -44,7 +45,7 @@ export function FamilyPreview() {
     });
     // My buddy missed yesterday, and I owe them a voice note.
     qc.setQueryData(['miss-items', SPACE.id, USER.id], [{
-      id: 'note-1', space_id: SPACE.id, owner_id: USER.id, member_id: 'u1', day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+      id: 'note-1', space_id: SPACE.id, owner_id: USER.id, member_id: 'u1', day: todayIn('Africa/Lagos', new Date(Date.now() - 86_400_000)),
       kind: 'buddy_note', due_at: new Date(Date.now() + 5 * 3_600_000).toISOString(), min_seconds: 120, amount_kobo: null, status: 'open', note: null, submitted_at: null,
       member: { first_name: 'Yusuf', gender: 'brother' },
     }]);
