@@ -1,0 +1,52 @@
+-- public.pause_requests_for_admin(p_space uuid)
+-- Can run it: authenticated, service_role
+-- Migrations that create or patch it:
+--   20270221900000_pause_requests.sql
+
+CREATE OR REPLACE FUNCTION public.pause_requests_for_admin(p_space uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform private.require_admin(p_space);
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'id', r.id, 'status', r.status, 'start_day', r.start_day, 'end_day', r.end_day,
+             'effective_from', r.effective_from, 'all_actions', r.all_actions, 'reason', r.reason, 'note', r.note,
+             'photo_file_id', r.photo_file_id, 'created_at', r.created_at, 'decided_at', r.decided_at,
+             'by_admin', r.created_by is distinct from r.user_id,
+             'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone),
+             'family', (select bf.name from public.buddy_family_members fm
+                          join public.buddy_families bf on bf.id = fm.family_id
+                         where fm.space_id = r.space_id and fm.user_id = r.user_id and fm.left_on is null
+                         order by fm.joined_on desc limit 1),
+             'actions', (select coalesce(jsonb_agg(t.title order by t.title), '[]'::jsonb)
+                           from public.tasks t where t.id = any (r.task_ids)),
+             'history', jsonb_build_object(
+               'pauses', (select coalesce(jsonb_agg(jsonb_build_object('start_day', p.start_day, 'end_day', p.end_day)
+                                                    order by p.start_day desc), '[]'::jsonb)
+                            from public.pauses p
+                           where p.space_id = r.space_id and p.user_id = r.user_id and p.cancelled_at is null
+                             and p.end_day >= current_date - 90 and p.id is distinct from r.pause_id),
+               'partial_pauses', (select count(*) from public.pause_requests o
+                                   where o.space_id = r.space_id and o.user_id = r.user_id and o.id <> r.id
+                                     and o.status = 'approved' and not o.all_actions and o.end_day >= current_date - 90),
+               'leave_days', (select count(*) from public.leave_days l
+                               where l.space_id = r.space_id and l.user_id = r.user_id and l.status = 'booked'
+                                 and l.day >= current_date - 90),
+               'pardons', (select count(*) from public.pardon_requests pq
+                            where pq.space_id = r.space_id and pq.member_id = r.user_id and pq.status = 'granted'
+                              and pq.day >= current_date - 90),
+               'missed_days', (select count(*) from public.day_results d
+                                where d.space_id = r.space_id and d.user_id = r.user_id and d.status = 'missed'
+                                  and d.day >= current_date - 90)))
+             order by (r.status = 'waiting') desc, r.start_day, r.created_at), '[]'::jsonb)
+      from public.pause_requests r
+      join public.profiles pr on pr.id = r.user_id
+     where r.space_id = p_space
+       and (r.status = 'waiting' or coalesce(r.decided_at, r.created_at) > now() - interval '30 days')
+  );
+end;
+$function$;

@@ -1,0 +1,48 @@
+-- public.move_family_member(p_user uuid, p_to uuid, p_reason text)
+-- Can run it: authenticated, service_role
+-- Migrations that create or patch it:
+--   20261219090000_admin_members.sql
+
+CREATE OR REPLACE FUNCTION public.move_family_member(p_user uuid, p_to uuid, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_space uuid;
+  v_from uuid;
+  v_tomorrow date := private.member_today(p_user) + 1;
+begin
+  select space_id into v_space from public.buddy_families where id = p_to and archived_at is null;
+  if v_space is null then raise exception 'family_not_found' using errcode = 'P0001'; end if;
+  perform private.require_admin(v_space);
+  if char_length(btrim(coalesce(p_reason, ''))) < 3 then raise exception 'reason_needed' using errcode = 'P0001'; end if;
+  if not exists (select 1 from public.memberships where space_id = v_space and user_id = p_user and status = 'active') then
+    raise exception 'not_a_member' using errcode = 'P0001';
+  end if;
+  select family_id into v_from from public.buddy_family_members
+   where space_id = v_space and user_id = p_user and left_on is null;
+  if v_from = p_to then raise exception 'already_in_that_family' using errcode = 'P0001'; end if;
+  if (select count(*) from public.buddy_family_members where family_id = p_to and left_on is null) >= 10 then
+    raise exception 'family_full' using errcode = 'P0001';
+  end if;
+
+  if v_from is not null then
+    -- A move made earlier today hasn't started yet: undo it rather than end it.
+    delete from public.buddy_family_members
+     where space_id = v_space and user_id = p_user and left_on is null and joined_on >= v_tomorrow;
+    update public.buddy_family_members set left_on = v_tomorrow
+     where space_id = v_space and user_id = p_user and left_on is null;
+    delete from public.buddy_pairs
+     where family_id = v_from and ended_on is null and started_on >= v_tomorrow and p_user in (member_a, member_b);
+    update public.buddy_pairs set ended_on = v_tomorrow
+     where family_id = v_from and ended_on is null and p_user in (member_a, member_b);
+  end if;
+
+  insert into public.buddy_family_members (space_id, family_id, user_id, joined_on)
+  values (v_space, p_to, p_user, v_tomorrow);
+  perform private.family_audit(v_space, 'family.move_member', p_to,
+    jsonb_build_object('user_id', p_user, 'from', v_from, 'to', p_to, 'reason', btrim(p_reason)));
+end;
+$function$;

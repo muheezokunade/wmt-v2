@@ -1,0 +1,49 @@
+-- public.request_pardon(p_space uuid, p_member uuid, p_day date)
+-- Can run it: authenticated, service_role
+-- Migrations that create or patch it:
+--   20261216090000_grace.sql
+--   20270220105000_pardon_panel_fixes.sql
+--   20270221142000_f04_coin_guard.sql
+--   20270221192500_f19_r2_removed_members.sql
+
+CREATE OR REPLACE FUNCTION public.request_pardon(p_space uuid, p_member uuid, p_day date)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_user uuid := private.current_user_id();
+  v_id uuid;
+begin
+  if v_user is null or not private.is_member(p_space) then raise exception 'not_allowed' using errcode = '42501'; end if;
+  if p_member = v_user then raise exception 'own_pardon' using errcode = 'P0001'; end if;
+  if private.current_buddy(p_space, p_member) is distinct from v_user then raise exception 'not_the_buddy' using errcode = '42501'; end if;
+  if not coalesce((select standin_pardon from public.space_settings where space_id = p_space), true) then
+    raise exception 'pardons_off' using errcode = 'P0001';
+  end if;
+  if not exists (select 1 from public.day_results where space_id = p_space and user_id = p_member and day = p_day and status = 'missed') then
+    raise exception 'not_missed' using errcode = 'P0001';
+  end if;
+  if p_day < private.member_date(p_space, p_member) - 7 then raise exception 'too_late' using errcode = 'P0001'; end if;
+  if (select count(*) from public.pardon_reviewers where space_id = p_space and active and private.on_pardon_panel(space_id, user_id)) < 3 then
+    raise exception 'panel_too_small' using errcode = 'P0001';
+  end if;
+  if private.lock_coin_balance(p_space, v_user) < 10 then
+    raise exception 'not_enough_coins' using errcode = 'P0001';
+  end if;
+  insert into public.pardon_requests (space_id, member_id, day, requested_by) values (p_space, p_member, p_day, v_user)
+  returning id into v_id;
+  perform private.settle('coin_ledger', p_space, v_user, 'pardon:' || v_id, -10, 'Stood in for your buddy''s pardon', p_day);
+  insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+  values (p_space, v_user, 'pardon.requested', 'pardon_requests', v_id, jsonb_build_object('member', p_member, 'day', p_day));
+  -- Audit (6 Dec): the panel members who may vote are told a request is waiting.
+  perform private.queue_notification(p_space, pr.user_id, 'system', 'A pardon request needs your vote',
+            'Open Grace to vote yes or no.', '/you/grace', 'pardon-vote:' || v_id || ':' || pr.user_id)
+     from public.pardon_reviewers pr
+    where pr.space_id = p_space and pr.active and private.on_pardon_panel(pr.space_id, pr.user_id) and pr.user_id not in (p_member, v_user);
+  return v_id;
+exception when unique_violation then
+  raise exception 'already_requested' using errcode = 'P0001';
+end;
+$function$;

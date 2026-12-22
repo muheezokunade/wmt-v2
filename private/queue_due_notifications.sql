@@ -1,0 +1,110 @@
+-- private.queue_due_notifications()
+-- Can run it: only other database functions
+-- Migrations that create or patch it:
+--   20261214090000_notifications.sql
+--   20261221090000_built_in_salah.sql
+--   20270221141000_ap08_producers.sql
+--   20270221560000_gwr_weekly_review.sql
+--   20270221720000_notif_123.sql
+
+CREATE OR REPLACE FUNCTION private.queue_due_notifications()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_now timestamptz := private.rules_now();
+  m record;
+  v_tz text;
+  v_local timestamp;
+  v_day date;
+  v_lock timestamptz;
+  v_total integer;
+  v_done integer;
+  v_standard integer;
+  v_item record;
+  v_before integer;
+  v_queued integer := 0;
+  v_first text;
+  v_need integer;
+begin
+  for m in
+    select ms.space_id, ms.user_id from public.memberships ms join private.producer_page('recurring') page on page.source_id = ms.id
+      join public.spaces sp on sp.id = ms.space_id and sp.status = 'active'
+     where ms.status = 'active'
+  loop
+    v_tz := private.member_time_zone(m.space_id, m.user_id);
+    v_local := v_now at time zone v_tz;
+    v_day := v_local::date;
+    if v_now < private.lock_at(m.space_id, m.user_id, v_day - 1) then v_day := v_day - 1; end if;
+    v_lock := private.lock_at(m.space_id, m.user_id, v_day);
+    v_standard := coalesce((select daily_standard_pct from public.space_settings where space_id = m.space_id), 80);
+    select count(*), count(*) filter (where d.done) into v_total, v_done
+      from private.tasks_on(m.space_id, m.user_id, v_day) t
+      left join public.task_days d on d.task_id = t.id and d.day = v_day;
+    v_need := greatest(1, ceil(v_standard * v_total / 100.0)::int - v_done);
+
+    if v_total > 0 and v_now < v_lock and not exists (select 1 from public.free_days where space_id = m.space_id and day = v_day)
+       and not exists (select 1 from public.leave_days where space_id = m.space_id and user_id = m.user_id and day = v_day and status = 'booked')
+       -- D-14 (reviewer, #27): a paused day (D-06) gets no reminders either.
+       and not exists (select 1 from public.pauses where space_id = m.space_id and user_id = m.user_id and cancelled_at is null
+                        and v_day between start_day and end_day) then
+      -- Morning plan: 5:30 to 9am. Wording from the 03 Copy Deck (Notifications).
+      if v_local::time >= time '05:30' and v_local::time < time '09:00' then
+        select t.title into v_first from private.tasks_on(m.space_id, m.user_id, v_day) t
+         order by coalesce(t.at_time, case t.anchor when 'after_fajr' then time '05:40' when 'morning' then time '07:00'
+                                         when 'after_zuhr' then time '13:15' when 'after_asr' then time '16:30'
+                                         when 'after_maghrib' then time '18:45' when 'after_isha' then time '20:15'
+                                         when 'evening' then time '21:00' else time '14:00' end), t.title
+         limit 1;
+        perform private.queue_notification(m.space_id, m.user_id, 'morning', 'Your day is ready',
+          left(format('%s action%s today. First up: %s.', v_total, case when v_total = 1 then '' else 's' end, v_first), 200),
+          '/today', 'morning:' || v_day);
+        v_queued := v_queued + 1;
+      end if;
+      -- 8pm nudge if under 50%: 8pm to 9pm.
+      if v_local::time >= time '20:00' and v_local::time < time '21:00' and v_done * 100 < 50 * v_total then
+        perform private.queue_notification(m.space_id, m.user_id, 'nudge', 'Still time today',
+          format('%s action%s left. You need %s more for %s%%.', v_total - v_done, case when v_total - v_done = 1 then '' else 's' end,
+                 v_need, v_standard), '/today', 'nudge:' || v_day);
+        v_queued := v_queued + 1;
+      end if;
+      -- The lock warning: in the last hour, if under the standard. Urgent.
+      if v_now >= v_lock - interval '1 hour' and v_done * 100 < v_standard * v_total then
+        perform private.queue_notification(m.space_id, m.user_id, 'last_call', 'One hour to the lock',
+          format('%s more and today counts.', v_need), '/today', 'lastcall:' || v_day, true);
+        v_queued := v_queued + 1;
+      end if;
+    end if;
+
+    -- Missed-day deadlines (C5): urgent.
+    if to_regclass('public.miss_items') is not null then
+      for v_item in
+        execute 'select i.id, i.kind::text as kind, i.due_at, p.first_name as member_name from public.miss_items i
+                  join public.profiles p on p.id = i.member_id
+                  where i.space_id = $1 and i.owner_id = $2 and i.status = ''open'' and i.due_at > $3' using m.space_id, m.user_id, v_now
+      loop
+        v_before := case when v_item.kind = 'donation' then 6 when v_item.due_at - v_now <= interval '1 hour' then 1 else 2 end;
+        if v_item.due_at - v_now <= make_interval(hours => v_before) then
+          perform private.queue_notification(m.space_id, m.user_id, 'deadline',
+            left(case v_item.kind when 'donation' then 'Donation proof due soon'
+                                  when 'buddy_note' then coalesce(v_item.member_name, 'Your buddy') || ' needs you'
+                                  else 'Your reflection is due' end, 80),
+            case v_item.kind
+              when 'donation' then 'Upload the proof by ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am Dy') || ', or ticking pauses.'
+              when 'buddy_note' then 'Send them a 2-minute voice note by ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am') || '.'
+              else '5 minutes on yesterday. Due ' || to_char(v_item.due_at at time zone v_tz, 'FMHH12am') || '.' end,
+            '/today/item/' || v_item.id, 'item:' || v_item.id || ':' || v_before || 'h', true);
+          v_queued := v_queued + 1;
+        end if;
+      end loop;
+    end if;
+    -- G-WR: the weekly review reminder, Sunday at 8pm.
+    v_queued := v_queued + private.queue_weekly_review_reminder(m.space_id, m.user_id, v_now);
+    -- NOTIF-1 and NOTIF-3.
+    v_queued := v_queued + private.queue_whatsapp_waiting(m.space_id, m.user_id, v_now) + private.queue_missed_morning(m.space_id, m.user_id, v_now);
+  end loop;
+  return v_queued;
+end;
+$function$;
