@@ -1,0 +1,143 @@
+import type { MemberStore, OpenStore } from '../types';
+import { dropCopies } from './copy';
+import { endPass, savedMember } from './pass';
+
+/**
+ * OFFLINE-5: signing out takes the member's data off the phone. It can be cut off anywhere (the app closed, the
+ * battery), so what's left to do is noted first and finished the next time the app opens.
+ */
+
+/** What the app keeps in the browser about a member, besides the store. */
+export const MEMBER_KEYS = [
+  'wmt.pending-journal.v1', 'wmt.journal-draft.v1', 'wmt.excused-days', 'wmt.salah-note-seen', 'wmt.card-later',
+  // Where she prays, and the times that follow from it.
+  'wmt.prayer-times.v1', 'wmt.look.prayers',
+  'wmt.space', 'wmt.onboarding-later', 'wmt-reader-hint',
+  'wmt.community-session', 'wmt.lastScreen',
+] as const;
+/** The same, with the member's id in the name: how each starts. */
+export const NAMED_KEYS = ['wmt.place-actions.', 'wmt.weekly-story.', 'wmt.quran.focus.v1:'] as const;
+/** The ticks are in one list, with each member's id on them. */
+export const PENDING_TICKS = 'wmt.pending-ticks.v1';
+/** About this phone or this visit, not about a member: these stay. leave.test.ts fails when a new key is in neither list. */
+export const PHONE_KEYS = [
+  'wmt.look', 'wmt-reader-theme', 'wmt-reader-bismillah', 'wmt.store.bag', 'wmt.friend', 'wmt.next', 'wmt.bootRetries',
+  'wmt.reloadedForNewVersion', 'wmt.sentrySeen', 'wmt:install-later', 'wmt.offline.pass', 'wmt.offline.members', 'wmt.offline.leaving',
+  // The sign-in itself: src/lib/auth and the sign-in pages look after these.
+  'wmt-auth', 'wmt.session_only', 'wmt.remember_until', 'wmt.google-sign-in-started', 'wmt.signin.email', 'wmt.signin.resend_at', 'wmt.signin.sends', 'wmt.signin.sent_at',
+] as const;
+
+const HERE = 'wmt.offline.members';
+const LEAVING = 'wmt.offline.leaving';
+
+function readList(key: string): string[] {
+  try {
+    const list: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]');
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function writeList(key: string, list: string[]): void {
+  try {
+    if (list.length) window.localStorage.setItem(key, JSON.stringify(list));
+    else window.localStorage.removeItem(key);
+  } catch {
+    // Storage is blocked or full. Removing always works when reading does.
+  }
+}
+const add = (key: string, id: string) => { const list = readList(key); if (!list.includes(id)) writeList(key, [...list, id]); };
+const drop = (key: string, id: string) => writeList(key, readList(key).filter((x) => x !== id));
+
+/** This member has a copy on this phone, so it can be found again once her sign-in is gone. */
+export const noteMemberHere = (userId: string): void => add(HERE, userId);
+
+/** Everything in the browser's own storage that is about this member. */
+export function clearMemberKeys(userId: string): void {
+  for (const kind of ['localStorage', 'sessionStorage'] as const) {
+    try {
+      const storage = window[kind];
+      const names = Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '');
+      for (const name of names) {
+        const hers = (MEMBER_KEYS as readonly string[]).includes(name) || (NAMED_KEYS.some((key) => name.startsWith(key)) && name.split(/[.:]/).includes(userId));
+        if (hers) storage.removeItem(name);
+      }
+    } catch {
+      // Storage is blocked: nothing is kept in it.
+    }
+  }
+  try {
+    const all = JSON.parse(window.localStorage.getItem(PENDING_TICKS) ?? '[]') as Array<{ userId?: string }>;
+    const others = Array.isArray(all) ? all.filter((t) => t.userId !== userId) : [];
+    if (others.length) window.localStorage.setItem(PENDING_TICKS, JSON.stringify(others));
+    else window.localStorage.removeItem(PENDING_TICKS);
+  } catch {
+    // The same.
+  }
+}
+
+/**
+ * Signs out with `end` (this phone, or everywhere), then takes the member's data off the phone. If `end` fails she is
+ * still signed in, so nothing is removed and the failure is passed on.
+ */
+export async function leavePhone(store: MemberStore, end: () => Promise<void>): Promise<void> {
+  const userId = store.memberId;
+  add(LEAVING, userId);
+  try {
+    await end();
+  } catch (error) {
+    drop(LEAVING, userId);
+    throw error;
+  }
+  endPass();
+  // At once, before anyone else can sign in: some of these don't say whose they are.
+  clearMemberKeys(userId);
+  await clear(store);
+}
+
+async function clear(store: MemberStore): Promise<void> {
+  try {
+    await store.clear();
+  } catch {
+    return; // Still noted: tried again the next time the app opens.
+  }
+  drop(LEAVING, store.memberId);
+  drop(HERE, store.memberId);
+}
+
+/** Opens someone's store for one job, and lets go of it again. */
+async function within(openStore: OpenStore, userId: string, job: (store: MemberStore) => Promise<void>): Promise<void> {
+  const store = await openStore(userId);
+  try {
+    await job(store);
+  } finally {
+    store.close();
+  }
+}
+
+let tidying: Promise<void> = Promise.resolve();
+/**
+ * Run when the app opens and whenever a sign-in ends, however it ended.
+ * - A sign-out that was cut off is finished. If she's still signed in it never happened, and nothing is removed.
+ * - Anyone else whose copies are here loses the copies: their sign-in was refused, or someone else signed in after them.
+ *   Work the server doesn't have yet stays, and is sent when they sign in again; losing it needs their own yes.
+ */
+export function tidyPhone(openStore: OpenStore): Promise<void> {
+  tidying = tidying.then(() => tidy(openStore)).catch(() => undefined);
+  return tidying;
+}
+
+async function tidy(openStore: OpenStore): Promise<void> {
+  const here = () => savedMember()?.id ?? null;
+  for (const userId of readList(LEAVING)) {
+    if (userId === here()) { drop(LEAVING, userId); continue; }
+    // With someone else signed in by now, what doesn't say whose it is could be theirs.
+    if (!here()) clearMemberKeys(userId);
+    await within(openStore, userId, clear);
+  }
+  for (const userId of readList(HERE)) {
+    if (userId === here()) continue;
+    await within(openStore, userId, dropCopies);
+    drop(HERE, userId);
+  }
+}
