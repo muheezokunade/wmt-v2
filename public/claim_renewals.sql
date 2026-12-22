@@ -5,6 +5,8 @@
 --   20270220101000_payment_followups.sql
 --   20270221570000_plans01_long_plans.sql
 --   20270221780000_pay_beta_3_due_wording.sql
+--   20270222115000_renewal_once.sql
+--   20270222150000_closed_group_renewals.sql
 
 CREATE OR REPLACE FUNCTION public.claim_renewals(p_limit integer DEFAULT 20)
  RETURNS TABLE(subscription_id uuid, reference text, amount_kobo bigint, currency text, email text, authorization_code text)
@@ -27,6 +29,10 @@ begin
       left join public.payment_methods m on m.id = s.payment_method_id
       left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
      where s.status in ('active', 'past_due') and not s.cancel_at_period_end
+       -- CLOSED-GROUP: only an open group's members are renewed.
+       and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
+       -- PAYMENTS-CHECK: only someone who is in the group.
+       and exists (select 1 from public.memberships am where am.space_id = s.space_id and am.user_id = s.user_id and am.status = 'active')
        and s.next_charge_at is not null and s.next_charge_at <= private.rules_now()
        -- A charge we started is given a day; a Popup the member opened (and maybe closed) only an hour,
        -- so an abandoned Popup no longer holds up the renewal for a whole day (audit, 6 Dec).
@@ -38,6 +44,11 @@ begin
      limit p_limit
      for update of s skip locked
   loop
+    -- PAYMENTS-CHECK: a checkout opening right now holds this lock (A-05); one that has just opened shows up here.
+    continue when not pg_try_advisory_xact_lock(hashtextextended('a05_checkout:' || r.space_id::text || ':' || r.user_id::text, 0));
+    continue when exists (select 1 from public.payments x
+                           where x.space_id = r.space_id and x.user_id = r.user_id and x.kind = 'membership' and x.status = 'pending'
+                             and x.created_at > private.rules_now() - case when x.reference like 'wmt\_r%' then interval '1 day' else interval '1 hour' end);
     if r.authorization_code is null or not coalesce(r.reusable, false) or r.disabled_at is not null or r.email is null then
       -- Transfer or USSD payer: the renew link, and the same grace.
       -- PAY-BETA-3 (Reviewer, 19 Dec): one plain notice, with the price and the grace; renewal_missed sends nothing more

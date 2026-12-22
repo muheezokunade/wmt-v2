@@ -3,6 +3,8 @@
 -- Migrations that create or patch it:
 --   20270221290000_ap08_payment_queue_age.sql
 --   20270221300000_ap08_pending_claim.sql
+--   20270222115000_renewal_once.sql
+--   20270222150000_closed_group_renewals.sql
 
 CREATE OR REPLACE FUNCTION public.payment_queue_age(p_job text)
  RETURNS integer
@@ -23,6 +25,9 @@ begin
     v_now := private.rules_now();
     select min(s.next_charge_at) into v_oldest from public.subscriptions s
      where s.status in ('active', 'past_due') and not s.cancel_at_period_end
+       -- CLOSED-GROUP: only an open group's members are waiting to be renewed.
+       and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
+       and exists (select 1 from public.memberships am where am.space_id = s.space_id and am.user_id = s.user_id and am.status = 'active')
        and s.next_charge_at is not null and s.next_charge_at <= v_now
        and not exists (select 1 from public.payments x
                         where x.space_id = s.space_id and x.user_id = s.user_id and x.kind = 'membership'

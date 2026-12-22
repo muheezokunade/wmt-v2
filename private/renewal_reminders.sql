@@ -8,6 +8,8 @@
 --   20270221570000_plans01_long_plans.sql
 --   20270221620000_aud2_09_long_plan_week_notice.sql
 --   20270221910000_renewal_reminders_paging.sql
+--   20270222115000_renewal_once.sql
+--   20270222150000_closed_group_renewals.sql
 
 CREATE OR REPLACE FUNCTION private.renewal_reminders()
  RETURNS integer
@@ -29,6 +31,8 @@ begin
              left join public.payment_methods m on m.id = s.payment_method_id
              left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
             where s.status = 'active' and not s.cancel_at_period_end and s.next_charge_at is not null
+              and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
+              and exists (select 1 from public.memberships am where am.space_id = s.space_id and am.user_id = s.user_id and am.status = 'active')
               and s.next_charge_at > private.rules_now() + interval '12 hours'
               and s.next_charge_at <= private.rules_now() + interval '36 hours' loop
     v_fee := private.money_text(r.amount_kobo, r.currency);
@@ -56,6 +60,8 @@ begin
              left join public.payment_methods m on m.id = s.payment_method_id
              left join public.billing_customers c on c.space_id = s.space_id and c.user_id = s.user_id
             where s.status = 'active' and not s.cancel_at_period_end and s.next_charge_at is not null
+              and exists (select 1 from public.spaces sp where sp.id = s.space_id and sp.status = 'active')
+              and exists (select 1 from public.memberships am where am.space_id = s.space_id and am.user_id = s.user_id and am.status = 'active')
               and p.interval_months > 1
               and s.next_charge_at > private.rules_now() + interval '6 days 12 hours'
               and s.next_charge_at <= private.rules_now() + interval '7 days 12 hours' loop
