@@ -61,6 +61,47 @@ describe('Money', () => {
   });
 });
 
+describe('MONEY-PER-DAY', () => {
+  const at = (today: string, spent: string, over: Partial<Money> = {}): Money => ({
+    today, month: today.slice(0, 7) + '-01', months: ['2026-12-01', '2026-11-01'], spent, income: '65000000', saved: '0',
+    plan: { budget_kobo: 50000000, income_target_kobo: null, savings_target_kobo: null, note: '' }, budget_items: [], recent: [], goals: [], ...over,
+  });
+  const line = (money: Money) => {
+    cleanup();
+    render(<MemoryRouter><MoneyOverview money={money} base="/grow/money" onMonth={() => {}} /></MemoryRouter>);
+    return document.body.textContent ?? '';
+  };
+
+  it('says what is left a day, today included, rounded down to the naira', () => {
+    expect(line(at('2026-12-22', '31550000'))).toContain('63% of ₦500,000 used · ₦18,450 a day for 10 days');
+    expect(line(at('2026-12-01', '0', { recent: [] }))).toContain('0% of ₦500,000 used · ₦16,129 a day for 31 days');
+    expect(line(at('2026-12-31', '49950050'))).toContain('₦499 a day for 1 day');
+    expect(line(at('2027-02-27', '40000000'))).toContain('₦50,000 a day for 2 days');
+    expect(line(at('2028-02-27', '41000000'))).toContain('₦30,000 a day for 3 days'); // a leap year
+  });
+
+  it('gives no daily figure for another month, with no budget, or with nothing left', () => {
+    for (const money of [
+      at('2026-12-03', '31550000', { month: '2026-11-01' }), at('2026-12-03', '31550000', { plan: null }),
+      at('2026-12-03', '50000000'), at('2026-12-03', '49999950'), at('2026-12-03', '62500000'),
+    ]) expect(line(money)).not.toContain(' a day');
+    expect(line(at('2026-12-03', '31550000', { month: '2026-11-01' }))).toContain('63% of budget used');
+  });
+
+  it('category limits count as the budget too', () => {
+    expect(line(at('2026-12-31', '1000000', { plan: null, budget_items: [{ category: 'Food', amount_kobo: 2000000, spent_kobo: '1000000' }] }))).toContain('₦10,000 a day for 1 day');
+  });
+
+  it('over budget, a button opens the limit of the month on screen; never without a budget', () => {
+    line(at('2026-12-03', '62500000', { month: '2026-11-01' }));
+    expect(screen.getByRole('link', { name: 'Change November’s budget' }).getAttribute('href')).toBe('/grow/money/plan?month=2026-11-01');
+    for (const money of [at('2026-12-03', '70000000', { plan: null }), at('2026-12-03', '50000000'), at('2026-12-03', '100')]) {
+      line(money);
+      expect(screen.queryByRole('link', { name: /budget$/ })).toBeNull();
+    }
+  });
+});
+
 describe('UX-GROW: Money', () => {
   const money: Money = {
     today: '2026-12-03', month: '2026-11-01', months: ['2026-12-01', '2026-11-01', '2026-10-01'],

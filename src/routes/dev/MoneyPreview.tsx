@@ -26,8 +26,10 @@ export function Component() {
   const { screen, entry } = useParams();
   const navigate = useNavigate();
   const [section, setSection] = useState('money');
-  const [month, setMonth] = useState(sample.month);
-  const money = month === sample.month ? sample : month === '2026-10-01' ? { ...sample, month, spent: new URLSearchParams(window.location.search).get('spent') ?? '62500000' } /* B-03: overspent */ : month === '2026-09-01' ? { ...sample, month, income: '2500000000', spent: '1250000000', plan: null, budget_items: [] } /* M-18: large amounts */ : { ...sample, month, recent: [], income: '0', spent: '0', saved: '0', plan: null, budget_items: [] };
+  // MONEY-PER-DAY: ?now opens on the current month, part spent, 10 days from its end.
+  const now = new URLSearchParams(window.location.search).has('now');
+  const [month, setMonth] = useState(now ? '2026-12-01' : sample.month);
+  const money = now && month === '2026-12-01' ? { ...sample, today: '2026-12-22', month } : month === sample.month ? sample : month === '2026-10-01' ? { ...sample, month, spent: new URLSearchParams(window.location.search).get('spent') ?? '62500000' } /* B-03: overspent */ : month === '2026-09-01' ? { ...sample, month, income: '2500000000', spent: '1250000000', plan: null, budget_items: [] } /* M-18: large amounts */ : { ...sample, month, recent: [], income: '0', spent: '0', saved: '0', plan: null, budget_items: [] };
   const save: MoneyWrite = async () => {};
   return <div style={{ maxWidth: 850, margin: '0 auto' }}>
     {screen === 'new' || screen === 'entry' ? <Transaction entry={money.recent.find((item) => item.id === entry)} today={money.today}

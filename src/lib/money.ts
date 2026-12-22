@@ -49,6 +49,21 @@ export function parseNaira(value: string): bigint | null {
 const utc = (date: string) => new Date(date + 'T00:00:00Z');
 export const labelMoneyMonth = (date: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(utc(date));
 export const labelMoneyDate = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(utc(date));
+/** "December's", for a button about one month. */
+export const monthOwner = (date: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(utc(date)) + '’s';
+
+/**
+ * MONEY-PER-DAY: what's left to spend shared over the days left in the month, today included, rounded down to the
+ * naira. Null for any month but the current one, when nothing is left, and when it's less than ₦1 a day.
+ */
+export function perDay(money: Pick<Money, 'today' | 'month'>, left: bigint): { kobo: bigint; days: number } | null {
+  if (left <= 0n || money.today.slice(0, 7) !== money.month.slice(0, 7)) return null;
+  const [year, month, day] = money.today.split('-').map(Number) as [number, number, number];
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate() - day + 1;
+  const kobo = (left / BigInt(days) / 100n) * 100n;
+  return kobo > 0n ? { kobo, days } : null;
+}
+
 export const moneyField = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 /** A field that can't be saved as it is: the form says which one, marks it and goes to it. */
 export class FieldProblem extends Error {

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, Hero, Row, skyEnd } from '../../components/ui';
 import { BackIcon, ChevronIcon } from '../../components/ui/icons';
-import { categoryLimits, labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
+import { categoryLimits, labelMoneyDate, labelMoneyMonth, monthOwner, naira, perDay, type Money } from '../../lib/money';
 import { Amount } from './Naira';
 import s from './Money.module.css';
 
@@ -12,6 +12,7 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
   const left = budget === null ? BigInt(money.income) - spent - BigInt(money.saved) : BigInt(budget) - spent;
   const overspent = left < 0n;
   const used = budget && BigInt(budget) > 0n ? Number((spent * 100n + BigInt(budget) / 2n) / BigInt(budget)) : undefined;
+  const daily = budget === null ? null : perDay(money, left);
   const nothingYet = !used && left === 0n && !money.recent.length;
   // Newest first, so the earlier month is the next one along.
   const at = money.months.indexOf(money.month);
@@ -32,13 +33,15 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
             {step('Later month', money.months[at - 1], <ChevronIcon size={20} />)}
           </div>}
           value={<Amount kobo={left} className={[long > 11 ? s.longest : long > 9 && s.long, overspent && s.overspent].filter(Boolean).join(' ')} />} progress={used} tone={used === undefined || used < 80 ? 'good' : overspent ? 'over' : 'near'} progressLabel="Spending budget used"
-          line={used === undefined ? (budget === null ? (overspent ? 'More went out than came in' : nothingYet ? 'Add what came in to see what’s left' : 'After spending and saving') : 'Monthly budget is ₦0') : used + '% of budget used'}>
+          line={used === undefined ? (budget === null ? (overspent ? 'More went out than came in' : nothingYet ? 'Add what came in to see what’s left' : 'After spending and saving') : 'Monthly budget is ₦0') : daily ? <>{used}% of {naira(budget!)} used · <strong className={s.perDay}>{naira(daily.kobo)} a day</strong> for {daily.days} {daily.days === 1 ? 'day' : 'days'}</> : used + '% of budget used'}>
           <div className={s.summary}>
             <div><strong className={s.income}><Amount kobo={money.income} columns={3} /></strong>came in</div>
             <div><strong><Amount kobo={money.spent} columns={3} /></strong>spent</div>
             <div><strong><Amount kobo={money.saved} columns={3} /></strong>saved</div>
           </div>
           <ButtonLink to={link('new')} block>Add a transaction</ButtonLink>
+          {/* MONEY-PER-DAY: over budget, there's a way to put it right: the limit of the month on screen. */}
+          {overspent && budget !== null && <ButtonLink to={link('plan')} variant="secondary" block className={s.fixBudget}>Change {monthOwner(money.month)} budget</ButtonLink>}
         </Hero>
       </div>
 
