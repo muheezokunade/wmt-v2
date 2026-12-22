@@ -14,6 +14,14 @@ const AGREED = [
       'recitation: listening settings'], // states/run.mjs
     pages: ['reader', 'quran-reader-settings', 'quran-reader-verses', 'quran-reader-tracked', 'quran-memorise', 'quran-memorise-words'],
   },
+  { // UX-GROW, Qur'an 2 (UX Auditor, 22 Dec): Revision, the recitation check and Focus. It also carries #712's changes until that merges.
+    pr: 715, admin: [],
+    states: ['recitation: ready', 'recitation: playing, word marked', 'recitation: couldn’t play', 'recitation: none for this page',
+      'recitation: listening settings'],
+    pages: ['reader', 'quran-reader-settings', 'quran-reader-verses', 'quran-reader-tracked', 'quran-memorise', 'quran-memorise-words',
+      'revision', 'recitation', 'quran-revision-saved', 'quran-revision-real', 'quran-revision-empty', 'quran-check-real',
+      'quran-focus', 'quran-focus-journal', 'quran-focus-card', 'member-quran-revision', 'member-quran-check'],
+  },
 ];
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
