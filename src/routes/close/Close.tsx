@@ -190,7 +190,7 @@ export function Component() {
         </section>
 
         <div className={s.lookCard}>
-          <div className={s.helpRow}><FieldHelp about="how today was" label={<h2 className={`${s.h2} ${s.inHelp}`} id="mood-h">How was today?</h2>}
+          <div className={s.helpRow}><FieldHelp label={<h2 className={`${s.h2} ${s.inHelp}`} id="mood-h">How was today?</h2>}
             help="Pick the word that fits. It's for you: it shows in your past entries, and only goes to someone if you share this entry below." /></div>
           <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
             {MOODS.map((m) => (
@@ -202,13 +202,13 @@ export function Component() {
         </div>
 
         <div className={s.lookCard}>
-          <div className={s.helpRow}><FieldHelp about="the thing you're grateful for" label={<label className={`${s.h2} ${s.inHelp}`} htmlFor="gratitude" style={{ display: 'block' }}>One thing you are grateful for</label>}
+          <div className={s.helpRow}><FieldHelp label={<label className={`${s.h2} ${s.inHelp}`} htmlFor="gratitude" style={{ display: 'block' }}>One thing you are grateful for</label>}
             help="One line. Your weekly story can show it back to you as a moment from your week." /></div>
           <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
         </div>
 
         <div className={`${s.lookCard} ${s.reflectionCard}`}>
-          <div className={s.helpRow}><FieldHelp about="your reflection" label={<h2 className={`${s.h2} ${s.inHelp}`}>Your reflection</h2>}
+          <div className={s.helpRow}><FieldHelp label={<h2 className={`${s.h2} ${s.inHelp}`}>Your reflection</h2>}
             help="Up to a minute of talking, or a few lines, on the prompt or anything about today. It's private: admins never see it, and it only goes to someone if you share this entry below." /></div>
           <div className={s.promptRow}>
             <p className={s.prompt}>{prompt}</p>
@@ -259,7 +259,7 @@ export function Component() {
         {/* D-18 (Dec-40): share this entry with any of family, buddy, mentor. Private by default. */}
         {targets.length > 0 && (
           <div className={s.shareGroup} role="group" aria-labelledby="share-h">
-            <div className={s.helpRow}><FieldHelp about="sharing this entry" label={<h2 className={`${s.h2} ${s.inHelp}`} id="share-h">Share this entry with</h2>}
+            <div className={s.helpRow}><FieldHelp label={<h2 className={`${s.h2} ${s.inHelp}`} id="share-h">Share this entry with</h2>}
               help="Private unless you turn one on. Whoever you choose sees this entry: how today was, your gratitude line and your reflection." /></div>
             {targets.map((t) => (
               <Toggle

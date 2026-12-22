@@ -69,7 +69,7 @@ describe('UX-TODAY: Close your day (N-21, N-29, P-06, Dec-35)', () => {
     expect(screen.getByLabelText('Your reflection').getAttribute('placeholder')).toBe('Write a few lines…');
     expect(await screen.findByText('Only my mentor sees it')).toBeTruthy();
     expect(screen.queryByText(/support-plan/)).toBeNull();
-    for (const about of ['how today was', "the thing you're grateful for", 'your reflection', 'sharing this entry']) {
+    for (const about of ['How was today\\?', 'One thing you are grateful for', 'Your reflection', 'Share this entry with']) {
       expect(screen.getByRole('button', { name: new RegExp(`About ${about}`) })).toBeTruthy();
     }
     expect(screen.getByRole('radio', { name: 'Rough' })).toBeTruthy();

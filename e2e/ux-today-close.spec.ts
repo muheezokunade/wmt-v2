@@ -30,7 +30,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByText(/\d+ of \d+ done · locks \d/)).toBeVisible();
     await expect(page.getByText(/^\w{3} \d+ \w{3} · Muhasabah$/)).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'How to reflect' }).getByRole('radio')).toHaveCount(2);
-    for (const about of ['how today was', "the thing you're grateful for", 'your reflection', 'sharing this entry']) {
+    for (const about of ['How was today\\?', 'One thing you are grateful for', 'Your reflection', 'Share this entry with']) {
       await expect(page.getByRole('button', { name: new RegExp(`About ${about}`) })).toBeVisible();
     }
     await expect(page.getByText(/support-plan/)).toHaveCount(0);
