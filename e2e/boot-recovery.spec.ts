@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 const ENTRY = /\/assets\/index-[^/]+\.js$/;
 const APP = /\/assets\/App-[^/]+\.js$/;
+/** The page's own file: by then the app has drawn its "Skip to content" link, and nothing anyone can see. */
+const PAGE = /\/assets\/SignIn-[^/]+\.js$/;
 const STYLES = /\/assets\/index-[^/]+\.css$/;
 const STAMP = 'wmt.reloadedForNewVersion';
 const notice = (page: Page) => page.locator('#wmt-boot');
@@ -49,7 +51,7 @@ for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP]
   });
 }
 
-for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP], ['the styles', STYLES]] as const) {
+for (const [what, file] of [['the first script', ENTRY], ['the app itself', APP], ['the page itself', PAGE], ['the styles', STYLES]] as const) {
   test(`BOOT-RECOVERY: ${what} never arrives: a word by 5 seconds, a button by 10`, async ({ page }) => {
     const opened = await ready(page);
     await installed(page);
