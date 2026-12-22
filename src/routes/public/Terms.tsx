@@ -29,7 +29,7 @@ export function Component() {
         measurable commitments and recording them truthfully. The main rules for the WMT community are:
       </p>
       <ul>
-        <li>A day counts when you complete 80% or more of that day's tasks by 11pm in your own time zone. Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
+        <li>A day counts when you complete enough of that day's tasks (80% or more in WMT) by your group's closing time (11pm for WMT), in your own time zone. Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
         <li>
           After a missed day, three things are due: a reflection voice note of at least 5 minutes by 9am the next morning, a
           2-minute voice note from your buddy by 9am, and a ₦5,000 donation to a charity of your choice, with proof, by 11pm on
