@@ -135,12 +135,12 @@ export function Component() {
               <div key={l.day} className={s.row}>
                 <span className={s.rowText}>
                   <span className={s.rowTitle}>{shortDay(l.day)}</span>
-                  <span className={s.rowSub}>Leave booked. Already taken off {monthName(l.day)}&apos;s days.</span>
+                  <span className={s.rowSub}>{l.day > today ? `Leave booked. Already taken off ${monthName(l.day)}'s days.` : 'A leave day. Nothing counts today; your streak is safe.'}</span>
                 </span>
-                <Button variant="secondary" disabled={busy} aria-label={`Cancel leave on ${shortDay(l.day)}`}
+                {l.day > today && <Button variant="secondary" disabled={busy} aria-label={`Cancel leave on ${shortDay(l.day)}`}
                   onClick={() => void run(() => cancelLeave(space.id, l.day), 'Leave cancelled.')}>
                   Cancel leave
-                </Button>
+                </Button>}
               </div>
             ))}
           </div>

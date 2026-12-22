@@ -121,6 +121,16 @@ describe('Leave and grace (D-06)', () => {
     expect(screen.getByRole('button', { name: 'Cancel leave on Fri 19 Mar' })).toBeTruthy();
   });
 
+  // The database only cancels a day that hasn't started, and a day WMT gave isn't taken off anyone's month.
+  it('leave that has started says what it does, and offers no Cancel', async () => {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    open('/you/grace', { bookedLeave: [{ day: today }] });
+    expect(await screen.findByText('A leave day. Nothing counts today; your streak is safe.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Cancel leave/ })).toBeNull();
+    expect(screen.queryByText(/Already taken off/)).toBeNull();
+  });
+
   it('with no leave left there is nothing to book, and it says so', async () => {
     open('/you/grace', { leave: { this_month: 0, next_month: 0 } });
     expect(await screen.findByText('You have no leave days left to book for this month or next.')).toBeTruthy();
