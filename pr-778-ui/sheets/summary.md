@@ -1,4 +1,4 @@
-### Sheets and pop-ups at 390 px on ddba50ee.wmt-v2.pages.dev
+### Sheets and pop-ups at 390 px on a8829468.wmt-v2.pages.dev
 
 36 sheets opened, 1 with something to look at. Nothing was sent to staging except reads: "Not sent" lists what the page tried to write.
 
@@ -21,7 +21,7 @@
 | member | dusk | belt | Yellow belt | fine | rpc/my_belt | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/mark_belt_seen |
 | member | dusk | help | the built-in prayers | fine |  | POST rpc/today_start, POST rpc/my_overdue_items |
 | member | dusk | slept-off-today | Did you genuinely sleep off? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
-| member | dusk | missed-day-whatsapp | Sent on WhatsApp? | fine | space_settings, miss_items, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
+| member | dusk | missed-day-whatsapp | Sent on WhatsApp? | fine | miss_items, space_settings, rpc/slept_off_state | POST rpc/today_start, POST rpc/my_overdue_items, POST rpc/people |
 | member | dusk | voice-note-delete | Delete your voice note? | fine | rpc/space_voice_notes |  |
 | member | dusk | report-problem | Report a problem | fine |  | POST rpc/my_share_cards |
 | member | dusk | sign-out-everywhere | Sign out everywhere? | fine |  | POST rpc/my_share_cards |
