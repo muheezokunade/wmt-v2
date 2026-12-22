@@ -1,4 +1,5 @@
 /** Every state in states.mjs: Plain against main (looks off, and on with Plain chosen), then Dawn and Dusk for contrast, width and errors. */
+import { changedOnPurpose, plainOk } from '../changed-on-purpose.mjs';
 import { areas } from './states.mjs';
 import { axe, blind, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
 
@@ -23,6 +24,7 @@ async function contrast(page) {
 
 async function state(area, name, pathname, { steps, ...options }, width) {
   const label = `${area}: ${name}`;
+  const onPurpose = changedOnPurpose('states', label);
   const file = `${width}-${area}-${name}`.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
   const capture = async (origin, look, read) => {
     const { ctx, page, errors } = await open(browser, { origin, pathname, look, width, ...options });
@@ -49,16 +51,20 @@ async function state(area, name, pathname, { steps, ...options }, width) {
     let read = 0;
     try {
       const plain = look.startsWith('plain');
-      const got = await capture(origin, choice, !plain);
+      const got = await capture(origin, choice, !plain || onPurpose);
       await save(`${file}-${look === 'plain (off)' ? 'off' : look}`, got.image);
       if (got.shown !== (plain ? 'plain' : look)) problems.push(`showed ${got.shown}`);
       if (plain) {
         const changed = await diff(main.image, got.image);
-        if (changed.changed) {
+        if (onPurpose) {
+          if (!plainOk(changed.changed, true)) problems.push('listed as changed on purpose, but identical to main');
+        } else if (!plainOk(changed.changed, false)) {
           const again = await diff(main.image, (await capture(origins.main, 'plain', false)).image);
           problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${again.changed}`);
         }
-      } else {
+      }
+      // Read for contrast and width: Dawn and Dusk, and a Plain that's new.
+      if (got.ink) {
         read = got.ink.read;
         problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(read, main.ink.read));
         if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);

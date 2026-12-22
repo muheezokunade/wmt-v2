@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { changedOnPurpose, plainOk } from './changed-on-purpose.mjs';
+import { areas } from './states/states.mjs';
+
+const agreed = [{ pr: 7, states: ['photo: 1 in a post'], pages: ['member-community'] }];
+describe('Plain, changed on purpose', () => {
+  it('counts only in the pull request it was agreed for', () => {
+    expect(changedOnPurpose('states', 'photo: 1 in a post', 'refs/pull/7/merge', agreed)).toBe(true);
+    for (const ref of ['refs/pull/77/merge', 'refs/pull/8/merge', 'refs/heads/main', '']) expect(changedOnPurpose('states', 'photo: 1 in a post', ref, agreed)).toBe(false);
+  });
+  it('counts only for the screens named, in their own check', () => {
+    expect(changedOnPurpose('pages', 'member-community', 'refs/pull/7/merge', agreed)).toBe(true);
+    expect(changedOnPurpose('pages', 'member-today', 'refs/pull/7/merge', agreed)).toBe(false);
+    expect(changedOnPurpose('states', 'member-community', 'refs/pull/7/merge', agreed)).toBe(false);
+  });
+  it('a named screen that is the same as main is wrong too, and so is any other that differs', () => {
+    expect([plainOk(0, false), plainOk(1, false), plainOk(Infinity, true), plainOk(0, true)]).toEqual([true, false, true, false]);
+  });
+  it('#636 names real states', () => {
+    const names = new Set(Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`)));
+    const found = [...names].filter((name) => changedOnPurpose('states', name, 'refs/pull/636/merge'));
+    expect(found).toHaveLength(7);
+  });
+});
