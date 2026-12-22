@@ -21,7 +21,8 @@ export type EventsActions = {
   set: (key: string, change: { published?: boolean; status?: PublicEvent['status'] }) => Promise<void>;
 };
 
-const STATUS: Record<PublicEvent['status'], string> = { draft: 'Draft', open: 'Open', closed: 'Closed', past: 'Past' };
+// N-111: each state as a short chip in words, not caps codes.
+const STATUS: Record<PublicEvent['status'], string> = { draft: 'Draft', open: 'Taking sign-ups', closed: 'Sign-ups closed', past: 'Over' };
 const errorText = (cause: unknown) => (cause instanceof Error && cause.message === 'invalid_event'
   ? 'Check the event’s details: something isn’t allowed.' : 'We couldn’t save that. Check your connection and try again.');
 
@@ -40,8 +41,8 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
       <div className={s.cardHead}>
         <h2 className={s.cardTitle}>{event.title}</h2>
         <span className={s.badges}>
-          <span className={a.badge + ' ' + (event.status === 'open' ? a.badgeOk : '')}>{STATUS[event.status].toUpperCase()}</span>
-          <span className={a.badge}>{event.published ? 'PUBLISHED' : 'HIDDEN'}</span>
+          <span className={`${s.chip} ${event.status === 'open' ? s.chipOn : ''}`}>{STATUS[event.status]}</span>
+          <span className={`${s.chip} ${event.published ? s.chipOn : ''}`}>{event.published ? 'Has a public page' : 'Hidden'}</span>
         </span>
       </div>
       <p className={s.cardLine}>{eventWhen(event.starts_at)}</p>
@@ -50,12 +51,22 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
       <div className={s.cardActions}>
         <Button variant="secondary" onClick={onEdit} disabled={busy}>Edit</Button>
         <Button variant="secondary" onClick={onRegistrations} disabled={busy}>Registrations</Button>
-        <Button variant="secondary" onClick={() => void run({ published: !event.published })} disabled={busy}>
-          {event.published ? 'Unpublish' : 'Publish'}
-        </Button>
-        {event.status === 'open'
-          ? <Button variant="secondary" onClick={() => void run({ status: 'closed' })} disabled={busy}>Close event</Button>
-          : <Button variant="secondary" onClick={() => void run({ status: 'open' })} disabled={busy}>Open registration</Button>}
+      </div>
+      {/* N-111: the two that change what people see, quieter and on their own row, each saying what it does. The
+          pair is named alike both ways: Close event / Reopen event. */}
+      <div className={s.quietActions}>
+        <span className={s.quietAction}>
+          <button type="button" className={s.textAction} onClick={() => void run({ published: !event.published })} disabled={busy}>
+            {event.published ? 'Unpublish' : 'Publish'}
+          </button>
+          <span className={s.consequence}>{event.published ? 'Takes its public page down' : 'Gives it a public page'}</span>
+        </span>
+        <span className={s.quietAction}>
+          {event.status === 'open'
+            ? <button type="button" className={s.textAction} onClick={() => void run({ status: 'closed' })} disabled={busy}>Close event</button>
+            : <button type="button" className={s.textAction} onClick={() => void run({ status: 'open' })} disabled={busy}>{event.status === 'draft' ? 'Open sign-ups' : 'Reopen event'}</button>}
+          <span className={s.consequence}>{event.status === 'open' ? 'Stops sign-ups and takes it off the home page' : event.status === 'draft' ? 'Starts taking sign-ups' : 'Takes sign-ups again'}</span>
+        </span>
       </div>
     </li>
   );
