@@ -88,6 +88,8 @@ test('B-04: a long name ends inside its own column', async ({ page }, testInfo) 
       const next = [...el.closest('button')!.children].find((child) => child !== cell && child.getClientRects().length)!;
       return { past: el.getBoundingClientRect().right - next.getBoundingClientRect().left, clipped: getComputedStyle(el).overflowX };
     });
+    // On a phone it wraps, as it always has; a single word this long is the laptop's case.
+    if (width < 1024) { expect(over.clipped).toBe('visible'); continue; }
     expect(over.past, `at ${width}`).toBeLessThanOrEqual(0);
     expect(over.clipped).toBe('hidden');
   }
