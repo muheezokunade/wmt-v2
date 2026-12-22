@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { checkScreen, watch } from './support';
 
 test('admin payments fit and an early-exit fee can be recorded', async ({ page }) => {
   const errors: string[] = [];
@@ -34,3 +35,23 @@ test('A-03: payment lists, filters and reference search fit, and a row opens the
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
+
+// REFUND-UI (second audit): the Worker refunds test payments only. With live keys the page gives Paystack's steps instead.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`REFUND-UI: live payments show the steps in Paystack, not a button that fails, in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.goto('/dev/admin-payments?live');
+    const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+    test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+    await page.getByLabel('Find a member', { exact: true }).fill('Hal');
+    await page.getByRole('button', { name: /Halimah/ }).click();
+    await expect(page.getByText('Refund payment')).toHaveCount(0);
+    await page.getByText('How to refund this in Paystack').first().click();
+    const steps = page.getByRole('list', { name: 'Refund steps' }).first();
+    await expect(steps.getByRole('listitem')).toHaveCount(4);
+    await expect(steps.getByRole('link', { name: 'Paystack' })).toHaveAttribute('href', 'https://dashboard.paystack.com/#/transactions');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await checkScreen(page, testInfo, seen, `refund-steps-${look}`, 'Payments');
+  });
+}

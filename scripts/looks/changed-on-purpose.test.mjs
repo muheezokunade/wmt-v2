@@ -15,4 +15,8 @@ describe('Plain, changed on purpose', () => {
   it('a named screen that is the same as main is wrong too, and so is any other that differs', () => {
     expect([plainOk(0, false), plainOk(1, false), plainOk(Infinity, true), plainOk(0, true)]).toEqual([true, false, true, false]);
   });
+  it('#669 names the Pause page only', () => {
+    expect(changedOnPurpose('pages', 'member-pause', 'refs/pull/669/merge')).toBe(true);
+    expect(changedOnPurpose('pages', 'member-today', 'refs/pull/669/merge')).toBe(false);
+  });
 });
