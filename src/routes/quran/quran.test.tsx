@@ -31,9 +31,11 @@ describe('Qur’an practice', () => {
       today: '2026-12-03', start_page: 120, page: 134, month_pages: 14, monthly_goal: 60, today_pages: 2,
       focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 4,
     }} /></MemoryRouter>);
-    expect(screen.getByRole('link', { name: /Open Mushaf/ }).getAttribute('href')).toBe('/grow/quran/read');
+    expect(screen.getByRole('link', { name: 'Open the Mushaf' }).getAttribute('href')).toBe('/grow/quran/read');
     expect(screen.getByText(/4-day practice streak/)).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Log today’s pages' }));
+    // UX-GROW: Memorising names the next step.
+    expect(screen.getByText('Next: memorise more of Al-Mulk')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Log pages read elsewhere' }));
     const pages = screen.getByLabelText('Pages read today');
     await user.clear(pages);
     await user.type(pages, '5');
@@ -42,14 +44,23 @@ describe('Qur’an practice', () => {
   });
 });
 
-it('shows the exact place and lists bookmarked ayat on Grow', () => {
+it('shows the place by its page and lists bookmarks by surah and verse, never codes (UX-GROW, N-72)', () => {
   render(<MemoryRouter><QuranPersonal save={async () => undefined} revisionTo="/grow/quran/revision" progress={{
     today: '2026-12-03', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,
     focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0,
   }} place={{ reader_page: 11, reader_ayah: '2:71', reader_bookmarks: { '2:255': 42, '2:71': 11 } }} /></MemoryRouter>);
-  expect(screen.getByRole('link', { name: 'Continue from 2:71' }).getAttribute('href')).toBe('/grow/quran/read');
-  expect(screen.getByRole('link', { name: 'Ayah 2:255 · Page 42' }).getAttribute('href'))
+  expect(screen.getByRole('link', { name: 'Continue from page 11' }).getAttribute('href')).toBe('/grow/quran/read');
+  expect(screen.getByRole('link', { name: 'Al-Baqarah, verse 255 · page 42' }).getAttribute('href'))
     .toBe('/grow/quran/read?bookmark=2%3A255');
+  expect(screen.queryByText(/\b\d+:\d+\b/)).toBeNull();
+});
+
+it('UX-GROW: the next memorisation step is the portion due for revision first', async () => {
+  const { nextMemorisationStep } = await import('../../lib/quran');
+  const p = { today: '2026-12-22', start_page: 1, page: 11, month_pages: 0, monthly_goal: 60, today_pages: 0, focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 0 };
+  expect(nextMemorisationStep(p, [{ id: 'a', day: '2026-12-01', portion: 'Al-Mulk 1–4', units: 4, unit: 'ayat', firmness: 3, revises: null }])).toBe('Next: revise Al-Mulk 1–4');
+  expect(nextMemorisationStep(p, [])).toBe('Next: memorise more of Al-Mulk');
+  expect(nextMemorisationStep({ ...p, focus: '' }, [])).toBe('Next: choose what to memorise');
 });
 
 const progress = { today: '2026-12-22', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,

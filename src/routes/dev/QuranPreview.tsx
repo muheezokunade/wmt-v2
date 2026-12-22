@@ -144,7 +144,8 @@ export function Component() {
         value={section} onChange={setSection} />
       {section === 'quran' && <div className={s.body}>
         <QuranPersonal progress={progress} save={save} revisionTo="/dev/quran/revision" readerTo="/dev/quran/read" place={place}
-          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} />
+          khatm={askedForCards() ? SAMPLE_CARDS.khatm : null} sample={SAMPLE_PERSON} logs={logs}
+          week={[4, 0, 2, 3, 0, 5, progress.today_pages].map((pages, i) => ({ day: `2026-12-${String(16 + i).padStart(2, '0')}`, pages }))} />
         <section className={`${s.block} ${s.lookCircle}`}>
           <h2>Qur’an Circle</h2>
           <CircleWorkspace circle={circle}

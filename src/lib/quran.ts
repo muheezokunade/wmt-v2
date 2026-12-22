@@ -55,6 +55,34 @@ export function revisionBank(logs: HifdhLog[], today: string) {
   };
 }
 
+/** UX-GROW (Qur'an home): pages read on each of the last 7 days, today last; 0 for a day with none logged. */
+export async function readingWeek(space: string, user: string, today: string): Promise<Array<{ day: string; pages: number }>> {
+  const days = Array.from({ length: 7 }, (_, i) => quranDay(today, i - 6));
+  const { data, error } = await supabase().from('quran_reading_days').select('day,pages')
+    .eq('space_id', space).eq('user_id', user).gte('day', days[0]!).lte('day', today);
+  if (error) throw error;
+  const read = new Map((data ?? []).map((row: { day: string; pages: number }) => [row.day, row.pages]));
+  return days.map((day) => ({ day, pages: read.get(day) ?? 0 }));
+}
+
+export const readingWeekKey = (space: string, user: string, today: string) => ['quran-week', space, user, today] as const;
+export function useReadingWeek(space: string, user: string, today: string | undefined) {
+  return useQuery({
+    queryKey: readingWeekKey(space, user, today ?? ''),
+    enabled: Boolean(user && today),
+    queryFn: () => readingWeek(space, user, today!),
+  });
+}
+
+/** The next memorisation step to name: a portion due for revision first, then the focus itself. */
+export function nextMemorisationStep(progress: QuranProgress, logs: HifdhLog[]): string {
+  const due = [...revisionBank(logs, progress.today).recent, ...revisionBank(logs, progress.today).older]
+    .filter((p) => p.due <= progress.today).sort((a, b) => a.due.localeCompare(b.due))[0];
+  if (due) return 'Next: revise ' + due.portion;
+  if (progress.focus) return progress.memorised >= progress.target ? 'Next: revise ' + progress.focus : 'Next: memorise more of ' + progress.focus;
+  return 'Next: choose what to memorise';
+}
+
 export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 
 export function useQuran() {
