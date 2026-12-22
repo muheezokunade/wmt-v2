@@ -556,7 +556,7 @@ export function Component() {
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
-      <p className={s.lead}>Meet the ten people who’ll notice when you go quiet.</p>
+      <p className={s.lead}>Meet the people who’ll notice when you go quiet.</p>
       {familyCard}
       {buddy && (
         <p className={s.lead} style={{ color: 'var(--ink)' }}>
