@@ -84,6 +84,16 @@ export function signedInHere(): boolean {
   return hasSavedSession(AUTH_STORAGE_KEY);
 }
 
+/** The saved sign-in's access token, if it's good for another minute at least. Null: the client has to refresh it first. */
+export function savedAccess(now = Date.now()): { token: string; userId: string } | null {
+  const raw = authStorage.getItem(AUTH_STORAGE_KEY);
+  return attempt(() => {
+    const saved = JSON.parse(raw ?? 'null') as { access_token?: string; expires_at?: number; user?: { id?: string } } | null;
+    if (!saved?.access_token || !saved.user?.id || !saved.expires_at || saved.expires_at * 1000 < now + 60_000) return null;
+    return { token: saved.access_token, userId: saved.user.id };
+  }, null);
+}
+
 export function hasSavedSession(key: string): boolean {
   const raw = authStorage.getItem(key);
   return attempt(() => Boolean(raw && (JSON.parse(raw) as { refresh_token?: string } | null)?.refresh_token), false);

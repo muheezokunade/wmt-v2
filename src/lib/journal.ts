@@ -175,10 +175,10 @@ export function useTomorrowActions(spaceId: string, enabled: boolean) {
 }
 
 /** Has the member closed this day already (from the server or the queue)? */
-export function useClosedToday(spaceId: string, userId: string | null, day: string | null) {
+export function useClosedToday(spaceId: string, userId: string | null, day: string | null, enabled = true) {
   return useQuery({
     queryKey: ['journal-closed', spaceId, userId, day],
-    enabled: Boolean(userId && day),
+    enabled: Boolean(userId && day) && enabled,
     queryFn: async () => {
       if (pendingEntries().some((e) => e.space_id === spaceId && e.day === day)) return true;
       const { count, error } = await supabase()

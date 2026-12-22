@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { Link } from 'react-router-dom';
 import { FlatMedal } from '../../components/medal/MedalPicture';
-import { SubHeader } from '../../components/ui';
+import { LoadError, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useMyDay } from '../../lib/today';
@@ -25,11 +26,7 @@ export function Component() {
     <>
       <SubHeader title="Medals and certificates" subline="Belts and milestones, each with a public code" backTo="/you" />
       <div className={s.body}>
-        {list.isError && (
-          <p className={s.muted} role="alert">
-            We couldn&apos;t load your certificates. Check your connection.
-          </p>
-        )}
+        {notLoaded(list) && <LoadError what="your certificates" reads={[list]} />}
         {/* UI audit finding 34: show what's coming, and how far away it is. */}
         {list.data && list.data.length === 0 && (
           <div className={s.locked} aria-label="Yellow belt certificate, not earned yet">
