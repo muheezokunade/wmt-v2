@@ -154,12 +154,13 @@ function SampleDay() {
   );
 }
 
-const scenes = [
+const scenes: { title: string; sub: string; art: string; button: string; mine: [string, string] | null; other: string; to: string }[] = [
   {
     title: 'WMT 2027',
     sub: 'Start the year with people who’ll check on you.',
     art: 'hero',
     button: 'Join WMT 2027',
+    mine: ['Open Today', '/today'],
     // EVENTS: the next open event (from the database), or no second button when none is open.
     other: '',
     to: '',
@@ -169,6 +170,7 @@ const scenes = [
     sub: 'Small tasks around your five prayers. Tick off 80% by 11pm.',
     art: 'day',
     button: 'How it works',
+    mine: null,
     other: 'Read the rules',
     to: '/rules',
   },
@@ -177,6 +179,7 @@ const scenes = [
     sub: 'Your family notices when you go quiet, and celebrates when you win.',
     art: 'family',
     button: 'Join WMT 2027',
+    mine: ['See your family', '/community/family'],
     other: 'How families work',
     to: '/how-it-works#families',
   },
@@ -185,6 +188,7 @@ const scenes = [
     sub: 'Earn XP each day you show up. Move from White to Black.',
     art: 'belt',
     button: 'Join WMT 2027',
+    mine: ['See your belt', '/you'],
     other: 'See the belts',
     to: '/how-it-works#belts',
   },
@@ -219,6 +223,8 @@ export function Landing() {
   const [next] = useUpcoming(1);
   // JOIN-SWITCH: while sign-ups are closed, each scene leads with what someone can do today.
   const { open } = useJoinOpen();
+  // N-25: someone signed in on this device is a member already, so no scene asks them to join or shows the price.
+  const [member] = useState(signedInHere);
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
@@ -242,9 +248,10 @@ export function Landing() {
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
-                <div className={s.buttons + ((i === 0 && !next) || (!open && i > 1) ? ' ' + s.single : '')}>
-                  {!open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
-                  {(open || i < 2) && (
+                <div className={s.buttons + ((i === 0 && !next) || (!open && !member && i > 1) ? ' ' + s.single : '')}>
+                  {member && scene.mine && <Link className={s.button} to={scene.mine[1]}>{scene.mine[0]}</Link>}
+                  {!member && !open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
+                  {!(member && scene.mine) && (open || i < 2) && (
                     <Link
                       className={!open && i === 0 && next ? s.ghost : s.button}
                       to={i === 1 ? '/how-it-works' : '/join/2027'}
@@ -252,7 +259,7 @@ export function Landing() {
                       {open || i === 1 ? scene.button : joinSoon()}
                     </Link>
                   )}
-                  {i === 0 ? open && next && (
+                  {i === 0 ? (open || member) && next && (
                     <Link className={s.ghost} to={'/events/' + next.key}>
                       {next.title}
                     </Link>
@@ -262,7 +269,7 @@ export function Landing() {
                     </Link>
                   )}
                 </div>
-                {i === 0 && (
+                {i === 0 && !member && (
                   <small>
                     10 days free from the first day you tick, then ₦5,000 a month
                   </small>
