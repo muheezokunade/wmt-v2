@@ -13,6 +13,7 @@ import {
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
+import { useMySpaces } from '../../lib/spaces';
 import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
@@ -38,6 +39,7 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
   const at = Math.max(0, path.indexOf(step)) + 1;
   const total = path.length;
   const space = useSpace();
+  const groups = useMySpaces(auth.user?.id ?? null).data ?? [];
   const navigate = useNavigate();
   return (
     <div className={s.page}>
@@ -63,7 +65,11 @@ function Frame({ step, children, onBack }: { step: number; children: ReactNode; 
           Save and finish later
         </button>
       </header>
-      <main className={s.main}>{children}</main>
+      <main className={s.main}>
+        {/* SPACES-EXIT: they tapped a group's name and expected its Today, so say which group this is for. */}
+        {groups.length > 1 && <p className={s.forGroup}>Setting up {space.name}</p>}
+        {children}
+      </main>
     </div>
   );
 }

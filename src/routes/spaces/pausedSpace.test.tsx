@@ -73,4 +73,9 @@ describe('a paused or closed group', () => {
     expect(screen.getByRole('button', { name: 'Go to the main WMT group' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Join WMT 2027' })).toBeNull();
   });
+  it('in several open groups: only the main WMT group is the filled button, and it comes first', () => {
+    show('archived', null, [{ ...wmt, id: 's-3', slug: 'book', name: 'Book Circle' }, wmt]);
+    const buttons = [...document.querySelectorAll('main a, main button')].filter((x) => /Go to|Open /.test(x.textContent ?? ''));
+    expect(buttons.map((x) => [x.textContent, x.className.includes('glassButton')])).toEqual([['Go to the main WMT group', false], ['Open Book Circle', true]]);
+  });
 });

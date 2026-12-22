@@ -20,7 +20,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
     setAsking(null);
     if (until) { setLeft(`You’ll leave ${group.name} on ${day(until)}.`); return; }
     const next = groups.filter((g) => g.id !== group.id && (!g.status || g.status === 'active'));
-    if (group.id === space.id) { openGroup(next.find((g) => g.slug === 'wmt') ?? next[0]!); return; }
+    if (group.id === space.id) { openGroup(next.find((g) => g.slug === 'wmt') ?? next[0]!, group.name); return; }
     setLeft(`You’ve left ${group.name}.`);
     await queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) });
   }

@@ -27,7 +27,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
   }
   const why = useWhyPaused(space.id, owns && !closed && byOwner.data !== true).data;
   const runs = useWhoRuns(space.id, space.role !== 'owner' && !closed).data;
-  const open = others.filter((x) => !x.status || x.status === 'active');
+  const open = others.filter((x) => !x.status || x.status === 'active').sort((a, b) => Number(b.slug === 'wmt') - Number(a.slug === 'wmt'));
   // N-149: only WMT can open it again, so that's who its owner needs first.
   const asks = owns && !closed && !mine;
   const first = asks || mine;
@@ -50,8 +50,8 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
       <div className={s.actions}>
         {mine && <button type="button" className={s.button} disabled={busy} onClick={() => void reopen()}>{busy ? 'Opening…' : 'Open it again'}</button>}
         {asks && !byOwner.isLoading && <Link className={s.button} to="/contact">Contact WMT</Link>}
-        {open.map((x) => (
-          <button key={x.id} type="button" className={`${s.button} ${first ? s.glassButton : ''}`} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>{x.slug === 'wmt' ? 'Go to the main WMT group' : `Open ${x.name}`}</button>
+        {open.map((x, i) => (
+          <button key={x.id} type="button" className={`${s.button} ${first || i > 0 ? s.glassButton : ''}`} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>{x.slug === 'wmt' ? 'Go to the main WMT group' : `Open ${x.name}`}</button>
         ))}
         {closed && !open.some((x) => x.slug === 'wmt') && <JoinLink className={`${s.button} ${open.length ? s.glassButton : ''}`} />}
         {!closed && !mine && <button type="button" className={`${s.button} ${open.length || asks ? s.glassButton : ''}`} onClick={onRefresh}>See if it’s open</button>}

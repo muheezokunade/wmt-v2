@@ -18,7 +18,7 @@ beforeEach(() => {
   from.mockImplementation(() => { throw new Error('Synthetic: no connection'); });
   Object.defineProperty(window, 'location', { configurable: true, value: { ...real, pathname: '/you/settings', search: '', hostname: 'localhost', origin: real.origin, href: real.href, assign } });
 });
-afterEach(() => { rpc.mockReset(); assign.mockReset(); window.localStorage.clear(); Object.defineProperty(window, 'location', { configurable: true, value: real }); });
+afterEach(() => { rpc.mockReset(); assign.mockReset(); window.localStorage.clear(); window.sessionStorage.clear(); Object.defineProperty(window, 'location', { configurable: true, value: real }); });
 
 const OFF = { data: null, error: { message: 'Synthetic: no connection' } };
 const OTHER: MySpace = { id: 's2', slug: 'sample-circle', name: 'Sample Circle', role: 'member', status: 'active' };
@@ -136,5 +136,29 @@ describe('SPACES-EXIT: switching from You', () => {
     renderApp('/you', { spaces: [WMT] });
     expect(await screen.findByRole('heading', { name: 'You' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Switch group/ })).toBeNull();
+  });
+});
+
+describe('SPACES-EXIT: which group they are in after a move', () => {
+  it('leaving the group that is open: the next group says so once', async () => {
+    answers({ why: null, until: null });
+    const first = renderApp('/you/settings', { spaces: [WMT, OTHER] });
+    const sheet = await ask(WMT.name);
+    await userEvent.click(await sheet.findByRole('button', { name: `Leave ${WMT.name}` }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/today'));
+    first.unmount();
+
+    const next = renderApp('/you', { spaces: [OTHER] });
+    expect((await screen.findByText(`You’ve left ${WMT.name}.`)).getAttribute('role')).toBe('status');
+    next.unmount();
+    renderApp('/you', { spaces: [OTHER] });
+    expect(await screen.findByRole('heading', { level: 1, name: 'You' })).toBeTruthy();
+    expect(screen.queryByText(`You’ve left ${WMT.name}.`)).toBeNull();
+  });
+
+  it('only switching says nothing about leaving', async () => {
+    renderApp('/you/settings', { spaces: [WMT, OTHER] });
+    await userEvent.click(await screen.findByRole('button', { name: 'Switch to Sample Circle' }));
+    expect(window.sessionStorage.getItem('wmt.left_group')).toBeNull();
   });
 });

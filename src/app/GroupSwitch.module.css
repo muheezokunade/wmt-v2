@@ -4,6 +4,7 @@
 }
 .open > span { min-width: 0; overflow-wrap: anywhere; }
 .open > svg { flex: none; }
+.left { margin: 6px 0 0; color: var(--ink); font-size: var(--fs-meta); overflow-wrap: anywhere; }
 .list { margin: 0 0 12px; padding: 0; list-style: none; }
 .list li + li { border-top: 1px solid var(--line); }
 .pick {
