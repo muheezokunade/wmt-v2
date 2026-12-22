@@ -11,6 +11,7 @@ import {
 } from '../../lib/seasonJoin';
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
+import { clearJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { Footer, SiteNav } from './Website';
@@ -50,7 +51,9 @@ function OpeningSoon() {
 export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const { season = '2027' } = useParams();
   const [step, setStep] = useState(1);
-  const [details, setDetails] = useState({ name: '', email: '', phone: '' });
+  // #750 review: from "Save my place" in the app, the email she is signed in with is already filled in.
+  const [details, setDetails] = useState(() => ({ name: '', email: readJoinEmail(), phone: '' }));
+  useEffect(() => clearJoinEmail(), []);
   const [focus, setFocus] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldProblems>({});
@@ -137,9 +140,14 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           <>
             <h1>Your place is saved</h1>
             {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
+            {/* JOIN-DIRECT (#27, 22 Dec): straight into the app. Signing in (Google first) puts her in WMT, at Welcome. */}
+            <p>Next, open the app and sign in with Google or this email. You’ll go straight to your first steps.</p>
+            <a className={s.button} href="/today" onClick={() => keepJoinIntent(season)}>
+              Open the app
+            </a>
             {group && (
               <a
-                className={s.button}
+                className={s.ghost}
                 href={group}
                 rel="noreferrer"
                 target="_blank"

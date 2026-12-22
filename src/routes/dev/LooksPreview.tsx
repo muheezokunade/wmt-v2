@@ -233,7 +233,8 @@ function seed(qc: QueryClient, params: URLSearchParams) {
 
 function AuthStates() {
   const { state } = useParams();
-  if (state === 'no-space') return <NoSpace />;
+  // #750 review: ?place shows the "save your place first" step, naming the signed-in email.
+  if (state === 'no-space') return <NoSpace failed={new URLSearchParams(window.location.search).has('place') ? 'place_needed' : null} />;
   if (state === 'not-this-space') return <NotThisSpace elsewhere />;
   if (state === 'deleting') return <AccountDeleting />;
   if (state === 'not-configured') return <NotConfigured />;
