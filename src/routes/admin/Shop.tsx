@@ -85,7 +85,7 @@ export function Component() {
                       <ChevronIcon />
                     </button>
                     <span className={m.shown}>
-                      <span aria-hidden="true">Shown</span>
+                      <span aria-hidden="true">{r.shown ? 'Shown' : 'Hidden'}</span>
                       <Toggle compact title={`Shown in the shop: ${r.name}`} checked={r.shown} disabled={flag.data === false || saving !== null} onChange={(shown) => void show(r, shown)} />
                     </span>
                   </div>

@@ -17,10 +17,17 @@ const TOP: Record<OrderStatus, { title: string; line: string }> = {
   refunded: { title: 'Refunded', line: 'The money goes back the way you paid. Your bank can take a few days to show it.' },
 };
 /** The same steps for an order the buyer comes for. */
-const COLLECT_STEPS: typeof STEPS = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'Ready to collect'], ['delivered', 'Collected']];
+const COLLECT_STEPS: typeof STEPS = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'Ready'], ['delivered', 'Collected']];
 const COLLECT_TOP: typeof TOP = {
   ...TOP, packed: { title: 'It’s packed', line: 'We’ll say here when it’s ready to collect.' },
   sent: { title: 'It’s ready to collect', line: 'It’s packed and waiting for you.' }, delivered: { title: 'Collected', line: 'Enjoy it.' },
+};
+/** Until we know which it is (the store hasn't loaded, or that way was taken off since): words true of both. */
+const EITHER_STEPS: typeof STEPS = [['paid', 'Paid'], ['packed', 'Packed'], ['sent', 'Ready'], ['delivered', 'Done']];
+const EITHER_TOP: typeof TOP = {
+  ...TOP, packed: { title: 'It’s packed', line: 'We’ll say here when it’s ready.' },
+  sent: { title: 'It’s ready', line: 'It’s packed. If you chose delivery, it’s on its way. If not, it’s waiting for you.' },
+  delivered: { title: 'All done', line: 'Enjoy it.' },
 };
 
 /**
@@ -36,9 +43,9 @@ export function Component() {
   });
   const o = order.data;
   const catalogue = useQuery({ queryKey: catalogueKey, queryFn: () => api.catalogue(), enabled: Boolean(o) });
-  const collect = Boolean(o && isCollected(o, catalogue.data?.delivery ?? []));
-  const steps = collect ? COLLECT_STEPS : STEPS;
-  const top = collect ? COLLECT_TOP : TOP;
+  const options = catalogue.data?.delivery ?? [];
+  const [steps, top] = !o || !options.some((d) => d.name === o.delivery_name) ? [EITHER_STEPS, EITHER_TOP]
+    : isCollected(o, options) ? [COLLECT_STEPS, COLLECT_TOP] : [STEPS, TOP];
   const at = o ? STEPS.findIndex(([status]) => status === o.status) : -1;
   return (
     <StorePage title="Your order">
