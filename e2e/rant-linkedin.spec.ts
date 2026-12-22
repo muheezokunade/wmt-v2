@@ -94,3 +94,17 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     }
   });
 }
+
+test('M-07: Publish, the anonymous switch and who sees it are at least 44px to tap, and the switch turns from any part of it', async ({ page }) => {
+  await page.goto('/dev/community/new?kind=rant');
+  const publish = page.getByRole('button', { name: 'Publish' });
+  const anonymous = page.getByRole('switch', { name: 'Post anonymously' });
+  for (const target of [publish, anonymous, page.locator('label', { hasText: 'All of WMT' })]) {
+    const box = (await target.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+  const was = await anonymous.isChecked();
+  await anonymous.click({ position: { x: 26, y: 2 } });
+  expect(await anonymous.isChecked()).toBe(!was);
+});
