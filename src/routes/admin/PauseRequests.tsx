@@ -279,7 +279,7 @@ export function Component() {
   const waiting = items.filter((i) => i.r.status === 'waiting').sort((a, b) => a.r.created_at.localeCompare(b.r.created_at));
   const decided = items.filter((i) => i.r.status !== 'waiting')
     .sort((a, b) => (b.r.decided_at ?? b.r.created_at).localeCompare(a.r.decided_at ?? a.r.created_at));
-  // If either list couldn't be read, there may be more waiting than the other one shows.
+  // Two lists. If one can't be read, the other still shows, but not a count or "none": there may be more.
   const unread = notLoaded(requests) || notLoaded(changeRequests);
   const loading = !requests.data || !changeRequests.data;
 
@@ -288,10 +288,10 @@ export function Component() {
       <SubHeader title="Requests" subline="Pauses and action changes, with their history" backTo="/you" />
       <div className={s.body}>
         <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
-        {unread ? <LoadError what="the requests" reads={[requests, changeRequests]} />
-          : loading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
-          : waiting.length ? waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))
-          : <p className={s.empty}>No requests waiting.</p>}
+        {unread && <LoadError what="the requests" reads={[requests, changeRequests]} />}
+        {waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))}
+        {!unread && loading && <ScreenSkeleton label="Loading requests" hero={false} rows={4} />}
+        {!loading && waiting.length === 0 && <p className={s.empty}>No requests waiting.</p>}
 
         <PauseAMember />
 

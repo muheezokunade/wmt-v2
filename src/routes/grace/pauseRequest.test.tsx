@@ -193,6 +193,11 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     const card = within(await screen.findByRole('region', { name: 'Aisha: pause request' }));
     expect(card.getByText('Aisha asks to pause · Sabr')).toBeTruthy();
+    // CHANGE-REQUEST: the other list (action changes) can't be read here. The pause still shows, beside the error, and
+    // the page doesn't give a count or say there's nothing more.
+    expect((await screen.findByText(/We couldn't load the requests/)).closest('[role=alert]')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Waiting for an answer' })).toBeTruthy();
+    expect(screen.queryByText('No requests waiting.')).toBeNull();
     expect(card.getByText('Actions: Read 2 pages')).toBeTruthy();
     expect(card.getByText(`“${reason}”`)).toBeTruthy();
     expect(card.getByText(/Last 90 days: paused Mon 4 Jan to Sun 10 Jan · 2 leave days · 1 pardon · 3 missed days/)).toBeTruthy();
