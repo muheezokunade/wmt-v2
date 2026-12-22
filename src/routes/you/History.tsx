@@ -120,10 +120,10 @@ function Month({ month }: { month: CalendarMonth }) {
         {WEEK_LETTERS.map((l, i) => <span key={i} className={s.weekday} aria-hidden="true">{l}</span>)}
         {Array.from({ length: month.lead }, (_, i) => <span key={`lead-${i}`} aria-hidden="true" />)}
         {month.days.map((d) => (
-          <span key={d.day} role="listitem" data-mark={d.mark ?? (d.uncounted ? 'uncounted' : 'none')}
+          <span key={d.day} role="listitem" data-mark={d.mark ?? (d.uncounted ? 'uncounted' : d.closing ? 'closing' : 'none')}
             aria-current={d.today ? 'date' : undefined}
             className={`${s.cell} ${d.mark ? s[d.mark] : d.uncounted ? s.uncounted : s.none} ${d.today ? s.today : ''}`}
-            aria-label={`${dayName(d.day)}: ${d.today ? 'today, still open' : d.mark ? MARK_WORD[d.mark] : d.uncounted ? NOT_COUNTED.toLowerCase() : 'no day closed'}`}>
+            aria-label={`${dayName(d.day)}: ${d.today ? 'today, still open' : d.mark ? MARK_WORD[d.mark] : d.closing ? 'not closed yet' : d.uncounted ? NOT_COUNTED.toLowerCase() : 'no day closed'}`}>
             {Number(d.day.slice(8))}
           </span>
         ))}

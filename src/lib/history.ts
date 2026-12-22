@@ -234,14 +234,18 @@ export function coinLine(e: CoinEntry): string {
 /**
  * A calendar cell. `mark` is the closed day's; `uncounted` is a past day since she joined with no closed day on record
  * (M-46: the hero counts only closed days, so these show as "Not counted"); `today` is the day still open.
+ * `closing` is yesterday with nothing closed yet: days close in a run every 15 minutes after the 11pm lock, so just
+ * after midnight it isn't closed yet, and isn't "Not counted" either (Reviewer, #748).
  */
-export type CalendarCell = { day: string; mark: Mark | null; uncounted: boolean; today: boolean };
+export type CalendarCell = { day: string; mark: Mark | null; uncounted: boolean; today: boolean; closing: boolean };
 export type CalendarMonth = { month: string; lead: number; days: CalendarCell[] };
 
 /**
  * Month grids, newest first, from her first day to today (or her last closed day, if that's later).
  * lead = blank cells before the 1st (Monday first).
  */
+const dayBefore = (day: string) => new Date(Date.parse(`${day}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
 export function calendarOf(days: HistoryDay[], sleptOff: string[], today?: string): CalendarMonth[] {
   const first = days[0]?.day; const lastClosed = days[days.length - 1]?.day;
   if (!first || !lastClosed) return [];
@@ -258,7 +262,8 @@ export function calendarOf(days: HistoryDay[], sleptOff: string[], today?: strin
       const day = `${month}-${String(i + 1).padStart(2, '0')}`;
       const mark = marks.get(day) ?? null;
       const isToday = day === today;
-      return { day, mark, today: isToday, uncounted: !mark && !isToday && day > first && day <= last && (!today || day < today) };
+      const closing = !mark && Boolean(today) && day === dayBefore(today as string);
+      return { day, mark, today: isToday, closing, uncounted: !mark && !isToday && !closing && day > first && day <= last && (!today || day < today) };
     });
     out.push({ month, lead: weekdayOf(`${month}-01`), days: cells });
     m += 1; if (m > 12) { m = 1; y += 1; }

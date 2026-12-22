@@ -89,7 +89,8 @@ describe('FINISH-YOU: History and insights', () => {
     const dec = await screen.findByRole('list', { name: 'December 2026' });
     expect(screen.getByRole('region', { name: 'ON TRACK' }).textContent).toContain('1 of 2 days counted, since 1 December 2026');
     expect(within(dec).getByRole('listitem', { name: '2 December 2026: not counted' })).toBeTruthy();
-    expect(within(dec).getByRole('listitem', { name: '4 December 2026: not counted' })).toBeTruthy();
+    // Yesterday, with nothing closed yet (days close in a run after midnight), isn't "Not counted".
+    expect(within(dec).getByRole('listitem', { name: '4 December 2026: not closed yet' }).getAttribute('data-mark')).toBe('closing');
     const today = within(dec).getByRole('listitem', { name: '5 December 2026: today, still open' });
     expect(today.getAttribute('aria-current')).toBe('date');
     expect(within(dec).getByRole('listitem', { name: '6 December 2026: no day closed' })).toBeTruthy();
