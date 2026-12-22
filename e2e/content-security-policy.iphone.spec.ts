@@ -36,7 +36,8 @@ test('the app’s screens need nothing the policy refuses', async ({ page }) => 
     '/dev/quran', '/dev/quran-focus', '/dev/learn', '/dev/admin-payments', '/dev/weekly-story', '/dev/share-cards', '/dev/ayah-card', '/dev/components']) {
     await page.goto(path, { waitUntil: 'load' });
     await expect(page.locator('#root')).not.toBeEmpty();
-    await page.waitForTimeout(400);
+    // Until the page's own files are in, so all of them are checked. Safari drops the rest when the page is left, and the app would reload.
+    await page.waitForLoadState('networkidle');
     expect(await refused(), path).toEqual([]);
   }
 });

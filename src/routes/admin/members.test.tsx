@@ -12,7 +12,7 @@ vi.mock('../../lib/adminMembers', async (importOriginal) => {
 });
 vi.mock('../../lib/families', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/families')>();
-  return { ...real, useFamiliesAdmin: vi.fn(), setBuddyPair: vi.fn() };
+  return { ...real, useFamiliesAdmin: vi.fn(), setBuddyPair: vi.fn(), setMemberGender: vi.fn() };
 });
 
 const base: adminMembers.AdminMember = {
@@ -130,5 +130,18 @@ describe('Admin members (A-02)', () => {
     expect(within(detail).getByText('Since 1 Mar, with Zainab.')).toBeTruthy();
     await user.click(within(detail).getByRole('button', { name: 'End support plan' }));
     await waitFor(() => expect(adminMembers.endSupportPlan).toHaveBeenCalledWith('plan-1'));
+  });
+
+  it('changes brother or sister after asking (DEC-33, moved from Families by M-21)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.setMemberGender).mockResolvedValue(1);
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: /Halimah/ }));
+    await user.click(screen.getByRole('button', { name: 'Change to brother' }));
+    const sheet = screen.getByRole('dialog', { name: 'Change Halimah to brother?' });
+    expect(families.setMemberGender).not.toHaveBeenCalled();
+    await user.click(within(sheet).getByRole('button', { name: 'Change to brother' }));
+    await waitFor(() => expect(families.setMemberGender).toHaveBeenCalledWith(TEST_SPACE.id, 'h', 'brother'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

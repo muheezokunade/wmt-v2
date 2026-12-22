@@ -41,7 +41,6 @@
   font-size: var(--fs-meta);
   line-height: 1.25rem;
   color: var(--ink-muted);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .actions {
   padding: 0 0 16px 66px;
@@ -216,6 +215,9 @@
   font-size: var(--fs-meta);
   line-height: 1.25rem;
 }
+.saveBar > .errors { margin: 0 0 10px; }
+.input[aria-invalid] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.said { margin: 12px 0 0; padding: 12px 14px; border-radius: var(--radius-button); background: var(--tint-today); color: var(--ink); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
 .errors ul {
   margin: 0;
   padding-left: 18px;
@@ -552,8 +554,9 @@
 .whyInput::placeholder,
 .unitInput::placeholder,
 .bigNumber::placeholder { color: var(--ink-faint); font-weight: inherit; }
+/* These have no box of their own, so the ring keeps clear of the words. */
 .goalInput:focus-visible,
-.whyInput:focus-visible { outline: none; border-bottom: 2px solid var(--look-accent-text, var(--accent)); }
+.whyInput:focus-visible { outline-offset: 5px; }
 
 .stepper {
   display: grid;
@@ -600,7 +603,6 @@
   line-height: 3rem;
   font-weight: 300;
   letter-spacing: -.04em;
-  font-variant-numeric: lining-nums tabular-nums;
   text-align: center;
   field-sizing: content;
 }
@@ -664,6 +666,8 @@
   cursor: pointer;
 }
 
+.addAction:disabled { opacity: .5; cursor: not-allowed; }
+.onlyNew { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .windowCard {
   display: flex;
   align-items: flex-start;
@@ -694,3 +698,10 @@
   color: var(--look-primary-ink, var(--surface));
 }
 .deleteButton { color: var(--danger); }
+
+/* CHANGE-REQUEST: under a saved action outside the window, its latest request and "Request a change". */
+.requestRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.requestLink { color: var(--ink); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+/* One line under each action and its request, none under the card's last. */
+.actionRowWrap:has(+ .requestRow) > .actionRow, .actionRowWrap:has(+ .requestRow) > .actionMore { border-bottom: 0; }
+.actionsCard > .requestRow:last-child { border-bottom: 0; }

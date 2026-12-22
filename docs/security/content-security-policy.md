@@ -4,7 +4,7 @@ AUD-07. Every page comes with a list of the addresses this app may load code, pi
 
 ## Where it lives
 
-- **`scripts/security/csp.ts`** makes the list during the build and writes it into `dist/_headers`. It isn't typed into `public/_headers`, because Supabase's and the Workers' addresses differ between staging and production, and the small script in `index.html` is allowed by a fingerprint that changes with it.
+- **`scripts/security/csp.ts`** makes the list during the build and writes it into `dist/_headers`. It isn't typed into `public/_headers`, because Supabase's and the Workers' addresses differ between staging and production, and the small scripts in `index.html` are allowed by fingerprints that change with them.
 - **The voice-note encoder** has its own, tighter list in `public/_headers`. It's the only place allowed to run WebAssembly.
 - **`src/lib/policyReports.ts`** tells Sentry when something is stopped: the rule and the site's name, once per visit. Browser extensions are left out.
 

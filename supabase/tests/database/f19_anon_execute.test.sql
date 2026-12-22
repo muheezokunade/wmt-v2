@@ -18,6 +18,8 @@ insert into f19_allow values ('public.store_catalogue()'), ('public.store_order(
 -- EVENTS: the public event pages and the home page read published events without signing in, never with the Meet or
 -- WhatsApp links (those come only from register_event, which is service_role only).
 insert into f19_allow values ('public.public_events(p_limit integer DEFAULT 3)'), ('public.next_event()'), ('public.event_page(p_key text)'), ('public.event_going(p_key text)');
+-- M-68: the sign-in screen says whether the invite link it was opened with works, and the group's name; nothing else.
+insert into f19_allow values ('public.invite_status(p_code text)');
 
 -- JOIN-SWITCH: whether a season takes sign-ups, for the public Join page. A yes or no, nothing else.
 insert into f19_allow values ('public.season_open(p_season text)');

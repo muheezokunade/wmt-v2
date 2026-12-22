@@ -20,7 +20,7 @@ export const OPENINGS = [
   { name: 'Sign in', screens: ['src/App.tsx', 'src/routes/auth/SignIn.tsx'], limit: BUDGET },
   // Over the budget when this was first measured (243 KB). The limit only stops it growing: lower it as Today gets
   // lighter, until it is BUDGET.
-  { name: 'Today, signed in', screens: ['src/App.tsx', 'src/app/AppGate.tsx', 'src/routes/tabs/Today.tsx'], limit: 250 * KB },
+  { name: 'Today, signed in', screens: ['src/App.tsx', 'src/app/AppGate.tsx', 'src/routes/tabs/Today.tsx'], limit: 230 * KB },
 ];
 
 /** Every file reached from these: what they import, and with `lazy` also what they may load later. */

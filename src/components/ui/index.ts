@@ -5,6 +5,7 @@ export { Button, ButtonLink, TextButton, TextLink, type Progress } from './Butto
 export { HoldButton } from './HoldButton';
 export { Chip, ChipGroup, type Pillar } from './Chip';
 export { FieldError } from './FieldError';
+export { FormErrors, errorId, useFieldError, useFormErrors } from './formErrors';
 export { GoalRing } from './GoalRing';
 export { LoadError } from './LoadError';
 export { HelpButton } from './HelpButton';

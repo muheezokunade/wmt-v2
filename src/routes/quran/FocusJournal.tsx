@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '../../components/ui';
+import { ayahName } from '../../lib/surahNames';
 
 export type FocusNote = { ayah: string; body: string };
 type JournalState = { status: 'idle' | 'loading' | 'error' } | { status: 'loaded'; notes: FocusNote[] };
@@ -24,7 +25,7 @@ export function FocusJournal({ load }: { load: () => Promise<FocusNote[]> }) {
       onClick={() => void showNotes()}>Try again</Button></p>}
     {journal.status === 'loaded' && (journal.notes.length
       ? <dl>{journal.notes.map((note) => <div key={note.ayah}>
-        <dt>Ayah {note.ayah}</dt><dd>{note.body}</dd>
+        <dt>{ayahName(note.ayah)}</dt><dd>{note.body}</dd>
       </div>)}</dl>
       : <p>Your notes from Focus sessions will appear here.</p>)}
   </details>;

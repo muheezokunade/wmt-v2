@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { useOwnerSettingsOpen } from '../lib/ownerSettings';
 import { runsWmt, usePlatformConsoleOpen } from '../lib/platform';
 import { useShopFlag } from '../lib/shop';
+import { WMT_SLUG } from '../lib/seasonSignups';
 import { useSpace } from './space';
 import s from './AppShell.module.css';
 
@@ -33,6 +34,7 @@ export function AdminNav() {
           {l.label}
         </NavLink>
       ))}
+      {!moderator && space.slug === WMT_SLUG && <NavLink to="/admin/signed-up" className={s.adminLink}>Who signed up</NavLink>}
       {runsWmt(space) && <NavLink to="/admin/sign-ups" className={s.adminLink}>Sign-ups</NavLink>}
       {settings && <NavLink to="/admin/space" className={s.adminLink}>Space settings</NavLink>}
       {platform && <NavLink to="/admin/platform" className={s.adminLink}>All Spaces</NavLink>}

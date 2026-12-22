@@ -9,6 +9,15 @@
   font-weight: 200 800;
   src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
 }
+/* M-03: Manrope has no naira sign. This one is drawn from its own N, in every weight (scripts/fonts/naira.py). */
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  unicode-range: U+20A6;
+  src: url('../assets/fonts/manrope-naira.woff2') format('woff2');
+}
 
 *,
 *::before,
@@ -97,6 +106,12 @@ select {
    these fields also set background-color, never background, which would drop the chevron. */
 :root:root select { padding-right: 40px; }
 select:disabled { opacity: 0.4; }
+
+/* M-08: one focus ring for every field, in every browser (the look's buttons and links have the same one). */
+:where(input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 
 /* Textarea: no resize handle; grows with what's typed where the browser can. */
 textarea {
