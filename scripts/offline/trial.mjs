@@ -3,10 +3,10 @@ import { makeServer, session, space, user } from './server.mjs';
 const { chromium } = createRequire(import.meta.url)('@playwright/test');
 const BASE = process.env.BASE ?? 'http://localhost:4181';
 const out = process.env.OUT ?? '/tmp/offline-shots/'; (await import('node:fs')).mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 let bad = 0; const ok = (name, pass, more = '') => { if (!pass) bad++; console.log(pass ? 'PASS' : 'FAIL', name, pass ? '' : more); };
 /** A phone that opened Today once, connected, with its files stored. */
 async function phone(shared = false) {
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Africa/Lagos', locale: 'en-GB', serviceWorkers: 'allow' });
   const srv = makeServer(); await ctx.route('https://trial.invalid/**', srv.handle);
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
@@ -14,7 +14,8 @@ async function phone(shared = false) {
   await p.evaluate(({ s, shared }) => { if (shared) sessionStorage.setItem('wmt.session_only', '1'); (shared ? sessionStorage : localStorage).setItem('wmt-auth', JSON.stringify(s)); }, { s: session(30), shared });
   await p.goto(BASE + '/today');
   await p.getByRole('checkbox', { name: /Read a page/ }).waitFor({ timeout: 20000 });
-  await p.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active && navigator.serviceWorker.controller, null, { timeout: 30000 });
+  // The app's files are stored. Not an async check here: a promise counts as true, so it never waits.
+  await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 30000 });
   await p.waitForTimeout(2500);
   const cut = async (mode) => { srv.mode = mode; await ctx.setOffline(mode === 'down'); };
   const expire = () => p.evaluate(() => { for (const st of [localStorage, sessionStorage]) { const s = JSON.parse(st.getItem('wmt-auth') ?? 'null'); if (s) { s.expires_at = 1000; st.setItem('wmt-auth', JSON.stringify(s)); } } });
@@ -33,8 +34,10 @@ const kept = (p) => p.evaluate(async () => {
 });
 const text = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300));
 const on = process.env.OFF !== '1';
+/** Each is a phone of its own, so they run side by side. */
+const jobs = [];
 
-{ const { ctx, p, srv, cut, expire, errs } = await phone();
+jobs.push(async () => { const { ctx, p, srv, cut, expire, errs } = await phone();
   await cut('down'); await expire();
   let t = Date.now(); await p.reload().catch((e) => console.log(e.message)); let up = await today(p);
   ok(`1 no connection, expired token: ${on ? 'Today opens' : 'Reconnecting, as now'} (${Date.now() - t} ms)`, up === on, await text(p));
@@ -61,9 +64,9 @@ const on = process.env.OFF !== '1';
     ok('7 after a refusal nothing opens offline', !(await today(p, 500)), await text(p));
     ok('8 and her copies are gone', !(await kept(p)).includes('Walk 6,000'));
   }
-  ok('9 no page errors', !errs.length, errs.join('\n')); await ctx.close(); }
+  ok('9 no page errors', !errs.length, errs.join('\n')); await ctx.browser().close(); });
 
-{ // Refused while the last token still works, then no connection.
+jobs.push(async () => { // Refused while the last token still works, then no connection.
   const { ctx, p, srv, cut, expire } = await phone();
   srv.refresh = 'no';
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('wmt-auth')); s.expires_at = Math.floor(Date.now() / 1000) + 60; localStorage.setItem('wmt-auth', JSON.stringify(s)); });
@@ -71,16 +74,16 @@ const on = process.env.OFF !== '1';
   const saved = await p.evaluate(() => localStorage.getItem('wmt-auth') !== null);
   console.log('     (asked for a refresh:', srv.asked.some((a) => a.includes('auth/v1/token')), '· sign-in still saved:', saved, ')');
   await cut('down'); await expire(); await p.reload(); await p.waitForTimeout(6000);
-  ok('10 refused while the last token still worked: never opens offline', saved && !(await today(p, 500)), await text(p)); await ctx.close(); }
+  ok('10 refused while the last token still worked: never opens offline', saved && !(await today(p, 500)), await text(p)); await ctx.browser().close(); });
 
-for (const [name, exp] of [['a token that still works', false], ['an expired token', true]]) { const { ctx, p, cut, expire } = await phone();
+for (const [name, exp] of [['a token that still works', false], ['an expired token', true]]) jobs.push(async () => { const { ctx, p, cut, expire } = await phone();
   await cut('hang'); if (exp) await expire(); const t = Date.now(); await p.reload(); const up = await today(p, 15000);
-  ok(`11 "connected" but nothing gets through, ${name}: ${on ? 'opens' : 'as now'} (${Date.now() - t} ms)`, up === on, await text(p)); await p.screenshot({ path: out + `hang-${exp}.png` }); await ctx.close(); }
+  ok(`11 "connected" but nothing gets through, ${name}: ${on ? 'opens' : 'as now'} (${Date.now() - t} ms)`, up === on, await text(p)); await p.screenshot({ path: out + `hang-${exp}.png` }); await ctx.browser().close(); });
 
-if (on) { const { ctx, p, cut } = await phone(true);
-  ok('12 shared device: nothing kept', !(await kept(p)).includes('Walk 6,000')); await ctx.close(); }
+if (on) jobs.push(async () => { const { ctx, p, cut } = await phone(true);
+  ok('12 shared device: nothing kept', !(await kept(p)).includes('Walk 6,000')); await ctx.browser().close(); });
 
-if (on) { const { ctx, p, cut } = await phone();
+if (on) jobs.push(async () => { const { ctx, p, cut } = await phone();
   ok('   (the copy is there before)', (await kept(p)).includes('Walk 6,000'));
   await cut('down'); await p.getByRole('checkbox', { name: /Walk 6,000/ }).click(); await p.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click(); await p.waitForTimeout(500);
   ok('   (and the tick is on the phone)', /"t1"/.test(await kept(p))); await p.goto(BASE + '/you'); await p.getByRole('button', { name: 'Sign out', exact: true }).click();
@@ -91,5 +94,9 @@ if (on) { const { ctx, p, cut } = await phone();
   await p.getByRole('button', { name: 'Sign out', exact: true }).click(); await dlg.getByRole('button', { name: /Sign out and lose it/ }).click();
   await p.waitForURL(/signin/, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(1000);
   const left = (await kept(p)).split('\n').filter((x) => /Walk|"t1"|0fa502|wmt\.space/.test(x));
-  ok('15 signed out offline: nothing of hers is left', /signin/.test(p.url()) && !left.length, p.url() + ' ' + left.join(' | ').slice(0, 400)); await ctx.close(); }
-await b.close(); console.log(bad ? `${bad} failed` : 'all passed');
+  ok('15 signed out offline: nothing of hers is left', /signin/.test(p.url()) && !left.length, p.url() + ' ' + left.join(' | ').slice(0, 400)); await ctx.browser().close(); });
+// ATONCE=1 runs them one after another.
+const queue = [...jobs];
+const line = async () => { for (let job; (job = queue.shift());) await job().catch((e) => ok('ran to the end', false, String(e).slice(0, 400))); };
+await Promise.all(Array.from({ length: Number(process.env.ATONCE ?? 3) }, line));
+console.log(bad ? `${bad} failed` : 'all passed');

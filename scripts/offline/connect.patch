@@ -1,0 +1,367 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index b36abc3..b07c9c8 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -6,6 +6,8 @@ import { routes } from './app/routes';
+ import { SkipLink } from './app/SkipLink';
+ import { UpdateBar } from './app/UpdateBar';
+ import { AuthProvider } from './lib/auth';
++import { openOffline } from './lib/offline';
++import { OfflineOpen } from './lib/offline/open/OfflineOpen';
+ import { queryClient } from './lib/queryClient';
+ import { LOOK_CHANGED_EVENT, looksEnabled, updateDocumentLook } from './lib/looks';
+ 
+@@ -43,9 +45,7 @@ export function App() {
+   return (
+     <QueryClientProvider client={queryClient}>
+       <AuthProvider>
+-        <SkipLink />
+-        <RouterProvider router={router} />
+-        <UpdateBar />
++        {import.meta.env.VITE_OFFLINE === 'true' ? <OfflineOpen open={openOffline}><SkipLink /><RouterProvider router={router} /><UpdateBar /></OfflineOpen> : <><SkipLink /><RouterProvider router={router} /><UpdateBar /></>}
+       </AuthProvider>
+     </QueryClientProvider>
+   );
+diff --git a/src/app/AppShell.tsx b/src/app/AppShell.tsx
+index 8064a65..ae8ff17 100644
+--- a/src/app/AppShell.tsx
++++ b/src/app/AppShell.tsx
+@@ -1,12 +1,16 @@
+-import { Suspense, useEffect } from 'react';
++import { Suspense, lazy, useEffect } from 'react';
+ import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
+ import { BottomNav, ButtonLink } from '../components/ui';
+ import { AdminNav } from './AdminNav';
+ import { OfflineBar } from './OfflineBar';
+ import { useSpace } from './space';
++import { offlineOn } from '../lib/offline';
+ import { rememberScreen } from '../lib/problems';
+ import s from './AppShell.module.css';
+ 
++/** OFFLINE-3: one bar, never two. With the switch on, this one says what waits as well. */
++const PhoneLine = offlineOn ? lazy(() => import('../routes/offline/PhoneLine').then((m) => ({ default: m.PhoneLine }))) : OfflineBar;
++
+ /** The member app: one column, the tab's screen, and the five-tab bottom navigation (07 Part B). */
+ export function AppShell() {
+   const { pathname } = useLocation();
+@@ -33,7 +37,7 @@ export function AppShell() {
+       </main>
+       {!flow && (
+         <div className={s.nav}>
+-          <OfflineBar />
++          <Suspense><PhoneLine /></Suspense>
+           <BottomNav />
+         </div>
+       )}
+diff --git a/src/lib/supabase.ts b/src/lib/supabase.ts
+index bdaef7c..5689f82 100644
+--- a/src/lib/supabase.ts
++++ b/src/lib/supabase.ts
+@@ -1,5 +1,6 @@
+ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+ import { memberFetch } from './auth/fetch';
++import { noteSignIn } from './offline/open/pass';
+ import { AUTH_STORAGE_KEY, authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
+ 
+ /**
+@@ -30,7 +31,7 @@ export function supabase(): SupabaseClient {
+         detectSessionInUrl: true,
+         flowType: 'pkce',
+       },
+-      global: { fetch: memberFetch(STORAGE_KEY, key) },
++      global: { fetch: memberFetch(STORAGE_KEY, key, import.meta.env.VITE_OFFLINE === 'true' ? noteSignIn((...args) => fetch(...args)) : undefined) },
+     });
+   }
+   return client;
+diff --git a/src/routes/auth/Gate.tsx b/src/routes/auth/Gate.tsx
+index 5cda4df..1e03e99 100644
+--- a/src/routes/auth/Gate.tsx
++++ b/src/routes/auth/Gate.tsx
+@@ -1,7 +1,8 @@
+-import { useEffect, useState } from 'react';
++import { useEffect } from 'react';
+ import { useNavigate } from 'react-router-dom';
+-import { signOut, useAuth } from '../../lib/auth';
++import { useAuth } from '../../lib/auth';
+ import { setNext } from '../../app/next';
++import { useLeavePhone } from '../offline/useLeavePhone';
+ import { useCanCreateSpace } from '../../lib/createSpace';
+ import { AuthScreen } from './AuthScreen';
+ import { APP_HOST } from '../../lib/spaceHost';
+@@ -26,6 +27,7 @@ export function Waiting() {
+ export function NoSpace() {
+   const auth = useAuth();
+   const navigate = useNavigate();
++  const { leave, sheet } = useLeavePhone();
+   const canCreate = useCanCreateSpace(true).data === true;
+   return (
+     <AuthScreen
+@@ -40,14 +42,12 @@ export function NoSpace() {
+         <button
+           type="button"
+           className={`${s.button} ${s.glassButton}`}
+-          onClick={async () => {
+-            await signOut();
+-            navigate('/signin', { replace: true });
+-          }}
++          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
+         >
+           Sign out
+         </button>
+       </div>
++      {sheet}
+     </AuthScreen>
+   );
+ }
+@@ -55,6 +55,7 @@ export function NoSpace() {
+ /** The member asked to delete their account (G-10): it is being deleted; nothing else opens. */
+ export function AccountDeleting() {
+   const navigate = useNavigate();
++  const { leaveNow: leave, sheet } = useLeavePhone();
+   return (
+     <AuthScreen
+       documentTitle="Account being deleted"
+@@ -66,14 +67,12 @@ export function AccountDeleting() {
+         <button
+           type="button"
+           className={`${s.button} ${s.glassButton}`}
+-          onClick={async () => {
+-            await signOut();
+-            navigate('/signin', { replace: true });
+-          }}
++          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
+         >
+           Sign out
+         </button>
+       </div>
++      {sheet}
+     </AuthScreen>
+   );
+ }
+@@ -84,6 +83,7 @@ export function AccountDeleting() {
+  */
+ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
+   const navigate = useNavigate();
++  const { leave, sheet } = useLeavePhone();
+   return (
+     <AuthScreen documentTitle="Not your Space" title="You're not in this Space" lead="Check the address, or open the invite link you were sent.">
+       <div className={s.actions}>
+@@ -91,14 +91,12 @@ export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
+         <button
+           type="button"
+           className={`${s.button} ${s.glassButton}`}
+-          onClick={async () => {
+-            await signOut();
+-            navigate('/signin', { replace: true });
+-          }}
++          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
+         >
+           Sign out
+         </button>
+       </div>
++      {sheet}
+     </AuthScreen>
+   );
+ }
+@@ -136,7 +134,7 @@ const STEADY_MS = 1500;
+  */
+ export function Reconnecting() {
+   const navigate = useNavigate();
+-  const [leaving, setLeaving] = useState(false);
++  const { leave, busy, sheet } = useLeavePhone();
+   useEffect(() => {
+     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
+     let held: number | undefined;
+@@ -155,16 +153,13 @@ export function Reconnecting() {
+         <button
+           type="button"
+           className={`${s.button} ${s.glassButton}`}
+-          disabled={leaving}
+-          onClick={async () => {
+-            setLeaving(true);
+-            await signOut();
+-            navigate('/signin', { replace: true });
+-          }}
++          disabled={busy}
++          onClick={() => void leave(() => navigate('/signin', { replace: true }))}
+         >
+-          {leaving ? 'Signing out…' : 'Sign out'}
++          {busy ? 'Signing out…' : 'Sign out'}
+         </button>
+       </div>
++      {sheet}
+     </AuthScreen>
+   );
+ }
+diff --git a/src/routes/spaces/PausedSpace.tsx b/src/routes/spaces/PausedSpace.tsx
+index 7bc2b4f..44e63b0 100644
+--- a/src/routes/spaces/PausedSpace.tsx
++++ b/src/routes/spaces/PausedSpace.tsx
+@@ -1,5 +1,5 @@
+ import { Link, useNavigate } from 'react-router-dom';
+-import { signOut } from '../../lib/auth';
++import { useLeavePhone } from '../offline/useLeavePhone';
+ import { useWhyPaused } from '../../lib/platform';
+ import { otherSpaceUrl, rememberSpace, type MySpace } from '../../lib/spaces';
+ import { AuthScreen } from '../auth/AuthScreen';
+@@ -11,6 +11,7 @@ import s from '../auth/AuthScreen.module.css';
+  */
+ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; others: MySpace[]; onRefresh: () => void }) {
+   const navigate = useNavigate();
++  const { leave, sheet } = useLeavePhone();
+   const closed = space.status === 'archived';
+   const why = useWhyPaused(space.id, space.role === 'owner' && !closed).data;
+   const open = others.filter((x) => !x.status || x.status === 'active');
+@@ -28,8 +29,9 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
+           <button key={x.id} type="button" className={s.button} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>Open {x.name}</button>
+         ))}
+         {!closed && <button type="button" className={`${s.button} ${open.length ? s.glassButton : ''}`} onClick={onRefresh}>Check again</button>}
+-        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
++        <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => void leave(() => navigate('/signin', { replace: true }))}>Sign out</button>
+       </div>
++      {sheet}
+     </AuthScreen>
+   );
+ }
+diff --git a/src/routes/tabs/You.tsx b/src/routes/tabs/You.tsx
+index e4a9f6e..aef93b4 100644
+--- a/src/routes/tabs/You.tsx
++++ b/src/routes/tabs/You.tsx
+@@ -4,7 +4,8 @@ import { WatchHow } from '../../components/HowTo';
+ import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+ import { notLoaded } from '../../lib/loaded';
+ import { useSpace } from '../../app/space';
+-import { signOut, useAuth } from '../../lib/auth';
++import { useLeavePhone } from '../offline/useLeavePhone';
++import { useAuth } from '../../lib/auth';
+ import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
+ import { NO_BUDDY, buddyLine } from '../../lib/buddy';
+ import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+@@ -32,6 +33,7 @@ export function Component() {
+   const myInitials = useMyInitials();
+   const auth = useAuth();
+   const navigate = useNavigate();
++  const { leave, sheet } = useLeavePhone();
+   const space = useSpace();
+   const profile = useProfile(auth.user?.id ?? null);
+   const family = useMyFamily(space.id, auth.user?.id ?? null);
+@@ -226,11 +228,12 @@ export function Component() {
+           bare
+           className={s.signOut}
+           onConfirm={() => {
+-            void signOut().then(() => navigate('/signin', { replace: true }));
++            void leave(() => navigate('/signin', { replace: true }));
+           }}
+         >
+           Sign out
+         </HoldButton>
++        {sheet}
+       </div>
+     </>
+   );
+diff --git a/src/routes/today/Today.tsx b/src/routes/today/Today.tsx
+index c68a3cb..06b69c1 100644
+--- a/src/routes/today/Today.tsx
++++ b/src/routes/today/Today.tsx
+@@ -22,6 +22,7 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
+ import { useShareCard } from '../../components/useShareCard';
+ import { addDays, myDays } from '../../lib/cardData';
+ import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
++import { offlineOn } from '../../lib/offline';
+ import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
+ import { holdUpdates } from '../../app/appUpdate';
+ import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+@@ -357,6 +358,8 @@ export function Component() {
+       : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
+       : r === 'leave' ? 'A leave day. Your streak is safe.'
+       : r === 'free' ? 'A free day for everyone.'
++      // OFFLINE-2: opened from the phone, perhaps the next morning.
++      : offlineOn && !navigator.onLine ? `Locked at ${lockLabel}. Your result comes when you’re back online.`
+       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
+   } else if (data.day_off) {
+     subline =
+diff --git a/src/routes/you/DeleteAccount.tsx b/src/routes/you/DeleteAccount.tsx
+index dea81e1..1da3461 100644
+--- a/src/routes/you/DeleteAccount.tsx
++++ b/src/routes/you/DeleteAccount.tsx
+@@ -3,11 +3,16 @@ import { useNavigate } from 'react-router-dom';
+ import { HoldButton, SubHeader } from '../../components/ui';
+ import { signOut, signOutEverywhere } from '../../lib/auth';
+ import { requestAccountDeletion } from '../../lib/you';
++import { useLeavePhone } from '../offline/useLeavePhone';
+ import s from './You.module.css';
+ 
++// The account is going, so every sign-in ends now. If that can't be done, this one still does.
++const endAll = () => signOutEverywhere().catch(signOut);
++
+ /** Delete my account (/you/delete; 07 C18). Wording from the 03 Copy Deck (You). */
+ export function Component() {
+   const navigate = useNavigate();
++  const { leaveNow } = useLeavePhone(endAll);
+   const [typed, setTyped] = useState('');
+   const [busy, setBusy] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+@@ -17,9 +22,7 @@ export function Component() {
+     setError(null);
+     try {
+       await requestAccountDeletion();
+-      // The account is going, so every sign-in ends now. If that can't be done, this one still does.
+-      await signOutEverywhere().catch(signOut);
+-      navigate('/signin', { replace: true });
++      await leaveNow(() => navigate('/signin', { replace: true }));
+     } catch {
+       setError('Something went wrong on our side. Nothing was deleted. Please try again.');
+       setBusy(false);
+diff --git a/src/routes/you/SignOutEverywhere.tsx b/src/routes/you/SignOutEverywhere.tsx
+index 8c718be..905fb80 100644
+--- a/src/routes/you/SignOutEverywhere.tsx
++++ b/src/routes/you/SignOutEverywhere.tsx
+@@ -2,25 +2,19 @@ import { useState } from 'react';
+ import { useNavigate } from 'react-router-dom';
+ import { Button, HoldButton, Sheet } from '../../components/ui';
+ import { signOutEverywhere } from '../../lib/auth';
++import { useLeavePhone } from '../offline/useLeavePhone';
+ import s from './You.module.css';
+ 
+ /** Settings > Account (SESS-01): for a lost or shared phone. Sign out on You ends this device only. */
+ export function SignOutEverywhere() {
+   const navigate = useNavigate();
+   const [asking, setAsking] = useState(false);
+-  const [busy, setBusy] = useState(false);
+   const [failed, setFailed] = useState(false);
++  const { leave, busy, sheet } = useLeavePhone(signOutEverywhere);
+ 
+-  async function onConfirm() {
+-    setBusy(true);
++  function onConfirm() {
+     setFailed(false);
+-    try {
+-      await signOutEverywhere();
+-      navigate('/signin', { replace: true });
+-    } catch {
+-      setFailed(true);
+-      setBusy(false);
+-    }
++    void leave(() => navigate('/signin', { replace: true }), () => setFailed(true));
+   }
+ 
+   return (
+@@ -31,7 +25,8 @@ export function SignOutEverywhere() {
+           Sign out everywhere
+         </Button>
+       </div>
+-      {asking && (
++      {sheet}
++      {asking && !sheet && (
+         <Sheet title="Sign out everywhere?" closeLabel="Cancel" onClose={() => { if (!busy) setAsking(false); }}>
+           <p className={s.readOnly}>This signs you out on every phone and computer, this one too. To come back, you&apos;ll sign in again.</p>
+           {failed && (
+@@ -40,7 +35,7 @@ export function SignOutEverywhere() {
+             </p>
+           )}
+           <div className={s.actions}>
+-            <HoldButton block disabled={busy} onConfirm={() => void onConfirm()}>
++            <HoldButton block disabled={busy} onConfirm={onConfirm}>
+               {busy ? 'Signing out…' : 'Sign out everywhere'}
+             </HoldButton>
+           </div>
