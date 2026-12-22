@@ -83,7 +83,7 @@ export const routes: RouteObject[] = [
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
-          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          { handle: { title: "Slept-off days · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
           { handle: { title: "Pause requests · Admin" }, path: '/admin/pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
           // G-05: the coin shop's requests, rewards and stock (behind the coin_shop flag).

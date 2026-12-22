@@ -205,7 +205,7 @@ export function Component() {
             <Row title="Pause requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Approve or not, with their history'}
               value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/pause-requests" />
           )}
-          {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
           {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
