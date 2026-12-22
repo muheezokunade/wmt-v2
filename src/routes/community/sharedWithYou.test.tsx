@@ -64,3 +64,14 @@ it('names two people, then counts', () => {
   expect(sharedBy([entry('1', 'Halimah'), entry('2', 'Yusuf'), entry('3', 'Aisha')])).toBe('Halimah, Yusuf and 1 other');
   expect(sharedBy([entry('1', null)])).toBe('A member');
 });
+
+it.each<[SharedEntry['share_with'], string]>([
+  [['family'], 'Shared with the whole family'],
+  [['buddy', 'family'], 'Shared with the whole family'],
+  [['buddy'], 'Shared only with you'],
+  [['mentor'], 'Shared only with you'],
+  [['buddy', 'mentor'], 'Shared with their buddy and mentor only'],
+])('says who else can read an entry shared with %j', async (share_with, words) => {
+  open('/community/shared', [entry('1', 'Halimah', { gratitude: 'Rain', share_with })]);
+  expect(await screen.findByText(words)).toBeTruthy();
+});

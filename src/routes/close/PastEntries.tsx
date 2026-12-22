@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { LoadError, ScreenSkeleton, VoiceNote } from '../../components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { fileLink } from '../../lib/files';
-import { MOODS, sharedLine, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
+import { MOODS, sharedLine, alsoSharedWith, useGratitudeStreak, usePastEntries, type PastEntry } from '../../lib/journal';
 import s from './Close.module.css';
 
 /**
@@ -113,7 +113,7 @@ export function Entry({ entry: e, by }: { entry: PastEntry; by?: string }) {
           )}
         </div>
       )}
-      {!by && <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>}
+      <p className={s.entryShare}>{by ? alsoSharedWith(e.share_with ?? []) : shared ? `Shared with ${shared}` : 'Private'}</p>
     </li>
   );
 }

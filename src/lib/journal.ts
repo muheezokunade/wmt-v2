@@ -203,6 +203,12 @@ export function sharedBy(entries: SharedEntry[]): string {
   return `${names[0]}, ${names[1]} and ${more} other${more === 1 ? '' : 's'}`;
 }
 
+/** Who else can read an entry shared with the reader, so they know whether to mention it in the family chat. */
+export function alsoSharedWith(share: ShareTarget[]): string {
+  if (share.includes('family')) return 'Shared with the whole family';
+  return share.length > 1 ? 'Shared with their buddy and mentor only' : 'Shared only with you';
+}
+
 export function useGratitudeStreak(spaceId: string, userId: string | null) {
   return useQuery({
     queryKey: ['gratitude-streak', spaceId, userId],
