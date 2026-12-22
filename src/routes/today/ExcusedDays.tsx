@@ -39,9 +39,10 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
           <Button variant="secondary" disabled={busy} onClick={() => void run(endExcused)}>End now</Button>
         </>
       ) : (
-        <button type="button" className={s.link} onClick={() => { setBackOn(range.initial); setError(null); setAsking(true); }}>
-          Start excused days
-        </button>
+        <>
+          <span className={s.text}>Not praying these days?</span>
+          <Button variant="secondary" onClick={() => { setBackOn(range.initial); setError(null); setAsking(true); }}>Start excused days</Button>
+        </>
       )}
       {error && !asking && <p className={s.error} role="alert">{error}</p>}
       {asking && (

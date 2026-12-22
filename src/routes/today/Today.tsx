@@ -73,6 +73,8 @@ const nameOf = (t: DayTask, remember: boolean): { title: string; note?: string }
   if (t.builtin && remember) return { title: 'Remember Allaah', note: `${t.title} time` };
   return t.title === "Jumu'ah or Dhuhr" ? { title: "Jumu'ah", note: 'or Dhuhr' } : { title: t.title };
 };
+/** P-09: "10 pages" under "Read 10 pages" says it twice. */
+const newTarget = (title: string, target?: string) => (target && title.toLowerCase().includes(target.toLowerCase()) ? undefined : target);
 /** 1.55 hours is "1h 33m". */
 const countdown = (hours: number) => {
   const mins = Math.max(1, Math.round(hours * 60));
@@ -98,22 +100,6 @@ function hideForToday(day: string, id: string) {
 }
 
 // Dec-38: the sisters' "Excused days" switch and the first-time line live on this phone only.
-const SALAH_NOTE_KEY = 'wmt.salah-note-seen';
-function readFlag(key: string): boolean {
-  try {
-    return window.localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
-}
-function writeFlag(key: string, on: boolean) {
-  try {
-    if (on) window.localStorage.setItem(key, '1');
-    else window.localStorage.removeItem(key);
-  } catch {
-    // Storage blocked: it lasts until the page reloads.
-  }
-}
 const SISTER_LINE = 'Not praying these days? Remember Allaah at this time and tick it.';
 
 const hoursOf = (t: PrayerTimes): PrayerHours => ({
@@ -177,7 +163,6 @@ export function Component() {
     if (!query.data?.excused) void startExcused(addDay(day, 7)).then(refreshDay, () => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sister, query.data?.day]);
-  const [noteSeen, setNoteSeen] = useState(() => readFlag(SALAH_NOTE_KEY));
   // G-17: the member's prayer times for the day, when they've set a city. SALAH-LOC: or chosen "Use my location".
   const place = usePrayerPlace(profile.data, userId);
   const prayerTimes = usePrayerTimes(place, query.data?.day ?? null);
@@ -570,7 +555,7 @@ export function Component() {
         big={big}
         title={title}
         note={note}
-        target={t.builtin ? undefined : targets.data?.get(t.id)}
+        target={t.builtin ? undefined : newTarget(t.title, targets.data?.get(t.id))}
         when={whenOf(t, prayers)}
         done={t.done}
         tags={[...(t.must ? ['Must do'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
@@ -776,22 +761,7 @@ export function Component() {
                     <Chevron />
                   </Link>
                 )}
-                {/* Dec-38: for sisters, a gentle line, once. */}
-                {sister && !noteSeen && !excused && tasks.some((t) => t.builtin) && (
-                  <p className={s.foot}>
-                    <span>{SISTER_LINE}</span>
-                    <button
-                      type="button"
-                      className={s.gotIt}
-                      onClick={() => {
-                        writeFlag(SALAH_NOTE_KEY, true);
-                        setNoteSeen(true);
-                      }}
-                    >
-                      Got it
-                    </button>
-                  </p>
-                )}
+                {/* Dec-38, N-32: one line for sisters. What ticking means on those days is in the (i) below. */}
                 {sister && !excused && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
                 {total > 0 && (
                   <div className={s.foot}>
@@ -802,7 +772,7 @@ export function Component() {
                           : minsLeft <= 60 ? `Ticking closes in ${minsLeft} min` : `Ticking closes at ${lockLabel}`}
                     </span>
                     {tasks.some((t) => t.builtin) && (
-                      <HelpButton about="the built-in prayers">
+                      <HelpButton about="the five prayers">
                         They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
                         they count toward your day like any action. To make one MUST, use Settings.
                         {sister ? ` ${SISTER_LINE}` : ''}

@@ -302,21 +302,18 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Yusuf', gender: 'brother', time_zone: 'Africa/Lagos' });
     expect(await screen.findByRole('checkbox', { name: /Asr/ })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'About the built-in prayers' }));
+    await user.click(screen.getByRole('button', { name: 'About the five prayers' }));
+    expect(screen.getByRole('dialog', { name: 'The five prayers' })).toBeTruthy();
     expect(screen.getByText(/they count toward your day like any action/)).toBeTruthy();
     expect(screen.queryByText(/Not praying these days/)).toBeNull();
     expect(screen.queryByRole('switch', { name: /Excused days/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Start excused days' })).toBeNull();
   });
 
-  it('for a sister: a gentle line once, and Excused days relabels the five (EXCUSED-2: on her account)', async () => {
-    const user = userEvent.setup();
+  it('for a sister: one line with its button, and Excused days relabels the five (EXCUSED-2: on her account)', async () => {
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
-    const lines = await screen.findAllByText(/Not praying these days\? Remember Allaah at this time and tick it\./);
-    expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
-    await user.click(screen.getByRole('button', { name: 'Got it' }));
-    expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
+    expect(await screen.findByText('Not praying these days?')).toBeTruthy(); // N-32
     expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Remember Allaah/ })).toBeNull();
     // EXCUSED-2: once her account has excused days, the five read "Remember Allaah"; other actions are unchanged.
