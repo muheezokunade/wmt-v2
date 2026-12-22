@@ -80,7 +80,7 @@ export function YouPreview() {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 42, xp: 2860, streak: 12, best_streak: 19 }, week: { on_track: 2, closed: 3 }, family: null, has_goals: true, plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
+      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
       // Nothing earned yet: the day has loaded, and it's all zeros. M-46: on /dev/you/history, today is four days
       // after the sample's last closed day, so the calendar shows days not counted, and today.
@@ -89,7 +89,8 @@ export function YouPreview() {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,
       } satisfies MyDay);
-      qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
+      // B-01: ?weekfail leaves the week unread, so This week shows "We couldn't load your week" and no count.
+      if (!new URLSearchParams(window.location.search).has('weekfail')) qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], []);
     }
     // MY-BUDDY: Abdullah is the buddy; ?nobuddy has none; ?support has only a support pair, which isn't a buddy.
     qc.setQueryData(['my-family', SPACE.id, USER.id], {
