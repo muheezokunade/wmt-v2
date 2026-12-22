@@ -37,7 +37,7 @@ import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
-import { buddyAction, buddyNoteDue, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
+import { buddyAction, owedNote, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
@@ -392,7 +392,7 @@ export function Component() {
   // M-14: a voice note my buddy is waiting for is asked for once, on their card, so it's out before the most urgent is
   // picked: my own missed day is never hidden behind it. Overdue, held or to be sent again, it stays a card here.
   const due = missItems.data ?? [];
-  const buddyNote = buddy ? buddyNoteDue(buddy, due) : undefined;
+  const buddyNote = buddy ? owedNote(due, buddy.userId) : null;
   const miss = missCard(due.filter((i) => i !== buddyNote || i.note || i.held || Date.parse(i.due_at) <= now), data.time_zone, now);
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;

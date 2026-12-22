@@ -27,10 +27,10 @@ export const buddyLine = (firstName: string, familyName: string) => `${firstName
 /** `missed`: the day they missed, when I owe them a voice note, so their card says so in red, not today's % (M-14). */
 export type BuddyAction = { text: string; label: string; to: string; missed?: string };
 
-/** The voice note I owe my buddy, the first due. */
-export const buddyNoteDue = (buddy: Buddy, owed: MissItem[]) => owed
-  .filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy.userId)
-  .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+/** The voice note I owe my buddy for a day they missed, the first due. Only their buddy is told: the database shows it to nobody else in the family. */
+export const owedNote = (items: MissItem[], buddyId: string | null | undefined): MissItem | null =>
+  items.filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddyId)
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0] ?? null;
 
 /**
  * The buddy action due now: a voice note I owe them first (overdue, then due), then a note they
@@ -43,7 +43,7 @@ export function buddyAction(
   timeZone: string,
   now = Date.now(),
 ): BuddyAction {
-  const note = buddyNoteDue(buddy, owed);
+  const note = owedNote(owed, buddy.userId);
   if (note) {
     const overdue = Date.parse(note.due_at) <= now && !note.held;
     return {
