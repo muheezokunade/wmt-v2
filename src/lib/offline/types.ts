@@ -32,7 +32,10 @@ export type TickSend = SendBase & { kind: 'tick'; taskId: string; done: boolean 
 export type EntrySend = SendBase & { kind: 'entry'; spaceId: string; entry: JournalEntry };
 export type Send = TickSend | EntrySend;
 
-/** The database's own word for it, as in ticks.ts and journal.ts. 'too_old' is ours: made over 14 days ago, never sent. */
+/**
+ * The database's own word for it, as in ticks.ts and journal.ts. Two are ours, for work that was never sent:
+ * 'too_old' (a tick made over 14 days ago) and 'replaced' (claimed, but the member had already closed that day again).
+ */
 export type RefusedReason =
   | 'day_locked'
   | 'day_not_started'
@@ -42,7 +45,8 @@ export type RefusedReason =
   | 'not_allowed'
   | 'day_out_of_range'
   | 'wrong_file'
-  | 'too_old';
+  | 'too_old'
+  | 'replaced';
 
 /** Kept, with what the member wrote, until dismissRefused(). A tick here no longer shows as done. */
 export type Refused = { send: Send; reason: RefusedReason; refusedAt: number };
