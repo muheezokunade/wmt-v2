@@ -199,6 +199,27 @@ const checks = {
     assert.ok(!(await kept(page)).includes('Words for nobody else'));
     return it;
   },
+  async 'signing out with an entry and a tick still waiting: each goes once, before the sign-in ends'() {
+    const it = await phone();
+    const page = await it.tab();
+    await it.signIn(page, AMINA);
+    await today(page);
+    it.connected = false;
+    await tap(page, 'Walk');
+    await checked(page, 'Walk');
+    await page.evaluate(() => { history.pushState({}, '', '/today/close'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.getByRole('textbox').first().fill('Before I go');
+    await page.getByRole('button', { name: 'Close my day' }).click();
+    await page.getByText(/Saved on this phone/).waitFor();
+    it.connected = true;
+    await page.evaluate(() => { history.pushState({}, '', '/you'); dispatchEvent(new PopStateEvent('popstate')); });
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.waitForURL(/signin/);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(it.ticks.map((t) => [t.by, t.task]), [[AMINA, 't2']]);
+    assert.deepEqual(it.entries.map((e) => [e.by, e.gratitude]), [[AMINA, 'Before I go']]);
+    return it;
+  },
 };
 let bad = 0;
 for (const [name, check] of Object.entries(checks)) {
