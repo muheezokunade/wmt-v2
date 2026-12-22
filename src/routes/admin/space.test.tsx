@@ -40,14 +40,14 @@ describe('MT-02: who sees it', () => {
   it('an admin can’t, and nothing is asked for', async () => {
     answers(base);
     open('admin');
-    expect(await screen.findByText(/Only the Space’s owner/)).toBeTruthy();
+    expect(await screen.findByText(/Only the group’s owner/)).toBeTruthy();
     expect(said('owner_settings')).toEqual([]);
   });
   it('closed: the owner is told, with no link to it in the admin menu', async () => {
     answers(null);
     open();
     expect(await screen.findByText(/aren’t open yet/)).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Space settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Group settings' })).toBeNull();
     expect(said('owner_settings')).toEqual([]);
   });
 });
@@ -72,7 +72,7 @@ describe('MT-02: saving', () => {
   it('a free Space isn’t offered donations', async () => {
     answers({ ...base, charging: 'off', takes_donations: false, settings: { ...base.settings, membership_fee_kobo: 0 } });
     open();
-    expect(await screen.findByText(/A free Space can’t ask for donations/)).toBeTruthy();
+    expect(await screen.findByText(/A free group can’t ask for donations/)).toBeTruthy();
     expect(screen.queryByRole('switch', { name: /A donation/ })).toBeNull();
   });
   it('refused near closing time: says why, and keeps what she chose', async () => {

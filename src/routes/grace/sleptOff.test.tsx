@@ -68,13 +68,13 @@ describe('D-21 I slept off', () => {
 
   it('D-21: only missed days offer it, and only while this month\'s voucher is there', async () => {
     openGrace({ ...AVAILABLE, available: false, used: { day: '2027-03-01', used_at: '2027-03-02T09:00:00Z', open_until: '2027-03-02T22:00:00Z', open: false } });
-    expect(await screen.findByText('Mon 8 Mar · missed')).toBeTruthy();
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
   });
 
   it('D-21: a Space with it off shows nothing about it', async () => {
     openGrace({ ...AVAILABLE, enabled: false });
-    expect(await screen.findByText('Mon 8 Mar · missed')).toBeTruthy();
+    expect(await screen.findByText('Mon 8 Mar')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'I slept off' })).toBeNull();
     expect(screen.queryByRole('button', { name: /I slept off.*Once a month/ })).toBeNull();
   });

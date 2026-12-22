@@ -1,0 +1,2 @@
+.problem { display: grid; justify-items: center; gap: 12px; margin-bottom: 24px; }
+.problem > :first-child { justify-self: stretch; margin-bottom: 0; }

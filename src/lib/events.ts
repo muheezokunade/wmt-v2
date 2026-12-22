@@ -25,7 +25,7 @@ export const EVENT_PHOTOS = [
   { name: 'gsn-dawn', label: 'Dawn' },
   { name: 'hero', label: 'WMT 2027' },
   { name: 'day', label: 'Every day' },
-  { name: 'family', label: 'Buddy Family' },
+  { name: 'family', label: 'Family' },
   { name: 'belt', label: 'Belts' },
   { name: 'wide', label: 'Wide' },
 ] as const;
@@ -217,7 +217,8 @@ export function searchRegistrations(rows: EventRegistration[], query: string) {
     || (digits.length >= 3 && r.whatsapp.includes(digits)));
 }
 
-function csvCell(value: string) {
+/** One cell of a CSV, quoted, and never a formula when a spreadsheet opens it. */
+export function csvCell(value: string) {
   const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
   return '"' + safe.replaceAll('"', '""') + '"';
 }

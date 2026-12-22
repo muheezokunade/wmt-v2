@@ -32,6 +32,11 @@ export function formatTimeIn(at: Date, timeZone?: string): string {
   return formatClock(h, m);
 }
 
+/** "Africa/Lagos" → "Lagos time": whose clock a time is on, for someone reading another person's. */
+export function zoneName(timeZone: string): string {
+  return `${(timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ')} time`;
+}
+
 /** "Mon 7 Dec, 11:00pm" (with weekday) or "7 Dec, 11:00pm". */
 export function formatDateTimeIn(at: Date, timeZone?: string, weekday = true): string {
   const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: weekday ? 'short' : undefined, day: 'numeric', month: 'short' }).format(at);

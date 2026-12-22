@@ -37,7 +37,7 @@ test.describe('the pictures', () => {
           };
           const teal = [47, 191, 159];
           let label = 0;
-          for (let y = 200; y < 1800 && !label; y += 1) {
+          for (let y = 360; y < 1800 && !label; y += 1) { // under the name and logo (N-56)
             for (let x = 64; x < 300; x += 1) if (at(x, y).every((c, i) => Math.abs(c - teal[i]!) < 4)) { label = y; break; }
           }
           const worst = Math.max(...[10, 30, 50].map((x) => lum(at(x, label + 12))), ...[1030, 1050, 1070].map((x) => lum(at(x, label + 12))));
@@ -48,7 +48,7 @@ test.describe('the pictures', () => {
         });
         const name = (await card.getAttribute('alt')) ?? 'share card';
         expect(found, name).toMatchObject({ type: 'image/png', size: [1080, 1920] });
-        expect(found.label, `${name}: its label`).toBeGreaterThan(240);
+        expect(found.label, `${name}: its label`).toBeGreaterThan(384);
         // The design's own skies are 3:1 or better there; a photo is darkened until it's 4.5:1.
         expect(found.contrast, `${name}: the label against ${photo}`).toBeGreaterThanOrEqual(photo === 'sky' ? 2.9 : 4.4);
       }
@@ -139,7 +139,7 @@ for (const from of ['weekly story', 'ayah'] as const) {
     });
     await page.route(/\/img\/(theme|sign-in)/, async (route) => { await new Promise((r) => setTimeout(r, 6000)); await route.continue(); });
     await page.goto(from === 'ayah' ? '/dev/quran/share?ayah=112:1' : '/dev/weekly-story');
-    await page.getByRole('button', { name: from === 'ayah' ? 'Share card' : 'Share', exact: true }).click();
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Share your card' });
     const send = sheet.getByRole('button', { name: 'Share', exact: true });
     await expect(send).toBeDisabled();
@@ -153,7 +153,7 @@ test('a 48-megapixel photo goes behind the card, and Escape closes the card befo
   test.skip(testInfo.project.name !== '390', 'the same at every width');
   test.slow();
   await page.goto('/dev/quran/share?ayah=112:1');
-  await page.getByRole('button', { name: 'Share card', exact: true }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Share your card' });
   const card = sheet.getByRole('img');
   await expect(card).toBeVisible();
@@ -163,7 +163,7 @@ test('a 48-megapixel photo goes behind the card, and Escape closes the card befo
   await expect.poll(async () => (await card.count()) ? card.getAttribute('src') : before, { timeout: 20_000 }).not.toBe(before);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: 'Ayah 112:1' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Al-Ikhlas, ayah 1' })).toBeVisible();
 });
 
 /** A plain grey PNG of any size, made here: a few kilobytes as a file, 195 MB once it's opened. */

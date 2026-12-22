@@ -1,11 +1,30 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, skyEnd } from '../../components/ui';
+import { Button, ButtonLink, LoadError, skyEnd } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
 import { yearGoalsCard } from '../../lib/shareCard';
 import { MAX_YEAR_GOALS, saveYearGoals, useYearGoals, yearGoalsKey, type YearGoal } from '../../lib/shareCards';
 import s from './Goals.module.css';
+
+/** Goal-Setting Night 2027 ends at 9:30pm WAT on 30 December; after that nothing asks members to come. */
+const nightAhead = (year: number) => year === 2027 && Date.now() < Date.parse('2026-12-30T20:30:00Z');
+const Night = () => <Link to="/goal-setting-night" className={s.inlineLink}>Goal-Setting Night, Wed 30 Dec</Link>;
+
+/** The Year tab while writing year goals here is off (N-39): what the year's goals are, and something to do next. */
+export function YearAhead({ year }: { year: number }) {
+  return (
+    <>
+      <div data-sky-end="" ref={skyEnd}>
+        <h2 className={s.yearTitle}>My {year} goals</h2>
+        <p className={s.yearNote}>{nightAhead(year) ? <>We set them together at <Night />.</> : 'Each month’s goals move your year forward.'}</p>
+      </div>
+      <div className={s.yearNext}><ButtonLink to="/goals" block variant="secondary">See this month&apos;s goals</ButtonLink></div>
+    </>
+  );
+}
 
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
@@ -29,7 +48,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
       {content}
     </>
   );
-  if (query.isError) return screen(<p className={s.empty} role="alert">We couldn&apos;t load your {year} goals. Check your connection.</p>);
+  if (notLoaded(query)) return screen(<LoadError what={`your ${year} goals`} reads={[query]} />);
   if (!saved) return screen(<div aria-busy="true" style={{ minHeight: 160 }} />);
 
   const change = (i: number, part: Partial<YearGoal>) => setDraft((d) => (d ?? []).map((g, n) => (n === i ? { ...g, ...part } : g)));
@@ -80,7 +99,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   if (!saved.length) {
     return screen(
       <>
-        <p className={s.empty}>What do you want {year} to be? Write your goals at Goal-Setting Night, or now.</p>
+        <p className={`${s.empty} ${s.yearStart}`}>What do you want {year} to be? {nightAhead(year) ? <>Write your goals at <Night />, or now.</> : 'Write your goals now. You can change them later.'}</p>
         <Button block onClick={() => setDraft([{ title: '', pillar: 'faith' }])}>Write my {year} goals</Button>
       </>,
     );

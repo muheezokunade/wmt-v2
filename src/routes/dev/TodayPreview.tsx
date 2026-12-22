@@ -139,7 +139,8 @@ function tomorrowSample() {
   const anchors = ['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const;
   return {
     day,
-    first_day: true,
+    // FIRST-NIGHT: ?new=quiet is an existing member with no actions today (not her first day).
+    first_day: new URLSearchParams(window.location.search).get('new') !== 'quiet',
     tasks: [
       ...keys.map((k, i) => ({
         id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: anchors[i]!, at_time: null, must: false,
@@ -182,7 +183,8 @@ export function TodayPreview() {
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
-    qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
@@ -237,7 +239,8 @@ export function TodayPreview() {
     }
     qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
-    qc.setQueryData(
+    // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
+    if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
       params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );

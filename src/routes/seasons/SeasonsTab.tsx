@@ -1,4 +1,5 @@
-import { Row, ScreenSkeleton } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
+import { EmptyState, LoadError, Row, ScreenSkeleton } from '../../components/ui';
 import { useProfile } from '../../lib/you';
 import { ordinal, seasonDates, seasonPhase, todayIn, useSeasons, useSeasonStandings, type Season } from '../../lib/seasons';
 import s from './Seasons.module.css';
@@ -15,10 +16,10 @@ export function SeasonsTab({ spaceId, userId }: { spaceId: string; userId: strin
   const running = list.find((x) => seasonPhase(x, today) === 'running') ?? null;
   const standings = useSeasonStandings(running?.id ?? null);
 
-  if (seasons.isError) return <p className={s.muted} role="alert">We couldn&apos;t load the seasons. Check your connection.</p>;
+  if (notLoaded(seasons)) return <LoadError what="the seasons" reads={[seasons]} />;
   if (!seasons.data) return <ScreenSkeleton label="Loading seasons" hero={false} rows={3} />;
   if (list.length === 0) {
-    return <p className={s.muted}>No season is running yet. When the next one starts, it shows here, and everyone in WMT takes part.</p>;
+    return <EmptyState art="season">No season is running yet. When the next one starts, it shows here, and everyone in WMT takes part.</EmptyState>;
   }
 
   const me = standings.data?.me;

@@ -71,4 +71,14 @@ export function medalLeft(medal: Medal, stats: { xp: number; streak: number } | 
   return now > 0 && now < goal ? `${(goal - now).toLocaleString('en-GB')} ${unit} to go` : null;
 }
 
+/**
+ * N-87, N-104: what's left for a medal still ahead, in the same words on Medals and on Medals and certificates.
+ * Belts: "995 XP to go" once there's XP, else what it takes ("Reach 1,000 XP"). Streaks: "12 of 30 days in a row".
+ */
+export function medalProgress(medal: Medal, stats: { xp: number; streak: number } | undefined): string {
+  const goal = Number(medal.design.figure.replace(/,/g, ''));
+  if (medal.design.emblem !== 'number' || !goal) return medalLeft(medal, stats) ?? medal.how;
+  return `${Math.min(stats?.streak ?? 0, goal).toLocaleString('en-GB')} of ${goal.toLocaleString('en-GB')} days in a row`;
+}
+
 export const medalDay = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));

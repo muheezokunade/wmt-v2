@@ -165,7 +165,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       await settings.getByRole('button', { name: 'Done', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible({ timeout: 30_000 });
       await page.locator('[data-ayah-end][data-key="1:2"]').first().click();
-      const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
+      const sheet = page.getByRole('dialog', { name: 'Al-Fatihah, ayah 2' });
       await expect(sheet).toBeVisible();
       return sheet;
     };
@@ -196,8 +196,8 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
     await expect(translation).toContainText('· ' + source);
 
     // Tafsir, under the name of its source.
-    await sheet.getByRole('button', { name: 'Ibn Kathir' }).click();
-    await expect(sheet.getByRole('button', { name: 'Ibn Kathir' })).toHaveAttribute('aria-expanded', 'true');
+    await sheet.getByRole('button', { name: 'Tafsir' }).click();
+    await expect(sheet.getByRole('radio', { name: 'Ibn Kathir' })).toHaveAttribute('aria-checked', 'true');
     await expect(sheet.getByText('Loading tafsir…')).toBeHidden();
     await expect(sheet.getByText(/Tafsir is unavailable/)).toBeHidden();
     const tafsir = sheet.locator('[aria-labelledby$="-tafsir"] div[lang]');

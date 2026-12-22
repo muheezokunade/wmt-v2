@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -484,7 +485,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           <SegmentedControl label="Reading mode" value={settings.mode}
             options={[{ id: 'mushaf', name: 'Page by page' }, { id: 'verse', name: 'Verse by verse' }, { id: 'translation', name: 'Translation only' }]}
             onChange={(mode) => { if (!savingSettings && !locked && mode !== settings.mode) void updateSettings({ mode }); }} />
-          <Field label="Reciter" help="Choose whose recitation you want to hear.">
+          <Field label="Reciter">
           {(id) => <select id={id} value={reciter?.id ?? ''} disabled={!reciters.data?.length || savingSettings || locked}
             onChange={(event) => void updateSettings({ reciter: Number(event.target.value) })}>
             {!reciter && <option value="">Choose a reciter</option>}
@@ -494,12 +495,12 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
           </select>}
         </Field>
           {/* G-15c c2: listening for hifz. */}
-          <Field label="Repeat each ayah" help="Hear each ayah this many times before the next one. Useful when memorising.">
+          <Field label="Repeat each ayah">
             {(id) => <select id={id} value={repeat} onChange={(event) => setRepeat(Number(event.target.value))}>
               {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n === 1 ? 'Once' : n + ' times'}</option>)}
             </select>}
           </Field>
-          <Field label="Repeat ayat from" help="Loop a few ayat on this page until you stop. Choose the first here and the last below.">
+          <Field label="Repeat ayat from" hint="Loops until you stop.">
             {(id) => <select id={id} value={range?.from ?? ''} disabled={!audioVerses.length}
               onChange={(event) => {
                 const from = event.target.value === '' ? null : Number(event.target.value);
@@ -509,18 +510,18 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
               {audioVerses.map((verse, index) => <option key={verse.key} value={index}>{verse.key}</option>)}
             </select>}
           </Field>
-          {range && <Field label="Repeat ayat to" help="The last ayah of the loop.">
+          {range && <Field label="Repeat ayat to">
             {(id) => <select id={id} value={range.to} onChange={(event) => setRange({ from: range.from, to: Number(event.target.value) })}>
               {audioVerses.map((verse, index) => index >= range.from &&
                 <option key={verse.key} value={index}>{verse.key}</option>)}
             </select>}
           </Field>}
-          <Field label="Speed" help="Slower helps you follow each word; faster helps revision.">
+          <Field label="Speed">
             {(id) => <select id={id} value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
               {[0.75, 1, 1.25, 1.5].map((n) => <option key={n} value={n}>{n === 1 ? 'Normal' : n + '×'}</option>)}
             </select>}
           </Field>
-          <Field label="Theme" help="Sepia and dark are easier on the eyes at night. This phone remembers it.">
+          <Field label="Theme">
             {(id) => <select id={id} value={theme} onChange={(event) => setTheme(event.target.value as ReaderTheme)}>
               <option value="light">Light</option>
               <option value="sepia">Sepia</option>
@@ -528,7 +529,7 @@ export function MushafReader({ data, backTo, load = readerContent, onSettings, o
             </select>}
           </Field>
           <ReaderSettings value={settings} disabled={savingSettings || locked} onChange={(patch) => void updateSettings(patch)}>
-        {onLanguage && <Field label="Translation language" help="For the ayah sheet and verse mode. Arabic only hides the translation.">
+        {onLanguage && <Field label="Translation language">
           {(id) => <select id={id} value={language} disabled={locked}
             onChange={async (event) => {
               setLanguageError(false);
@@ -620,7 +621,11 @@ export function Component() {
   const user = useAuth().user?.id;
   const cache = useQueryClient();
   const [parameters] = useSearchParams();
-  const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
+  // Following someone's recitation: Back is that check, and this reader's own place stays where it was.
+  const checking = parameters.get('from') === 'check';
+  const circle = parameters.get('circle');
+  const backTo = checking ? '/grow/quran/check' + (circle ? '?circle=' + encodeURIComponent(circle) : '')
+    : parameters.get('from') === 'today' ? '/today' : '/grow/quran';
   const cardName = useProfile(user ?? null).data?.first_name;
   const worshipHidden = useMyShareCards(space, user).worship_hidden;
   const [version, setVersion] = useState(0);
@@ -658,15 +663,15 @@ export function Component() {
 
   if (!reader.data || (!tracked && !browsePage && place.isPending)) return <>
     <SubHeader title="Mushaf" backTo={backTo} />
-    <div className={s.reader}>{reader.isError
-      ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
+    <div className={s.reader}>{notLoaded(reader)
+      ? <LoadError what="your reader" reads={[reader]} />
       : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}
+  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage && !checking ? '/grow/quran/index' + from : backTo}
     indexTo={'/grow/quran/index' + from}
     resume={{ ...requested, trackedTo: '/grow/quran/read?track=1' + (fromToday ? '&from=today' : '') }}
-    cardName={cardName} hideCard={worshipHidden} onPlace={onPlace} bookmarks={place.data?.reader_bookmarks}
+    cardName={cardName} hideCard={worshipHidden} onPlace={checking ? undefined : onPlace} bookmarks={place.data?.reader_bookmarks}
     onBookmark={async (ayah, page, value) => {
       await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
       await cache.invalidateQueries({ queryKey: placeKey });

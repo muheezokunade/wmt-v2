@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COIN_RULES } from './shop';
+import { COIN_RULES, INVITE_RULE } from './shop';
 
 const dir = 'supabase/migrations';
 const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
@@ -31,5 +31,16 @@ describe('SHOW-REWARDS: coin rules', () => {
     const m = /when v_status = 'perfect' then (\d+) else 0/.exec(buddy);
     expect(m).not.toBeNull();
     expect(coins('Your buddy has a perfect day')).toBe(Number(m![1]));
+  });
+});
+
+describe('N-84: the invite reward', () => {
+  it('matches private.friend_reward()', () => {
+    // The newest migration that defines it (a revoke line names it too, so look for its body).
+    const bodies = files.map((f) => readFileSync(join(dir, f), 'utf8'))
+      .flatMap((sql) => [...sql.matchAll(/function private\.friend_reward\(\)[^;]*?as \$\$ select (\d+) \$\$/g)]);
+    const m = bodies.at(-1) ?? null;
+    expect(m).not.toBeNull();
+    expect(INVITE_RULE.coins).toBe(Number(m![1]));
   });
 });
