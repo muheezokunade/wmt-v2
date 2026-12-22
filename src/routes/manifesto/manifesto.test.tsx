@@ -21,9 +21,9 @@ const WORD_FOR_WORD = [
   "We are asking you to recognise that being justified in your behaviour doesn't protect you from the outcome of it.",
   '"Indeed, Allah will not change the condition of a people until they change what is in themselves."',
   "(Qur'an 13:11, Sahih International)",
-  'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allah. He said: "Tie it, and trust in Allah."',
+  'A man asked the Prophet ﷺ whether he should leave his camel untied and trust in Allaah. He said: "Tie it, and trust in Allaah."',
   '(Tirmidhi)',
-  'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allah.',
+  'Tawakkul is not a reason to sit still. We do our part, then we leave the result to Allaah.',
   "We don't want to spend the rest of our lives with a perfectly reasonable explanation for why we're living lives we don't want.",
   'At some point, we have to care more about changing the outcome than defending how we got there.',
 ];

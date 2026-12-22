@@ -3,7 +3,9 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
+import { errorId, useFormErrors } from '../../components/ui';
 import { AuthScreen } from './AuthScreen';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -12,9 +14,12 @@ import { WatchHow } from '../../components/HowTo';
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const join = useJoinOpen();
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { errors, form } = useFormErrors();
+  const wrongEmail = errors['signin-email'];
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -124,7 +129,7 @@ export function Component() {
       footer={
         <>
           {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. */}
-          New to WMT? <a href={JOIN_URL}>Join WMT 2027</a>
+          New to WMT? <a href={JOIN_URL}>{join.open ? 'Join WMT 2027' : `Sign-ups open ${joinWhen()}`}</a>
           <br />
           {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
           <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />
@@ -143,7 +148,7 @@ export function Component() {
         )}
       </div>
       <p className={s.or}>or use your email</p>
-      <form onSubmit={onSubmit} noValidate={false}>
+      <form onSubmit={onSubmit} {...form}>
         <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
           <input
@@ -158,13 +163,14 @@ export function Component() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
+        {wrongEmail && <p id={errorId('signin-email')} className={s.error}>{wrongEmail}</p>}
         <div ref={anchor} className={s.captcha} data-turnstile-anchor="" />
         {verify && (
           <p className={s.verifyHint} role="status">
             Tick “Verify you are human” above, then we’ll send your code.
           </p>
         )}
-        {error && (
+        {error && !wrongEmail && (
           <p className={s.error} role="alert">
             {error}
           </p>

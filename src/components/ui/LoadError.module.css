@@ -1,0 +1,9 @@
+.box { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 24px 0; text-align: center; }
+.text { margin: 0; max-width: 20rem; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink); text-wrap: balance; }
+/* Dawn and Dusk: a card, solid enough to read over the skyline. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .box {
+  padding: 1.25rem 1rem;
+  background: linear-gradient(var(--surface), var(--surface)), var(--look-base);
+  border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}

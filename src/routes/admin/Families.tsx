@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Row, SubHeader } from '../../components/ui';
+import { Button, LoadError, Row, Sheet, SubHeader } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import {
   addFamilyMember,
@@ -9,7 +10,6 @@ import {
   familyTitle,
   removeFamilyMember,
   setBuddyPair,
-  setMemberGender,
   useFamiliesAdmin,
   type Family,
   type FamilyMember,
@@ -85,6 +85,7 @@ export function Component() {
           </Button>
         </div>
 
+        {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
         {(data.data?.families ?? []).map((family) => (
           <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} />
@@ -96,6 +97,25 @@ export function Component() {
         )}
       </div>
     </>
+  );
+}
+
+/** M-21: Remove used to act on one tap. It says who it affects, and asks. */
+function RemoveSheet({ family, member, busy, onRemove, onKeep }: { family: Family; member: FamilyMember; busy: boolean; onRemove: () => void; onKeep: () => void }) {
+  const name = member.firstName ?? 'this member';
+  const Name = member.firstName ?? 'This member';
+  const buddies = family.pairs.filter((p) => p.a === member.userId || p.b === member.userId)
+    .map((p) => family.members.find((x) => x.userId === (p.a === member.userId ? p.b : p.a))?.firstName ?? 'another member');
+  return (
+    <Sheet title={`Remove ${name} from ${familyTitle(family.name)}?`} closeLabel="Keep" onClose={onKeep}>
+      <ul className={s.effects}>
+        <li>{Name} leaves from tomorrow, and has no family until you add them to one.</li>
+        {buddies.length === 1 && <li>The pair with {buddies[0]} ends tomorrow too, so both will need a new buddy.</li>}
+        {buddies.length > 1 && <li>The pairs with {buddies.join(' and ')} end tomorrow too, so each will need a new buddy.</li>}
+        <li>{Name} stays in WMT, and keeps the streak, coins and history.</li>
+      </ul>
+      <Button block className={s.dangerBtn} disabled={busy} onClick={onRemove}>{busy ? 'Removing…' : 'Remove'}</Button>
+    </Sheet>
   );
 }
 
@@ -114,7 +134,8 @@ function FamilyCard({
   const [one, setOne] = useState('');
   const [two, setTwo] = useState('');
   const [kind, setKind] = useState<'buddy' | 'support'>('buddy');
-  const space = useSpace();
+  /** M-21: whoever is about to be removed, while the sheet asks. */
+  const [removing, setRemoving] = useState<FamilyMember | null>(null);
   const byId = new Map(family.members.map((m) => [m.userId, m]));
   const full = family.members.length >= 10;
 
@@ -130,30 +151,14 @@ function FamilyCard({
           title={m.firstName ?? 'No name yet'}
           subline={m.gender ?? 'brother or sister not set'}
           value={
-            <span className={s.inline}>
-              {m.gender && (
-                <button
-                  type="button"
-                  className={s.link}
-                  disabled={busy}
-                  onClick={() => {
-                    const to = m.gender === 'brother' ? 'sister' : 'brother';
-                    const name = m.firstName ?? 'this member';
-                    if (window.confirm(`Change ${name} to ${to}? A buddy pair that would be mixed ends today.`)) {
-                      void run(() => setMemberGender(space.id, m.userId, to));
-                    }
-                  }}
-                >
-                  Make {m.gender === 'brother' ? 'sister' : 'brother'}
-                </button>
-              )}
-              <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => removeFamilyMember(family.id, m.userId))}>
-                Remove
-              </button>
-            </span>
+            <button type="button" className={s.rowAct} disabled={busy} aria-label={`Remove ${m.firstName ?? 'this member'}`} onClick={() => setRemoving(m)}>
+              Remove
+            </button>
           }
         />
       ))}
+      {removing && <RemoveSheet family={family} member={removing} busy={busy} onKeep={() => setRemoving(null)}
+        onRemove={() => void run(() => removeFamilyMember(family.id, removing.userId)).then(() => setRemoving(null))} />}
 
       {!full && (
         <div className={s.inline} style={{ marginTop: 12 }}>
