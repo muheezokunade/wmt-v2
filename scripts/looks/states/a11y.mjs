@@ -193,12 +193,7 @@ async function visit(area, name, pathname, width) {
         } else if (area === 'zoom') {
           await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
           await page.waitForTimeout(300);
-          // A slow machine can take a moment longer to lay the page out again ("see more" comes after that); text that's really cut stays cut.
-          for (let i = 0; i < 12; i += 1) {
-            found = await page.evaluate(squeezed);
-            if (!found.length) break;
-            await page.waitForTimeout(250);
-          }
+          found = await page.evaluate(squeezed);
           const over = await sideways(page);
           if (over > 1) found.push(`${over}px wider than the screen`);
         } else {
