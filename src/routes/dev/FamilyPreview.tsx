@@ -58,8 +58,8 @@ export function FamilyPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="">
-            <div style={{ maxWidth: window.location.pathname.endsWith('/admin') ? 600 : 680, margin: '0 auto' }}><Outlet /></div>
+          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
+            <Outlet />
             {!window.location.pathname.endsWith('/admin') && <BottomNav />}
           </div>
         </SpaceContext.Provider>
