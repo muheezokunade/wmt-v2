@@ -238,7 +238,7 @@
   display: grid; place-items: center; width: min(36px, 100%); aspect-ratio: 1; border-radius: 50%; box-sizing: border-box;
   border: 1.5px dashed var(--line); color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;
 }
-.dotOn .dotFigure { border: 0; background: var(--teal); color: #fff; font-weight: 700; }
+.dotOn .dotFigure { border: 0; background: var(--teal); color: var(--look-primary-ink, #fff); font-weight: 700; }
 .dotToday .dotFigure { border: 2px solid var(--teal); color: var(--ink); font-weight: 700; }
 .dotOn:last-child, .dotToday { color: var(--ink); font-weight: 700; }
 
@@ -250,11 +250,17 @@
 .focusTitle { margin: 0; font-size: 1.125rem !important; line-height: 1.5rem; font-weight: 700; }
 .focus p { margin: 2px 0 0; }
 .ring {
-  --pct: 0; flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
-  background: conic-gradient(var(--teal) calc(var(--pct) * 1%), var(--line) 0);
-  font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  --pct: 0; position: relative; flex: none; display: grid; place-items: center; width: 56px; height: 56px;
+  font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink);
 }
-.ring > span { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--paper, var(--surface)); color: var(--ink); }
+/* The ring itself, cut out in the middle so the card shows through in every look. */
+.ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--teal) calc(var(--pct) * 1%), var(--line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+}
+.ring > span { position: relative; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 8px; padding-bottom: 12px; }
 .due { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-rewards); color: var(--label-rewards); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; }
 
