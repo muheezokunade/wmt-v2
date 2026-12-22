@@ -2,7 +2,9 @@
 # AP-04 (#27, 15 Dec): the browser tests run only against a Supabase inside the runner (e2e-local.yml),
 # never against staging, and that run still gives the Reviewer the result comment and the screenshots.
 # Fails on main before AP-04's last step (deploy.yml's staging e2e job) and passes after it.
-set -uo pipefail
+# No pipefail: grep -q stops at its first match, and awk, cut off while still writing, would then fail the whole check
+# (or, in a check that starts with !, hide a real match).
+set -u
 cd "$(dirname "$0")/../.." || exit 1
 local_wf=.github/workflows/e2e-local.yml
 fail=0

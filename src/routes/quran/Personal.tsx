@@ -68,7 +68,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           </div>
         </Hero>
       </div>
-      {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allah accept it.'}
+      {khatm && <CardOffer text={'You finished the Qur’an on ' + longDay(khatm.finished_on) + ', alhamdulillah. May Allaah accept it.'}
         label="Share your khatm" onShare={() => share(khatmCard(khatm.days))} />}
       {sheet}
       {reading && (

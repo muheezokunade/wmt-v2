@@ -1,38 +1,56 @@
+/* Above the tab bar, where it covers no header, bell or title. Solid colours of its own: --surface is see-through
+   in Dawn and Dusk, which made this bar unreadable at night. An open sheet covers it (AppShell.module.css). */
 .bar {
+  --bar: #1c2433;
+  --on-bar: #ffffff;
   position: fixed;
-  z-index: 50;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  z-index: 10;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
   left: 50%;
   transform: translateX(-50%);
   width: min(420px, calc(100% - 2 * var(--page-x)));
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   padding: 6px 6px 6px 16px;
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-button);
-  box-shadow: 0 4px 16px rgb(23 26 32 / 0.12);
+  background: var(--bar);
+  color: var(--on-bar);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgb(23 26 32 / 0.24);
+}
+:global(html[data-look="dusk"]) .bar {
+  --bar: #ffffff;
+  --on-bar: #1c2433;
 }
 .text {
   flex: 1;
   font-size: var(--fs-meta);
   font-weight: var(--fw-row);
 }
-.button {
+.button,
+.later {
   min-height: var(--tap);
-  padding: 0 16px;
+  padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-button);
-  background: var(--ink);
-  color: var(--surface);
+  border-radius: 8px;
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: var(--fw-row);
   cursor: pointer;
 }
-.button:focus-visible {
-  outline: 2px solid var(--accent);
+.button {
+  background: var(--on-bar);
+  color: var(--bar);
+}
+.later {
+  background: none;
+  color: var(--on-bar);
+}
+.button:focus-visible,
+.later:focus-visible {
+  outline: 2px solid var(--on-bar);
   outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .bar, .button { border: 1px solid CanvasText; }
 }
