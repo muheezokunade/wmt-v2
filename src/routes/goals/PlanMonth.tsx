@@ -17,6 +17,8 @@ import {
   useGoals,
   windowSentence,
   type PlanDecision,
+  monthPercent,
+  useGoalProgress,
 } from '../../lib/goals';
 import s from './Goals.module.css';
 
@@ -46,6 +48,9 @@ export function Component() {
   const [choice, setChoice] = useState<Record<string, PlanDecision>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const progress = useGoalProgress(space.id, auth.user?.id ?? null, thisMonth);
+  const pct = goals.data && progress.data ? monthPercent(goals.data, progress.data) : null;
 
   const list = goals.data ?? [];
   const pick = (id: string) => choice[id] ?? 'keep';
@@ -85,7 +90,7 @@ export function Component() {
       />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value="0" unit="%" line="Keep what worked. Change what didn't. Drop what no longer matters." />
+          <Hero label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
 
         <div className={s.sectionHead}>

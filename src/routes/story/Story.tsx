@@ -1,5 +1,6 @@
+import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
+import { LoadError, Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
@@ -135,8 +136,7 @@ export function Component() {
   const story = query.data;
   if (!story) {
     return <div className={s.status}><ButtonLink to="/today" variant="secondary">Back to Today</ButtonLink>
-      {query.isError ? <p role="alert">Couldn’t load your week.</p> : <ScreenSkeleton label="Loading your week" rows={3} />}
-      {query.isError && <Button onClick={() => void query.refetch()}>Retry</Button>}
+      {notLoaded(query) ? <LoadError what="your week" reads={[query]} /> : <ScreenSkeleton label="Loading your week" rows={3} />}
     </div>;
   }
 

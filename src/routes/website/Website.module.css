@@ -297,7 +297,8 @@
     display: none;
   }
   /* EVENTS: Join WMT takes the free space; Sign in sits beside it. */
-  .nav { gap: 0.5rem; }
+  /* M-09: at large text Join, Sign in and Menu go under the logo instead of off the side. */
+  .nav { gap: 0.5rem; flex-wrap: wrap; }
   .joinNav { padding: 0 10px; }
   .signIn { margin-left: 0; }
   .menu {
@@ -427,15 +428,4 @@
 }
 @media (max-width: 719px) {
   .belts { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 28px; }
-}
-
-/* The shipped Manrope subsets lack U+20A6. This one-glyph supplement uses
-   Manrope's N at weight 450 with two crossbars. See Manrope-OFL.txt. */
-@font-face {
-  font-family: 'Manrope';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 200 800;
-  unicode-range: U+20A6;
-  src: url('../../assets/fonts/manrope-naira.woff2') format('woff2');
 }

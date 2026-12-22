@@ -22,7 +22,8 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
-import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
+import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
+import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
@@ -235,10 +236,9 @@ export function Component() {
             : "A tick wasn't saved: that action isn't on that day any more.",
       );
     }
-    if (result.sent || result.refused.length) {
-      refresh();
-      setVersion((v) => v + 1);
-    }
+    if (result.sent || result.refused.length) refresh();
+    // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
+    setVersion((v) => v + 1);
   }, [queryClient, refresh, space.id, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
@@ -270,6 +270,11 @@ export function Component() {
   }, [data, locked, lockAt, now, refresh]);
 
   const pending = data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>();
+  // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
+  // for an update: that would lose them.
+  const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
+  const holdReload = unsaved.size > 0;
+  useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
   const tasks = (data?.tasks ?? [])
     .map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }))
@@ -738,6 +743,7 @@ export function Component() {
                       paused={blocked && !locked}
                       locked={locked}
                       onTick={() => setConfirm({ id: t.id, done: t.done })}
+                      onRetry={unsaved.has(t.id) ? flush : undefined}
                       onMore={t.builtin ? undefined : () => setTimeFor(t.id)}
                     />
                   ))}
@@ -758,6 +764,7 @@ export function Component() {
                   paused={blocked && !locked}
                   locked={locked}
                   onTick={() => setConfirm({ id: t.id, done: t.done })}
+                  onRetry={unsaved.has(t.id) ? flush : undefined}
                 />
               ))}
             </section>
@@ -987,7 +994,7 @@ export function Component() {
 
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onMore }: {
+function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, onMore }: {
   title: string;
   /** GOAL-REF: the action's daily target ("15-20 mins"), under its name as the old app showed it. */
   target?: string;
@@ -1000,6 +1007,8 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
   paused: boolean;
   locked: boolean;
   onTick: () => void;
+  /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
+  onRetry?: () => Promise<void>;
   /** PLACE-ACTIONS: "When do you usually do this?" (··· or a long press); not for the built-in prayers. */
   onMore?: () => void;
 }) {
@@ -1054,8 +1063,12 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
     </button>
   );
   // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
-  if (!onMore) return <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>;
-  return (
+  const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
+  if (!onMore) return <>
+    <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>
+    {notSaved}
+  </>;
+  return <>
     <div className={s.taskWrap}>
       {row}
       <button type="button" className={s.taskMore} aria-label={`When do you usually do ${title}?`} onClick={onMore}>
@@ -1064,6 +1077,22 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
         </svg>
       </button>
     </div>
+    {notSaved}
+  </>;
+}
+
+/** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */
+function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <p className={s.unsaved} role="status">
+      <span>Not saved</span>
+      <span aria-hidden="true">·</span>
+      <button type="button" disabled={busy} aria-label={`Retry saving ${title}`}
+        onClick={() => { setBusy(true); void onRetry().finally(() => setBusy(false)); }}>
+        {busy ? 'Trying…' : 'Retry'}
+      </button>
+    </p>
   );
 }
 

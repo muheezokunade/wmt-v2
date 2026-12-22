@@ -110,6 +110,11 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           your actions count as normal.
         </p>
         <p>
+          Goals change in the month-end window. Outside it, ask an admin to
+          change or delete an action, with a reason; an approved change starts
+          the next day.
+        </p>
+        <p>
           <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
         </p>
       </>

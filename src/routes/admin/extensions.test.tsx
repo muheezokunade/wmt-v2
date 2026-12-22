@@ -53,7 +53,7 @@ describe('Ask for more time (D-20)', () => {
       request({ kind: 'renewal', status: 'approved', new_due_at: inDays(5), note: 'Thank you for asking' }));
     expect(await screen.findByText(/More time given: now due .*“Thank you for asking”/)).toBeTruthy();
     // The period is over but the renewal was moved: the line says when it is due, not "Paid until" a past date.
-    expect(screen.getByText(/Next payment due/)).toBeTruthy();
+    expect(screen.getByText(/You have until .* to pay\./)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ask for more time' })).toBeTruthy();
   });
 

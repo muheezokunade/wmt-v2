@@ -11,7 +11,7 @@ const day = (at: string, timeZone: string) =>
  * D-20 (Dec-52): "Ask for more time" on an open donation or a membership renewal, with a reason,
  * before the deadline. Shows where the latest request stands.
  */
-export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: {
+export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided, intro, className }: {
   kind: ExtensionKind;
   target: string;
   /** The current deadline: asking is only offered before it. */
@@ -19,6 +19,9 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: 
   timeZone: string;
   /** Asked, or answered: the deadline on the screen may have moved. */
   onDecided?: () => void;
+  /** Said above the button: what asking does, and who answers. */
+  intro?: string;
+  className?: string | undefined;
 }) {
   const queryClient = useQueryClient();
   const latest = useMyExtension(kind, target);
@@ -66,9 +69,10 @@ export function AskForMoreTime({ kind, target, deadline, timeZone, onDecided }: 
   if (!status && !canAsk) return null;
 
   return (
-    <section className={s.box} aria-labelledby={id + '-h'}>
+    <section className={s.box + (className ? ' ' + className : '')} aria-labelledby={id + '-h'}>
       <h2 id={id + '-h'}>More time</h2>
       {status && <p className={s.status} role="status">{status}</p>}
+      {canAsk && !open && intro && <p className={s.status}>{intro}</p>}
       {canAsk && !open && (
         <Button variant="secondary" block onClick={() => setOpen(true)}>Ask for more time</Button>
       )}
