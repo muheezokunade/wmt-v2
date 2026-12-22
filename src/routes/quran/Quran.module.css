@@ -71,11 +71,14 @@
   gap: 10px;
 }
 
+/* UX-GROW (Qur'an home, N-68): the circle's members in one row of five; more scroll sideways. */
 .circles {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 4 * 8px) / 5);
   align-items: start;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
+  overflow-x: auto;
   margin: 4px 0;
   padding: 0;
   list-style: none;
@@ -85,13 +88,13 @@
   display: grid;
   justify-items: center;
   gap: 4px;
-  width: 60px;
+  min-width: 0;
   text-align: center;
 }
 
 .memberFace {
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   display: grid;
   place-items: center;
   border: 2px solid var(--line);
@@ -215,3 +218,15 @@
   .start { max-width: 22rem; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .start { margin-inline: auto; }
 }
+
+/* UX-GROW (Qur'an home): the main button with "Log pages read elsewhere" full width under it. */
+.lead { display: grid; gap: 10px; margin-top: 14px; }
+/* The last 7 days as seven dots, today last. */
+.week h2 { margin: 0; }
+.weekHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.dot, .dotOn { display: grid; justify-items: center; gap: 6px; font-size: 0.75rem; color: var(--ink-muted); }
+.dot::before, .dotOn::before { content: ''; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); box-sizing: border-box; }
+.dotOn::before { border-color: var(--label-quran, var(--accent)); background: var(--label-quran, var(--accent)); }
+/* Memorising: the next step, named. */
+.nextStep { margin: 0; padding: 0 0 12px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
