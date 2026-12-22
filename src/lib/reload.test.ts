@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdUpdates, RELOADED, RELOAD_EVERY_MS, reloadIfAllowed } from './reload';
-import { onNewVersion } from '../app/appUpdate';
+import { onNewVersion, updateOffered } from '../app/appUpdate';
 import { BOOT_FAILED_EVENT } from './newVersion';
 
 beforeEach(() => {
@@ -14,16 +14,25 @@ afterEach(() => {
 });
 
 describe('BOOT-RECOVERY: whether the app may reload itself', () => {
-  it('once in two minutes, whatever the reason: a missing file, then a new version', () => {
+  it('once in two minutes', () => {
     vi.useFakeTimers({ now: 1_800_000_000_000 });
     const reload = vi.fn();
     expect(reloadIfAllowed(reload)).toBe(true);
     vi.advanceTimersByTime(RELOAD_EVERY_MS - 1);
     expect(reloadIfAllowed(reload)).toBe(false);
-    onNewVersion(reload);
     expect(reload).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(1);
     expect(reloadIfAllowed(reload)).toBe(true);
+  });
+
+  it('a new version is never a reason: it only shows the bar (NO-SELF-RELOAD)', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    onNewVersion();
+    expect(updateOffered()).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+    expect(window.sessionStorage.getItem(RELOADED)).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it('never while a voice note is being recorded or waits to be sent', () => {
