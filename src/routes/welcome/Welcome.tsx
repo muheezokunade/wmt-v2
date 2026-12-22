@@ -216,8 +216,8 @@ export function Component() {
         <input id="onb-name" className={s.input} maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} />
         {genderLocked ? (
           <p className={s.joining}>
-            You’re joining as a <b>{me?.gender === 'brother' ? 'Brother' : 'Sister'}</b>. Your buddy will be a {me?.gender} too.
-            Not right? Tell an admin.
+            {fromOldApp ? 'We have you as a ' : 'You’re joining as a '}<b>{me?.gender === 'brother' ? 'Brother' : 'Sister'}</b>.
+            {!fromOldApp && ` Your buddy will be a ${me?.gender} too.`} Not right? Tell an admin.
           </p>
         ) : (
           <>
