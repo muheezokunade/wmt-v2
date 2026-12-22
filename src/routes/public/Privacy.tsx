@@ -58,7 +58,7 @@ export function Component() {
         <p>
           <strong>Your Buddy Family sees your day.</strong> The members of your family of ten can see your goals, your daily
           tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
-          this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
+          this on its own screen in your first 10 days, and there is no setting to turn it off. When you leave a family, that family loses access from the next day.
           Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
         </p>
       </div>

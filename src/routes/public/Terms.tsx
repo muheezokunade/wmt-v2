@@ -67,8 +67,8 @@ export function Component() {
         <li>
           Where WMT offers them, you can choose a 3, 6 or 12-month plan instead of paying monthly. It&apos;s one payment, at the
           price shown before you pay, and covers that many months. If you&apos;re already paying monthly, you move to it from your
-          next payment: nothing is charged early. A longer plan has no early-exit charge and no refund for leaving early: your
-          access continues to the end of the period you paid for.
+          next payment: nothing is charged early. There&apos;s no refund for leaving early: your access continues to the end of
+          the period you paid for.
         </li>
         <li>Your membership renews on the same date each month as your first payment. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
         <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
@@ -79,7 +79,7 @@ export function Component() {
       <h2>Pausing and leaving</h2>
       <div className={s.callout}>
         <p>
-          <strong>Early-exit charge (monthly plan).</strong> If you pay monthly and leave after your 10-day free trial, before the end of your membership
+          <strong>Early-exit charge.</strong> If you leave after your 10-day free trial, before the end of your membership
           period, you owe ₦5,000 for each day remaining in that period, plus your buddy voice notes for each day remaining. This
           is shown again on the cancel screen before you confirm.
         </p>

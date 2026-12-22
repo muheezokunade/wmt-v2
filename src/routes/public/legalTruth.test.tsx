@@ -32,6 +32,10 @@ describe('PRIVACY-TRUTH: Privacy', () => {
     expect(readFileSync('src/lib/prayer.ts', 'utf8')).toMatch(/latitude=\$\{place\.lat\.toFixed\(2\)\}&longitude=\$\{place\.lng\.toFixed\(2\)\}/);
   });
 
+  it('says family sharing of your day can\'t be turned off (Muheez, 22 Dec)', () => {
+    expect(privacy).toContain('there is no setting to turn it off');
+  });
+
   it('says your record in a group is kept after you leave it, until you delete your account', () => {
     expect(privacy).toContain('When you leave a group, or your membership in it ends, your records there');
     expect(privacy).toContain('until you delete your account');
@@ -41,9 +45,9 @@ describe('PRIVACY-TRUTH: Privacy', () => {
 describe('PRIVACY-TRUTH: Terms', () => {
   const terms = textOf('terms');
 
-  it('mentions the 3, 6 and 12-month plans, with no early-exit charge on them', () => {
+  it('mentions the 3, 6 and 12-month plans, paid at once, with no refund for leaving early', () => {
     expect(terms).toContain('you can choose a 3, 6 or 12-month plan instead of paying monthly');
-    expect(terms).toContain('A longer plan has no early-exit charge and no refund for leaving early');
+    expect(terms).toContain("There's no refund for leaving early");
     expect(sql('plans01_long_plans')).toMatch(/interval_months in \(3, 6, 12\)/);
   });
 
