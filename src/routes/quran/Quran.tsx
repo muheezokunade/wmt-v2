@@ -70,21 +70,22 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   </>;
 
   return (
-    <div className={s.body}>
+    <div className={s.body} data-tablet="">
       <QuranPersonal progress={quran.data.progress} revisionTo={quranPath('/revision')} save={save} place={place.data} khatm={cards.khatm}
-        logs={quran.data.logs} space={quran.space} user={quran.user} />
-      <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
-      <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
-        {circle && !browse ? <>
-          {notLoaded(details) && <LoadError what="this circle" reads={[details]} />}
-          {details.isPending && <p role="status">Loading the circle…</p>}
-          {details.data && <CircleWorkspace key={circle.id} circle={circle} details={details.data} user={quran.user} save={save} checkTo={quranPath('/check')} />}
-          <div><Button variant="secondary" onClick={() => setBrowse(true)}>Browse circles</Button></div>
-        </> : <>
-          <p className={s.muted}>Members can see your weekly page total once you join.</p>
-          <CircleList circles={quran.data.circles} onSelect={select} save={save} />
-        </>}
-      </section>
+        logs={quran.data.logs} space={quran.space} user={quran.user} aside={<>
+        <h2 className={s.sectionLabel} id="quran-circle">Your Qur’an circle</h2>
+        <section className={`${s.block} ${s.lookCircle}`} aria-labelledby="quran-circle">
+          {circle && !browse ? <>
+            {notLoaded(details) && <LoadError what="this circle" reads={[details]} />}
+            {details.isPending && <p role="status">Loading the circle…</p>}
+            {details.data && <CircleWorkspace key={circle.id} circle={circle} details={details.data} user={quran.user} save={save} checkTo={quranPath('/check')} />}
+            <div><Button variant="secondary" onClick={() => setBrowse(true)}>Browse circles</Button></div>
+          </> : <>
+            <p className={s.muted}>Members can see your weekly page total once you join.</p>
+            <CircleList circles={quran.data.circles} onSelect={select} save={save} />
+          </>}
+        </section>
+        </>} />
     </div>
   );
 }

@@ -275,3 +275,15 @@
 /* Board spacing: the rows inside the Qur'an cards are 64px, as drawn. */
 .lookPanel :is(a, button, div)[class*="_row_"], .block :is(a, button, div)[class*="_row_"] { min-height: 64px; padding-block: 10px; }
 .block > .details { padding-block: 6px; }
+/* TABLET (approved boards, 768 to 1023): the khatm and the week on the left, Memorising and the circle on the right.
+   auto-fit keeps one column when larger text leaves no room for two. Phones and laptops stay one column. */
+.columns, .column { display: contents; }
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 0 24px; align-items: start; }
+  .column { display: grid; gap: 16px; align-content: start; min-width: 0; padding-top: 16px; }
+  .column > .hero { margin-inline: 0; }
+  .column > .sectionLabel { margin-bottom: -8px; }
+  .column > .sectionLabel:first-child { margin-top: 0; }
+  /* Beside the panel the week sits under it, not over the skyline. */
+  .column > .hero + .week { margin-top: 0 !important; }
+}
