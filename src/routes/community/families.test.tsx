@@ -196,6 +196,8 @@ describe('Family space (D-07)', () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
     expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
+    // "See all families" is an admin's page.
+    expect(screen.queryByRole('link', { name: 'See all families' })).toBeNull();
   });
 
   it('QA-1g: tells an owner or admin without a family where every family is', async () => {
