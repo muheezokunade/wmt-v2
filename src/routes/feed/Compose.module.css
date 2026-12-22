@@ -45,7 +45,8 @@
 .audience label { position: relative; flex: 1 1 8rem; min-height: 46px; display: grid; place-items: center; padding: 0 8px; font-size: .875rem; font-weight: 600; text-align: center; cursor: pointer; }
 .audience input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .audience label:has(:checked) { background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-weight: 700; }
-.audience label:has(:focus-visible) { outline: 2px solid var(--look-accent-text, var(--accent)); outline-offset: -4px; }
+/* In the words' own colour: it shows on the chosen half's dark fill too. */
+.audience label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; }
 @media (forced-colors: active) { .audience label:has(:checked) { outline: 3px solid Highlight; outline-offset: -3px; } }
 
 .who { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; cursor: pointer; }
