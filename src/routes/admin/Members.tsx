@@ -26,6 +26,7 @@ import {
   setBuddyPair,
   useFamiliesAdmin,
 } from "../../lib/families";
+import { MemberGender } from "./MemberGender";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -495,6 +496,8 @@ function MemberDetail({
               Move
             </Button>
           </div>
+
+          <MemberGender member={m} spaceId={spaceId} onChanged={onChanged} />
 
           {family && (
             <>
