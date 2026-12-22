@@ -1,17 +1,14 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { EmptyState, LoadError, TextButton } from '../../components/ui';
-import { useAuth } from '../../lib/auth';
-import { coinEntries, coinLine, dayName, useMyCoinHistory } from '../../lib/history';
+import { coinEntries, coinLine, dayName, type useMyCoinHistory } from '../../lib/history';
 import { count } from '../../lib/shop';
 import s from './Shop.module.css';
 
 const PAGE = 20;
 
 /** FINISH-YOU: every coin she earned and spent, newest first, from her own coin ledger. */
-export function CoinHistory({ spaceId }: { spaceId: string }) {
-  const userId = useAuth().user?.id ?? null;
-  const ledger = useMyCoinHistory(spaceId, userId);
+export function CoinHistory({ ledger }: { ledger: ReturnType<typeof useMyCoinHistory> }) {
   const [shown, setShown] = useState(PAGE);
   if (!ledger.data && !notLoaded(ledger)) return null;
   const entries = ledger.data ? coinEntries(ledger.data) : [];

@@ -273,7 +273,10 @@ export function Component() {
   const overview = useAdminPayments(space.id, user, allowed);
   const reconciliation = useLatestReconciliation(space.id, allowed);
   // PLANS-01: switched off, nothing below changes.
-  const longPlans = Boolean(usePlanChoices(space.id, allowed ? user ?? null : null).data?.on);
+  const planChoices = usePlanChoices(space.id, allowed ? user ?? null : null);
+  const longPlans = Boolean(planChoices.data?.on);
+  // N-09: the report and the plans sit above the payments, so all three show together.
+  const above = reconciliation.isLoading || planChoices.isLoading;
   const refresh = () => client.invalidateQueries({ queryKey: adminPaymentsKey(space.id, user) });
   const actions: Actions = {
     mark: async (member, reference, expectedKobo) => {
@@ -311,7 +314,7 @@ export function Component() {
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
     {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
       : notLoaded(overview) ? <div className={s.body}><LoadError what="the payments" reads={[overview]} /></div>
-        : overview.data ? <>
+        : overview.data && !above ? <>
           {reconciliation.isError
             ? <section className={s.body} aria-label="Nightly check with Paystack">
                 <h2>Nightly check with Paystack</h2>

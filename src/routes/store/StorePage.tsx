@@ -7,7 +7,7 @@ import { catalogueKey, SEPARATE, useBag, useStore, type Catalogue, type ProductT
 import s from './Store.module.css';
 
 /** The store's own top and bottom (G-05b). It's a public page, so there are no tabs and no sign-in. */
-export function StorePage({ title, children, bag = true }: { title: string; children: ReactNode; bag?: boolean }) {
+export function StorePage({ title, children, bag = true, loading = false }: { title: string; children: ReactNode; bag?: boolean; loading?: boolean }) {
   const { base } = useStore();
   const count = useBag().reduce((n, l) => n + l.quantity, 0);
   useEffect(() => { document.title = `${title} · WMT Store`; }, [title]);
@@ -21,7 +21,7 @@ export function StorePage({ title, children, bag = true }: { title: string; chil
         </Link>
         {bag && <Link to={`${base}/bag`} className={s.bagLink}>Bag{count > 0 && <span className={s.bagCount}>{count}</span>}</Link>}
       </header>
-      <main id="main" className={s.main}>{children}</main>
+      <main id="main" className={s.main} data-loading={loading || undefined}>{children}</main>
       <footer className={s.foot}>
         <p>{SEPARATE}</p>
         <p>Coins can’t be spent here, and buying doesn’t earn any.</p>
@@ -38,7 +38,7 @@ export function WithCatalogue({ title, children }: { title: string; children: (c
   const data = catalogue.data;
   if (data?.open) return <StorePage title={title}>{children(data)}</StorePage>;
   return (
-    <StorePage title="Store" bag={false}>
+    <StorePage title="Store" bag={false} loading={catalogue.isPending}>
       {catalogue.isPending ? <ScreenSkeleton label="Loading the store" rows={3} /> : data ? (
         <div className={s.state}><h1>The store isn’t open yet</h1><p>Come back soon.</p></div>
       ) : (
