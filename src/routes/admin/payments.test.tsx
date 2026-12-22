@@ -89,6 +89,20 @@ describe('M-61: the nightly check with Paystack (PAY-05, F-09)', () => {
     expect(pending?.why).toContain('Mark paid won’t take this reference');
   });
 
+  it.each(['failed', 'abandoned'])('puts a payment Paystack took and we hold as %s with the urgent ones: the member may be locked out', (status) => {
+    const paid = samplePayments.payments[0]!;
+    const items = toSortOut([{ ...paid, id: 'twice', reference: 'twice', duplicate: true }, { ...paid, status }], { ...REPORT, ok: false,
+      status_mismatch: [{ reference: paid.reference, paystack_status: 'success', wmt_status: status, invoice_status: 'open' }] });
+    expect(items.map((i) => i.what)).toEqual([`Paid on Paystack, ${status} here`, 'Paid twice']);
+    expect(items[0]).toMatchObject({ user: 'mariam', urgent: true, action: 'paystack' });
+    expect(items[0]!.why).toContain('They may be without access');
+  });
+
+  it('leaves a reversed payment where it was: nobody is waiting for access', () => {
+    const [reversed] = toSortOut([], { ...REPORT, ok: false, status_mismatch: [{ reference: 'r', paystack_status: 'reversed', wmt_status: 'success', invoice_status: 'paid' }] });
+    expect(reversed).toMatchObject({ what: 'Paystack says reversed, we say paid', urgent: false });
+  });
+
   it('puts a dispute waiting for an answer with the urgent ones, and not one that is with the bank', () => {
     const paid = samplePayments.payments[0]!;
     const twice = { ...paid, id: 'b', reference: 'b', duplicate: true };

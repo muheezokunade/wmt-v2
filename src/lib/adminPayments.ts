@@ -175,6 +175,9 @@ export type SortItem = {
 export const isOpenDispute = (status: string) => status === 'awaiting-merchant-feedback' || status.startsWith('charge.dispute.'); // The event's name, when Paystack gives no status.
 export const openDispute = (payment: AdminPayment) => payment.dispute !== null && isOpenDispute(payment.dispute);
 
+/** Mark paid refuses a reference we already hold, whatever its status. */
+const LOCKED_OUT = 'They may be without access. Mark paid won’t take this reference: check it in Paystack, then send it to us with Report a problem.';
+
 /**
  * Everything waiting, once each, most urgent first: the nightly check with Paystack, and what the payments themselves
  * say. The check is from last night, so anything put right since then is left out.
@@ -197,7 +200,7 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
     if (payment && payment.status !== 'pending') continue;
     add(item.reference, {
       what: payment ? 'Paid on Paystack, still pending here' : 'Paid on Paystack, not recorded here',
-      why: payment ? 'They may be without access. Mark paid won’t take this reference: check it in Paystack, then send it to us with Report a problem.'
+      why: payment ? LOCKED_OUT
         : 'Somebody may be without access. Find who paid in Paystack, then the owner can use Mark paid on that member.',
       amount: amountLabel(item.amount_kobo ?? 0), at: item.paid_at ?? null, urgent: true, action: 'paystack',
     });
@@ -222,6 +225,11 @@ export function toSortOut(payments: AdminPayment[], report: Reconciliation | nul
   for (const item of report?.status_mismatch ?? []) {
     const payment = ours.get(item.reference);
     if (payment && payment.status !== item.wmt_status) continue;
+    // Paid there, but we took it as failed or given up: like a pending one, they may be locked out.
+    if (item.paystack_status === 'success' && (item.wmt_status === 'failed' || item.wmt_status === 'abandoned')) {
+      add(item.reference, { what: `Paid on Paystack, ${item.wmt_status} here`, why: LOCKED_OUT, urgent: true, action: 'paystack' });
+      continue;
+    }
     add(item.reference, {
       what: `Paystack says ${word(item.paystack_status)}, we say ${word(item.wmt_status)}`,
       why: (item.invoice_status && item.invoice_status !== 'paid' ? `Its invoice is ${item.invoice_status}. ` : '') + 'Check it in Paystack before doing anything.',
