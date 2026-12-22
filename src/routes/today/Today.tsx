@@ -22,7 +22,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -350,7 +350,7 @@ export function Component() {
     subline =
       r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
       : r === 'met' ? 'The day counted · +10 XP · +1 coin'
-      : r === 'missed' ? `Under ${data.standard_pct}%: a missed day.`
+      : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
@@ -492,7 +492,8 @@ export function Component() {
       });
     }
   // CARD-02: something worth sharing, as a card for WhatsApp status.
-  if (sc.perfect || data.result?.status === 'perfect') {
+  // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
+  if (data.result ? data.result.status === 'perfect' : sc.perfect) {
     cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {

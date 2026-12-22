@@ -151,6 +151,27 @@ describe('Today (D-02)', () => {
     expect(screen.getByText(/locked at 11:00pm/)).toBeTruthy();
   });
 
+  it('MISS-REASON: a missed day says why the close made it one', async () => {
+    const locked = '2027-03-10T22:05:00Z';
+    // Exactly 80%, with a MUST left undone: not "under 80%".
+    let view = open(day({ result: { status: 'missed', pct: 80, reason: 'must' } }, locked));
+    expect(await screen.findByText('A MUST not done: a missed day.')).toBeTruthy();
+    expect(screen.queryByText(/Under 80%/)).toBeNull();
+    view.unmount();
+
+    view = open(day({ result: { status: 'missed', pct: 100, reason: 'overdue' } }, locked));
+    expect(await screen.findByText('Something overdue: a missed day.')).toBeTruthy();
+    view.unmount();
+
+    view = open(day({ result: { status: 'missed', pct: 79, reason: 'under' } }, locked));
+    expect(await screen.findByText('Under 80%: a missed day.')).toBeTruthy();
+    view.unmount();
+
+    // A database without the reason yet: never claim "under" at exactly the standard.
+    open(day({ result: { status: 'missed', pct: 80 } }, locked));
+    expect(await screen.findByText('A missed day.')).toBeTruthy();
+  });
+
   it('asks for a plan in the month-end window, and a first goal when there is none', async () => {
     const view = open(day({ plan_month: '2027-04-01' }));
     expect(await screen.findByText('Plan April: keep, change or drop your goals by noon on the 1st.')).toBeTruthy();
@@ -601,6 +622,13 @@ describe('Share cards on Today (G-11)', () => {
     open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
     expect(await screen.findByText('Perfect day, alhamdulillah. Share it?')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
+  });
+
+  it('MISS-REASON: with everything ticked but the day missed, no perfect day is offered', async () => {
+    const all = day({ result: { status: 'missed', pct: 100, reason: 'overdue' } }, '2027-03-10T22:05:00Z');
+    open({ ...all, tasks: all.tasks.map((t) => ({ ...t, done: true })) });
+    expect(await screen.findByText(/overdue: a missed day\.$/)).toBeTruthy();
+    expect(screen.queryByText('Perfect day, alhamdulillah. Share it?')).toBeNull();
   });
 });
 
