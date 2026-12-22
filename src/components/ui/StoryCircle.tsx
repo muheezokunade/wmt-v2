@@ -20,19 +20,21 @@ type StoryCircleProps = {
   to?: string;
   /** The member's own circle: an orange ring in Dawn and Dusk. */
   me?: boolean;
+  /** Today: their % today, in place of the status word. */
+  word?: string;
 };
 
 /** A person as a story circle with a coloured ring (07 A3). The ring never carries meaning alone. */
-export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me }: StoryCircleProps) {
+export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me, word }: StoryCircleProps) {
   const cls = [s.story, s[status], size !== 'md' ? s[size] : '', me ? s.me : ''].filter(Boolean).join(' ');
-  const label = `${name}, ${STATUS_WORD[status]}`;
+  const label = `${name}, ${STATUS_WORD[status]}${word ? `, ${word}` : ''}`;
   const inner = (
     <>
       <span className={s.ring}>
         <span className={s.face}>{photoUrl ? <img src={photoUrl} alt="" /> : <span aria-hidden="true">{face}</span>}</span>
       </span>
       {showName && <span className={s.name} aria-hidden="true">{name}</span>}
-      {showName && showStatus && <span className={s.word} aria-hidden="true">{STATUS_WORD[status]}</span>}
+      {showName && showStatus && <span className={s.word} aria-hidden="true">{word ?? STATUS_WORD[status]}</span>}
     </>
   );
   return to ? (

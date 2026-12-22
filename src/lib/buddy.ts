@@ -37,7 +37,7 @@ export type BuddyAction = { text: string; label: string; to: string };
 
 /**
  * The buddy action due now: a voice note I owe them first (overdue, then due), then a note they
- * sent me to listen to, else "Check on them" in the family.
+ * sent me to listen to, else "Check in", in the family.
  */
 export function buddyAction(
   buddy: Buddy,
@@ -62,7 +62,7 @@ export function buddyAction(
   if (forMe) {
     return { text: `${buddy.firstName} sent you a voice note.`, label: 'Listen', to: `/today/item/${forMe.id}` };
   }
-  return { text: 'See how their day is going.', label: 'Check on them', to: '/community/family' };
+  return { text: '', label: 'Check in', to: '/community/family' };
 }
 
 export const buddyNoteForMeKey = (spaceId: string, userId: string) => ['buddy-note-for-me', spaceId, userId] as const;

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -25,7 +25,7 @@ import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
-import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
+import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
 import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
@@ -58,8 +58,26 @@ const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.Bel
  */
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
-const dayTitle = (day: string, weekday: 'long' | 'short' = 'long') =>
-  new Intl.DateTimeFormat('en-GB', { weekday, day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+/** "Tue 22 Dec": the one way Today writes a date. */
+const dayTitle = (day: string) =>
+  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`)).replace(',', '');
+/** The time column: "5:00pm", "After Fajr", "Any time". A built-in prayer has none until prayer times are set. */
+const whenOf = (t: DayTask, prayers: PrayerHours | null) => {
+  const when = taskWhen(t, prayers);
+  if (when === 'Salah') return '';
+  if (when === 'Day') return 'Any time';
+  return !t.builtin && t.anchor.startsWith('after_') ? `After ${when}` : when;
+};
+/** What a row is called, and the smaller words that go with it. */
+const nameOf = (t: DayTask, remember: boolean): { title: string; note?: string } => {
+  if (t.builtin && remember) return { title: 'Remember Allaah', note: `${t.title} time` };
+  return t.title === "Jumu'ah or Dhuhr" ? { title: "Jumu'ah", note: 'or Dhuhr' } : { title: t.title };
+};
+/** 1.55 hours is "1h 33m". */
+const countdown = (hours: number) => {
+  const mins = Math.max(1, Math.round(hours * 60));
+  return `${mins >= 60 ? `${Math.floor(mins / 60)}h ` : ''}${mins % 60 || mins < 60 ? `${mins % 60}m` : ''}`.trim();
+};
 const monthName = (day: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const LATER_KEY = 'wmt.card-later';
@@ -98,8 +116,6 @@ function writeFlag(key: string, on: boolean) {
 }
 const SISTER_LINE = 'Not praying these days? Remember Allaah at this time and tick it.';
 
-// D-16: where the prayers sit on the arc before the member has set a city (labels only, no times).
-const ROUGH_PRAYER_HOURS: Record<PrayerKey, number> = { fajr: 5.4, dhuhr: 13, asr: 16.25, maghrib: 18.5, isha: 20 };
 const hoursOf = (t: PrayerTimes): PrayerHours => ({
   fajr: toHours(t.fajr), dhuhr: toHours(t.dhuhr), asr: toHours(t.asr), maghrib: toHours(t.maghrib), isha: toHours(t.isha),
 });
@@ -120,7 +136,6 @@ function useServerNow(data: MyDay | undefined, fetchedAt: number): number {
 type Card = { id: string; text: string; action?: { label: string; to?: string; onClick?: () => void }; howto?: HowToId };
 
 export function Component() {
-  const themed = useThemed();
   const unread = useUnreadCount();
   const auth = useAuth();
   const space = useSpace();
@@ -172,8 +187,10 @@ export function Component() {
   const prayers = pt ? hoursOf(pt) : null;
   // D-16: a day with no actions previews tomorrow (its actions with times, a welcome on the first day).
   const emptyDay = Boolean(query.data && query.data.tasks.length === 0 && !query.data.day_off);
-  const tomorrow = useMyTomorrow(space.id, userId, emptyDay);
-  const tmr = emptyDay ? tomorrow.data : undefined;
+  // The day has closed with a result: what it gave, and when tomorrow starts.
+  const closedAs = ['perfect', 'met', 'missed'].includes(query.data?.result?.status ?? '') ? query.data?.result : null;
+  const tomorrow = useMyTomorrow(space.id, userId, emptyDay || Boolean(closedAs));
+  const tmr = emptyDay || closedAs ? tomorrow.data : undefined;
   const tmrRaw = usePrayerTimes(place, tmr?.day ?? null).data;
   const tmrTimes = tmrRaw && query.data ? inZone(tmrRaw, query.data.time_zone) : tmrRaw;
   const tmrPrayers = tmrTimes ? hoursOf(tmrTimes) : null;
@@ -185,7 +202,9 @@ export function Component() {
   const evening = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= 20;
   const closedToday = useClosedToday(space.id, userId, data?.day ?? null, evening);
   const [, setVersion] = useState(0);
-  const [open, setOpen] = useState(true);
+  // What's done folds into one line; tomorrow's plan shows its first four.
+  const [showDone, setShowDone] = useState(false);
+  const [wholePlan, setWholePlan] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const { share, sheet: cardSheet } = useShareCard();
@@ -195,6 +214,7 @@ export function Component() {
   const [timeFor, setTimeFor] = useState<string | null>(null);
   const [, setPlaceVersion] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLButtonElement>(null);
 
   const refresh = useCallback(() => {
     if (!userId) return;
@@ -308,10 +328,10 @@ export function Component() {
   const bonus = afterIsha ? (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done })) : [];
 
   // An empty day waits for tomorrow's plan too, so the welcome doesn't push the page down when it arrives.
-  if (!data || (tomorrow.isLoading && tomorrow.failureCount === 0)) {
+  if (!data || (emptyDay && tomorrow.isLoading && tomorrow.failureCount === 0)) {
     return (
       <>
-        <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
+        <TabHeader title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
         <div className={s.body}>
           {notLoaded(query) ? (
             <LoadError what="your day" reads={[query]} />
@@ -340,7 +360,7 @@ export function Component() {
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
   const showPlan = () => {
-    setOpen(true);
+    setWholePlan(true);
     listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -352,52 +372,32 @@ export function Component() {
     void flush();
   }
 
+  const isWas = `${done} of ${total} done`;
   let subline: string;
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
   // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes".
   const nothingToCount = total === 0 && !data.result;
-  if (locked && !nothingToCount) {
-    const r = data.result?.status;
-    subline =
-      r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
-      : r === 'met' ? 'The day counted · +10 XP · +1 coin'
-      : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
-      : r === 'leave' ? 'A leave day. Your streak is safe.'
-      : r === 'free' ? 'A free day for everyone.'
-      : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
-  } else if (data.day_off) {
-    subline =
-      data.day_off === 'leave'
-        ? 'A leave day. Nothing counts today; your streak is safe.'
-        : data.day_off === 'free'
-          ? 'A free day for everyone. Nothing counts today.'
-          : "You're paused. Nothing counts until your pause ends.";
+  const dayOff = locked ? data.result?.status : data.day_off;
+  if (dayOff === 'leave') subline = locked ? 'A leave day. Your streak is safe.' : 'A leave day. Nothing counts today; your streak is safe.';
+  else if (dayOff === 'free') subline = locked ? 'A free day for everyone.' : 'A free day for everyone. Nothing counts today.';
+  else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
+  else if (locked && !nothingToCount) {
+    subline = closedAs ? `${isWas} · ${closedAs.status === 'missed' ? 'missed' : closedAs.status === 'perfect' ? 'perfect day' : 'on track'}` : `${isWas} · your result comes in a few minutes`;
   } else if (total === 0) {
     subline = preview
-      ? `action${preview.length === 1 ? '' : 's'} tomorrow`
+      ? tmrTimes ? 'Fajr tomorrow' : `action${preview.length === 1 ? '' : 's'} tomorrow`
       : data.has_goals
         ? 'Your actions start tomorrow.'
         : 'No actions today yet.';
-  } else if (sc.perfect) {
-    subline = 'Perfect day · +20 XP';
-  } else if (sc.met) {
-    subline = 'The day counts · +10 XP';
-  } else if (mustOnly) {
-    subline = `of today · tick your MUST ${mustWords} for the day to count`;
-  } else {
-    subline = `of today · ${sc.need} more for ${data.standard_pct}%`;
-  }
+  } else if (sc.perfect || sc.met) subline = `${isWas} · ${sc.perfect ? 'perfect day' : 'on track'}`;
+  else if (mustOnly) subline = `${isWas} · ${mustLeft} must do left`;
+  else subline = `${isWas} · ${sc.need} more for ${data.standard_pct}%`;
 
   // The one card (C2): the highest-priority item wins: blocked ticking and missed-day items (D-05)
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
   // with D-13 and D-11.
   const cards: Card[] = [];
   const miss = missCard(missItems.data ?? [], data.time_zone, now);
-  // D-15: the Voice note quick action opens the next open voice-note item, or the recorder.
-  const nextVoice = (missItems.data ?? [])
-    .filter((i) => i.status === 'open' && i.kind !== 'donation')
-    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
-  const voiceTo = nextVoice ? `/today/item/${nextVoice.id}` : '/today/close';
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -451,16 +451,9 @@ export function Component() {
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
-  // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
-  if (preview && tmr?.first_day && (!locked || nothingToCount)) {
-    const first = profile.data?.first_name;
-    cards.push({
-      id: 'first-day',
-      text: `Welcome${first ? `, ${first}` : ''}. Your first day starts tomorrow${preview.some((t) => t.builtin === 'fajr') ? ' at Fajr' : ''}.`,
-      action: { label: "See tomorrow's plan", onClick: showPlan },
-      howto: '02-today',
-    });
-  }
+  // D-16: the welcome, on a new member's empty first day, is under the dial. Only a payment comes with it.
+  const welcoming = Boolean(preview && tmr?.first_day && (!locked || nothingToCount));
+  const withWelcome = welcoming ? cards.length : Infinity;
   if (!locked && total > 0 && minsLeft <= 60 && !sc.perfect) {
     cards.push({
       id: 'lock',
@@ -530,18 +523,16 @@ export function Component() {
   }
   // A blocked card can't be put off: it's the way back to ticking (an overdue item, or the fee).
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
-  const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
+  const card = cards.slice(0, withWelcome).find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
-  // On her first day the welcome comes right under the dial: it says what the screen is, so she reads it first.
-  const welcoming = card?.id === 'first-day';
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
-      <div className={`${s.cardActions} ${welcoming ? s.welcomeActions : ''}`}>
+      <div className={s.cardActions}>
         {card.action?.to ? (
           <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
-          <Button variant={welcoming ? 'primary' : 'secondary'} onClick={card.action.onClick}>{card.action.label}</Button>
+          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
         {sleptOffDay && card.id.startsWith('miss:') && userId && (
           <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
@@ -560,74 +551,87 @@ export function Component() {
     </section>
   );
 
-  const status = locked && !nothingToCount
-    ? 'Locked'
-    : data.day_off
-      ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
-      : total === 0
-        ? null
-        : sc.met
-          ? 'On track'
-          : mustOnly
-            ? 'MUST open'
-            : `${sc.need} to go`;
+  const remember = sister && excused;
+  // One timeline: what's still open, in the order of the day. A tap that isn't saved yet stays in sight.
+  const isOpen = (t: DayTask) => !t.done || unsaved.has(t.id);
+  const left = [...tasks, ...bonus].filter(isOpen);
+  const finished = [...tasks, ...bonus].filter((t) => !isOpen(t));
+  const next = !locked && !blocked && left[0] && !left[0].done && !left[0].bonus ? left[0] : null;
+  const nowHour = hoursIn(data.time_zone, new Date(now), data.day);
+  const nextHour = next && ((next.builtin && prayers) || next.anchor === 'at_time') ? taskHour(next, prayers) : null;
+  const row = (t: DayTask, big = false) => {
+    const { title, note } = nameOf(t, remember);
+    return (
+      <TaskRow
+        key={t.id}
+        big={big}
+        title={title}
+        note={big ? undefined : note}
+        target={t.builtin ? undefined : targets.data?.get(t.id)}
+        when={[...(big && remember ? [note] : []), whenOf(t, prayers), ...(big && !remember ? [note] : [])].filter(Boolean).join(' · ')}
+        done={t.done}
+        tags={[...(t.must ? ['Must do'] : []), ...(data.focus?.includes(t.id) ? ['Focus'] : []), ...(t.bonus ? ['Bonus'] : [])]}
+        describedBy={t.bonus ? 'bonus-note' : undefined}
+        paused={blocked && !locked}
+        locked={locked}
+        onTick={() => setConfirm({ id: t.id, done: t.done })}
+        onRetry={unsaved.has(t.id) ? flush : undefined}
+        onMore={t.builtin || t.bonus ? undefined : () => setTimeFor(t.id)}
+      />
+    );
+  };
+  // Prayers are named first.
+  const doneNames = [...finished.filter((t) => t.builtin), ...finished.filter((t) => !t.builtin)].map((t) => { const n = nameOf(t, remember); return n.note && remember ? n.note : n.title; });
+  const plan = tmr && [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title));
+  const planRows = (rows: DayTask[]) => (
+    <ul className={s.plan} aria-label="Tomorrow's actions">
+      {rows.map((t) => {
+        const { title, note } = nameOf(t, remember);
+        return (
+          <li key={t.id} className={s.row}>
+            <span className={s.when}>{whenOf(t, tmrPrayers)}</span>
+            <span className={s.planTitle}>{title}{t.must && <span className={s.tag}>Must do</span>}{note && <span className={s.sub}>{note}</span>}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const tomorrowTitle = `Tomorrow · ${dayTitle(tmr?.day ?? addDays(data.day, 1))}`;
+  // 5:35am is a big "5:35" and a small "am".
+  const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
-  const visible = family?.members.filter((m) => m.pct !== null) ?? [];
-  const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct).length;
+  const onTrack = (family?.members ?? []).filter((m) => (m.pct ?? -1) >= data.standard_pct).length;
+  const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
+    times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
+  const arcTimes = preview ? tmrPrayers : prayers;
+  const allPaused = data.set_aside?.every((t) => t.why === 'paused');
+  const asideTitle = allPaused ? 'Paused today' : data.set_aside?.some((t) => t.why === 'paused') ? 'Set aside today' : 'Paused while you’re excused';
 
   return (
     <>
       <TabHeader
-        logo
         title="Today"
         unread={unread}
         initials={initials(profile.data?.first_name ?? null)}
-        subline={
-          <>
-            {/* The logo takes some of the line in Dawn and Dusk. */}
-            {dayTitle(data.day, themed ? 'short' : 'long')}
-            {status && (
-              <>
-                {' · '}
-                <span className={sc.met && !locked ? s.statusOk : s.status}>{status}</span>
-              </>
-            )}
-          </>
-        }
+        subline={[
+          dayTitle(data.day),
+          locked && !nothingToCount ? `closed at ${lockLabel}`
+            : data.day_off ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
+              : remember ? 'Excused day' : isFriday(data.day) ? "Jumu'ah" : null,
+        ].filter(Boolean).join(' · ')}
       />
       <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
-          {preview ? (
-            // D-16: tomorrow on the arc: its actions as open dots and the five prayers, timed once a city is set.
-            <DayArc
-              startHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
-              prayers={
-                tmrTimes
-                  ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: toHours(tmrTimes[p.key]), time: tmrTimes[p.key] }))
-                  : previewSalah
-                    ? prayersFor(tmr?.day).map((p) => ({ label: p.label, hour: ROUGH_PRAYER_HOURS[p.key], time: '' }))
-                    : []
-              }
-              endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
-              nowHour={tmrPrayers ? Math.min(tmrPrayers.fajr, 5.5) : 5}
-              tasks={preview.map((t) => ({ hour: taskHour(t, tmrPrayers), done: false }))}
-              pct={preview.length}
-              unit=""
-              subline={subline}
-              lockLabel={lockLabel}
-            />
-          ) : (
-            <DayArc
-              startHour={prayers ? Math.min(prayers.fajr, 5.5) : 5}
-              prayers={pt ? prayersFor(data.day).map((p) => ({ label: p.label, hour: toHours(pt[p.key]), time: pt[p.key] })) : []}
-              endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
-              nowHour={hoursIn(data.time_zone, new Date(now), data.day)}
-              tasks={[...tasks, ...bonus].map((t) => ({ hour: taskHour(t, prayers), done: t.done }))}
-              pct={sc.pct}
-              subline={subline}
-              lockLabel={lockLabel}
-            />
-          )}
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day, until ticking closes at ${lockLabel}`}>
+          <DayArc
+            startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
+            endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
+            nowHour={preview ? null : nowHour}
+            prayers={preview ? arcPrayers(tmr?.day, tmrTimes) : arcPrayers(data.day, pt)}
+            figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
+            unit={preview ? fajr?.slice(-2) : '%'}
+            subline={subline}
+            closes={lockLabel}
+          />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
             <p className={s.zoneNote} role="status">Prayer times couldn&apos;t load. They&apos;ll show when you&apos;re back online.</p>
@@ -641,38 +645,25 @@ export function Component() {
               <Link to="/you/settings">Change your time zone</Link> if you live there.
             </p>
           )}
-          <div className={s.stats}>
-            <div>
-              <div className={s.statValue}>{data.stats.streak}</div>
-              <div className={s.statLabel}>day streak</div>
+          {welcoming && preview ? (
+            <div className={s.welcome}>
+              <h2 className={s.welcomeTitle}>Welcome{profile.data?.first_name ? `, ${profile.data.first_name}` : ''}. You start tomorrow.</h2>
+              <p className={s.welcomeText}>{preview.length} action{preview.length === 1 ? ' is' : 's are'} waiting. Nothing to tick tonight.</p>
+              <Button block onClick={showPlan}>See tomorrow&apos;s plan</Button>
+              <WatchHow id="02-today" label="Watch how a day works (48s)" className={s.watch} />
             </div>
-            <div>
-              <div className={s.statValue}>{fmt(xpNow)}</div>
-              <div className={s.statLabel}>XP</div>
-            </div>
-            <div>
-              <div className={s.statValue}>
-                <span className={s.beltDot} style={{ background: belt.color }} aria-hidden="true" />
-                {belt.name}
-              </div>
-              <div className={s.statLabel}>belt</div>
-            </div>
-          </div>
+          ) : (
+            <p className={s.stats}>
+              <span><b>{data.stats.streak}</b> day{data.stats.streak === 1 ? '' : 's'} in a row</span>
+              <span><b>{fmt(xpNow)}</b> XP</span>
+              <span><span className={s.beltDot} style={{ background: belt.color }} aria-hidden="true" />{belt.name} belt</span>
+            </p>
+          )}
         </section>
 
-        {welcoming && nextStep}
+        {notice && <p className={s.notice} role="alert">{notice}</p>}
 
-        {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
-        <BuddyCard buddy={buddy} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
-
-        {notice && (
-          <p className={s.notice} role="alert">
-            {notice}
-          </p>
-        )}
-
-        {/* UI audit finding 1: the list comes straight after the hero. The only ink button on the
-            screen is the way back to ticking, as one slim alert right above the list. */}
+        {/* UI audit finding 1: the way back to ticking, as one slim alert right above the list. */}
         {card && urgent && (
           <section className={s.alert} aria-label="Ticking is paused">
             <p className={s.alertText}>{card.text}</p>
@@ -684,271 +675,207 @@ export function Component() {
           </section>
         )}
 
+        <div className={s.list} ref={listRef} tabIndex={-1}>
+          {/* EXCUSED-2: while it runs, right under the dial, with the way to end it. */}
+          {sister && excused && <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />}
 
-        <div className={s.list} ref={listRef}>
-          {preview && tmr ? (
-            // D-16: tomorrow's plan on an empty day, with times; nothing to tick until tomorrow.
-            <>
-              <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-                <span style={{ flex: 1 }}>
-                  <span className={s.listTitle}>Tomorrow&apos;s plan</span>
-                  <span className={s.listSub}>
-                    {preview.length} action{preview.length === 1 ? '' : 's'} · {dayTitle(tmr.day)}
-                  </span>
-                </span>
-                <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                  <path d="M9 6l6 6-6 6" />
-                </svg>
-              </button>
-              {open && (
-                <ul className={s.plan} aria-label="Tomorrow's actions">
-                  {preview.map((t) => (
-                    <li key={t.id} className={s.task}>
-                      <span className={s.taskWhen}>{taskWhen(t, tmrPrayers)}</span>
-                      <span className={s.taskTitle}>
-                        {t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
-                        {t.must && <span className={s.must}>MUST</span>}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+          {closedAs && total > 0 ? (
+            <section className={`${s.box} ${s.pad}`} aria-label="How today closed">
+              <h2 className={s.label}>{closedAs.status === 'missed' ? 'Today didn’t count' : closedAs.status === 'perfect' ? 'Perfect day' : 'Today counted'}</h2>
+              <p className={s.closedTitle}>
+                {closedAs.status === 'missed' ? missedLine(closedAs, data.standard_pct) : `Day ${data.stats.streak} in a row, alhamdulillah`}
+              </p>
+              {closedAs.status !== 'missed' && (
+                <p className={s.closedText}>
+                  {closedAs.status === 'perfect' ? '+20 XP and +3 coins.' : '+10 XP and +1 coin.'} You now have {fmt(data.stats.coins)} coin{data.stats.coins === 1 ? '' : 's'}.
+                </p>
               )}
-              {/* SALAH-LOC: a gentle prompt, only inside the open Salah list and only with no city or location set. */}
-              {open && previewSalah && !place && (
+              {done < total && (
+                <dl className={s.notDone}>
+                  <dt>Not done</dt>
+                  <dd>{tasks.filter((t) => !t.done).map((t) => <span key={t.id}>{nameOf(t, remember).note && remember ? nameOf(t, remember).note : t.title}</span>)}</dd>
+                </dl>
+              )}
+            </section>
+          ) : null}
+
+          {preview ? (
+            // D-16: tomorrow's plan on an empty day; nothing to tick until tomorrow.
+            <section className={s.box} aria-labelledby="tomorrow-title">
+              <h2 id="tomorrow-title" className={`${s.label} ${s.planHead}`}>{tomorrowTitle}</h2>
+              {planRows(wholePlan ? preview : preview.slice(0, 4))}
+              {!wholePlan && preview.length > 4 && (
+                <button type="button" className={s.seeAll} onClick={() => setWholePlan(true)}>See all {preview.length}<Chevron /></button>
+              )}
+              {/* SALAH-LOC: a gentle prompt, only with no city or location set. */}
+              {previewSalah && !place && (
                 <div className={s.locationPrompt}>
                   <p className={s.locationPromptText}>See prayer times on your day</p>
                   {userId && <UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} />}
-                  <Link to="/you/settings" className={s.cityPrompt}>
-                    <span>Or add your city</span>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-                      <path d="M9 6l6 6-6 6" />
-                    </svg>
-                  </Link>
+                  <Link to="/you/settings" className={s.cityPrompt}>Or add your city<Chevron /></Link>
                 </div>
               )}
-            </>
-          ) : (
-          <>
-          <button type="button" className={s.listHead} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <span style={{ flex: 1 }}>
-              <span className={s.listTitle}>Today&apos;s actions</span>
-              <span className={s.listSub}>
-                {done} of {total} done ·{' '}
-                {locked ? `locked at ${lockLabel}` : blocked ? ((owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'paused until your membership is renewed' : 'paused until your overdue item is done') : minsLeft <= 60 ? `locks in ${minsLeft} min` : `locks ${lockLabel}`}
-              </span>
-            </span>
-            {/* TH-01: the designs' progress ring, in Dawn and Dusk (the line above says the same in words). */}
-            <svg className={s.listRing} width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-              <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" className={s.listRingTrack} />
-              <circle cx="20" cy="20" r="17" fill="none" strokeWidth="3" strokeLinecap="round" className={s.listRingFill}
-                pathLength={100} strokeDasharray={`${total ? Math.round((done / total) * 100) : 0} 100`} transform="rotate(-90 20 20)" />
-              {total > 0 && done === total && <path d="M13 20.5l4.5 4.5L27 15.5" fill="none" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={s.listRingFill} />}
-            </svg>
-            <svg className={`${s.chev} ${open ? s.chevOpen : ''}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
-          {open && placeOpen && userId && (
-            <PlaceActionsCard
-              actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
-              onSave={savePlaces}
-              onNotNow={() => {
-                dismissPlaceCard(userId, data.day);
-                setPlaceVersion((v) => v + 1);
-              }}
-            />
-          )}
-          {open &&
-            (total === 0 ? (
-              <p className={s.empty}>
-                {data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
-              </p>
-            ) : (
-              groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] }).map((g) => (
-                <section key={g.key} aria-label={g.label}>
-                  <h3 className={s.groupHead}>{g.label}</h3>
-                  {g.tasks.map((t) => (
-                    <TaskRow
-                      key={t.id}
-                      title={t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
-                      target={t.builtin ? undefined : targets.data?.get(t.id)}
-                      when={taskWhen(t, prayers)}
-                      time={t.anchor === 'at_time' && !t.builtin ? taskWhen(t, prayers) : undefined}
-                      done={t.done}
-                      tags={[...(t.must ? ['MUST'] : []), ...(data.focus?.includes(t.id) ? ['FOCUS'] : [])]}
-                      paused={blocked && !locked}
-                      locked={locked}
-                      onTick={() => setConfirm({ id: t.id, done: t.done })}
-                      onRetry={unsaved.has(t.id) ? flush : undefined}
-                      onMore={t.builtin ? undefined : () => setTimeFor(t.id)}
-                    />
-                  ))}
-                </section>
-              ))
-            ))}
-          {open && bonus.length > 0 && (
-            <section aria-label="Night">
-              <h3 className={s.groupHead}>NIGHT · RAMADAN BONUS</h3>
-              {bonus.map((t) => (
-                <TaskRow
-                  key={t.id}
-                  title={sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
-                  when={taskWhen(t, prayers)}
-                  done={t.done}
-                  tags={['BONUS']}
-                  describedBy="bonus-note"
-                  paused={blocked && !locked}
-                  locked={locked}
-                  onTick={() => setConfirm({ id: t.id, done: t.done })}
-                  onRetry={unsaved.has(t.id) ? flush : undefined}
-                />
-              ))}
             </section>
+          ) : closedAs && total > 0 ? (
+            <section className={`${s.box} ${s.pad}`} aria-label="Tomorrow">
+              <h2 className={s.label}>{tomorrowTitle}</h2>
+              <p className={s.tomorrowAt}>
+                {fajr && <span className={s.tomorrowTime}>{fajr.slice(0, -2)}<small>{fajr.slice(-2)}</small></span>}
+                <span>{plan ? `${fajr ? 'Fajr · ' : ''}${plan.length} action${plan.length === 1 ? '' : 's'}` : '\u00a0'}</span>
+              </p>
+              <Button block aria-expanded={wholePlan} onClick={() => setWholePlan((v) => !v)}>{wholePlan ? 'Hide' : 'See'} tomorrow&apos;s plan</Button>
+              {wholePlan && plan && planRows(plan)}
+            </section>
+          ) : (
+            <>
+              {finished.length > 0 && (
+                <div className={s.box}>
+                  <button type="button" ref={doneRef} className={s.doneLine} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                    <Tick className={s.doneMark} />
+                    <span className={s.doneText}>
+                      <b>{finished.length} done</b> · {doneNames.length > 3 ? `${doneNames.slice(0, 2).join(', ')} and ${doneNames.length - 2} more` : doneNames.join(', ')}
+                    </span>
+                    <span className={s.doneShow}>{showDone ? 'Hide' : 'Show'}<Chevron down={!showDone} up={showDone} /></span>
+                  </button>
+                  {showDone && <div className={s.doneRows}>{finished.map((t) => row(t))}</div>}
+                </div>
+              )}
+              {next && (
+                <section className={`${s.box} ${s.next}`} aria-label="Next">
+                  <h2 className={s.label}>Next{nextHour !== null && nextHour > nowHour && ` · in ${countdown(nextHour - nowHour)}`}</h2>
+                  {row(next, true)}
+                </section>
+              )}
+              {placeOpen && userId && (
+                <PlaceActionsCard
+                  actions={anyTime.map((t) => ({ id: t.id, title: t.title }))}
+                  onSave={savePlaces}
+                  onNotNow={() => {
+                    dismissPlaceCard(userId, data.day);
+                    setPlaceVersion((v) => v + 1);
+                  }}
+                />
+              )}
+              <section className={s.box} aria-label="Today's actions">
+                {total === 0 && (
+                  <p className={s.empty}>{data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
+                )}
+                {left.filter((t) => t !== next).map((t) => row(t))}
+                {bonus.length > 0 && <p id="bonus-note" className={s.foot}>Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.</p>}
+                {!locked && total > 0 && (
+                  <Link to="/today/close" className={`${s.row} ${s.closeRow}`}>
+                    <span className={s.when}>Evening</span>
+                    <span className={s.planTitle}>Close your day<span className={s.sub}>{closedToday.data ? 'Done for today' : 'Three short questions'}</span></span>
+                    <Chevron />
+                  </Link>
+                )}
+                {/* Dec-38: for sisters, a gentle line, once. */}
+                {sister && !noteSeen && !excused && tasks.some((t) => t.builtin) && (
+                  <p className={s.foot}>
+                    <span>{SISTER_LINE}</span>
+                    <button
+                      type="button"
+                      className={s.gotIt}
+                      onClick={() => {
+                        writeFlag(SALAH_NOTE_KEY, true);
+                        setNoteSeen(true);
+                      }}
+                    >
+                      Got it
+                    </button>
+                  </p>
+                )}
+                {sister && !excused && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
+                {total > 0 && (
+                  <div className={s.foot}>
+                    <Lock />
+                    <span className={s.footText}>
+                      {locked ? `Ticking closed at ${lockLabel}`
+                        : blocked ? `Ticking is paused until your ${(owed ? owed[0]?.kind === 'membership_fee' : feeOverdue && !miss?.blocked) ? 'membership is renewed' : 'overdue item is done'}`
+                          : minsLeft <= 60 ? `Ticking closes in ${minsLeft} min` : `Ticking closes at ${lockLabel}`}
+                    </span>
+                    {tasks.some((t) => t.builtin) && (
+                      <HelpButton about="the built-in prayers">
+                        They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
+                        they count toward your day like any action. To make one MUST, use Settings.
+                        {sister ? ` ${SISTER_LINE}` : ''}
+                      </HelpButton>
+                    )}
+                  </div>
+                )}
+              </section>
+            </>
           )}
-          {/* EXCUSED-2: her excused-days actions, set aside today: greyed, not ticked, not in the day's total.
-              PAUSE-REQUEST: the actions an approved partial pause sets aside sit here too. */}
-          {open && (data.set_aside?.length ?? 0) > 0 && (() => {
-            const allPaused = data.set_aside!.every((t) => t.why === 'paused');
-            const heading = allPaused ? 'Paused today' : data.set_aside!.some((t) => t.why === 'paused') ? 'Set aside today' : 'Set aside for excused days';
-            return (
-              <section aria-label={heading}>
-                <h3 className={s.groupHead}>{heading.toUpperCase()}</h3>
-                <ul className={s.setAsideList}>
+
+          {/* EXCUSED-2, PAUSE-REQUEST: actions set aside today: greyed, not ticked, not in the day's total. */}
+          {!closedAs && (data.set_aside?.length ?? 0) > 0 && (
+            <section aria-label={asideTitle}>
+              <h2 className={`${s.label} ${s.asideHead}`}>{asideTitle} · {data.set_aside!.length}</h2>
+              <div className={s.box}>
+                <ul className={s.plan}>
                   {data.set_aside!.map((t) => (
-                    <li key={t.id} className={s.setAside}>
-                      <span className={s.setAsideTitle}>{t.title}</span>
-                      <span className={s.setAsideNote}>{t.why === 'paused' ? 'Paused: an admin approved it' : 'Set aside for excused days'}</span>
+                    <li key={t.id} className={`${s.row} ${s.aside}`}>
+                      <span className={s.when}>{whenOf({ ...t, done: false }, prayers)}</span>
+                      <span className={s.planTitle}>{t.title}</span>
+                      <span className={s.asideTag}>Paused</span>
                     </li>
                   ))}
                 </ul>
-              </section>
-            );
-          })()}
-          {/* EXCUSED-2: with no built-in prayers here, her excused-days row stands on its own. */}
-          {open && sister && !tasks.some((t) => t.builtin) && (
-            <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />
-          )}
-          {open && bonus.length > 0 && (
-            <p id="bonus-note" className={s.bonusNote}>
-              Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.
-            </p>
-          )}
-
-          {/* D-14: the five prayers are built in. Dec-38: for sisters, a gentle line; EXCUSED-2: and her excused days, on her account. */}
-          {open && tasks.some((t) => t.builtin) && (
-            <div className={s.salah}>
-              {sister && !noteSeen && (
-                <p className={s.salahNote}>
-                  {SISTER_LINE}{' '}
-                  <button
-                    type="button"
-                    className={s.salahGotIt}
-                    onClick={() => {
-                      writeFlag(SALAH_NOTE_KEY, true);
-                      setNoteSeen(true);
-                    }}
-                  >
-                    Got it
-                  </button>
+                <p className={s.foot}>
+                  {allPaused ? 'An admin approved this pause. These don’t count today.' : 'These don’t count today. They come back when your excused days end.'}
                 </p>
-              )}
-              <div className={s.salahHead}>
-                <span className={s.salahLabel}>Fajr, Dhuhr, Asr, Maghrib and Isha are built in.</span>
-                <HelpButton about="the built-in prayers">
-                  They&apos;re on Today for everyone, at your city&apos;s prayer times (set your city in Settings). Tick each one when you&apos;ve prayed;
-                  they count toward your day like any action. To make one MUST, use Settings.
-                  {sister ? ` ${SISTER_LINE}` : ''}
-                </HelpButton>
               </div>
-              {sister && <ExcusedDays state={data.excused ?? null} today={data.day} onChanged={refreshDay} />}
-            </div>
-          )}
-          </>
-          )}
-
-          {!family && tmr?.first_day && (
-            <p className={s.familySoon}>Your family is coming within 24 hours. You&apos;ll see them here.</p>
-          )}
-          {family && (
-            <Link to="/community/family" className={s.family}>
-              <div className={s.familyHead}>
-                <span className={s.familyName}>{familyTitle(family.name)}</span>{' '}
-                <span className={s.familyCount}>
-                  {onTrack} of {family.members.length} on track
-                </span>
-              </div>
-              <div className={s.circles}>
-                {family.members.slice(0, 5).map((m) => (
-                  <StoryCircle
-                    key={m.user_id}
-                    size="sm"
-                    me={m.me}
-                    name={m.me ? 'You' : (m.first_name ?? 'Member')}
-                    face={initials(m.first_name)}
-                    status={storyStatus({
-                      pct: m.pct,
-                      target: data.standard_pct,
-                      quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
-                      quietAfter: QUIET_DAYS,
-                    })}
-                  />
-                ))}
-              </div>
-            </Link>
+            </section>
           )}
         </div>
 
-        {/* Everything else waits under the list: the next step (no ink button), the week, quick actions. */}
-        {!welcoming && nextStep}
+        {!family && tmr?.first_day ? (
+          <section className={`${s.box} ${s.pad} ${s.soon}`} aria-label="Your buddy and family">
+            <p className={s.soonTitle}>Your buddy and family</p>
+            <p className={s.closedText}>You&apos;ll be placed within 24 hours. We&apos;ll tell you when they&apos;re ready.</p>
+          </section>
+        ) : (
+          // MY-BUDDY: who their buddy is and what's due.
+          <BuddyCard buddy={buddy} standard={data.standard_pct} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
+        )}
 
-        {/* QA-1e: not before she's had a full week. */}
-        {week.data && hadFullWeek(week.data, firstDay.data) && (
-          <Link to="/today/week" className={s.weekRow}>
-            <span>
-              <span className={s.weekTitle}>Your week is ready</span>
-              {week.data.average !== null && <span className={s.weekSub}>{week.data.average}% average</span>}
+        {family && (
+          <Link to="/community/family" className={s.family}>
+            <span className={s.familyHead}>
+              <span className={s.label}>{familyTitle(family.name)} · {onTrack} of {family.members.length} on track</span>{' '}
+              <span className={s.familyOpen}>Open family</span>
             </span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
+            <span className={s.circles}>
+              {family.members.slice(0, 5).map((m) => {
+                const pct = m.me && !closedAs && total > 0 ? sc.pct : m.pct;
+                const status = storyStatus({
+                  pct,
+                  target: data.standard_pct,
+                  quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
+                  quietAfter: QUIET_DAYS,
+                });
+                return (
+                  <StoryCircle key={m.user_id} size="sm" name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                    status={status} word={status === 'quiet' ? undefined : pct === null ? 'No ticks' : `${pct}%`} />
+                );
+              })}
+            </span>
           </Link>
         )}
 
-        {/* 07 C1 / D-15: the four quick actions (Voice note, Muhasabah, Family, Qur'an), under the list. */}
-        <nav className={s.quick} aria-label="Quick actions">
-          <Link to={voiceTo} className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
-              </svg>
+        {/* Everything else waits under the list: the next step (no ink button), the week. */}
+        {nextStep}
+
+        {/* QA-1e: not before she's had a full week. */}
+        {week.data && hadFullWeek(week.data, firstDay.data) && (
+          <Link to="/today/week" className={`${s.box} ${s.weekRow}`}>
+            <span className={s.planTitle}>
+              Your week is ready
+              {week.data.average !== null && <span className={s.sub}>{week.data.average}% average</span>}
             </span>
-            Voice note
+            <Chevron />
           </Link>
-          <Link to="/today/close" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M9 7h6" />
-              </svg>
-            </span>
-            <span>Close your day<span className={s.quickSub}>Muhasabah</span></span>
-          </Link>
-          <Link to="/community/family" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M17 11.5a2.5 2.5 0 1 0 0-5M16 14.6c2.8-.3 5 1.3 5.5 4.4" />
-              </svg>
-            </span>
-            Family
-          </Link>
-          <Link to="/grow/quran/read?from=today" className={s.quickItem}>
-            <span className={s.quickIcon}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
-              </svg>
-            </span>
-            Qur&apos;an
-          </Link>
-        </nav>
+        )}
 
         <InstallCard />
 
@@ -960,11 +887,15 @@ export function Component() {
               <TickSheet
                 mode={confirm.done ? 'untick' : 'tick'}
                 title={t.title}
-                excusedPrayer={t.builtin && sister && excused ? t.title : null}
+                excusedPrayer={t.builtin && remember ? t.title : null}
                 onYes={() => {
                   // Confirm first, then queue (the offline queue is unchanged); the ring moves only now.
                   setConfirm(null);
                   tick(t.id, confirm.done);
+                  // The row has moved, into the done line or out of it, so the keyboard goes there with it.
+                  window.requestAnimationFrame(() => {
+                    if (document.activeElement === document.body) (doneRef.current ?? listRef.current)?.focus({ preventScroll: true });
+                  });
                 }}
                 onNo={() => setConfirm(null)}
               />
@@ -1006,15 +937,33 @@ export function Component() {
   );
 }
 
-/** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
+const Chevron = ({ down, up }: { down?: boolean; up?: boolean }) => (
+  <svg className={s.chev} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={down ? 'M6 9l6 6 6-6' : up ? 'M6 15l6-6 6 6' : 'M9 6l6 6-6 6'} />
+  </svg>
+);
+const Tick = ({ className }: { className?: string }) => (
+  <span className={className} aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+  </span>
+);
+const Lock = () => (
+  <svg className={s.lock} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+/** One action on Today: its time, then a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, onMore }: {
+function TaskRow({ big, title, note, target, when, done, tags, describedBy, paused, locked, onTick, onRetry, onMore }: {
+  /** The next action, in a card of its own. */
+  big?: boolean;
   title: string;
+  /** "Asr time" on an excused day, "or Dhuhr" on a Friday. */
+  note?: string;
   /** GOAL-REF: the action's daily target ("15-20 mins"), under its name as the old app showed it. */
   target?: string;
   when: string;
-  /** An action set for a clock time shows it under its title (the group header gives the rest). */
-  time?: string;
   done: boolean;
   tags: string[];
   describedBy?: string;
@@ -1023,75 +972,54 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
   onTick: () => void;
   /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
   onRetry?: () => Promise<void>;
-  /** PLACE-ACTIONS: "When do you usually do this?" (··· or a long press); not for the built-in prayers. */
+  /** PLACE-ACTIONS: "When do you usually do this?" (its time, or a long press); not for the built-in prayers. */
   onMore?: () => void;
 }) {
   const inactive = paused || locked;
-  const name = [title, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
+  const name = [title, note, target, when, ...tags.map((tag) => tag.toLowerCase())].filter(Boolean).join(', ');
   const press = useRef<{ timer: number | null; fired: boolean }>({ timer: null, fired: false });
   const stopPress = () => {
     if (press.current.timer !== null) window.clearTimeout(press.current.timer);
     press.current.timer = null;
   };
-  const row = (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={done}
-      aria-label={name}
-      aria-describedby={describedBy}
-      aria-disabled={inactive || undefined}
-      className={`${s.task} ${paused ? s.taskPaused : ''}`}
-      onClick={() => {
-        if (press.current.fired) { press.current.fired = false; return; }
-        if (!inactive) onTick();
-      }}
-      onPointerDown={onMore ? () => {
-        press.current.fired = false;
-        stopPress();
-        press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onMore(); }, 550);
-      } : undefined}
-      onPointerUp={onMore ? stopPress : undefined}
-      onPointerLeave={onMore ? stopPress : undefined}
-      onPointerCancel={onMore ? stopPress : undefined}
-      onContextMenu={onMore ? (e) => e.preventDefault() : undefined}
-    >
-      <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
-        {title}
-        {tags.map((tag) => <span key={tag} className={s.must}>{tag}</span>)}
-        {time && <span className={s.taskTime}>{time}</span>}
-        {target && <span className={s.taskTarget}>{target}</span>}
-      </span>
-      <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">
-        {done ? (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 6 9 17l-5-5" />
-          </svg>
-        ) : paused ? (
-          <svg className={s.lock} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="5" y="11" width="14" height="10" rx="2" />
-            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-          </svg>
-        ) : null}
-      </span>
-    </button>
-  );
-  // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
-  const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
-  if (!onMore) return <>
-    <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>
-    {notSaved}
-  </>;
+  const time = onMore
+    ? <button type="button" className={`${s.when} ${s.whenEdit}`} aria-label={`${when}. When do you usually do ${title}?`} onClick={onMore}>{when}</button>
+    : <span className={s.when} aria-hidden="true">{when}</span>;
   return <>
-    <div className={s.taskWrap}>
-      {row}
-      <button type="button" className={s.taskMore} aria-label={`When do you usually do ${title}?`} onClick={onMore}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" />
-        </svg>
+    <div className={`${s.row} ${big ? s.big : ''}`}>
+      {!big && time}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={done}
+        aria-label={name}
+        aria-describedby={describedBy}
+        aria-disabled={inactive || undefined}
+        className={s.task}
+        onClick={() => {
+          if (press.current.fired) { press.current.fired = false; return; }
+          if (!inactive) onTick();
+        }}
+        onPointerDown={onMore ? () => {
+          press.current.fired = false;
+          stopPress();
+          press.current.timer = window.setTimeout(() => { press.current.fired = true; press.current.timer = null; onMore(); }, 550);
+        } : undefined}
+        onPointerUp={onMore ? stopPress : undefined}
+        onPointerLeave={onMore ? stopPress : undefined}
+        onPointerCancel={onMore ? stopPress : undefined}
+        onContextMenu={onMore ? (e) => e.preventDefault() : undefined}
+      >
+        <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
+          <span className={s.taskName}>{title}</span>
+          {tags.map((tag) => <span key={tag} className={s.tag}>{tag}</span>)}
+          {[note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
+        </span>
+        <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>
       </button>
+      {big && when && time}
     </div>
-    {notSaved}
+    {onRetry && <NotSaved title={title} onRetry={onRetry} />}
   </>;
 }
 
@@ -1108,42 +1036,4 @@ function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<vo
       </button>
     </p>
   );
-}
-
-type Grouped = { key: string; label: string; hour: number; tasks: DayTask[] };
-
-/**
- * UI audit finding 21: the list grouped under small headers ("FAJR · 5:30AM", "DURING THE DAY",
- * "EVENING") instead of a left column that changes meaning every row. An action goes under the
- * prayer it follows (by its time on the day); comeback mode's focus actions come first.
- */
-function groupTasks(
-  tasks: DayTask[],
-  { prayers, labels, focus }: { prayers: PrayerHours | null; labels: Array<{ key: PrayerKey; label: string }>; focus: string[] },
-): Grouped[] {
-  const hours = prayers ?? ROUGH_PRAYER_HOURS;
-  const groups = new Map<string, Grouped>();
-  const add = (key: string, label: string, hour: number, task: DayTask) => {
-    const g = groups.get(key) ?? { key, label, hour, tasks: [] };
-    g.hour = Math.min(g.hour, hour);
-    g.tasks.push(task);
-    groups.set(key, g);
-  };
-  for (const task of tasks) {
-    const hour = taskHour(task, prayers);
-    if (focus.includes(task.id)) add('focus', 'YOUR FOCUS TODAY', -1, task);
-    else if (task.anchor === 'any_time' && !task.builtin) add('day', 'DURING THE DAY', hour, task);
-    else if (task.anchor === 'evening' && !task.builtin) add('evening', 'EVENING', hour, task);
-    else {
-      // Up to an hour before Fajr (e.g. "Pray Fajr on time" at 5:20) still belongs with Fajr.
-      const slot = [...labels].reverse().find((p) => hours[p.key] <= hour + 0.01)
-        ?? (labels[0] && hours[labels[0].key] - hour <= 1 ? labels[0] : undefined);
-      if (!slot) add('early', 'BEFORE FAJR', hour, task);
-      else {
-        const at = prayers ? ` · ${formatHours(prayers[slot.key]).toUpperCase()}` : '';
-        add(slot.key, `${slot.label.toUpperCase()}${at}`, hours[slot.key], task);
-      }
-    }
-  }
-  return [...groups.values()].sort((a, b) => a.hour - b.hour);
 }

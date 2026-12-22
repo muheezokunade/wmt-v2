@@ -1,6 +1,6 @@
 /* PLACE-ACTIONS: the one-time card above today's list. Chips scroll sideways per action so 8 actions stay short. */
 .card {
-  margin: 12px 0 4px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-button);
+  padding: 14px 16px; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button));
   background: var(--surface); color: var(--ink);
 }
 .title { margin: 0; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 700; }

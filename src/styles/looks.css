@@ -154,6 +154,13 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
+/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win. */
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: 4.25rem; --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
+/* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
+html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
+  height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+}
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
    Community and Qur’an keep theirs until their redesign. */

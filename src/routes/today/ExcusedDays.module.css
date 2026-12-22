@@ -1,5 +1,12 @@
 /* EXCUSED-2: the excused-days row on a sister's Today, ink and line tokens so every look reads. */
 .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: var(--tap); padding: 4px 0; }
+/* While it runs: a strip under the dial. */
+.row { flex: 1; }
+.strip { flex-wrap: nowrap; padding: 10px 10px 10px 16px; border-radius: var(--look-card-radius, var(--radius-button)); background: linear-gradient(var(--tint-quran), var(--tint-quran)), var(--look-post, var(--surface)); }
+.strip .text { display: grid; font-size: var(--fs-small); line-height: 1.125rem; }
+.strip .title { font-size: var(--fs-body); line-height: 1.375rem; color: var(--look-accent-text, var(--accent)); }
+.strip button { flex: none; border-color: var(--ink); }
+.strip:has(.error) { flex-wrap: wrap; }
 .text { margin: 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft, var(--ink)); }
 .title { font-weight: 700; color: var(--ink); }
 .link { position: relative; min-height: var(--tap); padding: 0; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 700; color: var(--look-accent-text, var(--accent)); cursor: pointer; }

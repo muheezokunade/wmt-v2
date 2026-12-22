@@ -203,8 +203,6 @@
   box-shadow: inset 0 0 0 1px var(--look-round-border), var(--look-round-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabHeader .count { top: -3px; right: -5px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; box-shadow: none; }
-.logo { flex: none; }
-.logo + div { flex: 1 1 9rem; min-width: 0; }
 
 /* Today has an unused left action slot. Do not let it force the bell and avatar onto another row. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"])

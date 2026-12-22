@@ -52,7 +52,8 @@ const MISSED: Record<string, { undone: string[]; pct: number }> = {
 function closedAsMissed(data: MyDay): MyDay {
   const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
   const missed = reason ? MISSED[reason] : undefined;
-  if (!missed) return data;
+  // A day that counted: everything but the walk.
+  if (!missed) return data.result ? { ...data, tasks: data.tasks.map((t) => ({ ...t, done: t.id !== 't6' })), result: { status: 'met', pct: 92 } } : data;
   return {
     ...data,
     tasks: data.tasks.slice(0, 10).map((t) => ({ ...t, done: !missed.undone.includes(t.id) })),
@@ -189,7 +190,7 @@ export function TodayPreview() {
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
     qc.setQueryData(['my-first-day', SPACE.id, USER.id], null);
     qc.setQueryData(['journal-closed', SPACE.id, USER.id, day.day], true);
-    if (isNew()) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
+    if (isNew() || new URLSearchParams(window.location.search).has('locked')) qc.setQueryData(['my-tomorrow', SPACE.id, USER.id], tomorrowSample());
     // G-20: the bell and /dev/today/notifications.
     const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     const note = (id: string, kind: string, title: string, h: number, read = false) => ({
