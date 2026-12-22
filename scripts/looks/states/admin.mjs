@@ -53,6 +53,16 @@ const sessions = { owner: await signIn(OWNER), admin: await signIn(ADMIN) };
 
 const press = (page, name) => page.getByRole('button', { name }).first().click();
 const unfold = (page, text) => page.locator('details:not([open]) > summary', { hasText: text }).first().click();
+/** The payment lists are behind Members | Payments; on a main without that switch they're already there. */
+const paymentLists = async (page) => { const lists = page.getByRole('radio', { name: 'Payments' }); if (await lists.count()) await lists.click(); };
+/** On a phone or tablet the voice note opens as a page of its own (#754); on a laptop, and on a main without it, it's there already. */
+const openNote = async (page) => {
+  const play = page.getByRole('button', { name: 'Play the voice note' });
+  const item = page.locator('section button[class*="groupItem"]').filter({ hasText: /voice note/i }).first();
+  await expect(play.or(item).first()).toBeVisible();
+  if (!(await play.isVisible())) await item.click();
+  await expect(play).toBeVisible();
+};
 const tone = { '/link': { url: 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=' } };
 /** New on #456 (A-03); these run once it is merged. */
 const filters = ['All payments', 'Possible duplicates', 'Refunds', 'Disputes', 'Pending or failed'];
@@ -62,9 +72,9 @@ const states = [
   ['Members, one open', '/admin/members', (page) => press(page, /Halimah/)],
   ['Members, long name open', '/admin/members', (page) => press(page, /Abdulrahmaniyyah/)],
   ['Members, no match', '/admin/members', (page) => page.getByLabel('Search members').first().fill('zzz')],
-  ['Families', '/admin/families', async (page) => { await expect(page.getByText('TH01 Ihsan').first()).toBeVisible(); }],
-  ['Missed days, to confirm', '/admin/missed-days', async (page) => { await expect(page.getByRole('button', { name: 'Play the voice note' })).toBeVisible(); }],
-  ['Missed days, note playing', '/admin/missed-days', async (page) => { await press(page, 'Play the voice note'); await expect(page.getByRole('button', { name: 'Pause the voice note' })).toBeVisible(); }],
+  ['Families', '/admin/families', async (page) => { await expect(page.getByRole('heading', { name: 'TH01 Ihsan' })).toBeVisible(); }],
+  ['Missed days, to confirm', '/admin/missed-days', async (page) => { await openNote(page); }],
+  ['Missed days, note playing', '/admin/missed-days', async (page) => { await openNote(page); await press(page, 'Play the voice note'); await expect(page.getByRole('button', { name: 'Pause the voice note' })).toBeVisible(); }],
   ['Missed days, overdue', '/admin/missed-days', (page) => press(page, /^Overdue/)],
   ['Missed days, all', '/admin/missed-days', (page) => press(page, /^All/)],
   ['Missed days, donations', '/admin/missed-days', (page) => press(page, /^Donations/)],
@@ -74,7 +84,7 @@ const states = [
   ['Extensions, as an admin', '/admin/extensions', async (page) => { await expect(page.getByText('My salary comes in on Friday').first()).toBeVisible(); }, 'admin'],
   ['Problems', '/admin/problems', async (page) => { await expect(page.getByText('I ticked Fajr').first()).toBeVisible(); }],
   ['Problems, handled', '/admin/problems', (page) => press(page, /^Handled/)],
-  ['Payments, with the nightly check', '/admin/payments', async (page) => { await expect(page.getByText('3 to look at.')).toBeVisible(); }],
+  ['Payments, with the nightly check', '/admin/payments', async (page) => { await expect(page.getByText(/3 to look at\.|^To sort out/)).toBeVisible(); }],
   ['Payments, a member open with refund and mark paid', '/admin/payments', async (page) => { await press(page, /Halimah/); await unfold(page, 'Mark membership paid'); await unfold(page, 'Refund payment'); }],
   ['Payments, early-exit fee', '/admin/payments', async (page) => { await press(page, /Yusuf/); await unfold(page, 'Record fee collected'); await unfold(page, 'Waive fee'); }],
   ['Payments, as an admin', '/admin/payments', (page) => press(page, /Halimah/), 'admin'],
@@ -84,7 +94,7 @@ const states = [
     const csv = await readFile(await file.path(), 'utf8');
     if (!/^﻿?"Record","Member"/.test(csv) || !csv.includes('"th01-first"')) throw new Error('The CSV is missing its header or a payment');
   }],
-  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', (page) => press(page, new RegExp('^' + name))]),
+  ...filters.map((name) => [`Payments, ${name}`, '/admin/payments', async (page) => { await paymentLists(page); await press(page, new RegExp('^' + name)); }]),
   ['Second step, code asked', '/admin/members', async (page) => { await expect(page.getByLabel(/code/i).first()).toBeVisible(); }, 'first'],
 ];
 
@@ -118,6 +128,7 @@ async function state(name, pathname, steps, who, width) {
   let main;
   try { main = await capture(origins.main, 'plain', true); } catch (error) { rows.push({ state: name, width, look: 'main', problems: ['could not reach: ' + error.message.split('\n')[0]] }); return; }
   await save(file + '-main', main.image);
+  let before = main.texts; // how much text there is to read; a Plain changed on purpose is the new measure
   for (const [look, origin, choice] of [['plain (off)', origins.off, 'dusk'], ['plain', origins.on, 'plain'], ['dawn', origins.on, 'dawn'], ['dusk', origins.on, 'dusk']]) {
     const problems = [];
     try {
@@ -128,9 +139,10 @@ async function state(name, pathname, steps, who, width) {
         const changed = await diff(main.image, got.image);
         if (changedOnPurpose('admin', `${width} ${name}`)) {
           if (!plainOk(changed.changed, true)) problems.push('listed as changed on purpose, but identical to main');
-          problems.push(...got.low.map((l) => 'painted contrast ' + l));
+          before = got.texts;
+          problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts));
         } else if (changed.changed) problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${(await diff(main.image, (await capture(origins.main, 'plain', false)).image)).changed}`);
-      } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, main.texts));
+      } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, before));
       problems.push(...got.axe.map((a) => 'axe ' + a), ...got.errors.filter((e) => !main.errors.includes(e)).map((e) => 'page error ' + e));
       if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
     } catch (error) { problems.push('could not reach: ' + error.message.split('\n')[0]); }

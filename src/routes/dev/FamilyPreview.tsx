@@ -48,7 +48,7 @@ export function FamilyPreview() {
     ]);
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
-      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null }],
+      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null, joinedAt: '2026-12-20T09:00:00Z' }],
     });
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     return qc;

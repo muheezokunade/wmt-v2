@@ -64,7 +64,7 @@ describe('Admin pages ask owners and admins for a second step (F-10)', () => {
 
   it('a member is not asked (the page itself says it is for owners and admins)', async () => {
     open('member');
-    expect(await screen.findByText('Only the Space owner and admins can read problem reports.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can read problem reports.')).toBeTruthy();
     expect(mfa.assuranceLevel).not.toHaveBeenCalled();
   });
 

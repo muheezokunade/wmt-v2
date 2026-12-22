@@ -6,7 +6,8 @@ import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
 import { VoiceNotes } from '../community/VoiceNotes';
-import { voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
+import { AuthContext } from '../../lib/auth';
+import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
 
 const base = '/dev/community';
@@ -31,7 +32,8 @@ const named: CommunityPost & { belt: string; family_name: string; saved: boolean
   me: false, followed: false, reaction_count: 12, reacted: true, reply_count: 6,
   belt: 'green', family_name: 'Al-Noor', saved: true, newest_reply: { author: 'Bilal', body: 'MashaAllah, that’s the push I needed.' },
 };
-/** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. */
+const VOICE_USER = { id: 'me', email: 'member@example.test' };
+/** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. STAR-NOTE: `?starred` has her note starred. */
 function VoiceNotesPreview() {
   const qc = useQueryClient();
   const params = new URLSearchParams(window.location.search);
@@ -47,10 +49,14 @@ function VoiceNotesPreview() {
   if (!qc.getQueryData(voiceNotesKey('sample'))) {
     qc.setQueryData(voiceNotesKey('sample'), { pages: [{ notes, more: false, can_remove: params.get('as') === 'admin' }], pageParams: [null] });
   }
+  qc.setQueryDefaults(starredKey('sample', VOICE_USER.id), { staleTime: Infinity });
+  if (!qc.getQueryData(starredKey('sample', VOICE_USER.id))) qc.setQueryData(starredKey('sample', VOICE_USER.id), params.has('starred') ? ['n2'] : []);
   return (
     <>
       <TabHeader title="Community" subline="Your family and all of WMT" unread={0} />
-      <div style={{ padding: '16px var(--page-x) 96px' }}><VoiceNotes spaceId="sample" /></div>
+      <AuthContext.Provider value={{ status: 'signed-in', user: VOICE_USER }}>
+        <div style={{ padding: '16px var(--page-x) 96px' }}><VoiceNotes spaceId="sample" /></div>
+      </AuthContext.Provider>
     </>
   );
 }
