@@ -141,7 +141,7 @@ describe('Family space (D-07)', () => {
         members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: false, pct: m.userId === zainab ? 100 : 40, quiet_days: i === 1 ? 3 : 0 })),
       });
     };
-    const note = { id: 'note-1', kind: 'buddy_note', status: 'open', member_id: zainab, owner_id: TEST_USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), due_at: new Date().toISOString() };
+    const note = { id: 'note-1', kind: 'buddy_note', status: 'open', member_id: zainab, owner_id: TEST_USER.id, day: new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(Date.now() - 86_400_000), due_at: new Date().toISOString() };
     const view = renderApp('/community?tab=family');
     seed(view, [note]);
     const button = await screen.findByRole('link', { name: 'Voice note for Zainab' });
