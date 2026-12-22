@@ -26,7 +26,7 @@ export function Sheet({ title, children, onClose, closeLabel = 'Got it' }: {
       return;
     }
     if (e.key !== 'Tab') return;
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea') ?? [])];
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('button:enabled, a[href], input:enabled, select:enabled, textarea:enabled') ?? [])];
     if (!items.length) return;
     const i = items.indexOf(document.activeElement as HTMLElement);
     const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : i === items.length - 1 ? 0 : i + 1;

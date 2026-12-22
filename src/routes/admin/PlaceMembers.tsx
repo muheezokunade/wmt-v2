@@ -17,10 +17,12 @@ export function PlaceMembers({ members, families, busy, error, onPlace }: {
 
   return (
     <>
-      <div className={s.need}>
-        <p>{n} {n === 1 ? 'member has' : 'members have'} no family yet</p>
-        <Button onClick={() => setOpen(true)}>Place {n === 1 ? 'this member' : 'them'}</Button>
-      </div>
+      {n > 0 && (
+        <div className={s.need}>
+          <p>{n} {n === 1 ? 'member has' : 'members have'} no family yet</p>
+          <Button onClick={() => setOpen(true)}>Place {n === 1 ? 'this member' : 'them'}</Button>
+        </div>
+      )}
       {open && (
         <Sheet title={n ? `${n} ${n === 1 ? 'member has' : 'members have'} no family yet` : 'Everyone has a family'} closeLabel="Done" onClose={() => setOpen(false)}>
           {withRoom.length === 0 && n > 0 && <p>Every family is full. Close this and create a new one first.</p>}

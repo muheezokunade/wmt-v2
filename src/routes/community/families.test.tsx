@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as families from '../../lib/families';
@@ -207,6 +207,16 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.selectOptions(pick, 'fam-2');
     await user.click(screen.getByRole('button', { name: 'Place Bilal' }));
     await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-2', 'n1'));
+  });
+
+  it('M-59: after the last one is placed, the notice goes and the sheet says so', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }] });
+    await user.click(await screen.findByRole('button', { name: 'Place this member' }));
+    act(() => { view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] }); });
+    expect(await screen.findByRole('dialog', { name: 'Everyone has a family' })).toBeTruthy();
+    expect(screen.queryByText(/0 members/)).toBeNull();
   });
 
   it('M-59: says nothing when everyone has a family', async () => {
