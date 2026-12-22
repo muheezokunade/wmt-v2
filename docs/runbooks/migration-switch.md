@@ -91,9 +91,32 @@ This replaces "On 1 Jan". Everyone still on the old app moves after its day lock
 7. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
 
 **Needs its own yes from Muheez, because it touches the old app or members**
-- Deactivating the moved members' old accounts, so nobody ticks in two places (done for the beta families).
+- ~~Deactivating the moved members' old accounts~~: Muheez said yes on 22 Dec, once the compare matches. See "Closing their old accounts" below.
 - Pointing the old app's sign-up at the new one once the new sign-up is open.
 - Whether 30 Dec is a free day for the members who just moved.
+
+#### Closing their old accounts (Muheez said yes on 22 Dec)
+
+So nobody ticks in two places. **Only after step 5's compare matches**, never before the move: an account that's already closed comes into v2 as `left`. About 50 members, five minutes, two SQL editors, nothing to install.
+
+1. **v2 production, SQL editor:** paste and run [`scripts/migration/close-old-list.sql`](../../scripts/migration/close-old-list.sql). It only reads. It gives one row: `members` (about 50) and `old_ids`, a list of ids in `{…}` with no names or emails. It lists only accounts this night's move linked between 23:00 and 08:00 Lagos that are still active in the old app, and leaves out admins. The beta families, moved on 20 Dec, are never in it.
+2. **Copy the `old_ids` cell** as it is, from `{` to `}`. Don't paste it anywhere else.
+3. **Old app, SQL editor:** open [`scripts/migration/close-old-accounts.sql`](../../scripts/migration/close-old-accounts.sql), put the cell in place of `PASTE_OLD_IDS_HERE` (inside the quotes), and run it. It gives `closed`, which should equal step 1's `members`. Running it twice closes nothing more.
+4. **What they see in the old app:** the old app's own "Cohort Access Paused" screen, with Sign out. It's what the old app's Deactivate shows. Unlike that button, this ends no buddy pair and sends no notification.
+
+**Undo for one member.** First, in v2 production, find her old id from her email:
+
+```sql
+-- undo-lookup
+select m.old_id from migration.id_map m join auth.users a on a.id = m.new_id
+ where m.old_table = 'users' and lower(a.email) = lower('THEIR_EMAIL');
+```
+
+Then, in the old app: `update public.users set is_active = true where id = 'OLD_ID' returning is_active;`
+
+**On 1 January**, after that night's move, do the same with the window in step 1 changed to that night's.
+
+Proved on throwaway databases with made-up accounts: `scripts/migration/close-old-accounts.test.sh`. That covers the night's members, an admin, a beta member, an unmoved member, one already closed, one moved after the window, running it twice, and the undo.
 
 **On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`** and **moved_before `2027-01-01`**, after a rehearsal and Muheez's yes. It moves anyone who signed up in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
 
