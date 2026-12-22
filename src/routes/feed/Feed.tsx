@@ -158,7 +158,7 @@ export function FeedCard({
       {report && (
         <form className={s.form} onSubmit={sendReport}>
           <label htmlFor={'reason-' + post.id}>Reason for reporting</label>
-          <small id={'reason-' + post.id + '-h'}>Only the moderators see your report.</small>
+          <small id={'reason-' + post.id + '-h'}>Only the group's owner, admins and moderators see your report.</small>
           <textarea
             id={'reason-' + post.id}
             aria-describedby={'reason-' + post.id + '-h'}
