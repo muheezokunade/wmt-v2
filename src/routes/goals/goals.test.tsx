@@ -103,8 +103,8 @@ describe('Goals tab (D-01)', () => {
     const user = userEvent.setup();
     withGoals('/goals', { [JAN]: [GOAL] });
     expect(await screen.findByText('1 goal this month')).toBeTruthy();
+    expect(await screen.findByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
-    expect(screen.getByText('You can change or drop goals between noon Sun 31 Jan and noon Mon 1 Feb. You can add a goal or an action any time.')).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
     expect(screen.getByText('Must do')).toBeTruthy();
     // N-38: 16 days out there is nothing to look back on, so one quiet line. N-41: how much of the month has gone.
