@@ -21,6 +21,8 @@ describe('Report a problem (Dec-58)', () => {
     await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
     const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
     expect(within(sheet).getByText(/the screen you were on \(Today\), the app version and the time/)).toBeTruthy();
+    // WHATS-THIS (Dec-35): the field has its short explainer.
+    expect(within(sheet).getByRole('button', { name: 'About What happened?' })).toBeTruthy();
     const send = within(sheet).getByRole('button', { name: 'Send report' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     await user.type(within(sheet).getByLabelText('What happened?'), 'Fajr did not stay ticked.');

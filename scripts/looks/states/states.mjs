@@ -105,8 +105,8 @@ export const areas = {
     ['month recap', S + 'recap/2026-11-01', { steps: (page) => expect(page.getByText('24').first()).toBeVisible() }],
     ['month so far', S + 'recap/2026-11-01?early', {}],
     ['month recap, review filled', S + 'recap/2026-11-01?review', { steps: (page) => expect(page.getByLabel('What worked this month?')).toHaveValue(/Fajr/) }],
-    ['month recap, couldn’t save', S + 'recap/2026-11-01?review', { api: { 'rpc/save_month_review': 'fail' }, steps: async (page) => { await press(page, 'Save review'); await expect(page.getByText("We couldn't save it.")).toBeVisible(); } }],
-    ['year Wrapped', S + 'wrapped/2026', { steps: (page) => expect(page.getByText('belts reached')).toBeVisible() }],
+    ['month recap, couldn’t save', S + 'recap/2026-11-01?review', { api: { 'rpc/save_month_review': 'fail' }, steps: async (page) => { await press(page, 'Next'); await press(page, 'Next'); await press(page, 'Save review'); await expect(page.getByText("We couldn't save it.")).toBeVisible(); } }],
+    ['year Wrapped', S + 'wrapped/2026', { steps: async (page) => { for (let i = 0; i < 5; i++) await press(page, 'Next'); await expect(page.getByText('belt reached')).toBeVisible(); } }],
     ['year Wrapped, big numbers', S + 'wrapped/2026?long', {}],
   ],
   'long text': [

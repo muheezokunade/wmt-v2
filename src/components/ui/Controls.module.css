@@ -81,6 +81,9 @@
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .ringTrack { stroke: var(--line); }
 .ringFill { stroke: currentColor; stroke-linecap: round; }
+/* N-31: a result's colour, not the pillar's. */
+.toneHit { color: var(--look-accent-text, var(--accent)); }
+.toneMissed { color: var(--danger); }
 .ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); }
 
 /* FieldHelp: a label, a "What's this?" on the right, and the explanation under both */
