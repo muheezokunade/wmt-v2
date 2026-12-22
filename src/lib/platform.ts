@@ -63,7 +63,7 @@ const MESSAGES: Record<string, string> = {
   not_open: 'It’s already paused.',
   not_paused: 'It’s already open.',
   nothing_asked: 'This has already been answered.',
-  has_paying_members: 'Members have paid there, so its price can’t be taken away. Pause the Space instead.',
+  has_paying_members: 'Members have paid there, so its price can’t be taken away. Pause the group instead.',
 };
 export function platformMessage(error: unknown): string {
   const text = typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';

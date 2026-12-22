@@ -21,6 +21,10 @@ describe('Plain, changed on purpose', () => {
     const found = [...names].filter((name) => changedOnPurpose('states', name, 'refs/pull/636/merge'));
     expect(found).toHaveLength(10);
   });
+  it('#746 names real states', () => {
+    const names = Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`));
+    expect(names.filter((name) => changedOnPurpose('states', name, 'refs/pull/746/merge'))).toHaveLength(17);
+  });
   it('#669 names the Pause page only', () => {
     expect(changedOnPurpose('pages', 'member-pause', 'refs/pull/669/merge')).toBe(true);
     expect(changedOnPurpose('pages', 'member-today', 'refs/pull/669/merge')).toBe(false);

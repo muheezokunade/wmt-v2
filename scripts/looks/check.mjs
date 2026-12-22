@@ -310,7 +310,7 @@ async function capture({ origin, pathname, steps, label, expected, size, checkAx
     const shown = await page.locator('html').getAttribute('data-look');
     if (expected !== null && shown !== expected) throw new Error(`Expected ${expected}, got ${shown}`);
     const routeActual = new URL(page.url()).pathname;
-    if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+    if (pathname === '/dev/crash') await expect(page.getByRole('heading', { name: 'Sorry, something went wrong' })).toBeVisible();
     if (routeActual !== new URL(pathname, origin).pathname) throw new Error(`Unexpected redirect to ${routeActual}`);
     if (useSession) await assertSignedInScreen(page, pathname);
     else await assertTodayPreviewState(page, pathname);

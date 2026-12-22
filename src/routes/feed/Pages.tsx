@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, Comment, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -549,7 +549,7 @@ export function SavedView({ posts, write, base = '/community' }: { posts: PhotoP
       <SubHeader title="Saved posts" subline="Only you see these" backTo={base} />
       <div className={`${s.body} ${s.feed}`}>
         {posts.length ? posts.map((post) => <FeedCard key={post.id} post={post} write={write} base={base} />)
-          : <p>Nothing saved yet. Tap Save on a post to keep it here.</p>}
+          : <EmptyState art="saved" action={<ButtonLink variant="secondary" to={base}>Go to Community</ButtonLink>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>}
       </div>
     </>
   );

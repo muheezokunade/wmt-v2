@@ -21,6 +21,19 @@ describe('Year Wrapped (G-13)', () => {
     expect(screen.getByText(/of 30 goals hit/)).toBeTruthy();
   });
 
+  it('M-36: counts one of anything as one, and a year with no days yet has nothing to share', async () => {
+    const view = renderApp('/goals/wrapped/2027');
+    const key = ['wrapped', TEST_SPACE.id, TEST_USER.id, 2027];
+    const year = { year: 2027, days_on_track: 1, days_counted: 2, perfect_days: 1, best_streak: 1, xp: 5, belts: [], goals_set: 1, goals_hit: 0 };
+    view.queryClient.setQueryData(key, year);
+    expect(await screen.findByText('of 2 days on track')).toBeTruthy();
+    const lines = screen.getAllByRole('listitem').map((li) => li.textContent);
+    expect(lines).toEqual(expect.arrayContaining(['1 day, your longest run on track', '1 perfect day', '0 of 1 goal hit']));
+    view.queryClient.setQueryData(key, { ...year, days_on_track: 0, days_counted: 0 });
+    expect(await screen.findByText('Your 2027 Wrapped fills in as you go.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share my year' })).toBeNull();
+  });
+
   it('shares the year as a card (CARD-02)', async () => {
     const user = userEvent.setup();
     const view = renderApp('/goals/wrapped/2027');

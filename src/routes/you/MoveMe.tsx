@@ -49,7 +49,7 @@ export function MoveMe({ spaceId, userId }: { spaceId: string; userId: string })
   const canAsk = status === 'none';
   return (
     <section className={s.section} aria-labelledby="move-h">
-      <h2 id="move-h">{status === 'moved' ? 'The old app' : 'Still on the old app?'}</h2>
+      <h3 id="move-h">{status === 'moved' ? 'The old app' : 'Still on the old app?'}</h3>
       {status === 'none' && (
         <p className={s.help}>
           Move your goals, coins, belt and history here in one tap. Your old account then becomes read-only, so

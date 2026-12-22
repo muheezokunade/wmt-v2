@@ -76,7 +76,9 @@ const squeezed = () => {
     if (!text || !parent || parent.closest('svg, script, style, option, [aria-hidden="true"]') || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2);
+    // A long post shows its first lines and a "see more" button right after them: the lines behind it aren't lost.
+    const more = parent.matches('[data-clamped]') && parent.nextElementSibling?.matches('button') ? parent.getBoundingClientRect() : null;
+    const rects = [...range.getClientRects()].filter((r) => r.width > 2 && r.height > 2 && !(more && r.top > more.bottom - r.height / 2));
     if (!rects.length) continue;
     const style = getComputedStyle(parent);
     if (style.clipPath !== 'none' || (parent.offsetWidth <= 2 && parent.offsetHeight <= 2)) continue; // For screen readers only.

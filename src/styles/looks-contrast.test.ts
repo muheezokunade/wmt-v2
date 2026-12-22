@@ -88,16 +88,12 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
     return f.map((v, i) => Math.round((v * alpha + g[i]! * (1 - alpha)) * 255).toString(16).padStart(2, '0')).join('');
   };
 
-  it('A11Y-COMPOSE-1: Publish is drawn in --look-orange-ink, which meets 4.5:1 on the orange', () => {
-    const [, plainOrange = ''] = /background: var\(--look-orange, #([0-9a-f]{6})\);/.exec(rule('.publish')) ?? [];
-    const [, plainInk = ''] = /color: var\(--look-orange-ink, #([0-9a-f]{6})\);/.exec(rule('.publish')) ?? [];
-    expect(ratio(brightness(plainInk), brightness(plainOrange)), 'plain: Publish').toBeGreaterThanOrEqual(4.5);
-    expect(orange).toBe('ff742c');
+  it('A11Y-COMPOSE-1, N-01: Publish is the app’s one main button, and its words meet 4.5:1', () => {
+    expect(rule('.publish')).toMatch(/background: var\(--look-primary, var\(--ink\)\);\n {2}color: var\(--look-primary-ink, var\(--surface\)\);/);
     for (const look of ['dawn', 'dusk']) {
       const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
-      const ink = hex(palette, 'look-orange-ink');
-      expect(ink, `${look}: --look-orange-ink`).toBeDefined();
-      expect(ratio(brightness(ink!), brightness(orange)), `${look}: Publish`).toBeGreaterThanOrEqual(4.5);
+      const [ground, ink] = ['look-primary', 'look-primary-ink'].map((name) => /^(?:#fff)$/.test(new RegExp(`--${name}: ([^;]+);`).exec(palette)?.[1] ?? '') ? 'ffffff' : hex(palette, name));
+      expect(ratio(brightness(ink!), brightness(ground!)), `${look}: Publish`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

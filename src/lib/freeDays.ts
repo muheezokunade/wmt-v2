@@ -28,7 +28,7 @@ const FAILURES: Record<string, string> = {
   day_passed: 'That day has already started. Free days can be added for today or later, and removed while still ahead.',
   already_free: 'That day is already a free day.',
   reason_needed: 'Say why, for example "Eid al-Fitr".',
-  not_allowed: 'Only the Space owner and admins can change free days.',
+  not_allowed: 'Only the group owner and admins can change free days.',
 };
 export function freeDayMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');

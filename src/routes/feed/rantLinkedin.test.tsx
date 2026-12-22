@@ -35,7 +35,7 @@ describe('RANT-LINKEDIN: the counts line', () => {
   it('RANT-LINKEDIN: "You and N others" once she has reacted, the count otherwise', () => {
     expect(reactionLine('rant', 12, true)).toBe('You and 11 others felt this');
     expect(reactionLine('dua', 2, true)).toBe('You and 1 other prayed');
-    expect(reactionLine('wins', 1, true)).toBe('You said MashaAllah');
+    expect(reactionLine('wins', 1, true)).toBe('You said Maa shaa Allaah');
     expect(reactionLine('deeds', 3, false)).toBe('3 people tried this');
   });
 
@@ -51,9 +51,9 @@ describe('RANT-LINKEDIN: the post card', () => {
     render(<MemoryRouter><FeedCard post={post} write={vi.fn(async () => {})} /></MemoryRouter>);
     const card = within(screen.getByRole('article'));
     expect(card.getByText('Win')).toBeTruthy();
-    expect(card.getByText('You and 11 others said MashaAllah')).toBeTruthy();
+    expect(card.getByText('You and 11 others said Maa shaa Allaah')).toBeTruthy();
     expect(card.getByRole('button', { name: '6 comments' })).toBeTruthy();
-    for (const name of ['MashaAllah', 'Comment', 'Share', 'Save']) expect(card.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Maa shaa Allaah', 'Comment', 'Share', 'Save']) expect(card.getByRole('button', { name })).toBeTruthy();
     expect(card.getByText('MashaAllah!')).toBeTruthy();
   });
 
@@ -92,6 +92,14 @@ describe('RANT-LINKEDIN: the feed', () => {
     await userEvent.click(start.getByRole('button', { name: "Du'a" }));
     expect(onCompose).toHaveBeenLastCalledWith('dua');
     expect(start.getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
+  });
+
+  it('N-05: an empty wall offers to write its first post, of its own kind', async () => {
+    const onCompose = vi.fn();
+    render(<MemoryRouter><FeedView kind="dua" me={{ firstName: 'Aisha', initials: 'A' }} onCompose={onCompose} savedTo="/community/saved"
+      feed={{ ...feed, posts: [] }} write={vi.fn(async () => {})} page={1} onPage={() => {}} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Write the first post' }));
+    expect(onCompose).toHaveBeenLastCalledWith('dua');
   });
 
   it('RANT-LINKEDIN: Community opens on All, as pills, and asks the feed for all kinds', async () => {

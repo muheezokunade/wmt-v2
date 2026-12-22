@@ -54,8 +54,8 @@ for (const look of LOOKS) {
     await noContrastFailures(page);
 
     await page.goto('/dev/you/slept-off');
-    await expect(page.getByText(/Halimah · /)).toBeVisible();
-    await checkScreen(page, testInfo, seen, `slept-off-admin-${look}`, 'I slept off');
+    await expect(page.getByText(/Halimah reopened /)).toBeVisible();
+    await checkScreen(page, testInfo, seen, `slept-off-admin-${look}`, 'Slept-off days');
     await noContrastFailures(page);
     expect(seen.pageErrors).toEqual([]);
   });
@@ -71,7 +71,7 @@ test('D-21: use I slept off on a missed day and tick it', async ({ page }, testI
   const seen = watch(page);
   await signIn(page);
   await page.goto('/you/grace');
-  await expect(page.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your recent days' })).toBeVisible();
   const offer = page.getByRole('button', { name: 'I slept off', exact: true });
   if (!(await offer.first().isVisible().catch(() => false))) {
     // Already spent this month (an earlier run): the button is gone and history says so.

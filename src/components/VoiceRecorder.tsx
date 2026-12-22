@@ -298,19 +298,24 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
 
   return (
     <div className={s.recorder}>
-      {audience && <p className={s.audience}>{audience}</p>}
       <div className={s.time} role="timer" aria-label={`Recorded ${formatDuration(Math.floor(elapsed))}`}>
         {formatDuration(Math.floor(elapsed))}
       </div>
-      <div className={s.of}>of {formatDuration(targetSeconds)}</div>
-      {/* UI audit finding 32: before anything is recorded, a flat line, not bars that look recorded. */}
-      <div className={s.wave} aria-hidden="true">
-        {phase === 'idle' || phase === 'starting' || phase === 'blocked' ? (
-          <span className={s.flat} />
-        ) : (
-          bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)
-        )}
-      </div>
+      {/* N-30: say whether the length is the least or the most. */}
+      <div className={s.of}>{minSeconds >= targetSeconds ? `At least ${formatDuration(targetSeconds)}` : `Up to ${formatDuration(maxSeconds)}`}</div>
+      {/* N-23, N-30: no empty waveform (it read as a stray dash) until there's something recorded to draw. */}
+      {!(phase === 'idle' || phase === 'starting' || phase === 'blocked') && (
+        <div className={s.wave} aria-hidden="true">
+          {bars.map((bar, i) => <span key={i} className={bar.done ? s.done : undefined} style={{ height: bar.height }} />)}
+        </div>
+      )}
+      {/* N-23: who will hear it, in a strip right above the record button. */}
+      {audience && (
+        <p className={s.audience}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7" /><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>
+          {audience}
+        </p>
+      )}
 
       <div className={s.controls}>
         <button
@@ -331,9 +336,13 @@ export function VoiceRecorder({ targetSeconds, minSeconds = targetSeconds, maxSe
             <span className={playing ? s.pause : s.play} />
           </button>
         ) : (
-          <button type="button" className={s.big} aria-label="Start recording" onClick={() => void start()} disabled={phase === 'starting'}>
-            <span className={s.dot} />
-          </button>
+          <span className={s.bigWrap}>
+            <button type="button" className={s.big} aria-label="Start recording" onClick={() => void start()} disabled={phase === 'starting'}>
+              <span className={s.dot} />
+            </button>
+            {/* N-30: the red button says what it does. */}
+            <span className={s.bigLabel} aria-hidden="true">Tap to record</span>
+          </span>
         )}
         <button
           type="button"

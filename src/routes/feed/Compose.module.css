@@ -18,10 +18,10 @@
   min-height: var(--tap);
   padding: 0 20px;
   border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--look-orange, #e0703d);
-  /* Dark ink on the orange in every look: white was 2.69:1 in Dawn and Dusk, 3.2:1 in Plain. */
-  color: var(--look-orange-ink, #16191f);
+  /* N-01: the app's one main button. */
+  border-radius: var(--radius-button);
+  background: var(--look-primary, var(--ink));
+  color: var(--look-primary-ink, var(--surface));
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: 700;
