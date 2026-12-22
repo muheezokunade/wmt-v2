@@ -43,7 +43,7 @@ export function Component() {
               <h2 className={s.closedTitle}>{name ? `${name} isn’t open to tick` : 'That day isn’t open to tick'}</h2>
               <p className={s.help}>
                 {query.error ? sleptOffMessage(query.error)
-                  : 'A day you reopen with “I slept off” stays open until 11pm that night. After that it’s closed, and it stays as it was worked out.'}
+                  : 'A day you reopen with “I slept off” stays open until the day closes that night, and for at least an hour. After that it’s closed, and it stays as it was worked out.'}
               </p>
               <p className={s.help}>Anything still owed for a missed day is on Today.</p>
               <div className={s.closedActions}>
