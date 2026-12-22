@@ -28,12 +28,13 @@ function show(status: 'suspended' | 'archived', runs: string | null = 'Aisha', o
 describe('a paused or closed group', () => {
   it('paused: names who runs it, and says what its button does', () => {
     show('suspended');
-    expect(screen.getByText('For the reason, ask Aisha, who runs it.')).toBeTruthy();
+    expect(screen.getByText('For the reason, ask Aisha, who runs it. If you can’t reach them, message WMT.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
     expect(screen.getByRole('button', { name: 'See if it’s open' })).toBeTruthy();
   });
   it('paused: still reads well when the name isn’t known', () => {
     show('suspended', null);
-    expect(screen.getByText('For the reason, ask the person who runs it.')).toBeTruthy();
+    expect(screen.getByText('For the reason, ask the person who runs it. If you can’t reach them, message WMT.')).toBeTruthy();
   });
   it('paused, for its owner: why, and WMT first', () => {
     show('suspended', null, [wmt], 'owner');
@@ -57,12 +58,13 @@ describe('a paused or closed group', () => {
   it('closed by its owner, for a member: their record is kept, and only the owner can open it', () => {
     show('suspended', 'Aisha', [wmt], 'member', true);
     expect(screen.getByText(/Your record is kept/)).toBeTruthy();
-    expect(screen.getByText('If you have a question, ask Aisha, who runs it.')).toBeTruthy();
+    expect(screen.getByText('If you have a question, ask Aisha, who runs it. If you can’t reach them, message WMT.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open it again' })).toBeNull();
   });
   it('closed: leads to WMT 2027 and to WMT itself', () => {
     show('archived');
     expect(screen.getByRole('heading', { name: 'Sample Circle has closed' })).toBeTruthy();
+    expect(screen.getByText(/you won’t be charged for it again\. If you’d like to know why it closed/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
     expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
   });

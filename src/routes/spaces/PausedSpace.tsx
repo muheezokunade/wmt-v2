@@ -36,7 +36,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
       documentTitle={closed || byOwner.data ? 'Group closed' : 'Group paused'}
       title={closed ? `${space.name} has closed` : byOwner.data ? `${space.name} is closed for now` : `${space.name} is paused`}
       compactTitle
-      lead={closed ? 'Your record is kept. If you have a question about a payment or anything else, message WMT.' : mine ? 'You closed your group. Nobody can use it, and nothing is missed or charged. Everything in it is kept.' : byOwner.data ? 'Your record is kept. Days don’t count while it’s closed: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}
+      lead={closed ? 'Your record is kept, and you won’t be charged for it again. If you’d like to know why it closed, or have a question about a payment, message WMT.' : mine ? 'You closed your group. Nobody can use it, and nothing is missed or charged. Everything in it is kept.' : byOwner.data ? 'Your record is kept. Days don’t count while it’s closed: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}
       footer={
         <>
           <button type="button" onClick={async () => { await signOut(); navigate('/signin', { replace: true }); }}>Sign out</button>
@@ -46,7 +46,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
       }
     >
       {error && <p className={s.error} role="alert">{error}</p>}
-      {!closed && !byOwner.isLoading && <p className={s.lead}>{mine ? 'When you open it again, everyone is told, and each payment date moves on by the time it was closed.' : byOwner.data ? `If you have a question, ask ${runs ? `${runs}, who runs it` : 'the person who runs it'}.` : owns ? `WMT paused your group${why ? `. The reason: ${why.replace(/[.\s]+$/, '')}` : ''}. If you have a question, or something to tell us, message us and we’ll reply.` : runs ? `For the reason, ask ${runs}, who runs it.` : 'For the reason, ask the person who runs it.'}</p>}
+      {!closed && !byOwner.isLoading && <p className={s.lead}>{mine ? 'When you open it again, everyone is told, and each payment date moves on by the time it was closed.' : byOwner.data ? `If you have a question, ask ${runs ? `${runs}, who runs it` : 'the person who runs it'}. If you can’t reach them, message WMT.` : owns ? `WMT paused your group${why ? `. The reason: ${why.replace(/[.\s]+$/, '')}` : ''}. If you have a question, or something to tell us, message us and we’ll reply.` : runs ? `For the reason, ask ${runs}, who runs it. If you can’t reach them, message WMT.` : 'For the reason, ask the person who runs it. If you can’t reach them, message WMT.'}</p>}
       <div className={s.actions}>
         {mine && <button type="button" className={s.button} disabled={busy} onClick={() => void reopen()}>{busy ? 'Opening…' : 'Open it again'}</button>}
         {asks && !byOwner.isLoading && <Link className={s.button} to="/contact">Contact WMT</Link>}
@@ -54,8 +54,9 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
           <button key={x.id} type="button" className={`${s.button} ${first ? s.glassButton : ''}`} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>{x.slug === 'wmt' ? 'Go to the main WMT group' : `Open ${x.name}`}</button>
         ))}
         {closed && !open.some((x) => x.slug === 'wmt') && <JoinLink className={`${s.button} ${open.length ? s.glassButton : ''}`} />}
-        {closed && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
         {!closed && !mine && <button type="button" className={`${s.button} ${open.length || asks ? s.glassButton : ''}`} onClick={onRefresh}>See if it’s open</button>}
+        {/* N-148: a way to reach someone. The person who runs it is only named: their number is theirs to give. */}
+        {(closed || (!owns && !byOwner.isLoading)) && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
       </div>
     </AuthScreen>
   );
