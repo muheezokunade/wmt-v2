@@ -13,7 +13,6 @@ import s from './Goals.module.css';
 const nightAhead = (year: number) => year === 2027 && Date.now() < Date.parse('2026-12-30T20:30:00Z');
 const Night = () => <Link to="/goal-setting-night" className={s.inlineLink}>Goal-Setting Night, Wed 30 Dec</Link>;
 
-/** The Year tab while writing year goals here is off (N-39): what the year's goals are, and something to do next. */
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
  * change nothing on Today; only the member sees them. Design 2 (Muheez, 22 Dec): she can always write, see and change
