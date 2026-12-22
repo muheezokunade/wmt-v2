@@ -5,9 +5,9 @@ import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNot
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
-import { initials } from '../../lib/families';
 import { FileError, uploadFile, useFileLink } from '../../lib/files';
-import { BAIL_COST, bailOutMissItem, dueText, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
+import { BAIL_COST, bailOutMissItem, dueWhen, missMessage, naira, shrinkImage, submitMissItem, useMissItem, awaitsCheck, submitMissItemWhatsapp, useWhatsappNotes } from '../../lib/missed';
+import { useMyDay } from '../../lib/today';
 import { useProfile } from '../../lib/you';
 import { formatTimeIn } from '../../lib/time';
 import s from './MissItem.module.css';
@@ -78,6 +78,8 @@ export function Component() {
   const [spending, setSpending] = useState(false);
   const whatsapp = useWhatsappNotes(item.data && item.data.kind !== 'donation' ? item.data.space_id : undefined);
   const timeZone = profile.data?.time_zone ?? 'Africa/Lagos';
+  // N-24: her coin balance, beside what coins would clear.
+  const coins = useMyDay(item.data?.space_id ?? '', item.data ? (auth.user?.id ?? null) : null).data?.stats.coins;
 
   async function done() {
     await queryClient.invalidateQueries({ queryKey: ['miss-items'] });
@@ -107,9 +109,10 @@ export function Component() {
   const forMe = !mine && it.member_id === auth.user?.id;
   const sent = it.status === 'submitted' || it.status === 'confirmed';
   const name = it.member?.first_name ?? 'your buddy';
-  const due = dueText(it.due_at, timeZone);
+  const { when: due, left } = dueWhen(it.due_at, timeZone);
   const overdue = Date.parse(it.due_at) <= Date.now() && !it.held;
   const cost = BAIL_COST[it.kind];
+  const short = cost !== null && coins !== undefined && coins < cost;
 
   async function onVoice(recording: Recording) {
     setError(null);
@@ -170,24 +173,28 @@ export function Component() {
   const subline =
     it.kind === 'donation' ? 'For a missed day' : forMe ? 'From your buddy' : it.kind === 'buddy_note' ? `To ${name} · buddy note` : 'Your reflection';
   const contextTitle = mine || forMe ? 'You missed a day' : `${name} missed a day`;
+  // UX pass (#762): once it's late, "was due today, 9:00am (overdue)", so "overdue" never sits alone on a line.
+  const late = overdue && it.status === 'open';
   const contextLine =
     it.kind === 'donation'
-      ? `${naira(it.amount_kobo ?? 0)} to a charity · proof by ${due}`
-      : `${Math.round((it.min_seconds ?? 0) / 60)}-minute ${it.kind === 'buddy_note' ? 'buddy note' : 'voice note'} · due by ${due}`;
+      ? `${naira(it.amount_kobo ?? 0)} to a charity · proof ${late ? `was due ${due} (overdue)` : `by ${due}`}`
+      : `${Math.round((it.min_seconds ?? 0) / 60)}-minute ${it.kind === 'buddy_note' ? 'buddy note' : 'voice note'} · ${late ? `was due ${due} (overdue)` : `due ${due}`}`;
 
   return (
     <>
       <SubHeader title={title} subline={subline} backTo={back} />
       <div className={s.body}>
         <div className={s.context}>
+          {/* N-23: a clock, for what's due, instead of her own initials. */}
           <span className={s.avatar} aria-hidden="true">
-            <span className={s.face}>{initials(mine || forMe ? (profile.data?.first_name ?? null) : (it.member?.first_name ?? null))}</span>
+            <svg className={s.clock} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
           </span>
           <div>
             <div className={s.contextTitle}>{contextTitle}</div>
             <div className={s.contextLine}>
               {(it.status === 'open' || it.status === 'submitted') && contextLine}
-              {overdue && it.status === 'open' ? ' · overdue' : ''}
+              {/* M-27: how long is left, unless it's waiting on a pardon. */}
+              {it.status === 'open' && !it.held && left ? ` (${left})` : ''}
               {it.held && it.status === 'open' ? ' · waits for the pardon panel' : ''}
             </div>
           </div>
@@ -236,14 +243,7 @@ export function Component() {
               </p>
             </div>
             )}
-            {(whatsapp.data || awaitsCheck(it)) && <h2 className={s.h2}>{awaitsCheck(it) ? 'Or record it here instead' : 'Record here'}</h2>}
-            <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
-            {whatsapp.data && it.status === 'open' && (
-              <div className={s.other}>
-                <p className={s.help}>Or send it in the WMT WhatsApp group. An admin checks it there.</p>
-                <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
-              </div>
-            )}
+            {/* N-23: what to say comes first, then the recorder, then the other way to send it. */}
             <h2 className={s.h2}>{it.kind === 'buddy_note' ? 'What to say' : 'Five things to cover'}</h2>
             {it.kind === 'buddy_note' ? (
               <p className={s.help}>Where you fell short as {name}&apos;s buddy, and what you&apos;ll do differently.</p>
@@ -253,6 +253,16 @@ export function Component() {
                   <li key={p}>{p}</li>
                 ))}
               </ol>
+            )}
+            {awaitsCheck(it) && <h2 className={s.h2}>Or record it here instead</h2>}
+            <div className={s.recorder}>
+              <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
+            </div>
+            {whatsapp.data && it.status === 'open' && (
+              <div className={s.other}>
+                <p className={s.help}>Or send it in the WMT WhatsApp group. An admin checks it there.</p>
+                <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
+              </div>
             )}
           </>
         )}
@@ -269,8 +279,14 @@ export function Component() {
         )}
 
         {cost && (it.status === 'open' || awaitsCheck(it)) && (
-          <div className={s.bail}>
-            <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setSpending(true); }}>
+          <section className={s.bail} aria-labelledby="coins-h">
+            {/* N-24: its own heading, what it costs and what she has. */}
+            <h2 id="coins-h" className={s.h2}>Or pay with coins</h2>
+            <p className={s.help}>
+              {short ? `It costs ${cost} coins. You have ${coins}.`
+                : `Coins you've earned can clear this instead.${coins !== undefined ? ` You have ${coins.toLocaleString('en-GB')}.` : ''}`}
+            </p>
+            <Button variant="secondary" block disabled={busy || short} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>
             {error && !asking && !spending && it.kind !== 'donation' && (
@@ -278,7 +294,7 @@ export function Component() {
                 {error}
               </p>
             )}
-          </div>
+          </section>
         )}
         {/* M-21: the app's own sheet, not the browser's pop-up. */}
         {spending && cost && (

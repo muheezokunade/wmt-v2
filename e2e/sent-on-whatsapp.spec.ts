@@ -25,7 +25,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     if (process.env.LOOKS_ON === '1') expect(shown).toBe(look);
     else test.skip(look !== 'plain' && shown !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
-    await expect(page.getByRole('heading', { name: 'Record here' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'I sent it on WhatsApp' })).toBeVisible(); // N-23: no "Record here" heading
     await checkScreen(page, testInfo, seen, `whatsapp-two-ways-${look}`, 'Voice note');
     await noViolations(page);
     await page.getByRole('button', { name: 'I sent it on WhatsApp' }).click();
