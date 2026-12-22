@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(47);
+select plan(49);
 
 insert into auth.users (id, email)
 select ('e4c00000-0000-4000-8000-0000000000e' || n)::uuid, 'cr-' || n || '@example.test' from generate_series(1, 4) n;
@@ -197,6 +197,26 @@ select ok(not has_table_privilege('authenticated', 'public.action_requests', 'in
   'CHANGE-REQUEST-40: members can only read the table');
 select ok(position('action_requests' in pg_get_functiondef('public.export_my_data()'::regprocedure)) > 0,
   'CHANGE-REQUEST-41: Download my data includes her change requests');
+
+-- Reviewer, 22 Dec: a refused request's photo can be thrown away, but never one a change request or a pause request
+-- uses, waiting or decided. Photos: 1 waiting change, 2 cancelled change, 3 a pause request, 4 unused, 5 another member's.
+select set_config('request.jwt.claims', '', true);
+insert into public.files (id, space_id, owner_id, kind, r2_key, mime, size_bytes)
+select ('e4c00000-0000-4000-8000-00000000090' || n)::uuid, 'e4c00000-0000-4000-8000-0000000000a1',
+       ('e4c00000-0000-4000-8000-0000000000e' || case when n = 5 then 3 else 1 end)::uuid, 'pause_photo', 'change-req/discard-' || n, 'image/png', 10
+  from generate_series(1, 5) n;
+insert into public.action_requests (space_id, user_id, kind, series_id, before, reason, status, photo_file_id)
+select 'e4c00000-0000-4000-8000-0000000000a1', 'e4c00000-0000-4000-8000-0000000000e1', 'delete', gen_random_uuid(), '{}', 'Work moved my mornings to the site office.', st,
+       ('e4c00000-0000-4000-8000-00000000090' || n)::uuid
+  from (values (1, 'waiting'), (2, 'cancelled')) v (n, st);
+insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason, photo_file_id) values
+  ('e4c00000-0000-4000-8000-0000000000a1', 'e4c00000-0000-4000-8000-0000000000e1', '2027-05-01', '2027-05-02', true, 'Travelling for a family emergency.', 'e4c00000-0000-4000-8000-000000000903');
+select pg_temp.act_as('e1');
+select public.discard_pause_photo(('e4c00000-0000-4000-8000-00000000090' || n)::uuid) from generate_series(1, 5) n;
+reset role;
+select is((select string_agg(right(id::text, 1), ',' order by id) from public.files where id::text like 'e4c00000-%-00000000090_' and removed_at is null), '1,2,3,5',
+  'CHANGE-REQUEST-42: only her own photo that no request uses is discarded');
+select ok(not has_function_privilege('anon', 'public.discard_pause_photo(uuid)', 'execute'), 'CHANGE-REQUEST-43: signed-out visitors can''t discard one');
 
 select * from finish();
 rollback;

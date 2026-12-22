@@ -396,3 +396,26 @@ begin
       (''action_requests'',       ''user_id = $1''),');
   execute def;
 end $$;
+
+-- 8. A refused request's photo can be thrown away (Reviewer, 22 Dec) ----------------------------------------------------
+-- The same function as PAUSE-FOLLOWUPS (#669), which knows only pause requests: both kinds of request keep their photo
+-- under the kind 'pause_photo', so it must spare one a change request uses too, waiting or decided. Written in full;
+-- #669's migration must run first, as its number says (it uses a plain create).
+create or replace function public.discard_pause_photo(p_file uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := private.current_user_id();
+begin
+  if v_user is null then raise exception 'not_signed_in' using errcode = '42501'; end if;
+  update public.files f set removed_at = now(), retention_until = now()
+   where f.id = p_file and f.owner_id = v_user and f.kind = 'pause_photo' and f.removed_at is null
+     and not exists (select 1 from public.pause_requests r where r.photo_file_id = f.id)
+     and not exists (select 1 from public.action_requests r where r.photo_file_id = f.id);
+end;
+$$;
+revoke all on function public.discard_pause_photo(uuid) from public, anon;
+grant execute on function public.discard_pause_photo(uuid) to authenticated;

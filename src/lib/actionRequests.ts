@@ -136,10 +136,16 @@ export async function requestActionChange(args: {
   photo?: File | null;
 }): Promise<string> {
   const photo = args.photo ? await uploadFile({ spaceId: args.spaceId, kind: 'pause_photo', blob: args.photo }) : null;
-  return rpc<string>('request_action_change', {
-    p_task: args.taskId, p_kind: args.kind, p_after: args.kind === 'edit' ? args.after : null,
-    p_reason: args.reason.trim(), p_photo: photo?.id ?? null,
-  });
+  try {
+    return await rpc<string>('request_action_change', {
+      p_task: args.taskId, p_kind: args.kind, p_after: args.kind === 'edit' ? args.after : null,
+      p_reason: args.reason.trim(), p_photo: photo?.id ?? null,
+    });
+  } catch (err) {
+    // The request was refused, so its photo isn't needed (one a request does use is never discarded).
+    if (photo) await rpc<null>('discard_pause_photo', { p_file: photo.id }).catch(() => undefined);
+    throw err;
+  }
 }
 
 export const cancelActionRequest = (id: string) => rpc<null>('cancel_action_request', { p_request: id });
