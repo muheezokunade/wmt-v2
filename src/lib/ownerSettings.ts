@@ -91,6 +91,15 @@ function said(key: string, v: unknown): string {
   if (key === 'trial_days') return `${String(v)} days`;
   return String(v);
 }
+/**
+ * N-128: unsaved changes in plain words, one line each, before saving ("A day counts at: 90% (was 80%)").
+ * `changes` holds only what changed, as changesBetween gives it.
+ */
+export function unsavedLines(was: SettingsDraft, changes: Partial<SettingsDraft>): string[] {
+  return Object.entries(changes).filter(([k]) => WORDS[k])
+    .map(([k, to]) => `${WORDS[k]}: ${said(k, to)} (was ${said(k, (was as Record<string, unknown>)[k])})`);
+}
+
 /** A change from the audit log, in words. */
 export function changeLine(c: SpaceChange): string {
   if (c.action === 'invite.made') return 'New invite link';
