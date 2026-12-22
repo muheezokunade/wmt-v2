@@ -22,6 +22,7 @@ export function fieldProblem(field: Field): string {
 export const FormErrors = createContext<Record<string, string>>({});
 export const useFieldError = (id: string): string | undefined => useContext(FormErrors)[id];
 export const errorId = (id: string) => `${id}-error`;
+const describedBy = (field: Field) => (field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
 
 /**
  * N-08 (UX audit): the browser checks a form as before, but the app says what's wrong, under the field, in place of the
@@ -37,7 +38,9 @@ export function useFormErrors() {
         const field = event.target as unknown as Field;
         event.preventDefault();
         field.setAttribute('aria-invalid', 'true');
-        field.setAttribute('aria-describedby', errorId(field.id));
+        // A field's own description stays, and comes back alone once the error is gone.
+        const own = describedBy(field).filter((id) => id !== errorId(field.id));
+        field.setAttribute('aria-describedby', [errorId(field.id), ...own].join(' '));
         setErrors((now) => ({ ...now, [field.id]: fieldProblem(field) }));
         // Every wrong field reports in turn; the first one takes the focus.
         if (focused.current) return;
@@ -48,10 +51,13 @@ export function useFormErrors() {
       },
       // Not in the capture phase: a render there would come before the field's own onChange, and lose what was typed.
       onInput(event: InputEvent<HTMLFormElement>) {
-        const { id } = event.target as unknown as Field;
+        const field = event.target as unknown as Field;
+        const { id } = field;
         if (!errors[id]) return;
-        (event.target as unknown as Field).removeAttribute('aria-invalid');
-        (event.target as unknown as Field).removeAttribute('aria-describedby');
+        field.removeAttribute('aria-invalid');
+        const own = describedBy(field).filter((other) => other !== errorId(id));
+        if (own.length) field.setAttribute('aria-describedby', own.join(' '));
+        else field.removeAttribute('aria-describedby');
         setErrors((now) => Object.fromEntries(Object.entries(now).filter(([key]) => key !== id)));
       },
     },
