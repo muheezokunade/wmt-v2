@@ -12,8 +12,17 @@ it('lets a moderator hide a reported post',async()=>{
     id:'test',body:'A reported post',author:'Sample',anonymous:true,reasons:['Personal information'],
   }]}/></MemoryRouter>);
   expect(screen.getByText('Personal information')).toBeTruthy();
+  expect(screen.getByText('Reported by 1 person')).toBeTruthy();
   await userEvent.click(screen.getByRole('button',{name:'Hide post'}));
   expect(write).toHaveBeenCalledWith('moderate_community_post',{p_post:'test',p_hide:true});
+});
+
+it('N-49: a reported post says how many people reported it, when, and what they said', () => {
+  render(<MemoryRouter><ModerationView write={vi.fn()} posts={[{
+    id: 'test', body: 'A reported post', author: 'Sample', anonymous: false, reasons: ['Personal details', 'Unkind'], newest: '2026-12-20T10:00:00Z',
+  }]} /></MemoryRouter>);
+  expect(screen.getByText('Reported by 2 people, last on Sun 20 Dec')).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'What they said' }).textContent).toBe('Personal detailsUnkind');
 });
 
 it.each([[true, 'Announcement'], [false, null]])(
