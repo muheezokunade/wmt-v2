@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { POST_KINDS, REACTION_PATHS, reactionLine, type PostKind } from './constants';
+import { initials } from '../../lib/families';
 import { PersonIcon, ReplyIcon, ShareIcon } from './icons';
 import s from './Social.module.css';
 
@@ -146,7 +147,7 @@ export function Comment({ name, text, nested, onReply }: { name: string; text: s
   return (
     <div className={nested ? `${s.reply} ${s.nestedReply}` : s.reply}>
       <span className={`${s.avatar} ${s.replyAvatar}`} aria-hidden="true">
-        {anonymous ? <PersonIcon /> : name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}
+        {anonymous ? <PersonIcon /> : initials(name)}
       </span>
       <div className={s.replyMain}>
         <div className={s.replyBubble}><b>{anonymous ? 'Anonymous member' : name}</b><p>{text}</p></div>

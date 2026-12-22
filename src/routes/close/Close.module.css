@@ -24,7 +24,7 @@
 .tomorrow { border-top: 1px solid var(--line); }
 .tRow { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
 .tWhen { width: 64px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); }
-.must { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--look-badge-bg, #f4efe8); color: var(--look-badge-fg, #7a4d22); font-size: var(--fs-tag); line-height: 1.125rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.must { margin-left: 8px; }
 .muted { font-size: 0.875rem; color: var(--ink-muted); }
 .done { padding-top: 48px; text-align: center; }
 .doneTitle { margin: 0; font-size: min(1.5rem, 11vw); line-height: 1.875rem; font-weight: 700; }

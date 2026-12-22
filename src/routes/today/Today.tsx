@@ -2,7 +2,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } fr
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
-import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, Tag, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -21,7 +21,7 @@ import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
-import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -203,6 +203,8 @@ export function Component() {
   const listRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
 
+  /** The unsent ticks on the screen now: action, and the day it's for. */
+  const shownPending = useRef(new Map<string, string>());
   const refresh = useCallback(() => {
     if (!userId) return;
     void queryClient.invalidateQueries({ queryKey: myDayKey(space.id, userId) });
@@ -210,18 +212,25 @@ export function Component() {
     void queryClient.invalidateQueries({ queryKey: overdueKey(space.id, userId) });
   }, [queryClient, space.id, userId]);
 
+  // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
+  // next day read, and stop a read that started before it, which would bring the old copy back.
+  const keepShown = useCallback(async (sent: PendingTick) => {
+    const key = myDayKey(space.id, userId ?? 'none');
+    await queryClient.cancelQueries({ queryKey: key });
+    const mark = (t: DayTask) => (t.id === sent.taskId ? { ...t, done: sent.done } : t);
+    queryClient.setQueryData<MyDay>(key, (d) =>
+      d && d.day === sent.day ? { ...d, tasks: d.tasks.map(mark), bonus: d.bonus?.map(mark) } : d,
+    );
+  }, [queryClient, space.id, userId]);
+
+  const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
-    const key = myDayKey(space.id, userId);
-    const result = await flushTicks(userId, Date.now(), async (sent) => {
-      // G-03 rapid taps: once the server has the tick it leaves the queue. Keep it on the screen until the
-      // next day read, and stop a read that started before it, which would bring the old copy back.
-      await queryClient.cancelQueries({ queryKey: key });
-      const mark = (t: DayTask) => (t.id === sent.taskId ? { ...t, done: sent.done } : t);
-      queryClient.setQueryData<MyDay>(key, (d) =>
-        d && d.day === sent.day ? { ...d, tasks: d.tasks.map(mark), bonus: d.bonus?.map(mark) } : d,
-      );
-    });
+    flushing.current += 1;
+    // TWO-TABS: ticks shown here that another copy of the app has taken off the list since. If the phone had this copy
+    // asleep, it may not have been told.
+    const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
+    const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -246,10 +255,23 @@ export function Component() {
             : "A tick wasn't saved: that action isn't on that day any more.",
       );
     }
-    if (result.sent || result.refused.length) refresh();
+    if (result.sent || result.refused.length || goneElsewhere) refresh();
     // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
     setVersion((v) => v + 1);
-  }, [queryClient, refresh, space.id, userId]);
+  }, [keepShown, queryClient, refresh, space.id, userId]);
+
+  // TWO-TABS: another copy of the app sent a tick, or has a new one. Without this Today fell back to its old copy
+  // ("0 of 8 done") for up to a minute.
+  useEffect(() => {
+    if (!userId) return undefined;
+    return onTicksElsewhere(userId, (gone) => {
+      void (async () => {
+        for (const tick of gone.sort((a, b) => a.tickedAt.localeCompare(b.tickedAt))) await keepShown(tick);
+        if (gone.length) refresh();
+        setVersion((v) => v + 1);
+      })();
+    });
+  }, [keepShown, refresh, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
   useEffect(() => {
@@ -262,6 +284,13 @@ export function Component() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [flush]);
+
+  // TICK-RETRY: a tick whose sending failed while the app stayed open is tried again each time the day has been read
+  // (every minute): that read got through, so this may too. Nothing is sent when nothing waits.
+  const dayReadAt = query.dataUpdatedAt;
+  useEffect(() => {
+    if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
+  }, [dayReadAt, flush, userId]);
 
   useEffect(() => {
     if (data) setHidden(laterIds(data.day));
@@ -280,6 +309,9 @@ export function Component() {
   }, [data, locked, lockAt, now, refresh]);
 
   const pending = data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>();
+  useEffect(() => {
+    shownPending.current = new Map([...pending.keys()].map((id) => [id, data?.day ?? '']));
+  });
   // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
   // for an update: that would lose them.
   const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
@@ -341,9 +373,10 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
-  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted.
+  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing closes.
+  const noFirstDay = Boolean(data.rules_first) && total === 0;
   const preview =
-    total === 0 && !data.rules_first && tmr && tmr.tasks.length > 0
+    total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
@@ -374,7 +407,7 @@ export function Component() {
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
   else if (locked && !nothingToCount) {
     subline = closedAs ? `${isWas} · ${closedAs.status === 'missed' ? 'missed' : closedAs.status === 'perfect' ? 'perfect day' : 'on track'}` : `${isWas} · your result comes in a few minutes`;
-  } else if (total === 0 && data.rules_first) subline = 'Nothing counts yet.';
+  } else if (noFirstDay) subline = 'Nothing counts yet.';
   else if (total === 0) {
     subline = preview
       ? tmrTimes ? 'Fajr tomorrow' : `action${preview.length === 1 ? '' : 's'} tomorrow`
@@ -589,7 +622,7 @@ export function Component() {
         return (
           <li key={t.id} className={s.row}>
             <span className={s.when}>{whenOf(t, tmrPrayers)}</span>
-            <span className={s.planTitle}>{title}{t.must && <> <span className={s.tag}>Must do</span></>}{note && <span className={s.sub}>{note}</span>}</span>
+            <span className={s.planTitle}>{title}{t.must && <> <Tag kind="must" /></>}{note && <span className={s.sub}>{note}</span>}</span>
           </li>
         );
       })}
@@ -620,7 +653,7 @@ export function Component() {
         ].filter(Boolean).join(' · ')}
       />
       <div className={s.body} data-tablet="" data-laptop="">
-        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={`Your day, until ticking closes at ${lockLabel}`}>
+        <section data-sky-end="" data-sky-panel="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -629,7 +662,7 @@ export function Component() {
             figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
             unit={preview ? fajr?.slice(-2) : '%'}
             subline={subline}
-            closes={lockLabel}
+            closes={noFirstDay ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -671,8 +704,8 @@ export function Component() {
 
         {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
         {(missedUnread || notLoaded(membershipRead)) && (
-          <LoadError
-            what={[missedUnread && 'your missed days', notLoaded(membershipRead) && 'your membership'].filter(Boolean).join(' or ')}
+          <LoadError strip
+            what={missedUnread && notLoaded(membershipRead) ? 'your missed days or membership fee' : missedUnread ? 'your missed days' : 'your membership fee'}
             reads={[missItems, membershipRead]} />
         )}
 
@@ -774,7 +807,7 @@ export function Component() {
                   <Link to="/you/settings" className={`${s.row} ${s.closeRow}`}><span className={s.planTitle}>Set your city to see prayer times</span><Chevron /></Link>
                 )}
                 {total === 0 && (
-                  <p className={s.empty}>{data.rules_first ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
+                  <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
                 )}
                 {left.filter((t) => t !== next).map((t) => row(t))}
                 {bonus.length > 0 && <p id="bonus-note" className={s.foot}>Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.</p>}
@@ -786,7 +819,7 @@ export function Component() {
                   </Link>
                 )}
                 {/* Dec-38, N-32: one line for sisters. What ticking means on those days is in the (i) below. */}
-                {sister && !excused && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
+                {sister && !excused && !noFirstDay && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
                 {total > 0 && (
                   <div className={s.foot}>
                     <Lock />
@@ -1024,7 +1057,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
       >
         <span className={`${s.taskTitle} ${done ? s.taskDone : ''}`} aria-hidden="true">
           <span className={s.taskName}>{title}</span>
-          {tags.map((tag) => <Fragment key={tag}> <span className={s.tag}>{tag}</span></Fragment>)}
+          {tags.map((tag) => <Fragment key={tag}> {tag === 'Must do' ? <Tag kind="must" /> : <span className={s.tag}>{tag}</span>}</Fragment>)}
           {[big ? null : note, target].filter(Boolean).map((line) => <span key={line} className={s.sub}>{line}</span>)}
         </span>
         <span className={`${s.check} ${done ? s.checkOn : ''}`} aria-hidden="true">{done ? <Tick /> : inactive ? <Lock /> : null}</span>

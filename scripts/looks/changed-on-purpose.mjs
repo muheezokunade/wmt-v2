@@ -159,10 +159,30 @@ AGREED.push(
   },
 );
 
-/** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
-export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED) {
+AGREED.push(
+  { // WED-FINAL (the new Today and Community, 22 Dec), measured against main at 390, 820 and 1440. Put the pull request's number in
+    // place of 9999 when it opens. Admin doesn't change.
+    pr: 9999, admin: [],
+    pages: ['today', 'today-first-day', 'today-overdue', 'today-locked', 'today-long-name', 'close',
+      'community', 'community-new', 'community-post', 'community-moderation', 'family', 'seasons', 'feed-options', 'feed-reply', 'feed-new-record',
+      'welcome-4', 'welcome-4-error', 'welcome-5', 'welcome-6-family', 'welcome-6-long', 'welcome-6-waiting', 'terms-excluded',
+      'you', // the Watch links, one size larger
+      // A season keeps to the app's column: nothing changes on a phone.
+      ...['820', '1440'].flatMap((width) => ['season-running', 'season-ended', 'season-failed'].map((name) => `${width} ${name}`)),
+      'member-today', 'member-close', 'member-goal-edit', 'member-community', 'member-family-view', 'member-seasons-view', 'member-family',
+      'member-community-new', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6'], // check.mjs
+    states: ['long text: Today', 'long text: family and thread', 'long text: a post and reply', 'long text: a goal open', 'long text: editing a goal',
+      'offline and errors: Close your day, saved on this phone', 'offline and errors: Community, not in a family yet',
+      '820 offline and errors: goal not saved', '1440 offline and errors: goal not saved', // on a phone the MUST DO pill is behind Save
+      'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: photo that can’t open', 'photo: a file that isn’t a photo',
+      'photo: one photo, before posting', 'photo: four photos, before posting', 'voice: voice rant, playing', 'voice: voice rant, ready'], // run.mjs
+  },
+);
+
+/** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
+export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
-  return agreed.some((entry) => entry.pr === pr && (entry[kind] ?? []).includes(name));
+  return agreed.some((entry) => entry.pr === pr && [name, `${width} ${name}`].some((n) => (entry[kind] ?? []).includes(n)));
 }
 
 /** Whether Plain is right, given how many pixels differ from main: none, unless it's changed on purpose, and then some. */

@@ -3,6 +3,7 @@
 .hero { padding: 10px 0 8px; text-align: center; }
 .side, .more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .more:empty { display: none; }
+.side > [role='alert'] { margin: 0; }
 /* TABLET: the day, the buddy and the family on the left; what's done, what's next and the list on the right. With very large
    text two columns don't fit and become one, in the phone's order. */
 @media (min-width: 48em) and (max-width: 1023.98px) {
