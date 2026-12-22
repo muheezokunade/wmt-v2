@@ -261,4 +261,4 @@ html:is([data-look="dawn"], [data-look="dusk"])
 html[data-look="dusk"] { color-scheme: dark; }
 
 /* M-10: a short sentence that stands alone on the sky takes the sky's own ink. */
-html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="page"]) :is(p[data-sky-end], [data-sky-end] > p) { color: var(--look-on-sky-muted); }
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="page"]) :is(p[data-sky-end], [data-sky-end] > p:only-child) { color: var(--look-on-sky-muted); }
