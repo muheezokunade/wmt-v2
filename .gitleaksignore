@@ -5,3 +5,6 @@
 bf3b1a8aa9aaf595fe949f76c79a994fb8d91d8b:src/lib/ticks.ts:generic-api-key:11
 # A made-up uuid test value named `token` in the EVENTS Worker test (#625), replaced in ab4a40266; not a credential.
 4b271aff28b9a7fc575dde6cbd5613ef6a2a650f:workers/registration/src/events.test.ts:generic-api-key:9
+# The same localStorage key name, in TICK-STORAGE's tests (#696); not a credential.
+6f0921996134f47f0db974d08e358cb147970095:e2e/tick-storage.spec.ts:generic-api-key:22
+6f0921996134f47f0db974d08e358cb147970095:src/lib/tickStorage.test.ts:generic-api-key:8
