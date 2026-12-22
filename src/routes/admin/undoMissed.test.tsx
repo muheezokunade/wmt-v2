@@ -63,6 +63,6 @@ describe('UNDO-MISS: Admin › Missed days › Undo a missed day', () => {
 
   it('members can\'t open it', async () => {
     open([], 'member');
-    expect(await screen.findByText('Only the Space owner and admins can undo a missed day.')).toBeTruthy();
+    expect(await screen.findByText('Only the group\'s owner and admins can undo a missed day.')).toBeTruthy();
   });
 });

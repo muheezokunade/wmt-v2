@@ -77,7 +77,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Undo a missed day" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can undo a missed day.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>only the group&apos;s owner and admins can undo a missed day.</p>
       </>
     );
   }

@@ -67,9 +67,9 @@ const FAILURES: Record<string, string> = {
   too_old: 'That day is more than 31 days ago, so it can’t be undone.',
   pardon_open: 'The pardon panel is voting on that day. Wait for its answer first.',
   own_day: 'You can’t undo your own missed day. Another admin can.',
-  not_allowed: 'Only the Space’s owner and admins can do that.',
-  not_found: 'That member is no longer in this Space.',
-  space_paused: 'This Space is paused, so nothing can change until it’s back.',
+  not_allowed: 'Only the group’s owner and admins can do that.',
+  not_found: 'That member is no longer in this group.',
+  space_paused: 'This group is paused, so nothing can change until it’s back.',
 };
 export function undoMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error ?? '');
