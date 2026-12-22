@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
-import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { Button, Hero, ScreenSkeleton, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
@@ -17,14 +18,17 @@ export function Component() {
   const space = useSpace();
   const auth = useAuth();
   const userId = auth.user?.id ?? null;
-  const w = useWrapped(space.id, userId, year).data;
+  const query = useWrapped(space.id, userId, year);
+  const w = query.data;
   const { share, sheet } = useShareCard();
 
   return (
     <>
       <SubHeader title={`${year} Wrapped`} subline="Your year in WMT" backTo="/goals/year" />
       <div className={s.body}>
-        {!w ? (
+        {notLoaded(query) ? (
+          <LoadError what={`your ${year} Wrapped`} reads={[query]} />
+        ) : !w ? (
           <ScreenSkeleton label="Loading your year" rows={3} />
         ) : (
           <>

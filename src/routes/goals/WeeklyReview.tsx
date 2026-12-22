@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, GoalRing, ScreenSkeleton, SegmentedControl, SubHeader } from '../../components/ui';
+import { LoadError, Button, GoalRing, ScreenSkeleton, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { aimLine, saveWeeklyReview, useWeeklyReview, weekLabel, weekLine, weeklyReviewKey, type WeekGoal } from '../../lib/weeklyReview';
@@ -61,7 +62,7 @@ export function Component() {
       <SubHeader title="Weekly review" subline={r?.enabled ? weekLabel(r.week) : undefined} backTo="/goals" />
       <div className={s.body}>
         {!r ? (
-          wr.isError ? <p className={s.empty} role="alert">We couldn&apos;t load your week. Check your connection.</p> : <ScreenSkeleton label="Loading your week" rows={4} />
+          notLoaded(wr) ? <LoadError what="your week" reads={[wr]} /> : <ScreenSkeleton label="Loading your week" rows={4} />
         ) : !r.enabled ? (
           <p className={s.empty}>The weekly review isn&apos;t on in this Space yet.</p>
         ) : (

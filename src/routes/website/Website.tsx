@@ -8,6 +8,7 @@ import { useUpcoming } from '../../lib/publicEvents';
 import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
+import { joinSoon, useJoinOpen } from '../../lib/joinOpen';
 
 function RouterLink(props: Props) {
   return <Link {...props} />;
@@ -109,6 +110,11 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           your actions count as normal.
         </p>
         <p>
+          Goals change in the month-end window. Outside it, ask an admin to
+          change or delete an action, with a reason; an approved change starts
+          the next day.
+        </p>
+        <p>
           <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
         </p>
       </>
@@ -135,6 +141,12 @@ export function WebsitePage({ children }: { children: ReactNode }) {
   );
 }
 
+/** JOIN-SWITCH: says when sign-ups open while they're closed. */
+function JoinButton() {
+  const { open } = useJoinOpen();
+  return <Link className={s.button} to="/join/2027">{open ? 'Join WMT 2027' : joinSoon()}</Link>;
+}
+
 export function Info() {
   const { pathname, hash } = useLocation();
   const page = pathname.slice(1).replace(/\/$/, '');
@@ -147,9 +159,7 @@ export function Info() {
     <WebsitePage>
       <h1>{content.title}</h1>
       {content.body}
-      <Link className={s.button} to="/join/2027">
-        Join WMT 2027
-      </Link>
+      <JoinButton />
     </WebsitePage>
   );
 }
@@ -162,9 +172,7 @@ export function ManifestoPage() {
   return (
     <WebsitePage>
       <ManifestoText level={1} />
-      <Link className={s.button} to="/join/2027">
-        Join WMT 2027
-      </Link>
+      <JoinButton />
     </WebsitePage>
   );
 }

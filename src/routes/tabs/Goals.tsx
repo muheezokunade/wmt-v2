@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -8,6 +10,7 @@ import {
   actionWhen,
   daysLeftInMonth,
   goalPercent,
+  monthPercent,
   goalWindow,
   monthName,
   monthStart,
@@ -16,13 +19,14 @@ import {
   useGoalProgress,
   useGoals,
   usePastMonths,
+  startsLine,
   windowShort,
   type Goal,
 } from '../../lib/goals';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
-import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
+import { aboutPrayer, planningYear, shareCardsKey, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
 import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -39,8 +43,17 @@ const VIEWS = [
 export function Component() {
   const unread = useUnreadCount();
   const myInitials = useMyInitials();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // What the last screen saved ("Added. It starts …"), said once: a reload or coming back doesn't repeat it.
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const line = (state as { said?: string } | null)?.said;
+    if (!line) return;
+    setSaid(line);
+    navigate(pathname, { replace: true, state: null });
+  }, [state, pathname, navigate]);
   const here = pathname.replace(/^\/dev/, '');
   const view = VIEWS.some((v) => v.id === here) ? here : '/goals';
   const space = useSpace();
@@ -49,7 +62,7 @@ export function Component() {
   const month = monthStart(today);
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
-  const count = goals.data?.length ?? 0;
+  const count = goals.data?.length;
   const cards = useMyShareCards(space.id, auth.user?.id);
   const { share, sheet } = useShareCard();
   const themed = useThemed();
@@ -72,15 +85,19 @@ export function Component() {
     <>
       <TabHeader
         title="Goals"
-        subline={count === 1 ? '1 goal this month' : `${count} goals this month`}
+        subline={count === undefined ? '\u00a0' : count === 1 ? '1 goal this month' : `${count} goals this month`}
         unread={unread}
         initials={myInitials}
         add={{ label: 'Add a goal', onClick: () => navigate('/goals/new') }}
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
-        {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
-        {view === '/goals/year' && (cards.on ? (
+        {said && view === '/goals' && <p className={s.said} role="status">{said}</p>}
+        {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
+        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
+        {view === '/goals/year' && (cards.failed ? (
+          <LoadError what="your year goals" reads={[{ refetch: () => queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, auth.user?.id ?? null) }) }]} />
+        ) : cards.on ? (
           <>
             <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
             {wrapped}
@@ -142,9 +159,8 @@ function ThisMonth({
     );
   }
 
-  // The month: the average of its goals' percentages, each capped at 100.
   const pcts = goals.map((g) => goalPercent(ticks?.get(g.id) ?? 0, g.target_value));
-  const monthPct = Math.floor(pcts.reduce((n, p) => n + p, 0) / pcts.length);
+  const monthPct = monthPercent(goals, ticks ?? new Map());
 
   return (
     <>
@@ -265,11 +281,13 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
       )}
       {open && (
         <div className={s.actions}>
+          {/* CHANGE-REQUEST: a deleted last action leaves the goal with none; it asks her to add one. */}
+          {goal.actions.length === 0 && <p className={s.when}>This goal has no actions. Add one to keep working on it.</p>}
           {goal.actions.map((action) => (
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>
               {action.must && <span className={s.must}>MUST</span>}
-              <span className={s.when}>{actionWhen(action)}</span>
+              <span className={s.when}>{actionWhen(action)}{startsLine(action, new Date())}</span>
             </div>
           ))}
           <Link to={`/goals/${goal.id}/edit`} className={s.textLink}>
@@ -303,6 +321,7 @@ function Archive({ spaceId, userId, before }: { spaceId: string; userId: string 
   const months = usePastMonths(spaceId, userId, before);
   const motion = useMotion();
   if (months.isLoading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
+  if (notLoaded(months)) return <LoadError what="your past months" reads={[months]} />;
   if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>

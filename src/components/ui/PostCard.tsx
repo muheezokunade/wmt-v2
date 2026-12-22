@@ -89,7 +89,7 @@ export function PostCard(p: PostCardProps) {
       <div className={s.counts}>
         <span className={s.countLeft}>
           <span className={s.kindDot} aria-hidden="true"><ActionIcon d={REACTION_PATHS[k.icon]} filled={k.icon !== 'check'} /></span>
-          <span className={s.count}>{reactionLine(p.kind, count, p.reacted)}</span>
+          <span>{reactionLine(p.kind, count, p.reacted)}</span>
         </span>
         {p.replyCount !== undefined && p.replyCount > 0 && (
           <button type="button" className={s.commentsCount} onClick={p.onViewReplies}>

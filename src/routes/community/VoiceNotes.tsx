@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { formatDuration } from '../../components/ui/constants';
 import { PlayIcon } from '../../components/ui/icons';
 import { useFileLink } from '../../lib/files';
@@ -37,15 +38,8 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
   // The Delete button goes away with its note, so the keyboard carries on from here instead of the top of the page.
   useEffect(() => { if (notice) said.current?.focus(); }, [notice]);
 
-  if (list.isPending) return <ScreenSkeleton label="Loading voice notes" hero={false} rows={4} />;
-  if (!list.data) {
-    return (
-      <div role="alert">
-        <p className={s.muted}>Couldn&apos;t load the voice notes. Check your connection.</p>
-        <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button>
-      </div>
-    );
-  }
+  if (notLoaded(list)) return <LoadError what="the voice notes" reads={[list]} />;
+  if (!list.data) return <ScreenSkeleton label="Loading voice notes" hero={false} rows={4} />;
   const notes = list.data.pages.flatMap((page) => page.notes);
   const canRemove = list.data.pages[0]?.can_remove ?? false;
   const nameOf = (note: SpaceVoiceNote) => (note.mine ? 'You' : (note.name ?? 'A member'));

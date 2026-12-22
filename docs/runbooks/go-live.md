@@ -119,6 +119,17 @@ If Go live → `quran` fails, the error names the step and status, for example `
 - Payments: the live keys into the production environment → Go live `payments` → set the Paystack webhook → add `payments` to `LIVE_WORKERS` → Go live `watchdog` again, so the payments jobs are checked.
 - Everyone else: docs/runbooks/migration-switch.md, all families.
 
+## Opening sign-ups on 30 December (JOIN-SWITCH)
+
+Muheez, 22 Dec: sign-ups open at launch, during the Goal-Setting Night or a little before. **Opening them on production needs his explicit yes.** The switch is a live setting (`space_settings.open_seasons`): no merge, no build, no Worker deploy. The Join page, "Join WMT" buttons and Invite a friend read it, and the database refuses a sign-up while it's closed.
+
+- **To open, about 10 seconds:** Muheez signs in, You → **Sign-ups** → **Open sign-ups** → confirm. It needs the second sign-in step, so do that before the event starts. A Join page someone is waiting on opens by itself within 20 seconds; other pages on the next visit.
+- **If he can't, about 2 minutes:** Go live (production) → step `oneoff`, script `sign-ups-open.sql`.
+- **To close:** the same page, or `sign-ups-close.sql`. Places already saved are kept.
+- **Before launch:** production has 2027 open from the day it was set up. Close it straight after the release that brings this page.
+- **Not affected:** sign-in, admin invites, event pages and their free registration, and the old app's own sign-up at wemovetomorrow.com/2027, which has its own database.
+- After launch, delete the two scripts.
+
 ## If something goes wrong
 
 - A Worker step failed: nothing else changed. Read the run's error (it never prints a key), fix the secret it names, and run the step again.
