@@ -27,7 +27,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     await expect(page.getByText(/^Excused days$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'End now' })).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeVisible();
     const aside = page.getByRole('region', { name: 'Set aside for excused days' });
     await expect(aside.getByText('Tahajjud')).toBeVisible();
     await expect(aside.getByRole('checkbox')).toHaveCount(0);
