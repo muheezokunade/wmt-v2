@@ -112,6 +112,7 @@
   cursor: pointer;
 }
 .tabs {
+  position: relative; /* always, so the sliding bar is measured against it from the first opening */
   display: flex;
   gap: 20px;
   padding: 0 calc(var(--page-x) + 16px) 0 var(--page-x);
@@ -214,7 +215,6 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .tabs > button:focus-visible { outline-offset: -2px; }
 
 /* UI-MOTION: the sliding tab bar (250 ms). Only with the motion switch on and reduce-motion off. */
-.tabs[data-pill] { position: relative; }
 .tabs[data-pill] .tab[aria-selected='true'] { border-bottom-color: transparent; }
 .pill {
   position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--ink);

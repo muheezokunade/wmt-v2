@@ -119,7 +119,8 @@ export function Components() {
         <Card title="Button" sub="Primary, secondary, soft and a text link">
           <Button block>Close my day</Button>
           <div className={s.pair}>
-            <Button>Record voice note</Button>
+            {/* P-27: side by side, a label is two words at most, so it stays on one line. */}
+            <Button>Voice note</Button>
             <Button variant="soft">Later</Button>
           </div>
           <div className={s.row} style={{ alignItems: 'center' }}>
