@@ -13,6 +13,8 @@
 alter table public.spaces add column closed_by_owner boolean not null default false;
 comment on column public.spaces.closed_by_owner is 'SPACES-EXIT: suspended because its owner closed it, so its owner can open it again.';
 
+-- The Supabase CLI runs every update in one session, so a helper left by an earlier one is still here: clear it before and after.
+drop function if exists pg_temp.swap(text, text, text);
 create function pg_temp.swap(p_def text, p_old text, p_new text) returns text language plpgsql as $$
 begin
   if (length(p_def) - length(replace(p_def, p_old, ''))) / length(p_old) <> 1 then
@@ -176,3 +178,5 @@ as $$ select exists (select 1 from public.spaces s where s.id = p_space and s.st
 revoke all on function private.park_space(uuid), private.unpark_space(uuid), private.own_space(uuid), private.tell_group(uuid, text, text, text) from public, anon, authenticated;
 revoke all on function public.close_space(uuid), public.reopen_space(uuid), public.closed_by_owner(uuid) from public, anon;
 grant execute on function public.close_space(uuid), public.reopen_space(uuid), public.closed_by_owner(uuid) to authenticated;
+
+drop function if exists pg_temp.swap(text, text, text);
