@@ -4,7 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { SubHeader, TextLink } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { badgeFor, groupInbox, inboxKey, markRead, unreadKey, useInbox, type Badge, type InboxRow } from '../../lib/inbox';
+import { useMyMissItems } from '../../lib/missed';
+import { useSpace } from '../../app/space';
 import { useProfile } from '../../lib/you';
+import { OwedNow } from './OwedNow';
 import s from './Notifications.module.css';
 import { formatTimeIn } from '../../lib/time';
 
@@ -12,6 +15,7 @@ import { formatTimeIn } from '../../lib/time';
  * Notifications (G-20; 07 C13; canvas Notifications): Today, Yesterday as one daily digest row,
  * Earlier. Each row: a circle, one line, the time and an unread dot; the same reminder on the
  * same day collapses into one row. Opening a row marks it read and goes where it points.
+ * B-02: what a missed day still asks for comes first, until it's done.
  */
 
 const PATHS: Record<Badge, string> = {
@@ -42,10 +46,14 @@ export function Component() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const inbox = useInbox();
+  const spaceId = useSpace().id;
+  const owed = useMyMissItems(spaceId, userId);
+  // B-02: the list waits for the first answer, so a card doesn't push a row down under her thumb. One failed try ends the wait.
+  const checking = owed.isLoading && owed.failureCount === 0;
   const [digestOpen, setDigestOpen] = useState(false);
   // G-20 (audit, 6 Dec): Today and Yesterday in the member's own time zone, not the device's.
   const timeZone = useProfile(userId).data?.time_zone;
-  const groups = groupInbox(inbox.data ?? [], Date.now(), timeZone);
+  const groups = groupInbox(checking ? [] : (inbox.data ?? []), Date.now(), timeZone);
   const anyUnread = (inbox.data ?? []).some((i) => !i.read_at);
 
   async function refresh() {
@@ -85,7 +93,7 @@ export function Component() {
       </li>
     ));
 
-  const empty = !inbox.isPending && (inbox.data ?? []).length === 0;
+  const empty = !checking && !owed.isError && !owed.data?.length && !inbox.isPending && (inbox.data ?? []).length === 0;
 
   return (
     <>
@@ -93,6 +101,10 @@ export function Component() {
       <div className={s.body}>
         {inbox.isError && <p className={s.note}>Couldn&apos;t load your notifications. Check your connection.</p>}
         {empty && <p className={s.note}>Nothing yet. Your reminders and family news will show here.</p>}
+
+        {userId && (
+          <OwedNow spaceId={spaceId} userId={userId} timeZone={timeZone ?? 'Africa/Lagos'} items={owed.data ?? []} failed={owed.isError} onRetry={() => void owed.refetch()} />
+        )}
 
         {groups.today.length > 0 && (
           <section aria-label="Today">

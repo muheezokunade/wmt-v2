@@ -222,7 +222,9 @@ export function TodayPreview() {
     const params = new URLSearchParams(window.location.search);
     qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
+      // B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
+      params.has('due') ? items.filter((i) => i.kind === 'reflection_note').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+        : params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
