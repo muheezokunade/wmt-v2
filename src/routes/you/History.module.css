@@ -9,7 +9,7 @@
 }
 .facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; text-align: center; }
 .facts dt { font-size: var(--fs-small); line-height: 1.2; color: var(--ink-muted); }
-.facts dd { margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.facts dd { margin: 0; font-size: 1.25rem; font-weight: 700; }
 @media (max-width: 559px) { .facts { grid-template-columns: 1fr 1fr; row-gap: 14px; } }
 .weekdays { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--fs-meta); }
 .weekdays > div { display: flex; gap: 6px; }
