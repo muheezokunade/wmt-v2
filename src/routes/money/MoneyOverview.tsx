@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ButtonLink, FieldHelp, Hero, Row, skyEnd } from '../../components/ui';
 import { labelMoneyDate, labelMoneyMonth, naira, type Money } from '../../lib/money';
@@ -12,17 +12,20 @@ export function MoneyOverview({ money, base, onMonth, donations }: { money: Mone
   const overspent = left < 0n;
   const used = budget && BigInt(budget) > 0n ? Number((spent * 100n + BigInt(budget) / 2n) / BigInt(budget)) : undefined;
   const monthName = labelMoneyMonth(money.month);
+  const figure = naira(left);
+  const small = (kobo: string) => (naira(kobo).length > 10 ? s.smaller : '');
   const link = (part: string) => base + '/' + part + '?month=' + money.month;
   return (
     <div className={s.body}>
       <div data-sky-end="" ref={skyEnd} className={s.hero}>
         <Hero tint="money" label={monthName + (overspent ? ' · overspent' : ' · left to spend')}
-          value={overspent ? <span className={s.overspent}>{naira(left)}</span> : naira(left)} progress={used} progressLabel="Spending budget used"
+          value={<span className={[s.figure, figure.length > 11 ? s.longest : figure.length > 9 && s.long, overspent && s.overspent].filter(Boolean).join(' ')}
+            style={{ '--chars': figure.length } as CSSProperties}>{figure}</span>} progress={used} progressLabel="Spending budget used"
           line={used === undefined ? (budget === null ? (overspent ? 'More went out than came in' : 'After spending and saving') : 'Monthly budget is ₦0') : used + '% of budget used'}>
           <div className={s.summary}>
-            <div><strong className={s.income}>{naira(money.income)}</strong>came in</div>
-            <div><strong>{naira(money.spent)}</strong>spent</div>
-            <div><strong>{naira(money.saved)}</strong>saved</div>
+            <div><strong className={`${s.income} ${small(money.income)}`}>{naira(money.income)}</strong>came in</div>
+            <div><strong className={small(money.spent)}>{naira(money.spent)}</strong>spent</div>
+            <div><strong className={small(money.saved)}>{naira(money.saved)}</strong>saved</div>
           </div>
           <ButtonLink to={link('new')} block>Add a transaction</ButtonLink>
         </Hero>

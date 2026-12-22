@@ -76,6 +76,9 @@
 .memberHead { display: none; }
 .memberWho { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .memberRow > .memberWho { flex: 1; }
+/* A long name ends in … inside its own column; its title has all of it. */
+.memberRow > .memberWho > .itemBody { min-width: 0; }
+.memberRow .itemName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .memberRow > .itemLine, .memberRow > .memberPct { display: none; }
 .memberPct { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .memberRow > .badge + .badge { display: none; }
