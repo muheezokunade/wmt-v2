@@ -156,7 +156,7 @@ export function NewPostView({
   // Only a rant holds photos or a voice note, so adding one before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
-  const photoLabel = photos.length ? 'Add another photo' : 'Add a photo';
+  const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
   return (
     <div className={c.page}>
       <header className={c.head}>

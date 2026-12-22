@@ -24,9 +24,10 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
 
     const start = page.getByRole('region', { name: 'Start a post' });
-    await expect(start.getByRole('button', { name: 'What’s on your mind, Aisha?' })).toBeVisible();
+    await expect(start.getByRole('button', { name: 'Share with WMT, Aisha' })).toBeVisible();
     const win = page.getByRole('article').filter({ hasText: 'Yusuf' });
-    await expect(win.getByText('Green belt · Al-Noor · 3 Dec')).toBeVisible();
+    await expect(win.getByText('Green belt · Al-Noor family')).toBeVisible();
+    await expect(win.getByText('3 Dec · Only members see this')).toBeVisible();
     await expect(win.getByText('You and 11 others said Maa shaa Allaah')).toBeVisible();
     await expect(win.getByRole('button', { name: '6 comments' })).toBeVisible();
     await expect(win.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
@@ -71,19 +72,21 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'reply');
 
     await page.goto('/dev/community/new');
-    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+    // N-42: the member picks the kind. All of WMT is the one choice made for them.
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(1);
+    await expect(page.getByRole('radio', { name: 'All of WMT' })).toBeChecked();
     await expect(page.getByRole('switch')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `community-new-${look}`, 'New post');
     await noAxeFailures(page, 'new post');
     await page.getByRole('radio', { name: 'Rant' }).check();
-    await expect(page.getByRole('switch', { name: 'Post anonymously' })).toBeChecked();
+    await expect(page.getByRole('switch', { name: 'Post without my name' })).toBeChecked();
     await noAxeFailures(page, 'new rant');
   });
 
   test(`UX-COMMUNITY: no sideways scroll on a 320px phone or at 200% text in ${look}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== '390', 'one size is enough: the test sets its own');
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
-    for (const path of ['/dev/community', '/dev/community/post/sample', '/dev/community/new?kind=rant']) {
+    for (const path of ['/dev/community', '/dev/family', '/dev/community/voices', '/dev/seasons', '/dev/community/post/sample', '/dev/community/new?kind=rant']) {
       for (const [width, text] of [[320, '100%'], [390, '200%']] as const) {
         await page.setViewportSize({ width, height: 700 });
         await page.goto(path);
@@ -98,7 +101,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 test('M-07: Publish, the anonymous switch and who sees it are at least 44px to tap, and the switch turns from any part of it', async ({ page }) => {
   await page.goto('/dev/community/new?kind=rant');
   const publish = page.getByRole('button', { name: 'Publish' });
-  const anonymous = page.getByRole('switch', { name: 'Post anonymously' });
+  const anonymous = page.getByRole('switch', { name: 'Post without my name' });
   for (const target of [publish, anonymous, page.locator('label', { hasText: 'All of WMT' })]) {
     const box = (await target.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);

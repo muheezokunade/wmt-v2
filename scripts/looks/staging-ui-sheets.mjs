@@ -84,7 +84,7 @@ const sheets = [
     open: (p) => p.getByRole('button', { name: 'I sent it on WhatsApp' }).click() },
   { name: 'voice-note-delete', who: 'member', path: '/community?tab=voices',
     answers: { 'rpc/space_voice_notes': (real) => ({ more: false, can_remove: false, ...(real ?? {}), notes: [note(), ...(real?.notes ?? [])] }) },
-    open: (p) => p.getByRole('button', { name: /^Delete / }).first().click() },
+    open: async (p) => { await p.getByRole('button', { name: /^More options for your voice note/ }).first().click(); await p.getByRole('button', { name: /^Delete / }).first().click(); } },
   { name: 'report-problem', who: 'member', path: '/you/settings', open: (p) => p.getByRole('button', { name: 'Report a problem' }).click() },
   { name: 'sign-out-everywhere', who: 'member', path: '/you/settings', open: (p) => p.getByRole('button', { name: 'Sign out everywhere' }).click() },
   { name: 'quran-settings', who: 'member', path: '/grow/quran/read', note: 'the reader has no tab bar',

@@ -89,6 +89,10 @@
   cursor: pointer;
 }
 .saveAction { width: 48px; margin-right: -10px; }
+@media (max-width: 389px) {
+  .action { gap: 4px; padding-inline: 2px; }
+  .saveAction { width: 44px; }
+}
 .action svg { width: 20px; height: 20px; flex: none; }
 .action[aria-pressed='true'] { color: var(--look-accent-text, var(--accent)); }
 @media (forced-colors: active) { .action[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; } }

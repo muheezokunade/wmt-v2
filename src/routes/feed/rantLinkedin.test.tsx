@@ -86,10 +86,10 @@ describe('RANT-LINKEDIN: the post card', () => {
     Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
     try {
       render(<MemoryRouter><FeedCard post={post} write={vi.fn(async () => {})} /></MemoryRouter>);
-      expect(screen.queryByRole('button', { name: '…see more' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '… see more' })).toBeNull();
       height = 400; // the real font breaks the words into more lines
       act(() => { fonts.dispatchEvent(new Event('loadingdone')); });
-      expect(screen.getByRole('button', { name: '…see more' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: '… see more' })).toBeTruthy();
     } finally {
       Reflect.deleteProperty(document, 'fonts');
       if (original) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', original);

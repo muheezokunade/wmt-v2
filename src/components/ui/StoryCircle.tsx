@@ -26,17 +26,20 @@ type StoryCircleProps = {
 export function StoryCircle({ name, face, status, photoUrl, size = 'md', showName = true, showStatus = status !== 'family', to, me }: StoryCircleProps) {
   const cls = [s.story, s[status], size !== 'md' ? s[size] : '', me ? s.me : ''].filter(Boolean).join(' ');
   const label = `${name}, ${STATUS_WORD[status]}`;
+  // A link whose name and status are both on screen is read by those words, so what's said is what's shown.
+  const spoken = Boolean(to) && showName && showStatus;
   const inner = (
     <>
       <span className={s.ring}>
         <span className={s.face}>{photoUrl ? <img src={photoUrl} alt="" /> : <span aria-hidden="true">{face}</span>}</span>
       </span>
-      {showName && <span className={s.name} aria-hidden="true">{name}</span>}
-      {showName && showStatus && <span className={s.word} aria-hidden="true">{STATUS_WORD[status]}</span>}
+      {showName && <span className={s.name} aria-hidden={spoken ? undefined : true}>{name}</span>}
+      {spoken && <span className={s.srOnly}>, </span>}
+      {showName && showStatus && <span className={s.word} aria-hidden={spoken ? undefined : true}>{STATUS_WORD[status]}</span>}
     </>
   );
   return to ? (
-    <Link to={to} className={cls} aria-label={label}>
+    <Link to={to} className={cls} aria-label={spoken ? undefined : label}>
       {inner}
     </Link>
   ) : (
