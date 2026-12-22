@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { areas } from './states/states.mjs';
 import { changedOnPurpose, plainOk } from './changed-on-purpose.mjs';
 
 const agreed = [{ pr: 7, states: ['photo: 1 in a post'], pages: ['member-community'] }];
@@ -14,6 +15,10 @@ describe('Plain, changed on purpose', () => {
   });
   it('a named screen that is the same as main is wrong too, and so is any other that differs', () => {
     expect([plainOk(0, false), plainOk(1, false), plainOk(Infinity, true), plainOk(0, true)]).toEqual([true, false, true, false]);
+  });
+  it('#746 names real states', () => {
+    const names = Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`));
+    expect(names.filter((name) => changedOnPurpose('states', name, 'refs/pull/746/merge'))).toHaveLength(17);
   });
   it('#669 names the Pause page only', () => {
     expect(changedOnPurpose('pages', 'member-pause', 'refs/pull/669/merge')).toBe(true);

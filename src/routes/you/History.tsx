@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSpace } from '../../app/space';
-import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { Button, Hero, ScreenSkeleton, SubHeader, skyEnd } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { useMyDay } from '../../lib/today';
 import {
@@ -42,7 +42,7 @@ export function Component() {
       )}
       {data && data.days.length === 0 && (
         <div className={s.body}>
-          <p className={s.empty}>Your history starts once your first day closes, after midnight.</p>
+          <p data-sky-end="" ref={skyEnd} className={s.empty}>Your history starts once your first day closes, after midnight.</p>
         </div>
       )}
       {data && data.days.length > 0 && (() => {
@@ -52,7 +52,7 @@ export function Component() {
         const shown = allMonths ? months : months.slice(0, SHOWN_MONTHS);
         return (
           <>
-            <Hero tint="today" label="ON TRACK" value={insight.onTrackPct ?? 0} unit="%"
+            <Hero sky tint="today" label="ON TRACK" value={insight.onTrackPct ?? 0} unit="%"
               line={insight.since ? `${count(insight.onTrack)} of ${days(insight.counted)} counted, since ${dayName(insight.since)}` : undefined} />
             <div className={s.body}>
               {/* N-83: one rounded strip, the number large and its unit in the label. */}

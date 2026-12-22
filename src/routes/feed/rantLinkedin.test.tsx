@@ -95,6 +95,14 @@ describe('RANT-LINKEDIN: the feed', () => {
     expect(within(screen.getByRole('dialog', { name: 'Feed options' })).getByRole('link', { name: 'Saved posts' }).getAttribute('href')).toBe('/community/saved');
   });
 
+  it('N-05: an empty wall offers to write its first post, of its own kind', async () => {
+    const onCompose = vi.fn();
+    render(<MemoryRouter><FeedView kind="dua" me={{ firstName: 'Aisha', initials: 'A' }} onCompose={onCompose} savedTo="/community/saved"
+      feed={{ ...feed, posts: [] }} write={vi.fn(async () => {})} page={1} onPage={() => {}} /></MemoryRouter>);
+    await userEvent.click(screen.getByRole('button', { name: 'Write the first post' }));
+    expect(onCompose).toHaveBeenLastCalledWith('dua');
+  });
+
   it('RANT-LINKEDIN: Community opens on All, as pills, and asks the feed for all kinds', async () => {
     rpc.mockImplementation((name: string) => Promise.resolve({ data: name === 'community_feed' ? feed : null, error: null }));
     renderApp('/community', { spaces: [TEST_SPACE] });

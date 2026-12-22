@@ -14,6 +14,8 @@
   background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: var(--fs-small); font-variant-numeric: tabular-nums;
 }
 .main { flex: 1; width: 100%; max-width: 1080px; box-sizing: border-box; margin: 0 auto; padding: 24px var(--page-x) 40px; }
+/* N-09: the foot waits below the fold, so it isn't pushed there when the goods arrive. */
+.main[data-loading] { min-height: 100vh; }
 .foot { padding: 20px var(--page-x) calc(env(safe-area-inset-bottom, 0px) + 24px); border-top: 1px solid var(--line); text-align: center; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .foot p { margin: 0 0 6px; }
 .foot a { display: inline-block; padding: 12px 4px; color: var(--ink); }

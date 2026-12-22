@@ -66,7 +66,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(screen.getByText('What would reaching this goal mean to you?')).toBeTruthy();
     expect(screen.getByLabelText('What are you counting?')).toBeTruthy(); // M-34: the unit is a field of its own
     expect(screen.getByText('e.g. 150 prayers on time, 12 lessons, 30 days')).toBeTruthy();
-    expect(screen.getByText('Small things you can show up for. They appear on Today.')).toBeTruthy();
+    expect(screen.getByText('Small things you can show up for. You tick them on Today, and they decide whether the day counts.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'New goal' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Goal options' })).toBeNull();
   });

@@ -171,7 +171,7 @@ export function Component() {
               className={`${s.filter} ${filter === id ? s.filterOn : ""}`}
               onClick={() => setFilter(id)}
             >
-              {label} {n}
+              {label} {members.isPending ? '\u2007' : n}
             </button>
           ))}
         </div>
@@ -228,10 +228,10 @@ export function Component() {
                 <span className={s.badge}>{membershipLabel(m).short}</span>
               </button>
             ))}
-            <p className={s.summary}>
+            {!members.isPending && <p className={s.summary}>
               {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
               At risk = 3 or more missed days in the last 7 (blocked days count).
-            </p>
+            </p>}
           </div>
           <div ref={detailRef} style={{ scrollMarginTop: 12 }}>
             {current ? (
@@ -250,7 +250,7 @@ export function Component() {
                   });
                 }}
               />
-            ) : (
+            ) : !members.isPending && (
               <p className={`${s.empty} ${s.wideOnly}`}>
                 Select a member to see their week, family, buddy and membership.
               </p>

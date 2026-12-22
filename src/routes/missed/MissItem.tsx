@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, Sheet, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';
@@ -51,7 +51,7 @@ const PROOF_UPLOAD_FAILED: Record<string, string> = {
 function SentNote({ fileId }: { fileId: string }) {
   const link = useFileLink(fileId);
   if (link.data) return <VoiceNotePlayer src={link.data} label="the voice note" />;
-  if (link.isPending) return null;
+  if (link.isPending) return <Skeleton width={220} height={56} />; // as tall as the player (N-09)
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
     <div role="alert">

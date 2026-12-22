@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { skyEnd } from './sky';
 import s from './Hero.module.css';
 
 export type HeroTint = 'today' | 'quran' | 'learn' | 'money' | 'rewards' | 'neutral';
@@ -19,15 +20,17 @@ type HeroProps = {
   tint?: HeroTint;
   /** Today's 80px number; every other hero uses 64px. */
   large?: boolean;
+  /** The page's sky (Dawn and Dusk) ends with this hero: its route is in `skyRoutes`. */
+  sky?: boolean;
   /** At most one or two buttons. */
   children?: ReactNode;
 };
 
 /** One tinted panel per screen carrying the number that matters (07 A3). Runs full width. */
-export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, mark, tone, tint = 'today', large, children }: HeroProps) {
+export function Hero({ label, headingDecoration, value, unit, line, progress, progressLabel, mark, tone, tint = 'today', large, sky, children }: HeroProps) {
   const pct = progress === undefined ? undefined : Math.max(0, Math.min(100, Math.round(progress)));
   return (
-    <section className={`${s.hero} ${s[tint]}`} aria-label={label}>
+    <section className={`${s.hero} ${s[tint]}`} aria-label={label} data-sky-end={sky ? '' : undefined} ref={sky ? skyEnd : undefined}>
       {headingDecoration}
       <p className={s.label}>{label}</p>
       <p className={`${s.number} ${large ? s.large : ''}`}>
