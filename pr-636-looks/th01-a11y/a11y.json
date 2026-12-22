@@ -3,7 +3,19 @@
     "state": "forced: Today",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Today overdue",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -11,35 +23,9 @@
     "state": "forced: Today",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "hard to read: \"90% done today\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Today overdue",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Today",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "hard to read: \"90% done today\""
-    ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Today overdue",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -47,15 +33,29 @@
     "state": "forced: Today",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
     "stops": 0
   },
   {
-    "state": "forced: Goals",
+    "state": "forced: Today overdue",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Today",
     "width": 1440,
-    "look": "dawn",
-    "problems": [],
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -63,7 +63,39 @@
     "state": "forced: Goals",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Goals",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Goals",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Goals",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -71,25 +103,9 @@
     "state": "forced: Today overdue",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "hard to read: \"90% done today\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Goals",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Goals",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -97,17 +113,29 @@
     "state": "forced: Today overdue",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "hard to read: \"90% done today\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Goal editor",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Goal editor",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -115,7 +143,9 @@
     "state": "forced: Goal editor",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -123,18 +153,9 @@
     "state": "forced: Community",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"MashaAllah\"",
-      "chosen looks like the rest: \"Saved\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Goal editor",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -142,7 +163,9 @@
     "state": "forced: Goal editor",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -150,37 +173,19 @@
     "state": "forced: Community",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"MashaAllah\"",
-      "chosen looks like the rest: \"Saved\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Community",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"MashaAllah\"",
-      "chosen looks like the rest: \"Saved\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Post",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Post",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -188,18 +193,39 @@
     "state": "forced: Community",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"MashaAllah\"",
-      "chosen looks like the rest: \"Saved\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Post",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Post",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Post",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -207,7 +233,9 @@
     "state": "forced: Post",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -215,23 +243,9 @@
     "state": "forced: New post",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: New post",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Qur’an",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -239,7 +253,19 @@
     "state": "forced: New post",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: New post",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -247,7 +273,19 @@
     "state": "forced: New post",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Qur’an",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -255,7 +293,9 @@
     "state": "forced: Qur’an",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -263,31 +303,9 @@
     "state": "forced: Qur’an",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Reader",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Reader",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Reader",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -295,7 +313,39 @@
     "state": "forced: Qur’an",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Reader",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Reader",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Reader",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -303,7 +353,9 @@
     "state": "forced: Reader",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -311,23 +363,9 @@
     "state": "forced: Learn",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Learn",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Money",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -335,7 +373,19 @@
     "state": "forced: Learn",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Learn",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -343,7 +393,19 @@
     "state": "forced: Learn",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Money",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -351,7 +413,9 @@
     "state": "forced: Money",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -359,23 +423,9 @@
     "state": "forced: Money",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: You",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: You",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -383,7 +433,19 @@
     "state": "forced: Money",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: You",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -391,7 +453,19 @@
     "state": "forced: You",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: You",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -399,7 +473,9 @@
     "state": "forced: You",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -407,23 +483,9 @@
     "state": "forced: Settings",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Settings",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Membership",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -431,7 +493,19 @@
     "state": "forced: Settings",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Settings",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -439,7 +513,19 @@
     "state": "forced: Settings",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Membership",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -447,7 +533,9 @@
     "state": "forced: Membership",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -455,23 +543,9 @@
     "state": "forced: Membership",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Family",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Family",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -479,7 +553,19 @@
     "state": "forced: Membership",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Family",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -487,7 +573,19 @@
     "state": "forced: Family",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Family",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -495,7 +593,9 @@
     "state": "forced: Family",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -503,23 +603,9 @@
     "state": "forced: Close your day",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Close your day",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Notifications",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -527,15 +613,19 @@
     "state": "forced: Close your day",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
     "stops": 0
   },
   {
-    "state": "forced: Notifications",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "state": "forced: Close your day",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -543,7 +633,29 @@
     "state": "forced: Close your day",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Notifications",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Notifications",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -551,7 +663,9 @@
     "state": "forced: Notifications",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -559,7 +673,9 @@
     "state": "forced: Notifications",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -567,15 +683,9 @@
     "state": "forced: Leave and grace",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Leave and grace",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -583,7 +693,29 @@
     "state": "forced: Leave and grace",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Leave and grace",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Certificates",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -591,15 +723,9 @@
     "state": "forced: Leave and grace",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Certificates",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -607,7 +733,9 @@
     "state": "forced: Certificates",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -615,15 +743,9 @@
     "state": "forced: Certificates",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Season",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -631,7 +753,19 @@
     "state": "forced: Certificates",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Season",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -639,7 +773,9 @@
     "state": "forced: Season",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -647,7 +783,9 @@
     "state": "forced: Season",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -655,7 +793,9 @@
     "state": "forced: Season",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -663,15 +803,9 @@
     "state": "forced: Month recap",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Month recap",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -679,15 +813,19 @@
     "state": "forced: Month recap",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
     "stops": 0
   },
   {
-    "state": "forced: Sign in",
-    "width": 390,
+    "state": "forced: Month recap",
+    "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -695,7 +833,19 @@
     "state": "forced: Month recap",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Sign in",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -703,7 +853,9 @@
     "state": "forced: Sign in",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -711,15 +863,9 @@
     "state": "forced: Sign in",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Welcome, focus",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -727,7 +873,29 @@
     "state": "forced: Sign in",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Welcome, focus",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Welcome, focus",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -735,15 +903,9 @@
     "state": "forced: Welcome, focus",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "forced: Welcome, focus",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -751,7 +913,9 @@
     "state": "forced: Welcome, focus",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -759,127 +923,139 @@
     "state": "forced: Admin members",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"All 7\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Admin members",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"All 7\""
-    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin members",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"All 7\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
-    "state": "forced: Admin missed days",
-    "width": 390,
+    "state": "forced: Admin members",
+    "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"To confirm 2\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin members",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"All 7\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Admin missed days",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin missed days",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"To confirm 2\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin missed days",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"To confirm 2\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
     ],
-    "stops": 0
-  },
-  {
-    "state": "forced: Admin payments",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"Members 4\""
-    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin missed days",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"To confirm 2\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin payments",
-    "width": 1440,
+    "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"Members 4\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin payments",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"Members 4\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "forced: Admin payments",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "forced: Admin payments",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "chosen looks like the rest: \"Members 4\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: Today",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Today",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -887,23 +1063,9 @@
     "state": "zoom: Today overdue",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Goals",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Today",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -911,7 +1073,19 @@
     "state": "zoom: Today overdue",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Goals",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -919,7 +1093,9 @@
     "state": "zoom: Goals",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -927,25 +1103,9 @@
     "state": "zoom: Goal editor",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"Health\" and \"Learning\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
     ],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Community",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Post",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -953,17 +1113,39 @@
     "state": "zoom: Goal editor",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"Health\" and \"Learning\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Community",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: Community",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Post",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -971,7 +1153,9 @@
     "state": "zoom: Post",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -979,36 +1163,29 @@
     "state": "zoom: New post",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Qur’an",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Reader",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"of 604\" and \"Previous\"",
-      "overlap: \"Bookmark\" and \"Translation\"",
-      "overlap: \"Translation\" and \"Memorise\"",
-      "overlap: \"Memorise\" and \"Full page\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: New post",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Qur’an",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1016,7 +1193,19 @@
     "state": "zoom: Qur’an",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Reader",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1024,36 +1213,19 @@
     "state": "zoom: Reader",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"of 604\" and \"Previous\"",
-      "overlap: \"Bookmark\" and \"Translation\"",
-      "overlap: \"Translation\" and \"Memorise\"",
-      "overlap: \"Memorise\" and \"Full page\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
     ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: Learn",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Money",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: You",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1061,7 +1233,19 @@
     "state": "zoom: Learn",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Money",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1069,7 +1253,19 @@
     "state": "zoom: Money",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: You",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1077,7 +1273,9 @@
     "state": "zoom: You",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1085,7 +1283,9 @@
     "state": "zoom: Settings",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1093,15 +1293,9 @@
     "state": "zoom: Membership",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Family",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1109,7 +1303,9 @@
     "state": "zoom: Settings",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1117,7 +1313,19 @@
     "state": "zoom: Membership",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Family",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1125,7 +1333,9 @@
     "state": "zoom: Family",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1133,28 +1343,9 @@
     "state": "zoom: Close your day",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"TODAY ·\" and \"53\"",
-      "overlap: \"10:30AM\" and \"53\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
     ],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Notifications",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"Notifications\" and \"Mark all read\""
-    ],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Leave and grace",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
     "mainToo": [],
     "stops": 0
   },
@@ -1162,28 +1353,49 @@
     "state": "zoom: Close your day",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"TODAY ·\" and \"53\"",
-      "overlap: \"10:30AM\" and \"53\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Notifications",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: Notifications",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [
-      "overlap: \"Notifications\" and \"Mark all read\""
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
     ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Leave and grace",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
+    "mainToo": [],
     "stops": 0
   },
   {
     "state": "zoom: Leave and grace",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1191,7 +1403,9 @@
     "state": "zoom: Certificates",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1199,15 +1413,9 @@
     "state": "zoom: Season",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Month recap",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1215,7 +1423,9 @@
     "state": "zoom: Certificates",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1223,7 +1433,19 @@
     "state": "zoom: Season",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Month recap",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1231,7 +1453,9 @@
     "state": "zoom: Month recap",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1239,23 +1463,9 @@
     "state": "zoom: Welcome, focus",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Sign in",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Admin members",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1263,7 +1473,19 @@
     "state": "zoom: Welcome, focus",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Sign in",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1271,7 +1493,19 @@
     "state": "zoom: Sign in",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Admin members",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1279,15 +1513,9 @@
     "state": "zoom: Admin members",
     "width": 390,
     "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Admin payments",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1295,15 +1523,9 @@
     "state": "zoom: Admin missed days",
     "width": 390,
     "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 0
-  },
-  {
-    "state": "zoom: Admin payments",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1311,7 +1533,29 @@
     "state": "zoom: Admin missed days",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Admin payments",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "zoom: Admin payments",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
     "mainToo": [],
     "stops": 0
   },
@@ -1319,832 +1563,1040 @@
     "state": "focus: Today",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
-    "stops": 32
-  },
-  {
-    "state": "focus: Today",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 32
+    "stops": 0
   },
   {
     "state": "focus: Today",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
-    "stops": 32
+    "stops": 0
   },
   {
-    "state": "focus: Today overdue",
-    "width": 390,
+    "state": "focus: Today",
+    "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
-    "stops": 34
+    "stops": 0
   },
   {
     "state": "focus: Today",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today"
+    ],
     "mainToo": [],
-    "stops": 32
+    "stops": 0
+  },
+  {
+    "state": "focus: Today overdue",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Today overdue",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
     "mainToo": [],
-    "stops": 34
+    "stops": 0
   },
   {
     "state": "focus: Goals",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
+  },
+  {
+    "state": "focus: Goals",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Goals",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
+  },
+  {
+    "state": "focus: Goals",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Today overdue",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
     "mainToo": [],
-    "stops": 34
-  },
-  {
-    "state": "focus: Goals",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 10
-  },
-  {
-    "state": "focus: Goals",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 10
+    "stops": 0
   },
   {
     "state": "focus: Today overdue",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today?overdue"
+    ],
     "mainToo": [],
-    "stops": 34
+    "stops": 0
   },
   {
     "state": "focus: Goal editor",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
-    "stops": 24
-  },
-  {
-    "state": "focus: Goal editor",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 24
+    "stops": 0
   },
   {
     "state": "focus: Goal editor",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
-    "stops": 24
+    "stops": 0
   },
   {
-    "state": "focus: Community",
-    "width": 390,
+    "state": "focus: Goal editor",
+    "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
-    "stops": 25
+    "stops": 0
   },
   {
     "state": "focus: Goal editor",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/goals/g1/edit"
+    ],
     "mainToo": [],
-    "stops": 24
+    "stops": 0
+  },
+  {
+    "state": "focus: Community",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Community",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
     "mainToo": [],
-    "stops": 25
+    "stops": 0
   },
   {
     "state": "focus: Post",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
-    "stops": 14
+    "stops": 0
+  },
+  {
+    "state": "focus: Post",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Community",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
     "mainToo": [],
-    "stops": 25
-  },
-  {
-    "state": "focus: Post",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 14
-  },
-  {
-    "state": "focus: Post",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 14
+    "stops": 0
   },
   {
     "state": "focus: Community",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community"
+    ],
     "mainToo": [],
-    "stops": 25
+    "stops": 0
+  },
+  {
+    "state": "focus: Post",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Post",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/post/sample"
+    ],
     "mainToo": [],
-    "stops": 14
+    "stops": 0
   },
   {
     "state": "focus: New post",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: New post",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: New post",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
-    "stops": 11
-  },
-  {
-    "state": "focus: Qur’an",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: New post",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/community/new"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
+  },
+  {
+    "state": "focus: Qur’an",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Qur’an",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: Qur’an",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: Reader",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
   },
   {
     "state": "focus: Qur’an",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: Reader",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
   },
   {
     "state": "focus: Reader",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
   },
   {
     "state": "focus: Reader",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/quran/read?page=604"
+    ],
     "mainToo": [],
-    "stops": 10
+    "stops": 0
   },
   {
     "state": "focus: Learn",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
-    "stops": 11
-  },
-  {
-    "state": "focus: Learn",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: Learn",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
+  },
+  {
+    "state": "focus: Learn",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Learn",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/learn"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: Money",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
-    "stops": 17
+    "stops": 0
   },
   {
     "state": "focus: Money",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
-    "stops": 17
+    "stops": 0
   },
   {
     "state": "focus: Money",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
-    "stops": 17
+    "stops": 0
   },
   {
     "state": "focus: Money",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/money"
+    ],
     "mainToo": [],
-    "stops": 17
+    "stops": 0
   },
   {
     "state": "focus: You",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
-    "stops": 27
+    "stops": 0
   },
   {
     "state": "focus: You",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
-    "stops": 27
+    "stops": 0
   },
   {
     "state": "focus: You",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
-    "stops": 27
-  },
-  {
-    "state": "focus: Settings",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 21
+    "stops": 0
   },
   {
     "state": "focus: You",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you"
+    ],
     "mainToo": [],
-    "stops": 27
+    "stops": 0
+  },
+  {
+    "state": "focus: Settings",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Settings",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
-    "stops": 21
+    "stops": 0
   },
   {
     "state": "focus: Membership",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
-    "stops": 2
+    "stops": 0
+  },
+  {
+    "state": "focus: Membership",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Settings",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
-    "stops": 21
+    "stops": 0
   },
   {
     "state": "focus: Membership",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
     "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Membership",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Membership",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 2
+    "stops": 0
   },
   {
     "state": "focus: Settings",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/settings"
+    ],
     "mainToo": [],
-    "stops": 21
+    "stops": 0
+  },
+  {
+    "state": "focus: Membership",
+    "width": 1440,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/membership?paid"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Family",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
-    "stops": 4
-  },
-  {
-    "state": "focus: Family",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 4
+    "stops": 0
   },
   {
     "state": "focus: Family",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
-    "stops": 4
+    "stops": 0
+  },
+  {
+    "state": "focus: Family",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Family",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/family"
+    ],
     "mainToo": [],
-    "stops": 4
+    "stops": 0
   },
   {
     "state": "focus: Close your day",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
-    "stops": 15
-  },
-  {
-    "state": "focus: Notifications",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 8
-  },
-  {
-    "state": "focus: Close your day",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 15
+    "stops": 0
   },
   {
     "state": "focus: Close your day",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
-    "stops": 15
+    "stops": 0
   },
   {
-    "state": "focus: Notifications",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
+    "state": "focus: Close your day",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
-    "stops": 8
+    "stops": 0
   },
   {
     "state": "focus: Close your day",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/close"
+    ],
     "mainToo": [],
-    "stops": 15
+    "stops": 0
+  },
+  {
+    "state": "focus: Notifications",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Notifications",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Notifications",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
     "mainToo": [],
-    "stops": 8
-  },
-  {
-    "state": "focus: Leave and grace",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 13
+    "stops": 0
   },
   {
     "state": "focus: Notifications",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/today/notifications"
+    ],
     "mainToo": [],
-    "stops": 8
+    "stops": 0
+  },
+  {
+    "state": "focus: Leave and grace",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Leave and grace",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Certificates",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Certificates",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Leave and grace",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
     "mainToo": [],
-    "stops": 13
-  },
-  {
-    "state": "focus: Leave and grace",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 13
-  },
-  {
-    "state": "focus: Certificates",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 3
-  },
-  {
-    "state": "focus: Certificates",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 3
+    "stops": 0
   },
   {
     "state": "focus: Leave and grace",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/grace"
+    ],
     "mainToo": [],
-    "stops": 13
+    "stops": 0
+  },
+  {
+    "state": "focus: Season",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Season",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Season",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Certificates",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
-    "stops": 3
+    "stops": 0
   },
   {
     "state": "focus: Season",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
+    "width": 1440,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/seasons/s-now"
+    ],
     "mainToo": [],
-    "stops": 2
+    "stops": 0
   },
   {
     "state": "focus: Certificates",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/certificates"
+    ],
     "mainToo": [],
-    "stops": 3
-  },
-  {
-    "state": "focus: Season",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Season",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Season",
-    "width": 1440,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Month recap",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 6
+    "stops": 0
   },
   {
     "state": "focus: Sign in",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
-    "stops": 2
-  },
-  {
-    "state": "focus: Month recap",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 6
+    "stops": 0
   },
   {
     "state": "focus: Sign in",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
-    "stops": 2
+    "stops": 0
+  },
+  {
+    "state": "focus: Month recap",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Month recap",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Month recap",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
-    "stops": 6
+    "stops": 0
   },
   {
     "state": "focus: Month recap",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks-states/recap/2026-11-01"
+    ],
     "mainToo": [],
-    "stops": 6
+    "stops": 0
   },
   {
     "state": "focus: Sign in",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
-    "stops": 2
+    "stops": 0
   },
   {
     "state": "focus: Sign in",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/signin"
+    ],
     "mainToo": [],
-    "stops": 2
+    "stops": 0
   },
   {
     "state": "focus: Welcome, focus",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
-    "stops": 13
-  },
-  {
-    "state": "focus: Welcome, focus",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 13
+    "stops": 0
   },
   {
     "state": "focus: Welcome, focus",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
-    "stops": 13
+    "stops": 0
+  },
+  {
+    "state": "focus: Welcome, focus",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Welcome, focus",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/looks/welcome/2"
+    ],
     "mainToo": [],
-    "stops": 13
+    "stops": 0
   },
   {
     "state": "focus: Admin members",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: Admin members",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
+  },
+  {
+    "state": "focus: Admin missed days",
+    "width": 390,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
+    "mainToo": [],
+    "stops": 0
+  },
+  {
+    "state": "focus: Admin missed days",
+    "width": 390,
+    "look": "dusk",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Admin members",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
-    "stops": 16
-  },
-  {
-    "state": "focus: Admin missed days",
-    "width": 390,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 11
-  },
-  {
-    "state": "focus: Admin missed days",
-    "width": 390,
-    "look": "dusk",
-    "problems": [],
-    "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: Admin members",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/members"
+    ],
     "mainToo": [],
-    "stops": 16
+    "stops": 0
   },
   {
     "state": "focus: Admin missed days",
     "width": 1440,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: Admin missed days",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/you/missed-days"
+    ],
     "mainToo": [],
-    "stops": 11
+    "stops": 0
   },
   {
     "state": "focus: Admin payments",
     "width": 390,
     "look": "dawn",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
     "mainToo": [],
-    "stops": 14
-  },
-  {
-    "state": "focus: Admin payments",
-    "width": 1440,
-    "look": "dawn",
-    "problems": [],
-    "mainToo": [],
-    "stops": 14
+    "stops": 0
   },
   {
     "state": "focus: Admin payments",
     "width": 390,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
     "mainToo": [],
-    "stops": 14
+    "stops": 0
+  },
+  {
+    "state": "focus: Admin payments",
+    "width": 1440,
+    "look": "dawn",
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
+    "mainToo": [],
+    "stops": 0
   },
   {
     "state": "focus: Admin payments",
     "width": 1440,
     "look": "dusk",
-    "problems": [],
+    "problems": [
+      "could not check: page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:5173/dev/admin-payments"
+    ],
     "mainToo": [],
-    "stops": 14
+    "stops": 0
   }
 ]
