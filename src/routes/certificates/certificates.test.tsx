@@ -65,7 +65,7 @@ describe('certificates (G-06)', () => {
   });
 
   it('CERT-PDF: where the phone can share a file, Share certificate comes first', async () => {
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share: vi.fn(), canShare: () => true }));
+    vi.stubGlobal('navigator', Object.create(navigator, { onLine: { value: true }, share: { value: vi.fn() }, canShare: { value: () => true } }));
     const one = renderApp('/you/certificates/c1');
     one.queryClient.setQueryData(certificatesKey(TEST_USER.id), [CERT]);
     one.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' });

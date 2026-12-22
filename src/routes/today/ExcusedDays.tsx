@@ -46,7 +46,7 @@ export function ExcusedDays({ state, today, onChanged }: { state: ExcusedState; 
       {asking && (
         <Sheet title="When do you expect to be back?" closeLabel="Cancel" onClose={() => setAsking(false)}>
           <p className={s.help}>
-            Until then the five prayers show as “Remember Allah”, and the actions you marked “Skip on excused days” are set aside.
+            Until then the five prayers show as “Remember Allaah”, and the actions you marked “Skip on excused days” are set aside.
             It ends by itself on that day, or when you end it.
           </p>
           <label className={s.field}>

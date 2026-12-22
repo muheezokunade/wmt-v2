@@ -49,6 +49,7 @@ export function Component() {
   const myInitials = useMyInitials();
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   // What the last screen saved ("Added. It starts …"), said once: a reload or coming back doesn't repeat it.
   const [said, setSaid] = useState('');
   useEffect(() => {
@@ -57,7 +58,6 @@ export function Component() {
     setSaid(line);
     navigate(pathname, { replace: true, state: null });
   }, [state, pathname, navigate]);
-  const queryClient = useQueryClient();
   const here = pathname.replace(/^\/dev/, '');
   const view = VIEWS.some((v) => v.id === here) ? here : '/goals';
   const space = useSpace();
@@ -275,6 +275,8 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
       )}
       {open && (
         <div className={s.actions}>
+          {/* CHANGE-REQUEST: a deleted last action leaves the goal with none; it asks her to add one. */}
+          {goal.actions.length === 0 && <p className={s.when}>This goal has no actions. Add one to keep working on it.</p>}
           {goal.actions.map((action) => (
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>

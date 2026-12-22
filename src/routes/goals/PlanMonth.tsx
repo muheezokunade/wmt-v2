@@ -111,16 +111,18 @@ export function Component() {
             </div>
             {win.open && <div className={s.choices} role="radiogroup" aria-label={`${g.title}: keep, change or drop`}>
               {CHOICES.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={pick(g.id) === c.id}
-                  className={s.choice}
-                  onClick={() => setChoice({ ...choice, [g.id]: c.id })}
-                >
-                  {c.label}
-                </button>
+                // A11Y-TARGET: the browser's own radio buttons, so the arrow keys work and each goal is one Tab stop.
+                <label key={c.id} className={s.choiceBox}>
+                  <input
+                    type="radio"
+                    name={`plan-${g.id}`}
+                    className={s.choiceInput}
+                    checked={pick(g.id) === c.id}
+                    disabled={!win.open}
+                    onChange={() => setChoice({ ...choice, [g.id]: c.id })}
+                  />
+                  <span className={s.choice}>{c.label}</span>
+                </label>
               ))}
             </div>}
           </div>

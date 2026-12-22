@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError } from '../../components/ui';
@@ -42,6 +42,7 @@ import s from './Goals.module.css';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { setActionTime } from '../../lib/actionTime';
 import { cleanTarget, setActionTarget, TARGET_MAX } from '../../lib/actionTarget';
+import { STATUS_WORD, dayWord, useMyActionRequests } from '../../lib/actionRequests';
 
 /** "What's this?" on each field, in plain words (Dec-35). */
 const HELP = {
@@ -104,6 +105,8 @@ export function Component() {
   const [timeFor, setTimeFor] = useState<number | null>(null);
   // GOAL-LOOK: the ⋯ menu, which holds Delete.
   const [menu, setMenu] = useState(false);
+  // CHANGE-REQUEST: her requests, shown on each action they're about.
+  const changeRequests = useMyActionRequests(space.id, Boolean(id && auth.user));
   const motion = useMotion();
   const tick = useTick();
 
@@ -355,10 +358,26 @@ export function Component() {
               <p>Big goals begin with small actions.</p>
             </div>
           )}
-          {draft.actions.map((action, index) =>
-            openAction === index ? (
+          {draft.actions.map((action, index) => {
+            // CHANGE-REQUEST: outside the window a saved action changes by request; its latest request shows on it.
+            const canRequest = Boolean(draft.id && action.id && !change.allowed);
+            const latest = (changeRequests.data ?? []).find((r) => (r.series_id === action.series_id || r.task_id === action.id) && r.status !== 'cancelled');
+            const requestLine = latest
+              ? latest.status === 'approved' && latest.effective_from
+                ? `${latest.kind === 'delete' ? 'Delete' : 'Change'} approved: from ${dayWord(latest.effective_from)}`
+                : `${latest.kind === 'delete' ? 'Delete' : 'Change'} request: ${STATUS_WORD[latest.status]}`
+              : null;
+            const requestLink = canRequest ? (
+              <div className={s.requestRow}>
+                {requestLine && <span className={s.when}>{requestLine}</span>}
+                <Link className={s.requestLink} to={`/goals/${draft.id}/change/${action.id}?month=${draft.month}`}>
+                  {latest?.status === 'waiting' ? 'See your request' : 'Request a change'}
+                </Link>
+              </div>
+            ) : null;
+            return openAction === index ? (
+              <Fragment key={index}>
               <ActionEditor
-                key={index}
                 action={action}
                 invalid={badAction === index}
                 focus={tapped}
@@ -379,8 +398,11 @@ export function Component() {
                   setOpenAction(null);
                 }}
               />
+              {requestLink}
+              </Fragment>
             ) : (
-              <div key={index} className={s.actionRowWrap}>
+              <Fragment key={index}>
+              <div className={s.actionRowWrap}>
                 <button type="button" className={s.actionRow} onClick={() => { setTapped(true); setOpenAction(index); }}>
                   <span>
                     <span className={s.actionName}>{action.title || 'New action'}</span>
@@ -394,8 +416,10 @@ export function Component() {
                   </button>
                 )}
               </div>
-            ),
-          )}
+              {requestLink}
+              </Fragment>
+            );
+          })}
         </div>
         <button
           type="button"
@@ -528,7 +552,7 @@ function CalendarIcon() {
   );
 }
 
-function ActionEditor({
+export function ActionEditor({
   action,
   onChange,
   onDone,
@@ -559,8 +583,9 @@ function ActionEditor({
   onChange: (patch: Partial<Action>) => void;
   /** GOAL-REF: a saved action's target saves on its own, any day of the month (the goal itself may be locked). */
   onSaveTarget?: (target: string | null) => Promise<void>;
-  onDone: () => void;
-  onRemove: () => void;
+  /** CHANGE-REQUEST: the request screen reuses the fields without Remove / Done. */
+  onDone?: () => void;
+  onRemove?: () => void;
 }) {
   const [savedTarget, setSavedTarget] = useState(() => cleanTarget(saved));
   const [targetBusy, setTargetBusy] = useState(false);
@@ -763,14 +788,16 @@ function ActionEditor({
       )}
       </>}
 
-      <div className={s.editorFoot}>
-        <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
-          Remove action
-        </button>
-        <button type="button" className={s.textLink} onClick={onDone}>
-          Done
-        </button>
-      </div>
+      {onRemove && onDone && (
+        <div className={s.editorFoot}>
+          <button type="button" className={`${s.textLink} ${s.danger}`} onClick={onRemove}>
+            Remove action
+          </button>
+          <button type="button" className={s.textLink} onClick={onDone}>
+            Done
+          </button>
+        </div>
+      )}
     </div>
   );
 }

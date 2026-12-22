@@ -75,6 +75,7 @@ export function Component() {
   const [busy, setBusy] = useState(false);
   const [proof, setProof] = useState<File | null>(null);
   const [asking, setAsking] = useState(false);
+  const [spending, setSpending] = useState(false);
   const whatsapp = useWhatsappNotes(item.data && item.data.kind !== 'donation' ? item.data.space_id : undefined);
   const timeZone = profile.data?.time_zone ?? 'Africa/Lagos';
 
@@ -153,11 +154,11 @@ export function Component() {
   }
 
   async function onBail() {
-    if (!cost || !window.confirm(`Use ${cost} coins instead? This clears it without ${it.kind === 'donation' ? 'the donation' : 'the voice note'}.`)) return;
     setBusy(true);
     setError(null);
     try {
       await bailOutMissItem(it.id);
+      setSpending(false);
       await done();
     } catch (err) {
       setError(missMessage(err));
@@ -256,7 +257,7 @@ export function Component() {
           </>
         )}
 
-        {error && it.status === 'open' && it.kind === 'donation' && (
+        {error && !spending && it.status === 'open' && it.kind === 'donation' && (
           <p className={s.error} role="alert">
             {error}
           </p>
@@ -269,15 +270,23 @@ export function Component() {
 
         {cost && (it.status === 'open' || awaitsCheck(it)) && (
           <div className={s.bail}>
-            <Button variant="secondary" block disabled={busy} onClick={() => void onBail()}>
+            <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setSpending(true); }}>
               Use {cost} coins instead
             </Button>
-            {error && !asking && it.kind !== 'donation' && (
+            {error && !asking && !spending && it.kind !== 'donation' && (
               <p className={s.error} role="alert">
                 {error}
               </p>
             )}
           </div>
+        )}
+        {/* M-21: the app's own sheet, not the browser's pop-up. */}
+        {spending && cost && (
+          <Sheet title={`Use ${cost} coins instead?`} closeLabel="Keep my coins" onClose={() => { setSpending(false); setError(null); }}>
+            <p>This clears it without {it.kind === 'donation' ? 'the donation' : 'the voice note'}. The day still counts as missed, and it can&apos;t be undone.</p>
+            {error && <p className={s.error} role="alert">{error}</p>}
+            <Button block disabled={busy} onClick={() => void onBail()}>{busy ? 'Clearing…' : `Use ${cost} coins`}</Button>
+          </Sheet>
         )}
         {asking && it.status === 'open' && (
           <Sheet title="Sent on WhatsApp?" closeLabel="Cancel" onClose={() => { setAsking(false); setError(null); }}>

@@ -13,7 +13,7 @@
 
 /* 21 Dec: the buddy's % on the right, coloured like the arc: teal on track (80%+), ink in between, red below 50%. */
 .score { flex: none; display: grid; justify-items: end; line-height: 1; }
-.pct { font-size: 1.75rem; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pct { font-size: 1.75rem; font-weight: 600; letter-spacing: -.01em; }
 .today { margin-top: 2px; font-size: .75rem; color: var(--ink-muted); }
 .score[data-tone="good"] .pct { color: var(--accent); }
 .score[data-tone="low"] .pct { color: var(--danger); }

@@ -146,33 +146,51 @@ it('opens an ayah’s sheet: translation, tafsir on request, revision bank and s
   expect(await screen.findByText('Ọpẹ́ ni fún Allāhu')).toBeTruthy();
   expect(screen.getByText('Yoruba translation · QuranEnc.com')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'QuranEnc.com' })).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Ibn Kathir' }));
+  expect(paths.some((p) => p.includes('/tafsir/'))).toBe(false);
+  await user.click(screen.getByRole('button', { name: 'Tafsir' }));
+  expect(screen.getAllByRole('radio').map((option) => option.textContent)).toEqual(['Ibn Kathir', 'As-Sa’di']);
   expect(await screen.findByText('Praise belongs to Allah.')).toBeTruthy();
   expect(screen.getByText('Ibn Kathir (Abridged) · Quran Foundation')).toBeTruthy();
   expect(document.querySelector('dialog script')).toBeNull();
-  await user.click(screen.getByRole('button', { name: 'Add to revision bank' }));
+  await user.click(screen.getByRole('button', { name: 'Save for revision' }));
   expect(onSaveAyah).toHaveBeenCalledWith('1:2', 604);
-  expect(await screen.findByRole('button', { name: 'Added to revision bank' })).toBeTruthy();
-  // Share card shows the WMT card first (CARD-02); Share there sends that picture, already drawn.
+  expect(await screen.findByRole('button', { name: 'Saved for revision' })).toBeTruthy();
+  // N-74: Share is its own step. It shows the WMT card first (CARD-02), and Share there sends that picture, already drawn.
   Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
   Object.assign(URL, { createObjectURL: () => 'blob:card', revokeObjectURL: () => undefined });
   vi.mocked(ayahCard.ayahCardFits).mockResolvedValueOnce(true);
   vi.mocked(ayahCard.drawAyahCard).mockResolvedValueOnce({ blob: new Blob(['png'], { type: 'image/png' }) });
-  await user.click(screen.getByRole('button', { name: 'Share card' }));
-  expect(await screen.findByRole('img', { name: 'Your card: Qur’an 1:2. Ọpẹ́ ni fún Allāhu' })).toBeTruthy();
-  expect(share).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Share' }));
+  let step = within(screen.getByRole('dialog', { name: 'Share your card' }));
+  expect(await step.findByRole('img', { name: 'Your card: Al-Fatihah, ayah 2. Ọpẹ́ ni fún Allāhu' })).toBeTruthy();
+  expect(share).not.toHaveBeenCalled();
+  await user.click(step.getByRole('button', { name: 'Share' }));
   await waitFor(() => expect(share).toHaveBeenCalledWith({ files: [expect.any(File)], text: 'Qur’an 1:2 · We Move Tomorrow' }));
   expect(vi.mocked(ayahCard.drawAyahCard).mock.calls[0]?.[0]).toMatchObject({ key: '1:2', translation: 'Ọpẹ́ ni fún Allāhu',
     size: 'feed', credit: 'Yoruba translation', photo: null });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Share your card' })).toBeNull());
-  // Too long for one card with its translation: Arabic only, or the link.
-  vi.mocked(ayahCard.ayahCardFits).mockResolvedValueOnce(false);
-  await user.selectOptions(screen.getByLabelText('Card size'), 'story');
-  await user.click(screen.getByRole('button', { name: 'Share card' }));
-  expect(await screen.findByText(/too long for one card with its translation/)).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: 'Share the link' }));
-  expect(share).toHaveBeenLastCalledWith({ title: 'Qur’an 1:2', url: 'https://quran.com/1:2' });
+  // N-75: too long to read on one card with its translation: as text, or a card with the Arabic alone.
+  // On a post, a status that holds all of it comes first.
+  const longer = (card: ayahCard.AyahCard) => Promise.resolve(card.size === 'story' && Boolean(card.translation));
+  vi.mocked(ayahCard.ayahCardFits).mockImplementation(longer);
+  await user.click(screen.getByRole('button', { name: 'Share' }));
+  step = within(screen.getByRole('dialog', { name: 'Share your card' }));
+  expect(await step.findByText('This ayah is too long for a post. It fits a status or story.')).toBeTruthy();
+  vi.mocked(ayahCard.drawAyahCard).mockRejectedValueOnce(new Error('canvas')).mockResolvedValue({ blob: new Blob(['png'], { type: 'image/png' }) });
+  await user.click(step.getByRole('button', { name: 'Make a status card' }));
+  expect((step.getByRole('radio', { name: 'Status / story' })).getAttribute('aria-checked')).toBe('true');
+  // A card that couldn't be drawn is only about that card.
+  expect(await step.findByRole('alert')).toBeTruthy();
+  await user.click(step.getByRole('radio', { name: 'Post (WhatsApp, feed)' }));
+  expect(await step.findByText(/too long for a post/)).toBeTruthy();
+  expect(step.queryByRole('alert')).toBeNull();
+  // Neither holds the translation.
+  vi.mocked(ayahCard.ayahCardFits).mockImplementation((card) => Promise.resolve(!card.translation));
+  await user.click(step.getByRole('radio', { name: 'Status / story' }));
+  expect(await step.findByText('With its translation, this ayah is too long to read on one card.')).toBeTruthy();
+  expect(step.getByRole('button', { name: 'Make a card with the Arabic only' })).toBeTruthy();
+  await user.click(step.getByRole('button', { name: 'Share as text' }));
+  expect(share).toHaveBeenLastCalledWith({ text: expect.stringMatching(/Ọpẹ́ ni fún Allāhu\n\(Yoruba translation\)\n\nQur’an 1:2 · Al-Fatihah$/) as string });
   await user.click(screen.getByRole('button', { name: 'Close' }));
   expect(screen.queryByText('Ọpẹ́ ni fún Allāhu')).toBeNull();
 });
