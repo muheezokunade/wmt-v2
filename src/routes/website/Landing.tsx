@@ -141,7 +141,7 @@ const scenes = [
   },
   {
     title: 'Every day counts',
-    sub: 'Small tasks around your five prayers. Hit 80% by 11pm.',
+    sub: 'Small tasks around your five prayers. Tick off 80% by 11pm.',
     art: 'day',
     button: 'How it works',
     other: 'Read the rules',
