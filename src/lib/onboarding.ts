@@ -207,6 +207,7 @@ export function finishingLater(spaceId: string): boolean {
 }
 
 const FAILURES: Record<string, string> = {
+  too_soon: 'You changed your time zone less than 30 days ago, so it stays as it is for now. Press Continue to go on.',
   name_needed: 'Tell us your first name first.',
   gender_needed: 'Choose Brother or Sister first.',
   adult_needed: 'WMT is for members aged 18 and over.',
