@@ -1,3 +1,4 @@
+import { peopleOrNone } from './people';
 import { useQuery } from '@tanstack/react-query';
 import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
 import { addressSlug, lastSpaceId, rememberSpace } from './lastSpace';
@@ -69,9 +70,8 @@ export function useWhoRuns(spaceId: string, wanted: boolean) {
       if (error) throw error;
       const ids = (data ?? []).map((m) => m.user_id as string);
       if (!ids.length) return null;
-      const people = await supabase().from('profiles').select('id, first_name').in('id', ids);
-      if (people.error) throw people.error;
-      const names = ids.map((id) => people.data?.find((p) => p.id === id)?.first_name as string | null | undefined).filter(Boolean);
+      const people = await peopleOrNone(ids);
+      const names = ids.map((id) => people.get(id)?.first_name).filter(Boolean);
       return names.join(' or ') || null;
     },
   });
