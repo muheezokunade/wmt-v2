@@ -48,3 +48,16 @@ test('N-69: room beside the words and above the next surah; a way to a reciter; 
   await page.goto('/dev/quran/read?page=1');
   await expect(page.getByRole('link', { name: 'Resume at page 604' })).toBeVisible();
 });
+
+test('N-70: the page buttons keep their arrows on a phone set to 200% text', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/dev/quran/read?page=604', '/dev/quran/memorise?page=1']) {
+    await page.goto(path);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    for (const name of ['Next page', 'Previous page']) {
+      const button = page.getByRole('button', { name });
+      expect((await button.locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(18);
+      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    }
+  }
+});
