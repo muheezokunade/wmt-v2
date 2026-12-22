@@ -371,8 +371,11 @@ export function Component() {
           onClick={() =>
             void run(async () => {
               // Audit (6 Dec): going back and pressing this again must not save the starter goals twice.
-              for (const month of starterMonths(tomorrow)) {
+              const starters = new Set(STARTER_PLAN.map((p) => p.goal.title.trim()));
+              for (const [i, month] of starterMonths(tomorrow).entries()) {
                 const have = new Set(await myGoalTitles(space.id, userId ?? '', month));
+                // Next month already has goals of her own: she has planned it, so it's left as it is.
+                if (i > 0 && [...have].some((title) => !starters.has(title))) continue;
                 for (const key of chosen) {
                   const a = STARTER_PLAN.find((p) => p.key === key);
                   if (a && !have.has(a.goal.title.trim())) await saveGoal(space.id, { ...a.goal, month });
