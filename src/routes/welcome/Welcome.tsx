@@ -527,7 +527,7 @@ export function Component() {
         <ul className={s.share}>
           <ShareRow icon="sees" title="Your family sees:">your daily %, your goals, your daily actions and whether each day was on track.</ShareRow>
           <ShareRow icon="why" title="Why:">so they notice when you go quiet.</ShareRow>
-          <ShareRow icon="nobody" title="Nobody outside your family">sees any of it.</ShareRow>
+          <ShareRow icon="nobody" title="Only your family">and the group’s owner and admins see your goals and actions. No other member does.</ShareRow>
         </ul>
         {familyCard}
         <div className={s.spacer} />
