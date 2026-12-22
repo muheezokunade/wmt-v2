@@ -271,7 +271,13 @@
 
 /* Board spacing: in Dawn and Dusk the week's card rides up over the foot of the skyline, as on the board. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero + .week,
-:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero ~ .week:nth-child(2) { position: relative; margin-top: -64px; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero ~ .week:nth-child(2) { position: relative; margin-top: -80px; }
 /* Board spacing: the rows inside the Qur'an cards are 64px, as drawn. */
 .lookPanel :is(a, button, div)[class*="_row_"], .block :is(a, button, div)[class*="_row_"] { min-height: 64px; padding-block: 10px; }
 .block > .details { padding-block: 6px; }
+
+/* UX pass (Muheez: "too easy to miss"): the board's two buttons, 50 and 48px, and a 1.5px ink outline on the second,
+   in every look, so it never reads as a blank strip on the sunrise. */
+.lead .mainButton { min-height: 50px; }
+.lead .elsewhere { min-height: 48px; box-shadow: inset 0 0 0 1.5px var(--ink); border-color: transparent; }
+:global(html[data-look="dusk"]) .lead .elsewhere { box-shadow: inset 0 0 0 1.5px var(--look-secondary-ink, #fff); }

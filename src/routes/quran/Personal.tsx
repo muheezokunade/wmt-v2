@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { notLoaded } from '../../lib/loaded';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd } from '../../components/ui';
 import { juzAt, quranDay, readForm, revisionDue, surahAtPage, useReadingWeek, weekSummary, type HifdhLog, type QuranProgress, type QuranWrite } from '../../lib/quran';
 import { memorisePath, practiceRange } from '../../lib/quranMemorise';
@@ -56,7 +57,7 @@ function ReadingWeek({ space, user, today }: { space: string; user: string; toda
   const week = useReadingWeek(space, user, today);
   if (week.data) return <LastSevenDays week={week.data} />;
   // Reviewer: never a card that silently disappears.
-  if (week.isError) return (
+  if (notLoaded(week)) return (
     <section className={`${s.lookPanel} ${s.week}`} aria-label="Last 7 days">
       <h2>Last 7 days</h2>
       <p role="alert" className={s.muted}>We couldn’t load your last 7 days. Check your connection and try again.</p>
@@ -146,8 +147,8 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
           {/* UX-GROW (Qur'an home): one main button, and logging pages read elsewhere as a full-width outlined button
               right under it, in every look. */}
           <div className={s.lead}>
-            <ButtonLink to={readerTo} block><BookIcon />{readLabel}</ButtonLink>
-            <Button variant="secondary" block aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}><PlusIcon />Log pages read elsewhere</Button>
+            <ButtonLink to={readerTo} block className={s.mainButton}><BookIcon />{readLabel}</ButtonLink>
+            <Button variant="secondary" block className={s.elsewhere} aria-expanded={reading} aria-controls="quran-reading-form" onClick={() => setReading(!reading)}><PlusIcon />Log pages read elsewhere</Button>
           </div>
         </Hero>
       </div>

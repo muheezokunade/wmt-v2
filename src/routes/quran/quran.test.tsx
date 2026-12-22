@@ -59,13 +59,6 @@ it('shows the place by its page and lists bookmarks by surah and verse, never co
   expect(screen.queryByText(/\b\d+:\d+\b/)).toBeNull();
 });
 
-it('UX-GROW: the next memorisation step is the portion due for revision first', async () => {
-  const { nextMemorisationStep } = await import('../../lib/quran');
-  const p = { today: '2026-12-22', start_page: 1, page: 11, month_pages: 0, monthly_goal: 60, today_pages: 0, focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 0 };
-  expect(nextMemorisationStep(p, [{ id: 'a', day: '2026-12-01', portion: 'Al-Mulk 1–4', units: 4, unit: 'ayat', firmness: 3, revises: null }])).toBe('Next: revise Al-Mulk 1–4');
-  expect(nextMemorisationStep(p, [])).toBe('Next: memorise more of Al-Mulk');
-  expect(nextMemorisationStep({ ...p, focus: '' }, [])).toBe('Next: choose what to memorise');
-});
 
 const progress = { today: '2026-12-22', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,
   focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0 };

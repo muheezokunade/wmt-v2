@@ -8,7 +8,7 @@ import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useMyShareCards } from '../../lib/shareCards';
 import { useProfile } from '../../lib/you';
-import { writeQuran, type QuranProgress } from '../../lib/quran';
+import { writeQuran, type QuranProgress, readingWeeksKey } from '../../lib/quran';
 import { defaultReaderSettings, mushafPageAt, readerContent, ReaderPageUnavailable, rememberBismillah, wordAt, type MushafPage, type ReaderProgress, type ReaderSettings as Preferences } from '../../lib/quranReader';
 import { memorisePath } from '../../lib/quranMemorise';
 import { emptyReaderPlace, readerPlaceKey, useReaderPlace } from '../../lib/quranReaderPlace';
@@ -710,6 +710,7 @@ export function Component() {
       await Promise.all([
         cache.invalidateQueries({ queryKey: key }),
         cache.invalidateQueries({ queryKey: ['quran', space, user] }),
+        cache.invalidateQueries({ queryKey: readingWeeksKey(space, user) }),
         ...(user ? [cache.invalidateQueries({ queryKey: myDayKey(space, user) })] : []),
       ]);
     }} />;

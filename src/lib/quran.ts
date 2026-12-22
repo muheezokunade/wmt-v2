@@ -68,6 +68,8 @@ export async function readingWeek(space: string, user: string, today: string): P
 }
 
 export const readingWeekKey = (space: string, user: string, today: string) => ['quran-week', space, user, today] as const;
+/** Every week of hers, whatever today is: to refresh after pages are logged, read in the Mushaf or in a focus session. */
+export const readingWeeksKey = (space: string, user: string | undefined) => ['quran-week', space, user] as const;
 export function useReadingWeek(space: string, user: string, today: string | undefined) {
   return useQuery({
     queryKey: readingWeekKey(space, user, today ?? ''),
@@ -76,14 +78,6 @@ export function useReadingWeek(space: string, user: string, today: string | unde
   });
 }
 
-/** The next memorisation step to name: a portion due for revision first, then the focus itself. */
-export function nextMemorisationStep(progress: QuranProgress, logs: HifdhLog[]): string {
-  const due = [...revisionBank(logs, progress.today).recent, ...revisionBank(logs, progress.today).older]
-    .filter((p) => p.due <= progress.today).sort((a, b) => a.due.localeCompare(b.due))[0];
-  if (due) return 'Next: revise ' + due.portion;
-  if (progress.focus) return progress.memorised >= progress.target ? 'Next: revise ' + progress.focus : 'Next: memorise more of ' + progress.focus;
-  return 'Next: choose what to memorise';
-}
 
 export const readForm = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 

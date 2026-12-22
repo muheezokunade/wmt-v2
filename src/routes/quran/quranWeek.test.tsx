@@ -23,4 +23,13 @@ describe('Qur’an home: Last 7 days', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     expect(refetch).toHaveBeenCalled();
   });
+
+  it('says so with no connection too, while the read waits', () => {
+    vi.mocked(quran.useReadingWeek).mockReturnValue({ data: undefined, isError: false, fetchStatus: 'paused', isFetching: false, refetch: vi.fn() } as never);
+    render(<MemoryRouter><QuranPersonal save={vi.fn()} revisionTo="/r" space="s" user="u" progress={{
+      today: '2026-12-03', start_page: 1, page: 1, month_pages: 0, monthly_goal: 60, today_pages: 0,
+      focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0,
+    }} /></MemoryRouter>);
+    expect(screen.getByRole('alert').textContent).toBe('We couldn’t load your last 7 days. Check your connection and try again.');
+  });
 });
