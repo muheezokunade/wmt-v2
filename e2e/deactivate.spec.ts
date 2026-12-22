@@ -14,6 +14,17 @@ async function noViolations(page: Page) {
   expect(violations).toEqual([]);
 }
 
+// The sheet is drawn inside the laptop's split view, whose one-line rule once made it wider than itself (UX Auditor, 22 Dec).
+async function fitsItself(page: Page, name: string) {
+  const sheet = page.getByRole('dialog', { name });
+  const box = (await sheet.boundingBox())!;
+  for (const part of await sheet.locator('button, p, li, label').all()) {
+    const b = (await part.boundingBox())!;
+    expect(b.x >= box.x && b.x + b.width <= box.x + box.width, (await part.textContent()) ?? '').toBe(true);
+    expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth || getComputedStyle(el).display === 'inline'), `cut off: ${await part.textContent()}`).toBe(true);
+  }
+}
+
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
   test(`DEACTIVATE: deactivate and bring back in ${look}`, async ({ page }, testInfo) => {
     const seen = watch(page);
@@ -30,6 +41,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await off.getByLabel('Why?').fill('Asked for a break until Ramadan.');
     await expect(off.getByRole('button', { name: 'Deactivate', exact: true })).toBeEnabled();
     await checkScreen(page, testInfo, seen, `deactivate-sheet-${look}`, 'Members');
+    await fitsItself(page, 'Deactivate Halimah?');
     await noViolations(page);
     await off.getByRole('button', { name: 'Keep active' }).click();
 
@@ -40,6 +52,12 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('button', { name: 'Reactivate Ruqayyah' }).click();
     await expect(page.getByRole('dialog', { name: 'Bring Ruqayyah back?' }).getByRole('checkbox')).toBeChecked();
     await checkScreen(page, testInfo, seen, `reactivate-sheet-${look}`, 'Members');
+    await fitsItself(page, 'Bring Ruqayyah back?');
+    if (testInfo.project.name === '1440') {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await fitsItself(page, 'Bring Ruqayyah back?');
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     await noViolations(page);
 
     await page.goto('/dev/inactive');
