@@ -14,6 +14,7 @@ if [ -z "${VITE_SUPABASE_URL:-}" ]; then
 fi
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 (cd "$main" && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) &
-VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort &
-VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort &
+# Both run in this checkout, and since Vite 8 a second server in one folder stops itself unless it's told to carry on.
+VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort --bypass-lock &
+VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort --bypass-lock &
 wait
