@@ -31,6 +31,17 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `missed-list-${look}`, 'Missed days');
     await noViolations(page);
 
+    // CLEAR-OWED: Clear beside the name, a comfortable tap, asking first.
+    const clear = page.getByRole('button', { name: /^Clear \w{3} \d+ \w{3} for / }).first();
+    await clear.scrollIntoViewIfNeeded();
+    expect((await clear.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await clear.click();
+    await expect(page.getByRole('dialog', { name: /^Clear .+\?$/ })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `missed-clear-${look}`, 'Missed days');
+    await noViolations(page);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+
     // The item opens in view, not far below the list, and Back returns to the same place.
     await donation.scrollIntoViewIfNeeded();
     const before = await page.evaluate(() => window.scrollY);
