@@ -37,6 +37,7 @@ import { seedPauseRequests } from './pauseRequestsSample';
  * FINISH-YOU: /dev/you/history (?zero: no closed day yet); /dev/you/shop shows earned and spent.
  * MY-BUDDY: /dev/you shows the Your buddy row; ?nobuddy and ?support (a support pair only) show the no-buddy line.
  * D-20: /dev/you/membership?renewal (a renewal in its grace, with Ask for more time); /dev/you/extensions (?admin to view as an admin).
+ * SPACES-EXIT: /dev/you?groups (in two groups: the name at the top switches); /dev/you/settings lists and leaves them.
  * PAUSE-REQUEST: /dev/you/pause (her requests: ?none for none) and /dev/you/pause-requests (?none: nothing waiting).
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -191,7 +192,9 @@ export function YouPreview() {
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
-    qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
+    // SPACES-EXIT: Settings, and /dev/you?groups, for someone in two groups.
+    const two = params.has('groups') || window.location.pathname.endsWith('/settings');
+    qc.setQueryData(mySpacesKey(USER.id), [SPACE, ...(two ? [{ id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }] : [])]);
     return qc;
   });
   const [store] = useState(() => ({ api: makeStore(params), base: '/dev/store' }));

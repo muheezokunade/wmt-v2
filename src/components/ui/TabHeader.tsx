@@ -18,10 +18,12 @@ type TabHeaderProps = {
   settingsTo?: string;
   /** Today: the WMT logo before the title, in Dawn and Dusk only. */
   logo?: boolean;
+  /** Today and You: the group's name, to switch to another. */
+  groups?: ReactNode;
 };
 
 /** Header of each of the five tabs (07 A3): title, one subline, then + or gear, bell, avatar. */
-export function TabHeader({ title, subline, unread, add, initials, settingsTo, logo }: TabHeaderProps) {
+export function TabHeader({ title, subline, unread, add, initials, settingsTo, logo, groups }: TabHeaderProps) {
   const themed = useThemed();
   return (
     <header className={s.tabHeader}>
@@ -32,6 +34,7 @@ export function TabHeader({ title, subline, unread, add, initials, settingsTo, l
           <BuildBadge />
         </div>
         {subline && <p className={s.sub}>{subline}</p>}
+        {groups}
       </div>
       {/* UI audit finding 27: the same three 44px slots on every tab, so the bell never moves:
           [contextual action][bell][avatar]. An empty slot keeps its place. */}
