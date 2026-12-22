@@ -2,7 +2,7 @@
 
 OFFLINE-2, 3 and 5. Taken from the app itself with sample data, no connection and `VITE_OFFLINE` on. Each at 390, 820 and 1440, in Plain, Dawn and Dusk.
 
-Not final in these: the store is a stand-in until OFFLINE-1 is ready, and picture 6 still says "Your result comes in a few minutes" the next morning (that text is in `Today.tsx`, to change after the release).
+Pictures 6 and 10 were taken again on 22 December with the evening release (`tonight-22dec`) and the final sentence on Today. The others show the app before that release, and are taken again once it is out.
 
 ## 1. No connection. Today opens from the phone, with the time it was last updated.
 
@@ -75,3 +75,11 @@ Not final in these: the store is a stand-in until OFFLINE-1 is ready, and pictur
 | 390 | <img src="9-sign-out-warning-390-plain.webp" width="200" alt="9-sign-out-warning, 390 wide, plain"> | <img src="9-sign-out-warning-390-dawn.webp" width="200" alt="9-sign-out-warning, 390 wide, dawn"> | <img src="9-sign-out-warning-390-dusk.webp" width="200" alt="9-sign-out-warning, 390 wide, dusk"> |
 | 820 | <img src="9-sign-out-warning-820-plain.webp" width="240" alt="9-sign-out-warning, 820 wide, plain"> | <img src="9-sign-out-warning-820-dawn.webp" width="240" alt="9-sign-out-warning, 820 wide, dawn"> | <img src="9-sign-out-warning-820-dusk.webp" width="240" alt="9-sign-out-warning, 820 wide, dusk"> |
 | 1440 | <img src="9-sign-out-warning-1440-plain.webp" width="280" alt="9-sign-out-warning, 1440 wide, plain"> | <img src="9-sign-out-warning-1440-dawn.webp" width="280" alt="9-sign-out-warning, 1440 wide, dawn"> | <img src="9-sign-out-warning-1440-dusk.webp" width="280" alt="9-sign-out-warning, 1440 wide, dusk"> |
+
+## 10. Signing out with a journal entry begun and not finished. It is never quoted.
+
+| | Plain | Dawn | Dusk |
+|---|---|---|---|
+| 390 | <img src="10-sign-out-unfinished-390-plain.webp" width="200" alt="10-sign-out-unfinished, 390 wide, plain"> | <img src="10-sign-out-unfinished-390-dawn.webp" width="200" alt="10-sign-out-unfinished, 390 wide, dawn"> | <img src="10-sign-out-unfinished-390-dusk.webp" width="200" alt="10-sign-out-unfinished, 390 wide, dusk"> |
+| 820 | <img src="10-sign-out-unfinished-820-plain.webp" width="240" alt="10-sign-out-unfinished, 820 wide, plain"> | <img src="10-sign-out-unfinished-820-dawn.webp" width="240" alt="10-sign-out-unfinished, 820 wide, dawn"> | <img src="10-sign-out-unfinished-820-dusk.webp" width="240" alt="10-sign-out-unfinished, 820 wide, dusk"> |
+| 1440 | <img src="10-sign-out-unfinished-1440-plain.webp" width="280" alt="10-sign-out-unfinished, 1440 wide, plain"> | <img src="10-sign-out-unfinished-1440-dawn.webp" width="280" alt="10-sign-out-unfinished, 1440 wide, dawn"> | <img src="10-sign-out-unfinished-1440-dusk.webp" width="280" alt="10-sign-out-unfinished, 1440 wide, dusk"> |
