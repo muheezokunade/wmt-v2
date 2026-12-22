@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Skeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, Comment, EmptyState, KindIcon, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -81,7 +81,14 @@ export function NewPostView({
   const [error, setError] = useState('');
   const attached = voice !== null || photos.length > 0;
   const canBeAnonymous = kind === 'rant' || kind === 'dua';
+  /** The kind picked while something only a rant can have is attached: ask before it's thrown away. */
+  const [asking, setAsking] = useState<CommunityKind | null>(null);
   function pick(next: CommunityKind) {
+    if ((attached || record) && next !== 'rant') setAsking(next);
+    else change(next);
+  }
+  function change(next: CommunityKind) {
+    setAsking(null);
     setKind(next);
     setVoice(null);
     setPhotos([]);
@@ -295,6 +302,12 @@ export function NewPostView({
           </button>
         </div>
       </form>
+      {asking && (
+        <Sheet title="Remove what you attached?" closeLabel="Keep my rant" onClose={() => setAsking(null)}>
+          <p className={c.ask}>Only a rant can have photos or a voice note. Remove them?</p>
+          <Button block onClick={() => change(asking)}>Remove and change</Button>
+        </Sheet>
+      )}
     </div>
   );
 }

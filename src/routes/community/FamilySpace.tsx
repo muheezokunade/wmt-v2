@@ -83,10 +83,8 @@ export function FamilyPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
 
-  if (notLoaded(family) || (family.data && notLoaded(live))) {
-    return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
-  }
-  if (family.data === undefined) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
+  if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
+  if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
   if (!family.data) {
     return (
       <section className={s.noFamily}>
@@ -168,7 +166,8 @@ export function FamilyPanel() {
     <div className={s.body}>
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
-        <p className={s.hero}><strong>{live.data ? onTrackCount(family.data, live.data, me) : '–'} of {count}</strong> on track</p>
+        {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
+        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         <ul className={s.people} aria-label="Family members">
           {ordered.map((m) => {

@@ -66,6 +66,34 @@ describe('UX-COMMUNITY: New post', () => {
   });
 });
 
+describe('COMMUNITY-LOOK: changing the kind with something attached', () => {
+  const record = async () => {
+    compose('?kind=rant');
+    await userEvent.click(screen.getByRole('button', { name: 'Record a voice rant' }));
+  };
+  it('asks before a recording is thrown away, and keeps it when she says keep', async () => {
+    await record();
+    await userEvent.click(type('Win'));
+    const sheet = screen.getByRole('dialog', { name: 'Remove what you attached?' });
+    expect(within(sheet).getByText('Only a rant can have photos or a voice note. Remove them?')).toBeTruthy();
+    expect(type('Rant').checked).toBe(true);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Keep my rant' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(type('Rant').checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel recording' })).toBeTruthy();
+  });
+  it('removes it and changes the kind when she says so, and never asks with nothing attached', async () => {
+    await record();
+    await userEvent.click(type('Win'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove and change' }));
+    expect(type('Win').checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cancel recording' })).toBeNull();
+    await userEvent.click(type('Deed'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(type('Deed').checked).toBe(true);
+  });
+});
+
 describe('UX-COMMUNITY: the feed', () => {
   it('N-14: a post nobody has reacted to doesn’t say "0 people"', () => {
     render(<MemoryRouter><FeedCard post={post} write={vi.fn()} /></MemoryRouter>);

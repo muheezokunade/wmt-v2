@@ -11,6 +11,7 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 /**
  * /dev/family: the D-07 screens with sample data and no sign-in (canvas FamilySpace).
  * /dev/family (Family space) and /dev/family/admin (building families). Nothing talks to Supabase.
+ * /dev/family?dayfailed: the family's day couldn't be loaded.
  * QA-1g: /dev/family?none, the owner with no family of her own.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'owner' as const };
@@ -34,7 +35,7 @@ export function FamilyPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(['my-family', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('none') ? null : FAMILY);
     // D-13: today's percentages, one quiet member, and the thread.
-    qc.setQueryData(['family-space', SPACE.id, USER.id], {
+    qc.setQueryData(['family-space', SPACE.id, USER.id], new URLSearchParams(window.location.search).has('dayfailed') ? null : {
       id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
       members: FAMILY.members.map((m, i) => ({
         user_id: m.userId, first_name: m.firstName, me: m.userId === USER.id, buddy: false,

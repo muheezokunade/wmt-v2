@@ -131,6 +131,23 @@ describe('Family space (D-07)', () => {
     expect(screen.getByRole('button', { name: 'Record a voice note' })).toBeTruthy();
   });
 
+  it('says so when the family’s day can’t load, on the feed and in the tab, and never "no ticks yet"', async () => {
+    for (const path of ['/community', '/community?tab=family']) {
+      const view = renderApp(path);
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), null);
+      expect(await screen.findByText("We couldn't load your family. Check your connection and try again."), path).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Try again' }).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/no ticks|not yet|on track/i), path).toBeNull();
+      // In the tab, the names and the chat don't wait for the day.
+      if (path.includes('family')) {
+        expect(within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem')).toHaveLength(10);
+        expect(screen.getByRole('heading', { name: 'Family chat' })).toBeTruthy();
+      }
+      view.unmount();
+    }
+  });
+
   it('COMMUNITY-LOOK, M-37: the Family tab is the family itself, and with none yet it says so there', async () => {
     const view = renderApp('/community?tab=family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);

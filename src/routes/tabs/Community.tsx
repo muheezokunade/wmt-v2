@@ -54,6 +54,8 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const myInitials = useMyInitials();
   const family = useMyFamily(space, user);
   const live = useFamilySpace(space, user);
+  // No answer about the day isn't "no ticks yet": say it couldn't be loaded.
+  const familyFailed = notLoaded(family) || Boolean(family.data && !live.data && !live.isLoading);
   const navigate = useNavigate();
   const [session] = useState(communitySession);
   const [page, setPage] = useState(1);
@@ -62,7 +64,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const write = useCommunityWrite();
   return (
     <>
-      {family.isLoading || family.data
+      {familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
         ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} />
         : <div className={s.noFamily} />}
       <FeedView

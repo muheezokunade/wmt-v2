@@ -60,3 +60,40 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'seasons');
   });
 }
+
+// The Reviewer's two changes (22 Dec): a day that couldn't be loaded says so, and nothing attached is thrown away without asking.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`COMMUNITY-LOOK: the family's day couldn't load, and changing the kind of a rant with a photo, in ${look}`, async ({ page }, testInfo) => {
+    const seen = watch(page);
+    await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    for (const path of ['/dev/community?dayfailed', '/dev/family?dayfailed']) {
+      await page.goto(path);
+      const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
+      if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
+      else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
+      await expect(page.getByText("We couldn't load your family. Check your connection and try again.")).toBeVisible();
+      await expect(page.getByText(/no ticks|on track/i)).toHaveCount(0);
+      await checkScreen(page, testInfo, seen, `${path.includes('/family') ? 'family' : 'feed'}-day-failed-${look}`, 'Community');
+      await noAxeFailures(page, path);
+    }
+    await page.goto('/dev/community/new?kind=rant');
+    await page.getByLabel('Add photos', { exact: true }).setInputFiles({
+      name: 'sample.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+    });
+    await expect(page.getByText('Photo attached.')).toBeVisible();
+    const win = page.getByRole('radio', { name: 'Win' });
+    await page.getByText('Win', { exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Remove what you attached?' });
+    await expect(sheet).toBeVisible();
+    await checkScreen(page, testInfo, seen, `new-post-remove-photo-${look}`);
+    await noAxeFailures(page, 'remove what you attached');
+    await sheet.getByRole('button', { name: 'Keep my rant' }).click();
+    await expect(page.getByText('Photo attached.')).toBeVisible();
+    await expect(win).not.toBeChecked();
+    await page.getByText('Win', { exact: true }).click();
+    await sheet.getByRole('button', { name: 'Remove and change' }).click();
+    await expect(win).toBeChecked();
+    await expect(page.getByText('Photo attached.')).toHaveCount(0);
+  });
+}

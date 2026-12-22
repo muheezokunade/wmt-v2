@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BottomNav } from '../../components/ui';
+import { BottomNav, LoadError } from '../../components/ui';
 import type { CommunityPost, CommunityWrite } from '../../lib/community';
 import { FeedView } from '../feed/Feed';
 import { DetailView, ModerationView, NewPostView } from '../feed/Pages';
@@ -15,6 +15,7 @@ import type { FamilySpaceData } from '../../lib/familySpace';
 import { AuthContext } from '../../lib/auth';
 import { starredKey, voiceNotesKey, type SpaceVoiceNote } from '../../lib/voiceNotes';
 import { PhotoRantsPreview } from './PhotoRantsPreview';
+import s from '../feed/Feed.module.css';
 
 const base = '/dev/community';
 const DEV_TABS = { feed: base, family: '/dev/family', voices: base + '/voices', seasons: '/dev/seasons' };
@@ -156,7 +157,8 @@ export function Component() {
       ) : (
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
-          <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" />
+          {/* ?dayfailed: the family's day couldn't be loaded. */}
+          {new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" />}
           <FeedView
             kind={wall}
             above={<><PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} /><WallFilter wall={wall} onWall={setWall} /></>}
