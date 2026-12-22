@@ -16,6 +16,7 @@ const WHY: Record<JoinFailure, string> = {
   space_full: "This Space is full right now. Tell the person who sent the link, so they can make room.",
   space_plan_ended: "This Space can't take new members right now. Speak to the person who sent the link.",
   removed: "You were removed from this Space, so this link can't add you back. Speak to the Space's admins.",
+  deactivated: "Your membership here is inactive, so this link can't switch it back on. Contact WMT and an admin will.",
   network: 'No connection. Check your internet and try again.',
   unknown: 'Something went wrong on our side. Please try again in a moment.',
 };
