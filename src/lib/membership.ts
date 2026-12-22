@@ -1,3 +1,4 @@
+import type { Read } from './loaded';
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
@@ -85,6 +86,11 @@ export function useMembership(spaceId: string, userId: string | null) {
  * that copy is the newer one and wins, so Today never says "renew" to someone who has just paid.
  */
 export function useMembershipNow(spaceId: string, userId: string | null, enabled = true): MembershipNow | undefined {
+  return useMembershipNowRead(spaceId, userId, enabled).data;
+}
+
+/** B-01: the same read, with whether it failed, so Today can say it couldn't load rather than show nothing. */
+export function useMembershipNowRead(spaceId: string, userId: string | null, enabled = true): { data: MembershipNow | undefined; read: Read } {
   const key = membershipKey(spaceId, userId ?? 'none');
   const full = useQuery({ queryKey: key, enabled: false, queryFn: () => fetchMembership(spaceId, userId as string) });
   const now = useQuery({
@@ -92,7 +98,8 @@ export function useMembershipNow(spaceId: string, userId: string | null, enabled
     enabled: Boolean(userId) && enabled && !(full.data && Date.now() - full.dataUpdatedAt < 60_000),
     queryFn: () => fetchMembershipNow(spaceId, userId as string),
   });
-  return full.data && full.dataUpdatedAt >= now.dataUpdatedAt ? full.data : now.data;
+  const data = full.data && full.dataUpdatedAt >= now.dataUpdatedAt ? full.data : now.data;
+  return { data, read: { data, isError: now.isError, fetchStatus: now.fetchStatus, refetch: now.refetch } };
 }
 
 // Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------

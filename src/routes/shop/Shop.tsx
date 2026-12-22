@@ -55,7 +55,7 @@ export function Component() {
       {shop.isPending && <div className={s.body}><ScreenSkeleton label="Loading the shop" rows={3} /></div>}
       {shop.isError && !data && (
         <div className={s.body}>
-          <p role="alert">We couldn’t load the shop. Check your connection.</p>
+          <p role="alert">We couldn’t load the shop. Check your connection and try again.</p>
           <Button variant="secondary" disabled={shop.isFetching} onClick={() => void shop.refetch()}>Try again</Button>
         </div>
       )}

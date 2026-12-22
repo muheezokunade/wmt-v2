@@ -49,7 +49,7 @@ it.each([false, true])('F-09: reports a failed reconciliation read and retries i
   if (cached) client.setQueryData(reconciliationKey('fixture-space'), report);
   render(<QueryClientProvider client={client}><MemoryRouter><Component /></MemoryRouter></QueryClientProvider>);
 
-  expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t load the reconciliation report.');
+  expect((await screen.findByRole('alert')).textContent).toContain('We couldn’t load the reconciliation report. Check your connection and try again.');
   expect(screen.getByRole('button', { name: /Mariam/ })).toBeTruthy();
   expect(screen.queryByText(/Everything matches: 12/)).toBeNull();
 

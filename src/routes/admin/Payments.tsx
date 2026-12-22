@@ -340,7 +340,7 @@ export function Component() {
           {reconciliation.isError
             ? <section className={s.body} aria-label="Nightly check with Paystack">
                 <h2>Nightly check with Paystack</h2>
-                <p role="alert">Couldn’t load the reconciliation report.</p>
+                <p role="alert">We couldn’t load the reconciliation report. Check your connection and try again.</p>
                 <Button type="button" variant="secondary" disabled={reconciliation.isFetching}
                   onClick={() => { void reconciliation.refetch(); }}>
                   Retry reconciliation

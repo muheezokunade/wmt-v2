@@ -19,7 +19,7 @@ export function Component() {
         {isAdmin && list.isPending && <ScreenSkeleton label="Loading invites" hero={false} rows={3} />}
         {isAdmin && list.isError && !data && (
           <>
-            <p role="alert">We couldn’t load the invites. Check your connection.</p>
+            <p role="alert">We couldn’t load the invites. Check your connection and try again.</p>
             <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button>
           </>
         )}
