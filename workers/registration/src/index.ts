@@ -80,7 +80,11 @@ export async function handleRegistration(request: Request, env: Env, send = fetc
       body: JSON.stringify(input),
     });
     if (upstream.ok) return new Response(null, { status: 204, headers });
-    if (upstream.status === 400) return reply(400, 'invalid_registration');
+    if (upstream.status === 400) {
+      // JOIN-SWITCH: the database refuses while the season is closed (space_settings.open_seasons), so an old tab can't get in.
+      const refused = (await upstream.json().catch(() => null)) as { message?: unknown } | null;
+      return refused?.message === 'season_unavailable' ? reply(403, 'join_closed') : reply(400, 'invalid_registration');
+    }
   } catch {
     // Registration details and service errors stay out of logs and responses.
   }

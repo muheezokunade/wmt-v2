@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, storyStatus, SubHeader, VoiceNote, skyEnd, useThemed } from '../../components/ui';
+import { Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -62,6 +63,15 @@ export function Component() {
       <>
         <SubHeader title="Family" backTo="/community?tab=family" />
         <div aria-busy="true" style={{ minHeight: 200 }} />
+      </>
+    );
+  }
+
+  if (notLoaded(family) || (family.data && notLoaded(live))) {
+    return (
+      <>
+        <SubHeader title="Family" backTo="/community?tab=family" />
+        <LoadError what="your family" reads={[family, live]} />
       </>
     );
   }
@@ -200,7 +210,8 @@ export function Component() {
           <h2 id="thread-h" className={s.threadTitle}>
             Check-ins
           </h2>
-          {(thread.data ?? []).length === 0 && !thread.isPending && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
+          {notLoaded(thread) && <LoadError what="the check-ins" reads={[thread]} />}
+          {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
           <ol className={s.posts}>
             {(thread.data ?? []).map((p) => (
               <li key={p.id} className={p.kind === 'prompt' ? s.prompt : s.post}>

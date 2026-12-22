@@ -110,3 +110,5 @@ Small points, none urgent:
 ## How to re-run
 
 The test scripts for R1 to R6 go into each fix PR. Each script shows the issue on main's schema and the fix with the migration. Regenerate the inventory with `python3 scripts/security/definer-inventory.py`.
+
+**Part 2** (functions added or changed from 17 to 22 December, open PRs included): [f19-review-dec22.md](f19-review-dec22.md).

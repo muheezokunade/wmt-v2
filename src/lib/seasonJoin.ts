@@ -33,6 +33,8 @@ export async function registerSeason(input: {
     body: JSON.stringify({ ...input, ...(readFriendCode() ? { friend: readFriendCode() } : {}) }),
   });
   if (!response.ok) {
+    // JOIN-SWITCH: sign-ups are closed until launch.
+    if (response.status === 403 && (await response.json().catch(() => null))?.error === 'join_closed') throw new Error('registration_closed');
     throw new Error(response.status === 429 ? 'registration_rate_limited' : 'registration_unavailable');
   }
 }
