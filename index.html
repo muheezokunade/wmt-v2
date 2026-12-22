@@ -52,7 +52,8 @@
         let up = false, failed = '', again, page, unstyled = 0;
         // One of the files the page itself names, not one the app asked for later.
         const first = (target) => target instanceof Element && target.matches(FILES) && (!page || page.includes(target));
-        const began = () => Boolean($('root')?.childElementCount);
+        // The app's "Skip to content" link comes before any page and isn't one. lib/newVersion.ts asks the same.
+        const began = () => Boolean(document.querySelector('#root > :not(a[href="#root"])'));
         const clearSplash = () => {
           const splash = $('wmt-splash');
           if (!splash) return;
