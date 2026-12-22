@@ -343,8 +343,8 @@ textarea.input,
 
 /* G-13: year Wrapped. */
 /* G-13: Month review. */
-.hit { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
-.missed { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
+.hit { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
+.missed { margin-left: 6px; font-size: 0.75rem; letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
 .reviewActions { margin-top: 20px; display: grid; gap: 10px; }
 
 /* Finding 37 */

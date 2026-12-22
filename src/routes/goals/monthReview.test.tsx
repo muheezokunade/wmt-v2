@@ -75,6 +75,8 @@ describe('Month review (G-13)', () => {
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(screen.getByText('Hit')).toBeTruthy();
     expect(screen.getByText('Missed')).toBeTruthy();
+    // N-31: each ring takes its result's colour, not its pillar's.
+    expect(screen.getAllByRole('img').filter((r) => r.hasAttribute('data-tone')).map((r) => r.getAttribute('data-tone')).sort()).toEqual(['hit', 'missed']);
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
     await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
     expect(screen.queryByLabelText('Where did you fall short, and why?'), 'one question at a time').toBeNull();

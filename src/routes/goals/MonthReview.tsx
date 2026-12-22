@@ -124,7 +124,7 @@ export function Component() {
             <div>
               {r.goals.map((g) => (
                 <div key={g.id} className={s.goalHead} style={{ cursor: 'default' }}>
-                  <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} />
+                  <GoalRing percent={g.pct} pillar={g.pillar} label={g.title} tone={g.hit ? 'hit' : 'missed'} />
                   <span className={s.goalText}>
                     <span className={s.goalTitle}>
                       {g.title} <span className={g.hit ? s.hit : s.missed}>{g.hit ? 'Hit' : 'Missed'}</span>
