@@ -71,7 +71,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       await expect(menu(page).getByRole('link', { name: tab, exact: true })).toHaveAttribute('aria-current', 'page');
       await expect(menu(page).locator('[aria-current]')).toHaveCount(1);
       await page.waitForTimeout(600);
-      for (const width of [1440, 1024]) {
+      for (const width of [1440, 1280, 1024]) {
         await page.setViewportSize({ width, height: 900 });
         expect(await fits(page), `${path} at ${width}`).toBe(true);
         await page.screenshot({ path: `test-results/screens/${width}/laptop-menu-${tab.toLowerCase()}-${look}.png` });
