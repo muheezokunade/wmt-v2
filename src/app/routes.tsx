@@ -80,6 +80,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Free days · Admin" }, path: '/admin/free-days', lazy: () => import('../routes/admin/FreeDays') },
           // A-01: the missed-day queue.
           { handle: { title: "Missed days · Admin" }, path: '/admin/missed-days', lazy: () => import('../routes/admin/MissedDays') },
+          // UNDO-MISS: a day that wrongly counted as missed.
+          { handle: { title: "Undo a missed day · Admin" }, path: '/admin/missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') },
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
@@ -90,6 +92,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
+          // ADMIN-SIGNUPS: who signed up for the season on the Join page (read-only).
+          { handle: { title: "Who signed up · Admin" }, path: '/admin/signed-up', lazy: () => import('../routes/admin/SignedUp') },
           // JOIN-SWITCH: WMT's owner opens and closes sign-ups for the season.
           { handle: { title: "Sign-ups · Admin" }, path: '/admin/sign-ups', lazy: () => import('../routes/admin/SignUps') },
           // INVITE-1: who brought whom (read-only).
