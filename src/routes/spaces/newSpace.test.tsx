@@ -28,7 +28,7 @@ describe('MT-01: who sees it', () => {
     renderApp('/today', { spaces: [] });
     expect(await screen.findByRole('button', { name: /sign out/i })).toBeTruthy();
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('feature_enabled', { p_key: 'create_space', p_space: null }));
-    expect(screen.queryByRole('button', { name: 'Start your own Space' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start your own group' })).toBeNull();
   });
   it('closed: the page offers nothing to fill in', async () => {
     answers(false);
@@ -39,7 +39,7 @@ describe('MT-01: who sees it', () => {
   it('open: someone with no Space is offered one', async () => {
     answers(true);
     const { router } = renderApp('/today', { spaces: [] });
-    await userEvent.click(await screen.findByRole('button', { name: 'Start your own Space' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start your own group' }));
     expect(router.state.location.pathname).toBe('/spaces/new');
     expect(await screen.findByRole('heading', { name: 'Name your Space' })).toBeTruthy();
   });

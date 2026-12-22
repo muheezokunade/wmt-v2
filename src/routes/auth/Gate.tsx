@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
-import { setNext } from '../../app/next';
+import { nextInvite, setNext } from '../../app/next';
+import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinIntent, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { mySpacesKey } from '../../lib/spaces';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { AuthScreen } from './AuthScreen';
 import { APP_HOST } from '../../lib/spaceHost';
@@ -22,21 +26,77 @@ export function Waiting() {
   return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
 }
 
-/** Signed in, but not in any Space yet: they need an invite link. */
+/**
+ * Signed in, but not in any group yet. JOIN-DIRECT (#27, 22 Dec): while sign-ups are open, one main button joins WMT 2027,
+ * and someone who tapped "Open the app" after saving a place is joined without even that. While they're closed, it says
+ * when they open. An invite link she opened wins: it is taken where it leads, not here.
+ */
 export function NoSpace() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const canCreate = useCanCreateSpace(true).data === true;
+  const join = useJoinOpen(true);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<JoinDirectFailure | null>(null);
+  const tried = useRef(false);
+  const userId = auth.user?.id ?? null;
+
+  const joinNow = useCallback(async () => {
+    setBusy(true);
+    setFailure(null);
+    try {
+      await joinOpenSeason();
+      // The app opens in WMT, and the welcome steps start by themselves.
+      if (userId) await queryClient.invalidateQueries({ queryKey: mySpacesKey(userId) });
+      navigate('/today', { replace: true });
+    } catch (cause) {
+      setFailure(cause instanceof JoinDirectError ? cause.reason : 'unknown');
+    } finally {
+      setBusy(false);
+    }
+  }, [navigate, queryClient, userId]);
+
+  // She asked to join from the Join page ("Open the app"): no other step after signing in. Not over an invite link.
+  useEffect(() => {
+    if (tried.current || !join.known || !join.open || !readJoinIntent() || nextInvite()) return;
+    tried.current = true;
+    void joinNow();
+  }, [join.known, join.open, joinNow]);
+
+  const open = join.open;
   return (
     <AuthScreen
       documentTitle="You're signed in"
       title="You're signed in"
-      lead="To join WMT, open the invite link you were sent. If you don't have one, ask the WMT team."
+      lead={
+        open
+          ? 'Join WMT 2027 to set your goals and start. If you were sent an invite link, you can open that instead.'
+          : `Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`
+      }
       footer={<a href="/contact">Contact WMT</a>}
     >
       {auth.user?.email && <p className={s.lead}>Signed in as {auth.user.email}</p>}
+      {failure && (
+        <p className={s.lead} role="alert">
+          {JOIN_DIRECT_WHY[failure]}
+        </p>
+      )}
       <div className={s.actions}>
-        {canCreate && <button type="button" className={s.button} onClick={() => navigate('/spaces/new')}>Start your own Space</button>}
+        {open && failure === 'place_needed' ? (
+          <a className={s.button} href="/join/2027" onClick={() => keepJoinIntent()}>
+            Save my place
+          </a>
+        ) : open ? (
+          <button type="button" className={s.button} disabled={busy} onClick={() => void joinNow()}>
+            {busy ? 'Joining…' : 'Join WMT 2027'}
+          </button>
+        ) : null}
+        {canCreate && (
+          <button type="button" className={`${s.button} ${s.glassButton}`} onClick={() => navigate('/spaces/new')}>
+            Start your own group
+          </button>
+        )}
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
