@@ -162,9 +162,9 @@ export function AccountDeleting() {
 export function NotThisSpace({ elsewhere }: { elsewhere: boolean }) {
   const navigate = useNavigate();
   return (
-    <AuthScreen documentTitle="Not your Space" title="You're not in this Space" lead="Check the address, or open the invite link you were sent.">
+    <AuthScreen documentTitle="Not your group" title="You're not in this group" lead="Check the address, or open the invite link you were sent.">
       <div className={s.actions}>
-        {elsewhere && <a className={s.button} href={`https://${APP_HOST}/today`}>Open my Space</a>}
+        {elsewhere && <a className={s.button} href={`https://${APP_HOST}/today`}>Open my group</a>}
         <button
           type="button"
           className={`${s.button} ${s.glassButton}`}
@@ -194,7 +194,7 @@ export function NotConfigured() {
 /** Something failed loading the member's Spaces. */
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
-    <AuthScreen documentTitle="Something went wrong" title="Something went wrong" lead="We couldn't load your Space. Check your connection and try again.">
+    <AuthScreen documentTitle="Something went wrong" title="Something went wrong" lead="We couldn't load WMT. Check your connection and try again.">
       <div className={s.actions}>
         <button type="button" className={s.button} onClick={onRetry}>
           Try again

@@ -14,6 +14,7 @@ import { readFriendCode } from '../../lib/friendCode';
 import { clearJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
+import { imageSet } from './imageSet';
 import { Footer, SiteNav } from './Website';
 import s from './Website.module.css';
 
@@ -58,6 +59,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldProblems>({});
   const [busy, setBusy] = useState(false);
+  const [event] = useUpcoming(1);
   const join = useJoinOpen(true);
   // The database said no after the form was filled in: closed since the page was opened.
   const [refused, setRefused] = useState(false);
@@ -115,14 +117,6 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
   }
   return (
     <div className={s.join}>
-      <picture className={s.art} aria-hidden="true">
-        <img
-          data-loaded=""
-          src="/img/sign-in-1x.webp"
-          srcSet="/img/sign-in-1x.webp 1x, /img/sign-in-2x.webp 2x"
-          alt=""
-        />
-      </picture>
       <SiteNav />
       <main className={s.joinBody} id="main">
         {season !== '2027' ? (
@@ -175,7 +169,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             {step === 1 && (
               <div className={s.joinPrice}>
                 <strong>10 days free, then ₦5,000 a month.</strong>
-                <p>Your trial starts at your first check-in. After you tap Continue, you’ll choose what to work on and save your place.</p>
+                <p>Your 10 free days start the first time you tick. Next you’ll choose what to work on.</p>
               </div>
             )}
             <form className={s.form} onSubmit={next} noValidate>
@@ -184,7 +178,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                   {(
                     [
                       ['name', 'First name', null, 'text', 'given-name'],
-                      ['phone', 'WhatsApp number', 'We add you to your family’s WhatsApp group. A Nigerian number, or include your country code.', 'tel', 'tel'],
+                      ['phone', 'WhatsApp number', 'We add you to your family’s WhatsApp group. Outside Nigeria, start with your country code.', 'tel', 'tel'],
                       ['email', 'Email', null, 'email', 'email'],
                     ] as const
                   ).map(([key, label, helper, type, auto]) => (
@@ -257,9 +251,11 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
                 </button>
               )}
             </form>
-            {beforeLaunch() && (
+            {event && (
               <p className={s.center}>
-                Goal-Setting Night · Wed 30 Dec · 8:30pm WAT
+                <Link to={'/events/' + event.key}>
+                  {`Free on ${new Date(event.starts_at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).replace(',', '')}: ${event.title} →`}
+                </Link>
               </p>
             )}
             <p className={s.center}>
@@ -269,6 +265,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
           </>
         )}
       </main>
+      <img className={s.skyline} src="/img/website/wide-1x.webp" srcSet={imageSet('wide')} sizes="100vw" alt="" />
       <Footer />
     </div>
   );

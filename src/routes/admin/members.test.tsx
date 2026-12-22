@@ -50,7 +50,7 @@ const asAdmin = { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] };
 describe('Admin members (A-02)', () => {
   it('is for owners and admins', async () => {
     renderApp('/admin/members');
-    expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
+    expect(await screen.findByText(/Only the group owner and admins/)).toBeTruthy();
   });
 
   it('M-58: puts whoever needs the admin first, and says how many', async () => {

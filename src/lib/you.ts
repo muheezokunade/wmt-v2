@@ -91,6 +91,12 @@ export async function savePrayerPlace(userId: string, city: string, country: str
   }
 }
 
+/** Only how the times are worked out: where she prays, her location included, stays as it is. */
+export async function savePrayerMethod(userId: string, method: number): Promise<void> {
+  const { error } = await supabase().from('profiles').update({ prayer_method: method }).eq('id', userId);
+  if (error) throw new Error(error.message);
+}
+
 export async function requestAccountDeletion(): Promise<void> {
   const { error } = await supabase().rpc('request_account_deletion');
   if (error) throw error;
@@ -99,9 +105,9 @@ export async function requestAccountDeletion(): Promise<void> {
 const README = `Your WMT data
 =============
 
-data.json holds everything WMT keeps about you, table by table: your profile, your Spaces,
+data.json holds everything WMT keeps about you, table by table: your profile, your groups,
 goals and daily actions with every tick, each day's result, coins, XP, belts and certificates,
-leave, pauses and pardons, Buddy Family and Community posts, journal, learning, Qur'an, money,
+leave, pauses and pardons, family and community posts, journal, learning, Qur'an, money,
 voice notes and proofs (as file details), and billing.
 The files folder holds your voice notes and donation proofs themselves.
 

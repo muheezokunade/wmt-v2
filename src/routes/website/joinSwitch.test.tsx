@@ -8,6 +8,7 @@ import * as events from '../../lib/publicEvents';
 import { joinSoon, joinWhen } from '../../lib/joinOpen';
 import { keepFriendCode, readFriendCode } from '../../lib/friendCode';
 import { SignUps } from '../admin/SignUps';
+import { JoinLink } from './JoinLink';
 import { JoinSeason } from './JoinSeason';
 import { Landing } from './Landing';
 import { Info } from './Website';
@@ -95,6 +96,8 @@ describe('JOIN-SWITCH: open, or no answer', () => {
   it.each([['on the night', '2026-12-30T22:59:00Z', true], ['from midnight in Lagos', '2026-12-30T23:00:00Z', false]])('%s, the form and "Your place is saved" name the Goal-Setting Night or not', async (_when, now, named) => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
     vi.stubEnv('VITE_WEBSITE_REGISTRATION_URL', 'https://registration.example.test');
+    // The form names the next open event, so the night goes from it when the event is over.
+    vi.mocked(events.useUpcoming).mockReturnValue(named ? [NIGHT] : []);
     vi.stubGlobal('fetch', async (url: string) => (String(url).endsWith('/rpc/season_open') ? Response.json(true) : Response.json({ ok: true })));
     const { container } = join();
     fireEvent.change(await screen.findByLabelText('First name'), { target: { value: 'Example' } });
@@ -107,6 +110,11 @@ describe('JOIN-SWITCH: open, or no answer', () => {
     await screen.findByRole('heading', { level: 1, name: 'Your place is saved' });
     expect(/Goal-Setting Night/.test(container.textContent!)).toBe(named);
     expect(screen.queryByRole('link', { name: 'Add to my calendar' }) !== null).toBe(named);
+  });
+  it('every Join button outside the home page says when, while sign-ups are closed (#734)', async () => {
+    answer = false;
+    render(<MemoryRouter><JoinLink /></MemoryRouter>);
+    expect((await screen.findByRole('link', { name: 'Opens 30 December' })).getAttribute('href')).toBe('/join/2027');
   });
   it('no connection: what it was last time on this device, and closed before launch on a new one', async () => {
     answer = 'offline';

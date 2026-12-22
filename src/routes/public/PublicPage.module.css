@@ -68,22 +68,3 @@
 .detail { margin-top: 20px; color: #e2e8f0; }
 .detail summary { color: white; display: inline-flex; align-items: center; min-height: 44px; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
 .detail p { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
-
-.channels {
-  display: grid;
-  gap: 12px;
-  margin-top: 24px;
-}
-.channels a {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  min-height: 48px;
-  padding: 12px 16px;
-  border: 1px solid #ffffff50;
-  border-radius: var(--radius-button);
-  overflow-wrap: anywhere;
-}
-.channels a[href]:hover { background: #ffffff12; }
-.channels span { color: #c1ccdc; }

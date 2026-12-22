@@ -1,3 +1,4 @@
+import { salahMustKey } from '../../lib/prayer';
 import { whatsappKey } from '../../lib/whatsapp';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -63,8 +64,9 @@ export function YouPreview() {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), PROFILE);
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
+    qc.setQueryData(salahMustKey(SPACE.id, USER.id), { fajr: true, dhuhr: false, asr: false, maghrib: true, isha: false });
     // MT-07: ?whatsapp=off, waiting or on.
-    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: params.get('whatsapp') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') ?? 'off' });
+    qc.setQueryData(whatsappKey(USER.id), { open: params.has('whatsapp'), phone: (params.get('whatsapp') || 'off') === 'off' ? null : '+2348031234567', status: params.get('whatsapp') || 'off' });
     const cert = (id: string, kind: Certificate['kind'], title: string, issued_at: string): Certificate =>
       ({ id, kind, title, detail: null, code: `WMT-DEV-${id.toUpperCase()}`, issued_at, revoked_at: null });
     qc.setQueryData(certificatesKey(USER.id), params.has('zero') ? []

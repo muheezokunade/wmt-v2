@@ -286,7 +286,7 @@ export function Component() {
     save: async (key, draft) => { await saveEvent(key, draft); await refresh(); },
     set: async (key, change) => { await setEvent(key, change); await refresh(); },
   };
-  if (!isAdmin) return <><SubHeader title="Events" backTo="/you" /><div className={a.body}><p className={a.empty}>Only the Space’s owner and admins see this.</p></div></>;
+  if (!isAdmin) return <><SubHeader title="Events" backTo="/you" /><div className={a.body}><p className={a.empty}>Only the group’s owner and admins see this.</p></div></>;
   if (list.isPending) return <><SubHeader title="Events" backTo="/you" /><ScreenSkeleton label="Loading events" hero={false} rows={3} /></>;
   if (list.isError) {
     return (

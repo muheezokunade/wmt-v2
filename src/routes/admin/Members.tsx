@@ -97,7 +97,7 @@ export function Component() {
       <>
         <SubHeader title="Members" backTo="/you" />
         <p className={s.empty} style={{ padding: "0 var(--page-x)" }}>
-          Only the Space owner and admins can see the members list.
+          Only the group owner and admins can see the members list.
         </p>
       </>
     );

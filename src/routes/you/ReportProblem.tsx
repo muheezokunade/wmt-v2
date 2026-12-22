@@ -40,7 +40,7 @@ export function ReportProblem({ spaceId }: { spaceId: string }) {
 
   return (
     <section className={s.section} aria-labelledby="problem-h">
-      <h2 id="problem-h">Something not working?</h2>
+      <h3 id="problem-h">Something not working?</h3>
       <p className={s.help}>Tell us what went wrong. An admin reads every report.</p>
       <div className={s.actions}>
         <Button variant="secondary" onClick={() => { setSent(false); setOpen(true); }}>
