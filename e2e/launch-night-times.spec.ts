@@ -8,10 +8,10 @@ import { checkScreen, watch } from './support';
 const TIMES = [
   { name: '8:30pm', at: '2026-12-30T20:30:00+01:00', day: '2026-12-30', clock: '20:30' },
   { name: '10:59pm', at: '2026-12-30T22:59:00+01:00', day: '2026-12-30', clock: '22:59' },
-  // Known fault (#27, 22 Dec): after the 11pm lock, Today hides the welcome and says "Your result comes in a few minutes".
-  { name: '11:20pm', at: '2026-12-30T23:20:00+01:00', day: '2026-12-30', clock: '23:20', knownFault: true },
+  // After the 11pm lock (fixed by first-night-today, #27 22 Dec): no "Your result comes in a few minutes", and the welcome.
+  { name: '11:20pm', at: '2026-12-30T23:20:00+01:00', day: '2026-12-30', clock: '23:20' },
   { name: '12:30am', at: '2026-12-31T00:30:00+01:00', day: '2026-12-31', clock: '00:30' },
-] as Array<{ name: string; at: string; day: string; clock: string; knownFault?: boolean }>;
+] as Array<{ name: string; at: string; day: string; clock: string }>;
 
 async function sideways(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -19,9 +19,11 @@ async function sideways(page: Page) {
 
 for (const t of TIMES) {
   test(`FIRST-NIGHT: joining at ${t.name} on launch night, from Join to the first Today`, async ({ page }, testInfo) => {
-    test.fail(Boolean(t.knownFault), 'after the lock, a new member is told a result is coming and gets no welcome (#27)');
     const seen = watch(page);
     await page.clock.install({ time: new Date(t.at) });
+    // Sign-ups are open on launch night. The database says so (season_open); before midnight in Lagos the page's own
+    // guess, without an answer, is "closed", so a build with a database address must be given the answer.
+    await page.route('**/rest/v1/rpc/season_open', (route) => route.fulfill({ json: true }));
 
     // 1. The Join page saves the place and leads straight into the app.
     await page.goto('/dev/join/2027');
