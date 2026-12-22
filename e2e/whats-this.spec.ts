@@ -26,8 +26,8 @@ const SCREENS: Array<[string, string, (page: Page) => Promise<void>, string[]]> 
   ['report a problem', '/dev/you/settings', (p) => p.getByRole('button', { name: 'Report a problem' }).click(), ['About What happened\\?']],
   ['more time', '/dev/you/membership?renewal', (p) => p.getByRole('button', { name: 'Ask for more time' }).first().click(), ['About Why do you need more time\\?']],
   ['new group', '/dev/new-space', async (p) => {
-    await expect(p.getByRole('button', { name: 'About Name' })).toBeVisible();
-    await p.getByRole('textbox', { name: 'Name', exact: true }).fill('Sample circle');
+    await expect(p.getByRole('button', { name: 'About Group name' })).toBeVisible();
+    await p.getByRole('textbox', { name: 'Group name', exact: true }).fill('Sample circle');
     await p.getByRole('button', { name: 'Next' }).click();
   }, ['About A day counts when this much is done', 'About The day closes at', 'About After a missed day', 'About Leave days each month']],
 ];
