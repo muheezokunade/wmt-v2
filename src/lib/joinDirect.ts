@@ -55,12 +55,12 @@ export function clearJoinEmail() {
   try { window.sessionStorage.removeItem(EMAIL_KEY); } catch { /* nothing kept */ }
 }
 
-/** "Save your place first", naming the email she is signed in with, since many will have picked another Google account. */
-export function placeNeededWords(email: string | null | undefined) {
-  return email
-    ? `You’re signed in as ${email}. First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.`
-    : JOIN_DIRECT_WHY.place_needed;
-}
+/**
+ * "Save your place first", naming the email she is signed in with, since many will have picked another Google account.
+ * #750 UX pass: the point comes first, with the address on its own line, then what to do.
+ */
+export const PLACE_NEEDED_FOR = 'No place is saved for';
+export const PLACE_NEEDED_NEXT = 'Save your place with this email. It takes a minute, and your family needs your WhatsApp number.';
 
 export type JoinDirectFailure = 'season_unavailable' | 'place_needed' | 'removed' | 'deactivated' | 'deletion_requested' | 'space_closed' | 'network' | 'unknown';
 const FAILURES: JoinDirectFailure[] = ['season_unavailable', 'place_needed', 'removed', 'deactivated', 'deletion_requested', 'space_closed'];

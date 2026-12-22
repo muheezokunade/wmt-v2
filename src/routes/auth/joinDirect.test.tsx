@@ -60,9 +60,13 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
     renderApp('/today', { spaces: [] });
     await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
-    // #750 review: it names the email she is signed in with, since many will have picked another Google account.
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'You’re signed in as amina@example.test. First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.');
+    // #750 UX pass: it opens with the point, the email she is signed in with on its own line, then what to do.
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'No place is saved foramina@example.testSave your place with this email. It takes a minute, and your family needs your WhatsApp number.');
+    expect(alert.querySelector('strong')?.textContent).toBe('amina@example.test');
+    // The "Join WMT 2027 to set your goals" lead isn't shown: she can't join until her place is saved.
+    expect(screen.queryByText(/to set your goals and start/)).toBeNull();
     const save = screen.getByRole('link', { name: 'Save my place' });
     expect(save.getAttribute('href')).toBe('/join/2027');
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
