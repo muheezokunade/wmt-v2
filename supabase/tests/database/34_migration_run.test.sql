@@ -76,8 +76,8 @@ select results_eq($$ select kind, old_id from migration.issues where old_id in (
 
 select results_eq($$ select to_char(month, 'YYYY-MM'), title, target_value from public.goals
                       where owner_id = 'a9000000-0000-4000-8000-0000000000e1' order by month, title $$,
-  $$ values ('2026-10', 'Faith (moved from old app)', 17), ('2026-11', 'Faith (moved from old app)', 60),
-            ('2026-11', 'Health (moved from old app)', 13), ('2026-12', 'Faith (moved from old app)', 31) $$,
+  $$ values ('2026-10', 'Faith', 17), ('2026-11', 'Faith', 60),
+            ('2026-11', 'Health', 13), ('2026-12', 'Faith', 31) $$,
   'Option A: one goal per pillar per month, its target the scheduled days of its actions');
 select results_eq($$ select t.title, t.effective_from, t.effective_to, t.schedule::text, t.days from public.tasks t
                       join public.goals g on g.id = t.goal_id
