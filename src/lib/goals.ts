@@ -317,6 +317,12 @@ export function goalPercent(ticks: number, target: number): number {
   return target > 0 ? Math.min(100, Math.floor((ticks * 100) / target)) : 0;
 }
 
+/** The month: the average of its goals' percentages, each capped at 100. */
+export function monthPercent(goals: Goal[], ticks: Map<string, number>): number {
+  if (!goals.length) return 0;
+  return Math.floor(goals.reduce((sum, g) => sum + goalPercent(ticks.get(g.id) ?? 0, g.target_value), 0) / goals.length);
+}
+
 export function useGoals(spaceId: string | null, userId: string | null, month: string) {
   return useQuery({
     queryKey: goalsKey(spaceId ?? '', userId ?? '', month),

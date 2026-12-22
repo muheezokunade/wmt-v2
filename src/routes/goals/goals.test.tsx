@@ -45,7 +45,10 @@ const GOAL: goals.Goal = {
 
 function withGoals(path: string, byMonth: Record<string, goals.Goal[]>) {
   const view = renderApp(path);
-  for (const [month, list] of Object.entries(byMonth)) view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, month), list);
+  for (const [month, list] of Object.entries(byMonth)) {
+    view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, month), list);
+    view.queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, month), new Map<string, number>());
+  }
   return view;
 }
 
@@ -194,6 +197,14 @@ describe('Add or edit a goal (D-01)', () => {
 });
 
 describe('Plan the month (D-01, 07 C7)', () => {
+  it("shows the month's real percentage, not a fixed 0%", async () => {
+    vi.setSystemTime(LAST_DAY);
+    const view = withGoals('/goals/plan', { [JAN]: [{ ...GOAL, target_value: 10 }], '2027-02-01': [] });
+    view.queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, JAN), new Map([[GOAL.id, 6]]));
+    const hero = (await screen.findByText('JANUARY SO FAR')).parentElement!;
+    await waitFor(() => expect(hero.textContent).toContain('60%'));
+  });
+
   it('keeps by default, and confirms February during its window', async () => {
     const user = userEvent.setup();
     vi.setSystemTime(LAST_DAY);
@@ -239,6 +250,10 @@ describe('goal progress (D-15 follow-up)', () => {
     expect(goals.goalPercent(30, 150)).toBe(20);
     expect(goals.goalPercent(0, 25)).toBe(0);
     expect(goals.goalPercent(160, 150)).toBe(100);
+    const half = { ...GOAL, id: 'half', target_value: 10 };
+    const over = { ...GOAL, id: 'over', target_value: 10 };
+    expect(goals.monthPercent([half, over], new Map([['half', 5], ['over', 30]]))).toBe(75);
+    expect(goals.monthPercent([], new Map())).toBe(0);
   });
 
   it('shows each goal’s ring and count, the month’s average, and how it’s counted', async () => {

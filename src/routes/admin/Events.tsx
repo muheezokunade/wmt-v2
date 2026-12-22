@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, FieldError, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, FieldError, ScreenSkeleton, SubHeader } from '../../components/ui';
 import {
   EVENT_PHOTOS, adminEventsKey, checkEventDraft, draftFromEvent, emptyEventDraft, eventWhen, eventsKey, registrationsCsv,
   saveEvent, searchRegistrations, setEvent, slugify, useAdminEvents, useEventRegistrations,
@@ -268,7 +268,7 @@ export function EventsAdmin({ events, actions, registrations }: {
 function LiveRegistrations({ event }: { event: AdminEventRow }) {
   const list = useEventRegistrations(event.key, true);
   if (list.isPending) return <ScreenSkeleton label="Loading registrations" hero={false} rows={4} />;
-  if (list.isError) return <div className={a.body}><p role="alert">We couldn’t load the registrations. Check your connection.</p></div>;
+  if (list.isError) return <div className={a.body}><LoadError what="the registrations" reads={[list]} /></div>;
   return <RegistrationsPanel title={event.title} data={list.data} onExport={() => download(event.key, list.data)} />;
 }
 
@@ -292,8 +292,7 @@ export function Component() {
     return (
       <><SubHeader title="Events" backTo="/you" />
         <div className={a.body}>
-          <p role="alert">We couldn’t load the events. Check your connection.</p>
-          <Button variant="secondary" disabled={list.isFetching} onClick={() => void list.refetch()}>Try again</Button>
+          <LoadError what="the events" reads={[list]} />
         </div>
       </>
     );

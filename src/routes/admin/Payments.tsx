@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, FieldHelp, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -309,7 +310,7 @@ export function Component() {
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
     {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
-      : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
+      : notLoaded(overview) ? <div className={s.body}><LoadError what="the payments" reads={[overview]} /></div>
         : overview.data ? <>
           {reconciliation.isError
             ? <section className={s.body} aria-label="Nightly check with Paystack">
