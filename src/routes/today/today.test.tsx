@@ -552,6 +552,66 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       vi.mocked(ticks.flushTicks).mockResolvedValue({ sent: 0, refused: [], offline: true });
     }
   });
+
+  // Today went from "1 of 8 done" to "0 of 8 done" for up to a minute, although the tick was saved.
+  describe('TWO-TABS: the app open twice, with one list of unsent ticks', () => {
+    const listName = ['wmt', 'pending-ticks', 'v1'].join('.');
+    const box = () => screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked');
+    const tickHere = async () => {
+      const user = userEvent.setup();
+      const view = open(day());
+      await user.click(await screen.findByRole('checkbox', { name: /Read 2 pages/ }));
+      await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+      return { reads: vi.spyOn(view.queryClient, 'invalidateQueries'), list: window.localStorage.getItem(listName) };
+    };
+    const daysRead = (reads: { mock: { calls: unknown[][] } }) => reads.mock.calls.filter(([q]) => (q as { queryKey: string[] }).queryKey[0] === 'my-day').length;
+
+    it('the other one sent the tick: it stays ticked here, and the day is read again', async () => {
+      const { reads, list } = await tickHere();
+      window.localStorage.removeItem(listName);
+      await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: list, newValue: null })); });
+      expect(box()).toBe('true');
+      expect(daysRead(reads)).toBe(1);
+    });
+
+    it('this one was asleep and wasn’t told: the day is read again when it’s opened', async () => {
+      const { reads } = await tickHere();
+      window.localStorage.removeItem(listName);
+      expect(daysRead(reads)).toBe(0);
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+      expect(daysRead(reads)).toBe(1);
+    });
+
+    it('a tick made in the other one shows here at once', async () => {
+      open(day());
+      await screen.findByRole('checkbox', { name: /Read 2 pages/ });
+      const list = JSON.stringify([{ id: 'm1', userId: TEST_USER.id, taskId: 't2', day: '2027-03-10', done: true, tickedAt: '2027-03-10T12:00:00Z' }]);
+      window.localStorage.setItem(listName, list);
+      await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: null, newValue: list })); });
+      expect(box()).toBe('true');
+    });
+  });
+
+  // An action showed as ticked while its tick was never sent again until the next tap or reopening: past the lock, it was refused.
+  it('TICK-RETRY: a tick that couldn’t be sent is tried again when the day is read, and nothing is sent once none waits', async () => {
+    const user = userEvent.setup();
+    const view = open(day());
+    const key = myDayKey(TEST_SPACE.id, TEST_USER.id);
+    let tries = 0;
+    const readAgain = () => act(async () => { view.queryClient.setQueryData(key, { ...day() }, { updatedAt: Date.now() + 60_000 * (tries += 1) }); await new Promise((resolve) => setTimeout(resolve, 10)); });
+    await screen.findByRole('checkbox', { name: /Read 2 pages/ });
+    vi.mocked(ticks.flushTicks).mockClear();
+    await readAgain();
+    expect(ticks.flushTicks, 'nothing waits').not.toHaveBeenCalled();
+    await user.click(screen.getByRole('checkbox', { name: /Read 2 pages/ }));
+    await user.click(screen.getByRole('button', { name: 'Yes, Alhamdulillah' }));
+    vi.mocked(ticks.flushTicks).mockClear();
+    await readAgain();
+    expect(ticks.flushTicks, 'one waits').toHaveBeenCalledTimes(1);
+    window.localStorage.clear();
+    await readAgain();
+    expect(ticks.flushTicks, 'sent: nothing waits').toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('A missed renewal (PAY-04)', () => {
