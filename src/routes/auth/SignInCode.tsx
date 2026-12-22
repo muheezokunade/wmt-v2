@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Toggle } from '../../components/ui';
 import { SignInError, sendCode, useAuth, verifyCode } from '../../lib/auth';
 import { peekNext } from '../../app/next';
@@ -157,6 +157,10 @@ export function Component() {
         )
       }
     >
+      {/* SIGN-IN: a mistyped address had no way back but the browser's. The field there still has it, to correct. */}
+      <Link className={s.otherEmail} to="/signin">
+        Use a different email
+      </Link>
       <form onSubmit={onSubmit}>
         {/* One plain, visible field (not boxes over a hidden input): iPhone only offers Paste on a
             field it can see, so press and hold → Paste works like anywhere else. */}
