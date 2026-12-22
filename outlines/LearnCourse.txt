@@ -1,0 +1,54 @@
+LearnCourse · 390 × 1504
+  12   8  link 44×44 "Back to Learn"
+  21  54  20/700 "Python for data analysis"
+  70 112  12/700 caps "Week 4 of 8 · Coursera"
+  90 147  72/300 "4"
+ 129 197  26/400 "of 9"
+ 174  68  15/400 "lessons done · on pace for Sat 23 Jan"
+ 210  75  img 240×4 "44% of the course done"
+ 230  24  15/700 "Continue: Grouping data" [button 342×50 radius 4 filled]
+ 290  24  15/700 "Log study time" [button 342×48 radius 4 outlined]
+ 422  16  box 358×254 radius 14 pad 0 border 1px
+ 437  33  16/700 "This week"
+ 439 285  14/400 "1 of 4 done"
+ 482  71  15/500 "Lesson 1 · Filtering rows" [tap]
+ 484 325  13/400 "Done" [tap]
+ 534  71  15/700 "Lesson 2 · Grouping data" [tap]
+ 535 302  11/700 "TODAY" [tap]
+ 586  71  15/500 "Lesson 3 · Joining tables" [tap]
+ 588 290  13/600 "Sat 26 Dec" [tap]
+ 639  71  15/500 "Project · Clean a sales file" [tap]
+ 640 289  13/600 "Tue 29 Dec" [tap]
+ 700  16  12/700 caps "Study plan"
+ 724  16  box 358×170 radius 14 pad 0 border 1px
+ 742  33  16/600 "Study days" [tap]
+ 743 249  14/400 "Tue and Sat" [tap]
+ 798  33  16/600 "Each study day" [tap]
+ 799 169  14/400 "45 minutes, by 10:00pm" [tap]
+ 854  33  16/600 "A break from the provider" [tap]
+ 855 291  14/400 "None" [tap]
+ 902  16  13/400 "Course study stays separate from your daily score."
+ 944  16  12/700 caps "Other weeks"
+ 968  16  box 358×122 radius 14 pad 0 border 1px
+ 978  33  16/600 "Weeks 1 to 3" [tap]
+1000  33  14/400 "3 lessons · all done" [tap]
+1038  33  16/600 "Weeks 5 to 8" [tap]
+1060  33  14/400 "2 lessons · from Sat 2 Jan" [tap]
+1114  16  12/700 caps "Dates to remember"
+1138  16  box 358×171 radius 14 pad 0 border 1px
+1148  33  16/600 "Mid-course quiz"
+1158 291  15/700 "Sat 2 Jan"
+1170  33  14/400 "We remind you the day before"
+1208  33  16/600 "Last lesson"
+1218 282  15/700 "Sat 23 Jan"
+1230  33  14/400 "The course ends"
+1259  17  14/700 "Add a date" [button 356×49 radius 0 outlined]
+1333  16  12/700 caps "When you finish"
+1357  16  box 358×66 radius 14 pad 0 border 1px
+1369  85  16/600 "A course medal" [tap]
+1391  85  14/400 "Complete every lesson to earn it" [tap]
+1448   4  12/500 "Today" [tap]
+1448  80  12/500 "Goals" [tap]
+1448 157  12/500 "Community" [tap]
+1448 233  12/700 "Grow" [tap]
+1448 310  12/500 "You" [tap]

@@ -1,0 +1,88 @@
+MoneyOver · 390 × 1343
+  20  16  24/700 "Grow"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Qur'an, learning and money"
+  82  16  16/500 "Qur'an" [tap]
+  82  87  16/500 "Learn" [tap]
+  82 151  16/700 "Money" [tap]
+ 140  74  link 44×44 "Previous month"
+ 140 120  14/700 "December 2026" [button 150×44 radius 999 outlined]
+ 140 272  link 44×44 "Next month"
+ 196 139  12/700 caps "Over budget by"
+ 207  82  60/300 "42,300"
+ 214  82  60/300 "₦"
+ 292  75  img 240×4 "108% of your budget used"
+ 308  31  15/400 "You spent against a limit of"
+ 308 102  15/400 "542,300"
+ 308 102  15/400 "₦"
+ 308 290  15/400 "500,000"
+ 308 290  15/400 "₦"
+ 346  24  box 342×67 radius 14 pad 0 border 1px
+ 359  42  17/700 "650,000"
+ 359  42  17/700 "₦"
+ 359 156  17/700 "542,300"
+ 359 156  17/700 "₦"
+ 359 270  17/700 "100,000"
+ 359 270  17/700 "₦"
+ 383  27  13/400 "came in"
+ 383 141  13/400 "spent"
+ 383 254  13/400 "saved"
+ 427  24  15/700 "Add a transaction" [button 342×50 radius 4 filled]
+ 487  24  15/700 "Change December's budget" [button 342×48 radius 4 outlined]
+ 619  16  box 358×337 radius 14 pad 0 border 1px
+ 634  33  16/700 "Where it went"
+ 636 287  14/700 "2 of 7 over"
+ 670  33  16/600 "Family and gifts" [tap]
+ 672 225  14/700 "96,000" [tap]
+ 672 225  14/700 "₦" [tap]
+ 672 284  14/500 "of" [tap]
+ 672 301  14/500 "60,000" [tap]
+ 672 301  14/500 "₦" [tap]
+ 700  33  img 324×4 "160% of this budget used"
+ 710  33  13/700 "Over by" [tap]
+ 710  83  13/700 "36,000" [tap]
+ 710  83  13/700 "₦" [tap]
+ 753  33  16/600 "Food" [tap]
+ 755 216  14/700 "101,300" [tap]
+ 755 216  14/700 "₦" [tap]
+ 755 284  14/500 "of" [tap]
+ 755 301  14/500 "90,000" [tap]
+ 755 301  14/500 "₦" [tap]
+ 783  33  img 324×4 "113% of this budget used"
+ 793  33  13/700 "Over by" [tap]
+ 793  83  13/700 "11,300" [tap]
+ 793  83  13/700 "₦" [tap]
+ 836  33  16/600 "Transport" [tap]
+ 838 225  14/700 "39,000" [tap]
+ 838 225  14/700 "₦" [tap]
+ 838 284  14/500 "of" [tap]
+ 838 301  14/500 "40,000" [tap]
+ 838 301  14/500 "₦" [tap]
+ 866  33  img 324×4 "98% of this budget used"
+ 876  33  13/700 "left" [tap]
+ 876  33  13/700 "1,000" [tap]
+ 876  33  13/700 "₦" [tap]
+ 906  17  14/700 "All budgets" [button 356×49 radius 0 outlined]
+ 980  16  12/700 caps "Plan and check"
+1004  16  box 358×258 radius 14 pad 0 border 1px
+1016  85  16/600 "Budget" [tap]
+1038  85  14/400 "Limit · 7 categories" [tap]
+1038 119  14/400 "500,000" [tap]
+1038 119  14/400 "₦" [tap]
+1080  85  16/600 "Plan" [tap]
+1102  85  14/400 "Saved of" [tap]
+1102 127  14/400 "100,000" [tap]
+1102 127  14/400 "₦" [tap]
+1102 211  14/400 "150,000" [tap]
+1102 211  14/400 "₦" [tap]
+1144  85  16/600 "Money goals" [tap]
+1166  85  14/400 "1 goal · add another" [tap]
+1208  85  16/600 "Zakat check" [tap]
+1230  85  14/400 "Estimate zakat on your savings" [tap]
+1287   4  12/500 "Today" [tap]
+1287  80  12/500 "Goals" [tap]
+1287 157  12/500 "Community" [tap]
+1287 233  12/700 "Grow" [tap]
+1287 310  12/500 "You" [tap]

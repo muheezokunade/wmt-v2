@@ -1,0 +1,31 @@
+YouComeback · 390 × 1005
+  12   8  link 44×44 "Back to Leave and grace"
+  21  54  20/700 "Comeback mode"
+  70 124  12/700 caps "For the next 3 days"
+  90 116  72/300 "3"
+ 138 166  16/500 "things at most"
+ 174  24  15/400 "They sit at the top of Today. Everything else still counts."
+ 302  16  box 358×526 radius 14 pad 0 border 1px
+ 317  33  16/700 "Focus on"
+ 319 270  14/400 "3 of 3 chosen"
+ 356  71  16/600 "Pray Fajr on time" [tap]
+ 357 204  11/700 "MUST DO" [tap]
+ 378  71  14/400 "5:20am" [tap]
+ 416  71  16/600 "Read 2 pages of Qur'an" [tap]
+ 438  71  14/400 "After Fajr" [tap]
+ 476  71  16/600 "Morning adhkar" [tap]
+ 498  71  14/400 "6:00am" [tap]
+ 536  71  16/600 "90-minute deep work" [tap]
+ 537 241  11/700 "MUST DO" [tap]
+ 558  71  14/400 "9:00am" [tap]
+ 596  71  16/600 "Drink 2 litres of water" [tap]
+ 618  71  14/400 "During the day" [tap]
+ 656  71  16/600 "Walk 6,000 steps" [tap]
+ 678  71  14/400 "5:00pm" [tap]
+ 716  71  16/600 "One Python lesson" [tap]
+ 738  71  14/400 "8:30pm" [tap]
+ 776  71  16/600 "Close your day" [tap]
+ 798  71  14/400 "Evening" [tap]
+ 838  16  13/400 "Untick one to choose another. The 80% standard, and what follows a missed day, stay the same."
+ 911  16  13/400 "Runs today, Wed 23 and Thu 24 Dec"
+ 939  16  15/700 "Start comeback mode" [button 358×50 radius 4 filled]

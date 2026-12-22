@@ -1,0 +1,19 @@
+YouCertificate · 390 × 844
+  12   8  link 44×44 "Back to Medals"
+  21  54  20/700 "Certificate"
+  99  37  13/800 "WE MOVE TOMORROW"
+ 219  37  12/700 "CERTIFICATE"
+ 241  37  30/300 "Yellow belt"
+ 291  37  13/400 "Earned by"
+ 311  37  22/700 "Muheez"
+ 347  37  14/400 "12 October 2026"
+ 400  37  12/400 "Check it at wemovetomorrow.com/verify Code"
+ 418 156  12/700 "WMT-7K2Q-M4XA"
+ 481  16  15/700 "Share certificate" [button 358×50 radius 4 filled]
+ 541  16  15/700 "Save as picture" [button 358×48 radius 4 outlined]
+ 601  16  13/400 "Anyone can check this code on the website. It shows your first name, the medal and the date, nothing else."
+ 662   4  12/500 "Today" [tap]
+ 662  80  12/500 "Goals" [tap]
+ 662 157  12/500 "Community" [tap]
+ 662 233  12/500 "Grow" [tap]
+ 662 310  12/700 "You" [tap]

@@ -1,0 +1,25 @@
+GoalsEdit · 390 × 844
+  12   8  link 44×44 "Back to the goal"
+  21  54  20/700 "Edit goal"
+  72  16  box 358×94 radius 14 pad 14 16
+  86  64  16/700 "You can change this goal from noon on Thu 31 Dec."
+ 132  64  14/400 "Until then you can add an action."
+ 178  16  box 358×233 radius 14 pad 0 border 1px
+ 191  33  14/400 "Goal"
+ 191 141  16/600 "Walk 8,000 steps a day"
+ 238  33  14/400 "Part of life"
+ 238 141  16/600 "Health"
+ 285  33  14/400 "Target"
+ 285 141  16/600 "25 days in December"
+ 332  33  14/400 "Why"
+ 332 141  16/500 "To have the energy for Fajr and for the children after work."
+ 435  16  12/700 caps "Daily actions"
+ 459  16  box 358×66 radius 14 pad 0 border 1px
+ 471  33  16/600 "Walk 8,000 steps"
+ 493  33  14/400 "Every day · 5:00pm · counts as 1 day"
+ 537  16  15/700 "Add an action" [button 358×48 radius 4 outlined]
+ 610   4  12/500 "Today" [tap]
+ 610  80  12/700 "Goals" [tap]
+ 610 157  12/500 "Community" [tap]
+ 610 233  12/500 "Grow" [tap]
+ 610 310  12/500 "You" [tap]

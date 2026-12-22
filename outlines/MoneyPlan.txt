@@ -1,0 +1,100 @@
+MoneyPlan · 390 × 1387
+  12   8  link 44×44 "Back to Money"
+  21  54  20/700 "Monthly plan"
+  60  74  link 44×44 "Previous month"
+  60 120  14/700 "December 2026" [button 150×44 radius 999 outlined]
+  60 272  link 44×44 "Next month"
+ 116  16  box 358×166 radius 14 pad 16 border 1px
+ 133  33  15/700 "Spent"
+ 134 207  14/700 "315,500"
+ 134 207  14/700 "₦"
+ 134 276  14/500 "of"
+ 134 292  14/500 "500,000"
+ 134 292  14/500 "₦"
+ 163  33  img 324×4 "63%"
+ 173  33  13/400 "left for 10 days"
+ 173  33  13/400 "184,500"
+ 173  33  13/400 "₦"
+ 207  33  15/700 "Saved"
+ 208 207  14/700 "150,000"
+ 208 207  14/700 "₦"
+ 208 276  14/500 "of"
+ 208 292  14/500 "150,000"
+ 208 292  14/500 "₦"
+ 237  33  img 324×4 "100%"
+ 247  33  13/400 "Target reached on Mon 21 Dec"
+ 306  16  12/700 caps "Your plan for December"
+ 330  16  box 358×430 radius 14 pad 16 border 1px
+ 347  33  15/700 "Spending limit"
+ 369  33  13/400 "The most you want to spend this month."
+ 395  33  input 324×48 "Spending limit, in naira"
+ 459  33  15/700 "Expected income"
+ 489  33  input 324×48 "Expected income, in naira"
+ 553  33  15/700 "Savings target"
+ 583  33  input 324×48 "Savings target, in naira"
+ 647  33  15/700 "Note"
+ 669  33  13/400 "Optional"
+ 695  33  input 324×48 "e.g. School fees are due in January"
+ 784 192  13/400 "7 budgets add up to"
+ 784 314  13/400 "500,000"
+ 784 314  13/400 "₦"
+ 786  16  12/700 caps "Budgets"
+ 810  16  box 358×414 radius 14 pad 0 border 1px
+ 811  17  link 356×59 "Change the Data and airtime budget"
+ 823  33  16/600 "Data and airtime" [tap]
+ 825 207  14/700 "22,400" [tap]
+ 825 207  14/700 "₦" [tap]
+ 825 266  14/500 "of" [tap]
+ 825 283  14/500 "20,000" [tap]
+ 825 283  14/500 "₦" [tap]
+ 853  33  img 306×4 "112% used"
+ 870  17  link 356×59 "Change the Transport budget"
+ 882  33  16/600 "Transport" [tap]
+ 884 207  14/700 "38,000" [tap]
+ 884 207  14/700 "₦" [tap]
+ 884 266  14/500 "of" [tap]
+ 884 283  14/500 "40,000" [tap]
+ 884 283  14/500 "₦" [tap]
+ 912  33  img 306×4 "95% used"
+ 929  17  link 356×59 "Change the Home and bills budget"
+ 941  33  16/600 "Home and bills" [tap]
+ 943 189  14/700 "120,000" [tap]
+ 943 189  14/700 "₦" [tap]
+ 943 258  14/500 "of" [tap]
+ 943 274  14/500 "150,000" [tap]
+ 943 274  14/500 "₦" [tap]
+ 971  33  img 306×4 "80% used"
+ 988  17  link 356×59 "Change the Family and gifts budget"
+1000  33  16/600 "Family and gifts" [tap]
+1002 207  14/700 "40,000" [tap]
+1002 207  14/700 "₦" [tap]
+1002 266  14/500 "of" [tap]
+1002 283  14/500 "60,000" [tap]
+1002 283  14/500 "₦" [tap]
+1030  33  img 306×4 "67% used"
+1047  17  link 356×59 "Change the Food budget"
+1059  33  16/600 "Food" [tap]
+1061 207  14/700 "55,100" [tap]
+1061 207  14/700 "₦" [tap]
+1061 266  14/500 "of" [tap]
+1061 283  14/500 "90,000" [tap]
+1061 283  14/500 "₦" [tap]
+1089  33  img 306×4 "61% used"
+1106  17  link 356×59 "Change the Giving budget"
+1118  33  16/600 "Giving" [tap]
+1120 198  14/700 "30,000" [tap]
+1120 198  14/700 "₦" [tap]
+1120 258  14/500 "of" [tap]
+1120 274  14/500 "100,000" [tap]
+1120 274  14/500 "₦" [tap]
+1148  33  img 306×4 "30% used"
+1165  17  link 356×58 "Change the Health budget"
+1177  33  16/600 "Health" [tap]
+1179 207  14/700 "10,000" [tap]
+1179 207  14/700 "₦" [tap]
+1179 266  14/500 "of" [tap]
+1179 283  14/500 "40,000" [tap]
+1179 283  14/500 "₦" [tap]
+1207  33  img 306×4 "25% used"
+1236  16  15/700 "Add a budget" [button 358×48 radius 4 outlined]
+1321  16  15/700 "Save plan" [button 358×50 radius 4 filled]

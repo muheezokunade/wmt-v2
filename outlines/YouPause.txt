@@ -1,0 +1,27 @@
+YouPause · 390 × 1022
+  12   8  link 44×44 "Back to Leave and grace"
+  21  54  20/700 "Request a pause"
+  62  16  15/400 "For a hard stretch: illness, travel, a family emergency. An admin looks at your request."
+ 120  16  box 358×299 radius 14 pad 16 border 1px
+ 137  33  15/700 "Starts"
+ 167  33  16/600 "Wed 23 Dec 2026" [button 324×48 radius 8 outlined]
+ 231  33  15/700 "For"
+ 261  33  button 48×48 "One day fewer"
+ 261  89  17/700 "7 days"
+ 261 309  button 48×48 "One day more"
+ 321  33  15/600 "Wed 23 to Tue 29 Dec · back Wed 30 Dec"
+ 371  33  13/400 "From tomorrow at the earliest, for 1 to 30 days."
+ 431  16  box 358×151 radius 14 pad 16 border 1px
+ 448  33  15/700 "What to pause"
+ 479  34  14/700 "All my actions" [button 161×46 radius 0 filled on]
+ 479 195  14/600 "Some actions" [tap]
+ 534  33  13/400 "Paused actions don't count, and your streak is safe."
+ 594  16  box 358×279 radius 14 pad 16 border 1px
+ 611  33  15/700 "Reason"
+ 633  33  13/400 "At least 20 characters. Only admins see it."
+ 659  33  box 324×98 radius 8 pad 12 14 border 1px
+ 659  33  16/400 "Travelling to Ilorin for my sister's wedding. Little time and poor network."
+ 769  33  15/700 "Add a photo (optional)" [button 324×48 radius 4 outlined]
+ 825  33  13/400 "A letter or a ticket. Only admins see it."
+ 910  16  13/400 "Until an admin approves, your actions count as normal. If it isn't approved before the start day, that day counts."
+ 956  16  15/700 "Send request" [button 358×50 radius 4 filled]

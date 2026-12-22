@@ -1,0 +1,48 @@
+CommunityPost · 390 × 1067
+  12   8  link 44×44 "Back to Community"
+  21  54  20/700 "Post"
+  85  76  16/700 "Anonymous member"
+  85 338  button 44×44 "More options"
+  86 243  11/700 "RANT"
+ 107  76  13/400 "Faith pillar · 38 days in a row"
+ 125  76  13/400 "4h · Only members see this"
+ 155  16  17/400 "I missed Asr at work today. Back-to-back meetings, and when I looked up it was almost Maghrib. How do you make time for salah on a busy day?"
+ 271  16  14/400 "18 people felt this"
+ 271 294  14/400 "4 comments" [tap]
+ 304   8  14/700 "Felt this" [tap]
+ 304 117  14/700 "Comment" [tap]
+ 304 225  14/700 "Share" [tap]
+ 304 334  button 48×48 "Save"
+ 373  16  12/700 caps "4 comments"
+ 399  16  12/700 "AB"
+ 410  71  14/700 "Aisha Bello"
+ 410 153  14/400 "3h"
+ 432  71  15/400 "What about blocking ten minutes in your calendar? Nobody questions a meeting."
+ 487  58  13/700 "Reply" [tap]
+ 487 109  13/600 "6" [tap]
+ 544 113  14/700 "Anonymous member"
+ 544 260  11/700 "AUTHOR"
+ 544 333  14/400 "2h"
+ 566 113  15/400 "I never thought of that. Trying it tomorrow."
+ 621 100  13/700 "Reply" [tap]
+ 621 151  13/600 "2" [tap]
+ 667  16  12/700 "YA"
+ 678  71  14/700 "Yusuf Adeyemi"
+ 678 179  14/400 "2h"
+ 700  71  15/400 "Our office has a quiet room nobody books at four. Ask your manager. Most say yes."
+ 755  58  13/700 "Reply" [tap]
+ 755 109  13/600 "3" [tap]
+ 801  16  12/700 "HS"
+ 812  71  14/700 "Halimah Sani"
+ 812 167  14/400 "1h"
+ 834  71  15/400 "Making du'a for you. It gets easier once it is a habit."
+ 889  58  13/700 "Reply" [tap]
+ 956  62  input 266×44 "Write a comment…"
+ 956 338  button 44×44 "Send comment"
+ 960  16  12/700 "MU"
+ 978  16  16/400 "Write a comment"
+1011   4  12/500 "Today" [tap]
+1011  80  12/500 "Goals" [tap]
+1011 157  12/700 "Community" [tap]
+1011 233  12/500 "Grow" [tap]
+1011 310  12/500 "You" [tap]

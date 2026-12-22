@@ -1,0 +1,33 @@
+LearnEmpty · 390 × 844
+  20  16  24/700 "Grow"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Qur'an, learning and money"
+  82  16  16/500 "Qur'an" [tap]
+  82  87  16/700 "Learn" [tap]
+  82 153  16/500 "Money" [tap]
+ 156 174  12/700 caps "Learn"
+ 178  24  28/700 "Bring a course you're already taking"
+ 254  48  15/400 "Make time for it here, a few lessons a week."
+ 294  24  15/700 "Add a course" [button 342×50 radius 4 filled]
+ 428  16  box 358×182 radius 14 pad 0 border 1px
+ 438  75  16/600 "Name the course"
+ 444  33  14/700 "1"
+ 460  75  14/400 "Any course, from any school or site"
+ 498  75  16/600 "Pick your study days"
+ 504  33  14/700 "2"
+ 520  75  14/400 "Say which days and when you finish"
+ 558  75  16/600 "Tick lessons as you go"
+ 564  33  14/700 "3"
+ 580  75  14/400 "Your course page shows what is next"
+ 622  16  13/400 "Course study stays separate from your daily score."
+ 664  16  12/700 caps "Opportunities"
+ 688  16  box 358×66 radius 14 pad 0 border 1px
+ 700  85  16/600 "Scholarships and jobs" [tap]
+ 722  85  14/400 "No openings listed right now" [tap]
+ 779   4  12/500 "Today" [tap]
+ 779  80  12/500 "Goals" [tap]
+ 779 157  12/500 "Community" [tap]
+ 779 233  12/700 "Grow" [tap]
+ 779 310  12/500 "You" [tap]

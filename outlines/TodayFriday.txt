@@ -1,0 +1,77 @@
+TodayFriday · 390 × 1321
+  20  16  24/700 "Today"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Fri 25 Dec · Jumu’ah"
+  94  16  img 358×204 "It is 10:30am on Friday. Fajr is prayed. Jumu’ah is at 12:42pm, then Asr, Maghrib and Isha before the day closes at 11:00pm."
+ 168  16  68/300 "23"
+ 196 221  30/300 "%"
+ 255  16  14/600 "3 of 13 done · 8 more for 80%"
+ 326  46  14/400 "days in a row"
+ 326  46  14/700 "15"
+ 326 158  14/400 "·"
+ 326 171  14/400 "XP"
+ 326 171  14/700 "2,890"
+ 326 240  14/400 "·"
+ 326 253  14/400 "Yellow belt"
+ 420  16  box 358×52 radius 14 pad 0 12 0 14 border 1px
+ 435  65  15/700 "3 done" [button 358×52 radius 14 outlined]
+ 435 117  15/400 "· Fajr and 2 more" [button 358×52 radius 14 outlined]
+ 437 303  14/700 "Show" [button 358×52 radius 14 outlined]
+ 482  16  box 358×98 radius 14 pad 14 6 14 16 border 1px
+ 497  33  12/700 caps "Next · in 2h 12m"
+ 501 307  button 60×60 "Tick Jumu’ah as done"
+ 517  33  22/700 "Jumu’ah"
+ 521 130  11/700 "MUST DO"
+ 545  33  14/400 "12:42pm · or Dhuhr"
+ 590  16  box 358×410 radius 14 pad 0 border 1px
+ 597 325  button 48×48 "Tick Asr as done"
+ 610 111  16/600 "Asr"
+ 611  33  14/600 "4:03pm"
+ 611 144  11/700 "MUST DO"
+ 658 325  button 48×48 "Tick Walk 6,000 steps as done"
+ 671 111  16/600 "Walk 6,000 steps"
+ 672  33  14/600 "5:00pm"
+ 719 325  button 48×48 "Tick Maghrib as done"
+ 732 111  16/600 "Maghrib"
+ 733  33  14/600 "6:34pm"
+ 733 181  11/700 "MUST DO"
+ 780 325  button 48×48 "Tick Isha as done"
+ 793 111  16/600 "Isha"
+ 794  33  14/600 "7:46pm"
+ 841 325  button 48×48 "Tick One Python lesson as done"
+ 854 111  16/600 "One Python lesson"
+ 855  33  14/600 "8:30pm"
+ 906 111  16/600 "Close your day"
+ 916  33  14/600 "Evening"
+ 928 111  13/400 "Three short questions"
+ 956  17  13/400 "Ticking closes at 11:00pm"
+1012  16  box 358×84 radius 14 pad 12 16 border 1px
+1025  93  12/700 caps "Your buddy"
+1032 268  14/700 "Check in" [button 89×44 radius 4 outlined]
+1035  38  14/700 "AB"
+1041  93  16/700 "Abdullah"
+1063  93  14/600 "On track · 46% today"
+1118 294  14/700 "Open family" [tap]
+1121  16  12/700 caps "Ihsan family · 2 of 5 on track"
+1155  29  14/700 "MU" [tap]
+1155 101  14/700 "AB" [tap]
+1155 173  14/700 "YU" [tap]
+1155 246  14/700 "HA" [tap]
+1155 318  14/700 "ZA" [tap]
+1206  39  13/600 "You" [tap]
+1206  95  13/600 "Abdullah" [tap]
+1206 178  13/600 "Yusuf" [tap]
+1206 242  13/600 "Halimah" [tap]
+1206 319  13/600 "Zainab" [tap]
+1228  37  12/600 "23%" [tap]
+1228 110  12/600 "46%" [tap]
+1228 182  12/600 "15%" [tap]
+1228 255  12/600 "38%" [tap]
+1228 317  12/600 "No ticks" [tap]
+1265   4  12/700 "Today" [tap]
+1265  80  12/500 "Goals" [tap]
+1265 157  12/500 "Community" [tap]
+1265 233  12/500 "Grow" [tap]
+1265 310  12/500 "You" [tap]

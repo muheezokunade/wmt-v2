@@ -1,0 +1,50 @@
+LearnHome · 390 × 1276
+  20  16  24/700 "Grow"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Qur'an, learning and money"
+  82  16  16/500 "Qur'an" [tap]
+  82  87  16/700 "Learn" [tap]
+  82 153  16/500 "Money" [tap]
+ 152  54  12/700 caps "Python for data analysis · week 4 of 8"
+ 172 123  80/300 "4"
+ 227 177  16/500 "of 9 lessons"
+ 266  75  img 240×4 "44% of the course done"
+ 282  45  15/400 "Today is a study day · on pace for Sat 23 Jan"
+ 322  24  15/700 "Continue: Grouping data" [button 342×50 radius 4 filled]
+ 382  24  15/700 "Study plan · Tue and Sat" [button 342×48 radius 4 outlined]
+ 514  16  box 358×254 radius 14 pad 0 border 1px
+ 529  33  16/700 "Week 4"
+ 531 285  14/400 "1 of 4 done"
+ 574  71  15/500 "Lesson 1 · Filtering rows" [tap]
+ 576 325  13/400 "Done" [tap]
+ 626  71  15/700 "Lesson 2 · Grouping data" [tap]
+ 627 302  11/700 "TODAY" [tap]
+ 678  71  15/500 "Lesson 3 · Joining tables" [tap]
+ 680 290  13/600 "Sat 26 Dec" [tap]
+ 731  71  15/500 "Project · Clean a sales file" [tap]
+ 732 289  13/600 "Tue 29 Dec" [tap]
+ 792  16  12/700 caps "Your courses"
+ 816  16  box 358×175 radius 14 pad 0 border 1px
+ 829  95  16/700 "Python for data analysis" [tap]
+ 834  31  img 52×52 "44% done"
+ 839  36  13/700 "44%" [tap]
+ 851  95  14/400 "4 of 9 lessons · DataCamp" [tap]
+ 871  95  14/700 "On pace for 31 Dec" [tap]
+ 916  95  16/700 "Public speaking for work" [tap]
+ 921  31  img 52×52 "0% done"
+ 926  36  13/700 "0%" [tap]
+ 938  95  14/400 "0 of 1 lessons" [tap]
+ 958  95  14/700 "Starts with: Outline your first talk" [tap]
+1003  16  15/700 "Add a course" [button 358×48 radius 4 outlined]
+1063  16  13/400 "Course study stays separate from your daily score."
+1105  16  12/700 caps "Opportunities"
+1129  16  box 358×66 radius 14 pad 0 border 1px
+1141  85  16/600 "Scholarships and jobs" [tap]
+1163  85  14/400 "Openings shared by WMT" [tap]
+1220   4  12/500 "Today" [tap]
+1220  80  12/500 "Goals" [tap]
+1220 157  12/500 "Community" [tap]
+1220 233  12/700 "Grow" [tap]
+1220 310  12/500 "You" [tap]

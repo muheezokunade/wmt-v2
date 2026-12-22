@@ -1,0 +1,52 @@
+YouAdminTools · 390 × 1384
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Admin tools"
+  72  16  12/700 caps "Waiting for you"
+  96  16  box 358×273 radius 14 pad 0 border 1px
+ 108  85  16/600 "Members" [tap]
+ 118 303  12/700 "5" [tap]
+ 130  85  14/400 "5 without a buddy" [tap]
+ 169  85  16/600 "Missed days" [tap]
+ 189 303  12/700 "3" [tap]
+ 191  85  14/400 "3 voice notes and proofs to confirm" [tap]
+ 251  85  16/600 "Problems" [tap]
+ 261 303  12/700 "2" [tap]
+ 273  85  14/400 "2 new reports from members" [tap]
+ 315  85  16/600 "Extensions" [tap]
+ 325 303  12/700 "1" [tap]
+ 337  85  14/400 "1 request for more time" [tap]
+ 393  16  12/700 caps "People"
+ 417  16  box 358×130 radius 14 pad 0 border 1px
+ 429  85  16/600 "Families" [tap]
+ 451  85  14/400 "Build families and pair buddies" [tap]
+ 493  85  16/600 "Invites" [tap]
+ 515  85  14/400 "Who brought whom, and their coins" [tap]
+ 571  16  12/700 caps "Days"
+ 595  16  box 358×144 radius 14 pad 0 border 1px
+ 607  85  16/600 "Free days" [tap]
+ 629  85  14/400 "Eid and other days that don't count" [tap]
+ 668  85  16/600 "I slept off" [tap]
+ 690  85  14/400 "Who reopened a missed day this month" [tap]
+ 763  16  12/700 caps "Money and shop"
+ 787  16  box 358×145 radius 14 pad 0 border 1px
+ 796  85  16/600 "Payments" [tap]
+ 818  85  14/400 "Membership fees, refunds and exports" [tap]
+ 878  85  16/600 "Shop requests" [tap]
+ 900  85  14/400 "Requests, rewards and stock" [tap]
+ 956  16  12/700 caps "Community"
+ 980  16  box 358×145 radius 14 pad 0 border 1px
+ 989  85  16/600 "Events" [tap]
+1011  85  14/400 "Set up events and see who registered" [tap]
+1071  85  16/600 "Moderation queue" [tap]
+1093  85  14/400 "Reported posts to review" [tap]
+1149  16  12/700 caps "Videos for admins"
+1173  16  box 358×130 radius 14 pad 0 border 1px
+1185  85  16/600 "Pairing buddies" [tap]
+1207  85  14/400 "Short video · 3 min" [tap]
+1249  85  16/600 "Confirming a missed day" [tap]
+1271  85  14/400 "Short video · 4 min" [tap]
+1328   4  12/500 "Today" [tap]
+1328  80  12/500 "Goals" [tap]
+1328 157  12/500 "Community" [tap]
+1328 233  12/500 "Grow" [tap]
+1328 310  12/700 "You" [tap]

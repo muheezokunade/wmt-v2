@@ -1,0 +1,51 @@
+MoneyZakat · 390 × 1297
+  12   8  link 44×44 "Back to Money"
+  21  54  20/700 "Zakat check"
+  70 100  12/700 caps "Zakat to pay · an estimate"
+  83  82  60/300 "31,250"
+  90  82  60/300 "₦"
+ 166  38  15/400 "2.5% of , which is above the nisab"
+ 166  94  15/400 "1,250,000"
+ 166  94  15/400 "₦"
+ 272  16  box 358×433 radius 14 pad 16 border 1px
+ 289  33  15/700 "Savings to check"
+ 319  33  input 324×48 "1,250,000"
+ 383  33  15/700 "Nisab"
+ 414  34  14/700 "Silver · 612.36 g" [button 161×46 radius 0 filled on]
+ 414 195  14/600 "Gold · 87.48 g" [tap]
+ 477  33  15/700 "Silver, a gram"
+ 477 201  15/700 "Price date"
+ 507  33  input 156×48 "1,450"
+ 507 201  input 156×48 "Mon 21 Dec"
+ 571  33  15/700 "Where the price is from"
+ 601  33  input 324×48 "A jeweller in Lagos"
+ 657  33  13/400 "With this price the nisab is ."
+ 657 192  13/400 "887,922"
+ 657 192  13/400 "₦"
+ 717  16  box 358×204 radius 14 pad 16 border 1px
+ 734  33  15/700 "Has your zakat year ended?"
+ 773  67  16/700 "Yes, my zakat date has arrived" [tap]
+ 821  67  16/500 "No, it has not arrived" [tap]
+ 869  67  16/500 "I am not sure" [tap]
+ 945  16  12/700 caps "How this is worked out"
+ 969  16  box 358×201 radius 14 pad 0 border 1px
+ 979  33  16/600 "Nisab"
+ 989 287  15/700 "887,922"
+ 989 287  15/700 "₦"
+1001  33  14/400 "612.36 g of silver ×"
+1001 156  14/400 "1,450"
+1001 156  14/400 "₦"
+1038  33  16/600 "Your savings"
+1058 273  15/700 "1,250,000"
+1058 273  15/700 "₦"
+1060  33  14/400 "Above the nisab, and your year has ended"
+1118  33  16/600 "Zakat"
+1128 296  15/700 "31,250"
+1128 296  15/700 "₦"
+1140  33  14/400 "2.5% of your savings"
+1180  16  13/400 "An estimate to help you plan, not a ruling. Weights and the 2.5% lunar-year method: National Zakat Foundation."
+1241   4  12/500 "Today" [tap]
+1241  80  12/500 "Goals" [tap]
+1241 157  12/500 "Community" [tap]
+1241 233  12/700 "Grow" [tap]
+1241 310  12/500 "You" [tap]

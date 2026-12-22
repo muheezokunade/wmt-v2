@@ -1,0 +1,44 @@
+GoalsArchive · 390 × 950
+  20  16  24/700 "Goals"
+  20 238  button 44×44 "Add a goal"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "4 goals · December 2026"
+  82  16  16/500 "This month" [tap]
+  82 122  16/500 "Year" [tap]
+  82 176  16/700 "Archive" [tap]
+ 152 130  12/700 caps "Since March 2026"
+ 172 118  72/300 "24"
+ 211 210  26/400 "of 31"
+ 256 124  15/400 "goals hit in 9 months"
+ 362  16  box 358×459 radius 14 pad 0 border 1px
+ 377  33  16/700 "2026"
+ 379 222  14/400 "% of targets reached"
+ 419  33  img 48×48 "84% done"
+ 422  93  16/700 "November" [tap]
+ 424  38  13/700 "84%" [tap]
+ 444  93  14/400 "3 of 4 goals hit · reviewed" [tap]
+ 492  33  img 48×48 "77% done"
+ 495  93  16/700 "October" [tap]
+ 497  38  13/700 "77%" [tap]
+ 517  93  14/400 "3 of 4 goals hit · reviewed" [tap]
+ 565  33  img 48×48 "81% done"
+ 568  93  16/700 "September" [tap]
+ 570  38  13/700 "81%" [tap]
+ 590  93  14/400 "3 of 3 goals hit · reviewed" [tap]
+ 638  33  img 48×48 "74% done"
+ 641  93  16/700 "August" [tap]
+ 643  38  13/700 "74%" [tap]
+ 663  93  14/400 "2 of 3 goals hit · no review" [tap]
+ 711  33  img 48×48 "66% done"
+ 714  93  16/700 "July" [tap]
+ 716  38  13/700 "66%" [tap]
+ 736  93  14/400 "2 of 4 goals hit · reviewed" [tap]
+ 771  17  14/700 "Show 4 earlier months" [button 356×49 radius 0 outlined]
+ 833  16  13/400 "December joins this list when it ends. A past month can be read, not changed."
+ 894   4  12/500 "Today" [tap]
+ 894  80  12/700 "Goals" [tap]
+ 894 157  12/500 "Community" [tap]
+ 894 233  12/500 "Grow" [tap]
+ 894 310  12/500 "You" [tap]

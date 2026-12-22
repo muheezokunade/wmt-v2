@@ -1,0 +1,27 @@
+GoalsNew2 · 390 × 844
+  12   8  link 44×44 "Back to step 1"
+  21  54  20/700 "New goal"
+  25 252  img 130×18 "Step 2 of 2"
+  25 252  13/600 "Step 2 of 2"
+  72  16  box 358×70 radius 14 pad 12 8 12 16 border 1px
+  85 288  14/700 "Change" [tap]
+  86  33  16/700 "Read 10 pages before bed"
+ 108  33  14/400 "Learning · 7 days in December"
+ 166  16  12/700 caps "Your daily action"
+ 184  16  13/400 "A small thing you can show up for."
+ 212  16  box 358×262 radius 14 pad 16 border 1px
+ 229  33  15/700 "What will you do?"
+ 259  33  input 324×48 "Read 10 pages"
+ 323  33  15/700 "How often?"
+ 353  33  14/700 "Every day" [button 104×44 radius 999 outlined on]
+ 353 143  14/600 "Weekdays" [button 104×44 radius 999 outlined]
+ 353 253  14/600 "Choose days" [button 104×44 radius 999 outlined]
+ 424  33  15/700 "More options" [button 356×60 radius 0 outlined]
+ 446  33  13/400 "Any time · counts as 1 day · not a must-do" [button 356×60 radius 0 outlined]
+ 486  16  15/700 "Add another action" [button 358×48 radius 4 outlined]
+ 554  16  13/400 "On Today it will look like this"
+ 578  16  box 358×60 radius 14 pad 6 12 6 16 border 1px
+ 597 119  16/600 "Read 10 pages"
+ 598  33  14/600 "Any time"
+ 675  16  13/400 "This goal starts tomorrow, Wed 23 Dec."
+ 703  16  15/700 "Save goal" [button 358×50 radius 4 filled]

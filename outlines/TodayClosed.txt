@@ -1,0 +1,58 @@
+TodayClosed · 390 × 1142
+  20  16  24/700 "Today"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Tue 22 Dec · closed at 11:00pm"
+  94  16  img 358×204 "The day is closed. All five prayers were ticked."
+ 168  16  68/300 "92"
+ 196 221  30/300 "%"
+ 255  16  14/600 "12 of 13 done · on track"
+ 326  46  14/400 "days in a row"
+ 326  46  14/700 "13"
+ 326 158  14/400 "·"
+ 326 171  14/400 "XP"
+ 326 171  14/700 "2,870"
+ 326 240  14/400 "·"
+ 326 253  14/400 "Yellow belt"
+ 420  16  box 358×217 radius 14 pad 16 border 1px
+ 437  33  12/700 caps "Today counted"
+ 459  33  20/700 "Day 13 in a row, alhamdulillah"
+ 489  33  15/400 "+10 XP and +1 coin. You now have 41 coins."
+ 536 235  15/600 "Walk 6,000 steps"
+ 537  33  14/400 "Not done"
+ 572  33  15/700 "Share today" [button 324×48 radius 4 outlined]
+ 649  16  box 358×172 radius 14 pad 16 border 1px
+ 666  33  12/700 caps "Tomorrow · Wed 23 Dec"
+ 688  33  40/300 "5:35"
+ 706 114  18/300 "am"
+ 709 149  15/400 "Fajr · 13 actions"
+ 754  33  15/700 "See tomorrow's plan" [button 324×50 radius 4 filled]
+ 833  16  box 358×84 radius 14 pad 12 16 border 1px
+ 846  93  12/700 caps "Your buddy"
+ 853 268  14/700 "Check in" [button 89×44 radius 4 outlined]
+ 856  38  14/700 "AB"
+ 862  93  16/700 "Abdullah"
+ 884  93  14/600 "On track · 100% today"
+ 939 294  14/700 "Open family" [tap]
+ 942  16  12/700 caps "Ihsan family · 4 of 5 on track"
+ 976  29  14/700 "MU" [tap]
+ 976 101  14/700 "AB" [tap]
+ 976 173  14/700 "YU" [tap]
+ 976 246  14/700 "HA" [tap]
+ 976 318  14/700 "ZA" [tap]
+1027  39  13/600 "You" [tap]
+1027  95  13/600 "Abdullah" [tap]
+1027 178  13/600 "Yusuf" [tap]
+1027 242  13/600 "Halimah" [tap]
+1027 319  13/600 "Zainab" [tap]
+1049  37  12/600 "92%" [tap]
+1049 106  12/600 "100%" [tap]
+1049 175  12/600 "Missed" [tap]
+1049 255  12/600 "85%" [tap]
+1049 327  12/600 "81%" [tap]
+1086   4  12/700 "Today" [tap]
+1086  80  12/500 "Goals" [tap]
+1086 157  12/500 "Community" [tap]
+1086 233  12/500 "Grow" [tap]
+1086 310  12/500 "You" [tap]

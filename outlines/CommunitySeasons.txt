@@ -1,0 +1,59 @@
+CommunitySeasons · 390 × 1224
+  20  16  24/700 "Community"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Your family and all of WMT"
+  82  16  16/500 "Feed" [tap]
+  82  74  16/500 "Family" [tap]
+  82 144  16/500 "Voice notes" [tap]
+  82 253  16/700 "Seasons" [tap]
+ 152  93  12/700 caps "Ramadan push · 12 days left"
+ 172 104  80/300 "12"
+ 210 197  32/400 "th"
+ 227 237  16/500 "of 240"
+ 284  75  img 240×4 "18 of 30 days gone"
+ 300  76  15/400 "· 4 more to pass Zainab"
+ 300  76  15/700 "110 points"
+ 340  24  15/700 "See the whole table" [button 342×50 radius 4 filled]
+ 400  24  15/700 "Share my place" [button 342×48 radius 4 outlined]
+ 532  16  box 358×405 radius 14 pad 0 border 1px
+ 547  33  16/700 "The table"
+ 549 316  14/400 "points"
+ 587  73  12/700 "YA"
+ 594  33  15/700 "1"
+ 594 121  16/600 "Yusuf Adeyemi"
+ 594 329  15/700 "196"
+ 643  73  12/700 "AB"
+ 650  33  15/700 "2"
+ 650 121  16/600 "Aisha Bello"
+ 650 329  15/700 "188"
+ 699  73  12/700 "HS"
+ 706  33  15/700 "3"
+ 706 121  16/600 "Halimah Sani"
+ 706 329  15/700 "181"
+ 747  33  14/400 "···"
+ 778  73  12/700 "ZO"
+ 785  33  15/700 "11"
+ 785 121  16/600 "Zainab Okoro"
+ 785 329  15/700 "113"
+ 834  73  12/700 "MU"
+ 841  33  15/700 "12"
+ 841 121  16/700 "You"
+ 841 329  15/700 "110"
+ 890  73  12/700 "IB"
+ 897  33  15/700 "13"
+ 897 121  16/600 "Ibrahim Musa"
+ 897 329  15/700 "108"
+ 949  16  box 358×66 radius 14 pad 0 border 1px
+ 961  85  16/600 "How points work" [tap]
+ 983  85  14/400 "What earns points this season" [tap]
+1039  16  12/700 caps "Past seasons"
+1063  16  box 358×80 radius 14 pad 0 border 1px
+1072  85  16/600 "Autumn season" [tap]
+1094  85  14/400 "Ended 22 Nov · you finished 30th of 212" [tap]
+1168   4  12/500 "Today" [tap]
+1168  80  12/500 "Goals" [tap]
+1168 157  12/700 "Community" [tap]
+1168 233  12/500 "Grow" [tap]
+1168 310  12/500 "You" [tap]

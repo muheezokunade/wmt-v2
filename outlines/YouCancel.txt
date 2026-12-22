@@ -1,0 +1,36 @@
+YouCancel · 390 × 1038
+  12   8  link 44×44 "Back to Membership"
+  21  54  20/700 "Cancel membership"
+  70 129  12/700 caps "Early-exit charge"
+  83  99  60/300 "3,910"
+  90  99  60/300 "₦"
+ 166  33  15/400 "and 23 buddy voice notes, one for each day left"
+ 272  16  box 358×182 radius 14 pad 0 border 1px
+ 282  33  16/600 "Days left in your month"
+ 292 338  15/700 "23"
+ 304  33  14/400 "Wed 23 Dec to Thu 14 Jan"
+ 342  33  16/600 "Charge for each day left"
+ 352 305  15/700 "3,910"
+ 352 305  15/700 "₦"
+ 364  33  14/400 "× 23 days"
+ 364  33  14/400 "170"
+ 364  33  14/400 "₦"
+ 402  33  16/600 "Buddy voice notes"
+ 412 338  15/700 "23"
+ 424  33  14/400 "One for each day left"
+ 478  16  12/700 caps "If you cancel"
+ 502  16  box 358×182 radius 14 pad 0 border 1px
+ 512  33  16/600 "You keep your access"
+ 534  33  14/400 "Until Thu 14 Jan 2027"
+ 572  33  16/600 "No more payments"
+ 594  33  14/400 "Your card is not charged again"
+ 632  33  16/600 "An admin collects the charge"
+ 654  33  14/400 "They contact you about it and the voice notes"
+ 708  16  12/700 caps "Before you go"
+ 732  16  box 358×145 radius 14 pad 0 border 1px
+ 741  85  16/600 "Request a pause" [tap]
+ 763  85  14/400 "1 to 30 days off, and your streak is safe" [tap]
+ 823  85  16/600 "Comeback mode" [tap]
+ 845  85  14/400 "Three days with three things to do" [tap]
+ 914  16  15/700 "Keep my membership" [button 358×50 radius 4 filled]
+ 974  16  15/700 "Cancel membership" [button 358×48 radius 4 outlined]

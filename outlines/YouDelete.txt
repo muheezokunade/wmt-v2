@@ -1,0 +1,21 @@
+YouDelete · 390 × 844
+  12   8  link 44×44 "Back to Settings"
+  21  54  20/700 "Delete my account"
+  62  16  16/400 "This deletes everything below for good."
+  62  16  16/700 "It can't be undone."
+ 120  16  box 358×178 radius 14 pad 0 border 1px
+ 129  65  16/600 "Your goals and history"
+ 151  65  14/400 "296 days of ticks, reviews and plans"
+ 188  65  16/600 "Your coins and medals"
+ 210  65  14/400 "40 coins, 2 medals and their certificates"
+ 247  65  16/600 "Your posts and comments"
+ 269  65  14/400 "Everything you shared in Community"
+ 322  16  12/700 caps "Want a copy first?"
+ 346  16  15/700 "Download my data" [button 358×48 radius 4 outlined]
+ 418  16  12/700 caps "Confirm"
+ 442  16  box 358×112 radius 14 pad 16 border 1px
+ 459  33  15/700 "Type DELETE to confirm"
+ 489  33  input 324×48 "DELETE"
+ 591  16  13/400 "The button wakes up when you type DELETE."
+ 619  16  15/700 "Delete my account" [button 358×50 radius 4 filled]
+ 679  16  15/700 "Keep my account" [button 358×48 radius 4 outlined]

@@ -1,0 +1,32 @@
+YouHowTo · 390 × 844
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "How-to videos"
+  62  16  15/400 "Short videos with subtitles, so you can watch without sound."
+ 120  16  box 358×430 radius 14 pad 0 border 1px
+ 135  33  16/700 "Start here"
+ 137 230  14/400 "6 videos · 5 minutes"
+ 176 105  16/600 "Signing in" [tap]
+ 188 281  13/700 "Watched" [tap]
+ 198 105  14/400 "52 seconds" [tap]
+ 240 105  16/600 "Your day on Today" [tap]
+ 252 281  13/700 "Watched" [tap]
+ 262 105  14/400 "48 seconds" [tap]
+ 304 105  16/600 "Setting goals" [tap]
+ 326 105  14/400 "43 seconds" [tap]
+ 368 105  16/600 "Missed a day" [tap]
+ 390 105  14/400 "43 seconds" [tap]
+ 432 105  16/600 "I slept off" [tap]
+ 454 105  14/400 "40 seconds" [tap]
+ 496 105  16/600 "Buddy, Family and Community" [tap]
+ 518 105  14/400 "45 seconds" [tap]
+ 574  16  12/700 caps "For admins"
+ 598  16  box 358×130 radius 14 pad 0 border 1px
+ 610 105  16/600 "The daily round" [tap]
+ 632 105  14/400 "47 seconds" [tap]
+ 674 105  16/600 "Managing members" [tap]
+ 696 105  14/400 "37 seconds" [tap]
+ 753   4  12/500 "Today" [tap]
+ 753  80  12/500 "Goals" [tap]
+ 753 157  12/500 "Community" [tap]
+ 753 233  12/500 "Grow" [tap]
+ 753 310  12/700 "You" [tap]

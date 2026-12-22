@@ -1,0 +1,61 @@
+CommunityFamily · 390 × 1132
+  20  16  24/700 "Community"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Your family and all of WMT"
+  82  16  16/500 "Feed" [tap]
+  82  74  16/700 "Family" [tap]
+  82 146  16/500 "Voice notes" [tap]
+  82 255  16/500 "Seasons" [tap]
+ 146  16  12/700 caps "Ihsan family · today"
+ 166  16  64/300 "2 of 5"
+ 206 175  16/500 "on track"
+ 248  16  box 358×354 radius 14 pad 6 16 border 1px
+ 267 234  14/700 "Voice note" [button 123×44 radius 4 filled]
+ 268  93  16/700 "Yusuf"
+ 269  38  14/700 "YU"
+ 290  93  14/600 "Missed yesterday"
+ 335 270  14/700 "Check in" [button 87×44 radius 4 filled]
+ 336  93  16/700 "Zainab"
+ 337  38  14/700 "ZA"
+ 358  93  14/600 "Quiet for 2 days"
+ 404  93  16/700 "Muheez"
+ 404 163  11/700 "YOU"
+ 405  38  14/700 "MU"
+ 411 311  22/600 "53%"
+ 426  93  14/600 "4 more for 80%"
+ 472  93  16/700 "Abdullah"
+ 473  38  14/700 "AB"
+ 473 170  11/700 "YOUR BUDDY"
+ 479 311  22/600 "90%"
+ 494  93  14/600 "On track"
+ 540  93  16/700 "Halimah"
+ 542  38  14/700 "HA"
+ 547 311  22/600 "85%"
+ 562  93  14/600 "On track"
+ 630  16  12/700 caps "Family chat"
+ 658  16  12/700 "TODAY"
+ 686  56  box 278×108 radius 16 pad 10 14 border 1px
+ 697  71  13/700 "Halimah"
+ 697 273  13/400 "5:52am"
+ 717  71  15/400 "Fajr in the masjid today, alhamdulillah. Who is joining tomorrow?"
+ 762  16  12/700 "HA"
+ 806  56  box 278×88 radius 16 pad 10 14 border 1px
+ 817  71  13/700 "Abdullah"
+ 817 273  13/400 "6:10am"
+ 839  71  button 44×44 "Play Abdullah's voice note, 42 seconds"
+ 852 291  13/400 "0:42"
+ 862  16  12/700 "AB"
+ 906  72  box 302×82 radius 16 pad 10 14
+ 916  86  15/400 "In shaa Allaah. Yusuf, we missed you yesterday. All good?"
+ 962  86  12/400 "6:31am"
+1019  12  button 46×46 "Record a voice note"
+1019  66  16/400 "Write to your family"
+1019  66  input 258×46 "Write to your family"
+1019 332  button 46×46 "Send"
+1076   4  12/500 "Today" [tap]
+1076  80  12/500 "Goals" [tap]
+1076 157  12/700 "Community" [tap]
+1076 233  12/500 "Grow" [tap]
+1076 310  12/500 "You" [tap]

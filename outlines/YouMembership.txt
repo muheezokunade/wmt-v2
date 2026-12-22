@@ -1,0 +1,44 @@
+YouMembership · 390 × 996
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Membership"
+  70 131  12/700 caps "Membership · paid"
+  83  65  60/300 "5,000"
+  90  65  60/300 "₦"
+ 130 264  16/500 "a month"
+ 166 102  15/400 "Paid up to Thu 14 Jan 2027"
+ 272  16  box 358×188 radius 14 pad 0 border 1px
+ 287  33  12/700 caps "Next payment"
+ 309  33  17/700 "on Fri 15 Jan"
+ 309  33  17/700 "5,000"
+ 309  33  17/700 "₦"
+ 335  33  14/400 "From your Visa card ending 4081."
+ 369  33  15/700 "Change card" [button 324×48 radius 4 outlined]
+ 425  33  13/400 "A new card is checked with a payment."
+ 425 205  13/400 "50"
+ 425 205  13/400 "₦"
+ 472  16  box 358×66 radius 14 pad 0 border 1px
+ 484  85  16/600 "Pay for longer and save" [tap]
+ 506  85  14/400 "3, 6 or 12 months at a lower price" [tap]
+ 562  16  12/700 caps "Payments"
+ 586  16  box 358×231 radius 14 pad 0 border 1px
+ 596  33  16/600 "5,000" [tap]
+ 596  33  16/600 "₦" [tap]
+ 607 272  14/700 "Receipt" [tap]
+ 618  33  14/400 "Tue 15 Dec 2026 · paid by card" [tap]
+ 656  33  16/600 "5,000" [tap]
+ 656  33  16/600 "₦" [tap]
+ 667 272  14/700 "Receipt" [tap]
+ 678  33  14/400 "Sun 15 Nov 2026 · paid by card" [tap]
+ 716  33  16/600 "5,000" [tap]
+ 716  33  16/600 "₦" [tap]
+ 728 272  14/700 "Receipt" [tap]
+ 738  33  14/400 "Thu 15 Oct 2026 · paid by card" [tap]
+ 767  17  14/700 "All payments" [button 356×49 radius 0 outlined]
+ 829  16  box 358×66 radius 14 pad 0 border 1px
+ 841  85  16/600 "Cancel membership" [tap]
+ 863  85  14/400 "What happens, and what it costs" [tap]
+ 940   4  12/500 "Today" [tap]
+ 940  80  12/500 "Goals" [tap]
+ 940 157  12/500 "Community" [tap]
+ 940 233  12/500 "Grow" [tap]
+ 940 310  12/700 "You" [tap]

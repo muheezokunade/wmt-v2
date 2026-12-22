@@ -1,0 +1,40 @@
+YouGrace · 390 × 1209
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Leave and grace"
+  70 156  12/700 caps "Leave days"
+  90 157  72/300 "2"
+ 138 207  16/500 "left"
+ 174  78  15/400 "1 booked for Fri 25 Dec · 1 still free"
+ 227 150  15/700 "Book a leave day" [button 342×50 radius 4 filled]
+ 272  35  13/400 "You get 1 a month. An unused day carries over, up to 2."
+ 374  16  box 358×100 radius 14 pad 10 10 10 16 border 1px
+ 385  33  12/700 caps "Booked"
+ 401  33  16/700 "Fri 25 Dec"
+ 402 247  14/700 "Cancel leave" [button 116×44 radius 4 outlined]
+ 423  33  14/400 "Tasks pause and your streak is safe"
+ 498  16  12/700 caps "What you can do"
+ 522  16  box 358×273 radius 14 pad 0 border 1px
+ 531  85  16/600 "Ask for a pardon" [tap]
+ 553  85  14/400 "For a day already missed. Members vote." [tap]
+ 613  85  16/600 "I slept off" [tap]
+ 635  85  14/400 "Once a month, reopen a missed day" [tap]
+ 677  85  16/600 "Comeback mode" [tap]
+ 699  85  14/400 "A 3-day plan after a hard run" [tap]
+ 741  85  16/600 "Request a pause" [tap]
+ 763  85  14/400 "1 to 30 days. An admin approves it." [tap]
+ 819  16  12/700 caps "After a missed day"
+ 843  16  box 358×175 radius 14 pad 0 border 1px
+ 858  33  16/400 "Send the next morning. If you don't, you owe a donation."
+ 859  74  16/700 "2 voice notes by 9:00am"
+ 914  33  14/400 "You can pay with coins instead. Nothing is owed right now."
+ 968  17  14/700 "Read the covenant" [button 356×49 radius 0 outlined]
+1042  16  12/700 caps "Last 30 days"
+1066  16  box 358×62 radius 14 pad 0 border 1px
+1076  33  16/600 "Missed day"
+1086 300  15/700 "Cleared"
+1098  33  14/400 "Wed 9 Dec · cleared with 10 coins"
+1153   4  12/500 "Today" [tap]
+1153  80  12/500 "Goals" [tap]
+1153 157  12/500 "Community" [tap]
+1153 233  12/500 "Grow" [tap]
+1153 310  12/700 "You" [tap]

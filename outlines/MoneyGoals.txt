@@ -1,0 +1,56 @@
+MoneyGoals · 390 × 870
+  12   8  link 44×44 "Back to Money"
+  21  54  20/700 "Money goals"
+  70 113  12/700 caps "Saved toward 3 goals"
+  83  65  60/300 "590,000"
+  90  65  60/300 "₦"
+ 166  37  15/400 "of · added in December"
+ 166  54  15/400 "1,400,000"
+ 166  54  15/400 "₦"
+ 166 147  15/400 "150,000"
+ 166 147  15/400 "₦"
+ 272  16  box 358×93 radius 14 pad 14 8 14 14 border 1px
+ 287  99  17/700 "Emergency fund" [button 358×93 radius 14 outlined]
+ 291  31  img 56×56 "50% saved"
+ 295  36  14/700 "50%" [button 358×93 radius 14 outlined]
+ 310  99  14/400 "of" [button 358×93 radius 14 outlined]
+ 310  99  14/400 "100,000" [button 358×93 radius 14 outlined]
+ 310  99  14/400 "₦" [button 358×93 radius 14 outlined]
+ 310 183  14/400 "200,000" [button 358×93 radius 14 outlined]
+ 310 183  14/400 "₦" [button 358×93 radius 14 outlined]
+ 330  99  14/700 "On pace for June 2027" [button 358×93 radius 14 outlined]
+ 375  16  box 358×93 radius 14 pad 14 8 14 14 border 1px
+ 390  99  17/700 "Hajj 2028" [button 358×93 radius 14 outlined]
+ 394  31  img 56×56 "45% saved"
+ 398  36  14/700 "45%" [button 358×93 radius 14 outlined]
+ 413  99  14/400 "of" [button 358×93 radius 14 outlined]
+ 413  99  14/400 "450,000" [button 358×93 radius 14 outlined]
+ 413  99  14/400 "₦" [button 358×93 radius 14 outlined]
+ 413 183  14/400 "1,000,000" [button 358×93 radius 14 outlined]
+ 413 183  14/400 "₦" [button 358×93 radius 14 outlined]
+ 433  99  14/700 "On pace for March 2028" [button 358×93 radius 14 outlined]
+ 478  16  box 358×93 radius 14 pad 14 8 14 14 border 1px
+ 493  99  17/700 "New laptop" [button 358×93 radius 14 outlined]
+ 497  31  img 56×56 "20% saved"
+ 501  36  14/700 "20%" [button 358×93 radius 14 outlined]
+ 516  99  14/400 "of" [button 358×93 radius 14 outlined]
+ 516  99  14/400 "40,000" [button 358×93 radius 14 outlined]
+ 516  99  14/400 "₦" [button 358×93 radius 14 outlined]
+ 516 174  14/400 "200,000" [button 358×93 radius 14 outlined]
+ 516 174  14/400 "₦" [button 358×93 radius 14 outlined]
+ 536  99  14/700 "behind this month" [button 358×93 radius 14 outlined]
+ 536  99  14/700 "20,000" [button 358×93 radius 14 outlined]
+ 536  99  14/700 "₦" [button 358×93 radius 14 outlined]
+ 585  16  15/700 "Add a goal" [button 358×48 radius 4 outlined]
+ 657  16  12/700 caps "Done"
+ 681  16  box 358×62 radius 14 pad 0 border 1px
+ 691  33  16/600 "Rent for 2026"
+ 701 287  15/700 "600,000"
+ 701 287  15/700 "₦"
+ 713  33  14/400 "Reached on Fri 28 Aug"
+ 753  16  13/400 "Money you mark as "Saved" in a transaction goes to the goal you pick."
+ 814   4  12/500 "Today" [tap]
+ 814  80  12/500 "Goals" [tap]
+ 814 157  12/500 "Community" [tap]
+ 814 233  12/700 "Grow" [tap]
+ 814 310  12/500 "You" [tap]

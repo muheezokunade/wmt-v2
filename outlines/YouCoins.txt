@@ -1,0 +1,58 @@
+YouCoins · 390 × 1387
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Coins"
+  70 154  12/700 caps "Your coins"
+  90 129  72/300 "40"
+ 138 221  16/500 "coins"
+ 174  93  15/400 "110 more for your first reward"
+ 280  16  box 358×369 radius 14 pad 0 border 1px
+ 295  33  16/700 "Rewards"
+ 297 277  14/400 "one a month"
+ 338 101  16/700 "Phone wallpapers" [tap]
+ 340 259  14/700 "150 coins" [tap]
+ 360 101  14/400 "40 of 150 coins · a set of three" [tap]
+ 388 101  img 224×4 "27% of the coins"
+ 425 101  16/700 "Steel bottle" [tap]
+ 427 246  14/700 "1,000 coins" [tap]
+ 447 101  14/400 "3 left · ivory or dark green" [tap]
+ 506 101  16/700 "Prayer mat" [tap]
+ 508 246  14/700 "1,100 coins" [tap]
+ 528 101  14/400 "From the Green belt · 5 left" [tap]
+ 587 101  16/700 "WMT tee" [tap]
+ 589 259  14/700 "900 coins" [tap]
+ 609 101  14/400 "Sold out" [tap]
+ 673  16  12/700 caps "How you earn coins"
+ 697  16  box 358×242 radius 14 pad 0 border 1px
+ 707  33  16/600 "A day on track"
+ 717 339  15/700 "+1"
+ 729  33  14/400 "Every day you reach 80%"
+ 767  33  16/600 "A perfect day"
+ 777 339  15/700 "+3"
+ 789  33  14/400 "Every action ticked"
+ 827  33  16/600 "Your buddy's perfect day"
+ 837 339  15/700 "+1"
+ 849  33  14/400 "You win when they do"
+ 887  33  16/600 "A friend you invite pays"
+ 897 330  15/700 "+50"
+ 909  33  14/400 "Once for each friend"
+ 949  16  13/400 "Coins can't be bought."
+ 991  16  12/700 caps "Earned and spent"
+1015  16  box 358×291 radius 14 pad 0 border 1px
+1025  33  16/600 "A day on track"
+1035 339  15/700 "+1"
+1047  33  14/400 "Mon 21 Dec"
+1085  33  16/600 "Your buddy's perfect day"
+1095 339  15/700 "+1"
+1107  33  14/400 "Sun 20 Dec"
+1145  33  16/600 "A perfect day"
+1155 339  15/700 "+3"
+1167  33  14/400 "Sun 20 Dec"
+1205  33  16/600 "Cleared a missed day"
+1215 330  15/700 "−10"
+1227  33  14/400 "Wed 9 Dec"
+1256  17  14/700 "All of December" [button 356×49 radius 0 outlined]
+1331   4  12/500 "Today" [tap]
+1331  80  12/500 "Goals" [tap]
+1331 157  12/500 "Community" [tap]
+1331 233  12/500 "Grow" [tap]
+1331 310  12/700 "You" [tap]

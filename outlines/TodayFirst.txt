@@ -1,0 +1,33 @@
+TodayFirst · 390 × 1097
+  20  16  24/700 "Today"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "Tue 22 Dec"
+  94  16  img 358×204 "Tomorrow: Fajr at 5:35am, then Dhuhr, Asr, Maghrib and Isha. The day closes at 11:00pm."
+ 168  16  60/300 "5:35"
+ 195 237  26/300 "am"
+ 251  16  14/600 "Fajr tomorrow"
+ 332  24  24/700 "Welcome, Muheez. You start tomorrow."
+ 398  24  15/400 "8 actions are waiting. Nothing to tick tonight."
+ 436  24  15/700 "See tomorrow's plan" [button 342×50 radius 4 filled]
+ 494  24  15/700 "Watch how a day works (48s)" [button 342×48 radius 4 outlined]
+ 616  16  box 358×300 radius 14 pad 0 border 1px
+ 617  17  12/700 caps "Tomorrow · Wed 23 Dec"
+ 670 111  16/600 "Fajr"
+ 671  33  14/600 "5:35am"
+ 723 111  16/600 "Read 2 pages of Qur'an"
+ 724  33  14/600 "After Fajr"
+ 776 111  16/600 "Dhuhr"
+ 777  33  14/600 "12:42pm"
+ 829 111  16/600 "Asr"
+ 830  33  14/600 "4:03pm"
+ 867  17  15/700 "See all 8" [tap]
+ 928  16  box 358×92 radius 14 pad 14 16 border 1px
+ 943  89  16/700 "Your buddy and family"
+ 965  89  14/400 "You'll be placed within 24 hours. We'll tell you when they're ready."
+1041   4  12/700 "Today" [tap]
+1041  80  12/500 "Goals" [tap]
+1041 157  12/500 "Community" [tap]
+1041 233  12/500 "Grow" [tap]
+1041 310  12/500 "You" [tap]

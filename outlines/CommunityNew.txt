@@ -1,0 +1,20 @@
+CommunityNew · 390 × 844
+  12   8  link 44×44 "Close"
+  21  54  20/700 "New post"
+  68  16  group 358×44 "Kind of post"
+  68  16  14/700 "Rant" [button 84×44 radius 999 filled]
+  68 108  14/700 "Du'a" [button 84×44 radius 999 filled]
+  68 199  14/700 "Win" [button 84×44 radius 999 filled on]
+  68 291  14/700 "Deed" [button 84×44 radius 999 filled]
+ 124  16  box 358×268 radius 14 pad 16 border 1px
+ 141  33  16/400 "Your post"
+ 141  33  20/400 "Finished Surah Al-Mulk tonight. Six weeks, twelve verses at a time. If I can, you can."
+ 329  33  15/700 "Add photos" [button 324×46 radius 4 outlined]
+ 404  16  box 358×170 radius 14 pad 16 16 6 border 1px
+ 421  33  15/700 "Who sees it?"
+ 452  34  14/700 "All of WMT" [button 161×46 radius 0 filled on]
+ 452 195  14/600 "My family only" [tap]
+ 508  33  16/600 "Post without my name" [tap]
+ 530  33  13/400 "Moderators can see your name if a post is reported." [tap]
+ 586  16  13/400 "Be mindful of others, and keep their personal details private."
+ 641  16  15/700 "Publish win" [button 358×50 radius 4 filled]

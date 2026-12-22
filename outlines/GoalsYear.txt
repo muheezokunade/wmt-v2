@@ -1,0 +1,54 @@
+GoalsYear · 390 × 1054
+  20  16  24/700 "Goals"
+  20 238  button 44×44 "Add a goal"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "4 goals · December 2026"
+  82  16  16/500 "This month" [tap]
+  82 122  16/700 "Year" [tap]
+  82 178  16/500 "Archive" [tap]
+ 152  97  12/700 caps "2026 · 10 months with WMT"
+ 172 135  80/300 "69"
+ 216 230  28/400 "%"
+ 256  53  15/400 "of your monthly targets reached this year"
+ 294  24  15/700 "Your 2026 Wrapped" [button 342×50 radius 4 filled]
+ 428  16  box 358×243 radius 14 pad 16 14 0 border 1px
+ 445  31  16/700 "Month by month"
+ 447 221  14/400 "Best: November, 84%"
+ 479  31  img 328×130 "Targets reached each month, March to December, in percent"
+ 479  38  11/600 "52"
+ 479  71  11/600 "61"
+ 479 105  11/600 "58"
+ 479 138  11/600 "70"
+ 479 171  11/600 "66"
+ 479 205  11/600 "74"
+ 479 238  11/600 "81"
+ 479 272  11/600 "77"
+ 479 305  11/600 "84"
+ 479 338  11/600 "71"
+ 593  40  12/500 "M"
+ 593  74  12/500 "A"
+ 593 106  12/500 "M"
+ 593 142  12/500 "J"
+ 593 175  12/500 "J"
+ 593 208  12/500 "A"
+ 593 241  12/500 "S"
+ 593 274  12/500 "O"
+ 593 308  12/500 "N"
+ 593 341  12/700 "D"
+ 621  17  14/700 "Open a past month" [button 356×49 radius 0 outlined]
+ 695  16  12/700 caps "Your year goals"
+ 719  16  box 358×254 radius 14 pad 0 border 1px
+ 731  55  16/600 "Never miss Fajr"
+ 753  55  14/400 "Faith · 9 monthly goals fed this"
+ 795  55  16/600 "Run 5 km without stopping"
+ 817  55  14/400 "Health · 7 monthly goals fed this"
+ 859  55  16/600 "Speak Arabic at home"
+ 881  55  14/400 "Learning · 5 monthly goals fed this"
+ 912  17  13/400 "Year goals are set at Goal-Setting Night. Each month's goals feed them."
+ 998   4  12/500 "Today" [tap]
+ 998  80  12/700 "Goals" [tap]
+ 998 157  12/500 "Community" [tap]
+ 998 233  12/500 "Grow" [tap]
+ 998 310  12/500 "You" [tap]

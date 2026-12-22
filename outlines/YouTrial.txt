@@ -1,0 +1,35 @@
+YouTrial · 390 × 898
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Membership"
+  70 113  12/700 caps "Free trial · 7 days left"
+  83  65  60/300 "5,000"
+  90  65  60/300 "₦"
+ 130 264  16/500 "a month"
+ 166  93  15/400 "First payment due Tue 29 Dec"
+ 219 138  15/700 "Pay now" [button 342×50 radius 4 filled]
+ 219 167  15/700 "5,000" [button 342×50 radius 4 filled]
+ 219 167  15/700 "₦" [button 342×50 radius 4 filled]
+ 264  24  15/700 "Pay for longer and save" [button 342×48 radius 4 outlined]
+ 396  16  box 358×201 radius 14 pad 0 border 1px
+ 406  33  16/600 "Today"
+ 416 325  15/700 "Free"
+ 428  33  14/400 "Your 10 free days began on Sat 19 Dec"
+ 465  33  16/600 "Tue 29 Dec"
+ 485 305  15/700 "5,000"
+ 485 305  15/700 "₦"
+ 487  33  14/400 "First payment. After that, on the 29th of each month"
+ 545  33  16/600 "If you do not pay"
+ 567  33  14/400 "Ticking stops on Wed 30 Dec, until you pay"
+ 621  16  12/700 caps "Card"
+ 645  16  box 358×62 radius 14 pad 0 border 1px
+ 655  33  16/600 "No card saved yet"
+ 677  33  14/400 "You add one when you pay"
+ 731  16  12/700 caps "Payments"
+ 755  16  box 358×62 radius 14 pad 0 border 1px
+ 765  33  16/600 "No payments yet"
+ 787  33  14/400 "Receipts will be listed here"
+ 842   4  12/500 "Today" [tap]
+ 842  80  12/500 "Goals" [tap]
+ 842 157  12/500 "Community" [tap]
+ 842 233  12/500 "Grow" [tap]
+ 842 310  12/700 "You" [tap]

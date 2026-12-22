@@ -1,0 +1,32 @@
+MoneyAdd · 390 × 844
+  12   8  link 44×44 "Close"
+  21  54  20/700 "Add a transaction"
+  68  16  group 358×48 "Kind of transaction"
+  69  17  14/700 "Spent" [button 118×46 radius 0 filled on]
+  69 135  14/600 "Came in" [tap]
+  69 254  14/600 "Saved" [tap]
+ 140 166  12/700 caps "Amount"
+ 162 138  input 150×66 "Amount in naira"
+ 248  16  box 358×244 radius 14 pad 16 border 1px
+ 265  33  15/700 "What was it for?"
+ 297  33  14/700 "Food" [button 63×44 radius 999 outlined on]
+ 297 104  14/600 "Transport" [button 95×44 radius 999 outlined]
+ 297 207  14/600 "Home and bills" [button 127×44 radius 999 outlined]
+ 349  33  14/600 "Family and gifts" [button 134×44 radius 999 outlined]
+ 349 175  14/600 "Data and airtime" [button 139×44 radius 999 outlined]
+ 401  33  14/600 "Giving" [button 72×44 radius 999 outlined]
+ 401 113  14/600 "Health" [button 74×44 radius 999 outlined]
+ 401 196  14/600 "Other" [button 69×44 radius 999 outlined]
+ 457  33  13/400 "Food has left this month."
+ 457  89  13/400 "34,900"
+ 457  89  13/400 "₦"
+ 504  16  box 358×220 radius 14 pad 16 border 1px
+ 521  33  15/700 "When?"
+ 551  33  group 324×44 "When"
+ 551  33  14/700 "Today" [button 74×44 radius 999 outlined on]
+ 551 115  14/600 "Yesterday" [button 100×44 radius 999 outlined]
+ 551 223  14/600 "Pick a day" [button 99×44 radius 999 outlined]
+ 611  33  15/700 "Note"
+ 633  33  13/400 "Optional"
+ 659  33  input 324×48 "Lunch with the team"
+ 761  16  15/700 "Save" [button 358×50 radius 4 filled]

@@ -1,0 +1,38 @@
+YouInvite · 390 × 991
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Invite a friend"
+  70 137  12/700 caps "For each friend"
+  90 129  72/300 "50"
+ 138 221  16/500 "coins"
+ 174  24  15/400 "When a friend you invite finishes their trial and pays"
+ 234  24  15/700 "Share on WhatsApp" [button 342×50 radius 4 filled]
+ 294  24  15/700 "Copy link" [button 342×48 radius 4 outlined]
+ 352  35  13/400 "wemovetomorrow.com/join/2027?friend=K7MQ2RXA"
+ 454  16  box 358×226 radius 14 pad 0 border 1px
+ 469  33  16/700 "Friends you invited"
+ 471 263  14/400 "50 coins so far"
+ 508  85  16/600 "Amina"
+ 509  33  13/700 "AM"
+ 519 292  14/700 "+50 coins"
+ 530  85  14/400 "Joined Wed 2 Dec"
+ 568  85  16/600 "Tunde"
+ 569  33  13/700 "TU"
+ 579 278  14/700 "In their trial"
+ 590  85  14/400 "Joined Tue 15 Dec"
+ 628  85  16/600 "Kemi"
+ 629  33  13/700 "KE"
+ 639 291  14/700 "Refunded"
+ 650  85  14/400 "Joined Fri 20 Nov"
+ 704  16  12/700 caps "How it works"
+ 728  16  box 358×182 radius 14 pad 0 border 1px
+ 738  33  16/600 "1. Your friend opens your link"
+ 760  33  14/400 "They sign up and join"
+ 798  33  16/600 "2. They finish their trial and pay"
+ 820  33  14/400 "You get 50 coins, once"
+ 858  33  16/600 "3. If their payment is refunded in full"
+ 880  33  14/400 "The 50 coins go back"
+ 935   4  12/500 "Today" [tap]
+ 935  80  12/500 "Goals" [tap]
+ 935 157  12/500 "Community" [tap]
+ 935 233  12/500 "Grow" [tap]
+ 935 310  12/700 "You" [tap]

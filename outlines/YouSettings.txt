@@ -1,0 +1,52 @@
+YouSettings · 390 × 1481
+  12   8  link 44×44 "Back to You"
+  21  54  20/700 "Settings"
+  72  16  12/700 caps "You"
+  96  16  box 358×349 radius 14 pad 0 border 1px
+ 111 298  13/700 "Saved"
+ 112  33  15/700 "First name"
+ 142  33  input 324×48 "Muheez"
+ 215  33  16/600 "Brother or sister"
+ 225 308  14/400 "Brother"
+ 237  33  13/400 "Ask an admin to change it"
+ 278  33  15/700 "Look"
+ 300  33  13/400 "Saved on this phone. Auto is Dawn from Fajr and Dusk from Maghrib."
+ 399  55  13/600 "Plain" [button 75×82 radius 10 outlined]
+ 399 222  13/600 "Dusk" [button 75×82 radius 10 outlined]
+ 399 305  13/600 "Auto" [button 75×82 radius 10 outlined]
+ 400 136  13/700 "Dawn" [button 77×82 radius 10 outlined on]
+ 469  16  12/700 caps "Prayer"
+ 493  16  box 358×175 radius 14 pad 0 border 1px
+ 511  33  16/600 "Prayer times" [tap]
+ 512 234  14/400 "Lagos, Nigeria" [tap]
+ 558  33  16/600 "How times are worked out" [tap]
+ 570 189  14/400 "Muslim World League" [tap]
+ 628  33  16/600 "Time zone" [tap]
+ 629 233  14/400 "Lagos, GMT+1" [tap]
+ 692  16  12/700 caps "Reminders"
+ 716  16  box 358×298 radius 14 pad 0 border 1px
+ 718  33  16/600 "Your buddy and family" [tap]
+ 740  33  13/400 "A voice note from your buddy, a nudge from your family" [tap]
+ 787  33  16/600 "The morning after a missed day" [tap]
+ 809  33  13/400 "What you owe for yesterday, and by when" [tap]
+ 847  33  16/600 "A new belt" [tap]
+ 869  33  13/400 "When you reach your next belt" [tap]
+ 907  33  16/600 "Replies to your posts" [tap]
+ 929  33  13/400 "At most one an hour for each post" [tap]
+ 974  33  16/600 "WhatsApp reminders" [tap]
+ 975 306  14/400 "Off" [tap]
+1038  16  12/700 caps "Account and data"
+1062  16  box 358×338 radius 14 pad 0 border 1px
+1080  33  16/600 "Your groups" [tap]
+1081 200  14/400 "We Move Tomorrow" [tap]
+1136  33  16/600 "The covenant" [tap]
+1137 292  14/400 "Read" [tap]
+1192  33  16/600 "Download my data" [tap]
+1248  33  16/600 "Report a problem" [tap]
+1304  33  16/600 "Sign out everywhere" [tap]
+1360  33  16/600 "Delete my account" [tap]
+1425   4  12/500 "Today" [tap]
+1425  80  12/500 "Goals" [tap]
+1425 157  12/500 "Community" [tap]
+1425 233  12/500 "Grow" [tap]
+1425 310  12/700 "You" [tap]

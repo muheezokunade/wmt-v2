@@ -1,0 +1,39 @@
+GoalsPlan · 390 × 1001
+  12   8  link 44×44 "Back to Goals"
+  21  54  20/700 "Plan January"
+  62  24  12/700 caps "Starts Fri 1 Jan · open until noon tomorrow"
+  86  24  20/700 "Keep what worked. Change what didn't. Drop what no longer matters."
+ 148  24  15/400 "December so far: 90% of your targets"
+ 194  16  box 358×132 radius 14 pad 14 border 1px
+ 209  31  16/700 "Walk 8,000 steps a day"
+ 231  31  14/400 "Health · 88% in December"
+ 263  31  group 328×48 "What to do with this goal in January"
+ 264  32  14/700 "Keep" [button 108×46 radius 0 filled on]
+ 264 140  14/600 "Change" [tap]
+ 264 249  14/600 "Drop" [tap]
+ 336  16  box 358×132 radius 14 pad 14 border 1px
+ 351  31  16/700 "Pray all five on time"
+ 373  31  14/400 "Faith · 99% in December"
+ 405  31  group 328×48 "What to do with this goal in January"
+ 406  32  14/700 "Keep" [button 108×46 radius 0 filled on]
+ 406 140  14/600 "Change" [tap]
+ 406 249  14/600 "Drop" [tap]
+ 478  16  box 358×160 radius 14 pad 14 border 1px
+ 493  31  16/700 "Finish the Arabic course"
+ 515  31  14/400 "Learning · reached on 28 Dec"
+ 547  31  group 328×48 "What to do with this goal in January"
+ 548  32  14/600 "Keep" [tap]
+ 548 140  14/600 "Change" [tap]
+ 548 249  14/700 "Drop" [button 109×46 radius 0 filled on]
+ 605  31  13/400 "Done. It moves to Archive."
+ 648  16  box 358×160 radius 14 pad 14 border 1px
+ 663  31  16/700 "Ship the new website"
+ 685  31  14/400 "Work · 75% in December"
+ 717  31  group 328×48 "What to do with this goal in January"
+ 718  32  14/600 "Keep" [tap]
+ 718 140  14/700 "Change" [button 109×46 radius 0 filled on]
+ 718 249  14/600 "Drop" [tap]
+ 775  31  13/400 "You set the new target after you confirm."
+ 822  16  15/700 "Add a new goal" [button 358×48 radius 4 outlined]
+ 907  16  13/400 "2 kept · 1 to change · 1 dropped"
+ 935  16  15/700 "Confirm January plan" [button 358×50 radius 4 filled]

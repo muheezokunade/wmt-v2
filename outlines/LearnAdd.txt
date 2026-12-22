@@ -1,0 +1,45 @@
+LearnAdd · 390 × 1064
+  12   8  link 44×44 "Close"
+  21  54  20/700 "Add a course"
+  62  16  15/400 "Use a course you are already taking. WMT keeps you on its study days."
+ 120  16  box 358×206 radius 14 pad 16 border 1px
+ 137  33  15/700 "Course name"
+ 167  33  input 324×48 "Python for data analysis"
+ 231  33  15/700 "Provider (optional)"
+ 231 201  15/700 "Starts"
+ 261  33  input 156×48 "Coursera"
+ 261 201  input 156×48 "Tue 1 Dec 2026"
+ 338  16  box 358×281 radius 14 pad 16 border 1px
+ 355  33  15/700 "Study days"
+ 377  33  13/400 "2 days a week chosen"
+ 405  33  14/600 "Mon" [button 42×44 radius 999 outlined]
+ 405  80  14/700 "Tue" [button 42×44 radius 999 outlined on]
+ 405 127  14/600 "Wed" [button 42×44 radius 999 outlined]
+ 405 174  14/600 "Thu" [button 42×44 radius 999 outlined]
+ 405 221  14/600 "Fri" [button 42×44 radius 999 outlined]
+ 405 268  14/700 "Sat" [button 42×44 radius 999 outlined on]
+ 405 315  14/600 "Sun" [button 42×44 radius 999 outlined]
+ 465  33  15/700 "Minutes each day"
+ 465 201  15/700 "Done by"
+ 495  33  input 156×48 "45"
+ 495 201  input 156×48 "10:00pm"
+ 553  33  13/400 "A study day is met when you log 80% of these minutes, here 36, by 10:00pm."
+ 631  16  box 358×302 radius 14 pad 16 border 1px
+ 648  33  15/700 "Lessons"
+ 649 305  14/400 "3 added"
+ 670  33  13/400 "In the order you will take them."
+ 694 309  button 44×44 "Change lesson 1"
+ 697  65  15/600 "Setting up Python"
+ 707  33  14/700 "1"
+ 718  65  13/400 "Tue 1 Dec"
+ 751 309  button 44×44 "Change lesson 2"
+ 754  65  15/600 "Lists and loops"
+ 764  33  14/700 "2"
+ 775  65  13/400 "Sat 5 Dec"
+ 808 309  button 44×44 "Change lesson 3"
+ 811  65  15/600 "Your first chart"
+ 821  33  14/700 "3"
+ 832  65  13/400 "Tue 8 Dec"
+ 868  33  15/700 "Add a lesson" [button 324×48 radius 4 outlined]
+ 970  16  13/400 "3 lessons · Tue and Sat · 45 minutes"
+ 998  16  15/700 "Save course" [button 358×50 radius 4 filled]

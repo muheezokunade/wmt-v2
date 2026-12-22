@@ -1,0 +1,53 @@
+YouPlans · 390 × 862
+  12   8  link 44×44 "Back to Membership"
+  21  54  20/700 "Choose your plan"
+  62  16  15/400 "Pay for longer and each month costs less. Your free trial still comes first."
+ 112  16  radiogroup 358×394 "Choose your plan"
+ 122  16  box 358×73 radius 14 pad 14 16 border 1px
+ 137  71  17/700 "1 month" [button 358×73 radius 14 outlined]
+ 145 289  20/600 "5,000" [button 358×73 radius 14 outlined]
+ 146 289  20/600 "₦" [button 358×73 radius 14 outlined]
+ 160  71  14/400 "Paid each month" [button 358×73 radius 14 outlined]
+ 205  16  box 358×93 radius 14 pad 14 16 border 1px
+ 220  71  17/700 "3 months" [button 358×93 radius 14 outlined]
+ 238 276  20/600 "14,250" [button 358×93 radius 14 outlined]
+ 239 276  20/600 "₦" [button 358×93 radius 14 outlined]
+ 243  71  14/400 "a month" [button 358×93 radius 14 outlined]
+ 243  71  14/400 "4,750" [button 358×93 radius 14 outlined]
+ 243  71  14/400 "₦" [button 358×93 radius 14 outlined]
+ 263  71  14/700 "Save" [button 358×93 radius 14 outlined]
+ 263 107  14/700 "750" [button 358×93 radius 14 outlined]
+ 263 107  14/700 "₦" [button 358×93 radius 14 outlined]
+ 308  16  box 358×95 radius 14 pad 14 16 border 2px
+ 324  72  17/700 "6 months" [button 358×95 radius 14 outlined]
+ 326 157  11/700 "POPULAR" [button 358×95 radius 14 outlined]
+ 342 275  20/600 "27,000" [button 358×95 radius 14 outlined]
+ 343 275  20/600 "₦" [button 358×95 radius 14 outlined]
+ 347  72  14/400 "a month" [button 358×95 radius 14 outlined]
+ 347  72  14/400 "4,500" [button 358×95 radius 14 outlined]
+ 347  72  14/400 "₦" [button 358×95 radius 14 outlined]
+ 367  72  14/700 "Save" [button 358×95 radius 14 outlined]
+ 367 108  14/700 "3,000" [button 358×95 radius 14 outlined]
+ 367 108  14/700 "₦" [button 358×95 radius 14 outlined]
+ 413  16  box 358×93 radius 14 pad 14 16 border 1px
+ 428  71  17/700 "12 months" [button 358×93 radius 14 outlined]
+ 430 163  11/700 "BEST VALUE" [button 358×93 radius 14 outlined]
+ 446 276  20/600 "48,000" [button 358×93 radius 14 outlined]
+ 447 276  20/600 "₦" [button 358×93 radius 14 outlined]
+ 451  71  14/400 "a month" [button 358×93 radius 14 outlined]
+ 451  71  14/400 "4,000" [button 358×93 radius 14 outlined]
+ 451  71  14/400 "₦" [button 358×93 radius 14 outlined]
+ 471  71  14/700 "Save" [button 358×93 radius 14 outlined]
+ 471 107  14/700 "12,000" [button 358×93 radius 14 outlined]
+ 471 107  14/700 "₦" [button 358×93 radius 14 outlined]
+ 530  16  12/700 caps "With 6 months"
+ 554  16  box 358×159 radius 14 pad 0 border 1px
+ 563  33  16/600 "Paid up to"
+ 583 234  15/700 "Mon 28 Jun 2027"
+ 585  33  14/400 "From Tue 29 Dec, when your trial ends"
+ 642  33  16/600 "If you leave early"
+ 664  33  14/400 "No early-exit charge. What you've paid isn't refunded."
+ 750  16  13/400 "You pay by card with Paystack. Nothing is taken until you confirm."
+ 811 150  15/700 "Pay" [button 358×50 radius 4 filled]
+ 811 179  15/700 "27,000" [button 358×50 radius 4 filled]
+ 811 179  15/700 "₦" [button 358×50 radius 4 filled]

@@ -1,0 +1,35 @@
+GoalsNew1 · 390 × 1015
+  12   8  link 44×44 "Back to Goals"
+  21  54  20/700 "New goal"
+  25 252  img 130×18 "Step 1 of 2"
+  25 252  13/600 "Step 1 of 2"
+  72  16  box 358×170 radius 14 pad 16 border 1px
+  89  33  15/700 "Which part of your life?"
+ 121  33  14/600 "Faith" [button 158×48 radius 999 outlined]
+ 121 199  14/600 "Health" [button 158×48 radius 999 outlined]
+ 177  33  14/700 "Learning" [button 158×48 radius 999 outlined on]
+ 177 199  14/600 "Work" [button 158×48 radius 999 outlined]
+ 254  16  box 358×244 radius 14 pad 16 border 1px
+ 271  33  15/700 "Your goal"
+ 301  33  input 324×48 "Read 10 pages before bed"
+ 361  33  13/400 "Or start from an idea"
+ 385  33  14/500 "Finish a course" [button 131×44 radius 999 outlined]
+ 385 172  14/500 "Read every day" [button 132×44 radius 999 outlined]
+ 437  33  14/500 "Learn 5 new words a day" [button 192×44 radius 999 outlined]
+ 510  16  box 358×182 radius 14 pad 16 border 1px
+ 527  33  15/700 "Target for December"
+ 549  33  13/400 "9 days are left this month."
+ 577  33  13/400 "How many?"
+ 577 215  13/400 "Counting what?"
+ 599  33  button 48×48 "One less"
+ 599  87  input 64×48 "7"
+ 599 157  button 48×48 "One more"
+ 599 215  input 142×48 "days"
+ 657  33  13/400 "For example: 7 days, 12 lessons, 150 prayers on time."
+ 704  16  box 358×180 radius 14 pad 16 border 1px
+ 721  33  15/700 "Why it matters"
+ 743  33  13/400 "Optional. You will see this when the goal gets hard."
+ 769  33  box 324×98 radius 8 pad 12 14 border 1px
+ 769  33  textarea 324×98 "What would reaching this goal mean to you?"
+ 921  16  13/400 "This goal starts tomorrow, Wed 23 Dec."
+ 949  16  15/700 "Next: your daily action" [button 358×50 radius 4 filled]

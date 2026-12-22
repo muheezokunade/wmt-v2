@@ -1,0 +1,85 @@
+TodayExcused · 390 × 1484
+  20  16  24/700 "Today"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "HA"
+  52  16  14/400 "Tue 22 Dec · Excused day"
+  94  16  img 358×204 "It is 2:30pm on an excused day. You remembered Allaah at Fajr and Dhuhr time. Asr, Maghrib and Isha time are still to come before the day closes at 11:00pm."
+ 168  16  68/300 "50"
+ 196 221  30/300 "%"
+ 255  16  14/600 "4 of 8 done · 3 more for 80%"
+ 326  46  14/400 "days in a row"
+ 326  46  14/700 "12"
+ 326 158  14/400 "·"
+ 326 171  14/400 "XP"
+ 326 171  14/700 "2,860"
+ 326 240  14/400 "·"
+ 326 253  14/400 "Yellow belt"
+ 420  16  box 358×66 radius 14 pad 10 10 10 16 border 1px
+ 431 276  14/700 "End now" [button 87×44 radius 4 outlined]
+ 433  33  15/700 "Excused days"
+ 455  33  13/400 "Until Sat 26 Dec · your streak is safe"
+ 496  16  box 358×52 radius 14 pad 0 12 0 14 border 1px
+ 511  65  15/700 "4 done" [button 358×52 radius 14 outlined]
+ 511 117  15/400 "· Fajr time and 3 more" [button 358×52 radius 14 outlined]
+ 513 303  14/700 "Show" [button 358×52 radius 14 outlined]
+ 558  16  box 358×98 radius 14 pad 14 6 14 16 border 1px
+ 573  33  12/700 caps "Next · in 1h 33m"
+ 577 307  button 60×60 "Tick Remember Allaah as done"
+ 593  33  22/700 "Remember Allaah"
+ 597 224  11/700 "MUST DO"
+ 621  33  14/400 "Asr time · 4:03pm"
+ 666  16  box 358×288 radius 14 pad 0 border 1px
+ 673 325  button 48×48 "Tick Walk 6,000 steps as done"
+ 686 111  16/600 "Walk 6,000 steps"
+ 687  33  14/600 "5:00pm"
+ 734 325  button 48×48 "Tick Remember Allaah as done"
+ 737 111  16/600 "Remember Allaah"
+ 748  33  14/600 "6:34pm"
+ 759 111  13/400 "Maghrib time"
+ 759 197  11/700 "MUST DO"
+ 795 325  button 48×48 "Tick Remember Allaah as done"
+ 799 111  16/600 "Remember Allaah"
+ 809  33  14/600 "7:46pm"
+ 821 111  13/400 "Isha time"
+ 860 111  16/600 "Close your day"
+ 870  33  14/600 "Evening"
+ 882 111  13/400 "Three short questions"
+ 910  17  13/400 "Ticking closes at 11:00pm"
+ 972  16  12/700 caps "Paused while you're excused · 2"
+ 996  16  box 358×167 radius 14 pad 0 border 1px
+1012 111  16/600 "Two pages of Qur’an"
+1012 292  11/700 "PAUSED"
+1013  33  14/600 "After Fajr"
+1064 111  16/600 "Pray Duha"
+1064 292  11/700 "PAUSED"
+1065  33  14/600 "Any time"
+1101  17  13/400 "These don't count today. They come back when your excused days end."
+1175  16  box 358×84 radius 14 pad 12 16 border 1px
+1188  93  12/700 caps "Your buddy"
+1195 268  14/700 "Check in" [button 89×44 radius 4 outlined]
+1198  38  14/700 "ZA"
+1204  93  16/700 "Zainab"
+1226  93  14/600 "On track · 90% today"
+1281 294  14/700 "Open family" [tap]
+1284  16  12/700 caps "Ihsan family · 2 of 5 on track"
+1318  29  14/700 "HA" [tap]
+1318 101  14/700 "ZA" [tap]
+1318 173  14/700 "AI" [tap]
+1318 246  14/700 "MA" [tap]
+1318 318  14/700 "SA" [tap]
+1369  39  13/600 "You" [tap]
+1369 101  13/600 "Zainab" [tap]
+1369 178  13/600 "Aisha" [tap]
+1369 243  13/600 "Maryam" [tap]
+1369 321  13/600 "Safiya" [tap]
+1391  37  12/600 "50%" [tap]
+1391 110  12/600 "90%" [tap]
+1391 182  12/600 "35%" [tap]
+1391 255  12/600 "85%" [tap]
+1391 317  12/600 "No ticks" [tap]
+1428   4  12/700 "Today" [tap]
+1428  80  12/500 "Goals" [tap]
+1428 157  12/500 "Community" [tap]
+1428 233  12/500 "Grow" [tap]
+1428 310  12/500 "You" [tap]

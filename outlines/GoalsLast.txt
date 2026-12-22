@@ -1,0 +1,48 @@
+GoalsLast · 390 × 1101
+  20  16  24/700 "Goals"
+  20 238  button 44×44 "Add a goal"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  52  16  14/400 "4 goals · December 2026"
+  82  16  16/700 "This month" [tap]
+  82 125  16/500 "Year" [tap]
+  82 179  16/500 "Archive" [tap]
+ 152 123  12/700 caps "December · last day"
+ 172 135  80/300 "90"
+ 216 230  28/400 "%"
+ 256  87  15/400 "of this month's targets reached"
+ 292  75  img 240×4 "90% of your targets reached."
+ 308  56  15/600 "Changes are open until noon tomorrow"
+ 346  24  15/700 "Review December" [button 342×50 radius 4 filled]
+ 406  24  15/700 "Plan January" [button 342×48 radius 4 outlined]
+ 548  16  box 358×95 radius 14 pad 14 8 14 14 border 1px
+ 563  99  17/700 "Walk 8,000 steps a day" [button 358×95 radius 14 outlined]
+ 568  31  img 56×56 "88% done"
+ 572  36  14/700 "88%" [button 358×95 radius 14 outlined]
+ 586  99  14/400 "Health · 22 of 25 days" [button 358×95 radius 14 outlined]
+ 608  99  14/700 "Today can still count" [button 358×95 radius 14 outlined]
+ 653  16  box 358×95 radius 14 pad 14 8 14 14 border 1px
+ 668  99  17/700 "Pray all five on time" [button 358×95 radius 14 outlined]
+ 673  31  img 56×56 "99% done"
+ 677  36  14/700 "99%" [button 358×95 radius 14 outlined]
+ 691  99  14/400 "Faith · 148 of 150 prayers" [button 358×95 radius 14 outlined]
+ 713  99  14/700 "2 to go · Maghrib and Isha are left" [button 358×95 radius 14 outlined]
+ 758  16  box 358×95 radius 14 pad 14 8 14 14 border 1px
+ 773  99  17/700 "Finish the Arabic course" [button 358×95 radius 14 outlined]
+ 778  31  img 56×56 "100% done"
+ 782  36  14/700 "100%" [button 358×95 radius 14 outlined]
+ 796  99  14/400 "Learning · 12 of 12 lessons" [button 358×95 radius 14 outlined]
+ 818  99  14/700 "Reached on Mon 28 Dec" [button 358×95 radius 14 outlined]
+ 863  16  box 358×95 radius 14 pad 14 8 14 14 border 1px
+ 878  99  17/700 "Ship the new website" [button 358×95 radius 14 outlined]
+ 883  31  img 56×56 "75% done"
+ 887  36  14/700 "75%" [button 358×95 radius 14 outlined]
+ 901  99  14/400 "Work · 3 of 4 pages" [button 358×95 radius 14 outlined]
+ 923  99  14/700 "1 page left" [button 358×95 radius 14 outlined]
+ 972  16  15/700 "Add a goal for January" [button 358×48 radius 4 outlined]
+1045   4  12/500 "Today" [tap]
+1045  80  12/700 "Goals" [tap]
+1045 157  12/500 "Community" [tap]
+1045 233  12/500 "Grow" [tap]
+1045 310  12/500 "You" [tap]

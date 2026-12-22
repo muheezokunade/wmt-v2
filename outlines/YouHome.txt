@@ -1,0 +1,76 @@
+YouHome · 390 × 1621
+  20 238  link 44×44 "Settings"
+  20 288  button 44×44 "Notifications, 3 unread"
+  24 310  11/700 "3" [button 44×44 radius 999 filled]
+  24 338  13/700 "MU"
+  27  16  24/700 "You"
+  72 157  22/700 "MU"
+ 162  16  24/700 "Muheez"
+ 192  16  14/400 "Ihsan family · with WMT since March 2026"
+ 226  16  box 358×75 radius 14 pad 0 border 1px
+ 239  21  28/300 "12"
+ 239 140  28/300 "2,860"
+ 239 259  28/300 "Yellow"
+ 271  21  13/400 "day streak"
+ 271 140  13/400 "XP"
+ 271 259  13/400 "belt"
+ 405  16  box 358×118 radius 14 pad 16 14 14 border 1px
+ 422 235  14/400 "6 of 6 days on track"
+ 425  31  12/700 caps "Last 7 days"
+ 492  31  12/500 "W"
+ 492  79  12/500 "T"
+ 492 126  12/500 "F"
+ 492 174  12/500 "S"
+ 492 221  12/500 "S"
+ 492 269  12/500 "M"
+ 492 316  12/700 "T"
+ 535  16  box 358×179 radius 14 pad 18 14 16 border 1px
+ 554  31  20/700 "Yellow belt"
+ 559 244  14/400 "2,860 of 4,000 XP"
+ 594  31  img 328×7 "1,140 XP to Green"
+ 609  31  12/500 "White"
+ 609  86  12/700 "Yellow"
+ 609 142  12/500 "Green"
+ 609 197  12/500 "Blue"
+ 609 252  12/500 "Brown"
+ 609 308  12/500 "Black"
+ 637  31  14/400 "You earn XP by showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit."
+ 637  31  14/700 "1,140 XP to Green."
+ 726  16  box 358×84 radius 14 pad 12 8 12 16 border 1px
+ 726  16  link 358×84 "Your buddy, Abdullah"
+ 739  93  12/700 caps "Your buddy" [button 358×84 radius 14 outlined]
+ 748  38  14/700 "AB" [button 358×84 radius 14 outlined]
+ 755  93  16/700 "Abdullah" [button 358×84 radius 14 outlined]
+ 777  93  14/400 "Ihsan family · on track today" [button 358×84 radius 14 outlined]
+ 834  16  12/700 caps "Your account"
+ 858  16  box 358×258 radius 14 pad 0 border 1px
+ 869  85  16/600 "Coins" [tap]
+ 891  85  14/400 "· shop and history" [tap]
+ 891  85  14/700 "40 coins" [tap]
+ 933  85  16/600 "Membership" [tap]
+ 955  85  14/400 "· plan and receipts" [tap]
+ 955  85  14/700 "Paid to 14 Jan" [tap]
+ 997  85  16/600 "Leave and grace" [tap]
+1019  85  14/400 "· pardons, support" [tap]
+1019  85  14/700 "2 leave days" [tap]
+1062  85  16/600 "Invite a friend" [tap]
+1084  85  14/400 "Coins when a friend joins and pays" [tap]
+1140  16  12/700 caps "Your record"
+1164  16  box 358×130 radius 14 pad 0 border 1px
+1175  85  16/600 "History and insights" [tap]
+1197  85  14/400 "Every day since you joined" [tap]
+1240  85  16/600 "Medals and certificates" [tap]
+1262  85  14/400 "· belts and milestones" [tap]
+1262  85  14/700 "2 earned" [tap]
+1318  16  12/700 caps "Help and settings"
+1342  16  box 358×130 radius 14 pad 0 border 1px
+1353  85  16/600 "How-to videos" [tap]
+1375  85  14/400 "Short videos with subtitles" [tap]
+1418  85  16/600 "Settings and covenant" [tap]
+1440  85  14/400 "Profile, privacy, your data" [tap]
+1492  16  15/700 "Sign out" [button 358×48 radius 4 outlined]
+1565   4  12/500 "Today" [tap]
+1565  80  12/500 "Goals" [tap]
+1565 157  12/500 "Community" [tap]
+1565 233  12/500 "Grow" [tap]
+1565 310  12/700 "You" [tap]

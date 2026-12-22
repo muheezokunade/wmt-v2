@@ -1,0 +1,43 @@
+GoalsReview · 390 × 1305
+  12   8  link 44×44 "Back to Goals"
+  21  54  20/700 "Month review"
+  70 141  12/700 caps "December 2026"
+  90 147  72/300 "3"
+ 129 197  26/400 "of 4"
+ 174  31  15/400 "goals hit · on track 27 of 30 days · 6 perfect days"
+ 280  16  box 358×334 radius 14 pad 0 border 1px
+ 293  33  img 48×48 "99% done"
+ 296  93  16/700 "Pray all five on time"
+ 298  38  13/700 "99%"
+ 307 321  11/700 "HIT"
+ 318  93  14/400 "148 of 150 prayers"
+ 366  33  img 48×48 "100% done"
+ 369  93  16/700 "Finish the Arabic course"
+ 371  38  13/700 "100%"
+ 380 321  11/700 "HIT"
+ 391  93  14/400 "12 of 12 lessons"
+ 439  33  img 48×48 "84% done"
+ 442  93  16/700 "Walk 8,000 steps a day"
+ 444  38  13/700 "84%"
+ 453 321  11/700 "HIT"
+ 464  93  14/400 "21 of 25 days"
+ 512  33  img 48×48 "75% done"
+ 515  93  16/700 "Ship the new website"
+ 517  38  13/700 "75%"
+ 525 292  11/700 "NOT HIT"
+ 537  93  14/400 "3 of 4 pages · 1 short"
+ 572  17  13/400 "A goal is hit at 80% of its target or more."
+ 638  16  12/700 caps "Three questions"
+ 662  16  box 358×454 radius 14 pad 0 border 1px
+ 677  33  15/700 "What worked this month?"
+ 707  33  box 324×98 radius 8 pad 12 14 border 1px
+ 707  33  16/400 "Praying at the mosque near work. Walking straight after Asr."
+ 836  33  15/700 "Where did you fall short, and why?"
+ 866  33  box 324×98 radius 8 pad 12 14 border 1px
+ 866  33  textarea 324×98 ""
+ 995  33  15/700 "One thing you'll change next month"
+1025  33  box 324×74 radius 8 pad 12 14 border 1px
+1025  33  textarea 324×74 ""
+1153  16  13/400 "+50 XP for your month review"
+1181  16  15/700 "Save review" [button 358×50 radius 4 filled]
+1241  16  15/700 "Share my month" [button 358×48 radius 4 outlined]
