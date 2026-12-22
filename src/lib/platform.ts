@@ -23,8 +23,7 @@ export function planWords(plan: string): string {
   const named = `${name.charAt(0).toUpperCase()}${name.slice(1).replace(/_/g, ' ')} plan`;
   return state ? `${named}, ${PLAN_STATE[state] ?? state.replace(/_/g, ' ')}` : named;
 }
-export const platformKey
- = ['platform-spaces'] as const;
+export const platformKey = ['platform-spaces'] as const;
 export const platformFlagKey = ['platform-console-open'] as const;
 export const runsWmt = (space: Pick<MySpace, 'slug' | 'role'>) => space.slug === 'wmt' && space.role === 'owner';
 

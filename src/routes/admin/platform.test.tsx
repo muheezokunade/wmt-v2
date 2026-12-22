@@ -40,7 +40,7 @@ describe('MT-05: who sees the console', () => {
   it('closed: says so', async () => {
     answers(null);
     open();
-    expect(await screen.findByText(/isn’t open yet/)).toBeTruthy();
+    expect(await screen.findByText(/^All groups isn’t switched on yet\.$/)).toBeTruthy();
     expect(said('platform_spaces')).toEqual([]);
   });
 });

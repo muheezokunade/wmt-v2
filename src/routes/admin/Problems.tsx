@@ -80,7 +80,7 @@ export function Component() {
             <li key={r.id} className={s.tile}>
               <p className={s.itemName}>
                 {/* N-119: the name opens that member in Members. */}
-                {r.user_id ? <Link to={'/admin/members?member=' + encodeURIComponent(r.user_id)}>{r.member?.first_name ?? 'A member'}</Link> : (r.member?.first_name ?? 'A member')}
+                {r.user_id ? <Link className={s.tapName} to={'/admin/members?member=' + encodeURIComponent(r.user_id)}>{r.member?.first_name ?? 'A member'}</Link> : (r.member?.first_name ?? 'A member')}
                 {' · '}{when(r.created_at)}
               </p>
               {/* N-119: a long report wraps at a readable width on a laptop. */}

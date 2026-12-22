@@ -221,3 +221,6 @@
 .form > :last-child { margin-top: 12px; }
 .form .hint { margin: 0; }
 .hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+
+/* N-119 UX pass: a member's name as a link, 44px to tap without moving the line. */
+.tapName { display: inline-block; min-height: var(--tap); line-height: var(--tap); margin-block: calc((var(--tap) - 1.375rem) / -2); color: inherit; }

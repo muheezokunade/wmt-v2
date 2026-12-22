@@ -17,7 +17,7 @@ export function Component() {
   const open = usePlatformConsoleOpen(space);
   const spaces = usePlatformSpaces(mine && open.data === true);
   const queryClient = useQueryClient();
-  const note = !mine ? 'Only WMT’s owner can see this.' : open.data === false ? 'The platform console isn’t open yet.' : null;
+  const note = !mine ? 'Only WMT’s owner can see this.' : open.data === false ? 'All groups isn’t switched on yet.' : null;
   // N-129: the groups that need a decision (asking for a price) first, then those with nobody in charge.
   const list = [...(spaces.data ?? [])].sort((a, b) => Number(b.charging === 'waiting') - Number(a.charging === 'waiting')
     || Number(!b.owner && !b.is_wmt) - Number(!a.owner && !a.is_wmt));
