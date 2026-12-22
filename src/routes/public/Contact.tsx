@@ -1,8 +1,8 @@
+import { WHATSAPP } from '../../lib/support';
 import { PublicPage } from './PublicPage';
 import site from '../website/Website.module.css';
 
-// Public WMT support contacts (Muheez, 15 Dec): WhatsApp is the Muheez AI (Moon) line.
-const whatsapp = 'https://wa.me/2348060811164';
+const whatsapp: string = WHATSAPP;
 const email = 'info@wemovetomorrow.com';
 
 export function Component() {
