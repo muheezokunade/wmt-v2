@@ -44,7 +44,7 @@ function Join({ code }: { code: string }) {
   }, [attempt, code, navigate, queryClient]);
 
   if (!failure) {
-    return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your Space." />;
+    return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your group." />;
   }
 
   const retryable = failure === 'network' || failure === 'unknown';
