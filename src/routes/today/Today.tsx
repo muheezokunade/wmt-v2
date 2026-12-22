@@ -373,9 +373,10 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
-  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted.
+  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted, and nothing closes.
+  const noFirstDay = Boolean(data.rules_first) && total === 0;
   const preview =
-    total === 0 && !data.rules_first && tmr && tmr.tasks.length > 0
+    total === 0 && !noFirstDay && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
@@ -406,7 +407,7 @@ export function Component() {
   else if (dayOff === 'paused') subline = "You're paused. Nothing counts until your pause ends.";
   else if (locked && !nothingToCount) {
     subline = closedAs ? `${isWas} · ${closedAs.status === 'missed' ? 'missed' : closedAs.status === 'perfect' ? 'perfect day' : 'on track'}` : `${isWas} · your result comes in a few minutes`;
-  } else if (total === 0 && data.rules_first) subline = 'Nothing counts yet.';
+  } else if (noFirstDay) subline = 'Nothing counts yet.';
   else if (total === 0) {
     subline = preview
       ? tmrTimes ? 'Fajr tomorrow' : `action${preview.length === 1 ? '' : 's'} tomorrow`
@@ -652,7 +653,7 @@ export function Component() {
         ].filter(Boolean).join(' · ')}
       />
       <div className={s.body}>
-        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day, until ticking closes at ${lockLabel}`}>
+        <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={noFirstDay ? 'Your day' : `Your day, until ticking closes at ${lockLabel}`}>
           <DayArc
             startHour={arcTimes ? Math.min(arcTimes.fajr, 5.5) : 5}
             endHour={hoursIn(data.time_zone, new Date(lockAt), data.day)}
@@ -661,7 +662,7 @@ export function Component() {
             figure={preview ? (fajr?.slice(0, -2) ?? preview.length) : (closedAs?.pct ?? sc.pct)}
             unit={preview ? fajr?.slice(-2) : '%'}
             subline={subline}
-            closes={lockLabel}
+            closes={noFirstDay ? undefined : lockLabel}
           />
           {/* G-17 (audit, 6 Dec): never silently without prayer times. */}
           {place && prayerTimes.isError && (
@@ -805,7 +806,7 @@ export function Component() {
                   <Link to="/you/settings" className={`${s.row} ${s.closeRow}`}><span className={s.planTitle}>Set your city to see prayer times</span><Chevron /></Link>
                 )}
                 {total === 0 && (
-                  <p className={s.empty}>{data.rules_first ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
+                  <p className={s.empty}>{noFirstDay ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
                 )}
                 {left.filter((t) => t !== next).map((t) => row(t))}
                 {bonus.length > 0 && <p id="bonus-note" className={s.foot}>Taraweeh is a Ramadan bonus. It doesn&apos;t count toward your day.</p>}
@@ -817,7 +818,7 @@ export function Component() {
                   </Link>
                 )}
                 {/* Dec-38, N-32: one line for sisters. What ticking means on those days is in the (i) below. */}
-                {sister && !excused && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
+                {sister && !excused && !noFirstDay && <div className={s.foot}><ExcusedDays state={null} today={data.day} onChanged={refreshDay} /></div>}
                 {total > 0 && (
                   <div className={s.foot}>
                     <Lock />

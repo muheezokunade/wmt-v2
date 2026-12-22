@@ -386,6 +386,9 @@ describe('An empty day previews tomorrow (D-16)', () => {
     finishLater(TEST_SPACE.id);
     const view = open(day({ tasks: [], family: null, has_goals: false, rules_first: true }));
     view.queryClient.setQueryData(['my-tomorrow', TEST_SPACE.id, TEST_USER.id], { day: '2027-03-11', first_day: true, tasks: day().tasks });
+    view.queryClient.setQueryData(['profile', TEST_USER.id], {
+      id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', family_visibility_at: null,
+    });
     view.queryClient.setQueryData(onboardingKey(TEST_SPACE.id, TEST_USER.id), { step: 3, focus: [], blockers: [], completed_at: null });
     expect(await screen.findByText(/Your first day starts the day after you accept the rules/)).toBeTruthy();
     const finish = screen.getByRole('link', { name: 'Finish setting up' });
@@ -394,6 +397,10 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getAllByText(/Finish setting up/)).toHaveLength(1);
     expect(screen.getByText('Nothing counts yet.')).toBeTruthy();
     expect(screen.queryByText('3'), 'how many actions tomorrow has').toBeNull();
+    expect(screen.getByText('Your actions show here from your first day.')).toBeTruthy();
+    expect(screen.queryByText(/clos(es|ing)/i), 'nothing closes on a day that does not count').toBeNull();
+    expect(screen.queryByRole('region', { name: /ticking closes/ })).toBeNull();
+    expect(screen.queryByText('Start excused days')).toBeNull();
     expect(screen.queryByText('Walk 6,000 steps')).toBeNull();
     expect(screen.queryByText(/tomorrow/i)).toBeNull();
   });

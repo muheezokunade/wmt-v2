@@ -17,7 +17,8 @@ type Props = {
   figure: ReactNode;
   unit?: string;
   subline: string;
-  closes: string;
+  /** None before their first day (RULES-FIRST): nothing closes. */
+  closes?: string;
 };
 
 const CX = 179;
@@ -44,7 +45,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
   // Labels go beside their dots, outside the arc, and never on each other: each takes the first of its places that is free.
   // With none free the dot stays without a name, and the list has the time. A prayer after closing isn't on this arc.
   const end = at(endHour);
-  const taken: Box[] = [boxOf({ lx: end.x, ly: end.y + 24, anchor: 'middle' }, 'Closes', closes)];
+  const taken: Box[] = closes ? [boxOf({ lx: end.x, ly: end.y + 24, anchor: 'middle' }, 'Closes', closes)] : [];
   const place = (places: Place[], name: string, time = '') => {
     const free = places.find((p) => {
       const box = boxOf(p, name, time);
@@ -86,7 +87,7 @@ export function DayArc({ prayers = [], startHour, endHour, nowHour, figure, unit
         <path d={path(end)} className={now ? s.arcTrack : `${s.arcTrack} ${s.arcDotted}`} />
         {now && now.u > 0 && <path d={path(now)} className={s.arcDone} stroke={`url(#${gradient})`} />}
         <circle cx={end.x} cy={end.y} r="5.5" className={s.arcDot} />
-        <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Closes" time={closes} />
+        {closes && <LabelText x={end.x} y={end.y + 24} anchor="middle" name="Closes" time={closes} />}
         {now && <circle cx={now.x} cy={now.y} r="7.5" className={s.arcNow} />}
         {nowSpot && <text x={nowSpot.lx} y={nowSpot.ly} textAnchor={nowSpot.anchor} className={s.arcName}>Now</text>}
         {labels.map((l) => (
