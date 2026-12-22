@@ -80,8 +80,9 @@ export function YouPreview() {
       } satisfies MyDay);
       qc.setQueryData(['my-week-days', SPACE.id, USER.id, day], [{ day: '2026-12-14', status: 'perfect' }, { day: '2026-12-15', status: 'missed' }, { day: '2026-12-16', status: 'met' }]);
     } else {
-      // Nothing earned yet: the day has loaded, and it's all zeros.
-      const day = '2026-12-17';
+      // Nothing earned yet: the day has loaded, and it's all zeros. M-46: on /dev/you/history, today is four days
+      // after the sample's last closed day, so the calendar shows days not counted, and today.
+      const day = window.location.pathname.endsWith('/history') ? '2026-12-22' : '2026-12-17';
       qc.setQueryData(myDayKey(SPACE.id, USER.id), {
         day, now: day + 'T09:00:00Z', lock_at: day + 'T22:00:00Z', time_zone: 'Africa/Lagos', standard_pct: 80, tasks: [], result: null, yesterday: null,
         stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: false, plan_month: null,

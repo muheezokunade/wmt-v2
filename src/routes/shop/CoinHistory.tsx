@@ -1,15 +1,17 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { EmptyState, LoadError, TextButton } from '../../components/ui';
+import { Button, EmptyState, LoadError } from '../../components/ui';
 import { coinEntries, coinLine, dayName, type useMyCoinHistory } from '../../lib/history';
 import { count } from '../../lib/shop';
 import s from './Shop.module.css';
 
+// N-101: the five newest, then twenty more a tap.
+const FIRST = 5;
 const PAGE = 20;
 
 /** FINISH-YOU: every coin she earned and spent, newest first, from her own coin ledger. */
 export function CoinHistory({ ledger }: { ledger: ReturnType<typeof useMyCoinHistory> }) {
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(FIRST);
   if (!ledger.data && !notLoaded(ledger)) return null;
   const entries = ledger.data ? coinEntries(ledger.data) : [];
   return (
@@ -28,7 +30,7 @@ export function CoinHistory({ ledger }: { ledger: ReturnType<typeof useMyCoinHis
         </ul>
       )}
       {entries.length > shown && (
-        <div className={s.more}><TextButton onClick={() => setShown((n) => n + PAGE)}>Show more</TextButton></div>
+        <div className={s.more}><Button variant="secondary" block onClick={() => setShown((n) => n + PAGE)}>Show more</Button></div>
       )}
     </section>
   );

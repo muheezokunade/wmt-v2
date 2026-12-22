@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { Button, Hero, ScreenSkeleton, Sheet, SubHeader, TextButton } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
-import { beltName, cancelRedemption, COIN_RULES, coinsText, count, outOfReach, redeem, shopKey, shopMessage, useShop, type OpenShop, type Redemption, type Reward } from '../../lib/shop';
+import { beltName, cancelRedemption, COIN_RULES, INVITE_RULE, coinsText, count, outOfReach, redeem, shopKey, shopMessage, useShop, type OpenShop, type Redemption, type Reward } from '../../lib/shop';
 import { useMyCoinHistory } from '../../lib/history';
 import { useMyDay } from '../../lib/today';
+import { useMyFriends } from '../../lib/friends';
 import { CoinHistory } from './CoinHistory';
 import s from './Shop.module.css';
 
@@ -13,7 +14,7 @@ const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric',
 const monthStart = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 const STATUS: Record<Redemption['status'], string> = {
-  requested: 'Waiting for an admin', approved: 'Approved', handed_over: 'Yours', declined: 'Not approved, coins returned', cancelled: 'Cancelled, coins returned',
+  requested: 'Waiting for an admin', approved: 'Approved', handed_over: 'Delivered', declined: 'Not approved, coins returned', cancelled: 'Cancelled, coins returned',
 };
 
 /**
@@ -30,6 +31,7 @@ export function Component() {
   const coins = myDay.data?.stats.coins;
   // Read here once: a second reader mounting after a failed read would start it again, for ever.
   const ledger = useMyCoinHistory(space.id, userId);
+  const friends = useMyFriends(space.id, userId);
   const [picked, setPicked] = useState<Reward | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,9 +57,10 @@ export function Component() {
   const data = shop.data;
   // N-09: nothing below the balance shows until what sits above it has its final height.
   const waiting = shop.isPending || (data?.open === false && myDay.isLoading && myDay.failureCount === 0);
-  const coinSections = ledger.isLoading && ledger.failureCount === 0
+  const coinSections = [ledger, friends].some((q) => q.isLoading && q.failureCount === 0)
     ? <ScreenSkeleton label="Loading your coin history" hero={false} rows={4} />
-    : <><CoinHistory ledger={ledger} /><EarnCoins /></>;
+    // N-101: how coins are earned comes before the list of what she earned.
+    : <><EarnCoins invites={friends.data?.on === true} /><CoinHistory ledger={ledger} /></>;
   return (
     <>
       <SubHeader title="Coin shop" subline="Rewards for coins you’ve earned" backTo="/you" />
@@ -125,12 +128,13 @@ export function Component() {
 }
 
 /** SHOW-REWARDS: how coins are earned, from the day engine's real numbers. */
-function EarnCoins() {
+function EarnCoins({ invites }: { invites: boolean }) {
+  const rules = invites ? [...COIN_RULES, INVITE_RULE] : COIN_RULES;
   return (
     <section aria-labelledby="earn-coins">
       <h2 id="earn-coins" className={s.h2}>How you earn coins</h2>
       <ul className={s.earn}>
-        {COIN_RULES.map((r) => (
+        {rules.map((r) => (
           <li key={r.what}><span>{r.what}</span><span className={s.earnCoins}>+{coinsText(r.coins)}</span></li>
         ))}
       </ul>
