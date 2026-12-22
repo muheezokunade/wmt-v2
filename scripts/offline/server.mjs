@@ -22,8 +22,8 @@ export function makeServer(today = new Date(Date.now() + 3600e3).toISOString().s
     if (u.pathname.startsWith('/auth/v1/')) return route.fulfill({ status: 200, headers, json: user });
     if (name === 'rpc/set_task_done') { const b = r.postDataJSON(); srv.ticks.push(b); srv.done[b.p_done ? 'add' : 'delete'](b.p_task); return route.fulfill({ status: 200, headers, json: {} }); }
     const v = { 'rpc/today_start': { spaces: [{ ...space, role: 'member' }], space_id: space.id, profile, location: null, unread: 0, onboarding, day: day(), must_rule: false, belt: { belt: 'white', unseen: null }, overdue: [], targets: {} },
-      memberships: [{ role: 'member', space }], profiles: profile, onboarding, 'rpc/my_day': day(), 'rpc/my_belt': { belt: 'white', unseen: null } };
-    return route.fulfill({ status: 200, headers, json: v[name] ?? (r.headers().accept?.includes('object+json') ? null : []) });
+      memberships: [{ role: 'member', space }], profiles: profile, onboarding, 'rpc/my_day': day(), 'rpc/my_belt': { belt: 'white', unseen: null }, 'rpc/family_space': null };
+    return route.fulfill({ status: 200, headers, json: name in v ? v[name] : (r.headers().accept?.includes('object+json') ? null : []) });
   };
   return srv;
 }
