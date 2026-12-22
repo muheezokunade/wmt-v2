@@ -63,6 +63,12 @@ export const paymentLabel = (status: string) => ({
   'needs-attention': 'Needs attention in Paystack', left: 'Left', removed: 'Removed',
 }[status] ?? status);
 
+/**
+ * REFUND-UI: the payments Worker refunds test payments only (adminRefund.ts), so the refund button shows only in a build
+ * on Paystack's test key. With a live key, or none, admins get the steps to refund in Paystack instead.
+ */
+export const usesTestPayments = (publicKey: string | undefined) => Boolean(publicKey?.startsWith('pk_test_'));
+
 const DAY_MS = 86_400_000;
 
 /**

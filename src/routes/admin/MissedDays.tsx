@@ -252,7 +252,7 @@ export function Component() {
               ) : link ? (
                 current.file?.mime === 'application/pdf' ? (
                   <p className={s.detailLine}>
-                    <a href={link} target="_blank" rel="noreferrer">
+                    <a className={s.link} href={link} target="_blank" rel="noreferrer">
                       Open the proof (PDF)
                     </a>
                   </p>
