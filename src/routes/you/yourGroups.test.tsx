@@ -85,6 +85,14 @@ describe('SPACES-EXIT: leaving a group from Settings', () => {
     expect(Boolean(sheet.queryByRole('link', { name: 'Go to Membership' }))).toBe(leaving.why === 'cancel_first');
   });
 
+  it('when another group’s membership has to be cancelled first: a button opens that group', async () => {
+    answers({ why: 'cancel_first', until: null });
+    renderApp('/you/settings', { spaces: [WMT, OTHER] });
+    const sheet = await ask('Sample Circle');
+    expect(await sheet.findByRole('button', { name: 'Open Sample Circle' })).toBeTruthy();
+    expect(sheet.queryByRole('link', { name: 'Go to Membership' })).toBeNull();
+  });
+
   it('refused because the date moved: says they haven’t left, and asks again', async () => {
     let until: string | null = null;
     rpc.mockImplementation((name: string) => Promise.resolve(name === 'leaving_space' ? { data: { why: null, until }, error: null }

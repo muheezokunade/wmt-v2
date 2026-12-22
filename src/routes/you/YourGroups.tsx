@@ -31,7 +31,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
     <section className={s.section} aria-labelledby="spaces-h">
       <h3 id="spaces-h">Your groups</h3>
       {groups.map((g) => (
-        <div key={g.id} className={s.spaceRow}>
+        <div key={g.id} className={s.spaceRow} data-runs={g.role === 'owner' || undefined}>
           <span>{g.name}{g.role === 'owner' && <span className={s.help} style={{ display: 'block', fontWeight: 400 }}>You run this group</span>}</span>
           {g.role !== 'owner' && (!g.status || g.status === 'active') && <TextButton aria-label={`Leave ${g.name}`} onClick={() => { setLeft(null); setAsking(g); }}>Leave</TextButton>}
           {g.id === space.id ? <span className={s.help}>Open now</span> : <Button variant="secondary" aria-label={`Switch to ${g.name}`} onClick={() => openGroup(g)}>Switch</Button>}
@@ -79,6 +79,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
         <>
           <p className={s.readOnly}>{cant}</p>
           {l.why === 'cancel_first' && here && <div className={s.actions}><ButtonLink to="/you/membership" block>Go to Membership</ButtonLink></div>}
+          {l.why === 'cancel_first' && !here && <div className={s.actions}><Button block onClick={() => openGroup(group)}>Open {group.name}</Button></div>}
         </>
       ) : (
         <>
