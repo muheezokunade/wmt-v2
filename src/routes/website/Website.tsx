@@ -118,6 +118,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
           Some actions you mark as must-do. Miss one of those and the day is missed.
         </p>
+        <p>Your first day starts the day after you accept the rules. Until then, nothing counts against you.</p>
         <h2>If you miss a day</h2>
         <ol className={s.steps}>
           <li><strong>You send a 5-minute voice note</strong> by 9am the next morning, about what happened and what you’ll change.</li>

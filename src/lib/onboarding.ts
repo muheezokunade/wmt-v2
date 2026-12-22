@@ -70,6 +70,20 @@ export function useFamilyConsent(spaceId: string, userId: string | null) {
   });
 }
 
+/** RULES-FIRST: when they first accepted this Space's rules. Their Day 1 is the day after; null: not yet. */
+export function useRulesAccepted(spaceId: string, userId: string | null, on = true) {
+  return useQuery({
+    queryKey: ['rules-accepted', spaceId, userId ?? 'none'],
+    enabled: Boolean(userId) && on,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase().from('covenant_acceptances').select('accepted_at')
+        .eq('space_id', spaceId).eq('user_id', userId as string).order('accepted_at').limit(1).maybeSingle();
+      if (error) throw error;
+      return (data as { accepted_at: string } | null)?.accepted_at ?? null;
+    },
+  });
+}
+
 /** Whether the member has agreed in this Space; the profile's consent counts only on a database older than A-02. */
 export const hasFamilyConsent = (consent: FamilyConsent | undefined, profileConsentAt: string | null | undefined): boolean =>
   consent?.perSpace ? Boolean(consent.at) : Boolean(profileConsentAt);
