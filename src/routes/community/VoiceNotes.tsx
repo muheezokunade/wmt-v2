@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { formatDuration } from '../../components/ui/constants';
 import { PlayIcon } from '../../components/ui/icons';
@@ -50,7 +50,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
     <div>
       <p className={s.muted}>Reflections and buddy notes from missed days. Everyone in WMT can hear them, and they&apos;re deleted after 90 days.</p>
       <p ref={said} role="status" tabIndex={-1} className={s.notice}>{notice}</p>
-      {notes.length === 0 ? <p className={s.empty}>No voice notes yet. New ones show here as members send them.</p> : (
+      {notes.length === 0 ? <EmptyState art="voice">No voice notes yet. New ones show here as members send them.</EmptyState> : (
         <ul className={s.list}>
           {notes.map((note) => (
             <li key={note.id} className={s.note}>

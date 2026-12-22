@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
+import { Button, ButtonLink, EmptyState, FieldHelp, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {
@@ -264,7 +264,9 @@ export function FeedView({
           <FeedCard key={post.id} post={post} write={write} base={base} loadMedia={loadMedia} />
         ))
       ) : (
-        <p>Nothing has been posted here yet.</p>
+        <EmptyState art="posts" action={me && onCompose && <Button onClick={() => onCompose(kind && kind in POST_KINDS ? kind as PostKind : 'wins')}>Write the first post</Button>}>
+          Nothing has been posted here yet.
+        </EmptyState>
       )}
       {(page > 1 || feed.more) && (
         <div className={s.actions}>

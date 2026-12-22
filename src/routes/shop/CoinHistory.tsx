@@ -1,6 +1,6 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { LoadError, TextButton } from '../../components/ui';
+import { EmptyState, LoadError, TextButton } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { coinEntries, coinLine, dayName, useMyCoinHistory } from '../../lib/history';
 import { count } from '../../lib/shop';
@@ -19,7 +19,7 @@ export function CoinHistory({ spaceId }: { spaceId: string }) {
     <section aria-labelledby="coin-history">
       <h2 id="coin-history" className={s.h2}>Earned and spent</h2>
       {notLoaded(ledger) && <LoadError what="your coin history" reads={[ledger]} />}
-      {ledger.data && entries.length === 0 && <p className={s.muted}>No coins yet. Your first come when a day closes on track.</p>}
+      {ledger.data && entries.length === 0 && <EmptyState art="coins">No coins yet. Your first come when a day closes on track.</EmptyState>}
       {entries.length > 0 && (
         <ul className={s.earn}>
           {entries.slice(0, shown).map((e) => (
