@@ -56,9 +56,9 @@ export const ADMIN_GROUPS: AdminGroup[] = [
   {
     title: 'Setup',
     pages: [
-      { to: '/admin/space', label: 'Space settings', subline: 'Its name, rules, price and invite links', show: (w) => w.ownerSettings },
+      { to: '/admin/space', label: 'Group settings', subline: 'Its name, rules, price and invite links', show: (w) => w.ownerSettings },
       { to: '/admin/problems', label: 'Problems', subline: 'What members reported from Settings', show: admin },
-      { to: '/admin/platform', label: 'All Spaces', subline: 'Every Space on WMT: prices, pausing', show: (w) => w.platform },
+      { to: '/admin/platform', label: 'All groups', subline: 'Every group on WMT: prices, pausing', show: (w) => w.platform },
     ],
   },
 ];

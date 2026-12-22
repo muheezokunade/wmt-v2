@@ -19,9 +19,9 @@ describe('UX-ADMIN: the admin pages', () => {
   it('shows each person only what they can open', () => {
     expect(labels(ADMIN)).not.toContain('Coin shop');
     expect(labels(ADMIN)).not.toContain('Who signed up');
-    expect(labels(ADMIN)).not.toContain('Space settings');
+    expect(labels(ADMIN)).not.toContain('Group settings');
     expect(labels({ ...ADMIN, shop: true, wmt: true, ownerSettings: true, platform: true })).toEqual(
-      expect.arrayContaining(['Coin shop', 'Who signed up', 'Merch store', 'Space settings', 'All Spaces']));
+      expect.arrayContaining(['Coin shop', 'Who signed up', 'Merch store', 'Group settings', 'All groups']));
     expect(labels({ ...ADMIN, admin: false, moderator: true })).toEqual(['Moderation queue']);
   });
 
