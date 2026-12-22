@@ -188,6 +188,8 @@
 .printed * {
   transition: none;
 }
+/* Not visibility: Chromium then sometimes never draws the stars beside a surah's name. */
+.printed[data-settling] { opacity: 0; pointer-events: none; }
 
 .printed[data-text] {
   font-family: 'Quran Foundation Hafs', var(--font-arabic);
@@ -294,7 +296,8 @@
 }
 
 .pagePlaceholder {
-  min-height: clamp(24rem, 105vw, 36rem);
+  /* N-09: as tall as the page it stands in for, so what's under it doesn't move. */
+  min-height: clamp(32rem, 150vw, 52rem);
   display: grid;
   place-content: center stretch;
   justify-items: center;
@@ -450,7 +453,8 @@
 /* G-15d: the opening while the reader loads: the isti'adha, then the Bismillah as the API last sent it.
    Plain follows the reading colours; Dawn and Dusk use their own Bismillah colour on the look's background. */
 .opening {
-  min-height: clamp(24rem, 105vw, 36rem);
+  /* N-09: as tall as the page it stands in for, so what's under it doesn't move. */
+  min-height: clamp(32rem, 150vw, 52rem);
   display: grid;
   place-content: center;
   justify-items: center;

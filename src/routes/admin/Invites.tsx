@@ -15,7 +15,7 @@ export function Component() {
     <>
       <SubHeader title="Invites" subline="Who brought whom" backTo="/you" />
       <div className={s.body}>
-        {!isAdmin && <p className={s.muted}>Only the Space’s owner and admins see this.</p>}
+        {!isAdmin && <p className={s.muted}>Only the group’s owner and admins see this.</p>}
         {isAdmin && list.isPending && <ScreenSkeleton label="Loading invites" hero={false} rows={3} />}
         {isAdmin && list.isError && !data && (
           <>

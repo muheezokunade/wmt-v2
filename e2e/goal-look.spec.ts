@@ -18,6 +18,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
   test(`GOAL-LOOK: Add and Edit goal in ${look}`, async ({ page }, testInfo) => {
     const seen = watch(page);
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
+    await page.clock.setFixedTime(new Date(2026, 11, 22, 10, 0));
     await page.goto('/dev/goals/new');
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
@@ -27,10 +28,16 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page.getByRole('button', { name: 'Save goal' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `goal-new-${look}`, 'New goal');
     await noAxeFailures(page, 'new goal');
+    // M-32: the first action asks two things; the rest opens under them.
+    await expect(page.getByLabel('When')).toHaveCount(0);
+    await page.getByRole('button', { name: /^More options/ }).click();
+    await expect(page.getByLabel('When')).toBeVisible();
+    await checkScreen(page, testInfo, seen, `goal-new-more-${look}`, 'New goal');
+    await noAxeFailures(page, 'new goal, more options');
 
     await page.goto('/dev/goals/g1/edit');
-    await expect(page.getByText('Commitment window')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save changes' })).toBeInViewport();
+    await expect(page.getByText(/^This goal is set for December\. You can change it for January from noon Thu 31 Dec\./)).toBeInViewport();
+    await expect(page.getByRole('radio')).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `goal-edit-${look}`, 'Edit goal');
     await noAxeFailures(page, 'edit goal');
     await page.getByRole('button', { name: 'Goal options' }).click();
@@ -43,17 +50,17 @@ for (const width of [360, 390]) {
   test.describe(`GOAL-LOOK fixes at ${width}`, () => {
     test.use({ viewport: { width, height: 800 } });
 
-    test('GOAL-LOOK-R1: the target number is 44px, weight 300, -0.04em', async ({ page }) => {
-      await page.goto('/dev/goals/g1/edit');
-      const number = page.getByRole('textbox', { name: 'Target number' });
-      await expect(number).toBeVisible();
-      const style = await number.evaluate((el) => {
-        const c = getComputedStyle(el);
-        return { size: c.fontSize, weight: c.fontWeight, spacing: parseFloat(c.letterSpacing) };
-      });
-      expect(style.size).toBe('44px');
-      expect(style.weight).toBe('300');
-      expect(style.spacing).toBeCloseTo(-1.76, 1);
+    test('GOAL-LOOK-R1: the target is a field between its two buttons (UX Auditor M-34, in place of the 44px number)', async ({ page }) => {
+      await page.goto('/dev/goals/new');
+      const at = async (role: 'button' | 'textbox', name: string) => (await page.getByRole(role, { name }).boundingBox())!;
+      const [less, number, more, unit] = [await at('button', 'Lower the target'), await at('textbox', 'Target number'), await at('button', 'Raise the target'), await at('textbox', 'What are you counting?')];
+      for (const box of [less, number, more, unit]) expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(number.x - (less.x + less.width)).toBeLessThanOrEqual(12);
+      expect(more.x - (number.x + number.width)).toBeLessThanOrEqual(12);
+      expect(unit.width).toBeGreaterThan(300);
+      // It looks like the other fields: a border all the way round.
+      const border = (el: Element) => { const c = getComputedStyle(el); return [c.borderTopWidth, c.borderLeftWidth, c.borderTopStyle].join(' '); };
+      expect(await page.getByRole('textbox', { name: 'Target number' }).evaluate(border)).toBe('1px 1px solid');
     });
 
     test('GOAL-LOOK-R2: all four pillar labels show in full', async ({ page }) => {
@@ -86,7 +93,7 @@ for (const width of [360, 390]) {
     });
 
     test('GOAL-LOOK-R4: "Add an action" has its icon and a gap, and nothing hides behind Save', async ({ page }) => {
-      await page.goto('/dev/goals/g1/edit');
+      await page.goto('/dev/goals/new');
       const add = page.getByRole('button', { name: 'Add an action' });
       const gap = await add.evaluate((el) => {
         const icon = el.querySelector('svg');
@@ -99,9 +106,40 @@ for (const width of [360, 390]) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.mouse.move(width / 2, 400);
       await page.mouse.wheel(0, 5000);
-      const saveTop = (await page.getByRole('button', { name: 'Save changes' }).boundingBox())!.y - 12;
-      const card = (await page.getByText('Commitment window').locator('xpath=ancestor::div[1]').boundingBox())!;
+      const saveTop = (await page.getByRole('button', { name: 'Save goal' }).boundingBox())!.y - 12;
+      const card = (await page.getByText(/^This goal starts/).locator('xpath=ancestor::div[1]').boundingBox())!;
       expect(card.y + card.height).toBeLessThanOrEqual(saveTop);
     });
   });
 }
+
+test('UX-GOALS: the goal’s box fits its words again once our font has loaded, and when the screen narrows', async ({ page }) => {
+  // Our font arrives late: the words are first set, and measured, in the phone's own.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/*.woff2*', async (route) => {
+    if (route.request().resourceType() === 'font') await held;
+    await route.continue();
+  });
+  await page.goto('/dev/goals/new', { waitUntil: 'domcontentloaded' });
+  const why = page.getByRole('textbox', { name: /Why it matters/ });
+  await why.fill('Finish memorising with tajwid and revise every page with my teacher before Ramadan begins, in shaa Allaah. '.repeat(4));
+  const fits = () => why.evaluate((el) => {
+    const shown = el.getBoundingClientRect().height;
+    const probe = el.cloneNode() as HTMLTextAreaElement;
+    probe.value = (el as HTMLTextAreaElement).value;
+    probe.style.cssText = `width:${el.offsetWidth}px;height:0;min-height:0;position:absolute;field-sizing:fixed`;
+    el.after(probe);
+    const needed = probe.scrollHeight;
+    probe.remove();
+    return Math.abs(shown - needed) <= 1;
+  });
+  expect(await fits()).toBe(true);
+  // The late font is wider or narrower than the phone's own; make sure the lines really change.
+  await page.addStyleTag({ content: 'textarea { letter-spacing: .5px; }' });
+  release();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(fits).toBe(true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect.poll(fits).toBe(true);
+});

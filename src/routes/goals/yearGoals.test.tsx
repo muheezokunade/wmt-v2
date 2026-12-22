@@ -42,6 +42,18 @@ describe('goals for the year (CARD-02)', () => {
     expect(screen.queryByRole('button', { name: /Share my/ })).toBeNull();
   });
 
+  it('N-39: names Goal-Setting Night until it has ended, and never after', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const [at, shown] of [['2026-12-30T20:29:00Z', true], ['2026-12-30T20:31:00Z', false]] as const) {
+      vi.setSystemTime(new Date(at));
+      renderApp('/goals/year').queryClient.setQueryData(cards.shareCardsKey(TEST_SPACE.id, TEST_USER.id), { on: false, worship_hidden: false });
+      expect(await screen.findByRole('heading', { name: 'My 2027 goals' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Goal-Setting Night, Wed 30 Dec' }) !== null).toBe(shown);
+      cleanup();
+    }
+    vi.useRealTimers();
+  });
+
   it('plans next year from December', () => {
     expect([new Date(2026, 10, 30), new Date(2026, 11, 1), new Date(2027, 0, 1)].map(cards.planningYear)).toEqual([2026, 2027, 2027]);
   });

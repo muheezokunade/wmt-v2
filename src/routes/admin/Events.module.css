@@ -39,3 +39,6 @@
 @media (forced-colors: active) {
   .photo input:checked + img { border-color: Highlight; }
 }
+
+/* A 44px place to tap, without making the line taller. */
+.publicPage { padding: 13px 0; }

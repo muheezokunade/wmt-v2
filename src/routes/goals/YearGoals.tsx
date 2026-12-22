@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, LoadError, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
@@ -8,6 +9,11 @@ import { yearGoalsCard } from '../../lib/shareCard';
 import { MAX_YEAR_GOALS, saveYearGoals, useYearGoals, yearGoalsKey, type YearGoal } from '../../lib/shareCards';
 import s from './Goals.module.css';
 
+/** Goal-Setting Night 2027 ends at 9:30pm WAT on 30 December; after that nothing asks members to come. */
+const nightAhead = (year: number) => year === 2027 && Date.now() < Date.parse('2026-12-30T20:30:00Z');
+const Night = () => <Link to="/goal-setting-night" className={s.inlineLink}>Goal-Setting Night, Wed 30 Dec</Link>;
+
+/** The Year tab while writing year goals here is off (N-39): what the year's goals are, and something to do next. */
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
  * change nothing on Today; only the member sees them. Design 2 (Muheez, 22 Dec): she can always write, see and change
@@ -26,7 +32,8 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
     <>
       <div data-sky-end="" ref={skyEnd}>
         <h2 className={s.yearTitle}>My {year} goals</h2>
-        <p className={s.yearNote}>Up to five. Only you see them.</p>
+        {/* N-39: name the night until it has ended, then never again. */}
+        <p className={s.yearNote}>{nightAhead(year) ? <>Up to five, set together at <Night />. Only you see them.</> : 'Up to five. Only you see them.'}</p>
       </div>
       {content}
     </>
@@ -82,7 +89,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   if (!saved.length) {
     return screen(
       <>
-        <p className={s.empty}>What do you want {year} to be? Write your goals at Goal-Setting Night, or now.</p>
+        <p className={`${s.empty} ${s.yearStart}`}>What do you want {year} to be? {nightAhead(year) ? <>Write your goals at <Night />, or now.</> : 'Write your goals now. You can change them later.'}</p>
         <Button block onClick={() => setDraft([{ title: '', pillar: 'faith' }])}>Write my {year} goals</Button>
       </>,
     );

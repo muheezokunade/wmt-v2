@@ -1,6 +1,6 @@
 import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { LoadError, Button, ButtonLink, FieldHelp, ScreenSkeleton } from '../../components/ui';
+import { LoadError, Button, ButtonLink, ScreenSkeleton } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
@@ -108,9 +108,8 @@ export function Story({ story, back, storageKey, loadDays, sample }: {
               {storageError && <p className={s.detail}>Your browser couldn’t save these answers.</p>}
               {(card === 3 ? [0, 1] : [2, 3]).map((index) => (
                 <Fragment key={index}>
-                  <FieldHelp label={<label htmlFor={`story-answer-${index}`}>{questions[index]}</label>}
-                    help="Write a short answer for yourself. You can leave it blank." />
-                  <textarea id={`story-answer-${index}`} maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
+                  <label htmlFor={`story-answer-${index}`}>{questions[index]}</label>
+                  <textarea id={`story-answer-${index}`} placeholder="You can leave this blank" maxLength={1000} rows={3} value={answers[index]} onChange={(event) => answer(index, event.target.value)} />
                 </Fragment>
               ))}
             </div>

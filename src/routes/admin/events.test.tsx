@@ -34,6 +34,16 @@ describe('EVENTS: Admin › Events', () => {
     expect(within(cards[1]!).getByRole('button', { name: 'Publish' })).toBeTruthy();
   });
 
+  it('N-118: a published event links to "View public page"; a hidden one has no page to view', () => {
+    show();
+    const cards = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
+    const link = within(cards[0]!).getByRole('link', { name: /^View public page/ });
+    expect(link.textContent).toBe('View public page');
+    expect(link.getAttribute('href')).toBe('/events/goal-setting-night-2027');
+    expect(within(cards[1]!).queryByRole('link')).toBeNull();
+    expect(within(cards[1]!).getByText(/No public page until you publish it/)).toBeTruthy();
+  });
+
   it('EVENTS: Close event, Publish and Unpublish call the admin action', async () => {
     const a = show();
     const cards = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
