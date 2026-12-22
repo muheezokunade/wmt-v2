@@ -14,6 +14,7 @@ import {
   type Family,
   type FamilyMember,
 } from '../../lib/families';
+import { PlaceMembers } from './PlaceMembers';
 import s from './Admin.module.css';
 
 const label = (m: FamilyMember | undefined) =>
@@ -67,6 +68,11 @@ export function Component() {
             {error}
           </p>
         )}
+        {/* M-59: what needs the admin comes before the forms. */}
+        {data.data && (
+          <PlaceMembers members={unassigned} families={data.data.families} busy={busy} error={error}
+            onPlace={(familyId, userId) => run(() => addFamilyMember(familyId, userId))} />
+        )}
         <label className={s.label} htmlFor="family-name">
           New family
         </label>
@@ -89,11 +95,6 @@ export function Component() {
         {(data.data?.families ?? []).map((family) => (
           <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} />
         ))}
-        {data.data && (
-          <p className={s.summary}>
-            {unassigned.length} {unassigned.length === 1 ? 'member is' : 'members are'} not in a family yet.
-          </p>
-        )}
       </div>
     </>
   );

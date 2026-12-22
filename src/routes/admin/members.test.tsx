@@ -53,7 +53,29 @@ describe('Admin members (A-02)', () => {
     expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
   });
 
-  it('lists each family with its members without a buddy first, and filters them (Dec-57)', async () => {
+  it('M-58: puts whoever needs the admin first, and says how many', async () => {
+    vi.mocked(adminMembers.useAdminMembers).mockReturnValue({
+      data: [
+        { ...base, user_id: '1', first_name: 'Aisha' },
+        { ...base, user_id: '2', first_name: 'Bilqis', status: 'quiet', quiet_days: 3 },
+        { ...base, user_id: '3', first_name: 'Chinedu', status: 'at_risk', missed7: 4 },
+        { ...base, user_id: '4', first_name: 'Dawud', status: 'quiet', quiet_days: 60 },
+        { ...base, user_id: '5', first_name: 'Esther', status: 'blocked', blocked: true },
+      ],
+      isPending: false, isError: false,
+    } as never);
+    renderApp('/admin/members', asAdmin);
+    expect(await screen.findByText('3 need you today: 1 blocked, 1 at risk, 1 quiet for 14 days or more.')).toBeTruthy();
+    const rows = screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent ?? '').filter((t) => /Joined/.test(t));
+    expect(rows.map((t) => /Aisha|Bilqis|Chinedu|Dawud|Esther/.exec(t)![0])).toEqual(['Esther', 'Chinedu', 'Dawud', 'Bilqis', 'Aisha']);
+    expect(rows[2]).toContain('Quiet 60 days');
+    expect(rows[4]).toContain('Joined May 2026'); // N-107
+    expect(adminMembers.statusChip({ status: 'quiet', quiet_days: 13 }).tone).toBe('quiet');
+    expect(adminMembers.statusChip({ status: 'quiet', quiet_days: 14 }).tone).toBe('warn');
+    expect(adminMembers.needsLine([base])).toBe('Nobody needs you today.');
+  });
+
+  it('under No buddy, lists family by family, for pairing (Dec-57)', async () => {
     const user = userEvent.setup();
     vi.mocked(adminMembers.useAdminMembers).mockReturnValue({
       data: [
@@ -67,7 +89,6 @@ describe('Admin members (A-02)', () => {
     renderApp('/admin/members', asAdmin);
     await screen.findByText('Yusra');
     const names = () => screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent ?? '').filter((s) => /Amina|Bilqis|Yusra|Umar/.test(s)).map((s) => /Amina|Bilqis|Yusra|Umar/.exec(s)![0]);
-    expect(names()).toEqual(['Umar', 'Yusra', 'Amina', 'Bilqis']); // Falah, then Ihsan with Yusra (no buddy) first
     expect(screen.getAllByText(/No buddy ·/)).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'No buddy 2' }));
     expect(names()).toEqual(['Umar', 'Yusra']);
@@ -77,8 +98,8 @@ describe('Admin members (A-02)', () => {
     const user = userEvent.setup();
     renderApp('/admin/members', asAdmin);
     expect(await screen.findByText('3 active · 1 on trial · 1 inactive')).toBeTruthy();
-    expect(screen.getByText('AT RISK')).toBeTruthy();
-    expect(screen.getByText('QUIET 4 DAYS')).toBeTruthy();
+    expect(screen.getAllByText('At risk')[0]).toBeTruthy();
+    expect(screen.getByText('Quiet 4 days')).toBeTruthy();
     expect(screen.queryByText('Xavier')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'At risk 1' }));
     expect(screen.queryByText('Zainab')).toBeNull();
