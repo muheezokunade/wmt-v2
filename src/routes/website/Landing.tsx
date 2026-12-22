@@ -166,7 +166,7 @@ const scenes = [
   },
   {
     title: 'Every day counts',
-    sub: 'Small tasks around your five prayers. Tick off 80% by 11pm.',
+    sub: 'Small tasks around your five prayers.\nTick off 80% by 11pm.',
     art: 'day',
     button: 'How it works',
     other: 'Read the rules',
@@ -182,7 +182,7 @@ const scenes = [
   },
   {
     title: 'Earn your belt',
-    sub: 'Earn XP each day you show up. Move from White to Black.',
+    sub: 'Earn XP each day you show up.\nMove from White to Black.',
     art: 'belt',
     button: 'Join WMT 2027',
     other: 'See the belts',
@@ -230,7 +230,7 @@ export function Landing() {
           return (
             <section
               key={scene.art}
-              className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : ''].filter(Boolean).join(' ')}
+              className={[s.scene, i === 0 ? s.opening : '', scene.art === 'belt' ? s.beltScene : '', scene.art === 'day' ? s.dayScene : ''].filter(Boolean).join(' ')}
               aria-labelledby={'scene-' + i}
             >
               {scene.art !== 'belt' && <SceneArt name={scene.art} opening={i === 0} />}

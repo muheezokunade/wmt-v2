@@ -29,6 +29,12 @@
   font-size: var(--fs-body);
   line-height: 1.5rem;
 }
+/* P-49: about 70 characters a line. */
+.body p,
+.body li,
+.lead {
+  max-width: 31.5rem;
+}
 .body p {
   margin: 8px 0 0;
 }
