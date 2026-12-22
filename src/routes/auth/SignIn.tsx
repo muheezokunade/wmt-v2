@@ -4,6 +4,7 @@ import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, sig
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { peekNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -12,6 +13,7 @@ import { WatchHow } from '../../components/HowTo';
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const join = useJoinOpen();
   const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +126,7 @@ export function Component() {
       footer={
         <>
           {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. */}
-          New to WMT? <a href={JOIN_URL}>Join WMT 2027</a>
+          New to WMT? <a href={JOIN_URL}>{join.open ? 'Join WMT 2027' : `Sign-ups open ${joinWhen()}`}</a>
           <br />
           {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
           <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />

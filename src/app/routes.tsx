@@ -94,6 +94,8 @@ export const routes: RouteObject[] = [
           { handle: { title: "Coin shop · Admin" }, path: '/admin/shop', lazy: () => import('../routes/admin/Shop') },
           // G-05b: the merch store's orders, products and stock (behind the merch_store flag).
           { handle: { title: "Merch store · Admin" }, path: '/admin/store', lazy: () => import('../routes/admin/Store') },
+          // JOIN-SWITCH: WMT's owner opens and closes sign-ups for the season.
+          { handle: { title: "Sign-ups · Admin" }, path: '/admin/sign-ups', lazy: () => import('../routes/admin/SignUps') },
           // INVITE-1: who brought whom (read-only).
           { handle: { title: "Invites · Admin" }, path: '/admin/invites', lazy: () => import('../routes/admin/Invites') },
           // Dec-58: what members reported from Settings.

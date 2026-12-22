@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
@@ -184,6 +185,9 @@ export function Component() {
       <div className={s.body}>
         <section className={s.section} aria-labelledby="profile-h">
           <h2 id="profile-h">Profile</h2>
+          {/* Not an empty name and "Not set yet" when her profile couldn't be read. */}
+          {notLoaded(profile) ? <LoadError what="your profile" reads={[profile]} /> : (
+          <>
           <label className={s.label} htmlFor="first-name">
             First name
           </label>
@@ -199,6 +203,8 @@ export function Component() {
           <span className={s.label}>Brother or sister</span>
           <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
           <p className={s.help}>Ask an admin to change it.</p>
+          </>
+          )}
         </section>
 
         {(spaces.data?.length ?? 0) > 1 && (
@@ -339,14 +345,15 @@ export function Component() {
                 : push === 'blocked'
                   ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
                   : push === 'not-configured'
-                    ? "Notifications aren't switched on for this version of WMT yet."
+                    ? 'Reminders are coming soon.'
                     : push === 'unsupported'
                       ? "This browser can't show notifications."
                       : 'Checking this device…'}
             </p>
           )}
           {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
-          {NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+          {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
+          {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
             <Toggle
               key={t.topic}
               title={t.title}

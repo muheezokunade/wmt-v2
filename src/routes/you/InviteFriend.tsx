@@ -4,6 +4,7 @@ import { useSpace } from '../../app/space';
 import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { FRIEND_STATUS, friendLink, makeFriendCode, myFriendsKey, useMyFriends } from '../../lib/friends';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import s from './InviteFriend.module.css';
 
 const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(new Date(at));
@@ -21,17 +22,19 @@ export function Component() {
   const data = friends.data;
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // JOIN-SWITCH: until sign-ups open her link would land on a closed page, so there's none to send yet.
+  const { open } = useJoinOpen();
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   // Her code, on first visit.
   useEffect(() => {
-    if (!data?.on || data.code || !userId) return;
+    if (!open || !data?.on || data.code || !userId) return;
     let live = true;
     makeFriendCode(space.id)
       .then((code) => { if (live) queryClient.setQueryData(myFriendsKey(space.id, userId), { ...data, code }); })
       .catch(() => { if (live) setError('We couldn’t make your link. Check your connection and try again.'); });
     return () => { live = false; };
-  }, [data, space.id, userId, queryClient]);
+  }, [open, data, space.id, userId, queryClient]);
 
   const link = data?.code ? friendLink(data.code) : null;
   async function copy() {
@@ -65,11 +68,12 @@ export function Component() {
             line="When a friend you invite finishes their trial and pays." />
           <div className={s.body}>
             <h2 className={s.h2}>Your link</h2>
-            {link ? <p className={s.link} data-testid="friend-link">{link}</p> : !error && <p className={s.muted}>Making your link…</p>}
-            <div className={s.actions}>
+            {!open && <p className={s.muted}>Sign-ups open {joinWhen()}. Your link will be here then.</p>}
+            {open && (link ? <p className={s.link} data-testid="friend-link">{link}</p> : !error && <p className={s.muted}>Making your link…</p>)}
+            {open && <div className={s.actions}>
               {canShare && <Button block disabled={!link} onClick={() => void share()}>Share your link</Button>}
               <Button block variant={canShare ? 'secondary' : 'primary'} disabled={!link} onClick={() => void copy()}>Copy link</Button>
-            </div>
+            </div>}
             {said && <p className={s.notice} role="status">{said}</p>}
             {error && <p className={s.error} role="alert">{error}</p>}
             <ul className={s.rules}>

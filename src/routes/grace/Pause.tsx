@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, Sheet, SubHeader } from '../../components/ui';
+import { Button, SegmentedControl, Sheet, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceKey } from '../../lib/grace';
@@ -151,6 +152,7 @@ export function Component() {
           </>
         )}
 
+        {notLoaded(requests) && <LoadError what="your requests" reads={[requests]} />}
         {list.length > 0 && (
           <>
             <h2 className={s.h2}>Your requests</h2>
@@ -185,7 +187,11 @@ export function Component() {
         <SegmentedControl label="What to pause" value={scope} onChange={setScope}
           options={[{ id: 'all', name: 'All my actions' }, { id: 'some', name: 'Some actions' }]} />
         {scope === 'some' && (
-          groups.length === 0 ? (
+          notLoaded(goals) ? (
+            <LoadError what="your actions" reads={[goals]} />
+          ) : !goals.data ? (
+            <div aria-busy="true" style={{ minHeight: 60 }} />
+          ) : groups.length === 0 ? (
             <p className={s.help}>You have no goal actions for those days yet.</p>
           ) : (
             groups.map((g) => (
