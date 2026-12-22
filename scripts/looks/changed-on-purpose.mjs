@@ -179,6 +179,20 @@ AGREED.push(
   },
 );
 
+AGREED.push(
+  { // THU-ALL (Thursday's small changes, 24 Dec), measured against Wednesday's pages at 390, 820 and 1440. Put the pull request's number
+    // in place of 8888 when it opens.
+    pr: 8888, admin: [], states: [],
+    pages: ['weekly-story', 'story-card-2', 'story-card-3', 'story-card-4', 'story-card-5', 'today-locked', 'goal-new', 'goals-plan',
+      'welcome-1', 'welcome-1-empty', 'welcome-1-moved', 'welcome-2', 'welcome-2-chosen', 'welcome-3', 'welcome-3-chosen', 'welcome-4',
+      'welcome-4-error', 'welcome-5', 'welcome-6', 'welcome-6-family', 'welcome-6-long', 'welcome-6-waiting',
+      'money-new', 'money-new-error', 'money-entry', 'money-plan', 'money-budget', 'renewal', 'missed-voice', 'missed-donation', 'missed-again',
+      'grace-pause', 'grace-pause-some', 'grace-paused', 'you-move', 'you-move-error', 'you-move-queued', 'you-move-kept', 'you-report', 'you-report-error',
+      'admin-member-open', '820 terms-excluded', '1440 terms-excluded', '820 public-excluded', '1440 public-excluded', // shorter lines on wide screens
+      '1440 admin-members', '1440 admin-members-none'], // more room between two rows of chips
+  },
+);
+
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. '820 name' counts at that width only. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED, width = null) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
