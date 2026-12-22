@@ -1,3 +1,4 @@
+import { peopleOrNone } from './people';
 import { useQuery } from '@tanstack/react-query';
 import { APP_HOST, SPACE_DOMAIN, spaceSlugFromHost } from './spaceHost';
 import { addressSlug, lastSpaceId, rememberSpace } from './lastSpace';
@@ -57,6 +58,23 @@ export async function fetchMySpaces(userId: string): Promise<MySpace[]> {
   if (error) throw error;
   type Row = { role: SpaceRole; space: { id: string; slug: string; name: string; status: SpaceStatus } };
   return ((data ?? []) as unknown as Row[]).map((row) => ({ ...row.space, role: row.role }));
+}
+
+/** The first name of whoever runs a Space ("Aisha", "Aisha or Yusuf"), for a member looking at its paused page. */
+export function useWhoRuns(spaceId: string, wanted: boolean) {
+  return useQuery({
+    queryKey: ['who-runs', spaceId], enabled: wanted,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase().from('memberships').select('user_id').eq('space_id', spaceId)
+        .eq('role', 'owner').eq('status', 'active').order('created_at').limit(2);
+      if (error) throw error;
+      const ids = (data ?? []).map((m) => m.user_id as string);
+      if (!ids.length) return null;
+      const people = await peopleOrNone(ids);
+      const names = ids.map((id) => people.get(id)?.first_name).filter(Boolean);
+      return names.join(' or ') || null;
+    },
+  });
 }
 
 export function useMySpaces(userId: string | null) {

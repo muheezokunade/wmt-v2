@@ -1,6 +1,7 @@
 .body {
   padding: 0 var(--page-x) 28px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   overflow-wrap: anywhere;
 }
@@ -21,10 +22,8 @@
 .summary strong { display: block; font-size: 1.0625rem; }
 /* B-03: the minus stays with its number. A long one steps down: 64px to 9 characters, 48px to 11, 40px past that,
    and never wider than the screen at a large text size. */
-.figure { --figure: 1em; white-space: nowrap; font-size: min(var(--figure), calc((100vw - 40px) / (var(--chars) * .6))); }
 .long { --figure: 3rem; }
 .longest { --figure: 2.5rem; }
-.summary .smaller { font-size: min(.875rem, 3.6vw); line-height: 1.5rem; white-space: nowrap; } /* ₦13,000,000 in a third of a phone */
 .overspent { color: var(--danger); } /* B-03 */
 .income { color: var(--ink); } /* finding 22: green is the Health pillar, not "good money" */
 
@@ -80,14 +79,58 @@
 .choice input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
 .choice:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (forced-colors: active) { .choice:has(:checked) { outline: 3px solid Highlight; } }
-.field .amount {
-  font-size: clamp(1.875rem, 9vw, var(--fs-hero));
-  text-align: center;
-  font-weight: var(--fw-hero);
+/* M-42: the ₦ is part of the field, so the number beside it is only the number. */
+.field .nairaField {
+  display: flex; align-items: center; gap: 6px; min-width: 0; min-height: var(--tap); padding: 0 12px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--field-border); border-radius: var(--radius-button);
 }
+.field .nairaField input { flex: 1; border: 0; padding: 9px 0; background: transparent; font-variant-numeric: tabular-nums; outline: none; }
+.field .nairaField:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.field .large { font-size: clamp(1.875rem, 9vw, var(--fs-hero)); font-weight: var(--fw-hero); }
+.field .large input { font-size: inherit; font-weight: inherit; }
+
+/* M-18: --chars is how long the amount is, --columns how many share the row. */
+.amountText { white-space: nowrap; font-size: min(var(--figure, 1em), calc((100vw - 80px) / var(--columns) / (var(--chars) * .62))); }
+
+.month { display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 8px; }
+.monthStep {
+  display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0;
+  border: 0; border-radius: var(--radius-button); background: transparent; color: var(--ink); cursor: pointer;
+}
+.monthStep:disabled { opacity: .3; cursor: default; }
+.month select {
+  min-height: var(--tap); padding: 0 6px; border: 0; background-color: transparent; color: var(--ink);
+  font: inherit; font-weight: 600; text-align: center; text-align-last: center; appearance: none; cursor: pointer;
+}
+/* At 200% text the month still fits between its two arrows. Never under 16px, so iPhones don't zoom. */
+.hero .month select { min-width: 0; font-size: max(16px, min(1rem, calc((100vw - 200px) / 8.5))); }
+.month option { background: var(--surface); color: var(--ink); }
+
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tile {
+  display: grid; align-content: center; gap: 2px; min-height: 72px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); text-decoration: none;
+}
+.tile strong { font-size: var(--fs-row); line-height: 1.375rem; }
+.tile span { font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
+
+.intro { font-size: var(--fs-body); color: var(--ink-soft); }
+.progress { display: grid; gap: 6px; min-width: 0; font-size: var(--fs-meta); }
+.lookPanel .progress { padding: 8px 0; }
+.progress strong { font-size: var(--fs-row); }
+.body .progress p, .progressLine { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; margin: 0; }
+.oneLine { white-space: nowrap; font-size: min(1em, calc((100vw - 90px) / 16)); }
+.bar { display: block; height: 6px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--ink) 14%, transparent); overflow: hidden; }
+.bar > span { display: block; height: 100%; border-radius: inherit; background: var(--look-accent-text, var(--accent)); }
+.bar > .near { background: var(--must); }
+.bar > .over { background: var(--danger); }
+.more { display: grid; }
+.more summary { min-height: var(--tap); display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: var(--fs-meta); text-decoration: underline; text-underline-offset: 3px; }
+.more .field { margin-top: 10px; }
 
 .section { border-top: 1px solid var(--line); padding-top: 12px; }
-.section summary { cursor: pointer; font-weight: 700; }
+.section summary { position: relative; display: flex; align-items: center; min-height: var(--tap); padding: 8px 0; gap: 12px; cursor: pointer; font-weight: 700; }
+.section summary > .progress { flex: 1; font-weight: 400; }
 
 /* TH-01: the hero carries the sky; each form and list is a card. */
 :global(html:is([data-look="dawn"], [data-look="dusk"]):not([data-look-sky])) .hero {
@@ -140,5 +183,9 @@
     --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
   }
 }
-
-
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .tile {
+  border: 0; border-radius: var(--look-card-radius, var(--radius-button));
+  box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
+}
+.saidHere { margin: 0; outline: none; }
+.saidHere:empty { display: none; }

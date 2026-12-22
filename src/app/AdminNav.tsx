@@ -13,7 +13,7 @@ const LINKS = [
   { to: '/admin/free-days', label: 'Free days' },
   { to: '/admin/missed-days', label: 'Missed days' },
   { to: '/admin/extensions', label: 'Extensions' },
-  { to: '/admin/slept-off', label: 'I slept off' },
+  { to: '/admin/slept-off', label: 'Slept-off days' },
   { to: '/admin/problems', label: 'Problems' },
 ];
 
@@ -36,8 +36,8 @@ export function AdminNav() {
       ))}
       {!moderator && space.slug === WMT_SLUG && <NavLink to="/admin/signed-up" className={s.adminLink}>Who signed up</NavLink>}
       {runsWmt(space) && <NavLink to="/admin/sign-ups" className={s.adminLink}>Sign-ups</NavLink>}
-      {settings && <NavLink to="/admin/space" className={s.adminLink}>Space settings</NavLink>}
-      {platform && <NavLink to="/admin/platform" className={s.adminLink}>All Spaces</NavLink>}
+      {settings && <NavLink to="/admin/space" className={s.adminLink}>Group settings</NavLink>}
+      {platform && <NavLink to="/admin/platform" className={s.adminLink}>All groups</NavLink>}
       <NavLink to="/community/moderation" className={s.adminLink}>Moderation queue</NavLink>
       <NavLink to="/you" end className={`${s.adminLink} ${s.adminBack}`}>Back to the app</NavLink>
     </nav>

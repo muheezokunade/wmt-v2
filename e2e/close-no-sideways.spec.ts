@@ -22,6 +22,6 @@ test('Close your day never scrolls sideways, with a voice-note entry and long co
   await page.getByRole('radio', { name: 'Record 60 seconds' }).click();
   expect(await fits(page)).toBe(true);
   await page.getByRole('button', { name: 'Close my day' }).click();
-  await expect(page.getByText('JazakAllahu khayran for showing up today.')).toBeVisible();
+  await expect(page.getByText('Jazaakumullahu khayran for showing up today.')).toBeVisible();
   expect(await fits(page)).toBe(true);
 });

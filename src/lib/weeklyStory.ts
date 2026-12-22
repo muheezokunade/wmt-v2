@@ -84,7 +84,7 @@ export function weeklyStoryCard(story: WeeklyStory, days: CardDay[] = []): Share
     label: `MY WEEK · ${storyWeek(story.week_start, story.week_end).toUpperCase()}`,
     value: String(story.days_on_track),
     ...(known
-      ? { unit: `/${counted}`, line: `${noun} on track out of ${counted}.`, visual: { kind: 'week' as const, days: week } }
+      ? { unit: `/${counted}`, line: `${noun} on track.`, visual: { kind: 'week' as const, days: week } }
       : { line: `${noun} on track this week.` }),
     stats: [
       ...(known ? [{ value: String(perfect), label: perfect === 1 ? 'perfect day' : 'perfect days' }] : []),

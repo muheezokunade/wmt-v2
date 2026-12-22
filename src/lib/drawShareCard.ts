@@ -1,6 +1,6 @@
 import { BELTS } from './beltDefinitions';
 import {
-  CARD, SKIES, baseline, clip, drawBackdrop, drawInitials, drawTopBar, font, loadCardFonts, loadImage, newCanvas,
+  CARD, SKIES, STATUS, baseline, clip, drawBackdrop, drawInitials, drawTopBar, font, loadCardFonts, loadImage, newCanvas,
   pillShape, spacedText, spacedWidth, toPng, white, wrapText, type Backdrop, type CardPerson, type Ctx,
 } from './cardCanvas';
 import { PILLAR, type CardVisual, type ShareCard } from './shareCard';
@@ -14,7 +14,7 @@ export const CARD_H = 1920;
 const X = CARD.side;
 const ROOM = CARD_W - 2 * X;
 /** Nothing is written above this: the name and logo are there. */
-export const CONTENT_TOP = 250;
+export const CONTENT_TOP = STATUS.top + 166;
 
 /** A piece of the card: how tall it is, and how to draw it at a height. */
 export type Part = { height: number; draw: (y: number) => void };
@@ -33,7 +33,7 @@ export function textPart(ctx: Ctx, text: string, o: { weight: number; px: number
   };
 }
 export const labelPart = (ctx: Ctx, text: string): Part => textPart(ctx, text, { weight: 800, px: 32, line: 40, colour: CARD.teal, spacing: 0.16 * 32 });
-export const footerPart = (ctx: Ctx): Part => textPart(ctx, 'One day. One goal. One another.', { weight: 700, px: 28, line: 36, colour: white(0.9) });
+export const footerPart = (ctx: Ctx): Part => textPart(ctx, 'One day. One goal. One another.', { weight: 700, px: 36, line: 46, colour: white(0.9) });
 
 export function column(parts: Part[], gap: number): Part {
   return {
@@ -110,7 +110,7 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
     }
     case 'week':
       return {
-        height: 108,
+        height: 116,
         draw: (y) => v.days.forEach((d, i) => {
           const cx = X + 32 + (i * (ROOM - 64)) / Math.max(1, v.days.length - 1);
           dot(ctx, cx, y + 32, 32, d.day === 'on' ? CARD.teal : white(d.day === 'missed' ? 0.16 : 0.08));
@@ -124,25 +124,25 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
             ctx.moveTo(cx + 5.5, y + 26.5); ctx.lineTo(cx - 5.5, y + 37.5);
             ctx.stroke();
           }
-          ctx.font = font(700, 24);
+          ctx.font = font(700, 32);
           ctx.fillStyle = white(CARD.soft);
-          centred(ctx, d.letter, cx, y + 76 + baseline(24, 32));
+          centred(ctx, d.letter, cx, y + 76 + baseline(32, 40));
         }),
       };
     case 'belts': {
       const w = (ROOM - 10 * (BELTS.length - 1)) / BELTS.length;
       const colours = ['#ffffff', '#e3b929', '#3e7d3a', '#2c64a0', '#7a4a2b', '#171a20'];
       return {
-        height: 66,
+        height: 76,
         draw: (y) => BELTS.forEach((b, i) => {
           const x = X + i * (w + 10);
           const mine = i <= v.reached;
           block(ctx, x, y, w, 22, 999, mine ? colours[i]! : white(0.16));
           // White on a bright photo and black on the scrim both need an edge.
           if (mine && (i === 0 || i === BELTS.length - 1)) { pillShape(ctx, x + 1, y + 1, w - 2, 20, 999); ctx.strokeStyle = white(0.6); ctx.lineWidth = 2; ctx.stroke(); }
-          ctx.font = font(700, 22);
+          ctx.font = font(700, 32);
           ctx.fillStyle = i === v.reached ? CARD.white : white(CARD.soft);
-          ctx.fillText(b.name, x, y + 36 + baseline(22, 30));
+          ctx.fillText(b.name, x, y + 36 + baseline(32, 40));
         }),
       };
     }
@@ -159,14 +159,14 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
     case 'bars': {
       const w = (ROOM - 14 * (v.values.length - 1)) / v.values.length;
       return {
-        height: 190,
+        height: 200,
         draw: (y) => v.values.forEach((m, i) => {
           const x = X + i * (w + 14);
           const h = m.pct > 0 ? Math.max(12, 1.5 * m.pct) : 6;
           block(ctx, x, y + 150 - h, w, h, Math.min(8, h / 2), m.pct > 0 ? CARD.teal : white(0.16));
-          ctx.font = font(700, 22);
+          ctx.font = font(700, 32);
           ctx.fillStyle = white(CARD.soft);
-          centred(ctx, m.letter, x + w / 2, y + 160 + baseline(22, 30));
+          centred(ctx, m.letter, x + w / 2, y + 160 + baseline(32, 40));
         }),
       };
     }
@@ -187,17 +187,17 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
       const step = cols > 1 ? Math.min(206, (ROOM - size) / (cols - 1)) : 0;
       const cell = step || ROOM;
       return {
-        height: rows * 174 + (rows - 1) * 24,
+        height: rows * 182 + (rows - 1) * 24,
         draw: (y) => names.forEach((name, i) => {
           const cx = X + size / 2 + (i % cols) * step;
-          const top = y + Math.floor(i / cols) * 198;
+          const top = y + Math.floor(i / cols) * 206;
           drawInitials(ctx, cx, top + size / 2, size / 2, 6, [...name].slice(0, 2).join('').toUpperCase(), 36);
-          ctx.font = font(700, 26);
+          ctx.font = font(700, 32);
           ctx.fillStyle = white(CARD.soft);
           // The first name stays inside the card at either edge.
           const text = clip(ctx, name, cell - 14);
           const half = ctx.measureText(text).width / 2;
-          centred(ctx, text, Math.min(CARD_W - X - half, Math.max(X + half, cx)), top + 140 + baseline(26, 34));
+          centred(ctx, text, Math.min(CARD_W - X - half, Math.max(X + half, cx)), top + 140 + baseline(32, 42));
         }),
       };
     }
@@ -207,7 +207,7 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
       const pad = Math.round(24 * tight);
       const rows = v.goals.map((g) => {
         const { name, colour } = PILLAR[g.pillar];
-        ctx.font = font(800, 24);
+        ctx.font = font(800, 30);
         const tagW = spacedWidth(ctx, name, 2.4);
         ctx.font = font(700, px);
         return { name, colour, tagW, text: wrapText(ctx, g.title, ROOM - 48 - 26 - tagW) };
@@ -222,9 +222,9 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
           ctx.font = font(700, px);
           ctx.fillStyle = CARD.white;
           r.text.forEach((row, i) => ctx.fillText(row, X + 48, y + 2 + pad + i * line + baseline(px, line)));
-          ctx.font = font(800, 24);
+          ctx.font = font(800, 30);
           ctx.fillStyle = r.colour;
-          spacedText(ctx, r.name, CARD_W - X - r.tagW, mid - 16 + baseline(24, 32), 2.4);
+          spacedText(ctx, r.name, CARD_W - X - r.tagW, mid - 16 + baseline(30, 32), 2.4);
           y += 2 + 2 * pad + h;
         }),
       };
@@ -250,9 +250,9 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
           ctx.strokeStyle = white(0.3);
           ctx.lineWidth = 2;
           ctx.stroke();
-          ctx.font = font(800, 26);
+          ctx.font = font(800, 32);
           ctx.fillStyle = CARD.teal;
-          spacedText(ctx, v.label, X + 42, y + 38 + baseline(26, 36), 0.14 * 26);
+          spacedText(ctx, v.label, X + 42, y + 36 + baseline(32, 40), 0.14 * 32);
           ctx.font = font(800, px);
           ctx.fillStyle = CARD.white;
           spacedText(ctx, v.code, X + 42, y + 82 + baseline(px, 92), 0.06 * px);
@@ -265,7 +265,7 @@ function visualPart(ctx: Ctx, v: CardVisual, tight: number): Part {
 function statsPart(ctx: Ctx, items: { value: string; label: string }[]): Part {
   const cell = ROOM / Math.max(3, items.length);
   return {
-    height: 138,
+    height: 148,
     draw: (y) => {
       rule(ctx, y, 0.22);
       items.forEach((s, i) => {
@@ -274,9 +274,10 @@ function statsPart(ctx: Ctx, items: { value: string; label: string }[]): Part {
         for (ctx.font = font(300, px); ctx.measureText(s.value).width > cell - 20 && px > 34; ctx.font = font(300, px)) px -= 2;
         ctx.fillStyle = CARD.white;
         ctx.fillText(clip(ctx, s.value, cell - 20), x, y + 34 + baseline(60, 68));
-        ctx.font = font(600, 26);
+        let small = 34;
+        for (ctx.font = font(600, small); ctx.measureText(s.label).width > cell - 16 && small > 30; ctx.font = font(600, small)) small -= 1;
         ctx.fillStyle = white(CARD.soft);
-        ctx.fillText(clip(ctx, s.label, cell - 16), x, y + 106 + baseline(26, 32));
+        ctx.fillText(clip(ctx, s.label, cell - 16), x, y + 104 + baseline(small, 44));
       });
     },
   };
@@ -313,6 +314,18 @@ function contentOf(ctx: Ctx, card: ShareCard, tight: number): Part {
   ], CARD.gap);
 }
 
+/** P-24: under the scrim the day sky's sun, warm white in a blue-white glow, looked like a brown stain. It takes the glow's own colour. */
+function softSun(sky: HTMLImageElement): HTMLCanvasElement {
+  const { canvas, ctx } = newCanvas(sky.naturalWidth, sky.naturalHeight);
+  ctx.drawImage(sky, 0, 0);
+  const [x, y, r] = [canvas.width * 0.778, canvas.height * 0.359, canvas.width * 0.09];
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+  for (const [at, alpha] of [[0, 1], [0.7, 1], [1, 0]] as const) glow.addColorStop(at, `rgba(230,255,255,${alpha})`);
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  return canvas;
+}
+
 export type CardOptions = { person?: CardPerson | null; photo?: Backdrop | null };
 
 /** Draws the card and returns it as a PNG. */
@@ -325,10 +338,10 @@ export async function drawShareCard(card: ShareCard, { person = null, photo = nu
   const { canvas, ctx } = newCanvas(CARD_W, CARD_H);
   ctx.textBaseline = 'alphabetic';
   let content = contentOf(ctx, card, 1);
-  for (let tight = 0.95; content.height > CARD_H - CARD.bottom - CONTENT_TOP && tight > 0.5; tight -= 0.05) content = contentOf(ctx, card, tight);
-  const top = CARD_H - CARD.bottom - content.height;
-  drawBackdrop(ctx, CARD_W, CARD_H, photo ?? sky, top, Boolean(photo));
-  await drawTopBar(ctx, CARD_W, card.community ? 'all' : person);
+  for (let tight = 0.95; content.height > CARD_H - STATUS.bottom - CONTENT_TOP && tight > 0.5; tight -= 0.05) content = contentOf(ctx, card, tight);
+  const top = CARD_H - STATUS.bottom - content.height;
+  drawBackdrop(ctx, CARD_W, CARD_H, photo ?? (sky && card.sky === 'day' ? softSun(sky) : sky), top, Boolean(photo), STATUS.top);
+  await drawTopBar(ctx, CARD_W, card.community ? 'all' : person, STATUS.top);
   content.draw(top);
   return toPng(canvas);
 }

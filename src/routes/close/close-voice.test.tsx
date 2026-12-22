@@ -46,7 +46,7 @@ it('Close my day sends a recorded note that was not sent yet, and attaches it', 
   await user.click(await screen.findByRole('radio', { name: /Speak it|Record/ }));
   await user.click(screen.getByRole('button', { name: 'Close my day' }));
   expect(files.uploadFile).toHaveBeenCalledWith(expect.objectContaining({ kind: 'journal_note', seconds: 12 }));
-  expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
+  expect(await screen.findByText('Jazaakumullahu khayran for showing up today.')).toBeTruthy();
   expect(journal.pendingEntries(TEST_USER.id)[0]?.voice_file_id).toBe('voice-1');
 });
 

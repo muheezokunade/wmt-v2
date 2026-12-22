@@ -83,8 +83,8 @@
 .ringPct { position: relative; font-size: var(--fs-small); font-weight: 700; color: var(--ink); }
 
 /* FieldHelp: a label, a "What's this?" on the right, and the explanation under both */
-.help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
-.help > :first-child { flex: 1; }
+.help { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+.help > :first-child { flex: 0 1 auto; }
 .helpButton {
   position: relative;
   padding: 0;

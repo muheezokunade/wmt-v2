@@ -70,6 +70,10 @@
 }
 /* In the designs the line under the big number is short and centred, not the width of the page. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .track { width: min(100%, 15rem); margin-inline: auto; }
+/* N-41: Goals' line, thick enough to read on the sky, in one colour, with a mark for how much of the month has gone. */
+.track.marked { position: relative; height: 6px; overflow: visible; background: color-mix(in srgb, var(--ink) 24%, transparent); }
+.track.marked .fill { background: var(--look-accent-text, var(--accent)); }
+.mark { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
 /* P-31: after the looks' own fill, which it replaces. */
 .fill.fill.good { background: var(--look-accent-text, var(--accent)); }
 .fill.fill.near { background: var(--must); }

@@ -11,6 +11,8 @@ test('Today on a first day: welcome, tomorrow’s plan, city prompt and family p
   await page.goto('/dev/today?new&nocity&at=12:00'); // noon: after 11pm the sample day is locked
   await expect(page.getByText(/^Welcome, Muheez\. Your first day starts tomorrow at Fajr\.$/)).toBeVisible();
   await expect(page.getByText('actions tomorrow')).toBeVisible();
+  // The welcome comes before her buddy and the plan, and in the first screenful.
+  await expect(page.getByRole('region', { name: 'Next step' })).toBeInViewport({ ratio: 0.9 });
   await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).toHaveCount(8);
   // SALAH-LOC: the prompt offers "Use my location", or a city.
   await expect(page.getByText('See prayer times on your day')).toBeVisible();
