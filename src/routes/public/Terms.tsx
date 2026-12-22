@@ -39,7 +39,7 @@ export function Component() {
         <li>While anything is overdue, you can't tick tasks.</li>
         <li>
           <Link to="/rules">Our rules</Link> explain leave (days off you book ahead) and pardons (your buddy asks for a missed day
-          to be forgiven). Comeback mode is a shorter list of actions while you get back on track. A support plan pairs you
+          to be forgiven). Comeback mode puts up to 3 actions first for 3 days; everything else still counts. A support plan pairs you
           with a mentor.
         </li>
       </ul>

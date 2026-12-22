@@ -40,8 +40,8 @@ export function Component() {
       <h3>Technical information</h3>
       <p>
         Security events, device and browser details, error reports, and which devices get your notifications and
-        whether they arrived. We need these to keep the service reliable. We keep sign-in codes, phone numbers and private
-        posts out of our error logs.
+        whether they arrived. We need these to keep the service reliable. We keep sign-in codes and
+        tokens, phone numbers and private posts out of our logs.
       </p>
 
       <h2>How we use information</h2>
@@ -58,7 +58,7 @@ export function Component() {
           <strong>Your Buddy Family sees your day.</strong> The members of your family of ten can see your goals, your daily
           tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
           this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
-          Nobody outside your family sees these details.
+          Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
         </p>
       </div>
       <ul>

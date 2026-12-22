@@ -99,9 +99,9 @@ const info: Record<string, { title: string; body: ReactNode }> = {
         <ol className={s.steps}>
           <li><strong>You send a 5-minute voice note</strong> by 9am the next morning, about what happened and what you’ll change.</li>
           <li><strong>Your buddy sends a 2-minute voice note</strong> by 9am too, to check on you.</li>
-          <li><strong>You give ₦5,000 to a charity you choose</strong> and upload the proof within 3 days. It goes to the charity, not to WMT.</li>
+          <li><strong>You give ₦5,000 to a charity you choose</strong> and upload the proof within 72 hours. It goes to the charity, not to WMT.</li>
         </ol>
-        <p>If any of these is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too.</p>
+        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. The same goes for your buddy and their note.</p>
         <h2>If you need a break</h2>
         <p>
           You get one day off a month, called a leave day. Book it before the day comes. If you missed a day for a good
