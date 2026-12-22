@@ -5,6 +5,7 @@ import type { MemberStore } from '../../lib/offline/types';
 import { useLeavePhone } from './useLeavePhone';
 
 // OFFLINE-5: no connection, and the part of the app that signs out with care was never fetched (stay-signed-in.suite.ts).
+vi.hoisted(() => vi.stubEnv('VITE_OFFLINE', 'true'));
 vi.mock('../../lib/offline/open/leaving', () => { throw new TypeError('Failed to fetch dynamically imported module'); });
 
 it('signing out still works, and removes nothing it couldn’t warn about', async () => {

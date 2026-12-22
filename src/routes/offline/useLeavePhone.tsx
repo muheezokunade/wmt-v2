@@ -22,13 +22,33 @@ export const SEND_FIRST_MS = 8000;
  * `leave(done)` starts it and `sheet` goes on the page. With the switch off it only signs out, as before.
  * `end` is another way to end the sign-in (Sign out everywhere); when that fails, `onFailed` hears of it and nothing is removed.
  */
-export function useLeavePhone(end: () => Promise<void> = signOut): {
+type Leave = {
   leave: (done: () => void, onFailed?: (error: unknown) => void) => Promise<void>;
   /** The same without sending or asking first: for an account that is being deleted. */
   leaveNow: (done: () => void, onFailed?: (error: unknown) => void) => Promise<void>;
   busy: boolean;
   sheet: ReactNode;
-} {
+};
+export const useLeavePhone: (end?: () => Promise<void>) => Leave = import.meta.env.VITE_OFFLINE === 'true' ? useWithStore : useSignOutOnly;
+
+function useSignOutOnly(end: () => Promise<void> = signOut): Leave {
+  const [busy, setBusy] = useState(false);
+  const leave: Leave['leave'] = async (done, onFailed) => {
+    setBusy(true);
+    try {
+      await end();
+      done();
+    } catch (error) {
+      if (!onFailed) throw error;
+      onFailed(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { leave, leaveNow: leave, busy, sheet: null };
+}
+
+function useWithStore(end: () => Promise<void> = signOut): Leave {
   const { store, sender } = useOfflineNow();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState<{ left: WaitingItem[] | null; open: Unfinished[]; done: () => void; onFailed?: (error: unknown) => void } | null>(null);

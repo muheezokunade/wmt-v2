@@ -10,6 +10,7 @@ import { myDayKey } from '../../lib/today';
 import { PhoneLine } from './PhoneLine';
 import { useLeavePhone } from './useLeavePhone';
 
+vi.hoisted(() => vi.stubEnv('VITE_OFFLINE', 'true'));
 const today = new Date().toISOString().slice(0, 10);
 const tick = (id: string, taskId = 'a'): TickSend => ({ kind: 'tick', id, taskId, done: true, spaceId: 's1', day: today, madeAt: Date.now(), attempts: 0 });
 const entry: EntrySend = {
