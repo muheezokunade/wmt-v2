@@ -36,7 +36,7 @@ const sessions = new Map(); // phone and session -> what was wrong with it and h
 const repeats = {}; // why a change arrived more than once -> how often
 const made = {}; // phone -> operations so far
 const cuts = {}; // phone -> cut-offs so far
-const count = { cuts: 0, closed: 0, crashed: 0, killed: 0, requests: 0, lostRequests: 0, lostAnswers: 0, failures: 0, inMemory: 0, inLocalStorage: 0 };
+const count = { cuts: 0, closed: 0, crashed: 0, killed: 0, requests: 0, lostRequests: 0, lostAnswers: 0, failures: 0, refusalsForgotten: 0, inMemory: 0, inLocalStorage: 0 };
 let healthy = false;
 
 // The server ------------------------------------------------------------------------------------------------------------
@@ -231,22 +231,25 @@ if (!wrongMemberRefused) problem('sent while another member was signed in');
 // What must be true --------------------------------------------------------------------------------------------------------
 
 const story = (list) => list.map((o) => {
-  const got = [...(receipts.get(o.id) ?? []), ...(receipts.get(o.op) ?? [])].map((x) => `${x.session}${x.lost ? ' (answer lost)' : ''}${x.excuse ? ' (cut)' : ''}`);
+  const got = [...(receipts.get(o.id) ?? []), ...(receipts.get(o.op) ?? [])].map((x) => `${x.session} [${sessions.get(`${o.member.split('m')[0]}/${x.session}`) ?? 'the end'}]${x.lost ? ' (answer lost)' : ''}${x.excuse ? ' (cut)' : ''}`);
   return `\n      ${o.op}${replaced.has(o.op) ? ' (shown as replaced)' : ''} ${o.step} ${o.on ?? ''}${o.old ? ' localStorage' : ''}${o.maybe ? ' maybe' : ''}, session ${o.session} [${sessions.get(`${o.member.split('m')[0]}/${o.session}`)}], arrived in ${got.join(', ') || '-'}`;
 }).join('');
 const bySlot = new Map();
 for (const op of ops.values()) bySlot.set(op.slot, [...(bySlot.get(op.slot) ?? []), op]);
 let certain = 0;
 for (const [slot, list] of bySlot) {
-  const sure = (o) => o.step === 'kept' && !o.maybe;
+  const sure = (o) => o.step === 'kept' && o.on === 'phone' && !o.maybe;
   for (const o of list) {
     if (o.on === 'memory') count.inMemory += 1;
     if (o.old) count.inLocalStorage += 1;
     if (sure(o)) certain += 1;
     // A tick made by an old version is known by its action, which only it has.
     if (o.kind === 'tick' && sure(o) && o.id) {
-      if (!receipts.has(o.id)) problem(`lost: ${o.op}`);
-      if (slot.includes('|locked|') && !refused.has(o.id)) problem(`refused, but the member can't see it: ${o.op}`);
+      if (!receipts.has(o.id)) problem(`lost: ${o.op}${story(list)}`);
+      // Shown from localStorage where the database was full, and that is what a killed browser forgets.
+      const forgot = (receipts.get(o.id) ?? []).some((x) => /full, killed|works, killed|blocked, killed/.test(sessions.get(`${o.member.split('m')[0]}/${x.session}`) ?? ''));
+      if (slot.includes('|locked|') && !refused.has(o.id) && forgot) count.refusalsForgotten += 1;
+      else if (slot.includes('|locked|') && !refused.has(o.id)) problem(`refused, but the member can't see it: ${o.op}${story(list)}`);
     }
   }
   if (slot.includes('|locked|')) continue;

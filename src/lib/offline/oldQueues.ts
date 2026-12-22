@@ -81,10 +81,12 @@ const asideKey = (memberId: string, rev: string) => `${ASIDE}${memberId}:${rev}`
 
 /**
  * What is kept under a key of its own: a piece of work that waits (`item`), or a note that one is finished with here
- * (`gone`), because it was moved, or sent without the database. What was sent keeps its `item` in the note until the
- * database has heard: the same tick, or an older entry for that day, may wait in there and must not go out after it.
+ * (`gone`), because it was moved, or sent without the database. What was sent says so in the note until the database has
+ * heard: the same tick, or an older entry for that day, may wait in there and must not go out after it. The note takes
+ * the place of the item in one write, and is shorter, so it fits on a full phone. An entry's words are not in it.
  */
-type Aside = { rev: string; n: number; item?: Item; gone?: number };
+type Aside = { rev: string; n: number; item?: Item; gone?: number; sent?: Sent };
+type Sent = Pick<TickSend, 'kind' | 'day' | 'taskId' | 'done' | 'madeAt'> | Pick<EntrySend, 'kind' | 'spaceId' | 'day' | 'madeAt'>;
 
 function aside(memberId: string): Aside[] {
   const start = asideKey(memberId, '');
@@ -119,11 +121,11 @@ export function oldItems(memberId: string): Item[] {
     ...[...old.filter(is('tick')), ...waiting.filter(is('tick'))].sort((x, y) => x.send.madeAt - y.send.madeAt),
     ...waiting.filter(is('entry')),
     // Not after a newer one for that day.
-    ...old.filter(is('entry')).map((i): Item => (own.some((x) => x.item && !x.item.refused && sameDay(x.item.send, i.send)) ? { ...i, refused: { reason: 'replaced', at: Date.now() } } : i)),
+    ...old.filter(is('entry')).map((i): Item => (own.some((x) => (x.sent && sameDay(x.sent, i.send)) || (x.item && !x.item.refused && sameDay(x.item.send, i.send))) ? { ...i, refused: { reason: 'replaced', at: Date.now() } } : i)),
   ];
 }
 
-const sameDay = (a: Send, b: Send) => a.kind === 'entry' && b.kind === 'entry' && a.spaceId === b.spaceId && a.day === b.day;
+const sameDay = (a: Send | Sent, b: Send | Sent) => a.kind === 'entry' && b.kind === 'entry' && a.spaceId === b.spaceId && a.day === b.day;
 
 /** Puts one aside, or puts it in place of the version with the same `rev`. Throws when the phone refuses. */
 export function putAside(memberId: string, item: Item): void {
@@ -134,14 +136,29 @@ export function putAside(memberId: string, item: Item): void {
   if (!item.refused) for (const x of there) if (x.item && !x.gone && !x.item.refused && x.rev !== item.rev && sameDay(x.item.send, item.send)) window.localStorage.removeItem(asideKey(memberId, x.rev));
 }
 
+/** One more try without a clear answer, for what has a key of its own. Changes nothing else, and never brings one back. */
+export function triedAside(memberId: string, rev: string): void {
+  const one = aside(memberId).find((x) => x.rev === rev && x.item && !x.gone);
+  if (one?.item) keep(memberId, { ...one, item: { ...one.item, send: { ...one.item.send, attempts: one.item.send.attempts + 1 } } });
+}
+
 /** What was sent without the database, for it to hear about. */
-export const sentWithout = (memberId: string): Array<{ item: Item; at: number }> => aside(memberId).flatMap((x) => (x.item && x.gone ? [{ item: x.item, at: x.gone }] : []));
+export const sentWithout = (memberId: string): Array<{ rev: string; sent: Sent; at: number }> => aside(memberId).flatMap((x) => (x.sent && x.gone ? [{ rev: x.rev, sent: x.sent, at: x.gone }] : []));
+
+/** Notes that it was sent, in place of the item itself. True if it was here. */
+export function noteSent(memberId: string, { rev, send }: Item, at: number, evenIfNew: boolean): boolean {
+  const here = window.localStorage.getItem(asideKey(memberId, rev)) !== null || listed(memberId).some((i) => i.rev === rev);
+  if (!here && !evenIfNew) return false;
+  const { kind, day, madeAt } = send;
+  keep(memberId, { rev, n: 0, gone: at, sent: kind === 'tick' ? { kind, day, taskId: send.taskId, done: send.done, madeAt } : { kind, day, spaceId: send.spaceId, madeAt } });
+  return here;
+}
 
 /**
  * These are finished with here. What had a key of its own is removed; what is in the old lists is noted as gone, and
- * leaves them later (tidyLists). With `sent`, it is remembered until the database has heard. True if any was there.
+ * leaves them later (tidyLists). True if any was there.
  */
-export function dropOld(memberId: string, revs: ReadonlySet<string>, sent?: { item: Item; at: number }): boolean {
+export function dropOld(memberId: string, revs: ReadonlySet<string>): boolean {
   if (!revs.size) return false;
   const inLists = new Set(listed(memberId).map((i) => i.rev));
   let found = false;
@@ -150,8 +167,7 @@ export function dropOld(memberId: string, revs: ReadonlySet<string>, sent?: { it
     const now = window.localStorage.getItem(key);
     found ||= now !== null || inLists.has(rev);
     try {
-      if (sent) keep(memberId, { rev, n: 0, item: sent.item, gone: sent.at });
-      else if (inLists.has(rev)) keep(memberId, { rev, n: 0, gone: Date.now() });
+      if (inLists.has(rev)) keep(memberId, { rev, n: 0, gone: Date.now() });
       else if (now !== null) window.localStorage.removeItem(key);
     } catch {
       // No room for the note. Taking it out needs none.
@@ -181,7 +197,7 @@ export function tidyLists(memberId: string): void {
   const notes = aside(memberId).filter((x) => x.gone);
   if (!notes.length) return;
   takeOut(memberId, new Set(notes.map((x) => x.rev)));
-  for (const x of notes) if (!x.item && Date.now() - (x.gone ?? 0) > NOTE_MS) window.localStorage.removeItem(asideKey(memberId, x.rev));
+  for (const x of notes) if (!x.sent && Date.now() - (x.gone ?? 0) > NOTE_MS) window.localStorage.removeItem(asideKey(memberId, x.rev));
 }
 
 /** Everything of this member's, at once. */
