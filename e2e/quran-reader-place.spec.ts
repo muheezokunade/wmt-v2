@@ -10,7 +10,7 @@ test('returns to the last ayah and manages a private bookmark separately from re
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('region', { name: 'Mushaf page 1' })).toBeVisible();
   await page.locator('[data-ayah-end][data-key="1:2"]').first().click() /* G-15c c1: the ayah number opens the sheet */;
-  const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
+  const sheet = page.getByRole('dialog', { name: 'Al-Fatihah, ayah 2' });
   await sheet.getByRole('button', { name: 'Bookmark' }).click();
   await expect(sheet.getByRole('button', { name: 'Bookmark' })).toHaveAttribute('aria-pressed', 'true');
   await sheet.getByRole('button', { name: 'Close' }).click();

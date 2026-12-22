@@ -2,7 +2,8 @@ import { useCallback, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, SubHeader, TabHeader, Tabs } from '../../components/ui';
 import { CircleChecks, CircleWorkspace } from '../quran/Circle';
-import { QuranPersonal, QuranRevision } from '../quran/Personal';
+import { QuranPersonal } from '../quran/Personal';
+import { LogRevision, QuranRevision } from '../quran/Revision';
 import { SAMPLE_CARDS, SAMPLE_PERSON, askedForCards } from './shareCardSamples';
 import { ReaderIndex } from '../quran/ReaderIndex';
 import { pageForAyah, readerPage } from '../../lib/quranIndex';
@@ -92,7 +93,8 @@ export function Component() {
       if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
         position: index + 1, arabic: word, meaning: 'Preview meaning ' + (index + 1), audio: null,
       })) } as T;
-      return { text: 'Preview translation for the card layout.', language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
+      // ?long=1: a translation about as long as the longest there is.
+      return { text: 'Preview translation for the card layout. '.repeat(search.get('long') === '1' ? 50 : 1).trim(), language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
     };
     return <>
       <SubHeader title="Share card preview" backTo="/dev/quran" />
@@ -105,7 +107,8 @@ export function Component() {
     const from = search.get('from');
     return <Memorise initialPage={practice?.firstPage ?? readerPage(search.get('page')) ?? 1}
       backTo={from === 'reader' ? '/dev/quran/read' : from === 'revision' ? '/dev/quran/revision' : '/dev/quran'}
-      range={practice} load={readerPreview} />;
+      range={practice} load={readerPreview}
+      after={search.get('log') && <LogRevision log={logs.find((log) => log.id === search.get('log')) ?? logs[0]!} today={progress.today} save={save} />} />;
   }
   if (screen === 'index') return <ReaderIndex readerTo="/dev/quran/read" />;
   if (screen === 'read') return <MushafReader key={String(tracked) + ':' + bookmark + ':' + page + ':' + ayah} indexTo="/dev/quran/index"
@@ -128,7 +131,7 @@ export function Component() {
       <div className={s.body}>
         {screen === 'revision' ? <QuranRevision progress={progress} logs={logs} user="0" save={save} memoriseTo="/dev/quran/memorise"
             savedAyahs={[{ ayah_key: "1:2", page: 1 }]} />
-          : <CircleChecks circle={circle} details={details} user="0" save={save} />}
+          : <CircleChecks circle={circle} details={details} user="0" save={save} readerTo="/dev/quran/read" />}
       </div>
       <BottomNav />
     </div>
