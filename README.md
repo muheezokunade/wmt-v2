@@ -201,3 +201,15 @@ No closing time on the arc, no "Start excused days".
 ![](spaces-exit/2-closing.png)
 
 ![](spaces-exit/3-leaving.png)
+
+## The home page, store and legal pages (before, then after)
+
+![](web/home-390.png)
+
+![](web/home-820.png)
+
+![](web/home-1440.png)
+
+![](web/store.png)
+
+![](web/terms-1440.png)
