@@ -55,7 +55,7 @@ export function Learn() {
   const navigate = useNavigate();
   if (learn.isPending) return <div className={s.body}><ScreenSkeleton label="Loading your courses" hero={false} rows={4} /></div>;
   if (learn.isError || !learn.data) return <p className={s.body} role="alert">Could not load your courses.</p>;
-  if (!learn.data.enabled) return <p className={s.body}>Learn is unavailable in this Space.</p>;
+  if (!learn.data.enabled) return <p className={s.body}>Learn is unavailable in this group.</p>;
   const save: Save = async (action, args) => {
     const id = await learnWrite(action, { ...args, p_space: learn.space });
     await client.invalidateQueries({ queryKey: learn.queryKey });

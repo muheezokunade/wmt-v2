@@ -33,8 +33,8 @@ export function AdminNav() {
           {l.label}
         </NavLink>
       ))}
-      {settings && <NavLink to="/admin/space" className={s.adminLink}>Space settings</NavLink>}
-      {platform && <NavLink to="/admin/platform" className={s.adminLink}>All Spaces</NavLink>}
+      {settings && <NavLink to="/admin/space" className={s.adminLink}>Group settings</NavLink>}
+      {platform && <NavLink to="/admin/platform" className={s.adminLink}>All groups</NavLink>}
       <NavLink to="/community/moderation" className={s.adminLink}>Moderation queue</NavLink>
       <NavLink to="/you" end className={`${s.adminLink} ${s.adminBack}`}>Back to the app</NavLink>
     </nav>

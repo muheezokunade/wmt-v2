@@ -51,7 +51,7 @@ describe('Admin → Problems (Dec-58)', () => {
 
   it('is for owners and admins only', async () => {
     renderApp('/admin/problems');
-    expect(await screen.findByText('Only the Space owner and admins can read problem reports.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can read problem reports.')).toBeTruthy();
   });
 
   it('lists what to look at, with the screen and version, and marks one handled', async () => {

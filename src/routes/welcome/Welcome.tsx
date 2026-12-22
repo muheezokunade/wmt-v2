@@ -150,7 +150,7 @@ export function Component() {
       <Frame step={1}>
         {fromOldApp ? (
           <>
-            <h1 className={s.title}>Welcome to the new WMT.</h1>
+            <h1 className={s.title}>Welcome back to WMT.</h1>
             <p className={s.lead}>Your goals, days, coins and belt came with you. Check a few things first.</p>
           </>
         ) : (
@@ -439,7 +439,7 @@ export function Component() {
   return (
     <Frame step={6} onBack={back}>
       <h1 className={s.title}>One final connection.</h1>
-      <p className={s.lead}>Meet the ten people who&apos;ll notice when you go quiet.</p>
+      <p className={s.lead}>Meet the people who&apos;ll notice when you go quiet.</p>
       {family.data ? (
         <section className={s.family} aria-label={familyTitle(family.data.name)}>
           <div className={s.familyLabel}>YOUR FAMILY</div>
@@ -465,7 +465,7 @@ export function Component() {
       <section className={s.next} aria-labelledby="welcome-next">
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
         <ul className={s.nextList}>
-          {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
+          {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
           <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>
         </ul>
         <WatchHow id="02-today" label={`Watch: your day on Today (${lengthLabel(howTo('02-today')?.seconds ?? 0)})`} />

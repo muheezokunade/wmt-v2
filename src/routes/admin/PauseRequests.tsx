@@ -154,7 +154,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Pause requests" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can see pause requests.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can see pause requests.</p>
       </>
     );
   }

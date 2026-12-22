@@ -101,7 +101,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
         <summary>Manage members</summary>
         {details.members.filter((m) => m.member_status === 'pending').map((request) =>
           <div key={request.user_id} className={s.block}>
-            <p>{request.first_name || 'A Space member'} asked to join.</p>
+            <p>{request.first_name || 'A member'} asked to join.</p>
             <div className={s.actions}>{[true, false].map((approve) => <QuranForm key={String(approve)} button={approve ? 'Accept request' : 'Decline request'}
               save={() => send('review_quran_join', { p_user: request.user_id, p_approve: approve })} />)}</div>
           </div>)}
@@ -142,7 +142,7 @@ export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]
         if (typeof id === 'string') onSelect(id);
         setCreating(false);
       }}>
-        <Field label="Circle name" help="Other members of this Space can find the circle by this name.">
+        <Field label="Circle name" help="Other members of this group can find the circle by this name.">
           {(id) => <input id={id} name="name" maxLength={80} required />}
         </Field>
         <Field label="Weekly circle goal (optional)" help="A shared practice members can mark done each week.">

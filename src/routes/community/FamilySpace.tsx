@@ -73,11 +73,11 @@ export function Component() {
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
         {space.role === 'owner' || space.role === 'admin' ? (
           <p className={s.empty}>
-            You&apos;re not in a Buddy Family. Admins can see every family in{' '}
+            You&apos;re not in a family. Admins can see every family in{' '}
             <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
           </p>
         ) : (
-          <p className={s.empty}>We'll match you with a buddy family within 24 hours.</p>
+          <p className={s.empty}>We'll match you with a family within 24 hours.</p>
         )}
       </>
     );

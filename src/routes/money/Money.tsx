@@ -25,7 +25,7 @@ export function MoneyWorkspace({ overview = false }: { overview?: boolean }) {
 
   if (query.isPending) return <p className={s.body} role="status">Loading Money…</p>;
   if (query.isError) return <p className={s.body} role="alert">Could not load Money.</p>;
-  if (!money) return <p className={s.body}>Money is unavailable in this Space.</p>;
+  if (!money) return <p className={s.body}>Money is unavailable in this group.</p>;
   if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} donations={<DonationSection />} />;
   if (screen === 'budget') return <MoneyBudget key={money.month} money={money} back={back} save={save} />;
   if (screen === 'plan') return <MoneyPlan key={money.month} money={money} back={back} save={save} />;

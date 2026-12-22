@@ -146,8 +146,8 @@ const scenes = [
     to: '/rules',
   },
   {
-    title: 'Ten people in your corner',
-    sub: 'Your Buddy Family notices when you go quiet, and celebrates when you win.',
+    title: 'Nine people in your corner',
+    sub: 'Your family notices when you go quiet, and celebrates when you win.',
     art: 'family',
     button: 'Join WMT 2027',
     other: 'How families work',

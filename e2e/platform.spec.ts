@@ -28,14 +28,14 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    await expect(page.getByText('5 Spaces, 282 members. 1 asking for a price.')).toBeVisible();
+    await expect(page.getByText('5 groups, 282 members. 1 asking for a price.')).toBeVisible();
     await expect(page.getByRole('button', { name: /We Move Tomorrow/ })).toHaveCount(0);
-    await check('list', 'All Spaces');
+    await check('list', 'All groups');
     await page.getByRole('button', { name: 'Approve the price: Sample Circle' }).click();
     await page.getByRole('button', { name: 'Pause: Sample Friends' }).click();
     await page.getByRole('button', { name: 'Pause it' }).click();
     await expect(page.getByText('Say why, in a few words.')).toBeVisible();
-    await check('asking', 'All Spaces');
+    await check('asking', 'All groups');
     await page.goto('/dev/you/membership?notice');
     await expect(page.getByText(/You’re never charged unless you pay\./)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Cancel membership' })).toBeVisible();

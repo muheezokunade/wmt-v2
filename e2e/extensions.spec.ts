@@ -22,7 +22,7 @@ test('Extensions: a member asks for more time; the owner decides, an admin only 
   await checkScreen(page, testInfo, seen, 'extensions', 'Extensions');
 
   await page.goto('/dev/you/extensions?admin');
-  await expect(page.getByText('Only the Space owner can decide.').first()).toBeVisible();
+  await expect(page.getByText('Only the group owner can decide.').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
 });
 

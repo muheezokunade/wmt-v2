@@ -168,7 +168,7 @@ export function Component() {
         <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
           aria-describedby="pause-reason-help" onChange={(e) => setReason(e.target.value)} />
         <p id="pause-reason-help" className={s.help}>
-          At least {MIN_REASON} characters. Only the Space&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
+          At least {MIN_REASON} characters. Only the group&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
         </p>
 
         <label className={s.h2} htmlFor="pause-photo" style={{ display: 'block' }}>

@@ -119,7 +119,7 @@ describe('Weekly review page (G-WR)', () => {
   it('says it isn\'t on when the Space has it off', async () => {
     const view = renderApp('/goals/week');
     view.queryClient.setQueryData(KEY, { enabled: false });
-    expect(await screen.findByText(/isn.t on in this Space yet/)).toBeTruthy();
+    expect(await screen.findByText(/isn.t on in this group yet/)).toBeTruthy();
   });
 });
 

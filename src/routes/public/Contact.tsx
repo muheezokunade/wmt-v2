@@ -25,7 +25,7 @@ export function Component() {
       </div>
       <h2>Members</h2>
       <p>
-        Message the WMT admin team in the official WMT community on WhatsApp, or ask your Buddy Family lead to pass your
+        Message the WMT admin team in the official WMT community on WhatsApp, or ask your family lead to pass your
         question on. For anything about your account, payments, a missed day or your data, the admins can look up your records
         and help.
       </p>

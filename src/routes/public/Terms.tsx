@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="For the new WMT app. Last updated 1 December 2026."
+      meta="Last updated 1 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -45,7 +45,7 @@ export function Component() {
         cannot be bought or exchanged for money.
       </p>
 
-      <h2>Your Buddy Family</h2>
+      <h2>Your family</h2>
       <p>
         You'll be part of a family of ten. Your family can see your goals, daily tasks, day results, streak and status, as the{' '}
         <Link to="/privacy">Privacy notice</Link> explains. Your buddy is always the same gender as you.

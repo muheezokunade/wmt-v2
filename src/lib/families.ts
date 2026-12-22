@@ -116,10 +116,10 @@ export function useFamiliesAdmin(spaceId: string) {
 }
 
 const FAILURES: Record<string, string> = {
-  not_allowed: 'Only the Space owner and admins can build families.',
+  not_allowed: 'Only the group owner and admins can build families.',
   family_full: 'That family already has ten members.',
   already_in_a_family: 'That member is already in a family.',
-  not_a_member: "That person isn't an active member of this Space.",
+  not_a_member: "That person isn't an active member of this group.",
   mixed_gender_buddies: 'Buddies must both be brothers or both be sisters.',
   gender_unknown: "One of them hasn't said brother or sister yet.",
   not_in_family: 'Both must be in this family.',
