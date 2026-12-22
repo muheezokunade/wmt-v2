@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { hasMember, signIn, watch } from './support';
+import { canTick as tickable, hasMember, showDone, signIn, watch } from './support';
 import { installReaderSamples } from './local/reader';
 
 // G-15 and G-16 acceptance on a PR preview, signed in as the staging e2e member (not /dev).
@@ -40,8 +40,7 @@ async function startAt(page: Page, target: number) {
 async function untickReading(page: Page): Promise<boolean> {
   await page.goto('/today');
   const action = page.getByRole('checkbox', { name: READING_ACTION });
-  await expect(action).toBeVisible();
-  if (await action.isDisabled()) return false;
+  if (!(await tickable(page, action))) return false;
   if ((await action.getAttribute('aria-checked')) === 'true') {
     await action.click();
     await page.getByRole('dialog').getByRole('button', { name: 'Yes, uncheck it' }).click();
@@ -116,6 +115,7 @@ test.describe('Qur’an reader as a member (G-15, G-16)', () => {
       await page.screenshot({ path: `test-results/screens/390/reading-goal-${mode}.png` });
       if (canTick) {
         await page.goto('/today');
+        await showDone(page);
         await expect(page.getByRole('checkbox', { name: READING_ACTION }), `${mode}: Done reading ticks the linked action`)
           .toHaveAttribute('aria-checked', 'true');
       }
