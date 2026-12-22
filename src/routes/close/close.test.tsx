@@ -67,9 +67,9 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByText('Walk 6,000 steps')).toBeTruthy();
     await user.click(screen.getByRole('switch', { name: /My buddy \(Halimah\)/ }));
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
-    expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
-    expect(screen.getByText('4 days of gratitude')).toBeTruthy();
-    expect(journal.pendingEntries()[0]?.share_with).toEqual(['buddy']);
+    expect(await screen.findByText('Jazaakumullahu khayran for showing up today.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/^Saved\..* 4 days of gratitude\.$/);
+    expect(journal.pendingEntries(TEST_USER.id)[0]?.share_with).toEqual(['buddy']);
     // D-18: the past entries are on the thanks screen too.
     expect(screen.getByRole('heading', { name: 'Your past entries' })).toBeTruthy();
     // Live bug (4 Dec): the list kept yesterday's state; today's entry must be fetched in.
@@ -80,6 +80,28 @@ describe('Close your day (D-04)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['my-belt', TEST_SPACE.id] });
   });
 
+  it('M-12: an empty form can\'t be closed; one answer is enough, and it says what really happened', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-10T20:40:00Z') });
+    try {
+      const user = userEvent.setup();
+      vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: null, offline: false, refused: 0 });
+      open();
+      const button = await screen.findByRole('button', { name: 'Close my day' });
+      expect(button.hasAttribute('disabled')).toBe(true);
+      expect(screen.getByText('Answer at least one question to close your day.')).toBeTruthy();
+      await user.type(screen.getByLabelText('One thing you are grateful for'), '   ');
+      expect(button.hasAttribute('disabled')).toBe(true);
+      await user.click(screen.getByRole('radio', { name: 'Hard' }));
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(screen.queryByText('Answer at least one question to close your day.')).toBeNull();
+      await user.click(button);
+      expect((await screen.findByRole('status')).textContent).toBe('Saved. You can still tick until 11:00pm.');
+      expect(screen.queryByText(/Your day is closed/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes offline: saved on the phone, synced later', async () => {
     const user = userEvent.setup();
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 0, streak: null, offline: true, refused: 0 });
@@ -87,8 +109,8 @@ describe('Close your day (D-04)', () => {
     await user.type(await screen.findByLabelText('One thing you are grateful for'), 'Sleep');
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
     expect(await screen.findByText("Saved on this phone. It'll sync when you're back online.")).toBeTruthy();
-    await waitFor(() => expect(journal.pendingEntries()).toHaveLength(1));
-    expect(journal.pendingEntries()[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
+    await waitFor(() => expect(journal.pendingEntries(TEST_USER.id)).toHaveLength(1));
+    expect(journal.pendingEntries(TEST_USER.id)[0]).toMatchObject({ day: '2027-03-10', gratitude: 'Sleep', share_with: [] });
   });
 
   it('keeps what was typed across a refresh', async () => {

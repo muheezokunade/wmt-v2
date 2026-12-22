@@ -10,7 +10,7 @@
   display: grid; place-items: center; font-size: 1.5rem; font-weight: 700;
 }
 .stats { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
-.statValue { font-size: 1.25rem; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.statValue { font-size: 1.25rem; font-weight: 700; }
 .statLabel { font-size: 0.8125rem; color: var(--ink-muted); }
 .name { margin-top: 12px; font-size: var(--fs-row); font-weight: 700; }
 .since { font-size: var(--fs-meta); color: var(--ink-muted); }
@@ -18,7 +18,7 @@
 .belt { padding: 24px 0 4px; }
 .beltHead { display: flex; align-items: baseline; justify-content: space-between; }
 .beltHead h2 { margin: 0; font-size: var(--fs-subtitle); font-weight: 700; }
-.beltHead span { font-size: var(--fs-meta); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.beltHead span { font-size: var(--fs-meta); color: var(--ink-muted); }
 .bars { margin-top: 14px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .bar { height: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .barFill { height: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 2px; }
@@ -34,13 +34,27 @@
 
 /* Settings */
 .section { margin-top: 28px; }
-.section h2 { margin: 0 0 6px; font-size: var(--fs-subtitle); font-weight: 700; }
+.section :is(h2, h3) { margin: 0 0 6px; font-size: var(--fs-subtitle); font-weight: 700; }
 .label { display: block; margin: 14px 0 8px; font-size: 0.8125rem; font-weight: 700; color: var(--ink-muted); }
 .input {
   width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1px solid var(--field-border);
   border-radius: var(--radius-button); background-color: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
 }
 .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* M-19 (UX audit): Settings in four cards, a line between the settings in each. */
+.card {
+  margin-top: 16px; padding: 18px 16px; border-radius: var(--look-card-radius, var(--radius-button));
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)), var(--look-card-shadow, 0 0 0 0 transparent);
+}
+.cardTitle { margin: 0; font-size: var(--fs-title); line-height: 1.25; font-weight: 700; }
+.card .section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.card .cardTitle + .section { margin-top: 14px; padding-top: 0; border-top: 0; }
+.card .section > div:last-child { border-bottom: 0; } /* the next setting has its own line */
+.card .section h3 { font-size: var(--fs-row); }
+.labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.saved { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; line-height: 1rem; font-weight: 600; color: var(--ink-soft); }
+/* A 44 px target that takes no more room than its line. */
+.retry { margin: -12px 0 -12px 4px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .help { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .actions { margin-top: 12px; display: grid; gap: 10px; }
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
@@ -107,7 +121,7 @@
 .week { margin-bottom: 16px; padding: .875rem; background: var(--surface); border-radius: var(--look-card-radius); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
 .weekHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .weekHead h2 { margin: 0; font-size: var(--fs-label); line-height: 1rem; font-weight: var(--fw-label); letter-spacing: var(--ls-label); color: var(--look-label); }
-.weekHead span { font-size: var(--fs-meta); color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
+.weekHead span { font-size: var(--fs-meta); color: var(--ink-muted); }
 .weekDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; text-align: center; }
 .weekDays li { position: relative; }
 .weekBox { display: grid; place-items: center; height: 32px; border-radius: 8px; background: var(--look-box); box-shadow: inset 0 0 0 1px var(--look-card-border); }
@@ -141,7 +155,6 @@
 .payChoice { display: grid; gap: 8px; margin-top: 16px; }
 .payChoice > button { min-height: 52px; font-size: 1.0625rem; font-weight: 700; border-radius: 12px; }
 .payOff { margin: 0; font-size: var(--fs-meta); color: var(--ink-soft); text-align: center; }
-.finePrint { margin: 0; font-size: .75rem; color: var(--ink-muted); text-align: center; }
 
 /* SALAH-LOC: prayer times from her location, in Settings. */
 .locationNow { display: grid; gap: 4px; justify-items: start; }

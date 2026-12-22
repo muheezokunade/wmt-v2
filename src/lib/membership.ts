@@ -1,3 +1,4 @@
+import type { Read } from './loaded';
 import { useQuery } from '@tanstack/react-query';
 import { accessToken, freshAccessToken } from './auth';
 import { supabase } from './supabase';
@@ -21,13 +22,20 @@ export type Subscription = {
 };
 export type Plan = { amount_kobo: number; currency: string; interval_months: number; trial_days: number };
 export type Card = { card_brand: string | null; last4: string | null; channel: string };
-export type PaymentRow = { id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null };
-export type Membership = { subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[] };
+export type PaymentRow = {
+  id: string; amount_kobo: number; currency: string; paid_at: string | null; channel: string | null;
+  reference?: string; kind?: 'membership' | 'early_exit' | 'other';
+};
+export type Membership = {
+  subscription: Subscription | null; plan: Plan | null; card: Card | null; payments: PaymentRow[];
+  /** They had a membership here that has ended: there's no second free trial. */
+  ended?: boolean;
+};
 
 export const membershipKey = (spaceId: string, userId: string) => ['membership', spaceId, userId] as const;
 
 /** Where a membership stands: all Today needs. */
-export type MembershipNow = Omit<Membership, 'payments'>;
+export type MembershipNow = Omit<Membership, 'payments' | 'ended'>;
 
 export async function fetchMembershipNow(spaceId: string, userId: string): Promise<MembershipNow> {
   const db = supabase();
@@ -54,14 +62,15 @@ export async function fetchMembershipNow(spaceId: string, userId: string): Promi
 /** With her last payments, for You › Membership. */
 export async function fetchMembership(spaceId: string, userId: string): Promise<Membership> {
   const db = supabase();
-  const [now, payments] = await Promise.all([
+  const [now, payments, ended] = await Promise.all([
     fetchMembershipNow(spaceId, userId),
-    db.from('payments').select('id, amount_kobo, currency, paid_at, channel')
+    db.from('payments').select('id, amount_kobo, currency, paid_at, channel, reference, kind')
       .eq('space_id', spaceId).eq('user_id', userId).eq('status', 'success')
       .order('paid_at', { ascending: false }).limit(12),
+    db.from('subscriptions').select('id').eq('space_id', spaceId).eq('user_id', userId).eq('status', 'ended').limit(1),
   ]);
-  if (payments.error) throw payments.error;
-  return { ...now, payments: (payments.data as PaymentRow[] | null) ?? [] };
+  for (const r of [payments, ended]) if (r.error) throw r.error;
+  return { ...now, payments: (payments.data as PaymentRow[] | null) ?? [], ended: Boolean(ended.data?.length) };
 }
 
 export function useMembership(spaceId: string, userId: string | null) {
@@ -77,6 +86,11 @@ export function useMembership(spaceId: string, userId: string | null) {
  * that copy is the newer one and wins, so Today never says "renew" to someone who has just paid.
  */
 export function useMembershipNow(spaceId: string, userId: string | null, enabled = true): MembershipNow | undefined {
+  return useMembershipNowRead(spaceId, userId, enabled).data;
+}
+
+/** B-01: the same read, with whether it failed, so Today can say it couldn't load rather than show nothing. */
+export function useMembershipNowRead(spaceId: string, userId: string | null, enabled = true): { data: MembershipNow | undefined; read: Read } {
   const key = membershipKey(spaceId, userId ?? 'none');
   const full = useQuery({ queryKey: key, enabled: false, queryFn: () => fetchMembership(spaceId, userId as string) });
   const now = useQuery({
@@ -84,7 +98,8 @@ export function useMembershipNow(spaceId: string, userId: string | null, enabled
     enabled: Boolean(userId) && enabled && !(full.data && Date.now() - full.dataUpdatedAt < 60_000),
     queryFn: () => fetchMembershipNow(spaceId, userId as string),
   });
-  return full.data && full.dataUpdatedAt >= now.dataUpdatedAt ? full.data : now.data;
+  const data = full.data && full.dataUpdatedAt >= now.dataUpdatedAt ? full.data : now.data;
+  return { data, read: { data, isError: now.isError, fetchStatus: now.fetchStatus, refetch: now.refetch } };
 }
 
 // Cancelling (PAY-06, DEC-23) ------------------------------------------------------------------
@@ -325,15 +340,10 @@ export function perMonthKobo(plan: Pick<PlanOption, 'months' | 'amount_kobo'>): 
   return Math.round(plan.amount_kobo / plan.months / 100) * 100;
 }
 
-/**
- * Against paying monthly for the same months: "Save 10%", or "2 months free" when it is exactly that.
- * Null when it saves nothing.
- */
+/** Against paying monthly for the same months: "Save 10%", the same way on every plan (N-98). Null when it saves nothing. */
 export function planSaving(plan: Pick<PlanOption, 'months' | 'amount_kobo'>, monthlyKobo: number): string | null {
   const full = monthlyKobo * plan.months;
   if (plan.months === 1 || monthlyKobo <= 0 || plan.amount_kobo >= full) return null;
-  const free = (full - plan.amount_kobo) / monthlyKobo;
-  if (Number.isInteger(free)) return `${free} month${free === 1 ? '' : 's'} free`;
   return `Save ${Math.round((1 - plan.amount_kobo / full) * 100)}%`;
 }
 

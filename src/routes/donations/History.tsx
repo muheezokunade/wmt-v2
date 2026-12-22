@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { LoadError, Button, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { dateLabel, donationNaira, useMissedDonations, type DonationData } from '../../lib/missedDonations';
 import s from './Donations.module.css';
 
@@ -14,8 +15,8 @@ export function DonationHistoryView({ data, page, onPage, back, upload }: {
     <div className={s.body}>
       {data.history.length ? <div className={s.lookGroup}>{data.history.map((item) => (
         <Row key={item.id} title={'Missed day · ' + dateLabel(item.day)}
-          subline={status[item.status] + (item.proof_date ? ' · Proof sent ' + dateLabel(item.proof_date) : '')}
-          value={donationNaira(item.amount_kobo)} to={item.status === 'open' ? upload(item.id) : undefined} />
+          subline={(item.status === 'open' ? <span className={s.needed}>{status.open}</span> : status[item.status] + (item.proof_date ? ' · Proof sent ' + dateLabel(item.proof_date) : ''))}
+          value={item.status === 'open' ? <span className={s.open}>{donationNaira(item.amount_kobo)}<ChevronIcon /></span> : donationNaira(item.amount_kobo)} to={item.status === 'open' ? upload(item.id) : undefined} />
       ))}</div> : <p>No missed-day donations yet.</p>}
       {(page > 1 || data.more) && <nav className={s.paging} aria-label="Donation history pages">
         <Button variant="secondary" disabled={page === 1} onClick={() => onPage(page - 1)}>Previous</Button>

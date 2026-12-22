@@ -15,7 +15,7 @@ import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNow } from '../../lib/membership';
+import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
@@ -141,7 +141,7 @@ export function Component() {
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
-  const membership = useMembershipNow(space.id, userId, later);
+  const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
   const buddy = myBuddy(query.data?.family);
@@ -228,7 +228,7 @@ export function Component() {
       }
       setNotice(
         paused
-          ? "A tick wasn't saved: that Space is paused, and days don't count while it is."
+          ? "A tick wasn't saved: that group is paused, and days don't count while it is."
           : blockedTick
           ? blockedNotice(owed)
           : result.refused.some((r) => r.reason === 'day_locked')
@@ -304,7 +304,8 @@ export function Component() {
   const afterIsha = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= (prayers ? prayers.isha : 20);
   const bonus = afterIsha ? (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done })) : [];
 
-  if (!data) {
+  // An empty day waits for tomorrow's plan too, so the welcome doesn't push the page down when it arrives.
+  if (!data || (tomorrow.isLoading && tomorrow.failureCount === 0)) {
     return (
       <>
         <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
@@ -349,7 +350,10 @@ export function Component() {
   }
 
   let subline: string;
-  if (locked) {
+  // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
+  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes".
+  const nothingToCount = total === 0 && !data.result;
+  if (locked && !nothingToCount) {
     const r = data.result?.status;
     subline =
       r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
@@ -445,7 +449,7 @@ export function Component() {
     });
   }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
-  if (preview && tmr?.first_day && !locked) {
+  if (preview && tmr?.first_day && (!locked || nothingToCount)) {
     const first = profile.data?.first_name;
     cards.push({
       id: 'first-day',
@@ -525,8 +529,35 @@ export function Component() {
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
   const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
+  // On her first day the welcome comes right under the dial: it says what the screen is, so she reads it first.
+  const welcoming = card?.id === 'first-day';
+  const nextStep = card && !urgent && (
+    <section className={s.card} aria-label="Next step">
+      <p className={s.cardText}>{card.text}</p>
+      <div className={s.cardActions}>
+        {card.action?.to ? (
+          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+        ) : card.action ? (
+          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+        ) : null}
+        {sleptOffDay && card.id.startsWith('miss:') && userId && (
+          <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
+        )}
+        <Button
+          variant="soft"
+          onClick={() => {
+            hideForToday(data.day, card.id);
+            setHidden((h) => [...h, card.id]);
+          }}
+        >
+          Later
+        </Button>
+      </div>
+      {card.howto && <WatchHow id={card.howto} />}
+    </section>
+  );
 
-  const status = locked
+  const status = locked && !nothingToCount
     ? 'Locked'
     : data.day_off
       ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
@@ -626,6 +657,8 @@ export function Component() {
           </div>
         </section>
 
+        {welcoming && nextStep}
+
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
         <BuddyCard buddy={buddy} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
 
@@ -633,6 +666,13 @@ export function Component() {
           <p className={s.notice} role="alert">
             {notice}
           </p>
+        )}
+
+        {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
+        {(notLoaded(missItems) || notLoaded(membershipRead)) && (
+          <LoadError
+            what={notLoaded(missItems) && notLoaded(membershipRead) ? 'your missed days or your membership' : notLoaded(missItems) ? 'your missed days' : 'your membership'}
+            reads={[missItems, membershipRead]} />
         )}
 
         {/* UI audit finding 1: the list comes straight after the hero. The only ink button on the
@@ -863,31 +903,7 @@ export function Component() {
         </div>
 
         {/* Everything else waits under the list: the next step (no ink button), the week, quick actions. */}
-        {card && !urgent && (
-          <section className={s.card} aria-label="Next step">
-            <p className={s.cardText}>{card.text}</p>
-            <div className={s.cardActions}>
-              {card.action?.to ? (
-                <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
-              ) : card.action ? (
-                <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
-              ) : null}
-              {sleptOffDay && card.id.startsWith('miss:') && userId && (
-                <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
-              )}
-              <Button
-                variant="soft"
-                onClick={() => {
-                  hideForToday(data.day, card.id);
-                  setHidden((h) => [...h, card.id]);
-                }}
-              >
-                Later
-              </Button>
-            </div>
-            {card.howto && <WatchHow id={card.howto} />}
-          </section>
-        )}
+        {!welcoming && nextStep}
 
         {/* QA-1e: not before she's had a full week. */}
         {week.data && hadFullWeek(week.data, firstDay.data) && (
