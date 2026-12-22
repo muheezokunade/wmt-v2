@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BottomNav, TabHeader, Tabs } from '../../components/ui';
+import { AddCourse } from '../learn/AddCourse';
 import { CourseView } from '../learn/Course';
 import { LearnView } from '../learn/Learn';
 import type { Course } from '../../lib/learn';
@@ -31,11 +32,15 @@ const sampleCourses: Course[] = [
 
 export function Component() {
   const { course } = useParams();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [section, setSection] = useState('learn');
   const selected = sampleCourses.find((item) => item.id === course);
   return (
     <div style={{ maxWidth: 900, margin: '0 auto' }}>
-      {selected ? (
+      {course === 'add' ? (
+        <AddCourse today={today} back={base} save={async () => { navigate(base + '/python'); }} />
+      ) : selected ? (
         <CourseView course={selected} today={today} base={base} plan={[
           { day: '2026-11-28', target_minutes: 30, minutes: 26, status: 'met' },
           { day: '2026-12-01', target_minutes: 30, minutes: 0, status: 'planned' },
@@ -44,7 +49,7 @@ export function Component() {
         <>
           <TabHeader title="Grow" subline="Qur'an, learning and money" unread={0} />
           <Tabs label="Grow sections" tabs={[{ id: 'quran', label: "Qur'an" }, { id: 'learn', label: 'Learn' }, { id: 'money', label: 'Money' }]} value={section} onChange={setSection} />
-          {section === 'learn' && <LearnView courses={sampleCourses} base={base} today={today} preview />}
+          {section === 'learn' && <LearnView courses={params.has('empty') ? [] : sampleCourses} base={base} today={today} preview />}
         </>
       )}
       <BottomNav />

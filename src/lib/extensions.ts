@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /**
@@ -19,7 +20,7 @@ export type ExtensionRequest = {
   created_at: string;
   decided_at: string | null;
 };
-export type SpaceExtension = ExtensionRequest & { user_id: string; member: { first_name: string | null; time_zone: string } | null };
+export type SpaceExtension = ExtensionRequest & { user_id: string; member: { first_name: string | null; time_zone: string | null } | null };
 
 const COLUMNS = 'id, kind, reason, deadline, status, new_due_at, note, created_at, decided_at';
 
@@ -51,11 +52,13 @@ export function useSpaceExtensions(spaceId: string) {
     queryFn: async (): Promise<SpaceExtension[]> => {
       const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
       const { data, error } = await supabase().from('extension_requests')
-        .select(`${COLUMNS}, user_id, member:profiles!extension_requests_user_id_fkey(first_name, time_zone)`)
+        .select(`${COLUMNS}, user_id`)
         .eq('space_id', spaceId).or(`status.eq.pending,created_at.gte.${since}`)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      const rows = (data ?? []) as unknown as SpaceExtension[];
+      const found = (data ?? []) as unknown as Array<Omit<SpaceExtension, 'member'>>;
+      const people = await loadPeople(found.map((r) => r.user_id));
+      const rows = found.map((r): SpaceExtension => ({ ...r, member: people.get(r.user_id) ?? null }));
       return [...rows.filter((r) => r.status === 'pending'), ...rows.filter((r) => r.status !== 'pending')];
     },
   });

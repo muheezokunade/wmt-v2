@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 import { BELTS } from './beltDefinitions';
 
@@ -91,7 +92,7 @@ export function useAdminShop(spaceId: string, enabled: boolean) {
     queryKey: adminShopKey(spaceId), enabled, refetchInterval: 60_000,
     queryFn: async (): Promise<Omit<AdminShop, 'open'>> => {
       const db = supabase();
-      const columns = 'id, reward_name, coins, option, delivery, status, note, requested_at, user_id, member:profiles!shop_redemptions_user_id_fkey(first_name)';
+      const columns = 'id, reward_name, coins, option, delivery, status, note, requested_at, user_id';
       const [rewards, live, over] = await Promise.all([
         db.from('shop_rewards').select('id, name, description, coins, min_rank, stock, options, physical, shown').eq('space_id', spaceId).order('coins').order('name'),
         db.from('shop_redemptions').select(columns).eq('space_id', spaceId).in('status', ['requested', 'approved']).order('requested_at'),
@@ -99,8 +100,9 @@ export function useAdminShop(spaceId: string, enabled: boolean) {
       ]);
       const failed = rewards.error ?? live.error ?? over.error;
       if (failed) throw failed;
-      const rows = [...(live.data ?? []), ...(over.data ?? [])] as unknown as Array<Redemption & { user_id: string; member: { first_name: string | null } | null }>;
-      return { rewards: (rewards.data ?? []) as AdminReward[], requests: rows.map(({ member, ...r }) => ({ ...r, first_name: member?.first_name ?? null })) };
+      const rows = [...(live.data ?? []), ...(over.data ?? [])] as unknown as Array<Redemption & { user_id: string }>;
+      const people = await loadPeople(rows.map((r) => r.user_id));
+      return { rewards: (rewards.data ?? []) as AdminReward[], requests: rows.map((r) => ({ ...r, first_name: people.get(r.user_id)?.first_name ?? null })) };
     },
   });
 }

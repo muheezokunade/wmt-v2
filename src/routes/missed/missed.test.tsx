@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as missed from '../../lib/missed';
@@ -73,11 +73,12 @@ describe('the missed-day item screen (D-05)', () => {
 
   it('records a reflection with the five prompts, and offers a 100-coin bail-out', async () => {
     const user = userEvent.setup();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const view = open(item());
     expect(await screen.findByText('Five things to cover')).toBeTruthy();
     expect(screen.getByText(/I am staying in/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Use 100 coins instead' }));
+    expect(missed.bailOutMissItem).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole('dialog', { name: 'Use 100 coins instead?' })).getByRole('button', { name: 'Use 100 coins' }));
     await waitFor(() => expect(missed.bailOutMissItem).toHaveBeenCalledWith('i1'));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
   });
@@ -116,18 +117,18 @@ describe('the missed-day item screen (D-05)', () => {
 
   it('keeps the donation open on cancel or insufficient funds, then returns after one successful retry', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     const bail = vi.mocked(missed.bailOutMissItem);
     bail.mockRejectedValueOnce(new Error('not_enough_coins')).mockResolvedValueOnce(50);
     const view = open(item({ kind: 'donation', amount_kobo: 500000, min_seconds: null }));
     const button = await screen.findByRole('button', { name: 'Use 50 coins instead' });
     await user.click(button);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Use 50 coins instead?'));
+    await user.click(screen.getByRole('button', { name: 'Keep my coins' }));
     expect(bail).not.toHaveBeenCalled();
     await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Use 50 coins' }));
     expect(await screen.findByText("You don't have enough coins for that bail-out.")).toBeTruthy();
     expect(view.router.state.location.pathname).toBe('/today/item/i1');
-    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Use 50 coins' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/today'));
     expect(bail.mock.calls).toEqual([['i1'], ['i1']]);
     expect(missed.submitMissItem).not.toHaveBeenCalled();
