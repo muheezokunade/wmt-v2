@@ -34,7 +34,7 @@
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
   --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
-  --look-box-past: rgba(28,36,51,.07);
+  --look-box-past: rgba(28,36,51,.12);
   --look-box-ink: #fff;
   --look-face: #fff;
   --look-face-me: #fff;

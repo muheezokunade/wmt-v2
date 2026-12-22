@@ -38,7 +38,7 @@ describe('the facts on You (YOU-LOOK)', () => {
   it('seven boxes ending today, across a month', () => {
     const boxes = lastSevenDays('2027-01-02', [{ day: '2026-12-31', status: 'missed' }, { day: '2027-01-01', status: 'met' }, { day: '2026-12-30', status: 'leave' }]);
     expect(boxes.map((b) => b.letter).join('')).toBe('SMTWTFS');
-    expect(boxes.map((b) => b.state)).toEqual([undefined, undefined, undefined, 'past', 'past', 'on', 'today']);
+    expect(boxes.map((b) => b.state)).toEqual([undefined, undefined, undefined, 'off', 'missed', 'on', 'today']);
     expect(boxes.slice(3).map((b) => b.said)).toEqual(['Wednesday: didn\'t count', 'Thursday: missed', 'Friday: on track', 'Saturday: today']);
   });
 

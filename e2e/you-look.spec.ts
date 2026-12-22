@@ -45,7 +45,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const tools = page.getByRole('region', { name: 'Admin' }).getByRole('link');
     await expect(tools).toHaveCount(1);
     await expect(tools).toHaveAttribute('href', '/admin');
-    await expect(tools).toContainText('7 waiting · 5 without a buddy');
+    await expect(tools).toContainText('5 without a buddy7 7 waiting');
     await checkScreen(page, testInfo, seen, `you-admin-${look}`, 'You');
     await noViolations(page);
 

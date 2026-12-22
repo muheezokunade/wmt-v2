@@ -51,7 +51,7 @@ export function buddyToday(pct: number | null | undefined): string | null {
   return pct >= 100 ? 'on track today' : `${pct}% today`;
 }
 
-export type DayBox = { date: string; letter: string; said: string; state?: 'on' | 'past' | 'today' };
+export type DayBox = { date: string; letter: string; said: string; state?: 'on' | 'missed' | 'off' | 'today' };
 const counted = (s: string | undefined) => s === 'met' || s === 'perfect' || s === 'missed';
 
 /** The seven days ending today, for the boxes on You. */
@@ -64,7 +64,7 @@ export function lastSevenDays(day: string, results: Array<{ day: string; status:
     const name = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(date);
     const on = status === 'met' || status === 'perfect';
     const said = iso === day ? 'today' : on ? 'on track' : status === 'missed' ? 'missed' : status ? "didn't count" : 'no result';
-    return { date: iso, letter: name[0]!, said: `${name}: ${said}`, state: iso === day ? 'today' : on ? 'on' : status ? 'past' : undefined };
+    return { date: iso, letter: name[0]!, said: `${name}: ${said}`, state: iso === day ? 'today' : on ? 'on' : status === 'missed' ? 'missed' : status ? 'off' : undefined };
   });
 }
 

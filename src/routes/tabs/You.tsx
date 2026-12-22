@@ -250,7 +250,7 @@ export function Component() {
   );
 }
 
-/** The last 7 days as boxes, ending today, so it's never nearly empty on a Monday. Filled: on track. Ringed: today. */
+/** The last 7 days as boxes, ending today, so it's never nearly empty on a Monday. Filled and ticked: on track. Ringed: today. */
 function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | null; day: MyDay | undefined }) {
   const days = useMyLastDays(spaceId, userId, day?.day);
   const fresh = Boolean(day && day.stats.xp === 0 && day.stats.best_streak === 0);
@@ -266,8 +266,11 @@ function LastDays({ spaceId, userId, day }: { spaceId: string; userId: string | 
           {lastSevenDays(day.day, days.data ?? []).map((d) => (
             <li key={d.date} data-today={d.state === 'today' || undefined}>
               <span className={s.weekBox} data-state={d.state} aria-hidden="true">
-                {d.state === 'on' && (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                {/* N-95: a tick on track, a cross missed, a dash for a day that didn't count (leave, a free day). */}
+                {d.state && d.state !== 'today' && (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={d.state === 'on' ? 'M5 12.5l4.5 4.5L19 7.5' : d.state === 'missed' ? 'M7 7l10 10M17 7L7 17' : 'M7 12h10'} />
+                  </svg>
                 )}
               </span>
               <span className={s.weekLetter} aria-hidden="true">{d.letter}</span>

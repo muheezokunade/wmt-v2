@@ -126,7 +126,7 @@
 .weekDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; text-align: center; }
 .weekDays li { position: relative; }
 .weekBox { display: grid; place-items: center; height: 32px; border-radius: 8px; background: var(--look-base, var(--chip)); box-shadow: inset 0 0 0 1px var(--look-card-border, var(--line)); }
-.weekBox[data-state='past'] { background: var(--look-box-past, var(--field-border)); }
+.weekBox:is([data-state='missed'], [data-state='off']) { background: var(--look-box-past, var(--field-border)); color: var(--ink-muted); }
 .weekBox[data-state='on'] { background: var(--accent); color: var(--look-box-ink, #ffffff); }
 .weekBox[data-state='today'] { box-shadow: inset 0 0 0 2px var(--look-orange, var(--ink)); }
 .weekLetter { display: block; margin-top: 6px; font-size: 0.75rem; line-height: 1rem; color: var(--ink-muted); }
