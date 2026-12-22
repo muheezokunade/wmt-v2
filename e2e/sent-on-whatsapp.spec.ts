@@ -49,7 +49,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('button', { name: /Sent on WhatsApp: check the group/ }).click();
     const detail = page.getByRole('region', { name: 'Item to confirm' });
     await expect(detail).toContainText("Maryam can't tick past the deadline until you confirm it.");
-    await expect(detail.getByRole('button', { name: 'Confirm voice note' })).toBeVisible();
+    await expect(detail.getByRole('button', { name: 'Confirm', exact: true })).toBeVisible();
     await checkScreen(page, testInfo, seen, `whatsapp-admin-${look}`, 'Missed days');
     expect(seen.pageErrors).toEqual([]);
   });
