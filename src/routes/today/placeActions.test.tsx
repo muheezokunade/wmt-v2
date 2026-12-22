@@ -88,7 +88,7 @@ describe('PLACE-ACTIONS: When do you usually do this?', () => {
     window.localStorage.setItem(`wmt.place-actions.${TEST_USER.id}`, JSON.stringify({ saved: true }));
     open(day(MOVED));
     await user.click(await screen.findByRole('button', { name: /^When do you usually do Gym workout\?/ }));
-    const sheet = screen.getByRole('dialog', { name: 'When do you usually do this?' });
+    const sheet = await screen.findByRole('dialog', { name: 'When do you usually do this?' });
     expect(within(sheet).getByText(/what counts doesn.t change/)).toBeTruthy();
     await user.click(within(sheet).getByRole('radio', { name: 'At a time' }));
     await user.clear(within(sheet).getByLabelText('Time'));
@@ -116,7 +116,7 @@ describe('PLACE-ACTIONS: When do you usually do this?', () => {
       await act(async () => { vi.advanceTimersByTime(600); });
       fireEvent.pointerUp(row);
       fireEvent.click(row);
-      expect(screen.getByRole('dialog', { name: 'When do you usually do this?' })).toBeTruthy();
+      expect(await screen.findByRole('dialog', { name: 'When do you usually do this?' })).toBeTruthy();
       expect(screen.queryByRole('dialog', { name: 'Are you sure?' })).toBeNull();
     } finally {
       vi.useRealTimers();

@@ -24,8 +24,13 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
 /** "Aisha · Falah family": the You row's line. */
 export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
-/** `missed`: they missed yesterday and I owe them a voice note, so their card says so in red, not today's % (M-14). */
-export type BuddyAction = { text: string; label: string; to: string; missed?: boolean };
+/** `missed`: the day they missed, when I owe them a voice note, so their card says so in red, not today's % (M-14). */
+export type BuddyAction = { text: string; label: string; to: string; missed?: string };
+
+/** The voice note I owe my buddy, the first due. */
+export const buddyNoteDue = (buddy: Buddy, owed: MissItem[]) => owed
+  .filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy.userId)
+  .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
 
 /**
  * The buddy action due now: a voice note I owe them first (overdue, then due), then a note they
@@ -38,9 +43,7 @@ export function buddyAction(
   timeZone: string,
   now = Date.now(),
 ): BuddyAction {
-  const note = owed
-    .filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy.userId)
-    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const note = buddyNoteDue(buddy, owed);
   if (note) {
     const overdue = Date.parse(note.due_at) <= now && !note.held;
     return {
@@ -49,7 +52,7 @@ export function buddyAction(
         : `Send ${buddy.firstName} a voice note by ${dueText(note.due_at, timeZone, now)}.`,
       label: 'Record voice note',
       to: `/today/item/${note.id}`,
-      missed: true,
+      missed: note.day,
     };
   }
   if (forMe) {

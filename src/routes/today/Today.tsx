@@ -37,8 +37,7 @@ import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
-import { buddyAction, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
-import { ActionTimeSheet } from '../../components/ActionTimeSheet';
+import { buddyAction, buddyNoteDue, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
@@ -47,6 +46,9 @@ import { useUnreadCount } from '../../lib/inbox';
 
 /** The share cards' own code comes when one is asked for, not with every opening of Today. */
 const shareCards = () => import('../../lib/shareCard');
+/** So does the sheet for an action's time, when its time is tapped (openTime). */
+const timeSheet = () => import('../../components/ActionTimeSheet');
+const ActionTimeSheet = lazy(() => timeSheet().then((m) => ({ default: m.ActionTimeSheet })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
 
@@ -345,9 +347,11 @@ export function Component() {
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
+  const openTime = (id: string) => void timeSheet().then(() => setTimeFor(id), () => setNotice("We couldn't open that. Check your connection and try again."));
   const showPlan = () => {
     setWholePlan(true);
     listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    listRef.current?.focus({ preventScroll: true });
   };
 
   function tick(taskId: string, isDone: boolean) {
@@ -385,7 +389,11 @@ export function Component() {
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
   // with D-13 and D-11.
   const cards: Card[] = [];
-  const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  // M-14: a voice note my buddy is waiting for is asked for once, on their card, so it's out before the most urgent is
+  // picked: my own missed day is never hidden behind it. Overdue, held or to be sent again, it stays a card here.
+  const due = missItems.data ?? [];
+  const buddyNote = buddy ? buddyNoteDue(buddy, due) : undefined;
+  const miss = missCard(due.filter((i) => i !== buddyNote || i.note || i.held || Date.parse(i.due_at) <= now), data.time_zone, now);
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -397,12 +405,9 @@ export function Component() {
   if (owedCard) {
     cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
   }
-  // M-14: a voice note my buddy is waiting for is asked for once, on their card.
-  const onBuddyCard = Boolean(buddy && miss && !miss.blocked && (missItems.data ?? []).some((i) =>
-    miss.to === `/today/item/${i.id}` && i.kind === 'buddy_note' && i.member_id === buddy.userId && !i.note && !i.held));
-  if (miss && !onBuddyCard) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
-  const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
+  const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
   const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
   const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
@@ -517,16 +522,18 @@ export function Component() {
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
   const card = cards.slice(0, withWelcome).find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
+  const buddyDue = buddy && buddyAction(buddy, due, noteForMe.data ?? null, data.time_zone, now);
+  const isMiss = card?.id.startsWith('miss:');
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
-      <div className={`${s.cardActions} ${welcoming ? s.welcomeActions : ''}`}>
+      <div className={s.cardActions}>
         {card.action?.to ? (
-          <ButtonLink variant={welcoming ? 'primary' : 'secondary'} to={card.action.to}>{card.action.label}</ButtonLink>
+          <ButtonLink variant={isMiss ? 'primary' : 'secondary'} to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
-          <Button variant={welcoming ? 'primary' : 'secondary'} onClick={card.action.onClick}>{card.action.label}</Button>
+          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
-        {sleptOffDay && card.id.startsWith('miss:') && userId && (
+        {sleptOffDay && isMiss && userId && (
           <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
         )}
         <Button
@@ -568,7 +575,7 @@ export function Component() {
         locked={locked}
         onTick={() => setConfirm({ id: t.id, done: t.done })}
         onRetry={unsaved.has(t.id) ? flush : undefined}
-        onMore={t.builtin || t.bonus ? undefined : () => setTimeFor(t.id)}
+        onMore={t.builtin || t.bonus ? undefined : () => openTime(t.id)}
       />
     );
   };
@@ -747,7 +754,7 @@ export function Component() {
               )}
               {next && (
                 <section className={`${s.box} ${s.next}`} aria-label="Next">
-                  <h2 className={s.label}>Next{nextHour !== null && nextHour > nowHour && ` · in ${countdown(nextHour - nowHour)}`}</h2>
+                  <h2 className={s.label}>{nextHour === null ? 'Next' : nextHour < nowHour ? 'Earlier today' : `Next · in ${countdown(nextHour - nowHour)}`}</h2>
                   {row(next, true)}
                 </section>
               )}
@@ -762,6 +769,9 @@ export function Component() {
                 />
               )}
               <section className={s.box} aria-label="Today's actions">
+                {!locked && profile.data && !place && tasks.some((t) => t.builtin) && (
+                  <Link to="/you/settings" className={`${s.row} ${s.closeRow}`}><span className={s.planTitle}>Set your city to see prayer times</span><Chevron /></Link>
+                )}
                 {total === 0 && (
                   <p className={s.empty}>{data.rules_first ? 'Your actions show here from your first day.' : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
                 )}
@@ -835,7 +845,8 @@ export function Component() {
           </section>
         ) : (
           // MY-BUDDY: who their buddy is and what's due.
-          <BuddyCard buddy={buddy} standard={data.standard_pct} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
+          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+            asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
 
         {family && (
@@ -905,13 +916,13 @@ export function Component() {
             const t = tasks.find((x) => x.id === timeFor);
             if (!t) return null;
             return (
-              <ActionTimeSheet
+              <Suspense fallback={null}><ActionTimeSheet
                 title={t.title}
                 anchor={t.anchor}
                 atTime={t.at_time}
                 onSave={(anchor, atTime) => saveTime(t.id, anchor, atTime)}
                 onClose={() => setTimeFor(null)}
-              />
+              /></Suspense>
             );
           })()}
 
@@ -987,7 +998,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
     : <span className={s.when} aria-hidden="true">{big ? (or ? [when, note] : [note, when]).filter(Boolean).join(' · ') : when}</span>;
   return <>
     <div className={`${s.row} ${big ? s.big : ''}`}>
-      {!big && time}
+      {!big && when && time}
       <button
         type="button"
         role="checkbox"
