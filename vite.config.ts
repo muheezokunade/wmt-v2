@@ -52,6 +52,11 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // A link to a real file (the .ics calendar invite, a PDF) must reach the file, not the app page.
         navigateFallbackDenylist: [/\/[^/?]+\.[a-z0-9]+$/i],
+        // OFFLINE-2: the sky behind Today in Dawn and Dusk (6 to 17 KB) is kept once it's been shown. Not in the list above:
+        // each phone needs only its own.
+        ...(process.env.VITE_OFFLINE === 'true' && {
+          runtimeCaching: [{ urlPattern: /\/img\/(?:theme\/|sign-in-)[^/]+\.webp$/, handler: 'StaleWhileRevalidate' as const, options: { cacheName: 'wmt-sky' } }],
+        }),
         cleanupOutdatedCaches: true,
         // D-08: push and notification clicks (public/push-sw.js).
         importScripts: ['push-sw.js'],

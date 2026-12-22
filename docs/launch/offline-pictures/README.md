@@ -2,7 +2,7 @@
 
 OFFLINE-2, 3 and 5. Taken from the app itself with sample data, no connection and `VITE_OFFLINE` on. Each at 390, 820 and 1440, in Plain, Dawn and Dusk.
 
-Pictures 6 and 10 were taken again on 22 December with the evening release (`tonight-22dec`) and the final sentence on Today. The others show the app before that release, and are taken again once it is out.
+All taken again on 23 December, after the release, on Wednesday's new Today (`wed-all` with the Next card fixed).
 
 ## 1. No connection. Today opens from the phone, with the time it was last updated.
 
