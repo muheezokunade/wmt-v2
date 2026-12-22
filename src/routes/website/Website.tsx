@@ -69,7 +69,7 @@ const info: Record<string, { title: string; body: ReactNode }> = {
       <>
         <InfoSection photo="day" title="Your day" id="day">
           Choose small daily actions across faith, health, learning and work.
-          Tick them off around your prayers and aim for 80% by 11pm.
+          Tick them off around your prayers. Aim for at least 80% by 11pm.
         </InfoSection>
         <InfoSection photo="family" title="Buddy families" id="families">
           Your family has ten members. One buddy checks in with you, and your
@@ -92,22 +92,25 @@ const info: Record<string, { title: string; body: ReactNode }> = {
     body: (
       <>
         <h2>What counts</h2>
-        <p>Reach 80% by the lock and complete your non-negotiable actions.</p>
-        <h2>When a day is missed</h2>
         <p>
-          Send a five-minute reflection by 9am. Your buddy sends a two-minute
-          check-in. Give ₦5,000 to a charity of your choice and upload proof
-          within 72 hours.
+          A day counts when you tick off at least <strong>80%</strong> of that day’s actions by <strong>11pm</strong>.
+          Some actions you mark as must-do. Miss one of those and the day is missed.
         </p>
-        <h2>When life happens</h2>
+        <h2>If you miss a day</h2>
+        <ol className={s.steps}>
+          <li><strong>You send a 5-minute voice note</strong> by 9am the next morning, about what happened and what you’ll change.</li>
+          <li><strong>Your buddy sends a 2-minute voice note</strong> by 9am too, to check on you.</li>
+          <li><strong>You give ₦5,000 to a charity you choose</strong> and upload the proof within 72 hours. It goes to the charity, not to WMT.</li>
+        </ol>
+        <p>If yours is late, you can’t tick anything until it’s done, and the days you can’t tick are missed too. The same goes for your buddy and their note.</p>
+        <h2>If you need a break</h2>
         <p>
-          Book leave before you need it. Your buddy can sponsor a pardon for a
-          missed day.
+          You get one day off a month, called a leave day. Book it before the day comes. If you missed a day for a good
+          reason, your buddy can ask for it to be forgiven.
         </p>
         <p>
-          For a hard stretch, ask an admin for a pause of 1 to 30 days, for all
-          your actions or just some, with a reason. Until it&apos;s approved,
-          your actions count as normal.
+          For a hard stretch, ask an admin for a pause of 1 to 30 days, for all your actions or just some, and say why.
+          Until it’s approved, your actions count as normal.
         </p>
         <p>
           Goals change in the month-end window. Outside it, ask an admin to
