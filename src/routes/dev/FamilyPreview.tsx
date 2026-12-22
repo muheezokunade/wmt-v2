@@ -58,8 +58,8 @@ export function FamilyPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div data-wmt-app-main="" style={{ maxWidth: 600, margin: '0 auto' }}>
-            <Outlet />
+          <div data-wmt-app-main="">
+            <div style={{ maxWidth: 680, margin: '0 auto' }}><Outlet /></div>
             <BottomNav />
           </div>
         </SpaceContext.Provider>

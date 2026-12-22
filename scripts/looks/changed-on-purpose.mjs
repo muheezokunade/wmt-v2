@@ -9,8 +9,10 @@ const AGREED = [
     states: ['voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post',
       'photo: photo that can’t open', 'long text: a post and reply',
       // New post: the types in a row, no third prompt (UX-COMMUNITY N-42, P-17).
-      'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo'], // run.mjs
-    pages: ['member-community', 'member-community-new'], // check.mjs
+      'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo',
+      // Community's new look (Muheez's approved boards, 22 Dec).
+      'long text: family and thread', 'offline and errors: Community, not in a family yet'], // run.mjs
+    pages: ['member-community', 'member-community-new', 'member-family-view', 'member-seasons-view', 'member-family'], // check.mjs
   },
   { // B-03 and B-04 (UX Auditor, 22 Dec): an overspent month says so on one line, and Members' columns no longer print on top of each other beside the details, on a laptop only.
     pr: 692, states: [], pages: ['money-over', 'money-long'],

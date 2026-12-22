@@ -47,7 +47,7 @@ export function SeasonsPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={SPACE}>
-          <div style={{ maxWidth: 850, margin: '0 auto' }}>
+          <div style={{ maxWidth: 680, margin: '0 auto' }}>
             <Outlet />
           </div>
         </SpaceContext.Provider>

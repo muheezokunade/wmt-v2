@@ -302,3 +302,11 @@
 /* Under the tabs' line: the same space the family strip would give. */
 .noFamily { height: 14px; }
 .voices { padding-top: 14px; }
+
+/* Tablet: a photo is 420px tall, cropped, so the words under it stay on screen. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .frame { aspect-ratio: auto; height: 420px; }
+  .comments { margin-inline: 0; }
+  .comments h2, .comments > p { padding-inline: 0; }
+  .write { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
+}

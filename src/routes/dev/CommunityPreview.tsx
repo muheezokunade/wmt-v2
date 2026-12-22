@@ -105,7 +105,7 @@ export function Component() {
       setPost((p) => ({ ...p, images: (p.images ?? 0) + (args.p_files as string[]).length }));
   };
   return (
-    <div style={{ maxWidth: screen === 'photos' ? 600 : 850, margin: '0 auto' }}>
+    <div style={{ maxWidth: 680, margin: '0 auto' }}>
       {screen === 'photos' ? (
         <PhotoRantsPreview />
       ) : screen === 'voices' ? (

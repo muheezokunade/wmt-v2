@@ -1,5 +1,7 @@
 .body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 18px var(--page-x) 0; overflow-wrap: anywhere; }
 .label { margin: 0; font-size: .75rem; line-height: 1rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--look-label, var(--label-today)); }
+/* On the sky: a shade stronger, so a long name on two lines still reads. */
+#family-h.label { color: color-mix(in srgb, var(--look-label, var(--label-today)) 78%, var(--ink)); }
 .hero { margin: 4px 0 0; font-size: 1rem; line-height: 1.375rem; color: var(--ink-soft); }
 .hero strong { font-size: 4rem; line-height: 1; font-weight: 300; letter-spacing: -.04em; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; margin-right: 6px; }
 .week { margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); font-variant-numeric: lining-nums tabular-nums; }
@@ -47,3 +49,7 @@
 .noFamily { padding: 24px var(--page-x); }
 /* QA-1g: the way to Admin › Families. */
 .emptyLink { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .write { margin-inline: 0; border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); }
+}
