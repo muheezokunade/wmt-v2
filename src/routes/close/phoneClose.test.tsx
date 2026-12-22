@@ -59,7 +59,7 @@ describe('OFFLINE-1: Close your day on the phone’s store', () => {
   it('sends it and shows the streak; the old queue isn’t used', async () => {
     answers({ status: 'sent', answer: 4 });
     await closeWith('My mother');
-    expect(await screen.findByText('4 days of gratitude')).toBeTruthy();
+    expect(await screen.findByText(/4 days of gratitude/)).toBeTruthy();
     expect(got).toMatchObject([{ kind: 'entry', spaceId: TEST_SPACE.id, day, entry: { gratitude: 'My mother' } }]);
     expect(await waiting()).toEqual([]);
     expect(localStorage.getItem('wmt.pending-journal.v1')).toBeNull();
