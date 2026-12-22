@@ -5,8 +5,7 @@ import { startMonitoring } from './lib/monitoring';
 import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
-import { BootNotice } from './app/BootNotice';
-import { isChunkError, nextBootRetry, reloadOnceForNewVersion, watchPreloadErrors } from './lib/newVersion';
+import { BOOT_FAILED_EVENT, isChunkError, watchPreloadErrors } from './lib/newVersion';
 import './styles/base.css';
 
 // Listen before React renders: Chrome fires its install prompt only once.
@@ -35,34 +34,9 @@ async function boot() {
     ? (await import('./routes/website/Landing')).Landing
     : (await import('./App')).App;
   appRoot.render(<StrictMode><Screen /></StrictMode>);
-
-  // Fade out the installed-app launch splash once the first screen has rendered.
-  requestAnimationFrame(() => {
-    const splash = document.getElementById('wmt-splash');
-    if (!splash) return;
-    splash.style.opacity = '0';
-    window.setTimeout(() => splash.remove(), 250);
-  });
 }
-void boot().catch(async (error: unknown) => {
+// The launch splash and the recovery screen are index.html's: it takes them away once a screen is up.
+void boot().catch((error: unknown) => {
   console.error('WMT could not start', error);
-  // A phone holding an older version's page asks for files the new deploy removed. Fetch the
-  // new version and reload once (not in a loop) before showing the error.
-  if (isChunkError(error)) {
-    try {
-      const regs = (await navigator.serviceWorker?.getRegistrations()) ?? [];
-      await Promise.all(regs.map((reg) => reg.update().catch(() => undefined)));
-    } catch {
-      // No service worker access: the reload alone still asks the host for the new page.
-    }
-    if (reloadOnceForNewVersion()) return;
-    // The new version may still be going out: say so, and try again by itself a few more times.
-    const wait = nextBootRetry();
-    if (wait !== null) {
-      appRoot.render(<BootNotice title="WMT is updating" lead="A new version is arriving. This takes a few seconds." busy />);
-      window.setTimeout(() => window.location.reload(), wait);
-      return;
-    }
-  }
-  appRoot.render(<BootNotice title="WMT couldn't open" lead="Check your connection, then try again." />);
+  window.dispatchEvent(new CustomEvent(BOOT_FAILED_EVENT, { detail: { update: isChunkError(error) } }));
 });

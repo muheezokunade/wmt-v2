@@ -6,38 +6,16 @@
 // takes over we reload, unless the member is typing or recording; then a "New version ready" bar
 // waits for them to tap Refresh.
 
+import { reloadIfAllowed } from '../lib/reload';
+
+export { holdUpdates, isBusy } from '../lib/reload';
+
 // D-16 (audit, 6 Dec): every 30s, so a new deploy is picked up within a minute even counting the install.
 const CHECK_EVERY_MS = 30_000;
 
 let ready = false;
-let holds = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
-
-/** Something that mustn't be lost to a reload (a recording) is going on; call the result when it ends. */
-export function holdUpdates(): () => void {
-  holds += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    holds -= 1;
-  };
-}
-
-/** Typing into a field, or recording: a reload now would lose their work. */
-export function isBusy(doc: Document = document): boolean {
-  if (holds > 0) return true;
-  const el = doc.activeElement as HTMLElement | null;
-  if (!el) return false;
-  if (el.isContentEditable) return true;
-  if (el.tagName === 'TEXTAREA') return true;
-  if (el.tagName === 'INPUT') {
-    const type = (el as HTMLInputElement).type;
-    return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image'].includes(type);
-  }
-  return false;
-}
 
 export function updateReady(): boolean {
   return ready;
@@ -48,14 +26,11 @@ export function subscribeUpdate(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** A new version has taken over: reload now if that's safe, else show the bar. */
-export function onNewVersion(reload: () => void = () => window.location.reload(), busy: () => boolean = () => isBusy()): void {
-  if (busy()) {
-    ready = true;
-    notify();
-  } else {
-    reload();
-  }
+/** A new version has taken over: reload if that's allowed now (lib/reload.ts), else show the bar. */
+export function onNewVersion(reload?: () => void, busy?: () => boolean): void {
+  if (reloadIfAllowed(reload, busy)) return;
+  ready = true;
+  notify();
 }
 
 type Registration = Pick<ServiceWorkerRegistration, 'waiting' | 'installing' | 'addEventListener'>;
