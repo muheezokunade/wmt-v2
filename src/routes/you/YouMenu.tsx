@@ -16,6 +16,7 @@ const ICONS = {
   group: <><circle cx="8" cy="9" r="3" /><circle cx="16.5" cy="10" r="2.5" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14.5 15.2A4.5 4.5 0 0 1 21.5 19" /></>,
   person: <><circle cx="12" cy="9" r="3.5" /><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" /></>,
   leave: <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />,
+  shield: <path d="M12 3.5l7 2.5v5.5c0 4.4-2.9 7.6-7 9-4.1-1.4-7-4.6-7-9V6z" />,
   next: <path d="M9 6l6 6-6 6" />,
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -39,7 +40,7 @@ export function MenuGroup({ title, children }: { title: string; children: ReactN
 }
 
 /** An icon, a title, and one line that leads with the live fact ("40 coins · shop and history"). */
-export function MenuRow({ icon, title, to, fact, rest, due }: { icon: IconName | 'gear'; title: string; to: string } & Fact) {
+export function MenuRow({ icon, title, to, fact, rest, due, count }: { icon: IconName | 'gear'; title: string; to: string; count?: number } & Fact) {
   return (
     <Link to={to} className={s.row}>
       <span className={s.icon}>{icon === 'gear' ? <GearIcon width={20} height={20} /> : <Icon name={icon} />}</span>
@@ -47,6 +48,8 @@ export function MenuRow({ icon, title, to, fact, rest, due }: { icon: IconName |
         <span className={s.title}>{title}</span>
         <span className={s.line}>{fact && <><b className={due ? s.due : undefined}>{fact}</b>{' · '}</>}{rest}</span>
       </span>
+      {/* The line beside it says the number in words. */}
+      {count ? <span className={s.count} aria-hidden="true">{count > 99 ? '99+' : count}</span> : null}
       <span className={s.next}><Icon name="next" /></span>
     </Link>
   );

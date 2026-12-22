@@ -1,0 +1,21 @@
+/* UX-ADMIN (M-63): the admin home. */
+.body { padding: 0 var(--page-x) 32px; }
+.h2 { margin: 24px 0 0; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
+.calm { margin: 12px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-soft); }
+.count {
+  display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; box-sizing: border-box;
+  border-radius: var(--radius-pill); font-size: var(--fs-meta); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.waiting { background: var(--danger); color: #fff; }
+.none { background: var(--chip); color: var(--ink-muted); }
+/* At 1024px and up the groups sit side by side, two to a row. */
+@media (min-width: 1024px) {
+  .groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+}
+.howTo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+/* P-44: each admin video is an outlined button, 44px tall, with its play icon; not a small underlined link. */
+.howTo > button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--field-border); border-radius: var(--radius-pill); background: var(--surface);
+  color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-decoration: none;
+}

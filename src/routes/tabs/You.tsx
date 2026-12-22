@@ -1,23 +1,19 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { InstallCard } from '../../app/InstallCard';
-import { WatchHow } from '../../components/HowTo';
-import { LoadError, HoldButton, Row, TabHeader, skyEnd } from '../../components/ui';
+import { useAdminWho } from '../../app/adminWho';
+import { needsYou, useAdminCounts } from '../../lib/adminPages';
+import { LoadError, HoldButton, TabHeader, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { myBuddy as buddyInDay } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
-import { useWaitingPauseRequests } from '../../lib/pauseRequests';
-import { useWaitingActionRequests } from '../../lib/actionRequests';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useMyCertificates } from '../../lib/certificates';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useLeaveLeft } from '../../lib/grace';
 import { useMembershipNow } from '../../lib/membership';
-import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
-import { runsWmt, usePlatformConsoleOpen } from '../../lib/platform';
-import { WMT_SLUG } from '../../lib/seasonSignups';
 import { useMyFriends } from '../../lib/friends';
 import { useShop } from '../../lib/shop';
 import { liveXp, score, useMustRule, useMyDay, useMyLastDays, type MyDay } from '../../lib/today';
@@ -49,17 +45,20 @@ export function Component() {
   const myBuddy = family.data && auth.user ? buddyOf(family.data, auth.user.id) : null;
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
-  // PAUSE-REQUEST: how many pause requests wait for an admin.
-  // CHANGE-REQUEST: and change or delete requests, in the same Requests list.
-  const waitingPauses = (useWaitingPauseRequests(space.id, isAdmin).data ?? 0) + (useWaitingActionRequests(space.id, isAdmin).data ?? 0);
-  const canModerate = isAdmin || space.role === 'moderator';
-
   const day = useMyDay(space.id, auth.user?.id ?? null);
-  const ownerSettings = useOwnerSettingsOpen(space.id, space.role === 'owner').data === true;
-  const platform = usePlatformConsoleOpen(space).data === true;
   const canCreateSpace = useCanCreateSpace(Boolean(auth.user)).data === true;
   // G-05: open only once the team turns the coin shop on; until then the row says "soon", as before.
   const shop = useShop(space.id, auth.user?.id ?? null);
+  // UX-ADMIN (M-63): the same count as the admin home's "Needs you".
+  const adminWho = useAdminWho();
+  const adminCounts = useAdminCounts(space.id, isAdmin, adminWho.shop, adminWho.owner);
+  const forAdmin = needsYou(adminCounts.data, adminWho);
+  const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
+  // #759 review: a count that couldn't be read is never shown as "nothing waiting".
+  const waitingWords = [waitingForAdmin && `${waitingForAdmin} waiting for you`, unpaired && `${unpaired} without a buddy`].filter(Boolean).join(' · ');
+  const adminLine = adminCounts.isError && !adminCounts.data ? 'We couldn’t check what’s waiting. Open to try again.'
+    : !adminCounts.data || forAdmin.complete ? waitingWords || 'What needs you, and every admin page'
+    : waitingForAdmin ? `${waitingForAdmin} waiting. We couldn’t check everything.` : 'We couldn’t check what’s waiting. Open to try again.';
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -205,43 +204,13 @@ export function Component() {
           <MenuRow icon="medal" title="Medals and certificates" to="/you/certificates" {...medals} />
         </MenuGroup>
 
-        {canModerate && (
-        <div className={s.rows}>
-          {canModerate && <p className={s.adminLabel}>ADMIN</p>}
-          {/* HOWTO-VIDEOS: at the top of the admin tools, the two admin videos. */}
-          {isAdmin && (
-            <div className={s.adminHowTo}>
-              <WatchHow id="07-admin-daily-round" label="Watch: the daily round (47s)" />
-              <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
-            </div>
-          )}
-          {platform && <Row title="All groups" subline="Every group on WMT: prices, pausing" to="/admin/platform" />}
-          {ownerSettings && <Row title="Group settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
-          {isAdmin && (
-            <Row
-              title="Members"
-              subline={unpaired ? `Everyone's week and membership · ${unpaired} without a buddy` : "Everyone's week, family, buddy and membership"}
-              to="/admin/members"
-            />
-          )}
-          {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
-          {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
-          {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
-          {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
-          {isAdmin && (
-            <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
-              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
-          )}
-          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
-          {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
-          {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
-          {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}
-          {runsWmt(space) && <Row title="Sign-ups" subline="Open or close WMT 2027 sign-ups" to="/admin/sign-ups" />}
-          {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
-          {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
-          {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
-        </div>
+        {/* UX-ADMIN (M-63) and the canvas: one row for everything an admin does, leading with what waits. */}
+        {(isAdmin || space.role === 'moderator') && (
+          <MenuGroup title="Admin">
+            {isAdmin
+              ? <MenuRow icon="shield" title="Admin tools" to="/admin" count={waitingForAdmin} rest={adminLine} />
+              : <MenuRow icon="shield" title="Moderation queue" to="/community/moderation" rest="Reported Community posts to review" />}
+          </MenuGroup>
         )}
 
         <MenuGroup title="Help and settings">

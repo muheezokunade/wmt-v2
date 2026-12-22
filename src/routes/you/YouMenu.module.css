@@ -25,6 +25,11 @@
 .line .due { color: var(--danger); }
 .next { flex: none; display: grid; place-items: center; width: 28px; color: var(--ink-muted); }
 
+.count {
+  flex: none; display: grid; place-items: center; box-sizing: border-box; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px;
+  background: var(--look-danger-badge, var(--danger)); color: #ffffff; font-size: 0.75rem; font-weight: 700;
+}
+
 /* The buddy's own card. */
 .buddy { margin-top: 12px; }
 .buddy .row { padding-block: 12px; min-height: 72px; }

@@ -143,7 +143,7 @@ describe('MY-BUDDY: You', () => {
 
   it('MY-BUDDY-8: admins see how many members are waiting for a buddy', async () => {
     you([], true);
-    const row = (await screen.findAllByRole('link', { name: /^Members/ })).find((a) => a.getAttribute('href') === '/admin/members')!;
+    const row = await screen.findByRole('link', { name: /^Admin tools/ });
     expect(row.textContent).toContain('2 without a buddy');
   });
 });

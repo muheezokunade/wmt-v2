@@ -73,9 +73,6 @@
 /* Finding 31: a sentence in the hero, at title size. */
 .heroWords { display: block; font-size: var(--fs-title); line-height: 1.25; font-weight: 700; letter-spacing: 0; }
 
-/* Finding 35: admin rows under their own label. */
-.adminLabel { margin: 32px 0 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; color: var(--ink-muted); }
-
 /* Dec-58: Report a problem (Settings). */
 .problemLabel { display: block; font-weight: 600; margin-bottom: 6px; }
 .problemField {
@@ -163,4 +160,3 @@
 
 /* SALAH-LOC: prayer times from her location, in Settings. */
 .locationNow { display: grid; gap: 4px; justify-items: start; }
-.adminHowTo { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 4px 0; border-bottom: 1px solid var(--line); }
