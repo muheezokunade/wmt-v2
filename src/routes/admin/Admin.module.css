@@ -36,6 +36,7 @@
 .filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .filter { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }
 .filterOn { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+@media (forced-colors: active) { .filterOn { outline: 3px solid Highlight; } }
 .split { margin-top: 16px; display: grid; gap: 20px; }
 /* Finding 7: list and detail side by side on a laptop (400px list, flexible detail); rows stay on one
    line and buttons never wrap. */
@@ -159,7 +160,7 @@
 /* N-118: what's only for whoever fixes the problem, quieter than the member's own words. */
 .quiet > summary { min-height: 44px; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); justify-content: flex-start; gap: 6px; }
 /* M-21: a row's one action, big enough to tap, and what its sheet says. */
-.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--danger); cursor: pointer; }
+.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-muted); cursor: pointer; }
 .effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
 .sheetAct { margin-top: 14px; }
 .dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
@@ -177,9 +178,33 @@
 :global(html[data-look="dusk"]) .chipQuiet { background: #3a3f4a; color: #e4e6ea; }
 @media (max-width: 1023px) { .wideOnly { display: none; } }
 
+/* M-64: under 1024px a chosen item is a page of its own; from 1024px it sits beside the list. */
+@media (max-width: 1023.98px) {
+  .pages:not([data-open]) .detail { display: none; }
+  .pages .lookList .itemOn { background: transparent; box-shadow: none; } /* nothing is open yet */
+  .pages[data-open] :is(.tiles, .filters, .summary, .lookList) { display: none; }
+}
+.toList { margin: -10px 0 4px; }
+.toList > button { display: inline-flex; align-items: center; gap: 4px; margin-left: -4px; }
+@media (min-width: 1024px) { .toList { display: none; } }
+.itemStill { cursor: default; }
+.plainList { list-style: none; margin: 16px 0 0; padding: 0; }
+.evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 14px 0 0; padding: 12px 14px; min-height: 44px; border-radius: var(--radius-button); background: var(--chip); color: var(--ink); font-size: 0.875rem; line-height: 1.25rem; }
+.proof { display: inline-block; max-width: 100%; color: var(--ink); font-size: 0.8125rem; font-weight: 600; }
+.proof > span { display: block; padding: 6px 0; }
+.proof > img { display: block; max-height: 60vh; }
+.hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+
+/* N-113: "Decline" is quieter than "Approve" and can't be hit by mistake. */
+.decide { margin-top: 16px; display: flex; align-items: center; gap: 16px; }
+.decide > :first-child { flex: 1; }
+.dateRow { display: flex; align-items: center; gap: 12px; }
+.dateRow > input { flex: 1; min-width: 0; }
+.said { display: block; margin-top: 4px; font-style: italic; }
+
 /* Items with a dot between them; the dot that would start a line is clipped off (P-43). */
 .dotted { display: flex; flex-wrap: wrap; margin-left: -12px; clip-path: inset(0 0 0 12px); }
-.dotted > span { position: relative; padding-left: 12px; white-space: nowrap; }
+.dotted > span { position: relative; padding-left: 12px; min-width: 0; }
 .dotted > span::before { content: '·'; position: absolute; left: 4px; }
 
 /* M-59: what needs the admin, with the button that deals with it. */
@@ -187,3 +212,11 @@
 .need p { margin: 0; font-weight: 600; color: var(--ink); }
 .place { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 16px; }
 .place label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+
+/* N-109: a family's two buttons, and the forms they open. */
+.cardActs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.form { display: grid; gap: 6px; }
+.form > label { margin-top: 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.form > :last-child { margin-top: 12px; }
+.form .hint { margin: 0; }
+.hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }

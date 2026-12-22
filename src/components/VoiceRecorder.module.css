@@ -3,14 +3,19 @@
   text-align: center;
 }
 .audience {
-  margin: 20px 0 0;
+  /* N-23: who will hear it, as a tinted strip right above the record button. */
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 24px 0 0; padding: 10px 14px; border-radius: var(--radius-button);
+  background: var(--tint-quran); color: var(--ink);
   font-size: var(--fs-meta);
   line-height: 1.25rem;
   font-weight: 600;
 }
-.audience + .time { margin-top: 24px; }
+.audience svg { flex: none; }
+.bigWrap { display: inline-flex; flex-direction: column; align-items: center; gap: 6px; }
+.bigLabel { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-soft); }
 .time {
-  margin-top: 56px;
+  margin-top: 24px;
   font-size: 5rem;
   line-height: 5.125rem;
   font-weight: 300;
@@ -127,3 +132,4 @@
 }
 
 .flat { display: block; width: 100%; max-width: 240px; height: 2px; border-radius: 1px; background: var(--field-border); }
+.audience + .controls { margin-top: 20px; }

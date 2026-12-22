@@ -31,7 +31,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'problems');
 
     await page.goto('/dev/you/missed-days');
-    await expect(page.getByText(/^Due .*, Lagos time · sent/)).toBeVisible();
+    await page.getByRole('button', { name: /Donation ₦5,000/ }).click(); // M-64: on a phone or a tablet an item opens on its own
+    await expect(page.getByText(/^Due .*, Lagos time/)).toBeVisible();
     await expect(page.getByText(/Africa\//)).toHaveCount(0);
     await checkScreen(page, testInfo, seen, `codes-missed-${look}`, 'Missed days');
 

@@ -81,14 +81,17 @@ export function Component() {
       <>
         <SubHeader title="Family" backTo="/community?tab=family" />
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
-        {space.role === 'owner' || space.role === 'admin' ? (
-          <p className={s.empty}>
-            You&apos;re not in a family. Admins can see every family in{' '}
-            <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
-          </p>
-        ) : (
-          <EmptyState art="family">We'll match you with a family within 24 hours.</EmptyState>
-        )}
+        {/* The sky ends under this, so the skyline is never behind the words. */}
+        <section className={s.noFamily} data-sky-end="" ref={skyEnd}>
+          <EmptyState art="family">
+            {space.role === 'owner' || space.role === 'admin' ? (
+              <>
+                You&apos;re not in a family. Admins can see every family in{' '}
+                <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
+              </>
+            ) : "We'll match you with a family within 24 hours."}
+          </EmptyState>
+        </section>
       </>
     );
   }
