@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as journal from '../../lib/journal';
@@ -53,13 +53,36 @@ const PAST: journal.PastEntry[] = [
     share_with: [], voice: null, image_file_ids: ['img-a', 'img-b'] },
 ];
 
+describe('UX-TODAY: Close your day (N-21, N-29, P-06, Dec-35)', () => {
+  it('says the day plainly, offers Record or Write as tabs, a placeholder, "my" on sharing, and What\'s this? on each part', async () => {
+    const user = userEvent.setup();
+    const view = open();
+    view.queryClient.setQueryData(['has-mentor', TEST_SPACE.id, TEST_USER.id], true);
+    expect(await screen.findByText('1 of 2 done · locks 11:00pm')).toBeTruthy();
+    const hero = screen.getByRole('region', { name: 'Today so far' });
+    expect(hero.textContent).toMatch(/^TODAY\d/); // no clock time in capitals
+    const how = screen.getByRole('radiogroup', { name: 'How to reflect' });
+    expect(within(how).getAllByRole('radio').map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([['Record 60 seconds', 'false'], ['Write it', 'true']]);
+    await user.click(within(how).getByRole('radio', { name: 'Record 60 seconds' }));
+    expect(within(how).getByRole('radio', { name: 'Record 60 seconds' }).getAttribute('aria-checked')).toBe('true');
+    await user.click(within(how).getByRole('radio', { name: 'Write it' }));
+    expect(screen.getByLabelText('Your reflection').getAttribute('placeholder')).toBe('Write a few lines…');
+    expect(await screen.findByText('Only my mentor sees it')).toBeTruthy();
+    expect(screen.queryByText(/support-plan/)).toBeNull();
+    for (const about of ['how today was', "the thing you're grateful for", 'your reflection', 'sharing this entry']) {
+      expect(screen.getByRole('button', { name: new RegExp(`About ${about}`) })).toBeTruthy();
+    }
+    expect(screen.getByRole('radio', { name: 'Rough' })).toBeTruthy();
+  });
+});
+
 describe('Close your day (D-04)', () => {
   it('closes the day with mood, gratitude and reflection, and says thank you', async () => {
     const user = userEvent.setup();
     vi.mocked(journal.flushEntries).mockResolvedValue({ sent: 1, streak: 4, offline: false, refused: 0 });
     const view = open();
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
-    expect(await screen.findByText('1 of 2 done · locks at 11:00pm')).toBeTruthy();
+    expect(await screen.findByText('1 of 2 done · locks 11:00pm')).toBeTruthy();
     await user.click(screen.getByRole('radio', { name: 'Good' }));
     await user.type(screen.getByLabelText('One thing you are grateful for'), 'Praying Fajr with my father');
     await user.type(screen.getByLabelText('Your reflection'), 'A steady day.');
@@ -91,7 +114,7 @@ describe('Close your day (D-04)', () => {
       expect(screen.getByText('Answer at least one question to close your day.')).toBeTruthy();
       await user.type(screen.getByLabelText('One thing you are grateful for'), '   ');
       expect(button.hasAttribute('disabled')).toBe(true);
-      await user.click(screen.getByRole('radio', { name: 'Hard' }));
+      await user.click(screen.getByRole('radio', { name: 'Rough' }));
       expect(button.hasAttribute('disabled')).toBe(false);
       expect(screen.queryByText('Answer at least one question to close your day.')).toBeNull();
       await user.click(button);
@@ -159,15 +182,15 @@ describe('Close your day (D-04)', () => {
 
 // QA-1c (#27, 19 Dec): "Tomorrow starts with" said "Fajr / Fajr / Fajr / Read 2 pages of Qur'an / Dhuhr / Dhuhr".
 describe('QA-1c: Tomorrow starts with', () => {
-  it('shows each time once, then its actions; the prayer itself is "Salah"', () => {
+  it('shows each time once, then its actions; the prayer itself is named as Today names it (N-21)', () => {
     expect(journal.tomorrowGroups([
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: true },
       { title: "Read 2 pages of Qur'an", anchor: 'after_fajr', at_time: null, must: false },
       { title: 'Dhuhr', anchor: 'after_zuhr', at_time: null, must: true },
       { title: 'Walk', anchor: 'after_asr', at_time: null, must: false },
     ])).toEqual([
-      { when: 'Fajr', actions: [{ title: 'Salah', must: true }, { title: "Read 2 pages of Qur'an", must: false }] },
-      { when: 'Dhuhr', actions: [{ title: 'Salah', must: true }] },
+      { when: 'Fajr', actions: [{ title: 'Pray Fajr', must: true }, { title: "Read 2 pages of Qur'an", must: false }] },
+      { when: 'Dhuhr', actions: [{ title: 'Pray Dhuhr', must: true }] },
     ]);
   });
 
@@ -184,6 +207,6 @@ describe('QA-1c: Tomorrow starts with', () => {
     view.queryClient.setQueryData(journal.pastEntriesKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), PAST);
     const heading = await screen.findByRole('heading', { name: 'Tomorrow starts with' });
     const rows = [...heading.nextElementSibling!.children].map((r) => r.textContent);
-    expect(rows).toEqual(["FajrSalahMUST · Read 2 pages of Qur'an", 'DhuhrSalahMUST']);
+    expect(rows).toEqual(["FajrPray FajrMUST · Read 2 pages of Qur'an", 'DhuhrPray DhuhrMUST']);
   });
 });

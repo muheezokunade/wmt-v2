@@ -9,7 +9,7 @@ import { taskWhen } from './today';
  */
 export type Mood = 1 | 2 | 3 | 4 | 5;
 export const MOODS: Array<{ value: Mood; label: string }> = [
-  { value: 1, label: 'Hard' },
+  { value: 1, label: 'Rough' }, // N-29: "Hard" and "Low" read as the same; the stored value is unchanged
   { value: 2, label: 'Low' },
   { value: 3, label: 'Okay' },
   { value: 4, label: 'Good' },
@@ -274,9 +274,11 @@ export function tomorrowGroups(list: Tomorrow[]): Array<{ when: string; actions:
   const groups = new Map<string, Array<{ title: string; must: boolean }>>();
   for (const t of list.slice(0, 3)) {
     const when = taskWhen({ anchor: t.anchor as never, at_time: t.at_time?.slice(0, 5) ?? null });
-    const title = t.title.trim().toLowerCase() === when.toLowerCase() ? 'Salah' : t.title;
+    // N-21: a built-in prayer is named as Today names it ("Pray Fajr"), not "Salah"; it comes first in its row.
+    const prayer = t.title.trim().toLowerCase() === when.toLowerCase();
+    const title = prayer ? `Pray ${when}` : t.title;
     const actions = groups.get(when) ?? [];
-    if (title === 'Salah') actions.unshift({ title, must: t.must });
+    if (prayer) actions.unshift({ title, must: t.must });
     else actions.push({ title, must: t.must });
     groups.set(when, actions);
   }

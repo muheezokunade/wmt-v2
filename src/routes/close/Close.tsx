@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, ScreenSkeleton, SubHeader, Toggle, skyEnd } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
@@ -86,8 +86,8 @@ export function Component() {
   const buddy = d.family?.members.find((m) => m.buddy && !m.me);
   const targets: Array<{ id: ShareTarget; title: string; subline: string }> = [
     ...(d.family ? [{ id: 'family' as const, title: 'My family', subline: `Everyone in ${familyTitle(d.family.name)} sees it` }] : []),
-    ...(buddy ? [{ id: 'buddy' as const, title: `My buddy${buddy.first_name ? ` (${buddy.first_name})` : ''}`, subline: 'Only your buddy sees it' }] : []),
-    ...(hasMentor.data ? [{ id: 'mentor' as const, title: 'My mentor', subline: 'Only your support-plan mentor sees it' }] : []),
+    ...(buddy ? [{ id: 'buddy' as const, title: `My buddy${buddy.first_name ? ` (${buddy.first_name})` : ''}`, subline: 'Only my buddy sees it' }] : []),
+    ...(hasMentor.data ? [{ id: 'mentor' as const, title: 'My mentor', subline: 'Only my mentor sees it' }] : []),
   ];
   const done = d.tasks.filter((t) => t.done).length;
   const sc = score(done, d.tasks.length, d.standard_pct);
@@ -98,8 +98,8 @@ export function Component() {
   const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
   // M-12: closing saves the entry; the day itself stays open until its lock.
   const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
-  const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`));
-  const timeLine = clockIn(d.time_zone, now).toUpperCase();
+  // P-06: one date form across these screens, "Mon 21 Dec".
+  const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`));
 
   async function onVoice(recording: Recording) {
     setError(null);
@@ -178,20 +178,20 @@ export function Component() {
       <SubHeader title="Close your day" subline={`${dateLine} · Muhasabah`} backTo="/today" />
       <div className={s.body}>
         <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label="Today so far">
-          <div className={s.heroLabel}>TODAY · {timeLine}</div>
+          {/* N-21, N-29: the clock time in capitals said nothing the page didn't. */}
+          <div className={s.heroLabel}>TODAY</div>
           <div className={s.heroPct}>
             {sc.pct}
             <span className={s.heroUnit}>%</span>
           </div>
           <div className={s.heroLine}>
-            {done} of {d.tasks.length} done · locks at {lock}
+            {done} of {d.tasks.length} done · locks {lock}
           </div>
         </section>
 
         <div className={s.lookCard}>
-          <h2 className={s.h2} id="mood-h">
-            How was today?
-          </h2>
+          <div className={s.helpRow}><FieldHelp about="how today was" label={<h2 className={`${s.h2} ${s.inHelp}`} id="mood-h">How was today?</h2>}
+            help="Pick the word that fits. It's for you: it shows in your past entries, and only goes to someone if you share this entry below." /></div>
           <div className={s.moods} role="radiogroup" aria-labelledby="mood-h">
             {MOODS.map((m) => (
               <button key={m.value} type="button" role="radio" aria-checked={mood === m.value} className={`${s.mood} ${mood === m.value ? s.moodOn : ''}`} onClick={() => setMood(m.value)}>
@@ -202,26 +202,30 @@ export function Component() {
         </div>
 
         <div className={s.lookCard}>
-          <label className={s.h2} htmlFor="gratitude" style={{ display: 'block' }}>
-            One thing you are grateful for
-          </label>
+          <div className={s.helpRow}><FieldHelp about="the thing you're grateful for" label={<label className={`${s.h2} ${s.inHelp}`} htmlFor="gratitude" style={{ display: 'block' }}>One thing you are grateful for</label>}
+            help="One line. Your weekly story can show it back to you as a moment from your week." /></div>
           <input id="gratitude" className={s.input} maxLength={200} placeholder="e.g. Praying Fajr with my father." value={gratitude} onChange={(e) => setGratitude(e.target.value)} />
         </div>
 
         <div className={`${s.lookCard} ${s.reflectionCard}`}>
-          <h2 className={s.h2}>Your reflection</h2>
+          <div className={s.helpRow}><FieldHelp about="your reflection" label={<h2 className={`${s.h2} ${s.inHelp}`}>Your reflection</h2>}
+            help="Up to a minute of talking, or a few lines, on the prompt or anything about today. It's private: admins never see it, and it only goes to someone if you share this entry below." /></div>
           <div className={s.promptRow}>
             <p className={s.prompt}>{prompt}</p>
             <button type="button" className={s.textBtn} onClick={() => setOffset((o) => o + 1)}>
               Another prompt
             </button>
           </div>
-          <div className={s.modes}>
-            <SegmentedControl label="How to reflect" value={mode} onChange={setMode}
-              options={[{ id: 'record', name: 'Record 60 seconds' }, { id: 'write', name: 'Write it' }]} />
+          {/* N-29: a choice of how, drawn as tabs, so the chosen one doesn't look like the button to press. */}
+          <div className={s.tabs} role="radiogroup" aria-label="How to reflect">
+            {([['record', 'Record 60 seconds'], ['write', 'Write it']] as const).map(([id, name]) => (
+              <button key={id} type="button" role="radio" aria-checked={mode === id} className={`${s.tab} ${mode === id ? s.tabOn : ''}`} onClick={() => setMode(id)}>
+                {name}
+              </button>
+            ))}
           </div>
           {mode === 'write' ? (
-            <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} value={reflection} onChange={(e) => setReflection(e.target.value)} />
+            <textarea aria-label="Your reflection" className={s.textarea} maxLength={2000} placeholder="Write a few lines…" value={reflection} onChange={(e) => setReflection(e.target.value)} />
           ) : voiceId ? (
             <p className={s.muted} role="status">
               Voice reflection saved. It goes with your entry.
@@ -255,9 +259,8 @@ export function Component() {
         {/* D-18 (Dec-40): share this entry with any of family, buddy, mentor. Private by default. */}
         {targets.length > 0 && (
           <div className={s.shareGroup} role="group" aria-labelledby="share-h">
-            <h2 className={s.h2} id="share-h">
-              Share this entry with
-            </h2>
+            <div className={s.helpRow}><FieldHelp about="sharing this entry" label={<h2 className={`${s.h2} ${s.inHelp}`} id="share-h">Share this entry with</h2>}
+              help="Private unless you turn one on. Whoever you choose sees this entry: how today was, your gratitude line and your reflection." /></div>
             {targets.map((t) => (
               <Toggle
                 key={t.id}

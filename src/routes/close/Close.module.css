@@ -142,3 +142,15 @@
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"]) { border: 1px solid ButtonText; }
   :global(html:is([data-look="dawn"], [data-look="dusk"])) .modes :global([role="radio"][aria-checked="true"]) { border: 3px solid Highlight; }
 }
+
+/* N-29: Record or Write, as tabs with an underline. */
+.tabs { display: flex; gap: 20px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.tab {
+  min-height: 44px; padding: 0 2px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  background: none; color: var(--ink-muted); font: inherit; font-size: 0.9375rem; font-weight: 600; cursor: pointer;
+}
+.tabOn { color: var(--ink); border-bottom-color: var(--ink); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Dec-35: a heading with its "What's this?" sits where the heading did, level with the button. */
+.helpRow { margin: 24px 0 10px; }
+.h2.inHelp { margin: 0; }
