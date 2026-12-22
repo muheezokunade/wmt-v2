@@ -52,10 +52,9 @@
 .card .section > div:last-child { border-bottom: 0; } /* the next setting has its own line */
 .card .section h3 { font-size: var(--fs-row); }
 .labelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.saved, .notSaved { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; line-height: 1rem; font-weight: 600; color: var(--ink-soft); }
-.notSaved { color: var(--danger); text-align: right; }
+.saved { display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; line-height: 1rem; font-weight: 600; color: var(--ink-soft); }
 /* A 44 px target that takes no more room than its line. */
-.retry { margin: -14px 0; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.retry { margin: -12px 0 -12px 4px; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .help { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
 .actions { margin-top: 12px; display: grid; gap: 10px; }
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }

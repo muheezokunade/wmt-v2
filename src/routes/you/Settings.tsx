@@ -160,12 +160,18 @@ export function Component() {
     <p className={note.bad ? s.error : s.notice} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
   ); };
   /** Beside a field's label, so nothing moves when it appears. */
-  const tick = (at: string) => { const note = notes[at]; return note && (
-    <span className={note.bad ? s.notSaved : s.saved} role={note.bad ? 'alert' : 'status'}>
-      {!note.bad && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+  const tick = (at: string) => { const note = notes[at]; return note && !note.bad && (
+    <span className={s.saved} role="status">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      {note.text}
+    </span>
+  ); };
+  /** Under the box: beside the label it doesn't fit on a phone. */
+  const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
+    <p className={s.error} role="alert">
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
-    </span>
+    </p>
   ); };
 
   async function download() {
@@ -253,6 +259,7 @@ export function Component() {
                 {tick('name')}
               </div>
               <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName} />
+              {unsaved('name')}
             </form>
             <span className={s.label}>Brother or sister</span>
             <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
@@ -340,6 +347,7 @@ export function Component() {
                 Country
               </label>
               <input id="prayer-country" className={s.input} maxLength={80} placeholder="Nigeria" enterKeyHint="done" value={country} onChange={(e) => setCountry(e.target.value)} />
+              {unsaved('place')}
             </form>
             <div className={s.labelRow}>
               <label className={s.label} htmlFor="prayer-method">
@@ -354,6 +362,7 @@ export function Component() {
                 </option>
               ))}
             </select>
+            {unsaved('method')}
           </section>
           {salahMust.data && Object.keys(salahMust.data).length > 0 && (
             <section className={s.section} aria-labelledby="salah-h">
