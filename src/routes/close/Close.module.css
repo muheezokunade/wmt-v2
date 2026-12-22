@@ -54,6 +54,10 @@
 .entryImages { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 10px 0 0; }
 .entryImage { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; background: var(--line); }
 
+/* SHARED-WITH-YOU: the same entries, on a page of their own. */
+.sharedList { margin: 0; padding: 0; list-style: none; }
+.sharedList > .entry:last-child { border-bottom: 0; }
+
 /* Live bug (6 Dec, iPhone): Close your day scrolled sideways. Nothing in a row may be wider than the
    screen: long action titles, names and pasted links wrap instead of pushing the page out. */
 .tRow > :not(.tWhen) { min-width: 0; overflow-wrap: anywhere; }

@@ -53,6 +53,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/community?tab=voices', what: 'the voice notes', never: [/No voice notes yet/] },
   { path: '/community/seasons/s1', what: 'this season', never: [] },
   { path: '/community/saved', what: 'your saved posts', never: [/Nothing saved yet/] },
+  { path: '/community/shared', what: 'what was shared with you', never: [/Nothing in the last/] },
   { path: '/community/moderation', what: 'the reports', never: [/available to moderators/] },
   { path: '/you/certificates', what: 'your certificates', never: [] },
   { path: '/grow/quran', what: 'your Qur’an progress', never: [] },

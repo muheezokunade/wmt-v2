@@ -73,7 +73,8 @@ export function PastEntries({ spaceId, userId, today }: { spaceId: string; userI
   );
 }
 
-function Entry({ entry: e }: { entry: PastEntry }) {
+/** One entry. `by`: whose it is, when someone shared it with the reader (SHARED-WITH-YOU). */
+export function Entry({ entry: e, by }: { entry: PastEntry; by?: string }) {
   const [playError, setPlayError] = useState(false);
   const mood = MOODS.find((m) => m.value === e.mood)?.label;
   const shared = sharedLine(e.share_with ?? []);
@@ -91,7 +92,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
   return (
     <li className={s.entry}>
       <div className={s.entryHead}>
-        <span className={s.entryDay}>{dayLabel(e.day)}</span>
+        <span className={s.entryDay}>{by ? `${by} · ${dayLabel(e.day)}` : dayLabel(e.day)}</span>
         {mood && <span className={s.entryMood}>{mood}</span>}
       </div>
       {e.gratitude && (
@@ -104,7 +105,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
       {(e.image_file_ids?.length ?? 0) > 0 && <EntryImages ids={e.image_file_ids!} />}
       {e.voice_file_id && (
         <div className={s.entryVoice}>
-          <VoiceNote from="you" seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
+          <VoiceNote from={by ?? 'you'} seconds={e.voice?.duration_seconds ?? 60} onPlay={() => void play()} />
           {playError && (
             <p className={s.error} role="alert">
               This voice note won&apos;t play right now. Check your connection.
@@ -112,7 +113,7 @@ function Entry({ entry: e }: { entry: PastEntry }) {
           )}
         </div>
       )}
-      <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>
+      {!by && <p className={s.entryShare}>{shared ? `Shared with ${shared}` : 'Private'}</p>}
     </li>
   );
 }

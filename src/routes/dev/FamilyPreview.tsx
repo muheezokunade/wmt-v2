@@ -4,6 +4,7 @@ import { Outlet } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import type { Family } from '../../lib/families';
+import { sharedWithMeKey, type SharedEntry } from '../../lib/journal';
 import { shareCardsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 
@@ -50,6 +51,17 @@ export function FamilyPreview() {
       families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
       unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: null, gender: null }],
     });
+    // SHARED-WITH-YOU: /dev/family?shared shows the row; /dev/family/shared the page (?nothing: nothing yet).
+    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+    const shared = (id: string, i: number, ago: number, extra: Partial<SharedEntry>): SharedEntry => ({
+      id, user_id: `u${i}`, first_name: NAMES[i]![0], day: day(ago), mood: 4, gratitude: null, reflection: null, voice_file_id: null, prompt: null, share_with: ['family'], voice: null, ...extra,
+    });
+    const query = new URLSearchParams(window.location.search);
+    qc.setQueryData(sharedWithMeKey(SPACE.id, USER.id), query.has('nothing') || !(window.location.pathname.endsWith('/shared') || query.has('shared')) ? [] : [
+      shared('e1', 2, 1, { mood: 5, gratitude: 'Praying Fajr with my mother.', prompt: 'What small win today deserves a quiet alhamdulillah?', reflection: 'I read my portion before work, for the first time this week.' }),
+      shared('e2', 1, 1, { mood: 2, prompt: 'What drained me today, and what refilled me?', share_with: ['buddy'], voice_file_id: 'f1', voice: { duration_seconds: 42 } }),
+      shared('e3', 4, 3, { gratitude: 'A quiet evening.' }),
+    ]);
     if (askedForCards()) qc.setQueryData(shareCardsKey(SPACE.id, USER.id), SAMPLE_CARDS); // CARD-02
     return qc;
   });

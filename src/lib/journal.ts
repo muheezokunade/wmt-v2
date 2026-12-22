@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { taskWhen } from './today';
 
@@ -232,6 +233,43 @@ export function usePastEntries(spaceId: string, userId: string | null, month: st
       return (data ?? []) as unknown as PastEntry[];
     },
   });
+}
+
+/** SHARED-WITH-YOU: an entry someone chose to share with this member. The database decides who may read it (D-18). */
+export type SharedEntry = PastEntry & { user_id: string; first_name: string | null };
+/** Recent ones only: what was shared before there was a page to read it on doesn't suddenly appear. */
+export const SHARED_DAYS = 14;
+export const sharedWithMeKey = (spaceId: string, userId: string) => ['journal-shared-with-me', spaceId, userId] as const;
+
+/** Entries the member's family, buddy or mentee shared with them, newest first. */
+export function useSharedWithMe(spaceId: string, userId: string | null) {
+  return useQuery({
+    queryKey: sharedWithMeKey(spaceId, userId ?? 'none'),
+    enabled: Boolean(userId),
+    queryFn: async (): Promise<SharedEntry[]> => {
+      const since = new Date(Date.now() - SHARED_DAYS * 86_400_000).toISOString().slice(0, 10);
+      const { data, error } = await supabase()
+        .from('journal_entries')
+        .select('id, user_id, day, mood, gratitude, reflection, voice_file_id, prompt, share_with, image_file_ids, voice:voice_file_id(duration_seconds)')
+        .eq('space_id', spaceId)
+        .neq('user_id', userId as string)
+        .gte('day', since)
+        .order('day', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      const rows = (data ?? []) as unknown as Array<Omit<SharedEntry, 'first_name'>>;
+      const people = await peopleOrNone(rows.map((r) => r.user_id));
+      return rows.map((r) => ({ ...r, first_name: people.get(r.user_id)?.first_name ?? null }));
+    },
+  });
+}
+
+/** "Halimah", "Halimah and Yusuf", "Halimah, Yusuf and 2 others": who shared, newest first. */
+export function sharedBy(entries: SharedEntry[]): string {
+  const names = [...new Map(entries.map((e) => [e.user_id, e.first_name ?? 'A member'])).values()];
+  if (names.length <= 2) return names.join(' and ');
+  const more = names.length - 2;
+  return `${names[0]}, ${names[1]} and ${more} other${more === 1 ? '' : 's'}`;
 }
 
 export function useGratitudeStreak(spaceId: string, userId: string | null) {

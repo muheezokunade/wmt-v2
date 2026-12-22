@@ -54,6 +54,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
     children: [
       { index: true, lazy: () => import('../routes/community/FamilySpace') },
       { path: 'admin', lazy: () => import('../routes/admin/Families') },
+      { path: 'shared', lazy: () => import('../routes/community/SharedWithYou') },
     ],
   },
   // G-11: every share card as the image members share, mint or ivory, fitted or at 1080×1920.

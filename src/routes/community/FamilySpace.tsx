@@ -23,6 +23,7 @@ import { CardOffer } from '../../components/CardOffer';
 import { useShareCard } from '../../components/useShareCard';
 import { familyWeekCard } from '../../lib/shareCard';
 import { useMyShareCards } from '../../lib/shareCards';
+import { SharedWithYouRow } from './SharedWithYou';
 import s from './FamilySpace.module.css';
 import { formatRecentIn } from '../../lib/time';
 import { useProfile } from '../../lib/you';
@@ -89,6 +90,7 @@ export function Component() {
         ) : (
           <p className={s.empty}>We'll match you with a buddy family within 24 hours.</p>
         )}
+        <div className={s.sharedRow}><SharedWithYouRow spaceId={space.id} userId={auth.user?.id ?? null} /></div>
       </>
     );
   }
@@ -205,6 +207,8 @@ export function Component() {
             ))}
           </section>
         )}
+
+        <div className={s.sharedRow}><SharedWithYouRow spaceId={space.id} userId={me} /></div>
 
         <section className={s.thread} aria-labelledby="thread-h">
           <h2 id="thread-h" className={s.threadTitle}>
