@@ -99,7 +99,7 @@ export type Tone = 'bad' | 'warn' | 'good' | 'quiet';
 /** Quiet this long needs the admin as much as "at risk" does. */
 export const LONG_QUIET = 14;
 
-export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days'>): { label: string; tone: Tone } {
+export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days' | 'joined_at'>, now = Date.now()): { label: string; tone: Tone } {
   switch (m.status) {
     case 'blocked':
       return { label: 'Blocked', tone: 'bad' };
@@ -110,7 +110,8 @@ export function statusChip(m: Pick<AdminMember, 'status' | 'quiet_days'>): { lab
     case 'inactive':
       return { label: 'Inactive', tone: 'quiet' };
     default:
-      return { label: 'On track', tone: 'good' };
+      // N-108: a first week has too few days to call it on track beside "0%".
+      return now - Date.parse(m.joined_at) < 7 * 86_400_000 ? { label: 'New', tone: 'quiet' } : { label: 'On track', tone: 'good' };
   }
 }
 

@@ -125,7 +125,7 @@ export function Component() {
   const current = all.find((m) => m.user_id === selected) ?? null;
 
   const FILTERS: Array<[Filter, string, number]> = [
-    ["all", "All", counts.all],
+    ["all", "Active", counts.all],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
@@ -180,7 +180,7 @@ export function Component() {
             >
               <span>MEMBER</span>
               <span>FAMILY</span>
-              <span>7-DAY</span>
+              <span>LAST 7 DAYS</span>
               <span>STATUS</span>
               <span>MEMBERSHIP</span>
             </div>
@@ -202,13 +202,10 @@ export function Component() {
                     <span className={s.itemName}>
                       {m.first_name ?? "No name yet"}
                     </span>
-                    <span className={s.itemLine} style={{ display: "block" }}>
-                      {m.gender === "sister"
-                        ? "Sister"
-                        : m.gender === "brother"
-                          ? "Brother"
-                          : "Not set"}{" "}
-                      · {unpaired(m) ? "No buddy · " : ""}<span style={{ whiteSpace: "nowrap" }}>Joined {sinceLabel(m.joined_at)}</span>
+                    <span className={`${s.itemLine} ${s.dotted}`}>
+                      <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
+                      {unpaired(m) && <><span>No buddy</span>{" "}</>}
+                      <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
                   </span>
                 </span>
@@ -225,6 +222,7 @@ export function Component() {
               </button>
             ))}
             <p className={s.summary}>
+              {filter === "all" && !q && counts.inactive > 0 && `${counts.inactive} inactive ${counts.inactive === 1 ? "member is" : "members are"} under Inactive. `}
               At risk = 3 or more missed days in the last 7 (blocked days count).
             </p>
           </div>

@@ -70,8 +70,12 @@ describe('Admin members (A-02)', () => {
     expect(rows.map((t) => /Aisha|Bilqis|Chinedu|Dawud|Esther/.exec(t)![0])).toEqual(['Esther', 'Chinedu', 'Dawud', 'Bilqis', 'Aisha']);
     expect(rows[2]).toContain('Quiet 60 days');
     expect(rows[4]).toContain('Joined May 2026'); // N-107
-    expect(adminMembers.statusChip({ status: 'quiet', quiet_days: 13 }).tone).toBe('quiet');
-    expect(adminMembers.statusChip({ status: 'quiet', quiet_days: 14 }).tone).toBe('warn');
+    expect(adminMembers.statusChip({ ...base, status: 'quiet', quiet_days: 13 }).tone).toBe('quiet');
+    expect(adminMembers.statusChip({ ...base, status: 'quiet', quiet_days: 14 }).tone).toBe('warn');
+    // N-108: "New" in the first week, not "On track" beside 0%.
+    const joined = Date.parse('2027-03-01T09:00:00Z');
+    expect(adminMembers.statusChip({ ...base, joined_at: '2027-03-01T09:00:00Z' }, joined + 6 * 86_400_000).label).toBe('New');
+    expect(adminMembers.statusChip({ ...base, joined_at: '2027-03-01T09:00:00Z' }, joined + 7 * 86_400_000).label).toBe('On track');
     expect(adminMembers.needsLine([base])).toBe('Nobody needs you today.');
   });
 
@@ -89,7 +93,7 @@ describe('Admin members (A-02)', () => {
     renderApp('/admin/members', asAdmin);
     await screen.findByText('Yusra');
     const names = () => screen.getAllByRole('button', { pressed: false }).map((b) => b.textContent ?? '').filter((s) => /Amina|Bilqis|Yusra|Umar/.test(s)).map((s) => /Amina|Bilqis|Yusra|Umar/.exec(s)![0]);
-    expect(screen.getAllByText(/No buddy ·/)).toHaveLength(2);
+    expect(screen.getAllByText(/^No buddy$/)).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'No buddy 2' }));
     expect(names()).toEqual(['Umar', 'Yusra']);
   });
@@ -103,7 +107,8 @@ describe('Admin members (A-02)', () => {
     expect(screen.queryByText('Xavier')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'At risk 1' }));
     expect(screen.queryByText('Zainab')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'All 3' }));
+    await user.click(screen.getByRole('button', { name: 'Active 3' }));
+    expect(screen.getByText(/1 inactive member is under Inactive\./)).toBeTruthy(); // N-122
     await user.type(screen.getByLabelText('Search members'), 'falah');
     expect(screen.getByText('Aisha')).toBeTruthy();
     expect(screen.queryByText('Halimah')).toBeNull();
