@@ -74,3 +74,15 @@ test('F-13: the Pages API reads the live deployment and rolls back by id', async
   const failing = pagesApi({ token: fakeToken, account: 'acct', project: PROJECT, fetcher: async () => Response.json({ success: false }, { status: 403 }) });
   await assert.rejects(failing.rollback('x'), /HTTP 403/);
 });
+
+// RELEASE-SAFETY (#661): the nightly release tries three times; a later try compares this with the commit it would release.
+test('RELEASE-SAFETY: the Pages API reads the commit production serves, or nothing when Pages records none', async () => {
+  const api = (result, status = 200) =>
+    pagesApi({ token: fakeToken, account: 'acct', project: PROJECT, fetcher: async () => Response.json({ success: status === 200, result }, { status }) });
+  const live = { canonical_deployment: { id: 'dep-live', deployment_trigger: { metadata: { commit_hash: '3f14ecb0' } } } };
+  assert.equal(await api(live).currentCommit(), '3f14ecb0');
+  // No commit recorded (an upload without --commit-hash) or no deployment yet: null, so the caller releases as usual.
+  assert.equal(await api({ canonical_deployment: { id: 'dep-live' } }).currentCommit(), null);
+  assert.equal(await api({}).currentCommit(), null);
+  await assert.rejects(api(null, 500).currentCommit(), /HTTP 500/);
+});
