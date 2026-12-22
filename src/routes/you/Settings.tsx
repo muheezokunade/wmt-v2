@@ -345,14 +345,15 @@ export function Component() {
                 : push === 'blocked'
                   ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
                   : push === 'not-configured'
-                    ? "Notifications aren't switched on for this version of WMT yet."
+                    ? 'Reminders are coming soon.'
                     : push === 'unsupported'
                       ? "This browser can't show notifications."
                       : 'Checking this device…'}
             </p>
           )}
           {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
-          {NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+          {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
+          {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
             <Toggle
               key={t.topic}
               title={t.title}

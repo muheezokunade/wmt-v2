@@ -4,7 +4,7 @@
 .input, .select {
   width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px;
   border: 1px solid var(--field-border); border-radius: var(--radius-button);
-  background: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
+  background-color: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
 }
 .input:focus-visible, .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
@@ -15,6 +15,7 @@
 .line { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9375rem; }
 .line > span:first-child { flex: 1; }
 .link {
+  display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap);
   padding: 0; border: none; background: none; font: inherit; font-size: var(--fs-meta);
   font-weight: 600; color: var(--danger); cursor: pointer;
 }
@@ -140,3 +141,10 @@
 
 /* Dawn's chips are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.detail, .lookCard) { --chip: var(--line); }
+
+/* M-21: a row's one action, big enough to tap, and what its sheet says. */
+.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--danger); cursor: pointer; }
+.effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.sheetAct { margin-top: 14px; }
+.dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .dangerBtn { background: var(--look-danger-badge) !important; }

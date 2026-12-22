@@ -6,6 +6,7 @@ import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
 import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
+import { errorId, useFormErrors } from '../../components/ui';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
@@ -31,6 +32,8 @@ export function Component() {
   }).data;
   const badInvite = invite && invite.status !== 'ok' ? WHY[invite.status] : null;
   const invited = Boolean(inviteCode) && !badInvite;
+  const { errors, form } = useFormErrors();
+  const wrongEmail = errors['signin-email'];
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -166,7 +169,7 @@ export function Component() {
         )}
       </div>
       <p className={s.or}>or use your email</p>
-      <form onSubmit={onSubmit} noValidate={false}>
+      <form onSubmit={onSubmit} {...form}>
         <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
           <input
@@ -181,13 +184,14 @@ export function Component() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
+        {wrongEmail && <p id={errorId('signin-email')} className={s.error}>{wrongEmail}</p>}
         <div ref={anchor} className={s.captcha} data-turnstile-anchor="" />
         {verify && (
           <p className={s.verifyHint} role="status">
             Tick “Verify you are human” above, then we’ll send your code.
           </p>
         )}
-        {error && (
+        {error && !wrongEmail && (
           <p className={s.error} role="alert">
             {error}
           </p>

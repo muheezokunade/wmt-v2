@@ -516,11 +516,11 @@ export function Moderation() {
     return (
       <>
         <SubHeader title="Moderation queue" backTo="/community" />
-        <p className={s.body}>
-          {query.isError
-            ? 'This queue is available to moderators.'
-            : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {query.isError && query.error.message === 'moderator_required' ? 'This queue is available to moderators.'
+            : notLoaded(query) ? <LoadError what="the reports" reads={[query]} />
+              : <ScreenSkeleton label="Loading reports" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <ModerationView posts={query.data} write={write} />;
@@ -562,9 +562,9 @@ export function Saved() {
     return (
       <>
         <SubHeader title="Saved posts" backTo="/community" />
-        <p className={s.body} role={query.isError ? 'alert' : 'status'}>
-          {query.isError ? 'Couldn’t load your saved posts.' : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
-        </p>
+        <div className={s.body}>
+          {notLoaded(query) ? <LoadError what="your saved posts" reads={[query]} /> : <ScreenSkeleton label="Loading saved posts" hero={false} rows={3} />}
+        </div>
       </>
     );
   return <SavedView posts={query.data} write={write} />;

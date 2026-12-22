@@ -10,6 +10,7 @@ import {
   actionWhen,
   daysLeftInMonth,
   goalPercent,
+  monthPercent,
   goalWindow,
   monthName,
   monthStart,
@@ -148,9 +149,8 @@ function ThisMonth({
     );
   }
 
-  // The month: the average of its goals' percentages, each capped at 100.
   const pcts = goals.map((g) => goalPercent(ticks?.get(g.id) ?? 0, g.target_value));
-  const monthPct = Math.floor(pcts.reduce((n, p) => n + p, 0) / pcts.length);
+  const monthPct = monthPercent(goals, ticks ?? new Map());
 
   return (
     <>

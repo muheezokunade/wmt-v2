@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -84,7 +85,7 @@ export function Component() {
       <SubHeader title="Month review" subline={month ? monthLabel(month) : ''} backTo="/goals" />
       <div className={s.body}>
         {!r ? (
-          recap.isError ? <p className={s.empty} role="alert">We couldn&apos;t load your month. Check your connection.</p> : <ScreenSkeleton label="Loading your month" rows={4} />
+          notLoaded(recap) ? <LoadError what="your month" reads={[recap]} /> : <ScreenSkeleton label="Loading your month" rows={4} />
         ) : (
           <>
             <div className={s.heroBleed}>
