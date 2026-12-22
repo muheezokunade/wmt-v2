@@ -3,6 +3,7 @@ import { InstallCard } from '../../app/InstallCard';
 import { WatchHow } from '../../components/HowTo';
 import { useAdminWho } from '../../app/adminWho';
 import { needsYou, useAdminCounts } from '../../lib/adminPages';
+import home from '../admin/Home.module.css';
 import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -61,9 +62,10 @@ export function Component() {
   const forAdmin = needsYou(adminCounts.data, adminWho);
   const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
   // #759 review: a count that couldn't be read is never shown as "nothing waiting".
+  // UX pass: the number once, as the admin home's red badge; the line says only what the badge can't.
   const adminSubline = !adminCounts.data || forAdmin.complete
-    ? (waitingForAdmin ? `${waitingForAdmin} waiting for you` : 'What needs you, and every admin page')
-    : (waitingForAdmin ? `${waitingForAdmin} waiting. We couldn’t check everything.` : 'We couldn’t check what’s waiting. Open to try again.');
+    ? 'What needs you, and every admin page'
+    : (waitingForAdmin ? 'We couldn’t check everything.' : 'We couldn’t check what’s waiting. Open to try again.');
   // INVITE-1: the row shows only where the Space has invites on.
   const invites = useMyFriends(space.id, auth.user?.id ?? null).data?.on === true;
   // XP-NOW: the same live XP as Today, so the two screens never disagree during the day.
@@ -204,7 +206,7 @@ export function Component() {
           {isAdmin && (
             <Row title="Admin home"
               subline={adminSubline}
-              value={waitingForAdmin ? String(waitingForAdmin) : undefined} to="/admin" />
+              value={waitingForAdmin ? <span className={`${home.count} ${home.waiting}`} aria-label={`${waitingForAdmin} waiting`}>{waitingForAdmin}</span> : undefined} to="/admin" />
           )}
           {/* HOWTO-VIDEOS: the two admin videos. P-44: as two outlined buttons with a play icon, not small links. */}
           {isAdmin && (

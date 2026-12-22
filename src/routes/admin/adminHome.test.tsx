@@ -19,8 +19,8 @@ describe('UX-ADMIN: the admin pages', () => {
   it('shows each person only what they can open', () => {
     expect(labels(ADMIN)).not.toContain('Shop requests');
     expect(labels(ADMIN)).not.toContain('Who signed up');
-    expect(labels({ ...ADMIN, wmt: true })).not.toContain('Sign-ups');
-    expect(labels({ ...ADMIN, wmt: true, owner: true })).toContain('Sign-ups');
+    expect(labels({ ...ADMIN, wmt: true })).not.toContain('Open or close sign-ups');
+    expect(labels({ ...ADMIN, wmt: true, owner: true })).toContain('Open or close sign-ups');
     expect(labels(ADMIN)).not.toContain('Group settings');
     expect(labels({ ...ADMIN, shop: true, wmt: true, ownerSettings: true, platform: true })).toEqual(
       expect.arrayContaining(['Shop requests', 'Who signed up', 'Merch store', 'Group settings', 'All groups']));
@@ -107,7 +107,9 @@ describe('#759 review: the admin home row on You', () => {
 
   it('gives the count when every one was read', async () => {
     you({ missed: 2, extensions: null, pauses: 0, changes: 1, problems: 0, shop: null });
-    expect(await screen.findByText('3 waiting for you')).toBeTruthy();
+    expect(await screen.findByLabelText('3 waiting')).toBeTruthy();
+    expect(screen.getByText('What needs you, and every admin page')).toBeTruthy();
+    expect(screen.queryByText(/3 waiting for you/)).toBeNull();
   });
 
   it('never reads as nothing waiting when it couldn\'t count', async () => {
@@ -118,6 +120,7 @@ describe('#759 review: the admin home row on You', () => {
 
   it('with some read, says what it found and that it couldn\'t check the rest', async () => {
     you({ missed: 2, extensions: null, pauses: null, changes: 0, problems: 0, shop: null });
-    expect(await screen.findByText('2 waiting. We couldn’t check everything.')).toBeTruthy();
+    expect(await screen.findByLabelText('2 waiting')).toBeTruthy();
+    expect(screen.getByText('We couldn’t check everything.')).toBeTruthy();
   });
 });

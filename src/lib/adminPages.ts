@@ -27,7 +27,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
       { to: '/admin/families', label: 'Families', subline: 'Build families and pair buddies', show: admin },
       { to: '/admin/invites', label: 'Invites', subline: 'Who brought whom, and their coins', show: admin },
       { to: '/admin/signed-up', label: 'Who signed up', subline: 'Everyone from the 2027 Join page', show: (w) => w.admin && w.wmt },
-      { to: '/admin/sign-ups', label: 'Sign-ups', subline: 'Open or close WMT 2027 sign-ups', show: (w) => w.owner && w.wmt },
+      { to: '/admin/sign-ups', label: 'Open or close sign-ups', subline: 'Open or close WMT 2027 sign-ups', show: (w) => w.owner && w.wmt },
     ],
   },
   {

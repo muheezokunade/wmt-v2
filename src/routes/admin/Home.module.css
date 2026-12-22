@@ -6,7 +6,8 @@
   display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; box-sizing: border-box;
   border-radius: var(--radius-pill); font-size: var(--fs-meta); font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.waiting { background: var(--danger); color: #fff; }
+/* The number on the look's own red: white on Dawn's and Plain's, dark on Dusk's lighter salmon (UX pass: 2.3 to 1 before). */
+.waiting { background: var(--danger); color: var(--look-primary-ink, #fff); }
 .none { background: var(--chip); color: var(--ink-muted); }
 /* At 1024px and up the groups sit side by side, two to a row. */
 @media (min-width: 1024px) {
