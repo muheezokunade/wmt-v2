@@ -5,6 +5,7 @@
 --   20270221093000_paused_buddy_note.sql
 --   20270221440000_d21_slept_off.sql
 --   20270221456000_d21b_slept_off_above_80.sql
+--   20270222165000_clear_missed_items.sql
 
 CREATE OR REPLACE FUNCTION private.sync_miss_items(p_space uuid, p_user uuid, p_day date, p_missed boolean, p_buddy uuid)
  RETURNS void
@@ -47,7 +48,7 @@ begin
     update public.miss_items
        set status = case when bailed_at is null and submitted_at is not null then 'submitted' else 'open' end::public.miss_item_status,
            voided_at = null, bailed_at = null
-     where space_id = p_space and member_id = p_user and day = p_day and status = 'void';
+     where space_id = p_space and member_id = p_user and day = p_day and status = 'void' and cleared_at is null;  -- CLEAR-OWED
     return;
   end if;
 
@@ -60,7 +61,7 @@ begin
     on conflict (space_id, member_id, day, kind) do update
       set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
           confirmed_by = null, file_id = null, note = null
-      where miss_items.status = 'void';
+      where miss_items.status = 'void' and miss_items.cleared_at is null;  -- CLEAR-OWED
   end if;
 
   if coalesce(s.miss_buddy_note, true) and p_buddy is not null
@@ -73,7 +74,7 @@ begin
     on conflict (space_id, member_id, day, kind) do update
       set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
           confirmed_by = null, file_id = null, note = null
-      where miss_items.status = 'void';
+      where miss_items.status = 'void' and miss_items.cleared_at is null;  -- CLEAR-OWED
   end if;
 
   if s.miss_pledge_kobo is not null then
@@ -84,7 +85,7 @@ begin
     on conflict (space_id, member_id, day, kind) do update
       set status = 'open', voided_at = null, submitted_at = null, bailed_at = null, confirmed_at = null,
           confirmed_by = null, file_id = null, note = null
-      where miss_items.status = 'void';
+      where miss_items.status = 'void' and miss_items.cleared_at is null;  -- CLEAR-OWED
   end if;
 end;
 $function$;
