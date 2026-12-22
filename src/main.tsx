@@ -6,6 +6,7 @@ import { watchPolicy } from './lib/policyReports';
 import { markMotion } from './lib/motion';
 import { keepFriendCode } from './lib/friendCode';
 import { BootNotice } from './app/BootNotice';
+import { askTodayStart } from './lib/startRead';
 import { isChunkError, nextBootRetry, reloadOnceForNewVersion, watchPreloadErrors } from './lib/newVersion';
 import './styles/base.css';
 
@@ -29,6 +30,14 @@ const landing = window.location.pathname === '/' && !navigator.serviceWorker?.co
   && !window.matchMedia('(display-mode: standalone)').matches;
 startMonitoring();
 watchPolicy();
+
+// TODAY-FAST: opened on Today, the day is asked for at once, and its code comes with the app's instead of after it. A failure here is met again, and
+// handled, when the route itself asks for the file.
+if (window.location.pathname === '/today') {
+  askTodayStart();
+  void import('./app/AppGate').catch(() => undefined);
+  void import('./routes/tabs/Today').catch(() => undefined);
+}
 
 async function boot() {
   const Screen = landing
