@@ -242,9 +242,9 @@ jobs:
           (cd looks-main && npm ci --no-audit --no-fund)
           (cd looks-main && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) > looks-base.log 2>&1 &
           base=$!
-          VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort > looks-candidate.log 2>&1 &
+          VITE_LOOKS=true node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort --bypass-lock > looks-candidate.log 2>&1 &
           candidate=$!
-          VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort > looks-off.log 2>&1 &
+          VITE_LOOKS=false node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5175 --strictPort --bypass-lock > looks-off.log 2>&1 &
           off=$!
           trap 'kill "$base" "$candidate" "$off" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
