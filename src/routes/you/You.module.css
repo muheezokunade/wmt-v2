@@ -46,7 +46,7 @@
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .error { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .danger { background: var(--danger) !important; color: #ffffff !important; }
-.dangerLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
+.dangerLink { margin-top: 24px; display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
 .aboutLink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--look-accent-text, var(--accent)); } /* MAN-01: a 44 px target */
 .spaceRow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }
