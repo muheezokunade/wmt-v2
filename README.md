@@ -193,3 +193,11 @@ No closing time on the arc, no "Start excused days".
 ## Joining: the name is there on the same visit (`c9-join-answers`)
 
 ![](join-answers/same-visit.png)
+
+## Claude 8’s `c8-spaces-exit`, walked signed in
+
+![](spaces-exit/1-switching.png)
+
+![](spaces-exit/2-closing.png)
+
+![](spaces-exit/3-leaving.png)
