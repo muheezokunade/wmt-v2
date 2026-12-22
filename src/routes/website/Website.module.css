@@ -312,6 +312,11 @@
     padding-top: 2.5rem;
   }
 }
+/* JOIN-SWITCH: the narrowest phones have no room for it beside Sign in; it's in the menu. */
+@media (max-width: 350px) {
+  .nav .joinNav { display: none; }
+  .nav .signIn { margin-left: auto; }
+}
 /* The large image animation is decorative. Avoid continuous compositing on mobile. */
 @media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
   .opening .art img {

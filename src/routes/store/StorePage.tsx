@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { JoinLink } from '../website/JoinLink';
 import { useQuery } from '@tanstack/react-query';
 import { Logo } from '../../components/Logo';
 import { Button } from '../../components/ui';
@@ -60,7 +61,7 @@ function Shut({ loading }: { loading: boolean }) {
         <>
           <h1>The store isn’t open yet</h1>
           <div className={site.stack}>
-            <Link className={site.button} to="/join/2027">Join WMT 2027</Link>
+            <JoinLink className={site.button} />
             <Link className={site.ghost} to="/">Back to home</Link>
           </div>
         </>

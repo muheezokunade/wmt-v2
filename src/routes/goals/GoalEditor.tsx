@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
@@ -102,7 +103,7 @@ export function Component() {
       <>
         <SubHeader title="Edit goal" backTo="/goals" />
         <div className={s.body}>
-          {goals.isLoading ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={s.empty}>This goal is no longer there.</p>}
+          {notLoaded(goals) ? <LoadError what="this goal" reads={[goals]} /> : !goals.data ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={s.empty}>This goal is no longer there.</p>}
         </div>
       </>
     );

@@ -8,6 +8,7 @@ import { useUpcoming } from '../../lib/publicEvents';
 import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
+import { JoinLink } from './JoinLink';
 
 function RouterLink(props: Props) {
   return <Link {...props} />;
@@ -162,6 +163,7 @@ export function WebsitePage({ children, wide, tagline }: { children: ReactNode; 
   );
 }
 
+/** JOIN-SWITCH: says when sign-ups open while they're closed. */
 export function Info() {
   const { pathname, hash } = useLocation();
   const page = pathname.slice(1).replace(/\/$/, '');
@@ -175,9 +177,7 @@ export function Info() {
       <h1>{content.small && <small>{content.small} </small>}{content.title}</h1>
       {content.body}
       {content.price && <p className={s.price}>{PRICE}</p>}
-      <Link className={s.button} to="/join/2027">
-        Join WMT 2027
-      </Link>
+      <JoinLink className={s.button} />
     </WebsitePage>
   );
 }
@@ -191,9 +191,7 @@ export function ManifestoPage() {
     // Its own last line is the website's, so the footer doesn't say it again.
     <WebsitePage tagline={false}>
       <ManifestoText level={1}>
-        <Link className={s.button} to="/join/2027">
-          Join WMT 2027
-        </Link>
+        <JoinLink className={s.button} />
       </ManifestoText>
     </WebsitePage>
   );

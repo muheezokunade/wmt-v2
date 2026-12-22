@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Row, SubHeader } from '../../components/ui';
+import { Button, Row, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import {
   addFamilyMember,
@@ -85,6 +86,7 @@ export function Component() {
           </Button>
         </div>
 
+        {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
         {(data.data?.families ?? []).map((family) => (
           <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} />
