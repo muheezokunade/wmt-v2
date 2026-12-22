@@ -270,15 +270,15 @@ describe('Built-in salah (D-14, Dec-38)', () => {
     const user = userEvent.setup();
     const view = open(salahDay());
     view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos' });
-    const lines = await screen.findAllByText(/Not praying these days\? Remember Allah at this time and tick it\./);
+    const lines = await screen.findAllByText(/Not praying these days\? Remember Allaah at this time and tick it\./);
     expect(lines.filter((el) => !el.closest('[hidden]'))).toHaveLength(1); // the line shown once; the other is inside "What's this?"
     await user.click(screen.getByRole('button', { name: 'Got it' }));
     expect(window.localStorage.getItem('wmt.salah-note-seen')).toBe('1');
     expect(screen.getByRole('button', { name: 'Start excused days' })).toBeTruthy();
-    expect(screen.queryByRole('checkbox', { name: /Remember Allah/ })).toBeNull();
-    // EXCUSED-2: once her account has excused days, the five read "Remember Allah"; other actions are unchanged.
+    expect(screen.queryByRole('checkbox', { name: /Remember Allaah/ })).toBeNull();
+    // EXCUSED-2: once her account has excused days, the five read "Remember Allaah"; other actions are unchanged.
     view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), { ...salahDay(), excused: { ends_on: '2027-03-13' } });
-    expect(await screen.findByRole('checkbox', { name: /Remember Allah · Asr time/ })).toBeTruthy();
+    expect(await screen.findByRole('checkbox', { name: /Remember Allaah · Asr time/ })).toBeTruthy();
     expect(screen.getByRole('checkbox', { name: /Walk 6,000 steps/ })).toBeTruthy();
   });
 });

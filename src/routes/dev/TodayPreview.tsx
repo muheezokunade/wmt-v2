@@ -22,7 +22,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
- * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allah, two actions set aside, End now).
+ * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allaah, two actions set aside, End now).
  * MY-BUDDY: Abdullah is the buddy; ?nobuddy has none, ?missed owes him a voice note, ?heard has one from him to hear.
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
@@ -196,7 +196,7 @@ export function TodayPreview() {
       { id: 'j1', day: daysAgo(1), mood: 4,
         gratitude: long ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=12' : 'Praying Fajr with my father.',
         reflection: long ? 'Alhamdulillahirabbilalameen'.repeat(4) : null, voice_file_id: 'dev-voice',
-        prompt: 'Where did I feel closest to Allah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
+        prompt: 'Where did I feel closest to Allaah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
       { id: 'j2', day: daysAgo(2), mood: 2, gratitude: 'A quiet evening.', reflection: 'I delayed Asr again. Tomorrow: wudu at the adhan.',
         voice_file_id: null, prompt: 'What did I delay today, and why?', share_with: ['family', 'mentor'], voice: null },
       { id: 'j3', day: daysAgo(3), mood: 5, gratitude: 'Rain.', reflection: 'Good, focused day.', voice_file_id: null, prompt: null,

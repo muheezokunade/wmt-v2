@@ -90,7 +90,7 @@ function writeFlag(key: string, on: boolean) {
     // Storage blocked: it lasts until the page reloads.
   }
 }
-const SISTER_LINE = 'Not praying these days? Remember Allah at this time and tick it.';
+const SISTER_LINE = 'Not praying these days? Remember Allaah at this time and tick it.';
 
 // D-16: where the prayers sit on the arc before the member has set a city (labels only, no times).
 const ROUGH_PRAYER_HOURS: Record<PrayerKey, number> = { fajr: 5.4, dhuhr: 13, asr: 16.25, maghrib: 18.5, isha: 20 };
@@ -657,7 +657,7 @@ export function Component() {
                     <li key={t.id} className={s.task}>
                       <span className={s.taskWhen}>{taskWhen(t, tmrPrayers)}</span>
                       <span className={s.taskTitle}>
-                        {t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                        {t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                         {t.must && <span className={s.must}>MUST</span>}
                       </span>
                     </li>
@@ -721,7 +721,7 @@ export function Component() {
                   {g.tasks.map((t) => (
                     <TaskRow
                       key={t.id}
-                      title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                      title={t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                       target={t.builtin ? undefined : targets.data?.get(t.id)}
                       when={taskWhen(t, prayers)}
                       time={t.anchor === 'at_time' && !t.builtin ? taskWhen(t, prayers) : undefined}
@@ -742,7 +742,7 @@ export function Component() {
               {bonus.map((t) => (
                 <TaskRow
                   key={t.id}
-                  title={sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  title={sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                   when={taskWhen(t, prayers)}
                   done={t.done}
                   tags={['BONUS']}
