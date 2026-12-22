@@ -168,7 +168,10 @@ export function YouPreview() {
       member('ab', 'Abdullah', 'brother', { avg7: 91, pardon_reviewer: true }),
       member('m', 'Maryam', 'sister', { family_id: 'fam-2', family_name: 'Falah', avg7: 88 }),
       member('x', 'Xavier', 'brother', { family_id: null, family_name: null, membership_status: 'left', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'ended' }),
+      // DEACTIVATE: someone on a break; her old family has room.
+      member('ru', 'Ruqayyah', 'sister', { family_id: null, family_name: null, membership_status: 'deactivated', status: 'inactive', avg7: null, leave_left: null, subscription_status: 'paused' }),
     ]);
+    qc.setQueryData(['deactivation', SPACE.id, 'ru'], { reason: 'Asked for a break until Ramadan.', deactivated_at: ahead(-12) + 'T09:00:00Z', family_id: 'fam-1', by: { first_name: 'Muheez' } });
     const fm = (userId: string, firstName: string, gender: 'brother' | 'sister') => ({ userId, firstName, gender });
     qc.setQueryData(['families-admin', SPACE.id], {
       families: [
