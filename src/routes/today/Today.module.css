@@ -68,6 +68,8 @@
 .familyHead { display: flex; justify-content: space-between; align-items: baseline; }
 .familyName { font-size: 1rem; font-weight: 600; }
 .familyCount { font-size: 0.875rem; color: var(--ink-muted); }
+/* FAMILY-MUST: in the missed-day colour, as an open non-negotiable would miss the day. */
+.familyMust { margin: 4px 0 0; font-size: 0.875rem; font-weight: 600; color: var(--danger); }
 .circles { margin-top: 14px; display: flex; gap: 12px; overflow: hidden; }
 .person { width: 60px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.75rem; }
 .ring { width: 60px; height: 60px; box-sizing: border-box; border-radius: var(--radius-pill); padding: 3px; border: 2.5px solid var(--line); display: block; }

@@ -24,7 +24,7 @@ import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -570,7 +570,9 @@ export function Component() {
             : `${sc.need} to go`;
   const family = data.family;
   const visible = family?.members.filter((m) => m.pct !== null) ?? [];
-  const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct).length;
+  // FAMILY-MUST: at 80% or more with a non-negotiable open isn't on track: that one open makes the day missed.
+  const mustOpen = family?.members.filter((m) => !m.me && mustLeftWords(m.must_left)) ?? [];
+  const onTrack = visible.filter((m) => (m.pct ?? 0) >= data.standard_pct && !mustLeftWords(m.must_left)).length;
 
   return (
     <>
@@ -874,6 +876,14 @@ export function Component() {
                   {onTrack} of {family.members.length} on track
                 </span>
               </div>
+              {/* FAMILY-MUST: who is at 80% or more with a non-negotiable still open. */}
+              {mustOpen.length > 0 && (
+                <p className={s.familyMust}>
+                  {mustOpen.length === 1
+                    ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}`
+                    : `${mustOpen.length} have a non-negotiable left`}
+                </p>
+              )}
               <div className={s.circles}>
                 {family.members.slice(0, 5).map((m) => (
                   <StoryCircle
@@ -887,6 +897,7 @@ export function Component() {
                       target: data.standard_pct,
                       quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
                       quietAfter: QUIET_DAYS,
+                      mustLeft: m.must_left,
                     })}
                   />
                 ))}
