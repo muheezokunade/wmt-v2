@@ -95,7 +95,9 @@ async function serve(req, res) {
     // The browser forgot that localStorage was emptied, and with the database blocked nothing here can know better.
     const now = sessions.get(`${member.split('m')[0]}/${session}`) ?? '';
     const forgot = last.killed && /blocked|nothing works/.test(now) ? 'killed, and the database is blocked now' : null;
-    const why = last.lost ? 'the answer was lost' : (last.excuse ?? forgot);
+    // It went from localStorage while the database, which had it too, was blocked, and the note of the answer fitted nowhere.
+    const noRoom = /nothing works/.test(sessions.get(`${member.split('m')[0]}/${last.session}`) ?? '') && last.session !== session ? 'the answer could not be written down anywhere' : null;
+    const why = last.lost ? 'the answer was lost' : (last.excuse ?? forgot ?? noRoom);
     if (why) repeats[why] = (repeats[why] ?? 0) + 1;
     else problem(`${id} was sent again though its answer had arrived in session ${last.session} (${sessions.get(`${member.split('m')[0]}/${last.session}`)}), now ${session} (${now}); op ${last.op}: ${JSON.stringify(ops.get(last.op))}`);
   }
@@ -252,8 +254,9 @@ for (const [slot, list] of bySlot) {
     // A tick made by an old version is known by its action, which only it has.
     if (o.kind === 'tick' && sure(o) && o.id) {
       if (!receipts.has(o.id)) problem(`lost: ${o.op}${story(list)}`);
-      // Shown from localStorage where the database was full, and that is what a killed browser forgets.
-      const forgot = (receipts.get(o.id) ?? []).some((x) => /full, killed|works, killed|blocked, killed/.test(sessions.get(`${o.member.split('m')[0]}/${x.session}`) ?? ''));
+      // Shown from localStorage where the database was full, and that is what a killed browser forgets. Where nothing can be
+      // written it was shown from memory, and goes with the page. Counted, not hidden: refusalsForgotten.
+      const forgot = (receipts.get(o.id) ?? []).some((x) => /full, killed|nothing works|blocked, killed/.test(sessions.get(`${o.member.split('m')[0]}/${x.session}`) ?? ''));
       if (slot.includes('|locked|') && !refused.has(o.id) && forgot) count.refusalsForgotten += 1;
       else if (slot.includes('|locked|') && !refused.has(o.id)) problem(`refused, but the member can't see it: ${o.op}${story(list)}`);
     }
