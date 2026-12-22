@@ -39,7 +39,12 @@ function open(data: MyDay) {
 describe('PLACE-ACTIONS: Place your actions', () => {
   it('a moved member with 8 any-time actions gets the card, every chip starting on "Any time"', async () => {
     open(day(MOVED));
-    const card = await screen.findByRole('region', { name: 'Place your actions' });
+    const row = await screen.findByRole('region', { name: 'Actions with no time yet' });
+    // M-30: one row on Today; the choices are in its sheet.
+    expect(within(row).getByText('8 actions have no time yet.')).toBeTruthy();
+    expect(within(row).queryByRole('radiogroup')).toBeNull();
+    await userEvent.click(within(row).getByRole('button', { name: 'Set times' }));
+    const card = screen.getByRole('dialog', { name: 'When do you do these?' });
     for (const title of MOVED) {
       const group = within(card).getByRole('radiogroup', { name: title });
       expect(within(group).getByRole('radio', { name: 'Any time' }).getAttribute('aria-checked')).toBe('true');
@@ -51,27 +56,28 @@ describe('PLACE-ACTIONS: Place your actions', () => {
   it('no card with fewer than 3 any-time actions', async () => {
     open(day(MOVED.slice(0, 2)));
     await screen.findByText('Do Istighfar');
-    expect(screen.queryByRole('region', { name: 'Place your actions' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Actions with no time yet' })).toBeNull();
   });
 
   it('Save sends only the ones she placed, and the card is gone for good', async () => {
     const user = userEvent.setup();
     open(day(MOVED));
-    const card = await screen.findByRole('region', { name: 'Place your actions' });
+    await user.click(await screen.findByRole('button', { name: 'Set times' }));
+    const card = screen.getByRole('dialog', { name: 'When do you do these?' });
     await user.click(within(within(card).getByRole('radiogroup', { name: 'Gym workout' })).getByRole('radio', { name: 'After Asr' }));
     await user.click(within(within(card).getByRole('radiogroup', { name: 'Do Istighfar' })).getByRole('radio', { name: 'After Fajr' }));
     await user.click(within(card).getByRole('button', { name: 'Save' }));
     expect(vi.mocked(setActionTime).mock.calls).toEqual([['t0', 'after_fajr'], ['t3', 'after_asr']]);
-    expect(screen.queryByRole('region', { name: 'Place your actions' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Actions with no time yet' })).toBeNull();
     expect(JSON.parse(window.localStorage.getItem(`wmt.place-actions.${TEST_USER.id}`) ?? '{}').saved).toBe(true);
   });
 
   it('"Not now" hides it for today without saving anything', async () => {
     const user = userEvent.setup();
     open(day(MOVED));
-    const card = await screen.findByRole('region', { name: 'Place your actions' });
+    const card = await screen.findByRole('region', { name: 'Actions with no time yet' });
     await user.click(within(card).getByRole('button', { name: 'Not now' }));
-    expect(screen.queryByRole('region', { name: 'Place your actions' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Actions with no time yet' })).toBeNull();
     expect(setActionTime).not.toHaveBeenCalled();
   });
 });
