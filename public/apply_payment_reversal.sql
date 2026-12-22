@@ -7,6 +7,7 @@
 --   20270221410000_f18_12_duplicate_checkout.sql
 --   20270221570000_plans01_long_plans.sql
 --   20270221770000_pay_beta_1_refund_card.sql
+--   20270221990000_refund_days.sql
 
 CREATE OR REPLACE FUNCTION public.apply_payment_reversal(p_reference text, p_kind text, p_amount_kobo bigint, p_refund_id bigint DEFAULT NULL::bigint)
  RETURNS text
@@ -20,7 +21,8 @@ declare
   v_months integer;
   v_amount bigint;
   v_paid_through timestamptz;
-  v_retained_start timestamptz;
+  v_kept jsonb;
+  v_end timestamptz;
   v_refunded bigint;
   v_spare public.payments;
 begin
@@ -70,31 +72,31 @@ begin
         -- PLANS-01: the months this payment bought (12 for a 12-month plan), never the plan she is on now. A payment
         -- with no plan (none since this migration) counts as one month.
         v_months := coalesce((select interval_months from public.member_plans where id = p.plan_id), 1);
-        v_paid_through := greatest(private.rules_now(), v_sub.current_period_end - make_interval(months => v_months));
-        -- A payment made ahead sets current_period_start to the future period.
-        -- When that period is reversed, recover the retained invoice start where available;
-        -- older imports may have no linked invoice, so use the valid plan period ending here.
-        if v_sub.current_period_start >= v_paid_through then
-          select i.period_start into v_retained_start
-            from public.invoices i
-           where i.space_id=p.space_id and i.user_id=p.user_id and i.subscription_id=v_sub.id
-             and i.status='paid' and i.period_end=v_paid_through and i.period_start<v_paid_through
-             and exists(select from public.payments q where q.invoice_id=i.id and q.status='success')
-           order by i.period_start desc limit 1;
-        end if;
-        update public.subscriptions
-           set current_period_start = case when v_sub.current_period_start >= v_paid_through
-                 then coalesce(v_retained_start, v_paid_through - make_interval(months => v_months))
-                 else v_sub.current_period_start end,
-               current_period_end = v_paid_through,
-               next_charge_at = v_paid_through
-         where id = v_sub.id;
-        -- Nothing left paid: past due with the usual grace, so they can pay again.
-        if v_sub.current_period_end - make_interval(months => v_months) <= private.rules_now() then
+        -- REFUND-DAYS: what she keeps comes from her retained paid invoices, not from calendar months taken off the end.
+        v_kept := private.period_without(v_sub.id, p.id, v_months);
+        -- 'untouched': the payment refunded isn't part of the period she is paid to now (see above). The period stands.
+        if v_kept ->> 'basis' <> 'untouched' then
+          v_end := (v_kept ->> 'end')::timestamptz;
+          v_paid_through := greatest(private.rules_now(), v_end);
           update public.subscriptions
-             set status = 'past_due', grace_ends_at = private.rules_now() + interval '5 days', failed_attempts = 0
-           where id = v_sub.id and status in ('active', 'past_due');
+             set current_period_start = case
+                   when (v_kept ->> 'start')::timestamptz < v_paid_through then (v_kept ->> 'start')::timestamptz
+                   when current_period_start < v_paid_through then current_period_start
+                   else v_paid_through - make_interval(months => v_months) end,
+                 current_period_end = v_paid_through,
+                 next_charge_at = v_paid_through
+           where id = v_sub.id;
+          -- Nothing left paid: past due with the usual grace, so they can pay again.
+          if v_end <= private.rules_now() then
+            update public.subscriptions
+               set status = 'past_due', grace_ends_at = private.rules_now() + interval '5 days', failed_attempts = 0
+             where id = v_sub.id and status in ('active', 'past_due');
+          end if;
         end if;
+        insert into public.audit_log (space_id, actor_id, action, target_table, target_id, details)
+        values (p.space_id, null, 'subscription.period_taken_back', 'subscriptions', v_sub.id,
+                jsonb_build_object('reference', p.reference, 'months', v_months, 'kind', p_kind, 'basis', v_kept ->> 'basis',
+                                   'from', v_sub.current_period_end, 'to', coalesce(v_paid_through, v_sub.current_period_end)));
         -- PLANS-01 (Reviewer, 18 Dec): a 3, 6 or 12-month payment fully refunded or charged back puts her back on the
         -- Space's monthly plan, and her card is never charged again by itself: if she comes back she pays N5,000
         -- through the renew link, never another N50,000 taken automatically.
