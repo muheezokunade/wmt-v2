@@ -194,6 +194,7 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
     --look-sky-in-panel: 1;
+    --look-skyline: calc(.1956 * 50vw + 58px); /* M-10's room for the minaret, for a panel half the page wide */
     position: relative;
     isolation: isolate;
     overflow: hidden;
