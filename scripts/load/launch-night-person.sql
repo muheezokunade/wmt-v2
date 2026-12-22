@@ -10,7 +10,8 @@ select true as step_place from (select public.register_website_season('2027', 'M
 insert into auth.users (id, email) values (current_setting('launch.uid')::uuid, 'launch-' || :'n' || '@example.test');
 select set_config('request.jwt.claims', json_build_object('sub', current_setting('launch.uid'), 'role', 'authenticated', 'aal', 'aal1')::text, false) as c \gset
 set role authenticated;
-select public.join_space('launch-night-invite') is not null as step_join \gset
+-- JOIN-DIRECT: "Open the app" joins her to the group whose season is open. No invite link.
+select public.join_open_season('2027') is not null as step_join \gset
 select true as step_focus from (select public.save_onboarding(current_setting('launch.wmt')::uuid, 2, array['quran'], array[]::text[])) x \gset
 update public.profiles set first_name = 'Member', gender = case when :'n'::int % 2 = 0 then 'sister' else 'brother' end,
        adult_confirmed_at = now() where id = current_setting('launch.uid')::uuid;

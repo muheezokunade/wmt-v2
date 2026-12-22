@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # LAUNCH-NIGHT (#27, 22 Dec): 80 newcomers on the night of 30 December, all at once, on a throwaway local Postgres 16 with
-# every migration applied. Each is its own connection, as each phone is: save a place, sign in, open the invite link,
+# every migration applied. Each is its own connection, as each phone is: save a place, sign in, open the app and be joined (no invite link),
 # Welcome, a January goal, then on the 31st a tick, Close your day and tomorrow's plan. Prints how many of the 80 got
 # through each step and how long it took. Touches no shared database.
 # Usage: scripts/load/launch-night.sh [people]   (needs initdb, pg_ctl and psql; as root it runs them as nobody)
@@ -39,8 +39,7 @@ done
 errors=$(grep -h 'ERROR' "$WORK"/p*.out | sed -E 's/^psql:[^:]*:[0-9]+: //' | sort | uniq -c | sort -rn || true)
 [ -n "$errors" ] && { echo "Errors (count, message):"; echo "$errors" | head -20; }
 "${PSQL[@]}" -At <<'SQL'
-select 'Afterwards: members ' || count(*) filter (where role = 'member') || ', invite uses ' ||
-       (select use_count from public.invites where code = 'launch-night-invite') || ', places saved ' ||
+select 'Afterwards: members ' || count(*) filter (where role = 'member') || ', places saved ' ||
        (select count(*) from public.website_registrations where season = '2027') || ', Welcome finished ' ||
        (select count(*) from public.onboarding where completed_at is not null) || ', trials started ' ||
        (select count(*) from public.subscriptions where trial_ends_at is not null) || ', ticks ' ||

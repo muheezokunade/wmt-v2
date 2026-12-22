@@ -1,4 +1,4 @@
--- LAUNCH-NIGHT, 80 people: WMT as on production (paid plan with a trial, 2027 closed, one owner, one admin invite),
+-- LAUNCH-NIGHT, 80 people: WMT as on production (paid plan with a trial, 2027 closed, one owner),
 -- then the owner opens sign-ups. Synthetic accounts only, on a throwaway database (scripts/load/launch-night.sh).
 \set ON_ERROR_STOP on
 insert into public.spaces (slug, name) values ('wmt', 'We Move Tomorrow') on conflict (slug) do nothing;
@@ -14,8 +14,6 @@ insert into auth.users (id, email) values
 insert into public.memberships (space_id, user_id, role) values
   ((select id from public.spaces where slug = 'wmt'), '1a000000-0000-4000-8000-0000000000e1', 'owner'),
   ((select id from public.spaces where slug = 'wmt'), '1a000000-0000-4000-8000-0000000000e2', 'admin');
-insert into public.invites (space_id, code, created_by)
-select id, 'launch-night-invite', '1a000000-0000-4000-8000-0000000000e2' from public.spaces where slug = 'wmt';
 
 -- 30 Dec, 20:30 Lagos: the owner opens sign-ups.
 select set_config('wmt.test_now', '2026-12-30 19:30+00', false);

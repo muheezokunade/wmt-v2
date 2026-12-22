@@ -1,7 +1,7 @@
 -- LAUNCH-NIGHT (#27, Reviewer 22 Dec): one newcomer's first day on 30-31 December, end to end in the database, as the
 -- app calls it. Sign-ups are closed, WMT's owner opens them, the newcomer saves a place, signs in (an email code makes
--- the account), opens the invite link, goes through Welcome, adds a goal for January, ticks, closes the day and sees
--- tomorrow. Synthetic accounts only; rolls back. The 80-people version is scripts/load/launch-night.sh.
+-- the account), opens the app and is joined (JOIN-DIRECT: no invite link), goes through Welcome, adds a goal for January,
+-- ticks, closes the day and sees tomorrow. Synthetic accounts only; rolls back. The 80-people version is scripts/load/launch-night.sh.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
@@ -23,10 +23,6 @@ insert into auth.users (id, email) values
 insert into public.memberships (space_id, user_id, role) values
   ((select id from public.spaces where slug = 'wmt'), '1a000000-0000-4000-8000-0000000000e1', 'owner'),
   ((select id from public.spaces where slug = 'wmt'), '1a000000-0000-4000-8000-0000000000e2', 'admin');
--- The invite link the newcomers are sent, made by an admin: it joins as a member.
-insert into public.invites (space_id, code, created_by)
-select id, 'launch-night-invite', '1a000000-0000-4000-8000-0000000000e2' from public.spaces where slug = 'wmt';
-
 -- Read once, as the newcomer can't see the Space before she joins.
 select set_config('launch.wmt', (select id::text from public.spaces where slug = 'wmt'), false);
 create function pg_temp.wmt() returns uuid language sql stable as $$ select current_setting('launch.wmt')::uuid $$;
@@ -62,10 +58,10 @@ select lives_ok($$ select pg_temp.save_place('newcomer@example.test') $$, '3. he
 insert into auth.users (id, email) values ('1a000000-0000-4000-8000-0000000000f1', 'newcomer@example.test');
 select is((select count(*)::int from public.profiles where id = '1a000000-0000-4000-8000-0000000000f1'), 1, '3. signing in made her profile');
 
--- 4. She opens the invite link.
+-- 4. She taps "Open the app": signed in, she is joined to the group whose season is open (JOIN-DIRECT). No invite link.
 select pg_temp.at('2026-12-30 19:35+00');
 select pg_temp.act_as('1a000000-0000-4000-8000-0000000000f1');
-select is(public.join_space('launch-night-invite'), pg_temp.wmt(), '4. the invite link puts her in WMT');
+select is(public.join_open_season('2027'), pg_temp.wmt(), '4. opening the app puts her in WMT, with no invite link');
 select is((select role::text from public.memberships where space_id = pg_temp.wmt() and user_id = '1a000000-0000-4000-8000-0000000000f1'), 'member', '4. as a member');
 
 -- 5. Welcome, as the app does it: focus, about me, the starter plan (for tomorrow's month), the covenant, consent, done.
