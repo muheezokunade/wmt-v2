@@ -67,7 +67,7 @@ describe('Admin missed-day queue (A-01)', () => {
 
   it('N-118: the deadline is on the member’s own clock and day, and says whose', async () => {
     const view = open();
-    expect(await screen.findByText(/^Due Wed 10 Mar, 9:00am, Lagos time · sent 9:40am/)).toBeTruthy();
+    expect(await screen.findByText(/^Due Wed 10 Mar, 9:00am, Lagos timeSent Wed 10 Mar, 9:40am/)).toBeTruthy();
     // 3am in London on the 10th is still the evening of the 9th in New York.
     view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), { items: [{ ...ITEMS[0]!, due_at: '2027-03-10T03:00:00Z', owner: { first_name: 'Halimah', time_zone: 'America/New_York' } }], blocked3: [] });
     expect(await screen.findByText(/^Due Tue 9 Mar, 10:00pm, New York time/)).toBeTruthy();
