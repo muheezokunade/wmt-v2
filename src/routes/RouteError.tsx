@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
-import { Button, ButtonLink } from '../components/ui';
+import { isRouteErrorResponse, Link, useRouteError } from 'react-router-dom';
+import { signedInHere } from '../lib/auth/storage';
 import { reportError } from '../lib/monitoring';
 import { NotFound } from './NotFound';
 import { isChunkError } from '../lib/newVersion';
 import { reloadIfAllowed } from '../lib/reload';
 import { PublicPage } from './public/PublicPage';
+import site from './website/Website.module.css';
 import s from './public/PublicPage.module.css';
-import look from './RouteError.module.css';
 
 /**
  * The app's error screen (Reviewer, 12 Dec): a crash says so and offers a retry, instead of
@@ -28,26 +28,25 @@ export function RouteError() {
 
   if (notFound) return <NotFound />;
   const detail = error instanceof Error ? error.message : isRouteErrorResponse(error) ? `${error.status} ${error.statusText}` : String(error);
+  const member = signedInHere();
   return (
-    <div className={`${s.appError} ${look.appError}`}>
     <PublicPage
       documentTitle="Something went wrong"
-      eyebrow="Sorry"
-      title="Something went wrong"
+      title={chunk ? 'Something went wrong' : 'Sorry, something went wrong'}
       lead={
         chunk
           ? 'A new version of the app is out. Try again to load it.'
-          : 'This screen hit a problem. Try again, and if it keeps happening, report it from You → Settings.'
+          : <>Try again. If it keeps happening, <Link className={s.leadLink} to="/contact" reloadDocument>tell us</Link>.</>
       }
     >
       <div className={s.actions}>
-        <Button onClick={() => window.location.reload()}>Try again</Button>
-        <ButtonLink to="/today" variant="secondary" reloadDocument>
-          Open Today
-        </ButtonLink>
+        <button type="button" className={site.button} onClick={() => window.location.reload()}>Try again</button>
+        <Link className={site.ghost} to={member ? '/today' : '/'} reloadDocument>{member ? 'Open Today' : 'Back to home'}</Link>
       </div>
-      <p className={s.detail}>Details: {detail.slice(0, 200)}</p>
+      <details className={s.detail}>
+        <summary>Show details</summary>
+        <p>{detail.slice(0, 200)}</p>
+      </details>
     </PublicPage>
-    </div>
   );
 }

@@ -22,12 +22,17 @@
   font-weight: var(--fw-hero);
 }
 
+.history { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap); padding-left: 12px; color: var(--ink); font-size: var(--fs-meta); font-weight: 600; text-decoration: none; }
+.needed { display: inline-block; margin-top: 2px; padding: 1px 8px; border: 1px solid currentColor; border-radius: var(--radius-pill); color: var(--danger); font-size: var(--fs-small); font-weight: 600; }
+.open { display: inline-flex; align-items: center; gap: 4px; }
 .muted, .due { margin: 0; font-size: var(--fs-meta); }
 .muted { color: var(--ink-muted); }
 .dueCard {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
   margin-top: 16px; padding: 16px; border-radius: 4px; background: var(--tint-money);
 }
+.dueText p { margin: 0; }
+.dueText .how { font-size: var(--fs-meta); font-weight: 400; line-height: 1.25rem; }
 .dueText { margin: 0; flex: 1 1 12rem; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; color: var(--ink); }
 
 /* TH-01 */

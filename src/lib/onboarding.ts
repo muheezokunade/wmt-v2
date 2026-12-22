@@ -74,6 +74,42 @@ export function useFamilyConsent(spaceId: string, userId: string | null) {
 export const hasFamilyConsent = (consent: FamilyConsent | undefined, profileConsentAt: string | null | undefined): boolean =>
   consent?.perSpace ? Boolean(consent.at) : Boolean(profileConsentAt);
 
+/** The rules she's asked to accept, as this Space has them now. */
+export type SpaceRules = {
+  standard: number; lockTime: string; mustFails: boolean; reflectionMinutes: number; notesDue: string;
+  buddyMinutes: number; pledgeKobo: number; pledgeHours: number; leave: number; pardon: boolean;
+};
+export const spaceRulesKey = (spaceId: string) => ['space-rules', spaceId] as const;
+export function useSpaceRules(spaceId: string) {
+  return useQuery({
+    queryKey: spaceRulesKey(spaceId),
+    queryFn: async (): Promise<SpaceRules> => {
+      const { data, error } = await supabase()
+        .from('space_settings')
+        .select('daily_standard_pct, lock_time, non_negotiable_miss_is_missed_day, miss_reflection_note, reflection_note_min_seconds, miss_notes_due_time, miss_buddy_note, buddy_note_min_seconds, miss_pledge_kobo, miss_pledge_due_hours, leave_credits_per_month, standin_pardon')
+        .eq('space_id', spaceId)
+        .single();
+      if (error) throw error;
+      const d = data as Record<string, unknown>;
+      return {
+        standard: Number(d.daily_standard_pct), lockTime: String(d.lock_time), mustFails: d.non_negotiable_miss_is_missed_day !== false,
+        reflectionMinutes: d.miss_reflection_note ? Math.round(Number(d.reflection_note_min_seconds) / 60) : 0, notesDue: String(d.miss_notes_due_time),
+        buddyMinutes: d.miss_buddy_note ? Math.round(Number(d.buddy_note_min_seconds) / 60) : 0,
+        pledgeKobo: Number(d.miss_pledge_kobo ?? 0), pledgeHours: Number(d.miss_pledge_due_hours), leave: Number(d.leave_credits_per_month), pardon: Boolean(d.standin_pardon),
+      };
+    },
+  });
+}
+/** "23:00:00" as "11pm", "21:30:00" as "9:30pm". */
+export function clockLabel(time: string): string {
+  const [h = 0, m = 0] = time.split(':').map(Number);
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
+}
+export const rulesMessage = (error: unknown): string =>
+  /failed to fetch|load failed|networkerror|fetch failed/i.test(error instanceof Error ? error.message : String((error as { message?: string } | null)?.message ?? ''))
+    ? 'You seem to be offline. Check your connection and try again.'
+    : 'Something went wrong on our side. Please try again.';
+
 async function rpc<T = unknown>(name: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase().rpc(name, args);
   if (error) throw new Error(error.message);
@@ -171,6 +207,7 @@ export function finishingLater(spaceId: string): boolean {
 }
 
 const FAILURES: Record<string, string> = {
+  too_soon: 'You changed your time zone less than 30 days ago, so it stays as it is for now. Press Continue to go on.',
   name_needed: 'Tell us your first name first.',
   gender_needed: 'Choose Brother or Sister first.',
   adult_needed: 'WMT is for members aged 18 and over.',
