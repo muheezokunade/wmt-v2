@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, SubHeader, Toggle } from "../../components/ui";
+import { LoadError, Button, SubHeader, Toggle } from "../../components/ui";
 import { useSpace } from "../../app/space";
 import { beltFor } from "../../lib/belts";
 import {
@@ -99,6 +100,16 @@ export function Component() {
     );
   }
 
+  // Not "0 active" when the list couldn't be read.
+  if (notLoaded(members)) {
+    return (
+      <>
+        <SubHeader title="Members" backTo="/you" />
+        <div className={s.body}><LoadError what="the members" reads={[members]} /></div>
+      </>
+    );
+  }
+
   const q = search.trim().toLowerCase();
   const shown = all.filter((m) => {
     if (
@@ -135,7 +146,7 @@ export function Component() {
     <>
       <SubHeader
         title="Members"
-        subline={`${counts.all} active · ${counts.trial} on trial · ${counts.inactive} inactive`}
+        subline={members.data ? `${counts.all} active · ${counts.trial} on trial · ${counts.inactive} inactive` : "\u00a0"}
         backTo="/you"
       />
       <div className={`${s.body} ${s.wide} ${s.members}`}>
@@ -161,14 +172,9 @@ export function Component() {
           ))}
         </div>
 
-        {members.isError && (
-          <p className={s.errors}>
-            Couldn&apos;t load the members. Check your connection and try again.
-          </p>
-        )}
 
-        <div className={s.split}>
-          <div className={s.lookList}>
+        <div className={`${s.split} ${s.membersSplit}`}>
+          <div className={`${s.lookList} ${s.membersList}`}>
             <div
               className={`${s.memberRow} ${s.memberHead}`}
               aria-hidden="true"
@@ -194,7 +200,7 @@ export function Component() {
                 <span className={s.memberWho}>
                   <span className={s.ini}>{initials(m.first_name)}</span>
                   <span className={s.itemBody}>
-                    <span className={s.itemName}>
+                    <span className={s.itemName} title={m.first_name ?? undefined}>
                       {m.first_name ?? "No name yet"}
                     </span>
                     <span className={s.itemLine} style={{ display: "block" }}>
@@ -207,7 +213,7 @@ export function Component() {
                     </span>
                   </span>
                 </span>
-                <span className={s.itemLine}>
+                <span className={s.itemLine} title={m.family_name ?? undefined}>
                   {m.family_name ?? "No family"}
                 </span>
                 <span className={s.memberPct}>

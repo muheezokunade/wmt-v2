@@ -9,6 +9,7 @@ import { createHmac } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
+import { changedOnPurpose, plainOk } from '../changed-on-purpose.mjs';
 import { axe, blind, diff, launch, open, origins, painted, report, save, shoot, sideways, widths } from './harness.mjs';
 
 const { SUPABASE_URL: url, SUPABASE_ANON_KEY: anon, SUPABASE_SERVICE_KEY: service, DB_URL: db } = process.env;
@@ -125,7 +126,10 @@ async function state(name, pathname, steps, who, width) {
       if (got.shown !== (look.startsWith('plain') ? 'plain' : look)) problems.push('showed ' + got.shown);
       if (look.startsWith('plain')) {
         const changed = await diff(main.image, got.image);
-        if (changed.changed) problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${(await diff(main.image, (await capture(origins.main, 'plain', false)).image)).changed}`);
+        if (changedOnPurpose('admin', `${width} ${name}`)) {
+          if (!plainOk(changed.changed, true)) problems.push('listed as changed on purpose, but identical to main');
+          problems.push(...got.low.map((l) => 'painted contrast ' + l));
+        } else if (changed.changed) problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${(await diff(main.image, (await capture(origins.main, 'plain', false)).image)).changed}`);
       } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, main.texts));
       problems.push(...got.axe.map((a) => 'axe ' + a), ...got.errors.filter((e) => !main.errors.includes(e)).map((e) => 'page error ' + e));
       if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);

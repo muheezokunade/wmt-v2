@@ -59,6 +59,19 @@ describe('INVITE-1: Invite a friend', () => {
     expect(said('my_friend_link')).toHaveLength(0);
   });
 
+  it('JOIN-SWITCH: until sign-ups open, there is no link to send, and it says when there will be', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://db.example.test'); vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'k');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(false)));
+    answers({ ...ON, code: null });
+    renderApp('/you/invite');
+    expect(await screen.findByText(/Sign-ups open .*Your link will be here then/)).toBeTruthy();
+    expect(screen.queryByTestId('friend-link')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Copy link|Share your link/ })).toBeNull();
+    expect(screen.getByText('Amina')).toBeTruthy();
+    expect(said('my_friend_link')).toHaveLength(0);
+    vi.unstubAllEnvs(); vi.unstubAllGlobals();
+  });
+
   it('INVITE-1: her code is made the first time she opens the page, then copied', async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);

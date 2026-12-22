@@ -5,7 +5,7 @@ import { SpaceContext } from '../../app/space';
 import { BottomNav } from '../../components/ui';
 import { AuthContext } from '../../lib/auth';
 import { communitySession, type CommunityFeed, type CommunityPost } from '../../lib/community';
-import { goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
+import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { monthRecapKey, type MonthRecap } from '../../lib/monthReview';
 import { defaultReaderSettings, type readerContent } from '../../lib/quranReader';
 import type { Wrapped } from '../../lib/wrapped';
@@ -78,6 +78,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     goal('g1', 'faith', LONG_TITLE, 0, 'Revise the last ten pages aloud, then listen to the same pages once'),
     goal('g2', 'health', LONG_WORD, 1, LONG_WORD),
   ]);
+  qc.setQueryData(goalProgressKey(SPACE.id, USER.id, month), new Map());
   // Next month's goal is the one that can be changed on the month's last afternoon.
   const next = nextMonthStart(now);
   qc.setQueryData(goalsKey(SPACE.id, USER.id, next), [{ ...goal('n1', 'faith', LONG_TITLE, 0, LONG_WORD), month: next }]);

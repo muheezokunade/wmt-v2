@@ -57,6 +57,10 @@ export type Action = {
   target?: string | null;
   /** EXCUSED-2: a sister's "Excused-days action", set aside on her excused days. */
   excused?: boolean;
+  /** A saved action's first day, "YYYY-MM-DD". Never sent back. */
+  starts?: string;
+  /** CHANGE-REQUEST: the action across its versions (tasks.series_id), to show her requests on it. */
+  series_id?: string;
 };
 
 export type Goal = {
@@ -150,9 +154,15 @@ export function goalChange(now: Date, month: string, goal: Pick<Goal, 'id'> | un
   return { allowed: win.open && win.month === month, starts: first };
 }
 
-/** The Goals tab's one short line (UI audit finding 37): "You can change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
+/** ADD-ACTION: the day an action added now to that month's goal would start; null when the month has no day left for it. */
+export function addStarts(now: Date, month: string): Date | null {
+  const { starts } = goalChange(now, month, undefined);
+  return monthStart(starts) === month ? starts : null;
+}
+
+/** The Goals tab's one short line (UI audit finding 37): "You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb." */
 export function windowShort(win: GoalWindow): string {
-  return `You can change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
+  return `You can add an action any day, and change or drop goals from noon on ${shortDay(win.opens)} to noon on ${shortDay(win.closes)}.`;
 }
 
 /** "You can add a goal any time … Changing or dropping goals opens from noon on Sun 31 Jan …" */
@@ -227,6 +237,14 @@ function clock(time: string): string {
   return `${hour}:${String(m).padStart(2, '0')}${suffix}`;
 }
 
+/**
+ * " · Starts Thu 11 Feb" until a new action's first day (Today doesn't show it before then). Not in the change
+ * window: there a later version of an action that already counts would say it too.
+ */
+export function startsLine(action: Pick<Action, 'starts'>, now: Date): string {
+  return action.starts && action.starts > isoDate(now) && !goalWindow(now).open ? ` · Starts ${shortDay(new Date(`${action.starts}T12:00:00`))}` : '';
+}
+
 /** "Daily · 5:24am", "Weekdays · after Fajr", "Mon, Thu · evening" (canvas Edit goal). */
 export function actionWhen(action: Pick<Action, 'schedule' | 'days' | 'anchor' | 'at_time'>): string {
   const how =
@@ -265,7 +283,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
   if (!goals?.length) return [];
   const { data: tasks, error: taskError } = await db
     .from('tasks')
-    .select('id, goal_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
+    .select('id, goal_id, series_id, title, schedule, days, anchor, at_time, must, amount, target, effective_from, effective_to')
     .in('goal_id', goals.map((g) => g.id))
     .order('created_at');
   if (taskError) throw taskError;
@@ -277,7 +295,7 @@ export async function fetchGoals(spaceId: string, userId: string, month: string)
     ...(g as Omit<Goal, 'actions'>),
     actions: ((tasks ?? []) as TaskRow[])
       .filter((t) => t.goal_id === g.id && t.effective_to === null)
-      .map((t) => ({ id: t.id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
+      .map((t) => ({ id: t.id, series_id: t.series_id, title: t.title, schedule: t.schedule, days: t.days, anchor: t.anchor, must: t.must, amount: t.amount ?? 1, target: t.target ?? null, excused: excusedIds.has(t.id), starts: t.effective_from, at_time: t.at_time ? t.at_time.slice(0, 5) : null })),
   }));
 }
 
@@ -299,6 +317,12 @@ export function useGoalProgress(spaceId: string | null, userId: string | null, m
 /** A goal's percentage of its target, 0 to 100 (HIT at 80, DEC-11). */
 export function goalPercent(ticks: number, target: number): number {
   return target > 0 ? Math.min(100, Math.floor((ticks * 100) / target)) : 0;
+}
+
+/** The month: the average of its goals' percentages, each capped at 100. */
+export function monthPercent(goals: Goal[], ticks: Map<string, number>): number {
+  if (!goals.length) return 0;
+  return Math.floor(goals.reduce((sum, g) => sum + goalPercent(ticks.get(g.id) ?? 0, g.target_value), 0) / goals.length);
 }
 
 export function useGoals(spaceId: string | null, userId: string | null, month: string) {
@@ -338,6 +362,8 @@ export type GoalFailure =
   | 'goal_not_found'
   | 'not_a_member'
   | 'edit_window_closed'
+  | 'already_there'
+  | 'no_days_left'
   | 'invalid'
   | 'network';
 
@@ -351,7 +377,7 @@ export class GoalError extends Error {
 }
 
 function toGoalError(error: { message: string; code?: string }, status: number): GoalError {
-  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed'] as const).find((r) =>
+  const known = (['needs_an_action', 'month_closed', 'goal_not_found', 'not_a_member', 'edit_window_closed', 'already_there', 'no_days_left'] as const).find((r) =>
     error.message.includes(r),
   );
   if (known) return new GoalError(known);
@@ -366,6 +392,23 @@ export async function myGoalTitles(spaceId: string, userId: string, month: strin
   return (data ?? []).map((goal: { title: string }) => goal.title.trim());
 }
 
+/** What the database is sent for one action. */
+function actionFields(a: Action) {
+  return {
+    title: a.title.trim(),
+    schedule: a.schedule,
+    days: a.schedule === 'days' ? (a.days ?? []) : null,
+    anchor: a.anchor,
+    at_time: a.anchor === 'at_time' ? a.at_time : '',
+    must: a.must,
+    amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
+    // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
+    ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
+    // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
+    ...(a.excused !== undefined ? { excused: a.excused } : {}),
+  };
+}
+
 export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<string> {
   const payload = {
     id: draft.id ?? '',
@@ -376,24 +419,17 @@ export async function saveGoal(spaceId: string, draft: GoalDraft): Promise<strin
     why: draft.why?.trim() ?? '',
     target_value: draft.target_value,
     target_unit: draft.target_unit.trim(),
-    actions: draft.actions.map((a) => ({
-      id: a.id ?? '',
-      title: a.title.trim(),
-      schedule: a.schedule,
-      days: a.schedule === 'days' ? (a.days ?? []) : null,
-      anchor: a.anchor,
-      at_time: a.anchor === 'at_time' ? a.at_time : '',
-      must: a.must,
-      amount: Math.min(1000, Math.max(1, Math.round(a.amount ?? 1))),
-      // GOAL-REF: sent only when the draft knows it, so an older draft never clears a target.
-      ...(a.target !== undefined ? { target: a.target ?? '' } : {}),
-      // EXCUSED-2: sent only when the draft knows it (a sister's editor), so nothing else clears it.
-      ...(a.excused !== undefined ? { excused: a.excused } : {}),
-    })),
+    actions: draft.actions.map((a) => ({ id: a.id ?? '', ...actionFields(a) })),
   };
   const { data, error, status } = await supabase().rpc('save_goal', { p: payload });
   if (error) throw toGoalError(error, status);
   return data as string;
+}
+
+/** ADD-ACTION: new actions on a goal she has, any day, counting from the next. It can't change one she already has. */
+export async function addGoalActions(goalId: string, actions: Action[]): Promise<void> {
+  const { error, status } = await supabase().rpc('add_goal_actions', { p_goal: goalId, p_actions: actions.map(actionFields) });
+  if (error) throw toGoalError(error, status);
 }
 
 export async function dropGoal(goalId: string): Promise<void> {
@@ -420,8 +456,13 @@ export function draftProblems(draft: GoalDraft): string[] {
   if (draft.title.trim().length < 3) problems.push('Say what you want to achieve.');
   if (!(draft.target_value > 0) || !draft.target_unit.trim()) problems.push('Give it a target you can count, like 150 prayers on time.');
   if (!draft.actions.length) problems.push('Add at least one daily action.');
-  if (draft.actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
-  if (draft.actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
-  if (draft.actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
+  return [...problems, ...actionProblems(draft.actions)];
+}
+
+export function actionProblems(actions: Action[]): string[] {
+  const problems: string[] = [];
+  if (actions.some((a) => a.title.trim().length < 2)) problems.push('Every action needs a name.');
+  if (actions.some((a) => a.schedule === 'days' && !(a.days ?? []).length)) problems.push('Pick the days for each "Choose days" action.');
+  if (actions.some((a) => a.anchor === 'at_time' && !a.at_time)) problems.push('Pick a time for each "At a time" action.');
   return problems;
 }

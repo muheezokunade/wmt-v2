@@ -1,0 +1,29 @@
+/* UX-YOU: You › Membership. */
+/* N-99: air between a line of help and the button under it. */
+:where(.page p) + button { margin-top: 12px; }
+
+/* M-52: the terms of a first payment, at reading size. */
+.terms { margin-top: 16px; }
+.terms p { margin: 0; font-size: .875rem; line-height: 1.25rem; color: var(--ink); }
+.terms p + p { margin-top: 6px; }
+
+/* N-99: a payment opens to its receipt. */
+.receipt { border-bottom: 1px solid var(--line); }
+.receipt summary {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 48px; padding: 10px 0; box-sizing: border-box;
+  cursor: pointer; list-style: none; font-size: var(--fs-body); font-variant-numeric: tabular-nums;
+}
+.receipt summary::-webkit-details-marker { display: none; }
+.receipt summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.amount { margin-left: auto; }
+.open { font-size: var(--fs-meta); color: var(--ink-muted); }
+.receipt dl { margin: 0; padding: 0 0 12px; display: grid; gap: 6px; font-size: var(--fs-meta); }
+.receipt dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.receipt dt { color: var(--ink-muted); }
+.receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+li:last-child > .receipt { border-bottom: 0; }
+
+/* Wider than a phone the skyline is taller, and two lines under the price would reach it. */
+@media (min-width: 700px) {
+  :global(html:is([data-look="dawn"], [data-look="dusk"])) .page .hero { padding-bottom: calc(var(--look-skyline) + 1.75rem); }
+}
