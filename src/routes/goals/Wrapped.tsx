@@ -6,6 +6,8 @@ import { useAuth } from '../../lib/auth';
 import { useShareCard } from '../../components/useShareCard';
 import { myDays } from '../../lib/cardData';
 import { wrappedCard } from '../../lib/shareCard';
+import { count, onTrackMeans } from '../../lib/monthReview';
+import { useMustRule } from '../../lib/today';
 import { useWrapped } from '../../lib/wrapped';
 import s from './Goals.module.css';
 
@@ -20,6 +22,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const query = useWrapped(space.id, userId, year);
   const w = query.data;
+  const mustRule = useMustRule(space.id).data ?? true;
   const { share, sheet } = useShareCard();
 
   return (
@@ -30,23 +33,25 @@ export function Component() {
           <LoadError what={`your ${year} Wrapped`} reads={[query]} />
         ) : !w ? (
           <ScreenSkeleton label="Loading your year" rows={3} />
+        ) : w.days_counted === 0 ? (
+          <p className={s.empty}>{year < new Date().getFullYear() ? `No days counted in ${year}.` : `Your ${year} Wrapped fills in as you go.`}</p>
         ) : (
           <>
             <div className={s.heroBleed}>
-              <Hero label={`${year} · YOUR YEAR`} value={n(w.days_on_track)} unit={` of ${n(w.days_counted)} days`} line="on track" large />
+              <Hero label={`${year} · YOUR YEAR`} value={n(w.days_on_track)} line={<><span className={s.recapOf}>of {count(w.days_counted, 'day')} on track</span>{onTrackMeans(mustRule)}</>} large />
             </div>
             <ul className={s.wrapped}>
               <li>
-                <span className={s.wrappedValue}>{n(w.best_streak)}</span> days, your longest run on track
+                <span className={s.wrappedValue}>{n(w.best_streak)}</span> {w.best_streak === 1 ? 'day' : 'days'}, your longest run on track
               </li>
               <li>
-                <span className={s.wrappedValue}>{n(w.perfect_days)}</span> perfect days
+                <span className={s.wrappedValue}>{n(w.perfect_days)}</span> perfect {w.perfect_days === 1 ? 'day' : 'days'}
               </li>
               <li>
                 <span className={s.wrappedValue}>{n(w.xp)}</span> XP earned
               </li>
               <li>
-                <span className={s.wrappedValue}>{w.goals_hit}</span> of {w.goals_set} goals hit
+                <span className={s.wrappedValue}>{w.goals_hit}</span> of {count(w.goals_set, 'goal')} hit
               </li>
               {w.belts.length > 0 && (
                 <li>

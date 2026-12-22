@@ -84,7 +84,7 @@ const MESSAGES: Record<string, string> = {
   reason_too_long: 'Keep the reason under 500 characters.',
   not_open: 'This has already been dealt with.',
   not_extendable: 'Voice notes can’t be extended.',
-  owner_only: 'Only the Space owner can decide.',
+  owner_only: 'Only the group owner can decide.',
   already_decided: 'This request has already been answered.',
   date_required: 'Pick the new date first.',
   date_too_early: 'Pick a date after the current deadline.',

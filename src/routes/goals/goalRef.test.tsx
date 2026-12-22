@@ -51,13 +51,12 @@ describe('GOAL-REF: the daily target', () => {
     const view = renderApp('/goals/goal-1/edit');
     view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, JAN), [GOAL]);
     expect(await screen.findByText('15-20 mins · Daily · after Isha')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(true);
     await user.click(screen.getByRole('button', { name: /^Pray Qiyaamul Layl/ }));
-    const field = screen.getByLabelText(/Daily target/);
+    const field = screen.getByLabelText(/How much each day/);
     expect((field as HTMLInputElement).value).toBe('15-20 mins');
     await user.clear(field);
     await user.type(field, '20 mins');
-    await user.click(screen.getByRole('button', { name: 'Save target' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(setActionTarget).toHaveBeenCalledWith('t1', '20 mins');
     expect((await screen.findByRole('status')).textContent).toContain('Today shows it from today');
     expect(goals.saveGoal).not.toHaveBeenCalled();

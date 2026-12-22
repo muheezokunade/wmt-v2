@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { SubHeader } from '../../components/ui';
 import { PaymentsScreen } from '../admin/Payments';
-import { previewPayments } from './paymentsFixture';
+import { previewPayments, previewReport } from './paymentsFixture';
 
 export function Component() {
   const [data, setData] = useState(previewPayments);
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" />
     {/* REFUND-UI: ?live shows it as production does, with Paystack's live keys. */}
-    <PaymentsScreen owner testMode={!new URLSearchParams(window.location.search).has('live')} data={data} onExport={() => undefined} actions={{
+    <PaymentsScreen owner testMode={!new URLSearchParams(window.location.search).has('live')} data={data} sortOut={{ report: previewReport }} onExport={() => undefined} actions={{
       mark: async (member) => setData((prior) => ({ ...prior, members: prior.members.map((item) =>
         item.id === member ? { ...item, subscription: 'active' } : item) })),
       refund: async (id) => {

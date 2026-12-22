@@ -8,6 +8,18 @@ const AGREED = [
     pr: 692, states: [], pages: ['money-over', 'money-long'],
     admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
   },
+  { // UX-SYSTEM (UX Auditor N-01, N-05, N-07, 22 Dec): one shape for buttons, a drawing on empty screens, fewer help icons.
+    pr: 746,
+    states: ['long text: a post and reply', 'long text: editing a goal', 'offline and errors: Community, not in a family yet',
+      'offline and errors: bail-out refused', 'offline and errors: certificates didn’t load', 'offline and errors: goal not saved',
+      'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: a file that isn’t a photo', 'photo: donation proof chosen',
+      'photo: four photos, before posting', 'photo: one photo, before posting', 'photo: photo that can’t open',
+      'recitation: listening settings', 'voice: voice rant, playing', 'voice: voice rant, ready'], // states/run.mjs
+    pages: ['member-week', 'member-goals-new', 'member-goal-edit', 'member-community', 'member-seasons-view', 'member-family',
+      'member-community-new', 'member-notifications', 'member-quran-index', 'member-money', 'member-money-budget', 'member-money-plan', 'member-settings'], // check.mjs
+    admin: ['All payments', 'CSV downloaded', 'Disputes', 'Pending or failed', 'Possible duplicates', 'Refunds', 'as an admin', 'early-exit fee',
+      'no match', 'with the nightly check'].flatMap((name) => [390, 820, 1440].map((width) => `${width} Payments, ${name}`)), // states/admin.mjs
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },
@@ -65,6 +77,76 @@ AGREED.push({
       'Members', 'Members, no match', 'Problems', 'Problems, handled', 'Second step, code asked'].map((name) => `1440 ${name}`),
   ],
 });
+
+/* After the release of 22 December. Also the same in each of these pull requests. */
+AGREED.push(
+  { // UX-GOALS (UX Auditor M-31 to M-36, N-37 to N-41, 22 Dec): words, fields and empty screens, in every look. Muheez approves the screens.
+    pr: 701,
+    states: ['recap: month recap', 'recap: month so far', 'recap: month recap, review filled', 'recap: month recap, couldn’t save',
+      'recap: year Wrapped', 'recap: year Wrapped, big numbers', 'long text: goals', 'long text: a goal open',
+      'long text: editing a goal', 'long text: month recap', 'offline and errors: goal not saved'], // states/run.mjs
+    pages: ['goals', 'goal-new', 'goals-plan', 'member-goals', 'member-goals-year', 'member-goals-archive', 'member-goals-new',
+      'member-goals-plan', 'member-goals-review', 'member-goals-wrapped', 'member-goal-edit'], // check.mjs
+  },
+  { // UX-GROW, Money (UX Auditor, 22 Dec): one monthly plan, amounts as they're read, a shorter zakat check, and how to pay a donation.
+    pr: 706, states: [], admin: [],
+    pages: ['money', 'money-goals', 'money-budget', 'money-over', 'money-empty', 'money-long', 'money-new', 'money-new-error', 'money-entry',
+      'money-plan', 'money-goals-open', 'money-goals-empty', 'money-zakat', 'money-zakat-result', 'donations', 'donations-history', 'donations-history-real',
+      'member-money', 'member-money-budget', 'member-money-plan', 'member-money-goals', 'member-donations'],
+  },
+  { // DELETE-STOPS-PAYMENTS and M-49 (UX Auditor, 22 Dec): what happens to the membership and card, the download, and a way out.
+    pr: 722, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], admin: [],
+  },
+  { // UX-YOU, pause and leave (UX Auditor, 22 Dec): who votes, what a miss costs, a booked pause first, a count in comeback mode.
+    pr: 732, states: [],
+    pages: ['grace', 'grace-pick', 'grace-sheet', 'grace-error', 'grace-empty', 'grace-loading', 'grace-long', 'grace-comeback', 'grace-comeback-full',
+      'grace-comeback-empty', 'grace-pause', 'grace-pause-some', 'grace-paused', 'member-grace', 'member-pause', 'member-comeback'],
+  },
+  { // FREE-DAYS (Muheez, 22 Dec): built on #727, so its screens too; the trial's words and the Terms say the free days are kept.
+    pr: 735, admin: [],
+    pages: ['membership', 'renewal', 'membership-unpaid', 'membership-more-time', 'membership-cancel-error', 'member-membership', 'terms-excluded'],
+    states: ['early exit: charge shown', 'early exit: still in the trial', 'early exit: cancelling', 'early exit: couldn’t cancel', 'early exit: cancelled',
+      'offline and errors: early-exit charge didn’t load'],
+  },
+  { // DELETE-SIGN-UPS (Muheez, 22 Dec): built on #722, so its screens too; they and Privacy say sign-ups go with the account.
+    pr: 736, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete', 'public-excluded'], admin: [],
+  },
+  { // SPELLING (Muheez, 22 Dec): "Maa shaa Allaah" on wins, "Jazaakumullahu khayran" after closing the day.
+    pr: 763, states: ['offline and errors: Close your day, saved on this phone'], pages: ['community'], // run.mjs, check.mjs
+  },
+);
+
+AGREED.push(
+  { // The second set of 22 Dec, tried against main as one: every screen the pull requests joined in #778 change.
+    pr: 778,
+    states: [
+      'certificate: earned, in the list', 'certificate: earned, opened', 'early exit: cancelling', 'early exit: charge shown',
+      'early exit: couldn’t cancel', 'early exit: still in the trial', 'long text: a goal open', 'long text: a post and reply',
+      'long text: editing a goal', 'long text: goals', 'long text: month recap', 'offline and errors: bail-out refused',
+      'offline and errors: certificates didn’t load', 'offline and errors: goal not saved', 'photo: 1 in a post', 'photo: 2 in a post',
+      'photo: 4 in a post', 'photo: a file that isn’t a photo', 'photo: donation proof chosen', 'photo: four photos, before posting',
+      'photo: one photo, before posting', 'photo: photo that can’t open', 'recap: month recap', 'recap: month recap, couldn’t save',
+      'recap: month recap, review filled', 'recap: month so far', 'recap: year Wrapped', 'recap: year Wrapped, big numbers',
+      'recitation: listening settings', 'voice: microphone blocked', 'voice: playing it back', 'voice: recorded, ready to send', 'voice: recording',
+      'voice: upload failed', 'voice: uploading', 'voice: voice rant, playing', 'voice: voice rant, ready',
+      'offline and errors: Close your day, saved on this phone',
+    ],
+    pages: [
+      'member-week', 'member-goals', 'member-goals-year', 'member-goals-archive', 'member-goals-new', 'member-goals-plan', 'member-goals-review',
+      'member-goals-wrapped', 'member-goal-edit', 'member-missed-note', 'member-community', 'member-community-new', 'member-seasons-view',
+      'member-family', 'member-notifications', 'member-quran-index', 'member-money', 'member-money-budget', 'member-money-plan',
+      'member-money-goals', 'member-you', 'member-settings', 'member-grace', 'member-pause', 'member-comeback', 'member-certificates',
+      'member-welcome-1', 'member-welcome-2', 'member-welcome-3', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6',
+    ],
+    admin: ['390', '820', '1440'].flatMap((width) => [
+      'Extensions', 'Extensions, as an admin', 'Families', 'Members', 'Members, long name open', 'Members, no match', 'Members, one open', 'Missed days, all',
+      'Missed days, donations', 'Missed days, note playing', 'Missed days, overdue', 'Missed days, to confirm', 'Payments, All payments',
+      'Payments, CSV downloaded', 'Payments, Disputes', 'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds',
+      'Payments, a member open with refund and mark paid', 'Payments, as an admin', 'Payments, early-exit fee', 'Payments, no match',
+      'Payments, with the nightly check', 'Problems', 'Problems, handled', 'Second step, code asked',
+    ].map((name) => `${width} ${name}`)).concat('1440 Free days', '1440 Free days, remove asked'), // the laptop's menu says "Slept-off days"
+  },
+);
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED) {
