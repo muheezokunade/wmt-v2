@@ -139,7 +139,7 @@ AGREED.push(
       'member-welcome-1', 'member-welcome-2', 'member-welcome-3', 'member-welcome-4', 'member-welcome-5', 'member-welcome-6',
     ],
     admin: ['390', '820', '1440'].flatMap((width) => [
-      'Extensions, as an admin', 'Families', 'Members', 'Members, long name open', 'Members, no match', 'Members, one open', 'Missed days, all',
+      'Extensions', 'Extensions, as an admin', 'Families', 'Members', 'Members, long name open', 'Members, no match', 'Members, one open', 'Missed days, all',
       'Missed days, donations', 'Missed days, note playing', 'Missed days, overdue', 'Missed days, to confirm', 'Payments, All payments',
       'Payments, CSV downloaded', 'Payments, Disputes', 'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds',
       'Payments, a member open with refund and mark paid', 'Payments, as an admin', 'Payments, early-exit fee', 'Payments, no match',

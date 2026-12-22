@@ -102,6 +102,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
   } satisfies SpaceRules);
 
+  // ?coins: enough coins to pay for a missed day's donation.
   // ?owed: a donation still open, so coins can pay for it.
   qc.setQueryData(missItemsKey(SPACE_ID, USER.id), params.has('owed') ? [{
     id: 'open', space_id: SPACE_ID, owner_id: USER.id, member_id: USER.id, day: date(-1), kind: 'donation', due_at: iso(2), min_seconds: null,
@@ -120,7 +121,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
       task('t1', long ? LONG_TEXT : "Read 2 pages of Qur'an"), task('t2', 'Morning adhkar'), task('t3', 'Walk 6,000 steps'),
       task('t4', 'One Python lesson'),
     ],
-    result: null, yesterday: null, stats: { coins: 46, xp: 420, streak: 3, best_streak: 9 }, week: { on_track: 2, closed: 3 },
+    result: null, yesterday: null, stats: { coins: params.has('coins') ? 120 : 46, xp: 420, streak: 3, best_streak: 9 }, week: { on_track: 2, closed: 3 },
     family: null, has_goals: true, plan_month: null, bonus: [],
   } satisfies MyDay);
 
