@@ -8,6 +8,7 @@
 --   20270221125000_a02_family_space.sql
 --   20270221880000_family_pct.sql
 --   20270221890000_excused_periods.sql
+--   20270221950000_miss_reason.sql
 
 CREATE OR REPLACE FUNCTION public.my_day(p_space uuid)
  RETURNS jsonb
@@ -90,7 +91,8 @@ begin
     'time_zone', v_tz,
     'standard_pct', v_standard,
     'tasks', v_tasks,
-    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct) from public.day_results r
+    -- MISS-REASON: why the close made it a missed day (null if it isn't one).
+    'result', (select jsonb_build_object('status', r.status, 'pct', r.pct, 'reason', private.missed_reason(r)) from public.day_results r
                 where r.space_id = p_space and r.user_id = v_user and r.day = v_day),
     'yesterday', (select jsonb_build_object('status', r.status, 'pct', r.pct) from public.day_results r
                    where r.space_id = p_space and r.user_id = v_user and r.day = v_day - 1),
