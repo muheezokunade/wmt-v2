@@ -6,6 +6,7 @@ import { useTick } from '../../lib/motion';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { endsWithTheApp } from '../../lib/auth/storage';
 import { familyTitle } from '../../lib/families';
 import { uploadFile } from '../../lib/files';
 import {
@@ -22,6 +23,8 @@ import {
   type Mood,
   type ShareTarget,
 } from '../../lib/journal';
+import type { FlushedEntries } from '../../lib/journalQueue';
+import { loadCloseDay, offlineOn } from '../../lib/offline';
 import { clockIn, score, useMyDay } from '../../lib/today';
 import { PastEntries } from './PastEntries';
 import s from './Close.module.css';
@@ -61,7 +64,7 @@ function CloseDay({ userId }: { userId: string | null }) {
   // UI-MOTION: Close my day shows its own progress, then a tick.
   const tick = useTick();
   const [error, setError] = useState<string | null>(null);
-  const [closed, setClosed] = useState<{ streak: number | null; offline: boolean } | null>(null);
+  const [closed, setClosed] = useState<{ streak: number | null; offline: boolean; inMemory?: boolean } | null>(null);
 
   // Pick up a draft for this day (a refresh or a lost connection keeps what was typed).
   useEffect(() => {
@@ -74,9 +77,11 @@ function CloseDay({ userId }: { userId: string | null }) {
       setShare(draftShare(draft));
     }
   }, [d, userId]);
+  // OFFLINE-1: once closed, the store has it. Another draft would put the words back on a shared phone.
+  const drafting = !(offlineOn && closed);
   useEffect(() => {
-    if (d && userId) saveDraft(userId, { day: d.day, mood, gratitude, reflection, share_with: share });
-  }, [d, userId, mood, gratitude, reflection, share]);
+    if (d && userId && drafting) saveDraft(userId, { day: d.day, mood, gratitude, reflection, share_with: share });
+  }, [d, userId, mood, gratitude, reflection, share, drafting]);
 
   if (!d) {
     return (
@@ -133,8 +138,16 @@ function CloseDay({ userId }: { userId: string | null }) {
         }
       }
     }
-    queueEntry(userId, { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share });
-    const result = await flushEntries(userId);
+    const entry = { space_id: space.id, day: d.day, mood, gratitude: gratitude.trim(), reflection: reflection.trim(), voice_file_id: voice, prompt, share_with: share };
+    let result: Pick<FlushedEntries, 'streak' | 'offline' | 'refused' | 'refusedReason'> & { inMemory?: boolean };
+    if (offlineOn) {
+      // OFFLINE-1: into the phone's store, or only into this open app where "Stay signed in" is off.
+      const { closeDay } = await loadCloseDay();
+      result = await closeDay(userId, entry, endsWithTheApp());
+    } else {
+      queueEntry(userId, entry);
+      result = await flushEntries(userId);
+    }
     // Today's entry joins the past entries and the gratitude count on the thanks screen.
     await Promise.all(
       [['journal-closed'], ['journal-history'], ['gratitude-streak']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -147,7 +160,7 @@ function CloseDay({ userId }: { userId: string | null }) {
         : "This day can't be closed any more.");
       return;
     }
-    setClosed({ streak: result.streak, offline: result.offline });
+    setClosed({ streak: result.streak, offline: result.offline, inMemory: result.inMemory });
   }
 
   if (closed) {
@@ -158,7 +171,9 @@ function CloseDay({ userId }: { userId: string | null }) {
           <div data-sky-end="" ref={skyEnd}>
             <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
             <p className={s.doneLine} role="status">
-              {closed.offline
+              {offlineOn && closed.offline && closed.inMemory
+                ? "Not sent yet, and not saved on this phone. Keep WMT open until you're back online."
+                : closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."
                 : closed.streak
                   ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`

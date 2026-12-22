@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSupabaseConfigured } from '../supabase';
 import { flushEntries } from '../journalQueue';
+import { keepSending, offlineOn } from '../offline';
 import { setMonitoringUser } from '../monitoring';
 import { AuthContext, type AuthState } from './context';
 import { dropPushHere, keepPushHere } from '../pushOff';
@@ -56,11 +57,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // is back, as Close your day says it will. Before, it waited until they closed another day.
   useEffect(() => {
     if (state.status !== 'signed-in' || !userId) return undefined;
+    // OFFLINE-1: the store holds the entries, and the ticks with them.
+    if (offlineOn) return keepSending(userId, queryClient);
     const sendWaiting = () => void flushEntries(userId);
     sendWaiting();
     window.addEventListener('online', sendWaiting);
     return () => window.removeEventListener('online', sendWaiting);
-  }, [state.status, userId]);
+  }, [state.status, userId, queryClient]);
 
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }

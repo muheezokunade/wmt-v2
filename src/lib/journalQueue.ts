@@ -1,5 +1,6 @@
 import { savedUserId } from './auth/storage';
 import type { JournalEntry } from './journal';
+import { offlineOn, openOffline } from './offline';
 import { supabase } from './supabase';
 
 /**
@@ -174,9 +175,12 @@ export const LAST_TRY_MS = 3000;
 
 /** Before this member signs out: one try to send what they wrote. What can't go stays, for when they're back. */
 export async function sendBeforeLeaving(userId: string): Promise<void> {
-  if (!navigator.onLine || pendingEntries(userId).length === 0) return;
+  if (!navigator.onLine) return;
+  if (!offlineOn && pendingEntries(userId).length === 0) return;
+  // OFFLINE-1: with it on, the ticks that wait go too.
+  const lastTry = async (): Promise<unknown> => (offlineOn ? (await openOffline(userId)).sender.flush() : flushEntries(userId));
   let timer = 0;
   const enough = new Promise<void>((resolve) => { timer = window.setTimeout(resolve, LAST_TRY_MS); });
-  await Promise.race([flushEntries(userId).then(() => undefined, () => undefined), enough]);
+  await Promise.race([lastTry().then(() => undefined, () => undefined), enough]);
   window.clearTimeout(timer);
 }
