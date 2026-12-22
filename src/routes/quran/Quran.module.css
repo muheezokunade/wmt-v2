@@ -114,7 +114,7 @@
 .togetherTrack { flex: 1; height: 4px; border-radius: var(--radius-pill); background: var(--line); overflow: hidden; }
 .togetherTrack > span { display: block; height: 100%; background: var(--teal); }
 .togetherCount { font-size: var(--fs-meta); font-weight: 600; white-space: nowrap; }
-.badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger); color: #fff; font-size: 0.75rem; font-weight: 700; }
+.badge { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--danger); color: var(--look-primary-ink, #fff); font-size: 0.75rem; font-weight: 700; }
 
 @media (min-width: 390px) {
   .line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -244,7 +244,7 @@
 
 
 .icon { width: 18px; height: 18px; flex: none; margin-right: 8px; vertical-align: -3px; }
-.sectionLabel { margin: 24px 0 8px; font-size: 0.75rem !important; line-height: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-quran, var(--ink-muted)); }
+.sectionLabel { margin: 12px 0 -6px; font-size: 0.75rem !important; line-height: 1rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label-quran, var(--ink-muted)); }
 .focus { display: flex; align-items: center; gap: 14px; padding: 14px 0 12px; }
 .focus > div { min-width: 0; }
 .focusTitle { margin: 0; font-size: 1.125rem !important; line-height: 1.5rem; font-weight: 700; }
@@ -268,3 +268,10 @@
 .body { --teal: var(--look-accent-text, var(--accent)); }
 .heroUnit { margin-left: 6px; font-size: 1rem; font-weight: 500; letter-spacing: 0; vertical-align: baseline; }
 .lookCircle .weekHead h3, .block .weekHead h3 { margin: 0; font-size: 1.125rem !important; line-height: 1.5rem; font-weight: 700; }
+
+/* Board spacing: in Dawn and Dusk the week's card rides up over the foot of the skyline, as on the board. */
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero + .week,
+:global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .hero ~ .week:nth-child(2) { position: relative; margin-top: -64px; }
+/* Board spacing: the rows inside the Qur'an cards are 64px, as drawn. */
+.lookPanel :is(a, button, div)[class*="_row_"], .block :is(a, button, div)[class*="_row_"] { min-height: 64px; padding-block: 10px; }
+.block > .details { padding-block: 6px; }

@@ -124,3 +124,37 @@ it('a portion a checker asked for counts as due, even when it was never logged a
   expect(screen.getByText('Nothing due today')).toBeTruthy();
   expect(screen.getByText('Next on 25 Dec.')).toBeTruthy();
 });
+
+describe('Qur’an home: the Reviewer’s changes (#712)', () => {
+  const base = {
+    today: '2026-12-03', start_page: 120, page: 134, month_pages: 14, monthly_goal: 60, today_pages: 2,
+    focus: 'Al-Mulk', unit: 'ayat', target: 30, memorised: 12, streak: 1,
+  };
+
+  it('says a streak only from 2 days in a row', () => {
+    const { unmount } = render(<MemoryRouter><QuranPersonal save={vi.fn()} revisionTo="/r" progress={base} /></MemoryRouter>);
+    expect(screen.getByText('12 of 30 verses')).toBeTruthy();
+    unmount();
+    render(<MemoryRouter><QuranPersonal save={vi.fn()} revisionTo="/r" progress={{ ...base, streak: 2 }} /></MemoryRouter>);
+    expect(screen.getByText('12 of 30 verses · 2 days in a row')).toBeTruthy();
+  });
+
+  it('Goals tells a screen reader whether its form is open, and what it opens', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><QuranPersonal save={vi.fn()} revisionTo="/r" progress={base} /></MemoryRouter>);
+    const goals = screen.getByRole('button', { name: /^Goals/ });
+    expect(goals.getAttribute('aria-expanded')).toBe('false');
+    expect(goals.getAttribute('aria-controls')).toBe('quran-goals-form');
+    await user.click(goals);
+    expect(goals.getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById('quran-goals-form')).toBeTruthy();
+  });
+
+  it('Revision keeps its arrow beside DUE', () => {
+    render(<MemoryRouter><QuranPersonal save={vi.fn()} revisionTo="/r" progress={base}
+      logs={[{ id: 'p', day: '2026-11-01', portion: 'Al-Mulk 1–9', unit: 'ayat', units: 9, firmness: 3, revises: null }]} /></MemoryRouter>);
+    const revision = screen.getByRole('link', { name: /^Revision/ });
+    expect(within(revision).getByText('DUE')).toBeTruthy();
+    expect(revision.querySelector('svg')).toBeTruthy();
+  });
+});

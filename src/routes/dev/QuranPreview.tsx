@@ -60,7 +60,8 @@ const readerPreview: typeof readerContent = async <T,>(path: string) => {
 export function Component() {
   const { screen } = useParams();
   const [search] = useSearchParams();
-  const [place, setPlace] = useState(emptyReaderPlace);
+  // ?place: a member with a saved place, so the home shows "Continue from page 134" as on the board.
+  const [place, setPlace] = useState(() => new URLSearchParams(window.location.search).has('place') ? { ...emptyReaderPlace, reader_page: 134 } : emptyReaderPlace);
   const savePlace = useCallback((page: number, ayah?: string) => {
     setPlace((previous) => ({ ...previous, reader_page: page, reader_ayah: ayah ?? null }));
   }, []);

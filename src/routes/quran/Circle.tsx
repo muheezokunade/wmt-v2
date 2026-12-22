@@ -75,7 +75,7 @@ export function CircleWorkspace({ circle, details, user, save, checkTo, memorise
       {[...new Map(portions)].map(([portion, to]) => <Row key={portion} title="Your portion" subline={portion} to={to} />)}
       {circle.role !== 'member' && <Row title="Recitation checks" to={checkTo}
         subline={waiting ? `${waiting} waiting for you to listen to` : 'Nothing waiting for you'}
-        value={waiting ? <span className={s.badge} aria-label={`${waiting} waiting`}>{waiting}</span> : undefined} />}
+        value={waiting ? <span className={s.badge} aria-label={`${waiting} waiting`}>{waiting}</span> : undefined} chevron />}
       {next && <Row title="Circle meeting" subline={(next.title === 'Circle meeting' ? '' : next.title + ' · ') + meetingTime(next.starts_at) + ' your time'} />}
       <details className={s.details}>
         <summary>Meetings and attendance</summary>

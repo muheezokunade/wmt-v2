@@ -54,7 +54,16 @@ const weekday = (day: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'sh
 /** UX-GROW (Qur'an home, N-66): the last 7 days as seven dots, today last; a filled dot is a day with pages logged. */
 function ReadingWeek({ space, user, today }: { space: string; user: string; today: string }) {
   const week = useReadingWeek(space, user, today);
-  return week.data ? <LastSevenDays week={week.data} /> : null;
+  if (week.data) return <LastSevenDays week={week.data} />;
+  // Reviewer: never a card that silently disappears.
+  if (week.isError) return (
+    <section className={`${s.lookPanel} ${s.week}`} aria-label="Last 7 days">
+      <h2>Last 7 days</h2>
+      <p role="alert" className={s.muted}>We couldn’t load your last 7 days. Check your connection and try again.</p>
+      <Button variant="secondary" disabled={week.isFetching} onClick={() => void week.refetch()}>Try again</Button>
+    </section>
+  );
+  return null;
 }
 function LastSevenDays({ week }: { week: Array<{ day: string; pages: number }> }) {
   const { inARow, pages } = weekSummary(week);
@@ -170,7 +179,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
             <h3 className={s.focusTitle}>{progress.focus ? (focusSurah(progress.focus) ? 'Surah ' + focusSurah(progress.focus)!.name : progress.focus) : 'Nothing chosen yet'}</h3>
             <p className={s.muted}>
               {progress.focus ? `${progress.memorised} of ${progress.target} ${unitName(progress.unit)}` : 'Choose what to memorise in Goals.'}
-              {progress.focus && progress.streak > 0 ? ` · ${progress.streak} ${progress.streak === 1 ? 'day' : 'days in a row'}` : ''}
+              {progress.focus && progress.streak > 1 ? ` · ${progress.streak} days in a row` : ''}
             </p>
           </div>
         </div>
@@ -181,9 +190,9 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         {logging && <div id="quran-memorisation-form"><LogMemorisation progress={progress} save={save} /></div>}
         {/* Finding 15: a list row with a chevron, not an underlined link. */}
         <Row title="Revision" subline={due ? `${due} ${due === 1 ? 'portion' : 'portions'} due today` : 'Nothing due today'}
-          value={due ? <span className={s.due}>DUE</span> : undefined} to={revisionTo} />
+          value={due ? <span className={s.due}>DUE</span> : undefined} chevron to={revisionTo} />
         <Row title="Goals" subline={`${progress.monthly_goal} pages a month${progress.focus ? ' · ' + (focusSurah(progress.focus)?.name ?? progress.focus) : ''}`}
-          onClick={() => setGoals(!goals)} />
+          onClick={() => setGoals(!goals)} expanded={goals} controls="quran-goals-form" />
         {goals && <div id="quran-goals-form">
           <QuranForm button="Save goals" save={(data) => save('save_quran_profile', {
             p_start_page: Number(readForm(data, 'page')), p_goal: Number(readForm(data, 'goal')),
