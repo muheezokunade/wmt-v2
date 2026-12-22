@@ -93,7 +93,8 @@ export function Component() {
       if (path.includes('/words/')) return { words: arabic.split(/\s+/).map((word, index) => ({
         position: index + 1, arabic: word, meaning: 'Preview meaning ' + (index + 1), audio: null,
       })) } as T;
-      return { text: 'Preview translation for the card layout.', language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
+      // ?long=1: a translation about as long as the longest there is.
+      return { text: 'Preview translation for the card layout. '.repeat(search.get('long') === '1' ? 50 : 1).trim(), language: 'en', name: 'Preview', source: 'Quran Foundation' } as T;
     };
     return <>
       <SubHeader title="Share card preview" backTo="/dev/quran" />

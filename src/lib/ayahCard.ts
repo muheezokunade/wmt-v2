@@ -10,12 +10,13 @@ import type { AyahWord } from './quranAyah';
  * 1080×1350 for the feed and WhatsApp, 1080×1920 for status and stories, in the share cards' look (CARD-02,
  * docs/design/share-cards-v2): her photo or the sunrise sky, a dark scrim, the ayah in the reader's own Hafs
  * font, unchanged, with its number as in print, and the translation in the member's language when there is one.
- * Long ayat shrink to fit; an ayah too long for one card says so (the sheet offers Arabic only or the link).
+ * N-75: the words use the sky above them before they shrink, and never go below a size that reads on a phone. An
+ * ayah too long for that says so (the sheet offers it as text). A short ayah sits in the middle of the card.
  */
 export type CardSize = 'feed' | 'story';
 export const CARD_SIZES: Record<CardSize, { w: number; h: number; label: string }> = {
-  feed: { w: 1080, h: 1350, label: 'Feed and WhatsApp (1080×1350)' },
-  story: { w: 1080, h: 1920, label: 'Status and stories (1080×1920)' },
+  feed: { w: 1080, h: 1350, label: 'Post (WhatsApp, feed)' },
+  story: { w: 1080, h: 1920, label: 'Status / story' },
 };
 
 export type AyahCard = {
@@ -93,8 +94,16 @@ function frame(ctx: Ctx, card: AyahCard, H: number, labelTop: number) {
   ctx.fillText(FOOTER, M, footerTop(H) + baseline(28, 36));
 }
 
+/** On a phone the card is about a third of its own size: 48 is 16 there. */
+const MIN_ARABIC = 48;
 const TOP = 236;
 const CELL = 126;
+/** Where the words start: the middle of the card for a short ayah, and lower down over her own photo, clear of the faces in it. */
+function topFor(height: number, end: number, photo: boolean) {
+  const room = end - TOP;
+  return !photo && height <= room * 0.55 ? TOP + (room - height) / 2 : end - height;
+}
+
 /** Word by word, for a short ayah: each word over its meaning, then the translation. Null when it doesn't fit. */
 function wordLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
   const words = card.words;
@@ -109,7 +118,7 @@ function wordLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
     : null;
   if (room < 0 || (card.translation && !full)) return null;
   const layout = words.map((word) => {
-    const arabic = [58, 52, 45, 38, 32, 27].find((px) => {
+    const arabic = [58, 52, MIN_ARABIC].find((px) => {
       ctx.font = `${px}px ${ARABIC_FONT}`;
       return ctx.measureText(word.arabic).width <= width - 16;
     });
@@ -118,7 +127,7 @@ function wordLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
   });
   if (layout.some(({ arabic, meaning }) => !arabic || !meaning)) return null;
   const height = 40 + 24 + grid + (full ? 40 + full.rows.length * full.px * 1.4 : 0);
-  const top = end - height;
+  const top = topFor(height, end, Boolean(card.photo));
   return { top, draw: () => {
     const gridTop = top + 64;
     layout.forEach(({ word, arabic, meaning }, index) => {
@@ -171,15 +180,15 @@ function ayahLayout(ctx: Ctx, card: AyahCard, W: number, H: number) {
     }
     return null;
   };
-  // Rather in the lower half, with the picture showing above, and the whole card for a long ayah. Neither text goes
-  // below an easy size until the whole card has been used.
-  const easyArabic = [110, 96, 84, 76, 70, 62, 54];
+  // Large first, in the lower half with the picture above it, then over more of the picture. Smaller only once the
+  // whole card is in use, and the translation gets smaller last.
+  const large = [110, 96, 84, 76];
+  const all = [...large, 70, 62, 54, MIN_ARABIC];
   const easy = [50, 46, 42, 38];
-  const found = [0.5, 0.7, 1].reduce<ReturnType<typeof find>>((best, part) => best ?? find(room * part, easyArabic, easy), null)
-    ?? find(room, [...easyArabic, 48, 44, 40, 36], easy) ?? find(room, [...easyArabic, 48, 44, 40, 36], [34, 30, 27]);
+  const found = find(room * 0.5, large, easy) ?? find(room * 0.7, large, easy) ?? find(room, all, easy) ?? find(room, all, [34, 30]);
   if (!found) return null;
   const { ar, tr, height } = found;
-  const top = end - height - 94;
+  const top = topFor(height + 94, end, Boolean(card.photo));
   return { top, draw: () => {
     let y = top + 94; // the label, and air for the marks above the first line
     ctx.direction = 'rtl';
