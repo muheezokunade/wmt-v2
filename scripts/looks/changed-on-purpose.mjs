@@ -5,7 +5,7 @@
  */
 const AGREED = [
   { // DELETE-STOPS-PAYMENTS and M-49 (UX Auditor, 22 Dec): what happens to the membership and card, the download, and a way out.
-    pr: 720, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], admin: [],
+    pr: 722, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], admin: [],
   },
 ];
 
