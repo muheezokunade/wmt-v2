@@ -13,7 +13,7 @@ vi.mock('../../lib/auth', async (importOriginal) => {
 });
 vi.mock('../../lib/spaces', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/spaces')>();
-  return { ...real, joinSpace: vi.fn() };
+  return { ...real, joinSpace: vi.fn(), inviteStatus: vi.fn().mockResolvedValue(null) };
 });
 
 const signedOut: auth.AuthState = { status: 'signed-out', user: null };
@@ -192,6 +192,52 @@ describe('the app gate (F-06)', () => {
     renderApp('/you');
     await user.click(await screen.findByRole('button', { name: /Sign out/ }));
     expect(auth.signOut).toHaveBeenCalled();
+  });
+});
+
+describe('SIGN-IN (UX audit, 22 Dec)', () => {
+  it('M-68: an invite link says so, with the group, before signing in', async () => {
+    vi.mocked(spaces.inviteStatus).mockResolvedValue({ status: 'ok', name: 'We Move Tomorrow' });
+    renderApp('/invite/abc123', { auth: signedOut });
+    expect(await screen.findByRole('heading', { level: 1, name: 'You’ve been invited' })).toBeTruthy();
+    expect(await screen.findByText(/Sign in to join We Move Tomorrow\. New here\? Signing in makes your account\./)).toBeTruthy();
+    expect(spaces.inviteStatus).toHaveBeenCalledWith('abc123');
+    expect(screen.queryByText(/Welcome back/)).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Join WMT 2027' })).toBeNull();
+  });
+
+  it('M-68: a bad invite link is named, and signing in still works', async () => {
+    vi.mocked(spaces.inviteStatus).mockResolvedValue({ status: 'invite_not_found' });
+    renderApp('/invite/nope', { auth: signedOut });
+    expect((await screen.findByRole('alert')).textContent).toMatch(/We couldn't find this invite.*Already a member\? Sign in below\./);
+    expect(screen.getByRole('button', { name: 'Send me a code' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
+  });
+
+  it('JOIN-SWITCH: while sign-ups are closed, the Join button says when they open', async () => {
+    window.history.replaceState(null, '', '/?closed');
+    try {
+      renderApp('/signin', { auth: signedOut });
+      expect((await screen.findByRole('link', { name: /^Sign-ups open (on 30 December|very soon)$/ })).getAttribute('href')).toBe('/join/2027');
+    } finally { window.history.replaceState(null, '', '/'); }
+  });
+
+  it('M-68: a page that needs signing in says so; the sign-in page itself says welcome back', async () => {
+    const { unmount } = renderApp('/goals/year', { auth: signedOut });
+    expect(await screen.findByText(/^Sign in to continue\./)).toBeTruthy();
+    unmount();
+    window.sessionStorage.clear();
+    renderApp('/signin', { auth: signedOut });
+    expect(await screen.findByText(/^Welcome back\./)).toBeTruthy();
+    expect(spaces.inviteStatus).not.toHaveBeenCalled();
+  });
+
+  it('a mistyped email can be corrected from the code screen', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.setItem('wmt.signin.email', 'amnia@example.test');
+    renderApp('/signin/code', { auth: signedOut });
+    await user.click(await screen.findByRole('link', { name: 'Use a different email' }));
+    expect(((await screen.findByLabelText('Email')) as HTMLInputElement).value).toBe('amnia@example.test');
   });
 });
 

@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { LoadError, Button, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { handleProblem, problemsKey, useProblemReports, type ProblemReport } from '../../lib/problems';
 import s from './Admin.module.css';
@@ -66,9 +67,9 @@ export function Component() {
             {error}
           </p>
         )}
-        {reports.isPending && <p className={s.empty}>Loading…</p>}
-        {reports.isError && <p className={s.empty}>Couldn't load the reports. Check your connection.</p>}
-        {!reports.isPending && list.length === 0 && (
+        {!reports.data && !notLoaded(reports) && <p className={s.empty}>Loading…</p>}
+        {notLoaded(reports) && <LoadError what="the reports" reads={[reports]} />}
+        {reports.data && list.length === 0 && (
           <p className={s.empty}>{show === 'open' ? 'Nothing to look at. Members report problems from You → Settings.' : 'Nothing handled yet.'}</p>
         )}
         <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>

@@ -217,7 +217,8 @@ export function searchRegistrations(rows: EventRegistration[], query: string) {
     || (digits.length >= 3 && r.whatsapp.includes(digits)));
 }
 
-function csvCell(value: string) {
+/** One cell of a CSV, quoted, and never a formula when a spreadsheet opens it. */
+export function csvCell(value: string) {
   const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
   return '"' + safe.replaceAll('"', '""') + '"';
 }

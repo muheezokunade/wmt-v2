@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useSpace } from '../../app/space';
-import { SubHeader, TextLink } from '../../components/ui';
+import { LoadError, SubHeader } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { writeQuran } from '../../lib/quran';
 import { quranRevisionAyahsKey, useQuranLanguage } from '../../lib/quranAyah';
@@ -29,7 +30,7 @@ export function Component() {
   if (!reader.data || !user) return <>
     <SubHeader title="Focus session" backTo={backTo} />
     <main className={s.focus}>
-      {reader.isError ? <p role="status">Couldn’t load your reader. <TextLink to={backTo}>Back to reader</TextLink></p>
+      {notLoaded(reader) ? <LoadError what="your reader" reads={[reader]} />
         : <p role="status">Loading your reader…</p>}
     </main>
   </>;
