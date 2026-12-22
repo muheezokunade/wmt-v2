@@ -126,3 +126,28 @@ describe('MT-02: invite links and the record', () => {
     [{ quiet_start: { from: '23:30:00', to: '22:00:00' } }, 'Another setting'],
   ])('a change reads as words: %j', (changed, words) => expect(changeLine({ id: '1', at: '', by: null, action: 'space_settings.update', changed })).toBe(words));
 });
+
+describe('SPACES-EXIT: closing the group', () => {
+  it('says what happens, and closes only once they confirm', async () => {
+    answers(base, { close_space: () => null });
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close this group' }));
+    expect(screen.getByText(/Nothing is missed or charged/)).toBeTruthy();
+    expect(said('close_space')).toEqual([]);
+    await userEvent.click(screen.getByRole('button', { name: 'Close Sample Circle' }));
+    await waitFor(() => expect(said('close_space')).toEqual([{ p_space: TEST_SPACE.id }]));
+  });
+  it('a payout on its way stops it, in words', async () => {
+    answers(base, { close_space: () => { throw { message: 'payout_in_progress' }; } });
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close this group' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close Sample Circle' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/payout to you is on its way/);
+  });
+  it('isn’t there for WMT', async () => {
+    answers({ ...base, slug: 'wmt' });
+    open();
+    await screen.findByText('2 of 30 joined');
+    expect(screen.queryByRole('button', { name: 'Close this group' })).toBeNull();
+  });
+});

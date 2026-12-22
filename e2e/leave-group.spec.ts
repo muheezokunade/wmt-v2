@@ -44,5 +44,22 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.getByRole('button', { name: 'Leave Ramadan Circle' }).click();
     await expect(page.getByText(/still going through/)).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('button', { name: /^Leave/ })).toHaveCount(0);
+
+    // Closing one, and its page once it's closed.
+    await page.goto('/dev/you/space');
+    const close = page.getByRole('button', { name: 'Close this group' });
+    await expect(close).toBeVisible();
+    expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await close.click();
+    await expect(page.getByRole('dialog', { name: 'Close Sample Circle?' })).toBeVisible();
+    await checkScreen(page, testInfo, seen, `groups-close-${look}`, 'Group settings');
+    await noAxeFailures(page, 'close');
+    for (const [who, what] of [['owner&byowner&others', 'Open it again'], ['byowner&others', 'See if it’s open']] as const) {
+      await page.goto(`/dev/paused-space?${who}`);
+      await expect(page.getByRole('heading', { name: 'Sample Circle is closed for now' })).toBeVisible();
+      await expect(page.getByRole('button', { name: what })).toBeVisible();
+      await checkScreen(page, testInfo, seen, `groups-closed-${who.startsWith('owner') ? 'owner' : 'member'}-${look}`);
+      await noAxeFailures(page, who);
+    }
   });
 }
