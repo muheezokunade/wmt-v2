@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { subscribeUpdate, updateReady } from './appUpdate';
 import s from './UpdateBar.module.css';
 
-/** D-16: a new version arrived while the member was typing or recording. One tap reloads. */
+/** D-16: a new version is ready. The app never reloads itself in front of a member; one tap does (NO-SELF-RELOAD). */
 export function UpdateBar() {
   const ready = useSyncExternalStore(subscribeUpdate, updateReady, () => false);
   if (!ready) return null;

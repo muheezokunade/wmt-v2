@@ -7,7 +7,7 @@ describe('UpdateBar (D-16)', () => {
   it('appears when a new version waits, with a Refresh button', () => {
     render(<UpdateBar />);
     expect(screen.queryByText('New version ready')).toBeNull();
-    act(() => onNewVersion(() => undefined, () => true));
+    act(() => onNewVersion());
     expect(screen.getByRole('status').textContent).toContain('New version ready');
     expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
   });
