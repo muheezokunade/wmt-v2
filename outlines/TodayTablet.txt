@@ -1,0 +1,74 @@
+TodayTablet · 820 × 1180
+  20  16  24/700 "Today"
+  20 718  button 44×44 "Notifications, 3 unread"
+  24 740  11/700 "3" [button 44×44 radius 999 filled]
+  24 768  13/700 "MU"
+  52  16  14/400 "Tue 22 Dec"
+  88 438  box 366×52 radius 14 pad 0 12 0 14 border 1px
+ 103 487  15/700 "7 done" [button 366×52 radius 14 outlined]
+ 103 539  15/400 "· Fajr, Dhuhr and 5 more" [button 366×52 radius 14 outlined]
+ 105 733  14/700 "Show" [button 366×52 radius 14 outlined]
+ 110  32  img 358×204 "It is 2:30pm. Fajr and Dhuhr are prayed. Asr, Maghrib and Isha are still to come before the day closes at 11:00pm."
+ 150 438  box 366×98 radius 14 pad 14 6 14 16 border 1px
+ 165 455  12/700 caps "Next · in 1h 33m"
+ 169 737  button 60×60 "Tick Asr as done"
+ 184  32  68/300 "53"
+ 185 455  22/700 "Asr"
+ 189 498  11/700 "MUST DO"
+ 212 237  30/300 "%"
+ 213 455  14/400 "4:03pm"
+ 258 438  box 366×351 radius 14 pad 0 border 1px
+ 265 755  button 48×48 "Tick Walk 6,000 steps as done"
+ 271  32  14/600 "7 of 13 done · 4 more for 80%"
+ 278 533  16/600 "Walk 6,000 steps"
+ 279 455  14/600 "5:00pm"
+ 326 755  button 48×48 "Tick Maghrib as done"
+ 339 533  16/600 "Maghrib"
+ 340 455  14/600 "6:34pm"
+ 340 603  11/700 "MUST DO"
+ 342  62  14/400 "days in a row"
+ 342  62  14/700 "12"
+ 342 174  14/400 "·"
+ 342 187  14/400 "XP"
+ 342 187  14/700 "2,860"
+ 342 256  14/400 "·"
+ 342 269  14/400 "Yellow belt"
+ 387 755  button 48×48 "Tick Isha as done"
+ 400 533  16/600 "Isha"
+ 401 455  14/600 "7:46pm"
+ 448 533  16/600 "One Python lesson"
+ 449 755  button 48×48 "Tick One Python lesson as done"
+ 463 455  14/600 "8:30pm"
+ 476  16  box 390×84 radius 14 pad 12 16 border 1px
+ 478 533  11/700 "MUST DO"
+ 489  93  12/700 caps "Your buddy"
+ 496 300  14/700 "Check in" [button 89×44 radius 4 outlined]
+ 499  38  14/700 "AB"
+ 505  93  16/700 "Abdullah"
+ 515 533  16/600 "Close your day"
+ 525 455  14/600 "Evening"
+ 527  93  14/600 "On track · 90% today"
+ 537 533  13/400 "Three short questions"
+ 565 439  13/400 "Ticking closes at 11:00pm"
+ 582 326  14/700 "Open family" [tap]
+ 585  16  12/700 caps "Ihsan family · 2 of 5 on track"
+ 619  32  14/700 "MU" [tap]
+ 619 111  14/700 "AB" [tap]
+ 619 190  14/700 "YU" [tap]
+ 619 268  14/700 "HA" [tap]
+ 619 347  14/700 "ZA" [tap]
+ 670  42  13/600 "You" [tap]
+ 670 105  13/600 "Abdullah" [tap]
+ 670 194  13/600 "Yusuf" [tap]
+ 670 265  13/600 "Halimah" [tap]
+ 670 347  13/600 "Zainab" [tap]
+ 692  41  12/600 "53%" [tap]
+ 692 119  12/600 "90%" [tap]
+ 692 198  12/600 "35%" [tap]
+ 692 277  12/600 "85%" [tap]
+ 692 346  12/600 "No ticks" [tap]
+1124   4  12/700 "Today" [tap]
+1124 166  12/500 "Goals" [tap]
+1124 329  12/500 "Community" [tap]
+1124 491  12/500 "Grow" [tap]
+1124 654  12/500 "You" [tap]

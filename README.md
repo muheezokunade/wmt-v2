@@ -3,7 +3,7 @@
 **UX Auditor.** These are pictures of the boards on the design canvas, which is private. They are here so builders who can't open the canvas can see them. This branch holds pictures and notes only: no app code, and nothing here runs.
 
 - **Every board** is drawn for a 390-wide phone and shown in Dawn, Dusk and Plain. Pictures are 1 pixel to 1 CSS pixel, so sizes can be measured straight off them.
-- **Tablet (820) and laptop (1440)** are drawn for Community so far, in [the last section](#tablet-and-laptop-widths). Today, You and the Qur'an home are next.
+- **Tablet (820) and laptop (1440)** are drawn for Community, Today, You and the Qur'an home, in [the last section](#tablet-and-laptop-widths).
 - **Outline** is the same board measured into text: each line is `top left  what`, in px. Text is `size/weight "words"`. `[button w×h radius r filled|outlined]` is the control the words sit in, `[tap]` a plain tappable row, `box` a card. Spacing is the difference between two tops.
 - **Colours** for the three looks are in [tokens.css](tokens.css). Font: Manrope, with tabular figures for numbers.
 - **Names, numbers, prices and dates are made up.**
@@ -364,7 +364,7 @@ To confirm: "on pace for" dates on money goals need a target date for each goal,
 
 ## Tablet and laptop widths
 
-Same parts as the phone boards, laid out wider. Nothing new is added. The rules are in the note under the table.
+Same parts as the phone boards, laid out wider. Nothing new is added. The rules are in the two notes under the table.
 
 ![Tablet and laptop widths](sheets/wide.png)
 
@@ -376,6 +376,12 @@ Same parts as the phone boards, laid out wider. Nothing new is added. The rules 
 | Community feed, laptop (1440) | [picture](pictures/CommunityFeedLaptop-dawn.png) | [picture](pictures/CommunityFeedLaptop-dusk.png) | [picture](pictures/CommunityFeedLaptop-plain.png) | [outline](outlines/CommunityFeedLaptop.txt) |
 | Community › Family, laptop (1440) | [picture](pictures/CommunityFamilyLaptop-dawn.png) | [picture](pictures/CommunityFamilyLaptop-dusk.png) | [picture](pictures/CommunityFamilyLaptop-plain.png) | [outline](outlines/CommunityFamilyLaptop.txt) |
 | Community › Voice notes, laptop (1440) | [picture](pictures/CommunityVoicesLaptop-dawn.png) | [picture](pictures/CommunityVoicesLaptop-dusk.png) | [picture](pictures/CommunityVoicesLaptop-plain.png) | [outline](outlines/CommunityVoicesLaptop.txt) |
+| Today, tablet (820) | [picture](pictures/TodayTablet-dawn.png) | [picture](pictures/TodayTablet-dusk.png) | [picture](pictures/TodayTablet-plain.png) | [outline](outlines/TodayTablet.txt) |
+| You, tablet (820) | [picture](pictures/YouTablet-dawn.png) | [picture](pictures/YouTablet-dusk.png) | [picture](pictures/YouTablet-plain.png) | [outline](outlines/YouTablet.txt) |
+| Qur'an home, tablet (820) | [picture](pictures/QuranHomeTablet-dawn.png) | [picture](pictures/QuranHomeTablet-dusk.png) | [picture](pictures/QuranHomeTablet-plain.png) | [outline](outlines/QuranHomeTablet.txt) |
+| Today, laptop (1440) | [picture](pictures/TodayLaptop-dawn.png) | [picture](pictures/TodayLaptop-dusk.png) | [picture](pictures/TodayLaptop-plain.png) | [outline](outlines/TodayLaptop.txt) |
+| You, laptop (1440) | [picture](pictures/YouLaptop-dawn.png) | [picture](pictures/YouLaptop-dusk.png) | [picture](pictures/YouLaptop-plain.png) | [outline](outlines/YouLaptop.txt) |
+| Qur'an home, laptop (1440) | [picture](pictures/QuranHomeLaptop-dawn.png) | [picture](pictures/QuranHomeLaptop-dusk.png) | [picture](pictures/QuranHomeLaptop-plain.png) | [outline](outlines/QuranHomeLaptop.txt) |
 
 <details><summary><b>Tablet and laptop: the rules</b></summary>
 
@@ -394,6 +400,21 @@ Laptop (drawn at 1440)
 5. Voice notes: two cards across.
 
 To confirm: where laptop starts. I suggest 1,100, so a tablet on its side gets the rail too. The rail shows "We Move Tomorrow" in words; the logo goes there.
+
+</details>
+
+<details><summary><b>Pages with a dial or a profile at the top</b></summary>
+
+Nothing new is added. Every part is one already on the phone boards.
+
+1. The top of the phone page becomes a panel on the left, at its phone size, with the sky and the skyline inside it. The sky picture is drawn for a phone, so it is not stretched across a wide screen.
+2. Tablet: two columns, 390 and 366. Laptop: 408 and 600, beside the rail.
+3. Today: the dial, then your buddy and your family, on the left. Done, Next and the list on the right, so the dial stays in view while you tick.
+4. You: profile, Last 7 days and the belt on the left. Your buddy, the three groups and Sign out on the right.
+5. Qur'an home: your khatm with its two buttons, then Last 7 days, on the left. Memorising and your circle on the right.
+6. The page title, the bell and your picture stay at the top, on the page colour.
+
+To confirm: on a laptop the left column could stay in place while the right one scrolls. I have drawn it as one page.
 
 </details>
 

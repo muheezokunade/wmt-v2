@@ -1,0 +1,76 @@
+YouTablet · 820 × 1180
+  20 668  link 44×44 "Settings"
+  20 718  button 44×44 "Notifications, 3 unread"
+  24 740  11/700 "3" [button 44×44 radius 999 filled]
+  24 768  13/700 "MU"
+  27  16  24/700 "You"
+  80 438  box 366×84 radius 14 pad 12 8 12 16 border 1px
+  80 438  link 366×84 "Your buddy, Abdullah"
+  93 515  12/700 caps "Your buddy" [button 366×84 radius 14 outlined]
+ 103 460  14/700 "AB" [button 366×84 radius 14 outlined]
+ 108 173  22/700 "MU"
+ 109 515  16/700 "Abdullah" [button 366×84 radius 14 outlined]
+ 131 515  14/400 "Ihsan family · on track today" [button 366×84 radius 14 outlined]
+ 188 438  12/700 caps "Your account"
+ 198  32  24/700 "Muheez"
+ 212 438  box 366×258 radius 14 pad 0 border 1px
+ 224 507  16/600 "Coins" [tap]
+ 228  32  14/400 "Ihsan family · with WMT since March 2026"
+ 246 507  14/400 "· shop and history" [tap]
+ 246 507  14/700 "40 coins" [tap]
+ 262  32  box 358×75 radius 14 pad 0 border 1px
+ 275  37  28/300 "12"
+ 275 156  28/300 "2,860"
+ 275 275  28/300 "Yellow"
+ 288 507  16/600 "Membership" [tap]
+ 307  37  13/400 "day streak"
+ 307 156  13/400 "XP"
+ 307 275  13/400 "belt"
+ 310 507  14/400 "· plan and receipts" [tap]
+ 310 507  14/700 "Paid to 14 Jan" [tap]
+ 352 507  16/600 "Leave and grace" [tap]
+ 374 507  14/400 "· pardons, support" [tap]
+ 374 507  14/700 "2 leave days" [tap]
+ 416 507  16/600 "Invite a friend" [tap]
+ 438 507  14/400 "Coins when a friend joins and pays" [tap]
+ 453  16  box 390×118 radius 14 pad 16 14 14 border 1px
+ 470 267  14/400 "6 of 6 days on track"
+ 473  31  12/700 caps "Last 7 days"
+ 494 438  12/700 caps "Your record"
+ 518 438  box 366×130 radius 14 pad 0 border 1px
+ 530 507  16/600 "History and insights" [tap]
+ 540  31  12/500 "W"
+ 540  83  12/500 "T"
+ 540 135  12/500 "F"
+ 540 187  12/500 "S"
+ 540 240  12/500 "S"
+ 540 292  12/500 "M"
+ 540 344  12/700 "T"
+ 552 507  14/400 "Every day since you joined" [tap]
+ 583  16  box 390×179 radius 14 pad 18 14 16 border 1px
+ 594 507  16/600 "Medals and certificates" [tap]
+ 602  31  20/700 "Yellow belt"
+ 607 276  14/400 "2,860 of 4,000 XP"
+ 616 507  14/400 "· belts and milestones" [tap]
+ 616 507  14/700 "2 earned" [tap]
+ 642  31  img 360×7 "1,140 XP to Green"
+ 657  31  12/500 "White"
+ 657  92  12/700 "Yellow"
+ 657 152  12/500 "Green"
+ 657 213  12/500 "Blue"
+ 657 274  12/500 "Brown"
+ 657 334  12/500 "Black"
+ 672 438  12/700 caps "Help and settings"
+ 685  31  14/400 "You earn XP by showing up: 10 for a day on track, 20 for a perfect day, more for reviews, check-ins and goals hit."
+ 685  31  14/700 "1,140 XP to Green."
+ 696 438  box 366×130 radius 14 pad 0 border 1px
+ 708 507  16/600 "How-to videos" [tap]
+ 730 507  14/400 "Short videos with subtitles" [tap]
+ 772 507  16/600 "Settings and covenant" [tap]
+ 794 507  14/400 "Profile, privacy, your data" [tap]
+ 846 438  15/700 "Sign out" [button 366×48 radius 4 outlined]
+1124   4  12/500 "Today" [tap]
+1124 166  12/500 "Goals" [tap]
+1124 329  12/500 "Community" [tap]
+1124 491  12/500 "Grow" [tap]
+1124 654  12/700 "You" [tap]

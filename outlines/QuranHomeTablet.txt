@@ -1,0 +1,85 @@
+QuranHomeTablet · 820 × 1180
+  20  16  24/700 "Grow"
+  20 718  button 44×44 "Notifications, 3 unread"
+  24 740  11/700 "3" [button 44×44 radius 999 filled]
+  24 768  13/700 "MU"
+  52  16  14/400 "Qur'an, learning and money"
+  82  16  16/700 "Qur'an" [tap]
+  82  89  16/500 "Learn" [tap]
+  82 154  16/500 "Money" [tap]
+ 146 438  12/700 caps "Memorising"
+ 170 121  26/400 "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
+ 172 438  box 366×287 radius 14 pad 16 border 1px
+ 189 455  img 56×56 "40% memorised"
+ 193 749  24/400 "الملك"
+ 194 460  14/700 "40%"
+ 195 525  18/700 "Surah Al-Mulk"
+ 221 525  14/400 "12 of 30 verses · 4 days in a row"
+ 228 124  12/700 caps "Your khatm · Juz 7 of 30"
+ 250  89  80/300 "134"
+ 259 455  14/700 "Practise verse 13" [button 161×46 radius 4 filled]
+ 259 624  14/700 "Log progress" [button 163×46 radius 4 outlined]
+ 305 236  16/500 "of 604 pages"
+ 325 455  16/600 "Revision" [tap]
+ 336 715  11/700 "DUE" [tap]
+ 344  91  img 240×4 "22% of the Qur'an read"
+ 347 455  14/400 "3 portions due today" [tap]
+ 360  64  15/400 "Surah Al-An'am · 46 of 60 pages this month"
+ 389 455  16/600 "Goals" [tap]
+ 400  40  15/700 "Continue from page 134" [button 342×50 radius 4 filled]
+ 411 455  14/400 "60 pages a month · Al-Mulk by 31 Jan" [tap]
+ 460  40  15/700 "Log pages read elsewhere" [button 342×48 radius 4 outlined]
+ 487 438  12/700 caps "Your Qur'an circle"
+ 513 438  box 366×532 radius 14 pad 16 border 1px
+ 530 455  18/700 "Ihsan circle"
+ 534 683  14/400 "pages this week"
+ 573 467  15/700 "MU"
+ 573 534  15/700 "AB"
+ 573 601  15/700 "YU"
+ 573 669  15/700 "HA"
+ 573 736  15/700 "ZA"
+ 604  16  box 390×128 radius 14 pad 16 border 1px
+ 620 475  13/600 "You"
+ 620 526  13/600 "Abdullah"
+ 620 604  13/600 "Yusuf"
+ 620 663  13/600 "Halimah"
+ 620 734  13/600 "Zainab"
+ 621  33  16/700 "Last 7 days"
+ 623 227  14/400 "3 days in a row · 31 pages"
+ 642 479  12/400 "14"
+ 642 546  12/400 "22"
+ 642 614  12/400 "30"
+ 642 684  12/400 "6"
+ 642 731  12/400 "none yet"
+ 657  40  14/700 "8"
+ 657  91  14/700 "5"
+ 657 142  14/600 "0"
+ 657 193  14/700 "6"
+ 657 244  14/700 "4"
+ 657 295  14/700 "6"
+ 657 346  14/700 "2"
+ 674 455  box 332×156 radius 10 pad 14
+ 688 469  12/700 caps "This week together"
+ 699  46  12/500 "Wed"
+ 699  98  12/500 "Thu"
+ 699 153  12/500 "Fri"
+ 699 201  12/500 "Sat"
+ 699 251  12/500 "Sun"
+ 699 300  12/500 "Mon"
+ 699 346  12/700 "Today"
+ 708 469  16/600 "Read Surah Al-Kahf before Jumu'ah"
+ 740 700  14/600 "3 of 5 done"
+ 748 469  img 221×4 "3 of 5 members have read it"
+ 772 469  14/700 "Read it now · 12 pages" [button 304×44 radius 4 outlined]
+ 847 455  16/600 "Your portion" [tap]
+ 869 455  14/400 "Al-Fatihah, verses 2 to 3 · due Friday" [tap]
+ 911 455  16/600 "Recitation checks" [tap]
+ 921 733  12/700 "1" [tap]
+ 933 455  14/400 "Yusuf sent you one to listen to" [tap]
+ 975 455  16/600 "Circle meeting" [tap]
+ 997 455  14/400 "Friday 25 Dec, 8:00pm your time" [tap]
+1124   4  12/500 "Today" [tap]
+1124 166  12/500 "Goals" [tap]
+1124 329  12/500 "Community" [tap]
+1124 491  12/700 "Grow" [tap]
+1124 654  12/500 "You" [tap]
