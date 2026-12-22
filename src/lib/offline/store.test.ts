@@ -200,6 +200,30 @@ describe('OFFLINE-1: moving the old queues', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('a crash brings back work that was sent long ago: it doesn’t win over what came after', async () => {
+    blockDatabase();
+    const blocked = await reopen();
+    await blocked.addTick('s', { taskId: 'a', day, done: true });
+    await blocked.addEntry(entry('older'));
+    const before = { ...localStorage };
+    await createSender(blocked, server().transport).flush();
+    localStorage.clear();
+    mend();
+    await new Promise((r) => setTimeout(r, 5));
+    const store = await reopen();
+    const { send } = await store.addTick('s', { taskId: 'a', day, done: false });
+    await store.addEntry(entry('newer'));
+    await createSender(store, server().transport).flush();
+    for (const [key, value] of Object.entries(before)) localStorage.setItem(key, value);
+    const { got, transport } = server();
+    const after = await reopen();
+    expect((await after.ticksFor('s', day, 0)).get('a')).toBe(false);
+    await createSender(after, transport).flush();
+    expect(got.filter((s) => s.kind === 'entry')).toEqual([]);
+    expect(got.every((s) => s.madeAt < send.madeAt)).toBe(true);
+    expect((await after.ticksFor('s', day, 0)).get('a')).toBe(false);
+  });
+
   it('empties the old queue a little later, without what an older page added meanwhile', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
     localStorage.setItem(TICKS, JSON.stringify([oldTick('1')]));
@@ -349,6 +373,55 @@ describe('OFFLINE-1: sending', () => {
     expect(words(got)).toEqual(['newer']);
   });
 
+  it('blocked: an unclear answer for an entry leaves the one written meanwhile alone', async () => {
+    blockDatabase();
+    localStorage.setItem(ENTRIES, JSON.stringify([{ ...entry('first'), client_id: 'c1', user_id: 'amina' }]));
+    const store = await reopen();
+    let added = false;
+    const { transport } = server(async () => {
+      if (!added) await store.addEntry(entry('second'));
+      added = true;
+      return { status: 'unsure', message: '?' };
+    });
+    await createSender(store, transport).flush();
+    expect(words(await store.waiting())).toEqual(['second']);
+  });
+
+  it('refused without the database: a copy still in there doesn’t go again', async () => {
+    const store = await reopen();
+    await store.addTick('s', { taskId: 'a', day, done: true });
+    const [item] = await store.queue();
+    blockDatabase();
+    const blocked = await reopen();
+    localStorage.setItem(`wmt.offline-item:amina:${item!.rev}`, JSON.stringify({ n: 1, item }));
+    const { got, transport } = server(() => ({ status: 'refused', reason: 'day_locked' }));
+    await createSender(blocked, transport).flush();
+    mend();
+    const after = await reopen();
+    await createSender(after, transport).flush();
+    expect(got).toHaveLength(1);
+    expect(await after.refused()).toMatchObject([{ reason: 'day_locked' }]);
+    expect((await after.ticksFor('s', day, 0)).size).toBe(0);
+  });
+
+  it('blocked: a crash right after the answer leaves the note that it was sent', async () => {
+    blockDatabase();
+    const store = await reopen();
+    await store.addEntry(entry('words'));
+    const seen: string[] = [];
+    const real = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function (key) {
+      seen.push(key);
+      real.call(this, key);
+    };
+    await createSender(store, server().transport).flush();
+    Storage.prototype.removeItem = real;
+    expect(seen.filter((k) => k.startsWith('wmt.offline-item'))).toEqual([]);
+    const note = Object.entries(localStorage).find(([k]) => k.startsWith('wmt.offline-item'))?.[1] as string;
+    expect(note).toContain('"sent"');
+    expect(note).not.toContain('words');
+  });
+
   it('no room to note the answer: it still leaves the queue', async () => {
     const store = await reopen();
     await store.addTick('s', { taskId: 'a', day, done: true });
@@ -360,6 +433,52 @@ describe('OFFLINE-1: sending', () => {
     mend();
     await createSender(await reopen(), transport).flush();
     expect(got).toHaveLength(1);
+  });
+
+  const older = () => localStorage.setItem(ENTRIES, JSON.stringify([{ ...entry('older'), client_id: 'c1', user_id: 'amina' }]));
+
+  it('no room to note the answer: an older entry for that day still doesn’t go after it', async () => {
+    const store = await reopen();
+    await store.addEntry(entry('newer'));
+    const { got, transport } = server(() => {
+      fillDatabase();
+      return { status: 'sent' };
+    });
+    await createSender(store, transport).flush();
+    older();
+    await createSender(await reopen(), transport).flush();
+    mend();
+    const after = await reopen();
+    await createSender(after, transport).flush();
+    expect(words(got)).toEqual(['newer']);
+    expect(await after.refused()).toMatchObject([{ reason: 'replaced', send: { entry: { reflection: 'older' } } }]);
+  });
+
+  it('no room to move an old entry: it doesn’t go after what the phone knows was sent for that day', async () => {
+    const store = await reopen();
+    await store.addEntry(entry('newer'));
+    const { got, transport } = server();
+    await createSender(store, transport).flush();
+    older();
+    fillDatabase();
+    const full = await reopen();
+    await createSender(full, transport).flush();
+    expect(words(got)).toEqual(['newer']);
+    expect(await full.refused()).toMatchObject([{ reason: 'replaced' }]);
+  });
+
+  it('no room to note that it was refused: the member still sees it, also later', async () => {
+    fillDatabase();
+    const store = await reopen();
+    await store.addEntry(entry('words'));
+    const { got, transport } = server(() => ({ status: 'refused', reason: 'day_locked' }));
+    await createSender(store, transport).flush();
+    expect(await (await reopen()).refused()).toMatchObject([{ reason: 'day_locked' }]);
+    mend();
+    const after = await reopen();
+    await createSender(after, transport).flush();
+    expect(got).toHaveLength(1);
+    expect(await after.refused()).toMatchObject([{ reason: 'day_locked', send: { entry: { reflection: 'words' } } }]);
   });
 });
 

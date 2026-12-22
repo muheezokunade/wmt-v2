@@ -1,5 +1,5 @@
 import { ask, dbName, isFull, openDb, OPEN_MS, removeDb, transact, type Tables } from './db';
-import { claimOld, discardOld, dropOld, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, unclaimedEntries, type Item } from './oldQueues';
+import { claimOld, discardOld, dropOld, noteSent, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, triedAside, unclaimedEntries, type Item } from './oldQueues';
 import type { AddOptions, Added, EntrySend, Kept, MemberStore, OpenStore, Outcome, Refused, SavedCopy, Send, StoreEvent, TickSend } from './types';
 
 /**
@@ -17,7 +17,8 @@ const REMEMBER_DAYS = 15;
 type SendRow = Item & { seq?: number };
 /** What this phone knows of one action on one day. `sent` is kept: a copy of the day read earlier doesn't have it yet. */
 type TickRow = { day: string; taskId: string; spaceId: string | null; waiting: { rev: string; done: boolean; madeAt: number } | null; sent: { done: boolean; madeAt: number; at: number } | null };
-type DayRow = { spaceId: string; day: string; waiting: number | null; sentAt: number | null };
+/** `madeAt`: of the latest entry for that day, waiting or sent. */
+type DayRow = { spaceId: string; day: string; waiting: number | null; sentAt: number | null; madeAt: number };
 
 /** What the sender needs besides what the screens see. */
 export interface QueueStore extends MemberStore {
@@ -47,8 +48,12 @@ const quiet = <T>(work: () => T): T | undefined => {
   }
 };
 
-/** Writes the change and its waiting send. Returns what was written: a tick may get a slightly later time. */
-async function put(t: Tables, item: Item): Promise<Item> {
+/**
+ * Writes the change and its waiting send. Returns what was written: a new tick may get a slightly later time. `moved` is
+ * for what was made before now and waited elsewhere: it keeps its own time, and doesn't take the place of newer work.
+ * (After a crash the browser can bring back something from localStorage that was sent long ago.)
+ */
+async function put(t: Tables, item: Item, moved = false): Promise<Item> {
   const { rev } = item;
   if (item.refused) {
     await ask(t.refused.put({ send: item.send, reason: item.refused.reason, refusedAt: item.refused.at } satisfies Refused));
@@ -60,21 +65,24 @@ async function put(t: Tables, item: Item): Promise<Item> {
     const old = (await ask(t.ticks.get([send.day, send.taskId]))) as TickRow | undefined;
     // The server keeps the tick with the latest time, and on a tie the last to arrive. So a later tap always gets a
     // later time, even in the same millisecond or after the phone's clock was put back.
-    send = { ...send, madeAt: Math.max(send.madeAt, (old?.waiting?.madeAt ?? 0) + 1, (old?.sent?.madeAt ?? 0) + 1) };
+    const last = Math.max(old?.waiting?.madeAt ?? 0, old?.sent?.madeAt ?? 0);
+    if (!moved) send = { ...send, madeAt: Math.max(send.madeAt, last + 1) };
     await ask(t.sends.add({ rev, send } satisfies SendRow));
+    if (send.madeAt < last) return { rev, send };
     await ask(t.ticks.put({ day: send.day, taskId: send.taskId, spaceId: send.spaceId ?? old?.spaceId ?? null, waiting: { rev, done: send.done, madeAt: send.madeAt }, sent: old?.sent ?? null } satisfies TickRow));
     return { rev, send };
   }
   let send: EntrySend = item.send;
   const day = (await ask(t.days.get([send.spaceId, send.day]))) as DayRow | undefined;
   if (item.undated && day) return put(t, { rev, send, refused: { reason: 'replaced', at: Date.now() } });
+  if (moved && day && send.madeAt < day.madeAt) return item;
   if (day?.waiting != null) {
     const before = (await ask(t.sends.get(day.waiting))) as SendRow | undefined;
     if (before) send = { ...send, id: before.send.id, entry: { ...send.entry, client_id: before.send.id } };
     await ask(t.sends.delete(day.waiting));
   }
   const seq = (await ask(t.sends.add({ rev, send } satisfies SendRow))) as number;
-  await ask(t.days.put({ spaceId: send.spaceId, day: send.day, waiting: seq, sentAt: day?.sentAt ?? null } satisfies DayRow));
+  await ask(t.days.put({ spaceId: send.spaceId, day: send.day, waiting: seq, sentAt: day?.sentAt ?? null, madeAt: send.madeAt } satisfies DayRow));
   return { rev, send };
 }
 
@@ -122,6 +130,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
       tellHere(data);
     };
   }
+  const isCleared = () => ended === 'cleared';
   function end(how: 'cleared' | 'closed') {
     if (ended) return;
     ended = how;
@@ -205,34 +214,39 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     const here = memory.filter((m) => m.why !== 'asked');
     const now = Date.now();
     const heard = quiet(() => sentWithout(memberId)) ?? [];
-    for (const { item, at } of heard) {
-      const same = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
+    for (const { rev, sent, at } of heard) {
+      const same = (await ask(t.sends.index('rev').get(rev))) as SendRow | undefined;
       if (same) await ask(t.sends.delete(same.seq!));
-      await ask(t.moved.put({ at: now }, item.rev));
-      if (item.send.kind === 'tick') {
-        if (same) await settleTick(t, item.rev, item.send, null, at);
+      await ask(t.moved.put({ at: now }, rev));
+      if (sent.kind === 'tick') {
+        if (same) await settleTick(t, rev, { ...sent, spaceId: same.send.spaceId }, null, at);
         continue;
       }
-      const key = [item.send.spaceId, item.send.day];
-      const day = (await ask(t.days.get(key))) as DayRow | undefined;
+      const day = (await ask(t.days.get([sent.spaceId, sent.day]))) as DayRow | undefined;
       const older = day?.waiting != null ? ((await ask(t.sends.get(day.waiting))) as SendRow | undefined) : undefined;
       // Gone already (`same`), or older than what was sent.
       const replaced = day?.waiting != null && (!older || older.send.madeAt <= at);
       if (older && replaced) await ask(t.sends.delete(day!.waiting!));
-      await ask(t.days.put({ spaceId: item.send.spaceId, day: item.send.day, waiting: replaced ? null : (day?.waiting ?? null), sentAt: Math.max(at, day?.sentAt ?? 0) } satisfies DayRow));
+      await ask(t.days.put({ spaceId: sent.spaceId, day: sent.day, waiting: replaced ? null : (day?.waiting ?? null), sentAt: Math.max(at, day?.sentAt ?? 0), madeAt: Math.max(sent.madeAt, day?.madeAt ?? 0) } satisfies DayRow));
     }
     for (const item of old) {
       if (unwritten.has(item.rev) || (answered.has(item.rev) && !item.refused)) continue;
-      if ((await ask(t.moved.getKey(item.rev))) !== undefined) continue;
-      await put(t, item);
+      const known = (await ask(t.moved.getKey(item.rev))) !== undefined;
+      if (item.refused && item.refused.reason !== 'replaced') {
+        // Refused without the database, which may hold it too, still waiting.
+        const same = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
+        if (same) await ask(t.sends.delete(same.seq!));
+        if (same) await settleRow(t, item, same.seq!, { send: item.send, ...item.refused, refusedAt: item.refused.at }, item.refused.at);
+      } else if (known) continue;
+      await put(t, item, true);
       await ask(t.moved.put({ at: now }, item.rev));
     }
     for (const { why: _why, ...item } of here) {
       void _why;
-      if (!unwritten.has(item.rev) && (item.refused || !answered.has(item.rev))) await put(t, item);
+      if (!unwritten.has(item.rev) && (item.refused || !answered.has(item.rev))) await put(t, item, true);
     }
     return () => {
-      const done = new Set([...old, ...heard.map((x) => x.item)].map((i) => i.rev).filter((rev) => !unwritten.has(rev)));
+      const done = new Set([...old, ...heard].map((i) => i.rev).filter((rev) => !unwritten.has(rev)));
       done.forEach((rev) => moved.add(rev));
       const gone = new Set(here.map((i) => i.rev));
       memory = memory.filter((m) => !gone.has(m.rev));
@@ -326,16 +340,25 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
   async function all(): Promise<{ waiting: Item[]; refused: Refused[] }> {
     let rows: Item[] = [];
     let refused: Refused[] = [];
+    let days: DayRow[] = [];
     try {
-      [rows, refused] = await run('readonly', async (t) => [
+      [rows, refused, days] = await run('readonly', async (t) => [
         (await ask(t.sends.getAll())) as SendRow[],
         (await ask(t.refused.getAll())) as Refused[],
+        (await ask(t.days.getAll())) as DayRow[],
       ]);
     } catch {
       // Only what is outside it, then.
     }
     const seen = new Set(rows.map((r) => r.rev));
-    const more = outside().filter((i) => !seen.has(i.rev));
+    // The rules of `put`, for what a full phone doesn't let in: an older entry doesn't go after a newer one for that day.
+    const more = outside().filter((i) => !seen.has(i.rev)).flatMap((i): Item[] => {
+      const { send } = i;
+      const day = send.kind === 'entry' && !i.refused ? days.find((d) => d.spaceId === send.spaceId && d.day === send.day) : undefined;
+      if (!day) return [i];
+      if (i.undated) return [{ ...i, refused: { reason: 'replaced', at: Date.now() } }];
+      return send.madeAt < day.madeAt ? [] : [i];
+    });
     return {
       waiting: [...rows, ...more.filter((i) => !i.refused)].filter((i) => !unwritten.has(i.rev) && !answered.has(i.rev)),
       refused: [...refused, ...more.flatMap((i) => (i.refused ? [{ send: i.send, reason: i.refused.reason, refusedAt: i.refused.at }] : []))],
@@ -352,7 +375,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     if (outcome.status === 'unsure') {
       const tried: Item = { ...item, send: { ...item.send, attempts: item.send.attempts + 1 } };
       memory = memory.map((m) => (m.rev === item.rev ? { ...m, send: tried.send } : m));
-      if (outside().some((i) => i.rev === item.rev) && !memory.some((m) => m.rev === item.rev)) quiet(() => putAside(memberId, tried));
+      quiet(() => triedAside(memberId, item.rev));
       await run('readwrite', async (t) => {
         const row = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
         if (row) await ask(t.sends.put({ ...row, send: { ...row.send, attempts: row.send.attempts + 1 } }));
@@ -367,31 +390,41 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     unwritten.set(item.rev, { item, outcome, at });
     answered.add(item.rev);
     quiet(() => channel?.postMessage({ type: 'answered', rev: item.rev }));
-    try {
-      wasOutside = dropOld(memberId, one) || wasOutside;
-      if (wasOutside) tidyLater();
-    } catch {
-      wasOutside = true;
-    }
     // A shared phone: its words go nowhere but memory, refused or not.
     const onlyHere = inMemory?.why === 'asked';
-    const writeDown = () =>
+    try {
+      // One write that takes the item's place, so a crash here can't lose what the answer was, or the words refused.
+      if (!refused) wasOutside = noteSent(memberId, item, at, wasOutside && !onlyHere) || wasOutside;
+      else {
+        wasOutside ||= oldItems(memberId).some((i) => i.rev === item.rev);
+        if (wasOutside && !onlyHere) putAside(memberId, { ...item, refused: { reason: refused.reason, at } });
+      }
+      if (wasOutside) tidyLater();
+    } catch {
+      // Not even the note fits. Taking it out needs no room.
+      quiet(() => dropOld(memberId, one));
+      wasOutside = true;
+    }
+    const writeDown = (makeRoom: boolean) =>
       run('readwrite', async (t) => {
+        if (makeRoom) await ask(t.copies.clear());
         const row = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
         // Replaced by a newer version, or removed from the phone, while it was on its way: nothing to write down.
         if (!row && !wasOutside) return;
         if (row) await ask(t.sends.delete(row.seq!));
         // Another tab may be bringing it over from what it last saw of localStorage. The note stops it.
         if (wasOutside) await ask(t.moved.put({ at }, item.rev));
-        if (item.send.kind === 'tick') await settleTick(t, item.rev, item.send, refused, at);
-        else await settleDay(t, item.send, row?.seq ?? null, refused, at);
+        await settleRow(t, item, row?.seq ?? null, refused, at);
         if (refused && !onlyHere) await ask(t.refused.put(refused));
       });
     /** With no room for even that: only take it off the queue, which needs none. What we knew of it is kept in this page. */
+    let inDatabase = true;
     const onlyRemove = async () => {
       if (refused && !onlyHere) putAside(memberId, { ...item, refused: { reason: refused.reason, at } });
+      // Kept until the database has it: what is older for that day must not go out after this.
+      if (!refused && !onlyHere) quiet(() => noteSent(memberId, item, at, true));
+      inDatabase = false;
       await run('readwrite', async (t) => {
-        await ask(t.copies.clear());
         const row = (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined;
         if (!row) return;
         await ask(t.sends.delete(row.seq!));
@@ -405,10 +438,13 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
       if (!refused) sentHere.push({ send: item.send, at });
     };
     try {
-      await writeDown().catch((error: unknown) => (isFull(error) ? onlyRemove() : Promise.reject(error)));
+      const ifFull = (next: () => Promise<void>) => (error: unknown) => (isFull(error) ? next() : Promise.reject(error));
+      await writeDown(false).catch(ifFull(() => writeDown(true))).catch(ifFull(onlyRemove));
       unwritten.delete(item.rev);
+      if (wasOutside && inDatabase) quiet(() => dropOld(memberId, one));
       if (refused && onlyHere) memory.push({ ...item, refused: { reason: refused.reason, at }, why: 'asked' });
     } catch {
+      if (isCleared()) return refused;
       // The database can't say it has gone. If it was never in there, that's fine; if it was, `queue` tries again.
       if (wasOutside) {
         unwritten.delete(item.rev);
@@ -416,10 +452,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
           const kept: Item = { ...item, refused: { reason: refused.reason, at } };
           if (onlyHere) memory.push({ ...kept, why: 'asked' });
           else if (quiet(() => (putAside(memberId, kept), true)) !== true) memory.push({ ...kept, why: 'blocked' });
-        } else {
-          sentHere.push({ send: item.send, at });
-          if (!onlyHere) quiet(() => dropOld(memberId, one, { item, at }));
-        }
+        } else sentHere.push({ send: item.send, at });
       }
     }
     if (!told) tell(refused ? { type: 'refused', refused } : { type: 'sent', send: item.send, answer: outcome.status === 'sent' ? outcome.answer : undefined });
@@ -427,10 +460,12 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     return refused;
   };
 
-  async function settleTick(t: Tables, rev: string, send: TickSend, refused: Refused | null, at: number) {
+  const settleRow = (t: Tables, { rev, send }: Item, seq: number | null, refused: Refused | null, at: number) =>
+    send.kind === 'tick' ? settleTick(t, rev, send, refused, at) : settleDay(t, send, seq, refused, at);
+  async function settleTick(t: Tables, rev: string, send: Pick<TickSend, 'day' | 'taskId' | 'done' | 'madeAt' | 'spaceId'>, refused: Refused | null, at: number) {
     const old = (await ask(t.ticks.get([send.day, send.taskId]))) as TickRow | undefined;
     const waiting = old?.waiting?.rev === rev ? null : (old?.waiting ?? null);
-    const sent = refused ? (old?.sent ?? null) : { done: send.done, madeAt: send.madeAt, at };
+    const sent = refused || (old?.sent && old.sent.madeAt > send.madeAt) ? (old?.sent ?? null) : { done: send.done, madeAt: send.madeAt, at };
     if (waiting || sent) await ask(t.ticks.put({ day: send.day, taskId: send.taskId, spaceId: send.spaceId ?? old?.spaceId ?? null, waiting, sent } satisfies TickRow));
     else await ask(t.ticks.delete([send.day, send.taskId]));
   }
@@ -440,7 +475,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     const old = (await ask(t.days.get(key))) as DayRow | undefined;
     const waiting = old?.waiting != null && old.waiting === seq ? null : (old?.waiting ?? null);
     const sentAt = refused ? (old?.sentAt ?? null) : at;
-    if (waiting !== null || sentAt !== null) await ask(t.days.put({ spaceId: send.spaceId, day: send.day, waiting, sentAt } satisfies DayRow));
+    if (waiting !== null || sentAt !== null) await ask(t.days.put({ spaceId: send.spaceId, day: send.day, waiting, sentAt, madeAt: Math.max(send.madeAt, old?.madeAt ?? 0) } satisfies DayRow));
     else await ask(t.days.delete(key));
   }
 
