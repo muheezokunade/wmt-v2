@@ -10,9 +10,10 @@ import s from './Goals.module.css';
 
 /**
  * CARD-02: up to five goals for the year, from Goal-Setting Night, and their share card. They are not scored and
- * change nothing on Today; only the member sees them. Behind the `more_share_cards` flag.
+ * change nothing on Today; only the member sees them. Design 2 (Muheez, 22 Dec): she can always write, see and change
+ * them; only the share card waits for the `more_share_cards` flag (`share` is left out while it's off).
  */
-export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; userId: string | null; year: number; share: (card: CardSource) => void }) {
+export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; userId: string | null; year: number; share?: (card: CardSource) => void }) {
   const queryClient = useQueryClient();
   const query = useYearGoals(spaceId, userId, year, true);
   const [draft, setDraft] = useState<YearGoal[] | null>(null);
@@ -97,8 +98,8 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
         ))}
       </ol>
       <div className={s.reviewActions}>
-        <Button block onClick={() => share(yearGoalsCard(year, saved))}>Share my {year} goals</Button>
-        <Button variant="secondary" block onClick={() => setDraft(saved)}>Change them</Button>
+        {share && <Button block onClick={() => share(yearGoalsCard(year, saved))}>Share my {year} goals</Button>}
+        <Button variant={share ? 'secondary' : 'primary'} block onClick={() => setDraft(saved)}>Change them</Button>
       </div>
     </>,
   );

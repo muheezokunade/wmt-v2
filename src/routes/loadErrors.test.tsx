@@ -24,7 +24,7 @@ beforeEach(() => window.localStorage.clear());
 const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: boolean }> = [
   { path: '/today', what: 'your day', never: [/pull to refresh/] },
   { path: '/goals', what: 'your goals', never: [/0 goals/, /Your month starts with one goal/] },
-  { path: '/goals/year', what: 'your year goals', never: [/0 goals/, /Goal-Setting Night/] },
+  { path: '/goals/year', what: 'your \\d{4} goals', never: [/0 goals/, /Goal-Setting Night/] },
   { path: '/goals/archive', what: 'your past months', never: [/0 goals/, /Past months show here/] },
   { path: '/goals/plan', what: 'goals', never: [/No goals this month/] },
   { path: '/goals/g1/edit', what: 'this goal', never: [/no longer there/] },
