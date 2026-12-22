@@ -55,7 +55,7 @@ export function Component() {
   const forAdmin = needsYou(adminCounts.data, adminWho);
   const waitingForAdmin = forAdmin.rows.reduce((n, r) => n + r.count, 0);
   // #759 review: a count that couldn't be read is never shown as "nothing waiting".
-  const waitingWords = [waitingForAdmin && `${waitingForAdmin} waiting for you`, unpaired && `${unpaired} without a buddy`].filter(Boolean).join(' · ');
+  const waitingWords = [waitingForAdmin && `${waitingForAdmin} waiting${unpaired ? '' : ' for you'}`, unpaired && `${unpaired} without a buddy`].filter(Boolean).join(' · ');
   const adminLine = adminCounts.isError && !adminCounts.data ? 'We couldn’t check what’s waiting. Open to try again.'
     : !adminCounts.data || forAdmin.complete ? waitingWords || 'What needs you, and every admin page'
     : waitingForAdmin ? `${waitingForAdmin} waiting. We couldn’t check everything.` : 'We couldn’t check what’s waiting. Open to try again.';

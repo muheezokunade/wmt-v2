@@ -40,6 +40,15 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await checkScreen(page, testInfo, seen, `you-new-${look}`, 'You');
     await noViolations(page);
 
+    // An admin has one row more, leading with what waits; every admin page is behind it.
+    await page.goto('/dev/you?week&admin&paid');
+    const tools = page.getByRole('region', { name: 'Admin' }).getByRole('link');
+    await expect(tools).toHaveCount(1);
+    await expect(tools).toHaveAttribute('href', '/admin');
+    await expect(tools).toContainText('7 waiting · 5 without a buddy');
+    await checkScreen(page, testInfo, seen, `you-admin-${look}`, 'You');
+    await noViolations(page);
+
     // TABLET: from 768 to 1023 who she is sits beside what she opens; a phone and a laptop keep one column.
     await page.goto('/dev/you?week&member&paid');
     const beside = async () => {
