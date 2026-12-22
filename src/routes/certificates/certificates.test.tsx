@@ -1,5 +1,6 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as certificateImage from '../../lib/certificateImage';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
 import { profileKey } from '../../lib/you';
 import { TEST_USER, renderApp } from '../../test/renderApp';
@@ -57,6 +58,29 @@ describe('certificates (G-06)', () => {
     expect(screen.getByText('Earned 10 March 2027')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save as picture' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print' })).toBeTruthy();
+  });
+
+  it('keeps the text version until the picture can be painted, so its frame never shows empty', async () => {
+    let paint = () => {};
+    const decode = vi.fn(() => new Promise<void>((done) => { paint = done; }));
+    vi.stubGlobal('Image', class { src = ''; decode = decode; });
+    const drawn = vi.spyOn(certificateImage, 'renderCertificate').mockResolvedValue(new Blob(['x']));
+    const { createObjectURL, revokeObjectURL } = URL;
+    Object.assign(URL, { createObjectURL: () => 'blob:certificate', revokeObjectURL: () => undefined });
+    try {
+      const view = renderApp('/you/certificates/c1');
+      view.queryClient.setQueryData(certificatesKey(TEST_USER.id), [CERT]);
+      view.queryClient.setQueryData(profileKey(TEST_USER.id), { id: TEST_USER.id, first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' });
+      await waitFor(() => expect(decode).toHaveBeenCalled());
+      expect(screen.queryByRole('img', { name: /^Certificate: Yellow belt/ })).toBeNull();
+      expect(screen.getByRole('article', { name: 'Certificate: Yellow belt' })).toBeTruthy();
+      paint();
+      expect(await screen.findByRole('img', { name: /^Certificate: Yellow belt/ })).toBeTruthy();
+      view.unmount();
+    } finally {
+      drawn.mockRestore();
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    }
   });
 
   it('CERT-PDF: in the home-screen app, Save as picture and no Print (window.print does nothing there)', async () => {
