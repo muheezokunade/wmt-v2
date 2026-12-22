@@ -23,7 +23,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
 import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
-import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp, mustLeftWords } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -599,7 +599,20 @@ export function Component() {
   // 5:35am is a big "5:35" and a small "am".
   const fajr = tmrTimes ? formatHours(toHours(tmrTimes.fajr)) : null;
   const family = data.family;
-  const onTrack = (family?.members ?? []).filter((m) => (m.pct ?? -1) >= data.standard_pct).length;
+  // Mine moves with my ticks. FAMILY-MUST: a non-negotiable still open isn't on track, whatever the %.
+  const people = (family?.members ?? []).map((m) => {
+    const mine = m.me && !closedAs && total > 0;
+    const pct = mine ? sc.pct : m.pct;
+    return { ...m, pct, status: storyStatus({
+      pct,
+      target: data.standard_pct,
+      quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
+      quietAfter: QUIET_DAYS,
+      mustLeft: mine ? (mustOnly ? 1 : 0) : m.must_left,
+    }) };
+  });
+  const onTrack = people.filter((m) => m.status === 'onTrack').length;
+  const mustOpen = people.filter((m) => !m.me && mustLeftWords(m.must_left));
   const arcPrayers = (day: string | undefined, times: PrayerTimes | null | undefined) =>
     times ? prayersFor(day).map((p) => ({ label: p.label, hour: toHours(times[p.key]), time: times[p.key], done: tasks.some((t) => t.builtin === p.key && t.done) })) : [];
   const arcTimes = preview ? tmrPrayers : prayers;
@@ -855,20 +868,16 @@ export function Component() {
               <span className={s.label}>{familyTitle(family.name)} · {onTrack} of {family.members.length} on track</span>{' '}
               <span className={s.familyOpen}>Open family</span>
             </span>
+            {mustOpen.length > 0 && (
+              <span className={s.familyMust}>
+                {mustOpen.length === 1 ? `${mustOpen[0]!.first_name ?? 'One member'}: ${mustLeftWords(mustOpen[0]!.must_left)}` : `${mustOpen.length} have a non-negotiable left`}
+              </span>
+            )}
             <span className={s.circles}>
-              {family.members.slice(0, 5).map((m) => {
-                const pct = m.me && !closedAs && total > 0 ? sc.pct : m.pct;
-                const status = storyStatus({
-                  pct,
-                  target: data.standard_pct,
-                  quietDays: m.me ? 0 : familyLive.data?.members.find((x) => x.user_id === m.user_id)?.quiet_days,
-                  quietAfter: QUIET_DAYS,
-                });
-                return (
-                  <StoryCircle key={m.user_id} size="sm" name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
-                    status={status} word={status === 'quiet' ? undefined : pct === null ? 'No ticks' : `${pct}%`} />
-                );
-              })}
+              {people.slice(0, 5).map((m) => (
+                <StoryCircle key={m.user_id} size="sm" name={m.me ? 'You' : (m.first_name ?? 'Member')} face={initials(m.first_name)}
+                  status={m.status} word={m.status === 'quiet' ? undefined : m.pct === null ? 'No ticks' : `${m.pct}%`} />
+              ))}
             </span>
           </Link>
         )}

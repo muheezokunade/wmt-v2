@@ -172,6 +172,7 @@ describe('storyStatus (UI audit finding 17)', () => {
     const { storyStatus } = await import('./storyStatus');
     expect(storyStatus({ pct: 80, target: 80 })).toBe('onTrack');
     expect(storyStatus({ pct: 40, target: 80 })).toBe('behind');
+    expect(storyStatus({ pct: 90, target: 80, mustLeft: 1 })).toBe('behind'); // FAMILY-MUST: one open misses the day
     expect(storyStatus({ pct: 90, target: 80, quietDays: 2 })).toBe('quiet');
     expect(storyStatus({ pct: null, target: 80 })).toBe('none');
     expect(storyStatus({ pct: 90, target: 80, missed: true })).toBe('missed');
