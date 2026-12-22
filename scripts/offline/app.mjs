@@ -78,9 +78,15 @@ async function phone() {
   return it;
 }
 const box = (page, title) => page.getByRole('checkbox', { name: new RegExp(title) });
-const checked = (page, title, yes = 'true') => page.waitForFunction(([t, y]) => [...document.querySelectorAll('[role=checkbox]')].some((b) => (b.getAttribute('aria-label') ?? b.textContent).includes(t) && b.getAttribute('aria-checked') === y), [title, yes], { timeout: 15000 });
-const today = async (page) => { await page.goto(`${base}/today`); await box(page, 'Read a page').waitFor(); };
-const tap = async (page, title) => { await box(page, title).click(); await page.getByRole('button', { name: /^Yes/ }).click(); };
+// Ticked actions fold into one line ("2 done"): it's opened first.
+const checked = (page, title, yes = 'true') => page.waitForFunction(([t, y]) => { [...document.querySelectorAll('button[aria-expanded=false]')].find((b) => /^\s*\d+ done/.test(b.textContent))?.click(); return [...document.querySelectorAll('[role=checkbox]')].some((b) => (b.getAttribute('aria-label') ?? b.textContent).includes(t) && b.getAttribute('aria-checked') === y); }, [title, yes], { timeout: 15000 });
+const today = async (page) => { await page.goto(`${base}/today`); await box(page, 'Read a page').or(page.getByRole('button', { name: /^\d+ done/ })).first().waitFor(); };
+const tap = async (page, title) => {
+  const line = page.getByRole('button', { name: /^\d+ done/, expanded: false });
+  await box(page, title).or(line).first().waitFor();
+  if (!await box(page, title).count()) await line.click();
+  await box(page, title).click(); await page.getByRole('button', { name: /^Yes/ }).click();
+};
 const until = async (what, test) => {
   for (let i = 0; i < 400; i += 1) {
     if (await test()) return;

@@ -21,7 +21,13 @@ async function phone(shared = false) {
   const expire = () => p.evaluate(() => { for (const st of [localStorage, sessionStorage]) { const s = JSON.parse(st.getItem('wmt-auth') ?? 'null'); if (s) { s.expires_at = 1000; st.setItem('wmt-auth', JSON.stringify(s)); } } });
   return { ctx, p, srv, cut, expire, errs };
 }
-const today = (p, ms = 12000) => p.getByRole('checkbox', { name: /Read a page/ }).waitFor({ timeout: ms }).then(() => true, () => false);
+/** Today is open: the action, or the line that ticked actions fold into, which is opened. */
+const today = async (p, ms = 12000) => {
+  const action = p.getByRole('checkbox', { name: /Read a page/ }); const line = p.getByRole('button', { name: /^\d+ done/ });
+  if (!await action.or(line).first().waitFor({ timeout: ms }).then(() => true, () => false)) return false;
+  if (!await action.count()) await line.click();
+  return true;
+};
 /** Everything the phone keeps for this address, as one text: localStorage and every database. */
 const kept = (p) => p.evaluate(async () => {
   const all = [JSON.stringify(Object.entries(localStorage))];
@@ -46,7 +52,7 @@ jobs.push(async () => { const { ctx, p, srv, cut, expire, errs } = await phone()
     ok('2 the line', (await text(p)).includes('You’re offline. Last updated') || (await p.getByText(/You’re offline\. Last updated/).count()) === 1, await text(p));
     await p.getByRole('checkbox', { name: /Read a page/ }).click(); await p.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click();
     // The store has it 15 ms after the tap (about 100 on a slow phone), and Today shows it a moment after it opens.
-    await p.waitForTimeout(300); await p.reload(); await today(p); await p.waitForTimeout(500);
+    await p.waitForTimeout(300); await p.reload(); await today(p); await p.waitForTimeout(500); await today(p);
     ok('3 a tick made offline is still there after a reload', (await p.getByRole('checkbox', { name: /Read a page/ }).getAttribute('aria-checked')) === 'true');
     let loads = 0; p.on('load', () => loads++);
     await cut('up'); await p.waitForTimeout(3000);
