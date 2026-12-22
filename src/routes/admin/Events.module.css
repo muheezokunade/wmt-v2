@@ -53,3 +53,4 @@
 
 /* A 44px place to tap, without making the line taller. */
 .publicPage { padding: 13px 0; }
+.copyLink { min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

@@ -1,6 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { LoadError, Button, SubHeader, Toggle } from "../../components/ui";
 import { useSpace } from "../../app/space";
 import { beltFor } from "../../lib/belts";
@@ -61,7 +62,9 @@ export function Component() {
   const families = useFamiliesAdmin(space.id);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  // N-119: /admin/members?member=… (from Problems) opens that member.
+  const [params] = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get("member"));
   const detailRef = useRef<HTMLDivElement>(null);
   // On a phone the member opens below the list: bring it into view.
   useEffect(() => {

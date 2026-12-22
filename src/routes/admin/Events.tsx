@@ -31,6 +31,16 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // N-111: the public page's link, copied for WhatsApp (the full address, as members open it).
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + '/events/' + event.key);
+      setCopied('yes');
+    } catch {
+      setCopied('no');
+    }
+  };
   const run = async (change: { published?: boolean; status?: PublicEvent['status'] }) => {
     setBusy(true);
     setError('');
@@ -46,7 +56,10 @@ function EventCard({ event, actions, onEdit, onRegistrations }: {
         </span>
       </div>
       <p className={s.cardLine}>{eventWhen(event.starts_at)}</p>
-      <p className={s.cardLine}><strong>{event.count}</strong> registered{event.published ? <> · <a className={s.publicPage} href={'/events/' + event.key} aria-label={`View public page: ${event.title}`}>View public page</a></> : ' · No public page until you publish it'}</p>
+      <p className={s.cardLine}><strong>{event.count}</strong> registered{event.published ? <> · <a className={s.publicPage} href={'/events/' + event.key} aria-label={`View public page: ${event.title}`}>View public page</a>
+        {' · '}<button type="button" className={s.copyLink} onClick={() => void copy()} aria-label={`Copy link: ${event.title}`}>Copy link</button></> : ' · No public page until you publish it'}</p>
+      {copied === 'yes' && <p role="status" className={s.cardLine}>Link copied.</p>}
+      {copied === 'no' && <p role="status" className={s.cardLine} style={{ overflowWrap: 'anywhere' }}>Copy this link: {window.location.origin + '/events/' + event.key}</p>}
       {error && <p role="alert" className={s.error}>{error}</p>}
       <div className={s.cardActions}>
         <Button variant="secondary" onClick={onEdit} disabled={busy}>Edit</Button>

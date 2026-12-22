@@ -1,5 +1,6 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, SubHeader } from '../../components/ui';
 import { screenName } from '../../app/screenName';
@@ -77,7 +78,11 @@ export function Component() {
         <ul className={s.stack} style={{ listStyle: 'none', padding: 0 }}>
           {list.map((r) => (
             <li key={r.id} className={s.tile}>
-              <p className={s.itemName}>{r.member?.first_name ?? 'A member'} · {when(r.created_at)}</p>
+              <p className={s.itemName}>
+                {/* N-119: the name opens that member in Members. */}
+                {r.user_id ? <Link to={'/admin/members?member=' + encodeURIComponent(r.user_id)}>{r.member?.first_name ?? 'A member'}</Link> : (r.member?.first_name ?? 'A member')}
+                {' · '}{when(r.created_at)}
+              </p>
               {/* N-119: a long report wraps at a readable width on a laptop. */}
               <p style={{ margin: '6px 0', maxWidth: '680px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.message}</p>
               {r.screen && <p className={s.itemLine}>On: {screenName(r.screen)}</p>}

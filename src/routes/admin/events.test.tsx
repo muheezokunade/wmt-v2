@@ -38,7 +38,7 @@ describe('EVENTS: Admin › Events', () => {
     expect(within(cards[1]!).getByRole('button', { name: 'Publish' })).toBeTruthy();
     expect(within(cards[1]!).getByRole('button', { name: 'Open sign-ups' })).toBeTruthy();
     // Edit and Registrations come first.
-    expect(within(cards[0]!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Edit', 'Registrations', 'Unpublish', 'Close event']);
+    expect(within(cards[0]!).getAllByRole('button').map((b) => b.textContent)).toEqual(['Copy link', 'Edit', 'Registrations', 'Unpublish', 'Close event']);
   });
 
   it('N-118: a published event links to "View public page"; a hidden one has no page to view', () => {
@@ -49,6 +49,20 @@ describe('EVENTS: Admin › Events', () => {
     expect(link.getAttribute('href')).toBe('/events/goal-setting-night-2027');
     expect(within(cards[1]!).queryByRole('link')).toBeNull();
     expect(within(cards[1]!).getByText(/No public page until you publish it/)).toBeTruthy();
+  });
+
+  it('N-111: a published event has "Copy link", with the full address to copy by hand if that fails', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    show();
+    const cards = within(screen.getByRole('list', { name: 'Events' })).getAllByRole('listitem');
+    within(cards[0]!).getByRole('button', { name: /^Copy link/ }).click();
+    expect(await within(cards[0]!).findByText('Link copied.')).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith(window.location.origin + '/events/goal-setting-night-2027');
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    within(cards[0]!).getByRole('button', { name: /^Copy link/ }).click();
+    expect(await within(cards[0]!).findByText(/^Copy this link: .*\/events\/goal-setting-night-2027$/)).toBeTruthy();
+    expect(within(cards[1]!).queryByRole('button', { name: /^Copy link/ })).toBeNull();
   });
 
   it('EVENTS: Close event, Publish and Unpublish call the admin action', async () => {

@@ -65,7 +65,9 @@ describe('Admin → Problems (Dec-58)', () => {
     // N-118: the screen by its name; the path and build are for whoever fixes it.
     expect(screen.getByText('On: Today')).toBeTruthy();
     // N-119: the time as the other admin pages write it (9am in Lagos).
-    expect(screen.getByText('Hafsa · Mon 1 Mar, 9:00am')).toBeTruthy();
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'Hafsa · Mon 1 Mar, 9:00am')).toBeTruthy();
+    // N-119: her name opens her in Members.
+    expect(screen.getByRole('link', { name: 'Hafsa' }).getAttribute('href')).toMatch(/^\/admin\/members\?member=/);
     const details = screen.getByText('For whoever fixes it: page /today, app version abc1234').closest('details')!;
     expect(details.open).toBe(false);
     await user.click(within(details).getByText('Details'));
