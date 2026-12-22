@@ -54,8 +54,8 @@ for (const look of LOOKS) {
     await noContrastFailures(page);
 
     await page.goto('/dev/you/slept-off');
-    await expect(page.getByText(/Halimah · /)).toBeVisible();
-    await checkScreen(page, testInfo, seen, `slept-off-admin-${look}`, 'I slept off');
+    await expect(page.getByText(/Halimah reopened /)).toBeVisible();
+    await checkScreen(page, testInfo, seen, `slept-off-admin-${look}`, 'Slept-off days');
     await noContrastFailures(page);
     expect(seen.pageErrors).toEqual([]);
   });
