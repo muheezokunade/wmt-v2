@@ -12,6 +12,9 @@ const AGREED = [
       'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo'], // run.mjs
     pages: ['member-community', 'member-community-new'], // check.mjs
   },
+  { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
+    pr: 669, states: [], pages: ['member-pause'], // check.mjs
+  },
 ];
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */

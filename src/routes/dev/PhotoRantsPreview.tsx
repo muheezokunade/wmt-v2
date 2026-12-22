@@ -39,7 +39,7 @@ const post = (id: string, extra: Partial<PhotoPost>): PhotoPost => ({
 const samples = (): PhotoPost[] => [
   // The family name and newest reply are sample data: the real feed doesn't send them yet.
   post('two', {
-    images: 2, family_name: 'Falah family', newest_reply: { author: 'Muheez', body: 'May Allah accept the effort. The view though, I would have stopped the car as well.' },
+    images: 2, family_name: 'Falah family', newest_reply: { author: 'Muheez', body: 'May Allaah accept the effort. The view though, I would have stopped the car as well.' },
     body: 'Sat in traffic for 3 hours and missed Maghrib in the masjid. This was the view when I finally got out of the car and prayed by the side of the road. Tomorrow I leave an hour earlier. I have done this drive for two years and I still plan it as if the road will be empty. If you have a trick for praying on time on a long commute, please share it, I need it more than I thought. My plan for next week: leave before Asr, pray at the first masjid on the way, and keep my phone in the back seat so I stop checking the traffic map every two minutes. I will report back on Friday, in sha Allah, whether any of it worked.',
   }),
   post('one', { author: 'Yusuf', body: 'Gym was shut. Walked instead.', reaction_count: 9, reacted: true, reply_count: 1, created_at: '2026-12-03T12:00:00Z' }),
