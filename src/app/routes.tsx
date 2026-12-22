@@ -105,9 +105,9 @@ export const routes: RouteObject[] = [
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
-          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
+          { handle: { title: "Group settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           // MT-05: the platform console, for WMT's owner (behind the platform_console flag).
-          { handle: { title: "All Spaces · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
+          { handle: { title: "All groups · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],

@@ -141,7 +141,7 @@ describe('G-05: the admin’s side', () => {
 
   it('a member can’t open it', async () => {
     page({ rewards: [], requests: [] }, 'member');
-    expect(await screen.findByText(/Only the Space owner and admins/)).toBeTruthy();
+    expect(await screen.findByText(/Only the group owner and admins/)).toBeTruthy();
   });
 });
 

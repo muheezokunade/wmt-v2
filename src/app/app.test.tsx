@@ -70,7 +70,7 @@ describe('public pages', () => {
 
   it('privacy says the family of ten sees your day and that you must be 18', async () => {
     open('/privacy');
-    expect(await screen.findByText(/Your Buddy Family sees your day\./)).toBeTruthy();
+    expect(await screen.findByText(/Your family sees your day\./)).toBeTruthy();
     expect(document.body.textContent).toMatch(/18 or over/);
   });
 

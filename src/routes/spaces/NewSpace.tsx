@@ -26,7 +26,7 @@ function Closed({ failed, again }: { failed: boolean; again: () => void }) {
   const navigate = useNavigate();
   return (
     <div className={s.page}><main className={s.main}>
-      <h1 className={s.title}>{failed ? 'We couldn’t load this' : 'You can’t start a Space yet'}</h1>
+      <h1 className={s.title}>{failed ? 'We couldn’t load this' : 'You can’t start a group yet'}</h1>
       <p className={s.lead}>{failed ? 'Check your connection and try again.' : 'We’re opening this up soon.'}</p>
       <div className={s.spacer} />
       {failed && <Button block onClick={again}>Try again</Button>}
@@ -57,7 +57,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const first = useRef(true);
   useEffect(() => {
-    document.title = made ? 'Your Space is ready · WMT' : `Start a Space: ${STEPS[step]} · WMT`;
+    document.title = made ? 'Your group is ready · WMT' : `Start a group: ${STEPS[step]} · WMT`;
     // A new step is a new page to someone who can't see it change.
     if (first.current) first.current = false; else { heading.current?.focus(); window.scrollTo?.(0, 0); }
   }, [step, made]);
@@ -101,7 +101,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
       <main className={s.main}>
         {step === 0 && (
           <>
-            {titled('Name your Space', 'It’s yours to run: your people, your rules. You can change the name later.')}
+            {titled('Name your group', 'It’s yours to run: your people, your rules. You can change the name later.')}
             <label className={s.label} htmlFor={`${id}-name`}>Name</label>
             <input id={`${id}-name`} className={s.input} value={name} maxLength={60} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-name-e` : undefined}
               onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void next(); }} />
@@ -132,14 +132,14 @@ export function Wizard({ make }: { make: typeof createSpace }) {
                   aria-describedby={`${id}-price-n${problem ? ` ${id}-price-e` : ''}`} onChange={(e) => setPrice(e.target.value.replace(/[^\d.]/g, ''))} />
                 <FieldError id={`${id}-price-e`}>{problem}</FieldError>
                 <Pills label="Free trial" value={trial} options={TRIALS.map((n) => [n, n ? `${n} days` : 'None'])} onPick={setTrial} />
-                <p id={`${id}-price-n`} className={s.note}>Your Space is free until WMT approves the price, so nobody is charged by surprise.</p>
+                <p id={`${id}-price-n`} className={s.note}>Your group is free until WMT approves the price, so nobody is charged by surprise.</p>
               </>
             )}
           </>
         )}
         {step === 3 && (
           <>
-            {titled('Invite your people', 'You’ll get a link to share as soon as your Space is made.')}
+            {titled('Invite your people', 'You’ll get a link to share as soon as your group is made.')}
             <Pills label="How many people can use the link" value={uses} options={SIZES.map((n) => [n, String(n)])} onPick={setUses} />
             <dl className={s.sums}>
               <div><dt>Name</dt><dd>{tidy}</dd></div>
@@ -151,7 +151,7 @@ export function Wizard({ make }: { make: typeof createSpace }) {
         )}
         <div className={s.spacer} />
         {error && <p className={s.error} role="alert">{error}</p>}
-        <Button block disabled={busy} onClick={() => void next()}>{busy ? 'Making your Space…' : step < STEPS.length - 1 ? 'Next' : 'Make my Space'}</Button>
+        <Button block disabled={busy} onClick={() => void next()}>{busy ? 'Making your group…' : step < STEPS.length - 1 ? 'Next' : 'Make my group'}</Button>
       </main>
     </div>
   );
@@ -178,7 +178,7 @@ function Ready({ made, name, heading, onOpen }: { made: MadeSpace; name: string;
       <input id="invite-link" className={s.input} readOnly value={link} onFocus={(e) => e.target.select()} />
       <div className={s.share}><Button block variant="secondary" onClick={() => void share()}>{'share' in navigator ? 'Share the link' : 'Copy the link'}</Button></div>
       <p role="status" className={s.note}>{copied === 'yes' ? 'Copied.' : copied === 'no' ? 'We couldn’t copy it. Press and hold the link to copy it yourself.' : ''}</p>
-      {made.charging === 'waiting' && <p className={s.note}>We’ve got the price you asked for. Your Space is free until we approve it.</p>}
+      {made.charging === 'waiting' && <p className={s.note}>We’ve got the price you asked for. Your group is free until we approve it.</p>}
       <div className={s.spacer} />
       <Button block onClick={onOpen}>Open {name}</Button>
     </main></div>

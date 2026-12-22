@@ -7,7 +7,7 @@ import s from './LookPicker.module.css';
 
 const labels: Record<LookChoice, string> = { plain: 'Plain', dawn: 'Dawn', dusk: 'Dusk', auto: 'Auto' };
 const descriptions: Record<LookChoice, string> = {
-  plain: 'The original look.',
+  plain: 'Simple and light.',
   dawn: 'Warm light and a sunrise sky.',
   dusk: 'Deep purple and a dusk sky.',
   auto: 'Dawn from Fajr, Dusk from Maghrib.',

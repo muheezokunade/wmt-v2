@@ -16,7 +16,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
   const open = others.filter((x) => !x.status || x.status === 'active');
   return (
     <AuthScreen
-      documentTitle={closed ? 'Space closed' : 'Space paused'}
+      documentTitle={closed ? 'Group closed' : 'Group paused'}
       title={closed ? `${space.name} is closed` : `${space.name} is paused`}
       compactTitle
       lead={closed ? 'It isn’t open any more.' : 'Days don’t count while it’s paused: nothing is missed, nothing new is owed and nobody is charged. You’ll carry on where you left off when it opens again.'}

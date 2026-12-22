@@ -67,7 +67,7 @@ export const tickReopenedDay = (taskId: string, day: string, done: boolean) =>
 
 const FAILURES: Record<string, string> = {
   slept_off_used: "You've already used your I slept off this month.",
-  slept_off_off: "I slept off isn't on in this Space.",
+  slept_off_off: "I slept off isn't on in this group.",
   not_missed: "That day isn't a missed day, so there's nothing to reopen.",
   day_blocked: 'That day was missed because ticking was paused, so I slept off can’t reopen it.',
   pardon_open: 'A pardon for that day is being decided. Wait for the panel first.',

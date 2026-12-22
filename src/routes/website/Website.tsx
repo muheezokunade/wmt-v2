@@ -71,7 +71,7 @@ const info: Record<string, { title: string; body: ReactNode }> = {
           Choose small daily actions across faith, health, learning and work.
           Tick them off around your prayers and aim for 80% by 11pm.
         </InfoSection>
-        <InfoSection photo="family" title="Buddy families" id="families">
+        <InfoSection photo="family" title="Families" id="families">
           Your family has ten members. One buddy checks in with you, and your
           family notices when you go quiet.
         </InfoSection>

@@ -29,7 +29,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Coin shop" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can manage the coin shop.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can manage the coin shop.</p>
       </>
     );
   }

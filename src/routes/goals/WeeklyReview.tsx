@@ -50,7 +50,7 @@ export function Component() {
     } catch (err) {
       const message = String((err as { message?: string }).message ?? '');
       setNotice(message.includes('not_open') ? 'This week’s review has closed. The next one opens on Sunday.'
-        : message.includes('weekly_review_off') ? 'The weekly review isn’t on in this Space.'
+        : message.includes('weekly_review_off') ? 'The weekly review isn’t on in this group.'
         : "We couldn't save it. Check your connection and try again.");
     } finally {
       setBusy(false);
@@ -64,7 +64,7 @@ export function Component() {
         {!r ? (
           notLoaded(wr) ? <LoadError what="your week" reads={[wr]} /> : <ScreenSkeleton label="Loading your week" rows={4} />
         ) : !r.enabled ? (
-          <p className={s.empty}>The weekly review isn&apos;t on in this Space yet.</p>
+          <p className={s.empty}>The weekly review isn&apos;t on in this group yet.</p>
         ) : (
           <>
             {/* Muheez (18 Dec): say it's private, so members feel safe being honest. */}

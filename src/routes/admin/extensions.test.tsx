@@ -130,7 +130,7 @@ describe('Extensions for the owner (D-20)', () => {
     const view = renderApp('/admin/extensions', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
     view.queryClient.setQueryData(extensions.spaceExtensionsKey(TEST_SPACE.id), [request()]);
     expect(await screen.findByText('Halimah asks for more time')).toBeTruthy();
-    expect(screen.getByText('Only the Space owner can decide.')).toBeTruthy();
+    expect(screen.getByText('Only the group owner can decide.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 });

@@ -60,7 +60,7 @@ describe('First 10 days (D-11)', () => {
     const user = userEvent.setup();
     const moved = { step: 1, focus: [], blockers: [], completed_at: null, from_old_app: true };
     const view = open('/welcome/1', moved, { ...PROFILE, first_name: 'Amina', gender: 'sister' });
-    expect(await screen.findByText('Welcome to the new WMT.')).toBeTruthy();
+    expect(await screen.findByText('Welcome back to WMT.')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Step 1 of 3' })).toBeTruthy();
     // The name is filled from the profile by an effect after the page first draws (Welcome.tsx), so wait
     // for it: read at once, it was '' under CI's load (main and #625, 20 Dec).
@@ -176,7 +176,7 @@ describe('First 10 days (D-11)', () => {
     // QA-1f: what happens next, and the short video on Today.
     const next = screen.getByRole('region', { name: 'WHAT HAPPENS NEXT' });
     expect(next.textContent).toContain('Tomorrow at Fajr: your first day starts. Nothing is counted against you today.');
-    expect(next.textContent).toContain('Within 24 hours: we match you with a Buddy Family.');
+    expect(next.textContent).toContain('Within 24 hours: we match you with a family.');
     await user.click(screen.getByRole('button', { name: 'Watch: your day on Today (48s)' }));
     expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/02-today.mp4');
     await user.keyboard('{Escape}');
