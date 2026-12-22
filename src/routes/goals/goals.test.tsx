@@ -114,7 +114,7 @@ describe('Goals tab (D-01)', () => {
   });
 
   it('M-35: says what a goal is waiting for, whichever month it is for', () => {
-    expect(goals.lockedLine(MID_MONTH, '2027-02-01')).toBe('You can change this goal from noon Sun 31 Jan.');
+    expect(goals.lockedLine(MID_MONTH, '2027-02-01')).toBe('You can change this goal from noon on Sun 31 Jan.');
     expect(goals.lockedLine(LAST_DAY, JAN)).toBe('This goal is set for January. Plan February to change it.');
     expect(goals.isoDate(goals.reviewOpens(new Date(2027, 1, 10)))).toBe('2027-02-26');
   });
@@ -176,7 +176,7 @@ describe('Add or edit a goal (D-01)', () => {
   it('M-35: mid-month a goal reads as set, not as a form, and the first line says why and what still works', async () => {
     withGoals('/goals/goal-1/edit', { [JAN]: [GOAL] });
     // The window opens February's copy, so January's goal is never promised a change it won't get.
-    expect(await screen.findByText('This goal is set for January. You can change it for February from noon Sun 31 Jan. You can still add an action.')).toBeTruthy();
+    expect(await screen.findByText('This goal is set for January. You can change it for February from noon on Sun 31 Jan. You can still add an action.')).toBeTruthy();
     for (const role of ['radio', 'textbox']) expect(screen.queryAllByRole(role)).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     expect(screen.getByText('150 prayers on time')).toBeTruthy();
@@ -251,7 +251,7 @@ describe('Plan the month (D-01, 07 C7)', () => {
   it('mid-month: Keep / Change / Drop wait for the window, but Add a new goal works', async () => {
     const user = userEvent.setup();
     withGoals('/goals/plan', { [JAN]: [GOAL], '2027-02-01': [] });
-    expect(await screen.findByText('You can change your goals for February from noon Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
+    expect(await screen.findByText('You can change your goals for February from noon on Sun 31 Jan. You can add a new goal now.')).toBeTruthy();
     // N-37: nothing grey to tap; the goals are listed with how far each one got.
     expect(screen.queryByRole('radio')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm February plan' })).toBeNull();
