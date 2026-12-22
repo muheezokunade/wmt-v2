@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 
 /** DEACTIVATE (Muheez, 22 Dec): an admin deactivates a member who is taking a break, and brings them back (database: deactivate_member). */
@@ -14,10 +15,13 @@ export function useDeactivation(spaceId: string, userId: string) {
     queryKey: deactivationKey(spaceId, userId),
     queryFn: async (): Promise<Deactivation | null> => {
       const { data, error } = await supabase().from('member_deactivations')
-        .select('reason, deactivated_at, family_id, by:profiles!member_deactivations_deactivated_by_fkey(first_name)')
+        .select('reason, deactivated_at, family_id, deactivated_by')
         .eq('space_id', spaceId).eq('user_id', userId).is('reactivated_at', null).maybeSingle();
       if (error) throw error;
-      return (data as unknown as Deactivation | null) ?? null;
+      const row = data as (Omit<Deactivation, 'by'> & { deactivated_by: string | null }) | null;
+      if (!row) return null;
+      const by = row.deactivated_by ? (await peopleOrNone([row.deactivated_by])).get(row.deactivated_by) : undefined;
+      return { reason: row.reason, deactivated_at: row.deactivated_at, family_id: row.family_id, by: by ? { first_name: by.first_name } : null };
     },
   });
 }
