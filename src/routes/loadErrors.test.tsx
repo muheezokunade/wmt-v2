@@ -2,6 +2,7 @@
 // with a fact it doesn't know: "0 goals this month", "NOT PAID YET", "0 leave days left". There's no Supabase here, so
 // every read fails.
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoadError } from '../components/ui';
@@ -92,7 +93,9 @@ describe('B-01: a failed read is never shown as an empty one', () => {
 
   it('"Try again" asks only for what is missing', async () => {
     const [here, missing] = [vi.fn(), vi.fn()];
-    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />);
+    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />, {
+      wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(missing).toHaveBeenCalledTimes(1));
     expect(here).not.toHaveBeenCalled();

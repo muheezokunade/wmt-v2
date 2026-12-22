@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { BottomNav } from '../components/ui';
 import { AdminNav } from './AdminNav';
+import { OfflineBar } from './OfflineBar';
 import { rememberScreen } from '../lib/problems';
 import s from './AppShell.module.css';
 
@@ -27,6 +28,7 @@ export function AppShell() {
       </main>
       {!flow && (
         <div className={s.nav}>
+          <OfflineBar />
           <BottomNav />
         </div>
       )}
