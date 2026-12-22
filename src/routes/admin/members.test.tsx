@@ -7,7 +7,7 @@ import { TEST_SPACE, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/adminMembers', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/adminMembers')>();
-  return { ...real, useAdminMembers: vi.fn(), moveFamilyMember: vi.fn(), setPardonReviewer: vi.fn(),
+  return { ...real, useAdminMembers: vi.fn(), useWhoAccepted: vi.fn(), moveFamilyMember: vi.fn(), setPardonReviewer: vi.fn(),
     useSupportPlan: vi.fn(() => ({ isLoading: false, data: null })), startSupportPlan: vi.fn(), endSupportPlan: vi.fn() };
 });
 vi.mock('../../lib/families', async (importOriginal) => {
@@ -38,6 +38,7 @@ const FAMILIES = {
 
 beforeEach(() => {
   vi.mocked(adminMembers.useAdminMembers).mockReturnValue({ data: MEMBERS, isPending: false, isError: false } as never);
+  vi.mocked(adminMembers.useWhoAccepted).mockReturnValue({ data: ['h', 'z', 'a'], isPending: false } as never);
   vi.mocked(families.useFamiliesAdmin).mockReturnValue({ data: FAMILIES } as never);
   vi.mocked(adminMembers.moveFamilyMember).mockResolvedValue();
   vi.mocked(adminMembers.setPardonReviewer).mockResolvedValue();
@@ -51,6 +52,25 @@ describe('Admin members (A-02)', () => {
   it('is for owners and admins', async () => {
     renderApp('/admin/members');
     expect(await screen.findByText(/Only the group owner and admins/)).toBeTruthy();
+  });
+
+  it('RULES-FIRST: lists who hasn’t accepted the rules yet, without those who left', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminMembers.useWhoAccepted).mockReturnValue({ data: ['h', 'a'], isPending: false } as never);
+    renderApp('/admin/members', asAdmin);
+    await user.click(await screen.findByRole('button', { name: 'Rules not accepted 1' }));
+    expect(screen.getByRole('button', { name: /Zainab/ }).textContent).toContain('Rules not accepted');
+    expect(screen.queryByRole('button', { name: /Halimah|Aisha|Xavier/ })).toBeNull();
+  });
+
+  it('RULES-FIRST: when who accepted couldn’t be read, it says so and names nobody', async () => {
+    const user = userEvent.setup();
+    vi.mocked(adminMembers.useWhoAccepted).mockReturnValue({ data: undefined, isPending: false, isError: true, refetch: vi.fn() } as never);
+    renderApp('/admin/members', asAdmin);
+    expect((await screen.findByRole('button', { name: /Zainab/ })).textContent).not.toContain('Rules not accepted');
+    await user.click(screen.getByRole('button', { name: 'Rules not accepted' })); // no number
+    expect(screen.getByText(/We couldn.t load who has accepted the rules/)).toBeTruthy();
+    expect(screen.queryByText('Nobody here.')).toBeNull();
   });
 
   it('M-58: puts whoever needs the admin first, and says how many', async () => {

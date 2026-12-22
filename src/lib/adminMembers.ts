@@ -52,6 +52,25 @@ export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
 
+const PAGE = 1000; // supabase/config.toml max_rows
+/** Everyone in the group who has accepted the rules, whichever wording. Row security lets only owners and admins read others'. */
+export function useWhoAccepted(spaceId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...adminMembersKey(spaceId), 'accepted'],
+    enabled,
+    queryFn: async (): Promise<string[]> => {
+      const ids: string[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase().from('covenant_acceptances').select('user_id')
+          .eq('space_id', spaceId).order('id').range(from, from + PAGE - 1);
+        if (error) throw error;
+        ids.push(...(data as Array<{ user_id: string }>).map((row) => row.user_id));
+        if (data.length < PAGE) return ids;
+      }
+    },
+  });
+}
+
 /** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
 export function memberOption(m: AdminMember, all: AdminMember[]): string {
   const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;

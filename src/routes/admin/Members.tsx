@@ -17,6 +17,7 @@ import {
   needsLine,
   statusChip,
   useAdminMembers,
+  useWhoAccepted,
   isUnpaired,
   type AdminMember,
   type MemberStatus,
@@ -40,7 +41,7 @@ import { ScreenSkeleton } from '../../components/ui';
  * (DEC-18). Families are built on /admin/families and free days on /admin/free-days.
  */
 
-type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired";
+type Filter = "all" | Exclude<MemberStatus, "on_track"> | "trial" | "unpaired" | "rules";
 
 // Dec-57 (#27, 12 Dec): admins pair the beta families' unpaired members by hand, so each family
 // lists its members without a buddy first, with Brother/Sister; families in name order.
@@ -63,6 +64,12 @@ export function Component() {
   const queryClient = useQueryClient();
   const members = useAdminMembers(space.id);
   const families = useFamiliesAdmin(space.id);
+  const accepted = useWhoAccepted(space.id, space.role === "owner" || space.role === "admin");
+  // Never said of anyone while who accepted isn't known.
+  const noRules = useMemo(() => {
+    const yes = accepted.data && new Set(accepted.data);
+    return (m: AdminMember) => Boolean(yes) && m.status !== "inactive" && !yes!.has(m.user_id);
+  }, [accepted.data]);
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -89,8 +96,9 @@ export function Component() {
       ),
       inactive: c((m) => m.status === "inactive"),
       unpaired: c(unpaired),
+      rules: c(noRules),
     };
-  }, [all]);
+  }, [all, noRules]);
 
   if (space.role !== "owner" && space.role !== "admin") {
     return (
@@ -122,7 +130,9 @@ export function Component() {
           ? m.status === "inactive" || m.subscription_status !== "trialing"
           : filter === "unpaired"
             ? !unpaired(m)
-            : m.status !== filter
+            : filter === "rules"
+              ? !noRules(m)
+              : m.status !== filter
     )
       return false;
     return (
@@ -136,13 +146,14 @@ export function Component() {
   shown.sort(filter === "unpaired" ? byFamily : byNeed);
   const current = all.find((m) => m.user_id === selected) ?? null;
 
-  const FILTERS: Array<[Filter, string, number]> = [
+  const FILTERS: Array<[Filter, string, number | null]> = [
     ["all", "Active", counts.all],
     ["at_risk", "At risk", counts.at_risk],
     ["blocked", "Blocked", counts.blocked],
     ["quiet", "Quiet", counts.quiet],
     ["trial", "On trial", counts.trial],
     ["unpaired", "No buddy", counts.unpaired],
+    ["rules", "Rules not accepted", accepted.data ? counts.rules : null],
     ["inactive", "Inactive", counts.inactive],
   ];
 
@@ -192,7 +203,9 @@ export function Component() {
               <span>MEMBERSHIP</span>
             </div>
             {members.isPending && <ScreenSkeleton label="Loading members" hero={false} rows={6} />}
-            {!members.isPending && shown.length === 0 && (
+            {filter === "rules" && notLoaded(accepted) && <LoadError what="who has accepted the rules" reads={[accepted]} />}
+            {filter === "rules" && !accepted.data && !notLoaded(accepted) && !members.isPending && <ScreenSkeleton label="Loading who has accepted" hero={false} rows={6} />}
+            {!members.isPending && shown.length === 0 && (filter !== "rules" || accepted.data) && (
               <p className={s.empty}>Nobody here.</p>
             )}
             {shown.map((m) => (
@@ -212,6 +225,7 @@ export function Component() {
                     <span className={`${s.itemLine} ${s.dotted}`}>
                       <span>{m.gender === "sister" ? "Sister" : m.gender === "brother" ? "Brother" : "Not set"}</span>{" "}
                       {unpaired(m) && <><span>No buddy</span>{" "}</>}
+                      {noRules(m) && <><span>Rules not accepted</span>{" "}</>}
                       <span>Joined {sinceLabel(m.joined_at)}</span>
                     </span>
                   </span>
