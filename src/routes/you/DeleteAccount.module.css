@@ -1,0 +1,24 @@
+/* M-49: Delete my account, as on the board Muheez approved (YouDelete). Sizes in rem, so larger text grows the rows. */
+.lead { margin: 12px 0 0; font-size: 1rem; line-height: 1.375rem; color: var(--ink); }
+.lead b { font-weight: 700; }
+.card {
+  margin: 16px 0 0; padding: 0; list-style: none; overflow: hidden; background: var(--surface);
+  border: 1px solid var(--look-card-border, var(--line)); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: var(--look-card-shadow, none);
+}
+.card li { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 59px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.card li:last-child { border-bottom: 0; }
+.bin { flex: none; color: var(--danger); }
+.title { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
+.line { display: block; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-muted); }
+.part { margin-top: 24px; }
+.part h2 {
+  margin: 0 0 8px; font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--look-label, var(--accent));
+}
+.part > .card { margin-top: 0; padding: 14px 16px 16px; }
+.part p { margin: 0; font-size: 0.875rem; line-height: 1.375rem; color: var(--ink); }
+.part p + p { margin-top: 8px; color: var(--ink-muted); }
+.part .status { margin-top: 10px; color: var(--ink-soft); }
+.confirm { display: block; margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
+.wakes { margin: 20px 0 0; font-size: 0.8125rem; line-height: 1.25rem; text-align: center; color: var(--ink-muted); }
+.asleep { background: var(--line) !important; border-color: transparent !important; color: var(--ink-muted) !important; opacity: 1 !important; }
