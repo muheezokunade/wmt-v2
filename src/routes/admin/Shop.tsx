@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, ScreenSkeleton, SubHeader, Toggle } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader, Toggle } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { BELTS } from '../../lib/beltDefinitions';
 import { initials } from '../../lib/families';
@@ -41,7 +42,7 @@ export function Component() {
       <SubHeader title="Coin shop" subline="Requests, rewards and stock" backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
         {flag.data === false && <p className={s.summary} role="status">The shop is closed, so members can’t see it or redeem, and rewards can’t be changed. You can still answer requests that came in before.</p>}
-        {shop.isError && <p className={s.empty} role="alert">Couldn’t load the shop. Check your connection.</p>}
+        {notLoaded(shop) && <LoadError what="the shop" reads={[shop]} />}
         {shop.isPending && <ScreenSkeleton label="Loading the shop" hero={false} rows={4} />}
         {shop.data && (
           <>
