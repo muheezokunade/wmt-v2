@@ -38,7 +38,7 @@
 .label { display: block; margin: 14px 0 8px; font-size: 0.8125rem; font-weight: 700; color: var(--ink-muted); }
 .input {
   width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px; border: 1px solid var(--field-border);
-  border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
+  border-radius: var(--radius-button); background-color: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
 }
 .input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .help { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
@@ -46,7 +46,7 @@
 .notice { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
 .error { margin-top: 10px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); font-weight: 600; }
 .danger { background: var(--danger) !important; color: #ffffff !important; }
-.dangerLink { display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
+.dangerLink { margin-top: 24px; display: inline-flex; align-items: center; min-height: 44px; color: var(--danger); } /* a 44 px target */
 .aboutLink { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--look-accent-text, var(--accent)); } /* MAN-01: a 44 px target */
 .spaceRow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); }
 .spaceRow > span:first-child { flex: 1; font-weight: 600; }

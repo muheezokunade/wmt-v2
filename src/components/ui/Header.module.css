@@ -142,6 +142,7 @@
 }
 .tab {
   flex: none;
+  min-width: var(--tap); /* M-07: "Juz" and "Year" were 24 and 30px wide */
   min-height: var(--tap);
   padding: 12px 0 10px;
   margin-bottom: -1px;
