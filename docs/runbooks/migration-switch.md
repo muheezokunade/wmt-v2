@@ -77,7 +77,8 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
 - [ ] By 28 Dec: goals no longer say "(moved from old app)", and the sign-up switch is live and rehearsed.
 - [ ] 28 Dec: Muheez agrees the message to members, and who has a buddy and who doesn't.
 - [ ] 28 Dec: Muheez decides whether 30 December counts for the members who just moved. They hear about v2 that morning, so if it counts, anyone who doesn't tick in v2 by 11pm has a missed day.
-- [ ] 28 Dec: Muheez says yes or no to deactivating the moved members' old accounts. Without it, someone who keeps ticking in the old app gets missed days in v2, and those ticks are never brought over.
+- [x] 22 Dec: Muheez said yes to closing the moved members' old accounts that night, **only after the compare matches (step 5)**, so nobody ticks in two places. Never before the move: an account that's already deactivated comes into v2 as `left`.
+- [ ] 28 Dec: how the old accounts are closed is written here and tried. The migration's access to the old app is read-only, so it can't do it.
 - [ ] 29 Dec, afternoon: the rehearsal again, on that day's data, with `running_date` `2026-12-29`. If `payment_not_confirmed` isn't 0, an admin confirms those payments in the old app before the night, so the night's export has them. Then the Reviewer asks Muheez for the final yes. **Without it, nothing runs.**
 
 **On the night (Lagos time)**
@@ -91,11 +92,11 @@ This replaces "On 1 Jan". Everyone still on the old app **with a running members
    - Because `moved_before` is given, it also brings over the beta members' old-app payments since their move (`migration.rerun_beta_payments`, Dec-58).
    - No email is sent. Accounts that already exist are kept and linked.
 5. **Compare** with that afternoon's rehearsal. Read `migration.issues` by kind. If the totals don't match, **nobody is told and we fix forward**. There is no overnight restore: a backup restores by hand into a new Supabase project (`backups.md`), and would lose what the beta families did since 22:40. The old app isn't frozen, so members carry on there meanwhile. v2 counts the moved members' days from the cutover, so if the message slips past 30 December, those days must be made not to count before anyone signs in.
-6. **Media** (step 7 above), then pair anyone without a buddy.
-7. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
+6. **Close the moved members' old accounts** (Muheez, 22 Dec), only if step 5 matched.
+7. **Media** (step 7 above), then pair anyone without a buddy.
+8. **30 Dec, morning** Muheez sends the message with the link. Members sign in with the same email, with Google or a code.
 
 **Needs its own yes from Muheez, because it touches the old app or members**
-- Deactivating the moved members' old accounts, so nobody ticks in two places (done for the beta families).
 - Pointing the old app's sign-up at the new one once the new sign-up is open.
 
 **The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
