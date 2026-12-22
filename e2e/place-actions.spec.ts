@@ -81,14 +81,18 @@ for (const look of LOOKS) {
       { p_task: 'm4', p_anchor: 'after_asr', p_at_time: null },
       { p_task: 'm7', p_anchor: 'evening', p_at_time: null },
     ]);
-    // Today sorts them by her day: five left "during the day", the gym with Asr, the journal in the evening.
-    await expect(page.getByRole('region', { name: 'DURING THE DAY' }).getByRole('checkbox')).toHaveCount(5);
-    await expect(page.getByRole('region', { name: 'EVENING' }).getByRole('checkbox', { name: /^Journal/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: /^ASR/ }).getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();
+    // Today sorts them by her day: Istighfar at Fajr, the gym after Asr, the journal in the evening.
+    const list = page.getByRole('region', { name: "Today's actions" });
+    const order = () => page.getByRole('checkbox').evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
+    const before = (names: string[], a: string, b: string) => names.findIndex((n) => n.startsWith(a)) < names.findIndex((n) => n.startsWith(b));
+    const placed = await order();
+    expect(before(placed, 'Asr', 'Gym workout'), placed.join(' | ')).toBe(true);
+    expect(before(placed, 'Gym workout', 'Maghrib'), placed.join(' | ')).toBe(true);
+    expect(before(placed, 'Gym workout', 'Journal'), placed.join(' | ')).toBe(true);
     await checkScreen(page, testInfo, seen, `place-actions-placed-${look}`, 'Today');
 
-    // ··· on one more: "When do you usually do this?", from today.
-    await page.getByRole('button', { name: 'When do you usually do Do Skincare?' }).click();
+    // The time on one more: "When do you usually do this?", from today.
+    await page.getByRole('button', { name: /^When do you usually do Do Skincare\?/ }).click();
     const sheet = page.getByRole('dialog', { name: 'When do you usually do this?' });
     await expect(sheet).toContainText("what counts doesn't change");
     await sheet.getByRole('radio', { name: 'After Isha' }).click();
@@ -97,7 +101,8 @@ for (const look of LOOKS) {
     await sheet.getByRole('button', { name: 'Save' }).click();
     await expect(sheet).toHaveCount(0);
     expect(calls.at(-1)).toEqual({ p_task: 'm2', p_anchor: 'after_isha', p_at_time: null });
-    await expect(page.getByRole('region', { name: 'DURING THE DAY' }).getByRole('checkbox')).toHaveCount(4);
+    await expect(list.getByRole('checkbox', { name: 'Do Skincare, After Isha' })).toBeVisible();
+    expect(before(await order(), 'Isha', 'Do Skincare')).toBe(true);
     // Reload: saved means it doesn't come back.
     await page.reload();
     await expect(page.getByRole('checkbox', { name: /^Gym workout/ })).toBeVisible();

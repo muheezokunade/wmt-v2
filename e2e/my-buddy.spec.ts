@@ -29,10 +29,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     const card = page.getByRole('region', { name: 'Your buddy' });
     await expect(card.getByRole('link', { name: /Abdullah/ })).toHaveAttribute('href', '/community/family');
-    await expect(card).toContainText('Ihsan family');
     // 21 Dec: the buddy's % sits big on the right (screen readers still hear "90% done today").
-    await expect(card.getByTestId('buddy-score')).toContainText('90%');
-    await expect(card.getByTestId('buddy-score')).toHaveAttribute('data-tone', 'good');
+    await expect(card.getByText('On track · 90% today')).toBeVisible();
     await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');
