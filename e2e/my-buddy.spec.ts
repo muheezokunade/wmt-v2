@@ -54,8 +54,11 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noAxeFailures(page, 'you with a buddy');
 
     await page.goto('/dev/you?support');
+    // The sample page is an admin's: no buddy, and the card opens the page where buddies are paired. A member's doesn't open.
+    await expect(page.getByRole('link', { name: /^Your buddy.*No buddy yet/ })).toHaveAttribute('href', '/admin/families');
+    await noAxeFailures(page, 'you with only a support pair');
+    await page.goto('/dev/you?support&member');
     await expect(page.getByText('No buddy yet')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Your buddy/ })).toHaveCount(0);
-    await noAxeFailures(page, 'you with only a support pair');
   });
 }
