@@ -93,6 +93,9 @@ select {
   font-family: inherit;
   max-width: 100%;
 }
+/* N-02: a screen's own field class sets the same padding on both sides, which would run long text under the chevron. So
+   these fields also set background-color, never background, which would drop the chevron. */
+:root:root select { padding-right: 40px; }
 select:disabled { opacity: 0.4; }
 
 /* Textarea: no resize handle; grows with what's typed where the browser can. */
