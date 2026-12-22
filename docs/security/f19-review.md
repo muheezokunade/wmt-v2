@@ -39,6 +39,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `admin_settle_membership_exit` | p_space, and the update filters on it | admin; owner to waive | OK |
 | `book_pause`, `give_family_consent` | `is_member` | self (`book_pause` is revoked from members since PAUSE-REQUEST) | OK |
 | `request_pause`, `cancel_pause_request` (PAUSE-REQUEST) | `is_member`; cancel reads the Space from the row and the caller must own it | self; own actions only (checked against her tasks), own photo only, one pause at a time; cancel only while waiting or before it starts | OK |
+| `cancel_booked_pause`, `discard_pause_photo` (PAUSE-FOLLOWUPS) | from the row; the caller must own it | self; only a pause not started and not from a request, only her own unused pause photo; the cancel is audited | OK |
 | `decide_pause_request`, `admin_create_pause` (PAUSE-REQUEST) | from the row; p_space, and the member must be active there | owner or admin; a full pause moves the fee through `pauses` as before; audited | OK |
 | `deactivate_member`, `reactivate_member` (DEACTIVATE) | `p_space`; the member must belong to it, and the family too | owner or admin (`require_admin`), only the owner for an admin, never oneself or the owner; refused while a payment is going through or after they cancelled; a reason, audited both ways. A direct API change to or from `deactivated` is refused by a trigger | OK |
 | `my_deactivated_spaces` (DEACTIVATE) | none | self; only the id, address and name of groups the caller is deactivated in | OK |

@@ -7,7 +7,8 @@ export function Component() {
   const [data, setData] = useState(previewPayments);
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" />
-    <PaymentsScreen owner data={data} onExport={() => undefined} actions={{
+    {/* REFUND-UI: ?live shows it as production does, with Paystack's live keys. */}
+    <PaymentsScreen owner testMode={!new URLSearchParams(window.location.search).has('live')} data={data} onExport={() => undefined} actions={{
       mark: async (member) => setData((prior) => ({ ...prior, members: prior.members.map((item) =>
         item.id === member ? { ...item, subscription: 'active' } : item) })),
       refund: async (id) => {

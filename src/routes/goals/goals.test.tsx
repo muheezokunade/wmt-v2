@@ -45,7 +45,10 @@ const GOAL: goals.Goal = {
 
 function withGoals(path: string, byMonth: Record<string, goals.Goal[]>) {
   const view = renderApp(path);
-  for (const [month, list] of Object.entries(byMonth)) view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, month), list);
+  for (const [month, list] of Object.entries(byMonth)) {
+    view.queryClient.setQueryData(goals.goalsKey(TEST_SPACE.id, TEST_USER.id, month), list);
+    view.queryClient.setQueryData(goals.goalProgressKey(TEST_SPACE.id, TEST_USER.id, month), new Map<string, number>());
+  }
   return view;
 }
 

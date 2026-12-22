@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /** The admin Members screen (A-02; 07 C21; canvas AdminMembers): admin_members() in one read. */
@@ -50,6 +51,13 @@ export function useAdminMembers(spaceId: string, enabled = true) {
 export const isUnpaired = (m: Pick<AdminMember, 'status' | 'family_id' | 'buddy_id'>) => m.status !== 'inactive' && m.family_id !== null && m.buddy_id === null;
 /** MY-BUDDY: how many members are waiting for a buddy, for the Members row on You. */
 export const unpairedCount = (members: AdminMember[]) => members.filter(isUnpaired).length;
+
+/** A member in a list to pick from: "Aisha · Noor". Their email too, only where another one reads the same. */
+export function memberOption(m: AdminMember, all: AdminMember[]): string {
+  const label = (x: AdminMember) => `${x.first_name ?? 'A member'} · ${x.family_name ?? 'no family'}`;
+  const same = all.some((x) => x.user_id !== m.user_id && label(x) === label(m));
+  return same && m.email ? `${label(m)} · ${m.email}` : label(m);
+}
 
 export async function moveFamilyMember(userId: string, toFamily: string, reason: string): Promise<void> {
   const { error } = await supabase().rpc('move_family_member', { p_user: userId, p_to: toFamily, p_reason: reason });
@@ -110,11 +118,13 @@ export function useSupportPlan(spaceId: string, userId: string) {
     queryKey: supportPlanKey(spaceId, userId),
     queryFn: async (): Promise<SupportPlan | null> => {
       const { data, error } = await supabase().from('support_plans')
-        .select('id, started_on, mentor_id, mentor:profiles!support_plans_mentor_id_fkey(first_name)')
+        .select('id, started_on, mentor_id')
         .eq('space_id', spaceId).eq('user_id', userId).is('ended_on', null)
         .order('started_on', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
-      return (data as unknown as SupportPlan | null) ?? null;
+      const plan = data as Omit<SupportPlan, 'mentor'> | null;
+      if (!plan) return null;
+      return { ...plan, mentor: (await loadPeople([plan.mentor_id])).get(plan.mentor_id ?? '') ?? null };
     },
   });
 }

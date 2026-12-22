@@ -19,6 +19,9 @@ insert into f19_allow values ('public.store_catalogue()'), ('public.store_order(
 -- WhatsApp links (those come only from register_event, which is service_role only).
 insert into f19_allow values ('public.public_events(p_limit integer DEFAULT 3)'), ('public.next_event()'), ('public.event_page(p_key text)'), ('public.event_going(p_key text)');
 
+-- JOIN-SWITCH: whether a season takes sign-ups, for the public Join page. A yes or no, nothing else.
+insert into f19_allow values ('public.season_open(p_season text)');
+
 create temp view f19_definer as
   select p.oid, n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as name, n.nspname
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
