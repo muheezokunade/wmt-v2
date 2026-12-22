@@ -118,6 +118,14 @@ describe('Today (D-02)', () => {
       .toBe('/community/family');
   });
 
+  it('the family: me, my buddy, then the rest by name; and mine is the figure on the dial once the day has closed', async () => {
+    const base = day().family!;
+    const who = (first_name: string, more = {}) => ({ user_id: first_name, first_name, me: false, buddy: false, pct: 50, ...more });
+    open(day({ result: { status: 'met', pct: 92 } as never, family: { ...base, members: [who('Zaynab'), who('Hafsa'), who('Yusuf', { buddy: true }), who('Amina', { me: true, pct: 62 })] } }));
+    const row = await screen.findByRole('link', { name: /Open family/ });
+    expect(within(row).getAllByRole('img').map((c) => c.getAttribute('aria-label'))).toEqual(['You, on track, 92%', 'Yusuf, not yet, 50%', 'Hafsa, not yet, 50%', 'Zaynab, not yet, 50%']);
+  });
+
   it('a tick moves the ring at once and survives a refresh, even offline', async () => {
     const user = userEvent.setup();
     const first = open(day());

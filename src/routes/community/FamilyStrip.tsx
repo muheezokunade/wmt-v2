@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Skeleton, StoryCircle, storyStatus } from '../../components/ui';
-import { familyTitle, initials, type Family } from '../../lib/families';
+import { buddyOf, familyTitle, initials, type Family } from '../../lib/families';
 import { QUIET_DAYS, type FamilySpaceData } from '../../lib/familySpace';
 import s from './FamilyStrip.module.css';
 
@@ -19,8 +19,10 @@ export function FamilyStrip({ family, live, loading, user, to, missed }: {
   missed?: string | null;
 }) {
   const ready = family && !loading;
-  const rank = (id: string) => (id === user ? 0 : id === missed ? 1 : 2);
-  const faces = family ? [...family.members].sort((a, b) => rank(a.userId) - rank(b.userId)).slice(0, 5) : [];
+  // Me, my buddy, then the rest by name: the same order as Today.
+  const buddy = family && user ? buddyOf(family, user)?.userId : null;
+  const rank = (id: string) => (id === user ? 0 : id === missed ? 1 : id === buddy ? 2 : 3);
+  const faces = family ? [...family.members].sort((a, b) => rank(a.userId) - rank(b.userId) || (a.firstName ?? '').localeCompare(b.firstName ?? '')).slice(0, 5) : [];
   return (
     <section className={s.strip} aria-label="Your family today" aria-busy={!ready}>
       <div className={s.head}>
