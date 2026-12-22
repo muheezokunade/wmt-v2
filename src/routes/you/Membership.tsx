@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, HoldButton, SubHeader } from '../../components/ui';
+import { LoadError, Button, Hero, HoldButton, SubHeader } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import {
@@ -277,6 +278,16 @@ export function Component() {
                 ? "Paystack says it's paid. We're still waiting for its confirmation; this page shows it as soon as it arrives."
                 : null;
 
+  // Never "Not paid yet", "No card" or "No payments" when we couldn't read them.
+  if (!exempt && notLoaded(membership)) {
+    return (
+      <>
+        <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
+        <div className={s.body}><LoadError what="your membership" reads={[membership]} /></div>
+      </>
+    );
+  }
+
   return (
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
@@ -329,11 +340,6 @@ export function Component() {
             {error}
           </p>
         )}
-        {membership.isError && (
-          <p className={s.error} role="alert">
-            We couldn&apos;t load your membership. Check your connection and try again.
-          </p>
-        )}
 
         {!exempt && sub?.status === 'active' && sub.next_charge_at && m?.plan && owed && (
           <section className={`${s.section} ${look.card}`} aria-labelledby="next-h">
@@ -367,7 +373,7 @@ export function Component() {
               ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. ${
                   renews ? (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
                     : 'Your membership renews on it each month.') : "It won't be charged again."}`
-              : 'No card saved yet.'}
+              : m ? 'No card saved yet.' : '…'}
           </p>
           {/* PAY-06 part 2 (Dec-54): Change card with a ₦50 card payment, which saves the new card for renewals. */}
           {renews && <>
@@ -391,7 +397,7 @@ export function Component() {
               ))}
             </ul>
           ) : (
-            <p className={s.help}>No payments yet.</p>
+            <p className={s.help}>{m ? 'No payments yet.' : '…'}</p>
           )}
         </section>
 
