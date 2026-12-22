@@ -1,5 +1,4 @@
 import type { MemberStore, Refused, Send, Unclaimed } from '../types';
-import { titlesIn } from './copy';
 
 /** OFFLINE-3: what's waiting and what was refused, as the screens show it. Never what she wrote: only that it's a journal entry. */
 export type WaitingItem = {
@@ -24,6 +23,7 @@ export async function readBox(store: MemberStore): Promise<Box> {
   const [waiting, refused, unclaimed, not] = await Promise.all([
     store.waiting(), store.refused(), store.unclaimed(), store.copy<string[]>(null, NOT_MINE),
   ]);
+  const { titlesIn } = await import('./copy');
   const titles = await titlesIn(store, [...waiting, ...refused.map((r) => r.send)]);
   const item = (send: Send): WaitingItem => ({
     id: send.id, kind: send.kind, day: send.day, madeAt: send.madeAt, onPhone: !send.inMemory,

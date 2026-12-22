@@ -1,11 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react';
-import { Button, HoldButton, Sheet } from '../../components/ui';
+import { Suspense, lazy, useCallback, useState, type ReactNode } from 'react';
 import { signOut } from '../../lib/auth';
-import { useNoConnection, useOfflineNow } from '../../lib/offline/open/context';
+import { useOfflineNow } from '../../lib/offline/open/context';
 import { leavePhone } from '../../lib/offline/open/leave';
 import { readBox, type WaitingItem } from '../../lib/offline/open/box';
-import { dayText, itemName, unsentText, unsentTitle } from '../../lib/offline/open/words';
-import s from './Offline.module.css';
+
+/** Seldom needed, and signing out is in the app's first download. */
+const UnsentSheet = lazy(() => import('./UnsentSheet').then((m) => ({ default: m.UnsentSheet })));
 
 /** How long signing out waits for unsent work to go. After that she decides. */
 export const SEND_FIRST_MS = 8000;
@@ -19,6 +19,8 @@ export const SEND_FIRST_MS = 8000;
  */
 export function useLeavePhone(end: () => Promise<void> = signOut): {
   leave: (done: () => void, onFailed?: (error: unknown) => void) => Promise<void>;
+  /** The same without sending or asking first: for an account that is being deleted. */
+  leaveNow: (done: () => void, onFailed?: (error: unknown) => void) => Promise<void>;
   busy: boolean;
   sheet: ReactNode;
 } {
@@ -62,37 +64,12 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
   }, [go, trySending]);
 
   const sheet = asking && (
-    <UnsentSheet left={asking.left} busy={busy}
-      onStay={() => { if (!busy) setAsking(null); }}
-      onTryAgain={() => void leave(asking.done, asking.onFailed)}
-      onLeave={() => void go(asking.done, asking.onFailed)} />
+    <Suspense>
+      <UnsentSheet left={asking.left} busy={busy}
+        onStay={() => { if (!busy) setAsking(null); }}
+        onTryAgain={() => void leave(asking.done, asking.onFailed)}
+        onLeave={() => void go(asking.done, asking.onFailed)} />
+    </Suspense>
   );
-  return { leave, busy, sheet };
-}
-
-/** "3 things haven't been sent": what they are, and what signing out now would do. */
-export function UnsentSheet({ left, busy, onStay, onTryAgain, onLeave }: {
-  /** null: this phone couldn't say. */
-  left: WaitingItem[] | null; busy: boolean; onStay: () => void; onTryAgain: () => void; onLeave: () => void;
-}) {
-  const offline = useNoConnection();
-  const SHOWN = 4;
-  return (
-    <Sheet title={left ? unsentTitle(left.length) : 'We couldn’t check what’s been sent'} closeLabel="Stay signed in" onClose={onStay}>
-      <p className={s.lead}>{left ? unsentText(left.length, offline) : 'Something you did may still be only on this phone. If you sign out now, it’s lost.'}</p>
-      {left && <ul className={s.items}>
-        {left.slice(0, SHOWN).map((w) => (
-          <li key={w.id}>
-            <span className={s.name}>{itemName(w)}</span>
-            <span className={s.note}>{dayText(w.day)}</span>
-          </li>
-        ))}
-        {left.length > SHOWN && <li><span className={s.note}>and {left.length - SHOWN} more</span></li>}
-      </ul>}
-      <div className={s.actions}>
-        {(!offline || !left) && <Button block disabled={busy} onClick={onTryAgain}>{!left ? 'Check again' : busy ? 'Sending…' : 'Try sending again'}</Button>}
-        <HoldButton block variant="soft" disabled={busy} onConfirm={onLeave}>{left ? `Sign out and lose ${left.length === 1 ? 'it' : 'them'}` : 'Sign out anyway'}</HoldButton>
-      </div>
-    </Sheet>
-  );
+  return { leave, leaveNow: go, busy, sheet };
 }

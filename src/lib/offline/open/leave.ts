@@ -1,5 +1,4 @@
 import type { MemberStore } from '../types';
-import { dropCopies } from './copy';
 import type { OpenOffline } from './kit';
 import { endPass, savedMember } from './pass';
 
@@ -148,7 +147,8 @@ async function tidy(open: OpenOffline): Promise<void> {
   }
   for (const userId of readList(HERE)) {
     if (userId === here()) continue;
-    await dropCopies((await open(userId)).store);
+    const [{ store }, { dropCopies }] = await Promise.all([open(userId), import('./copy')]);
+    await dropCopies(store);
     drop(HERE, userId);
   }
 }

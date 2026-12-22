@@ -94,7 +94,7 @@ describe('OFFLINE-5: signing out', () => {
     const kit = kitWith({ waiting: [tick('w1'), entry] });
     const { end, out } = await show(kit);
     await out();
-    expect(screen.getByRole('dialog').textContent).toContain('2 things haven’t been sent');
+    expect((await screen.findByRole('dialog')).textContent).toContain('2 things haven’t been sent');
     await act(async () => { fireEvent.click(screen.getByText('Stay signed in')); });
     expect(end).not.toHaveBeenCalled();
     expect(kit.peek('u1').waiting).toHaveLength(2);
@@ -116,7 +116,7 @@ describe('OFFLINE-5: signing out', () => {
     const kit = kitWith({ waiting: [tick('w1')] });
     const { end, out } = await show(kit, undefined, (s) => { s.waiting = () => Promise.reject(new Error('closed')); });
     await out();
-    expect(screen.getByRole('dialog').textContent).toContain('We couldn’t check what’s been sent');
+    expect((await screen.findByRole('dialog')).textContent).toContain('We couldn’t check what’s been sent');
     expect(end).not.toHaveBeenCalled();
     expect(kit.peek('u1').waiting).toHaveLength(1);
     await act(async () => { fireEvent.click(screen.getByText('Sign out anyway')); });

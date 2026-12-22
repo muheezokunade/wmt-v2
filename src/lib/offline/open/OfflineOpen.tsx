@@ -2,25 +2,21 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AuthContext, useAuth, type AuthState } from '../../auth/context';
 import { freshAccessToken, type AuthUser } from '../../auth/session';
-import { mySpacesKey, type MySpace } from '../../spaces';
-import { myDayKey } from '../../today';
-import { profileKey, type Profile } from '../../you';
 import type { MemberStore, Sender } from '../types';
 import { OfflineContext, useNoConnection } from './context';
-import { dropCopies, saveCopies, showCopies } from './copy';
 import type { OpenOffline } from './kit';
-import { noteMemberHere, tidyPhone } from './leave';
-import { isSharedDevice, openPass } from './pass';
+import { tidyPhone } from './leave';
+import { openPass } from './pass';
 
 /** Connected, but Today hasn't come after this long: the copy is shown meanwhile. The same wait as "Reconnecting" (SESS-01). */
 export const SLOW_OPEN_MS = 4000;
-/** A copy is saved this long after the last change, so a burst of answers makes one. */
-const SETTLE_MS = 800;
 /** Opened from the copy and connected: how often the sign-in is tried again. */
 const TRY_AGAIN_MS = 15_000;
 /** Some phones' storage never answers. After this it's "Reconnecting", as it always was. */
 export const STORE_WAIT_MS = 3000;
 
+/** Knows Today's data, so it isn't in the app's first download. */
+const copies = () => import('./copy');
 const mayOpen = (userId: string) => () => openPass()?.id === userId;
 
 /**
@@ -51,7 +47,7 @@ export function OfflineOpen({ open, children }: { open: OpenOffline; children: R
     let here = true;
     const settle = (user: AuthUser | null) => { if (here) setOpened(user); };
     const enough = window.setTimeout(() => settle(null), STORE_WAIT_MS);
-    if (store) void showCopies(store, client, () => here && mayOpen(candidate.id)()).then((shown) => settle(shown ? candidate : null), () => settle(null));
+    if (store) void copies().then(({ showCopies }) => showCopies(store, client, () => here && mayOpen(candidate.id)())).then((shown) => settle(shown ? candidate : null), () => settle(null));
     return () => { here = false; window.clearTimeout(enough); };
   }, [stuck, opened, candidate, store, client]);
 
@@ -73,7 +69,8 @@ export function OfflineOpen({ open, children }: { open: OpenOffline; children: R
   useEffect(() => {
     if (!signedIn || !store) return undefined;
     const timer = window.setTimeout(() => {
-      if (client.getQueryData(mySpacesKey(signedIn)) === undefined) void showCopies(store, client, mayOpen(signedIn)).catch(() => undefined);
+      // Never put over what the server has sent.
+      void copies().then(({ showCopies }) => showCopies(store, client, mayOpen(signedIn))).catch(() => undefined);
     }, offline ? 0 : SLOW_OPEN_MS);
     return () => window.clearTimeout(timer);
   }, [signedIn, offline, client, store]);
@@ -132,34 +129,14 @@ function useMemberStore(open: OpenOffline, memberId: string | null): { store: Me
   return held?.store.memberId === memberId ? held : null;
 }
 
-/** Keeps the copies up to date with what the server sends. On a device marked as shared none is kept, and what was is dropped. */
+/** Keeps the copies up to date while she is signed in. */
 function useKeepCopies(store: MemberStore | null) {
   const client = useQueryClient();
   useEffect(() => {
     if (!store) return undefined;
-    const userId = store.memberId;
-    /** When each read was sent. One from before this page's scripts ran (TODAY-FAST) counts from the page's own start. */
-    const asked = new Map<string, number>();
-    const pageStart = Math.floor(performance.timeOrigin);
-    let timer: number | undefined;
-    const keep = async () => {
-      timer = undefined;
-      const profile = client.getQueryData<Profile>(profileKey(userId));
-      const spaces = client.getQueryData<MySpace[]>(mySpacesKey(userId));
-      // Nor for a member who has asked to delete her account, or is in no group any more.
-      if (isSharedDevice() || profile?.deletion_requested_at || spaces?.length === 0) { await dropCopies(store); return; }
-      // First, so there's never a copy that the end of her sign-in wouldn't find.
-      noteMemberHere(userId);
-      const day = client.getQueryCache().findAll({ queryKey: myDayKey('', '').slice(0, 1) }).map((q) => asked.get(q.queryHash) ?? pageStart);
-      await saveCopies(store, client, day.length ? Math.min(...day) : pageStart);
-    };
-    const soon = () => { timer ??= window.setTimeout(() => void keep().catch(() => undefined), SETTLE_MS); };
-    const stop = client.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated') return;
-      if (event.action.type === 'fetch') asked.set(event.query.queryHash, Date.now());
-      if (event.action.type === 'success') soon();
-    });
-    soon();
-    return () => { stop(); window.clearTimeout(timer); };
+    let stop: (() => void) | null = null;
+    let here = true;
+    void copies().then(({ keepCopies }) => { if (here) stop = keepCopies(store, client); }, () => undefined);
+    return () => { here = false; stop?.(); };
   }, [client, store]);
 }

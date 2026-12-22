@@ -11,6 +11,8 @@ import { mustRuleKey, myDayKey, type MyDay } from '../../today';
 import { fillFromStart, type TodayStart } from '../../todayStart';
 import { profileKey, type Profile } from '../../you';
 import type { MemberStore, Send } from '../types';
+import { noteMemberHere } from './leave';
+import { isSharedDevice } from './pass';
 
 /**
  * OFFLINE-2: the copy of Today that stays on the phone. It's what the first read brings (TODAY-FAST), taken from the
@@ -27,6 +29,8 @@ export type TodayCopy = Pick<TodayStart, 'onboarding' | 'must_rule' | 'belt' | '
   titles: Record<string, string>;
 };
 const MOST_TITLES = 200;
+/** Saved this long after the last change, so a burst of answers makes one copy. */
+const SETTLE_MS = 800;
 
 /** The group on the screen: the same choice AppGate makes. */
 export const spaceNow = (spaces: MySpace[]): MySpace | null => spaceForAddress(spaces, addressSlug(), lastSpaceId());
@@ -114,4 +118,35 @@ export async function titlesIn(store: MemberStore, sends: Send[]): Promise<Map<s
     for (const [id, title] of Object.entries((await store.copy<TodayCopy>(space.id, TODAY))?.value.titles ?? {})) found.set(id, title);
   }
   return found;
+}
+
+/**
+ * Keeps the copies up to date with what the server sends, until the function it returns is called. On a device marked
+ * as shared none is kept, and what was is dropped.
+ */
+export function keepCopies(store: MemberStore, client: QueryClient): () => void {
+  const userId = store.memberId;
+  /** When each read was sent. One from before this began counts from the page's own start. */
+  const asked = new Map<string, number>();
+  const pageStart = Math.floor(performance.timeOrigin);
+  let timer: number | undefined;
+  const keep = async () => {
+    timer = undefined;
+    const profile = client.getQueryData<Profile>(profileKey(userId));
+    const spaces = client.getQueryData<MySpace[]>(mySpacesKey(userId));
+    // Nor for a member who has asked to delete her account, or is in no group any more.
+    if (isSharedDevice() || profile?.deletion_requested_at || spaces?.length === 0) { await dropCopies(store); return; }
+    // First, so there's never a copy that the end of her sign-in wouldn't find.
+    noteMemberHere(userId);
+    const day = client.getQueryCache().findAll({ queryKey: myDayKey('', '').slice(0, 1) }).map((q) => asked.get(q.queryHash) ?? pageStart);
+    await saveCopies(store, client, day.length ? Math.min(...day) : pageStart);
+  };
+  const soon = () => { timer ??= window.setTimeout(() => void keep().catch(() => undefined), SETTLE_MS); };
+  const stop = client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'updated') return;
+    if (event.action.type === 'fetch') asked.set(event.query.queryHash, Date.now());
+    if (event.action.type === 'success') soon();
+  });
+  soon();
+  return () => { stop(); window.clearTimeout(timer); };
 }
