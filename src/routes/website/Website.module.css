@@ -297,7 +297,8 @@
     display: none;
   }
   /* EVENTS: Join WMT takes the free space; Sign in sits beside it. */
-  .nav { gap: 0.5rem; }
+  /* M-09: at large text Join, Sign in and Menu go under the logo instead of off the side. */
+  .nav { gap: 0.5rem; flex-wrap: wrap; }
   .joinNav { padding: 0 10px; }
   .signIn { margin-left: 0; }
   .menu {
@@ -310,6 +311,11 @@
   .intro {
     padding-top: 2.5rem;
   }
+}
+/* JOIN-SWITCH: the narrowest phones have no room for it beside Sign in; it's in the menu. */
+@media (max-width: 350px) {
+  .nav .joinNav { display: none; }
+  .nav .signIn { margin-left: auto; }
 }
 /* The large image animation is decorative. Avoid continuous compositing on mobile. */
 @media (min-width: 760px) and (prefers-reduced-motion: no-preference) {

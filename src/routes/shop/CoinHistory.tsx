@@ -1,5 +1,6 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { TextButton } from '../../components/ui';
+import { LoadError, TextButton } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { coinEntries, coinLine, dayName, useMyCoinHistory } from '../../lib/history';
 import { count } from '../../lib/shop';
@@ -12,13 +13,13 @@ export function CoinHistory({ spaceId }: { spaceId: string }) {
   const userId = useAuth().user?.id ?? null;
   const ledger = useMyCoinHistory(spaceId, userId);
   const [shown, setShown] = useState(PAGE);
-  if (ledger.isPending) return null;
+  if (!ledger.data && !notLoaded(ledger)) return null;
   const entries = ledger.data ? coinEntries(ledger.data) : [];
   return (
     <section aria-labelledby="coin-history">
       <h2 id="coin-history" className={s.h2}>Earned and spent</h2>
-      {ledger.isError && <p className={s.muted}>We couldn’t load your coin history. Check your connection.</p>}
-      {!ledger.isError && entries.length === 0 && <p className={s.muted}>No coins yet. Your first come when a day closes on track.</p>}
+      {notLoaded(ledger) && <LoadError what="your coin history" reads={[ledger]} />}
+      {ledger.data && entries.length === 0 && <p className={s.muted}>No coins yet. Your first come when a day closes on track.</p>}
       {entries.length > 0 && (
         <ul className={s.earn}>
           {entries.slice(0, shown).map((e) => (

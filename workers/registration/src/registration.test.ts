@@ -72,3 +72,14 @@ it('INVITE-1: passes a friend\'s code on, in capitals, and leaves out anything t
   expect((await handleRegistration(request(JSON.stringify({ ...registration, friend: 'not a code' })), env, send)).status).toBe(204);
   expect(JSON.parse(String(send.mock.calls[1]?.[1]?.body))).not.toHaveProperty('p_friend');
 });
+
+it('JOIN-SWITCH: while the season is closed the database refuses, and the page is told why', async () => {
+  const { env, send } = fixture();
+  send.mockResolvedValueOnce(Response.json({ code: '22023', message: 'season_unavailable' }, { status: 400 }));
+  const closed = await handleRegistration(request(), env, send);
+  expect(closed.status).toBe(403);
+  expect(await closed.json()).toEqual({ error: 'join_closed' });
+  expect(closed.headers.get('Access-Control-Allow-Origin')).toBe(preview);
+  send.mockResolvedValueOnce(Response.json({ code: '22023', message: 'invalid_registration' }, { status: 400 }));
+  expect((await handleRegistration(request(), env, send)).status).toBe(400);
+});
