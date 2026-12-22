@@ -563,7 +563,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
   // Today went from "1 of 8 done" to "0 of 8 done" for up to a minute, although the tick was saved.
   describe('TWO-TABS: the app open twice, with one list of unsent ticks', () => {
     const listName = ['wmt', 'pending-ticks', 'v1'].join('.');
-    const box = () => screen.getByRole('checkbox', { name: /Read 2 pages/ }).getAttribute('aria-checked');
+    const doneLine = () => screen.getByRole('button', { name: /\d done/ }).textContent; // NEW-TODAY: ticked actions fold into it
     const tickHere = async () => {
       const user = userEvent.setup();
       const view = open(day());
@@ -577,7 +577,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       const { reads, list } = await tickHere();
       window.localStorage.removeItem(listName);
       await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: list, newValue: null })); });
-      expect(box()).toBe('true');
+      expect(doneLine()).toMatch(/Read 2 pages/);
       expect(daysRead(reads)).toBe(1);
     });
 
@@ -595,7 +595,7 @@ describe('Ticks and day reads (G-03 rapid taps)', () => {
       const list = JSON.stringify([{ id: 'm1', userId: TEST_USER.id, taskId: 't2', day: '2027-03-10', done: true, tickedAt: '2027-03-10T12:00:00Z' }]);
       window.localStorage.setItem(listName, list);
       await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: listName, oldValue: null, newValue: list })); });
-      expect(box()).toBe('true');
+      expect(doneLine()).toMatch(/Read 2 pages/);
     });
   });
 
