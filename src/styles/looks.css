@@ -33,7 +33,6 @@
   --look-round-border: rgba(28,36,51,.06);
   --look-round-shadow: 0 3px 12px rgba(40,50,70,.12);
   --look-box: #fff;
-  --look-orange-ink: #1c2433; /* text on --look-orange (5.8:1) */
   --look-post: #fff; /* community post cards: opaque, so the sky never shows behind their text (#616) */
   --look-box-past: rgba(28,36,51,.07);
   --look-box-ink: #fff;
@@ -92,7 +91,6 @@
   --look-round-border: rgba(255,255,255,.28);
   --look-round-shadow: 0 0 transparent;
   --look-box: rgba(255,255,255,.06);
-  --look-orange-ink: #141118; /* text on --look-orange (7:1) */
   --look-post: #211e27; /* the old .06 white over the page, made solid (#616) */
   --look-box-past: rgba(255,255,255,.14);
   --look-box-ink: #141118;
@@ -154,10 +152,19 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-band-at: center, center, center, center, bottom calc(-1 * var(--look-sky-drop)) center;
   --look-skyline: 7.5rem;
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
-  --look-ground: linear-gradient(0deg, var(--look-base) 4px, transparent 64px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
+/* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
+   Community and Qur’an keep theirs until their redesign. */
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="grow"], [data-look-sky="family"], [data-look-sky="page"]) {
+  --look-skyline: max(7.5rem, calc(.1956 * min(100vw, 600px) + 58px));
+}
+@media (min-width: 480px) {
+  /* The small photo is 470px wide: anything wider gets the large one, whatever the screen's pixel density. */
+  html[data-look="dawn"] { --look-sky: url('/img/theme/dawn-sunrise-2x.webp'); }
+  html[data-look="dusk"] { --look-sky: url('/img/sign-in-2x.webp'); }
+}
 /* Learn and Money put longer, smaller labels over the lower sky than Qur’an. */
 html[data-look="dawn"][data-look-sky="grow"] {
   --look-sky-contrast: linear-gradient(180deg, rgba(246,241,232,.25) 0%, rgba(246,241,232,.34) 48%, rgba(246,241,232,.66) 70%, rgba(246,241,232,.45) 86%, transparent 100%);
@@ -178,10 +185,14 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   clip-path: inset(0 0 var(--look-sky-drop) 0);
   content: '';
   pointer-events: none;
-  background-image: var(--look-ground), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: top center, top center, top center, bottom center;
-  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: top center, top center, bottom center;
+  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
   background-repeat: no-repeat;
+  /* P-01: the sky melts into the page itself. Ending it in --look-base left a line across Dusk, whose page is lighter there. */
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+  -webkit-mask-image: var(--look-melt);
+  mask-image: var(--look-melt);
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
@@ -237,7 +248,6 @@ html:is([data-look="dawn"], [data-look="dusk"])
     --look-arc-dot-edge: Canvas;
     --look-gold: Highlight;
     --look-orange: Highlight;
-    --look-orange-ink: HighlightText;
     --look-progress: Highlight;
   }
 }
@@ -249,3 +259,6 @@ html:is([data-look="dawn"], [data-look="dusk"])
 }
 
 html[data-look="dusk"] { color-scheme: dark; }
+
+/* M-10: a short sentence that stands alone on the sky takes the sky's own ink. */
+html:is([data-look="dawn"], [data-look="dusk"]):is([data-look-sky="goals"], [data-look-sky="page"]) :is(p[data-sky-end], [data-sky-end] > p:only-child) { color: var(--look-on-sky-muted); }

@@ -140,7 +140,8 @@ function tomorrowSample() {
   const anchors = ['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const;
   return {
     day,
-    first_day: true,
+    // FIRST-NIGHT: ?new=quiet is an existing member with no actions today (not her first day).
+    first_day: new URLSearchParams(window.location.search).get('new') !== 'quiet',
     tasks: [
       ...keys.map((k, i) => ({
         id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: anchors[i]!, at_time: null, must: false,

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
+import { EmptyState, Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
@@ -82,14 +82,17 @@ export function Component() {
       <>
         <SubHeader title="Family" backTo="/community?tab=family" />
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
-        {space.role === 'owner' || space.role === 'admin' ? (
-          <p className={s.empty}>
-            You&apos;re not in a Buddy Family. Admins can see every family in{' '}
-            <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
-          </p>
-        ) : (
-          <p className={s.empty}>We'll match you with a buddy family within 24 hours.</p>
-        )}
+        {/* The sky ends under this, so the skyline is never behind the words. */}
+        <section className={s.noFamily} data-sky-end="" ref={skyEnd}>
+          <EmptyState art="family">
+            {space.role === 'owner' || space.role === 'admin' ? (
+              <>
+                You&apos;re not in a family. Admins can see every family in{' '}
+                <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
+              </>
+            ) : "We'll match you with a family within 24 hours."}
+          </EmptyState>
+        </section>
       </>
     );
   }

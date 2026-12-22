@@ -349,6 +349,13 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
     expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+    // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
+    const welcome = screen.getByRole('region', { name: 'Next step' });
+    const follows = (el: Element) => Boolean(welcome.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByRole('heading', { name: 'Your buddy' }))).toBe(true);
+    expect(follows(screen.getByText("Tomorrow's plan"))).toBe(true);
+    expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
+    expect(screen.getAllByRole('region', { name: 'Next step' })).toHaveLength(1);
   });
 
   it('after the first day: the plan, no welcome, no family promise', async () => {

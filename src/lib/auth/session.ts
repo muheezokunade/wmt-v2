@@ -1,8 +1,9 @@
 import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase-js';
+import { clearDraft, sendBeforeLeaving } from '../journalQueue';
 import { doneLeaving, stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
 import { letSignInGo } from './fetch';
-import { setStaySignedIn } from './storage';
+import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 
 /**
@@ -139,8 +140,13 @@ export const LEAVE_MS = 5000;
  * With an old access token the client first tries to refresh it, for up to 30 seconds. That is cut short: at once
  * when the phone says it's offline, otherwise after a few seconds.
  * SESS-01b: notifications stop on this device too, first, while the sign-in can still say so.
+ * JOURNAL-OWNER: what they wrote and couldn't send gets one more try. On a shared phone ("Stay signed in" off) their
+ * draft goes too.
  */
 export async function signOut(): Promise<void> {
+  const leaving = savedUserId();
+  const shared = endsWithTheApp();
+  if (leaving) await sendBeforeLeaving(leaving);
   if (!navigator.onLine) letSignInGo(true);
   const enough = window.setTimeout(() => letSignInGo(true), LEAVE_MS);
   try {
@@ -151,6 +157,7 @@ export async function signOut(): Promise<void> {
     doneLeaving();
     letSignInGo(false);
   }
+  if (leaving && shared) clearDraft(leaving);
   setStaySignedIn(true);
 }
 
@@ -161,6 +168,9 @@ export async function signOut(): Promise<void> {
  */
 export async function signOutEverywhere(): Promise<void> {
   if (!navigator.onLine) throw new SignInError('network', 'offline');
+  const leaving = savedUserId();
+  const shared = endsWithTheApp();
+  if (leaving) await sendBeforeLeaving(leaving);
   try {
     const putPushBack = await stopPushEverywhere().catch((error: unknown) => { throw new SignInError('network', String((error as { message?: string }).message ?? error)); });
     const { error } = await supabase().auth.signOut({ scope: 'global' });
@@ -172,6 +182,7 @@ export async function signOutEverywhere(): Promise<void> {
   } finally {
     doneLeaving();
   }
+  if (leaving && shared) clearDraft(leaving);
   setStaySignedIn(true);
 }
 

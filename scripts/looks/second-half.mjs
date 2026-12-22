@@ -44,8 +44,8 @@ export const secondHalf = [
   ['quran-reader-tracked', '/dev/quran/read?track=1'],
   ['quran-ayah-sheet', '/dev/quran/share'],
   ['quran-ayah-words', '/dev/quran/share', [['click', 'tab', 'Word by word']]],
-  ['quran-memorise', '/dev/quran/memorise?page=604', [['click', 'button', 'Reveal ayah 112:1']]],
-  ['quran-memorise-words', '/dev/quran/memorise?page=604', [['click', 'tab', 'By word'], ['click', 'button', 'Reveal word 1 of ayah 112:1']]],
+  ['quran-memorise', '/dev/quran/memorise?page=604', [['click', 'button', /^Reveal (ayah 112:1|Al-Ikhlas, ayah 1)$/]]],
+  ['quran-memorise-words', '/dev/quran/memorise?page=604', [['click', 'tab', 'By word'], ['click', 'button', /^Reveal word 1 of (ayah 112:1|Al-Ikhlas, ayah 1)$/]]],
   ['quran-focus', '/dev/quran-focus'],
   ['quran-focus-journal', '/dev/quran-focus', [['open', 'Qur’an journal']]],
   ['quran-focus-card', '/dev/quran-focus', [['click', 'button', 'Start reading']]],
@@ -54,7 +54,7 @@ export const secondHalf = [
   ['learn-course-forms', L + 'grow/learn/course', [['open', 'Study plan'], ['open', 'Log study'], ['open', 'Change study days'], ['open', 'Milestones']]],
   ['learn-course-error', L + 'grow/learn/course', [['click', 'checkbox', 'Lesson 3']]],
   ['learn-course-long', L + 'grow/learn/course?long'],
-  ['learn-add', L + 'grow/learn', [['open', 'Add a course']]],
+  ['learn-add', L + 'grow/learn/add'],
   ['learn-empty', L + 'grow/learn?state=empty'],
   ['learn-loading', L + 'grow/learn?state=loading'],
   ['learn-failed', L + 'grow/learn?state=error'],
@@ -71,7 +71,7 @@ export const secondHalf = [
   ['money-goals-open', L + 'grow/money/goals', [['open', 'Emergency fund'], ['open', 'Add a goal']]],
   ['money-goals-empty', L + 'grow/money/goals?state=empty'],
   ['money-zakat', L + 'grow/money/zakat'],
-  ['money-zakat-result', L + 'grow/money/zakat', [['fill', 'Savings to check (₦)', '5000000'], ['fill', 'Price per gram of silver (₦)', '1500'], ['fill', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
+  ['money-zakat-result', L + 'grow/money/zakat', [['fill', /^(How much have you saved\?|Savings to check \(₦\))$/, '5000000'], ['fill', /^(Today’s price for 1|Price per) gram of silver/, '1500'], ['fill if shown', 'Price source', 'Sample price list'], ['click', 'button', 'Check zakat']]],
   // Leave and grace, missed days, donations, certificates, seasons, story, feed
   ['grace', L + 'grace'],
   ['grace-pick', L + 'grace', [['click', 'button', 'Take a leave day']]],
@@ -166,6 +166,8 @@ export async function runSteps(page, steps = []) {
     if (kind === 'click') await page.getByRole(a, { name: b }).first().click({ timeout: 5000 });
     else if (kind === 'open') await page.locator('details:not([open]) > summary', { hasText: a }).first().click({ timeout: 5000 });
     else if (kind === 'fill') await page.locator('input, select, textarea').and(page.getByLabel(a)).first().fill(b, { timeout: 5000 });
+    // A field one side of the comparison no longer has.
+    else if (kind === 'fill if shown') { if (await page.getByLabel(a).count()) await runSteps(page, [['fill', a, b]]); }
     else throw new Error('Unknown step ' + kind);
   }
   if (steps.length) await page.waitForTimeout(250);

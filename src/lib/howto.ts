@@ -21,7 +21,7 @@ export const HOWTOS: readonly HowTo[] = [
   { id: '03-goals', title: 'Setting goals', seconds: 43.0, admins: false },
   { id: '04-missed-a-day', title: 'Missed a day', seconds: 42.5, admins: false },
   { id: '05-i-slept-off', title: 'I slept off', seconds: 40.2, admins: false },
-  { id: '06-buddy-family', title: 'Buddy Family and Community', seconds: 45.0, admins: false },
+  { id: '06-buddy-family', title: 'Family and Community', seconds: 45.0, admins: false },
   { id: '07-admin-daily-round', title: 'Admin: the daily round', seconds: 46.8, admins: true },
   { id: '08-admin-members', title: 'Admin: managing members', seconds: 36.8, admins: true },
 ];

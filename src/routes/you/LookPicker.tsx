@@ -7,7 +7,7 @@ import s from './LookPicker.module.css';
 
 const labels: Record<LookChoice, string> = { plain: 'Plain', dawn: 'Dawn', dusk: 'Dusk', auto: 'Auto' };
 const descriptions: Record<LookChoice, string> = {
-  plain: 'The original look.',
+  plain: 'Simple and light.',
   dawn: 'Warm light and a sunrise sky.',
   dusk: 'Deep purple and a dusk sky.',
   auto: 'Dawn from Fajr, Dusk from Maghrib.',
@@ -32,7 +32,7 @@ export function LookPicker() {
   if (!looksEnabled) return null;
   return (
     <section className={section.section} aria-labelledby="settings-look">
-      <h2 id="settings-look">Look</h2>
+      <h3 id="settings-look">Look</h3>
       <p className={section.help}>Your choice is saved on this device.</p>
       <div ref={grid} className={s.choices} role="radiogroup" aria-labelledby="settings-look" data-pill={(motion && box) ? '' : undefined}>
         {motion && box && (

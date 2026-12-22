@@ -27,7 +27,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(start.getByRole('button', { name: 'What’s weighing on you today?' })).toBeVisible();
     const win = page.getByRole('article').filter({ hasText: 'Yusuf' });
     await expect(win.getByText('Green belt · Al-Noor · 3 Dec')).toBeVisible();
-    await expect(win.getByText('You and 11 others said MashaAllah')).toBeVisible();
+    await expect(win.getByText('You and 11 others said Maa shaa Allaah')).toBeVisible();
     await expect(win.getByRole('button', { name: '6 comments' })).toBeVisible();
     await expect(win.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
     await expect(win.getByText('MashaAllah, that’s the push I needed.')).toBeVisible();
@@ -46,3 +46,21 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(page).toHaveURL(/\/dev\/community\/new\?kind=wins$/);
   });
 }
+
+test('SPELLING: the four buttons and the line above stay on one line each on a narrow phone', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== '390', 'it sets its own widths');
+  for (const width of [360, 375, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/dev/community');
+    const win = page.getByRole('article').filter({ hasText: 'Yusuf' });
+    await expect(win.getByRole('button', { name: 'Maa shaa Allaah' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const words of [win.getByRole('button', { name: 'Maa shaa Allaah' }).locator('span'), win.getByText('You and 11 others said Maa shaa Allaah')]) {
+      const lines = await words.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getClientRects().length; });
+      expect(lines, `${width}`).toBe(1);
+    }
+    const tops = await win.getByRole('button', { name: /^(Maa shaa Allaah|Comment|Share|Saved)$/ }).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(new Set(tops).size, `${width}: one row`).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

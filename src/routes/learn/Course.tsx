@@ -1,8 +1,9 @@
+import { notLoaded } from '../../lib/loaded';
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, Hero, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
-import { courseDate, courseProgress, courseSchedule, courseWeek, courseWeekdays, learnWrite, readStudyPlan, useLearn, type Course, type Lesson, type StudyDay } from '../../lib/learn';
+import { LoadError, Button, ButtonLink, FieldHelp, Hero, Row, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { courseDate, courseLink, courseProgress, courseSchedule, courseWeek, courseWeekdays, learnWrite, readStudyPlan, useLearn, type Course, type Lesson, type StudyDay } from '../../lib/learn';
 import { Field, LearnForm, ScheduleFields, type Save } from './Forms';
 import { scheduleArgs, value } from './formValues';
 import s from './Learn.module.css';
@@ -16,6 +17,7 @@ function CoursePlan({ plan, today, course, save }: { plan: StudyDay[]; today: st
   const minLogDate = new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10);
   const earliest = course.starts_on > minLogDate ? course.starts_on : minLogDate;
   const [logDate, setLogDate] = useState(today);
+  const [breakStarts, setBreakStarts] = useState('');
   return (
     <details className={s.detail}>
       <summary>Study plan</summary>
@@ -52,10 +54,10 @@ function CoursePlan({ plan, today, course, save }: { plan: StudyDay[]; today: st
         <details className={s.detail}><summary>Add a provider break</summary>
           <LearnForm button="Save break" onSave={async (data) => { await save('add_learn_break', { p_starts_on: value(data, 'starts'), p_ends_on: value(data, 'ends') }); }}>
             <Field label="First day off" help="Study commitments during the provider’s break are excused.">
-              {(id) => <input id={id} name="starts" type="date" min={today} required />}
+              {(id) => <input id={id} name="starts" type="date" min={today} value={breakStarts} onChange={(event) => setBreakStarts(event.target.value)} required />}
             </Field>
             <Field label="Last day off" help="The last excused date before your course starts back up.">
-              {(id) => <input id={id} name="ends" type="date" min={today} required />}
+              {(id) => <input id={id} name="ends" type="date" min={breakStarts || today} required />}
             </Field>
           </LearnForm>
         </details>
@@ -70,6 +72,7 @@ export function CourseView({ course, base, today, plan, save }: {
   const { next, percent, lessons } = courseProgress(course);
   const [changed, setChanged] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const link = courseLink(course.provider);
   const { hash } = useLocation();
   const schedule = courseSchedule(course);
   const last = lessons.reduce((date, lesson) => lesson.study_on > date ? lesson.study_on : date, course.starts_on);
@@ -112,11 +115,12 @@ export function CourseView({ course, base, today, plan, save }: {
   );
   return (
     <>
-      <SubHeader title={course.title} subline={[weeks + (weeks === 1 ? ' week' : ' weeks'), course.provider].filter(Boolean).join(' · ')} backTo={base} />
+      <SubHeader title={course.title} subline={[weeks + (weeks === 1 ? ' week' : ' weeks'), link ? link.hostname.replace(/^www\./, '') : course.provider].filter(Boolean).join(' · ')} backTo={base} />
       <div className={s.body}>
-        <div className={s.courseHero}><Hero label={'Week ' + week + ' of ' + weeks} tint="learn" value={percent} unit="%" progress={percent}
+        <div className={s.courseHero}><Hero label={'Week ' + week + ' of ' + weeks} tint="learn" tone="good" value={percent} unit="%" progress={percent}
           progressLabel="Course completion" line={[pace, rhythm && 'Study days ' + rhythm].filter(Boolean).join(' · ')}>
           {next && <Button onClick={() => bringIntoView(lessonId(next))}>Continue: {next.title}</Button>}
+          {link && <a className={s.open} href={link.href} target="_blank" rel="noreferrer">Open the course site</a>}
         </Hero></div>
         <div className={s.grid}>
           <section className={s.lookPanel}>
@@ -165,8 +169,11 @@ export function Component() {
     await Promise.all([client.invalidateQueries({ queryKey: learn.queryKey }), client.invalidateQueries({ queryKey })]);
     return result;
   };
+  if (notLoaded(learn) || (course && notLoaded(plan))) return <div className={s.body}><LoadError what="your course" reads={[learn, plan]} /></div>;
   if (learn.isPending || (course && plan.isPending)) return <div className={s.body}><ScreenSkeleton label="Loading your course" hero={false} rows={5} /></div>;
-  if (learn.isError || plan.isError) return <p className={s.body} role="alert">Could not load your course.</p>;
-  if (!course || !learn.data) return <><SubHeader title="Course unavailable" backTo="/grow/learn" /><p className={s.body}>This course couldn’t be found.</p></>;
+  if (!course || !learn.data) return (
+    <><SubHeader title="Course" backTo="/grow/learn" />
+      <div className={s.body}><p>We couldn’t find that course.</p><div className={s.actions}><ButtonLink variant="secondary" to="/grow/learn">Back to Learn</ButtonLink></div></div></>
+  );
   return <CourseView key={course.id} course={course} today={learn.data.today} plan={plan.data ?? []} base="/grow/learn" save={save} />;
 }
