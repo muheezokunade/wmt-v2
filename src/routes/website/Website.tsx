@@ -66,7 +66,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         </p>
         <h2>Who you do it with</h2>
         <p>
-          You join a family of ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
+          You join a family of up to ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
         </p>
         <h2>Who runs it</h2>
         <p>We Move Tomorrow is run by Muheez, with about 80 members today.</p>
@@ -89,7 +89,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         <ol className={s.three}>
           <li>Pick your daily actions.</li>
           <li>Tick them off by 11pm.</li>
-          <li>Your family of ten keeps you going.</li>
+          <li>Your family of up to ten keeps you going.</li>
         </ol>
         <InfoSection photo="day" title="Your day" id="day">
           Choose small daily actions across faith, health, learning and work.
