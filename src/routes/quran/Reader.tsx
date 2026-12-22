@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -658,8 +659,8 @@ export function Component() {
 
   if (!reader.data || (!tracked && !browsePage && place.isPending)) return <>
     <SubHeader title="Mushaf" backTo={backTo} />
-    <div className={s.reader}>{reader.isError
-      ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
+    <div className={s.reader}>{notLoaded(reader)
+      ? <LoadError what="your reader" reads={[reader]} />
       : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
