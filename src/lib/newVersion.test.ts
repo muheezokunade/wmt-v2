@@ -12,7 +12,7 @@ describe('CSS that went with a deploy', () => {
     expect(reloaded).toBe(1);
     expect(event.defaultPrevented).toBe(true);
     // BOOT-RECOVERY: before the first screen it fails instead, and index.html decides.
-    document.body.innerHTML = '<div id="root"></div>';
+    document.body.innerHTML = '<div id="root"><a href="#root">Skip to content</a></div>';
     const early = new Event('vite:preloadError', { cancelable: true });
     window.dispatchEvent(early);
     expect(reloaded).toBe(1);
