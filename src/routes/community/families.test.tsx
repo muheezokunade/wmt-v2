@@ -134,15 +134,15 @@ describe('Family space (D-07)', () => {
   it('tells a member without a family that one is coming', async () => {
     const view = renderApp('/community/family');
     view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
-    expect(await screen.findByText("We'll match you with a buddy family within 24 hours.")).toBeTruthy();
+    expect(await screen.findByText("We'll match you with a family within 24 hours.")).toBeTruthy();
   });
 
   it('QA-1g: tells an owner or admin without a family where every family is', async () => {
     for (const role of ['owner', 'admin'] as const) {
       const view = renderApp('/community/family', { spaces: [{ ...TEST_SPACE, role }] });
       view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
-      expect((await screen.findByText(/You're not in a Buddy Family/)).textContent)
-        .toBe("You're not in a Buddy Family. Admins can see every family in Admin › Families.");
+      expect((await screen.findByText(/You're not in a family/)).textContent)
+        .toBe("You're not in a family. Admins can see every family in Admin › Families.");
       expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
       view.unmount();
@@ -153,7 +153,7 @@ describe('Family space (D-07)', () => {
 describe('Building families (D-07, owners and admins)', () => {
   it('is closed to members', async () => {
     renderApp('/admin/families');
-    expect(await screen.findByText('Only the Space owner and admins can build families.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can build families.')).toBeTruthy();
   });
 
   it('lets an admin create a family, add a member and pair buddies', async () => {

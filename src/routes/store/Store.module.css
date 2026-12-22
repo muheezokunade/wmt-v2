@@ -33,10 +33,13 @@
 .picture { display: grid; place-items: center; align-content: center; gap: 8px; aspect-ratio: 1; margin-bottom: 10px; border-radius: var(--look-card-radius, var(--radius-button)); background: var(--chip); color: var(--ink-muted); font-size: var(--fs-small); }
 .picture svg { width: 52%; height: auto; overflow: visible; }
 .picture path { stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.photo { position: relative; display: block; }
+.gone > svg { opacity: .5; }
+.soldOut { position: absolute; left: 8px; top: 8px; padding: 4px 10px; border-radius: var(--radius-pill); background: var(--ink); color: var(--look-base, var(--surface)); font-size: var(--fs-small); line-height: 1rem; font-weight: 600; }
 .cardName { display: block; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 600; overflow-wrap: anywhere; }
 .cardLine { display: block; margin-top: 2px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); overflow-wrap: anywhere; }
 .cardPrice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
-.tag { padding: 3px 8px; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font-size: var(--fs-small); line-height: 1rem; font-weight: 600; }
+.tag { white-space: nowrap; padding: 3px 8px; border-radius: var(--radius-pill); background: var(--chip); color: var(--ink); font-size: var(--fs-small); line-height: 1rem; font-weight: 600; }
 
 .product { display: grid; gap: 22px; }
 @media (min-width: 820px) { .product { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; } .bigPicture { position: sticky; top: 88px; } }

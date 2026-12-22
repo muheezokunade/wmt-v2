@@ -22,17 +22,17 @@ export function Component() {
   const asking = list.filter((x) => x.charging === 'waiting').length;
   return (
     <>
-      <SubHeader title="All Spaces" subline={note ? undefined : 'Counts only, never what people write'} backTo="/you" />
+      <SubHeader title="All groups" subline={note ? undefined : 'Counts only, never what people write'} backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
         {note && <p className={s.empty}>{note}</p>}
         {!note && !spaces.data && (open.isError || spaces.isError) && (
-          <div role="alert"><p className={s.empty}>Couldn’t load the Spaces. Check your connection.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
+          <div role="alert"><p className={s.empty}>Couldn’t load the groups. Check your connection.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
         )}
-        {!note && !spaces.data && !open.isError && !spaces.isError && <ScreenSkeleton label="Loading the Spaces" hero={false} rows={5} />}
+        {!note && !spaces.data && !open.isError && !spaces.isError && <ScreenSkeleton label="Loading the groups" hero={false} rows={5} />}
         {spaces.data && !note && (
           <>
             <p className={s.summary}>
-              {list.length} {list.length === 1 ? 'Space' : 'Spaces'}, {people(list.reduce((n, x) => n + x.members, 0))}{asking ? `. ${asking} asking for a price` : ''}.
+              {list.length} {list.length === 1 ? 'group' : 'groups'}, {people(list.reduce((n, x) => n + x.members, 0))}{asking ? `. ${asking} asking for a price` : ''}.
             </p>
             <ul className={p.list}>
               {list.map((x) => <Item key={x.id} x={x} took={(next) => queryClient.setQueryData(platformKey, next)} />)}
@@ -103,7 +103,7 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
       {doing && (
         <form className={p.form} aria-label={`${says(doing, x).go}: ${x.name}`} onSubmit={(e) => void go(e)} noValidate>
           <p className={p.what}>{says(doing, x).what}</p>
-          <label className={s.label} htmlFor={`${id}-why`}>Reason (the Space’s owner sees it)</label>
+          <label className={s.label} htmlFor={`${id}-why`}>Reason (the group’s owner sees it)</label>
           <input id={`${id}-why`} className={s.input} value={reason} maxLength={300} autoComplete="off" aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-why-e` : undefined} onChange={(e) => setReason(e.target.value)} />
           <FieldError id={`${id}-why-e`}>{problem}</FieldError>
           {error && <p className={s.errors} role="alert">{error}</p>}

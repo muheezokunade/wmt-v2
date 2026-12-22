@@ -226,7 +226,7 @@ export function Component() {
       }
       setNotice(
         paused
-          ? "A tick wasn't saved: that Space is paused, and days don't count while it is."
+          ? "A tick wasn't saved: that group is paused, and days don't count while it is."
           : blockedTick
           ? blockedNotice(owed)
           : result.refused.some((r) => r.reason === 'day_locked')

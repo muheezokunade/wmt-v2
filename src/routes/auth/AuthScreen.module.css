@@ -14,6 +14,10 @@
   background-image: image-set(url('/img/sign-in-1x.webp') 1x, url('/img/sign-in-2x.webp') 2x);
   animation: settle 9s ease-out both;
 }
+/* A wide screen at 1x would stretch the 480 px picture to three times its size (N-136). */
+@media (min-width: 760px) {
+  .photo { background-image: url('/img/sign-in-2x.webp'); }
+}
 @keyframes settle {
   from { transform: scale(1.06); }
   to { transform: scale(1); }

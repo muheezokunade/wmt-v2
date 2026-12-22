@@ -174,7 +174,7 @@ export function Component() {
           {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
           <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
           {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
-          {canCreateSpace && <Row title="Start a Space" subline="Your own people, with your own rules" to="/spaces/new" />}
+          {canCreateSpace && <Row title="Start your own group" subline="Your own people, with your own rules" to="/spaces/new" />}
           <Row title="Membership" subline="Plan, payments and receipts" to="/you/membership" />
           {/* SHOW-REWARDS: one row for both; the medal case opens from the certificates page. */}
           <Row title="Medals and certificates" subline="Every belt and milestone, earned or still ahead" to="/you/certificates" />
@@ -187,8 +187,8 @@ export function Component() {
               <WatchHow id="08-admin-members" label="Watch: managing members (37s)" />
             </div>
           )}
-          {platform && <Row title="All Spaces" subline="Every Space on WMT: prices, pausing" to="/admin/platform" />}
-          {ownerSettings && <Row title="Space settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
+          {platform && <Row title="All groups" subline="Every group on WMT: prices, pausing" to="/admin/platform" />}
+          {ownerSettings && <Row title="Group settings" subline="Its name, rules, price and invite links" to="/admin/space" />}
           {isAdmin && (
             <Row
               title="Members"
@@ -197,7 +197,7 @@ export function Component() {
             />
           )}
           {isAdmin && <Row title="Payments" subline="Membership fees, refunds and exports" to="/admin/payments" />}
-          {isAdmin && <Row title="Families" subline="Build Buddy Families and pair buddies" to="/admin/families" />}
+          {isAdmin && <Row title="Families" subline="Build families and pair buddies" to="/admin/families" />}
           {isAdmin && <Row title="Free days" subline="Eid and other days that don't count" to="/admin/free-days" />}
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}

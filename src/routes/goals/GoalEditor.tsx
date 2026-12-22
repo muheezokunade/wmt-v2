@@ -52,7 +52,7 @@ const WHY: Record<string, string> = {
   needs_an_action: 'Add at least one daily action.',
   month_closed: 'That month has ended, so its goals can no longer change.',
   goal_not_found: 'This goal is no longer there. It may have been dropped.',
-  not_a_member: "You're not a member of this Space.",
+  not_a_member: "You're not a member of this group.",
   invalid: 'Something in the goal was refused. Check the target and the actions.',
   network: 'No connection. Check your internet and try again.',
   edit_window_closed: 'Goals can be changed or dropped only from noon on the last day of the month to noon on the 1st.',

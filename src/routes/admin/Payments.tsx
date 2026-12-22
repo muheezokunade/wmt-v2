@@ -333,7 +333,7 @@ export function Component() {
 
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
-    {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
+    {!allowed ? <p className={s.body}>Only the group owner and admins can see payments.</p>
       : overview.isError ? <p className={s.body} role="alert">Couldn’t load payments. Please try again.</p>
         : overview.data ? <>
           {reconciliation.isError

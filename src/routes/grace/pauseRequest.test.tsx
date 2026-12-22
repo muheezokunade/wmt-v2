@@ -229,7 +229,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {
     renderApp('/admin/pause-requests');
-    expect(await screen.findByText('Only the Space owner and admins can see pause requests.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can see pause requests.')).toBeTruthy();
   });
 });
 
