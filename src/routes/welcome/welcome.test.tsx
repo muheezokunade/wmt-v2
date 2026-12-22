@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
@@ -22,7 +22,13 @@ vi.mock('../../lib/goals', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/goals')>();
   return { ...real, saveGoal: vi.fn().mockResolvedValue('g1'), myGoalTitles: vi.fn().mockResolvedValue([]) };
 });
-beforeEach(() => window.localStorage.clear());
+vi.mock('../../lib/you', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/you')>()),
+  setMyTimeZone: vi.fn().mockResolvedValue('2027-03-11'),
+}));
+const device = vi.hoisted(() => ({ zone: 'Africa/Lagos' as string | null }));
+vi.mock('../../lib/deviceZone', () => ({ deviceTimeZone: () => device.zone }));
+beforeEach(() => { window.localStorage.clear(); device.zone = 'Africa/Lagos'; });
 afterEach(() => vi.clearAllMocks());
 
 const PROFILE: you.Profile = {
@@ -30,11 +36,17 @@ const PROFILE: you.Profile = {
   family_visibility_at: null, deletion_requested_at: null, created_at: '2027-03-10T09:00:00Z',
 };
 
+const RULES: onb.SpaceRules = {
+  standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
+  pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+};
+
 function open(path: string, progress: onb.Onboarding | null, profile: you.Profile = PROFILE, consent: onb.FamilyConsent = { perSpace: true, at: null }) {
   const view = renderApp(path);
   view.queryClient.setQueryData(onb.onboardingKey(TEST_SPACE.id, TEST_USER.id), progress);
   view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), consent);
   view.queryClient.setQueryData(you.profileKey(TEST_USER.id), profile);
+  view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), RULES);
   view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], null);
   return view;
 }
@@ -64,8 +76,10 @@ describe('First 10 days (D-11)', () => {
     expect(screen.getByRole('img', { name: 'Step 1 of 3' })).toBeTruthy();
     // The name is filled from the profile by an effect after the page first draws (Welcome.tsx), so wait
     // for it: read at once, it was '' under CI's load (main and #625, 20 Dec).
-    await waitFor(() => expect((screen.getByLabelText('What should I call you?') as HTMLInputElement).value).toBe('Amina'));
-    expect((screen.getByRole('radio', { name: 'Sister' }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect((screen.getByLabelText('What should we call you?') as HTMLInputElement).value).toBe('Amina'));
+    // M-23: Brother or Sister is already set, so it's said, not asked.
+    expect(screen.getByText(/You’re joining as a/).textContent).toBe('You’re joining as a Sister. Your buddy will be a sister too. Not right? Tell an admin.');
+    expect(screen.queryByRole('radio')).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: /18 or over/ }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
@@ -88,15 +102,67 @@ describe('First 10 days (D-11)', () => {
   it('step 1: name, Brother or Sister, 18 or over', async () => {
     const user = userEvent.setup();
     const view = open('/welcome/1', null);
-    await user.type(await screen.findByLabelText('What should I call you?'), 'Amina');
+    await user.type(await screen.findByLabelText('What should we call you?'), 'Amina');
     await user.click(screen.getByRole('radio', { name: 'Sister' }));
-    expect(screen.getByText(/Your buddy will always be a sister too\. WMT is for members aged 18 and over\./)).toBeTruthy();
+    expect(screen.getByText('Your buddy will be a sister too.')).toBeTruthy();
+    expect(screen.getByText('Tick the box to continue.')).toBeTruthy();
     const next = screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
-    await user.click(screen.getByLabelText("I'm 18 or over."));
+    await user.click(screen.getByLabelText(/I’m 18 or over\./));
     await user.click(next);
     await waitFor(() => expect(onb.saveAboutMe).toHaveBeenCalledWith(TEST_USER.id, 'Amina', 'sister', true));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('step 1 offers this phone\'s time zone and saves it (WELCOME)', async () => {
+    const user = userEvent.setup();
+    device.zone = 'Europe/London';
+    const view = open('/welcome/1', null, { ...PROFILE, first_name: 'Amina', gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z' });
+    expect(((await screen.findByLabelText('Your time zone')) as HTMLSelectElement).value).toBe('Europe/London');
+    expect(screen.getByText(/Your day closes at 11pm on this clock\./)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(you.setMyTimeZone).toHaveBeenCalledWith('Europe/London'));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+  });
+
+  it('step 1 keeps a zone she already chose, and going on after "too soon" still works', async () => {
+    const user = userEvent.setup();
+    device.zone = 'Europe/London';
+    vi.mocked(you.setMyTimeZone).mockRejectedValueOnce(new Error('too_soon'));
+    const view = open('/welcome/1', null, {
+      ...PROFILE, first_name: 'Amina', gender: 'sister', adult_confirmed_at: '2027-03-10T09:00:00Z', time_zone_changed_at: '2027-03-10T09:00:00Z',
+    });
+    const zone = (await screen.findByLabelText('Your time zone')) as HTMLSelectElement;
+    expect(zone.value).toBe('Africa/Lagos');
+    await user.selectOptions(zone, 'Europe/Paris');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/less than 30 days ago/);
+    expect(zone.value).toBe('Africa/Lagos');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/2'));
+    expect(you.setMyTimeZone).toHaveBeenCalledTimes(1);
+  });
+
+  it('step 3: nothing chosen says so on the button (N-18)', async () => {
+    const user = userEvent.setup();
+    open('/welcome/3', { step: 3, focus: ['quran'], blockers: [], completed_at: null });
+    expect(await screen.findByRole('button', { name: 'None of these' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Work swallows the day' }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+  });
+
+  it('step 5 shows the rules this group has now, not fixed words (M-24)', async () => {
+    const view = open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
+    expect(await screen.findByText('80% by 11pm? You’re good.')).toBeTruthy();
+    expect(screen.getByText(/You owe/).textContent).toBe(
+      'You owe a 5-minute voice note by 9am the next morning, and ₦5,000 to a charity you choose, with proof within 72 hours. If it’s late, you can’t tick until it’s done, and days you can’t tick are missed too.',
+    );
+    expect(screen.getByText(/When one of you misses a day, the other sends them a 2-minute voice note\./)).toBeTruthy();
+    act(() => view.queryClient.setQueryData(onb.spaceRulesKey(TEST_SPACE.id), { ...RULES, standard: 70, lockTime: '22:30:00', reflectionMinutes: 0, buddyMinutes: 0, leave: 2 }));
+    expect(await screen.findByText('70% by 10:30pm? You’re good.')).toBeTruthy();
+    expect(screen.getByText(/You owe/).textContent).toMatch(/^You owe ₦5,000 to a charity you choose/);
+    expect(screen.queryByText(/2-minute/)).toBeNull();
+    expect(screen.getByText(/2 leave days a month/)).toBeTruthy();
   });
 
   it('step 4: a starter plan from what you chose; actions start tomorrow', async () => {
@@ -109,6 +175,47 @@ describe('First 10 days (D-11)', () => {
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 7);
     expect(vi.mocked(goals.saveGoal).mock.calls[0]?.[1].month).toBe(`${tomorrow}-01`);
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+  });
+
+  it.each([
+    ['in the middle of a month', '2027-03-10', ['2027-03-01']],
+    ['on 24 December', '2026-12-24', ['2026-12-01']],
+    ['on 25 December', '2026-12-25', ['2026-12-01', '2027-01-01']],
+    ['on 30 December', '2026-12-30', ['2026-12-01', '2027-01-01']],
+    ['on 31 December', '2026-12-31', ['2026-12-01', '2027-01-01']],
+    ['on 1 January', '2027-01-01', ['2027-01-01']],
+    ['8 days from the end of a 28-day February', '2027-02-21', ['2027-02-01']],
+    ['in the last 7 days of a 28-day February', '2027-02-22', ['2027-02-01', '2027-03-01']],
+  ])('FIRST-DAY: the months for a starter plan that starts %s', (_, tomorrow, months) => {
+    expect(onb.starterMonths(tomorrow)).toEqual(months);
+  });
+
+  describe('FIRST-DAY: joining on 30 December', () => {
+    const DEC = ["2026-12-01 Read Qur'an every day", '2026-12-01 Walk every day', '2026-12-01 Sleep earlier'];
+    /** Joins with these goals already there, taps "Looks good", and returns what was saved, in order. */
+    async function join(already: Record<string, string[]>) {
+      vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-30T20:00:00Z'));
+      vi.mocked(goals.myGoalTitles).mockImplementation(async (_space, _user, month) => already[month] ?? []);
+      try {
+        const view = open('/welcome/4', { step: 4, focus: ['fitness', 'quran'], blockers: [], completed_at: null });
+        await userEvent.click(await screen.findByRole('button', { name: 'Looks good' }));
+        await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/5'));
+        return vi.mocked(goals.saveGoal).mock.calls.map(([, goal]) => `${goal.month} ${goal.title}`);
+      } finally {
+        vi.mocked(Date.now).mockRestore();
+        vi.mocked(goals.myGoalTitles).mockResolvedValue([]);
+      }
+    }
+    it('saves the plan for December and January', async () => {
+      expect(await join({})).toEqual([...DEC, ...DEC.map((x) => x.replace('2026-12', '2027-01'))]);
+    });
+    it('after a retry, saves only what is missing', async () => {
+      expect(await join({ '2026-12-01': ["Read Qur'an every day", 'Walk every day', 'Sleep earlier'], '2027-01-01': ['Walk every day'] }))
+        .toEqual(["2027-01-01 Read Qur'an every day", '2027-01-01 Sleep earlier']);
+    });
+    it('leaves a January she has already planned as it is', async () => {
+      expect(await join({ '2027-01-01': ['Finish my degree', 'Walk every day'] })).toEqual(DEC);
+    });
   });
 
   // QA-1a (#27, 19 Dec): Today showed only the 5 salah in Tomorrow's plan until a reload.
@@ -144,9 +251,9 @@ describe('First 10 days (D-11)', () => {
   it('step 5: the covenant needs the box ticked', async () => {
     const user = userEvent.setup();
     open('/welcome/5', { step: 5, focus: [], blockers: [], completed_at: null });
-    const commit = (await screen.findByRole('button', { name: "I commit, bi'idhnillah" })) as HTMLButtonElement;
+    const commit = (await screen.findByRole('button', { name: 'I commit, bi’idhnillah' })) as HTMLButtonElement;
     expect(commit.disabled).toBe(true);
-    await user.click(screen.getByLabelText("I've read the commitment and accept the WMT rules."));
+    await user.click(screen.getByLabelText('I’ve read the commitment and accept the WMT rules.'));
     await user.click(commit);
     await waitFor(() => expect(onb.acceptCovenant).toHaveBeenCalledWith(TEST_SPACE.id));
   });
@@ -181,7 +288,7 @@ describe('First 10 days (D-11)', () => {
     expect((await screen.findByRole('dialog', { name: 'Your day on Today' })).querySelector('video')?.getAttribute('src')).toBe('/howto/02-today.mp4');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Your day on Today' })).toBeNull());
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue to the manifesto' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/welcome/manifesto'));
     expect(await screen.findByRole('heading', { level: 1, name: 'The WMT Manifesto' }, { timeout: 5_000 })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Step 6 of 6' })).toBeTruthy();
