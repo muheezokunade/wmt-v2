@@ -99,3 +99,29 @@ Made-up people, on a local copy. Three sizes (390, 820, 1440) and three looks (P
 | Name | What to work on |
 |---|---|
 | ![](join-answers/name.png) | ![](join-answers/focus.png) |
+
+## Members: who hasn't accepted the rules yet (`c9-rules-filter`)
+
+The filter "Rules not accepted", with its number, and the same words on each person's line.
+
+**390**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](rules-filter/members-390-plain.png) | ![](rules-filter/members-390-dawn.png) | ![](rules-filter/members-390-dusk.png) |
+
+**820**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](rules-filter/members-820-plain.png) | ![](rules-filter/members-820-dawn.png) | ![](rules-filter/members-820-dusk.png) |
+
+**1440**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](rules-filter/members-1440-plain.png) | ![](rules-filter/members-1440-dawn.png) | ![](rules-filter/members-1440-dusk.png) |
+
+**When the list can't be loaded**
+
+![](rules-filter/couldnt-load-390-plain.png)
