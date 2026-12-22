@@ -24,7 +24,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
 } {
   const { store, sender } = useOfflineNow();
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState<{ left: WaitingItem[]; done: () => void; onFailed?: (error: unknown) => void } | null>(null);
+  const [asking, setAsking] = useState<{ left: WaitingItem[] | null; done: () => void; onFailed?: (error: unknown) => void } | null>(null);
 
   const go = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
@@ -42,7 +42,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
     }
   }, [store, end]);
 
-  /** What the server still doesn't have after a last try, or none. */
+  /** What the server still doesn't have after a last try, or none. Fails when the phone can't say. */
   const trySending = useCallback(async (): Promise<WaitingItem[]> => {
     if (!store) return [];
     const waiting = async () => (await readBox(store)).waiting;
@@ -55,13 +55,9 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
 
   const leave = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
-    let left: WaitingItem[] = [];
-    try {
-      left = await trySending();
-    } catch {
-      // The store can't be read. Nothing can be sent from it, or said about it; signing out must still work.
-    }
-    if (left.length) { setAsking({ left, done, onFailed }); setBusy(false); return; }
+    // null: the store can't be read. That isn't "nothing waiting": she is told, and can still sign out.
+    const left = await trySending().catch(() => null);
+    if (left === null || left.length) { setAsking({ left, done, onFailed }); setBusy(false); return; }
     await go(done, onFailed);
   }, [go, trySending]);
 
@@ -76,14 +72,15 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
 
 /** "3 things haven't been sent": what they are, and what signing out now would do. */
 export function UnsentSheet({ left, busy, onStay, onTryAgain, onLeave }: {
-  left: WaitingItem[]; busy: boolean; onStay: () => void; onTryAgain: () => void; onLeave: () => void;
+  /** null: this phone couldn't say. */
+  left: WaitingItem[] | null; busy: boolean; onStay: () => void; onTryAgain: () => void; onLeave: () => void;
 }) {
   const offline = useNoConnection();
   const SHOWN = 4;
   return (
-    <Sheet title={unsentTitle(left.length)} closeLabel="Stay signed in" onClose={onStay}>
-      <p className={s.lead}>{unsentText(left.length, offline)}</p>
-      <ul className={s.items}>
+    <Sheet title={left ? unsentTitle(left.length) : 'We couldn’t check what’s been sent'} closeLabel="Stay signed in" onClose={onStay}>
+      <p className={s.lead}>{left ? unsentText(left.length, offline) : 'Something you did may still be only on this phone. If you sign out now, it’s lost.'}</p>
+      {left && <ul className={s.items}>
         {left.slice(0, SHOWN).map((w) => (
           <li key={w.id}>
             <span className={s.name}>{itemName(w)}</span>
@@ -91,10 +88,10 @@ export function UnsentSheet({ left, busy, onStay, onTryAgain, onLeave }: {
           </li>
         ))}
         {left.length > SHOWN && <li><span className={s.note}>and {left.length - SHOWN} more</span></li>}
-      </ul>
+      </ul>}
       <div className={s.actions}>
-        {!offline && <Button block disabled={busy} onClick={onTryAgain}>{busy ? 'Sending…' : 'Try sending again'}</Button>}
-        <HoldButton block variant="soft" disabled={busy} onConfirm={onLeave}>{`Sign out and lose ${left.length === 1 ? 'it' : 'them'}`}</HoldButton>
+        {(!offline || !left) && <Button block disabled={busy} onClick={onTryAgain}>{!left ? 'Check again' : busy ? 'Sending…' : 'Try sending again'}</Button>}
+        <HoldButton block variant="soft" disabled={busy} onConfirm={onLeave}>{left ? `Sign out and lose ${left.length === 1 ? 'it' : 'them'}` : 'Sign out anyway'}</HoldButton>
       </div>
     </Sheet>
   );
