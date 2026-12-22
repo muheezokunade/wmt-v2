@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: The move's dates are checked before anything runs
+        run: bash scripts/migration/check-dates.test.sh
       - uses: supabase/setup-cli@v1
         with:
           version: 2.122.1
