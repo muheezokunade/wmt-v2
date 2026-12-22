@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Sheet } from '../../components/ui';
-import type { Family, FamilyMember } from '../../lib/families';
+import { adminName, type Family, type FamilyMember } from '../../lib/families';
 import s from './Admin.module.css';
 
 const FULL = 10;
