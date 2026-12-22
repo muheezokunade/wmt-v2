@@ -629,7 +629,8 @@ export function ActionEditor({
     </>
   );
   // M-32: a new action asks two things. What is already set is said on the closed row, so nothing is hidden.
-  const [more, setMore] = useState(false);
+  // On a change request (no Done) they're open from the start: any of them may be what she wants changed.
+  const [more, setMore] = useState(!onDone);
   const set = [
     cleanTarget(action.target),
     action.anchor === 'any_time' ? null : action.anchor === 'at_time' ? 'At a time' : ANCHORS.find((a) => a.id === action.anchor)?.label,
