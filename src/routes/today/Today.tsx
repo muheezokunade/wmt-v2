@@ -96,6 +96,8 @@ function writeFlag(key: string, on: boolean) {
 const SISTER_LINE = 'Not praying these days? Remember Allaah at this time and tick it.';
 
 // D-16: where the prayers sit on the arc before the member has set a city (labels only, no times).
+/** B-02: the longest Today waits for the missed-day notice before it shows the day without it. */
+const MISSED_WAIT_MS = 1_500;
 const ROUGH_PRAYER_HOURS: Record<PrayerKey, number> = { fajr: 5.4, dhuhr: 13, asr: 16.25, maghrib: 18.5, isha: 20 };
 const hoursOf = (t: PrayerTimes): PrayerHours => ({
   fajr: toHours(t.fajr), dhuhr: toHours(t.dhuhr), asr: toHours(t.asr), maghrib: toHours(t.maghrib), isha: toHours(t.isha),
@@ -304,7 +306,18 @@ export function Component() {
   const afterIsha = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= (prayers ? prayers.isha : 20);
   const bonus = afterIsha ? (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done })) : [];
 
-  if (!data) {
+  // B-02: yesterday was missed, so its notice belongs at the top. Wait a moment for it, so it doesn't push the list down
+  // under her thumb when it comes.
+  const missedLoading = data?.yesterday?.status === 'missed' && missItems.failureCount === 0 && missItems.fetchStatus !== 'paused'
+    && (missItems.isPending || sleptOff.isLoading);
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  useEffect(() => {
+    if (!missedLoading) return undefined;
+    const id = window.setTimeout(() => setWaitedEnough(true), MISSED_WAIT_MS);
+    return () => window.clearTimeout(id);
+  }, [missedLoading]);
+
+  if (!data || (missedLoading && !waitedEnough)) {
     return (
       <>
         <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
@@ -385,7 +398,11 @@ export function Component() {
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
   // with D-13 and D-11.
   const cards: Card[] = [];
-  const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  // "Your buddy", above the list, already says when a note is due to them. The one card is for the rest first.
+  const besidesBuddy = (missItems.data ?? []).filter((i) => !(i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy?.userId));
+  const anyMiss = missCard(missItems.data ?? [], data.time_zone, now);
+  const ownCard = missCard(besidesBuddy, data.time_zone, now);
+  const miss = anyMiss?.blocked ? anyMiss : (ownCard ?? anyMiss);
   // D-15: the Voice note quick action opens the next open voice-note item, or the recorder.
   const nextVoice = (missItems.data ?? [])
     .filter((i) => i.status === 'open' && i.kind !== 'donation')
@@ -525,6 +542,34 @@ export function Component() {
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
   const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
+  // B-02: a missed day has a deadline, so its notice goes under the header, not under the whole list.
+  const dueSoon = Boolean(card && !urgent && ownCard && card.id === `miss:${ownCard.to}`);
+
+  const nextStep = card && (
+    <section className={dueSoon ? s.dueCard : s.card} aria-label={dueSoon ? 'Missed day' : 'Next step'}>
+      <p className={s.cardText}>{card.text}</p>
+      <div className={s.cardActions}>
+        {card.action?.to ? (
+          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+        ) : card.action ? (
+          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+        ) : null}
+        {sleptOffDay && card.id.startsWith('miss:') && userId && (
+          <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
+        )}
+        <Button
+          variant="soft"
+          onClick={() => {
+            hideForToday(data.day, card.id);
+            setHidden((h) => [...h, card.id]);
+          }}
+        >
+          Later
+        </Button>
+      </div>
+      {card.howto && <WatchHow id={card.howto} />}
+    </section>
+  );
 
   const status = locked
     ? 'Locked'
@@ -562,6 +607,20 @@ export function Component() {
         }
       />
       <div className={s.body}>
+        {/* B-02: what has a deadline comes first, right under the header. The only ink button on the screen is the
+            way back to ticking. */}
+        {card && urgent && (
+          <section className={s.alert} aria-label="Ticking is paused">
+            <p className={s.alertText}>{card.text}</p>
+            {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
+            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
+              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
+            )}
+            {card.howto && <WatchHow id={card.howto} />}
+          </section>
+        )}
+        {dueSoon && nextStep}
+
         <section data-sky-end="" ref={skyEnd} className={s.hero} aria-label={`Your day from 5am to the ${lockLabel} lock`}>
           {preview ? (
             // D-16: tomorrow on the arc: its actions as open dots and the five prayers, timed once a city is set.
@@ -634,20 +693,6 @@ export function Component() {
             {notice}
           </p>
         )}
-
-        {/* UI audit finding 1: the list comes straight after the hero. The only ink button on the
-            screen is the way back to ticking, as one slim alert right above the list. */}
-        {card && urgent && (
-          <section className={s.alert} aria-label="Ticking is paused">
-            <p className={s.alertText}>{card.text}</p>
-            {card.action && <ButtonLink to={card.action.to ?? '/today'}>{card.action.label}</ButtonLink>}
-            {sleptOffDay && (card.id.startsWith('miss:') || card.id === 'overdue') && userId && (
-              <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} variant="secondary" />
-            )}
-            {card.howto && <WatchHow id={card.howto} />}
-          </section>
-        )}
-
 
         <div className={s.list} ref={listRef}>
           {preview && tmr ? (
@@ -863,31 +908,7 @@ export function Component() {
         </div>
 
         {/* Everything else waits under the list: the next step (no ink button), the week, quick actions. */}
-        {card && !urgent && (
-          <section className={s.card} aria-label="Next step">
-            <p className={s.cardText}>{card.text}</p>
-            <div className={s.cardActions}>
-              {card.action?.to ? (
-                <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
-              ) : card.action ? (
-                <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
-              ) : null}
-              {sleptOffDay && card.id.startsWith('miss:') && userId && (
-                <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
-              )}
-              <Button
-                variant="soft"
-                onClick={() => {
-                  hideForToday(data.day, card.id);
-                  setHidden((h) => [...h, card.id]);
-                }}
-              >
-                Later
-              </Button>
-            </div>
-            {card.howto && <WatchHow id={card.howto} />}
-          </section>
-        )}
+        {card && !urgent && !dueSoon && nextStep}
 
         {/* QA-1e: not before she's had a full week. */}
         {week.data && hadFullWeek(week.data, firstDay.data) && (

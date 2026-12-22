@@ -23,6 +23,14 @@
 .beltDot::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 10px; transform: translate(-50%, -50%); border-radius: 1px; background: inherit; border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
 
 .card { margin-top: 30px; display: flex; flex-direction: column; gap: 12px; }
+/* B-02: a missed day's notice, under the header. */
+.dueCard { margin-top: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; border-radius: 4px; background: var(--tint-money, var(--chip)); }
+.dueCard .cardText { text-align: start; }
+/* The thing that's due is the wide button; with "I slept off" there too, it has the first row to itself. */
+.dueCard .cardActions { display: flex; flex-wrap: wrap; }
+.dueCard .cardActions > * { flex: 1 1 0; white-space: nowrap; }
+.dueCard .cardActions > :first-child { flex-grow: 2; }
+.dueCard .cardActions:has(> :nth-child(3)) > :first-child { flex-basis: 100%; }
 .cardText { margin: 0; font-size: 0.9375rem; line-height: 1.375rem; text-align: center; text-wrap: balance; }
 .cardActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .cardActions:has(> :only-child) { grid-template-columns: 1fr; }
@@ -147,7 +155,7 @@
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div { padding: .625rem .25rem; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .stats > div + div { border-left: 1px solid var(--look-glass-line); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .statValue { font-weight: 300; font-size: min(1.625rem, 7vw); gap: 6px; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert {
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.alert, .dueCard) {
   background: var(--look-alert);
   box-shadow: inset 0 0 0 1px var(--look-alert-border);
   border-radius: var(--look-card-radius);
@@ -171,7 +179,7 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { margin-top: 18px; padding: 0 .875rem .5rem; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .alert { margin-top: 0; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) :is(.alert, .dueCard) { margin-top: 0; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .alert > :is(a, button) { flex: 1 1 100%; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .quickIcon {
   background: var(--look-round);

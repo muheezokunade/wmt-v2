@@ -30,6 +30,7 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
  * (nothing talks to Supabase). D-16: ?new is a brand-new member's first day (no actions today, no
  * family yet, tomorrow's plan); add &nocity for one who hasn't set a prayer city. D-18:
  * /dev/today/close is Close your day with sample past entries (voice notes don't play here).
+ * B-02: ?due is my own missed day, with the voice note due tomorrow at 9am.
  * D-21: ?slept&overdue offers "I slept off"; /dev/today/slept-off/<yesterday> is the reopened day.
  * OVERDUE-UX: ?fee is the membership fee past its grace, with payments off.
  * PLACE-ACTIONS: ?moved is a moved member with eight "Any time" actions (the Place your actions card).
@@ -239,7 +240,8 @@ export function TodayPreview() {
     const params = new URLSearchParams(window.location.search);
     qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
+      params.has('due') ? items.filter((i) => i.kind === 'reflection_note').map((i) => ({ ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }))
+        : params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
