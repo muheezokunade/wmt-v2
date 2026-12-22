@@ -42,6 +42,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await noViolations(page);
     if (phone) {
       await expect(donation).toBeHidden();
+      await expect(page.getByText('Undo a missed day')).toBeHidden(); // the item is a page of its own
       await item.getByRole('button', { name: 'Back to the list' }).click();
       await expect(item).toBeHidden();
       await expect(donation).toBeVisible();
