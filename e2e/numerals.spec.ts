@@ -25,7 +25,8 @@ test('M-03, N-06: the ₦ follows the weight of its digits, and big numbers have
   expect(thin!).toBeGreaterThan(digits!);
 
   await page.goto('/today');
-  const percent = page.getByText(/^\d+%?$/).first();
+  // In the hero, so it's never the small number on the bell.
+  const percent = page.locator('[data-sky-end]').getByText(/^\d+%$/).first();
   await expect(percent).toBeVisible();
   // Two 1s are narrower than two 0s only when each digit has its own width.
   const [ones, zeros] = await percent.evaluate((el) => ['11', '00'].map((digits) => {
