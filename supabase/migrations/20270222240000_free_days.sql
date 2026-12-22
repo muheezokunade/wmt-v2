@@ -27,6 +27,9 @@ revoke execute on function private.trial_end(public.subscriptions) from public, 
 alter table public.subscriptions add column free_until timestamptz;
 comment on column public.subscriptions.free_until is 'FREE-DAYS: paid during the free trial, whose days run to here; the first paid month starts then.';
 
+-- The Supabase CLI runs every update in one session, so a helper left by an earlier one is still here: clear it before and after.
+drop function if exists pg_temp.patch(regprocedure, text, text);
+drop function if exists pg_temp.patch(regprocedure, text, text, integer);
 create function pg_temp.patch(p_fn regprocedure, p_old text, p_new text) returns void language plpgsql as $$
 declare def text := pg_get_functiondef(p_fn);
 begin
@@ -86,3 +89,5 @@ $$;
 revoke execute on function private.refund_returns_trial() from public, anon, authenticated;
 create trigger refund_returns_trial before update of current_period_end on public.subscriptions
   for each row when (old.status = 'active' and old.free_until is not null and new.current_period_end < old.current_period_end) execute function private.refund_returns_trial();
+
+drop function if exists pg_temp.patch(regprocedure, text, text);
