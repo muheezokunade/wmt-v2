@@ -88,7 +88,7 @@
 /* A page that says data-laptop has the whole width beside the menu, from where there is room for two columns (em: later
    with larger text). Its content stops at 1,072px and stays in the middle; its sky runs the full width. */
 @media (min-width: 82em) {
-  .laptopShell .main:has([data-laptop]) { max-width: none !important; /* over the sample pages' 1,072px (base.css) */ box-sizing: border-box; padding-inline: max(0px, calc((100% - 1072px) / 2)); }
+  .laptopShell .main:has([data-laptop]) { max-width: none; box-sizing: border-box; padding-inline: max(0px, calc((100% - 1072px) / 2)); }
 }
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }

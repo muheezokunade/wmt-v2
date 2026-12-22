@@ -162,5 +162,5 @@ details > summary:focus-visible { outline: 2px solid var(--accent); outline-offs
 }
 /* LEFT-MENU: and for a laptop. The menu isn't on the sample pages, so they stop where a page beside it would. */
 @media (min-width: 82em) {
-  [data-wmt-app-main]:has([data-laptop]) { max-width: 1072px !important; }
+  [data-wmt-app-main]:not(#main):has([data-laptop]) { max-width: 1072px !important; }
 }
