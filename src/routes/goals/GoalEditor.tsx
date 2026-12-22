@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle } from '../../components/ui';
@@ -293,7 +293,7 @@ export function Component() {
               </div>
             ) : null;
             return openAction === index ? (
-              <div key={index}>
+              <Fragment key={index}>
               <ActionEditor
                 action={action}
                 sister={sister}
@@ -310,9 +310,9 @@ export function Component() {
                 }}
               />
               {requestLink}
-              </div>
+              </Fragment>
             ) : (
-              <div key={index}>
+              <Fragment key={index}>
               <div className={s.actionRowWrap}>
                 <button type="button" className={s.actionRow} onClick={() => setOpenAction(index)}>
                   <span>
@@ -329,7 +329,7 @@ export function Component() {
                 )}
               </div>
               {requestLink}
-              </div>
+              </Fragment>
             );
           })}
         </div>
