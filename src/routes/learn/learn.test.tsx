@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { courseLink, courseProgress, courseWeek, lessonDates, nextStudyDay, type Course } from '../../lib/learn';
+import { courseLink, courseProgress, courseWeek, lessonDates, nextStudyDay, studyDayLine, type Course } from '../../lib/learn';
 import { AddCourse } from './AddCourse';
 import { CourseView } from './Course';
 import { LearnView } from './Learn';
+import { saveProblem } from './formValues';
 
 afterEach(cleanup);
 
@@ -139,6 +140,55 @@ describe('Learn', () => {
     expect(screen.getAllByText('Data skills')).toHaveLength(1);
     expect(screen.getByText(/0 of 1 lesson · Next up/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a course' }).getAttribute('href')).toBe('/grow/learn/add');
+  });
+
+  it('counts study days from the day the course starts, with the date once it is a week or more away', () => {
+    const later = { ...course, starts_on: '2027-01-12', learn_schedules: [{ ...course.learn_schedules[0]!, weekdays: [2] }] };
+    expect(nextStudyDay(later, '2026-12-22')).toBe('2027-01-12'); // both Tuesdays
+    render(<MemoryRouter><LearnView base="/grow/learn" courses={[later]} today="2026-12-22" /></MemoryRouter>);
+    expect(screen.getByText(/next study day Tue 12 Jan$/)).toBeTruthy();
+    // After a long break too.
+    expect(nextStudyDay({ ...course, learn_breaks: [{ starts_on: '2026-12-14', ends_on: '2027-02-28' }] }, '2026-12-14')).toBe('2027-03-01');
+    expect([studyDayLine('2026-12-22', '2026-12-22'), studyDayLine('2026-12-28', '2026-12-22'), studyDayLine('2026-12-29', '2026-12-22')])
+      .toEqual(['study day today', 'next study day Mon', 'next study day Tue 29 Dec']);
+  });
+
+  it('the phone’s own Back goes to the step before, with what was typed', async () => {
+    const user = userEvent.setup();
+    const router = createMemoryRouter([{ path: '/grow/learn', element: <p>Learn</p> },
+      { path: '/grow/learn/add', element: <AddCourse today="2026-12-04" back="/grow/learn" save={async () => undefined} /> }], { initialEntries: ['/grow/learn', '/grow/learn/add'] });
+    render(<RouterProvider router={router} />);
+    await steps(user);
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
+    await act(() => router.navigate(-1));
+    expect(screen.getByText('Step 2 of 3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sat' }).getAttribute('aria-pressed')).toBe('true');
+    await act(() => router.navigate(-1));
+    expect((screen.getByRole('textbox', { name: 'Course name' }) as HTMLInputElement).value).toBe('Data skills');
+    await act(() => router.navigate(-1));
+    expect(screen.getByText('Learn')).toBeTruthy();
+  });
+
+  it('a link that is too long is said under its field, never cut short', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><AddCourse today="2026-12-04" back="/grow/learn" save={async () => undefined} /></MemoryRouter>);
+    const long = 'https://example.com/' + 'a'.repeat(120);
+    await user.type(screen.getByRole('textbox', { name: 'Course name' }), 'Data skills');
+    const link = screen.getByRole('textbox', { name: /^School, app or link/ }) as HTMLInputElement;
+    await user.click(link);
+    await user.paste(long);
+    expect(link.value).toBe(long);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
+    expect(document.getElementById(link.getAttribute('aria-describedby')!)?.textContent).toMatch(/^Use 120 characters or fewer/);
+  });
+
+  it('a break can’t end before it starts, and only a lost connection is blamed on the connection', async () => {
+    render(<MemoryRouter><CourseView base="/grow/learn" course={course} plan={[]} today="2026-12-08" save={async () => undefined} /></MemoryRouter>);
+    fireEvent.change(screen.getByLabelText('First day off'), { target: { value: '2026-12-20' } });
+    expect((screen.getByLabelText('Last day off') as HTMLInputElement).min).toBe('2026-12-20');
+    expect(saveProblem({ code: '23514', message: 'violates check constraint' })).toBe('We couldn’t save that. Check what you entered and try again.');
+    expect(saveProblem(new TypeError('Failed to fetch'))).toBe('We couldn’t save that. Check your connection and try again.');
   });
 
   it('skips a provider break for the next study day, and only opens a real web address', () => {

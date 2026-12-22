@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldError, HelpButton, LoadError, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { learnWrite, lessonDates, useLearn } from '../../lib/learn';
@@ -12,11 +12,20 @@ type Lesson = { title: string; date: string | null };
 type Problems = Partial<Record<string, string>>;
 
 const STEPS = ['What are you taking?', 'When will you study?', 'What’s first?'];
-const HELP = 'Learn keeps time for a course you’re already taking somewhere else. A study day counts when you log at least 80% of your minutes by your deadline. It doesn’t change your daily score.';
+/** The database's limit. A longer link is said, not cut short, or it would open the wrong page. */
+const PROVIDER_MAX = 120;
+const HELP = 'Learn keeps time for a course you’re already taking somewhere else. A study day counts when you log at least 80% of its minutes, and you can log up to 7 days back. It doesn’t change your daily score.';
 
 /** M-17: three short steps, in place of one form of more than twelve fields. */
 export function AddCourse({ today, back, save }: { today: string; back: string; save: Save }) {
-  const [step, setStep] = useState(0);
+  // The step is in the history, so the phone's own Back goes to the step before, with everything still typed.
+  const navigate = useNavigate();
+  const asked = (useLocation().state as { step?: number } | null)?.step ?? 0;
+  const [reached, setReached] = useState(0);
+  const step = Math.min(asked, reached);
+  // A step from before a reload, or after the course was saved: nothing is typed any more.
+  const stale = asked > 0 && reached === 0;
+  useEffect(() => { if (stale) void navigate('.', { replace: true, state: null }); }, [stale, navigate]);
   const [title, setTitle] = useState('');
   const [provider, setProvider] = useState('');
   const [weekdays, setWeekdays] = useState<number[]>([]);
@@ -46,6 +55,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
   function check(): Problems {
     const found: Problems = {};
     if (step === 0 && !title.trim()) found.title = 'Give the course a name.';
+    if (step === 0 && provider.trim().length > PROVIDER_MAX) found.provider = `Use ${PROVIDER_MAX} characters or fewer. A shorter link to the course works too.`;
     if (step === 1) {
       if (!weekdays.length) found.days = 'Choose at least one day.';
       if (!starts) found.starts = 'Choose the day it starts.';
@@ -66,7 +76,11 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
     setProblems(found);
     setFailed('');
     if (Object.keys(found).length) return;
-    if (step < 2) { setStep(step + 1); return; }
+    if (step < 2) {
+      setReached(Math.max(reached, step + 1));
+      void navigate('.', { state: { step: step + 1 } });
+      return;
+    }
     setSaving(true);
     try {
       await save('create_learn_course', {
@@ -84,7 +98,7 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
   const change = (index: number, patch: Partial<Lesson>) => setLessons(lessons.map((lesson, i) => (i === index ? { ...lesson, ...patch } : lesson)));
 
   return <>
-    <SubHeader title="Add a course" subline={`Step ${step + 1} of 3`} {...(step ? { onBack: () => { setProblems({}); setStep(step - 1); } } : { backTo: back })} />
+    <SubHeader title="Add a course" subline={`Step ${step + 1} of 3`} {...(step ? { onBack: () => { setProblems({}); void navigate(-1); } } : { backTo: back })} />
     <form ref={form} className={`${s.body} ${s.steps}`} noValidate onSubmit={(event) => { void next(event); }}>
       <div className={s.stepHead}>
         <h2 ref={heading} tabIndex={-1}>{STEPS[step]}</h2>
@@ -99,7 +113,8 @@ export function AddCourse({ today, back, save }: { today: string; back: string; 
         </div>
         <div className={s.field}>
           <label htmlFor="course-provider">School, app or link <span className={s.optional}>(optional)</span></label>
-          <input {...field('provider')} maxLength={120} value={provider} onChange={(e) => setProvider(e.target.value)} />
+          <input {...field('provider')} value={provider} onChange={(e) => setProvider(e.target.value)} />
+          {problem('provider')}
         </div>
       </>}
 

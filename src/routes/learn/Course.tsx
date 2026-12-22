@@ -17,6 +17,7 @@ function CoursePlan({ plan, today, course, save }: { plan: StudyDay[]; today: st
   const minLogDate = new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10);
   const earliest = course.starts_on > minLogDate ? course.starts_on : minLogDate;
   const [logDate, setLogDate] = useState(today);
+  const [breakStarts, setBreakStarts] = useState('');
   return (
     <details className={s.detail}>
       <summary>Study plan</summary>
@@ -53,10 +54,10 @@ function CoursePlan({ plan, today, course, save }: { plan: StudyDay[]; today: st
         <details className={s.detail}><summary>Add a provider break</summary>
           <LearnForm button="Save break" onSave={async (data) => { await save('add_learn_break', { p_starts_on: value(data, 'starts'), p_ends_on: value(data, 'ends') }); }}>
             <Field label="First day off" help="Study commitments during the provider’s break are excused.">
-              {(id) => <input id={id} name="starts" type="date" min={today} required />}
+              {(id) => <input id={id} name="starts" type="date" min={today} value={breakStarts} onChange={(event) => setBreakStarts(event.target.value)} required />}
             </Field>
             <Field label="Last day off" help="The last excused date before your course starts back up.">
-              {(id) => <input id={id} name="ends" type="date" min={today} required />}
+              {(id) => <input id={id} name="ends" type="date" min={breakStarts || today} required />}
             </Field>
           </LearnForm>
         </details>

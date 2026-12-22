@@ -1,6 +1,6 @@
 import { notLoaded } from '../../lib/loaded';
 import { LoadError, ButtonLink, GoalRing, Row, ScreenSkeleton, skyEnd } from '../../components/ui';
-import { courseProgress, courseWeek, courseWeekdays, nextStudyDay, useLearn, type Course } from '../../lib/learn';
+import { courseProgress, courseWeek, nextStudyDay, studyDayLine, useLearn, type Course } from '../../lib/learn';
 import s from './Learn.module.css';
 
 export function LearnView({ courses, base, today, preview }: {
@@ -29,7 +29,7 @@ export function LearnView({ courses, base, today, preview }: {
           <div className={s.track} role="progressbar" aria-label="Course progress" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: progress.percent + '%' }} />
           </div>
-          <p>{progress.percent}% done{studyDay && (studyDay === today ? ' · study day today' : ' · next study day ' + courseWeekdays[(new Date(studyDay).getUTCDay() + 6) % 7])}</p>
+          <p>{progress.percent}% done{studyDay && ' · ' + studyDayLine(studyDay, today)}</p>
           <ButtonLink block to={base + '/' + course.id + '#lesson-' + next.id}>Continue lesson</ButtonLink>
         </section>
       )}

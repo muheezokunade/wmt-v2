@@ -12,8 +12,11 @@ export function scheduleArgs(data: FormData) {
 
 /** What to tell the member when a course or its study days weren't saved. */
 export function saveProblem(error: unknown) {
-  const message = (error as { message?: string } | null)?.message;
+  const { message, code } = (error ?? {}) as { message?: string; code?: string };
   return message === 'choose_matching_study_days' ? 'Choose at least one study day.'
     : message === 'invalid_course_lessons' ? 'Use lesson dates on or after the course start.'
-      : 'We couldn’t save that. Check your connection and try again.';
+      : message === 'break_date_passed' ? 'Choose a first day off from today on.'
+        // The database answered, so the connection is fine.
+        : code ? 'We couldn’t save that. Check what you entered and try again.'
+          : 'We couldn’t save that. Check your connection and try again.';
 }
