@@ -331,8 +331,9 @@ export function Component() {
   const lockLabel = clockIn(data.time_zone, new Date(lockAt));
   const minsLeft = Math.max(1, Math.floor((lockAt - now) / 60_000));
   const belt = shownBelt(liveXp(data.stats.xp, { closed: Boolean(data.result), dayOff: Boolean(data.day_off), perfect: sc.perfect, met: sc.met }), myBelt.data?.belt);
+  // RULES-FIRST: no first day yet, so nothing of tomorrow's is shown or counted.
   const preview =
-    total === 0 && tmr && tmr.tasks.length > 0
+    total === 0 && !data.rules_first && tmr && tmr.tasks.length > 0
       ? [...tmr.tasks].sort((a, b) => taskHour(a, tmrPrayers) - taskHour(b, tmrPrayers) || a.title.localeCompare(b.title))
       : null;
   const previewSalah = Boolean(preview?.some((t) => t.builtin));
