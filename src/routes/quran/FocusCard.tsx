@@ -51,7 +51,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     try {
       await actions.addRevision(verse.key, page.page);
       setRevision('saved');
-      setStatus('Added to your revision bank.');
+      setStatus('Saved for revision.');
     } catch {
       setRevision('idle');
       setStatus('Couldn’t add this ayah. Try again.');
@@ -98,7 +98,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
         </Field>
       </>}
       <Button variant="secondary" disabled={revision !== 'idle'} onClick={() => void addRevision()}>
-        {revision === 'saved' ? 'Added to revision' : revision === 'saving' ? 'Adding…' : 'Add to revision bank'}
+        {revision === 'saved' ? 'Saved for revision' : revision === 'saving' ? 'Saving…' : 'Save for revision'}
       </Button>
       <Button variant="secondary" onClick={() => note === null ? void openNote() : setNote(null)}>
         {note === null ? 'Write a note' : 'Close note'}

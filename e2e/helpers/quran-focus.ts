@@ -36,8 +36,8 @@ export async function checkFocusSession(page: Page) {
   await page.getByRole('button', { name: 'Save private note' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Close note' }).click();
-  await page.getByRole('button', { name: 'Add to revision bank' }).click();
-  await expect(page.getByText('Added to your revision bank.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save for revision' }).click();
+  await expect(page.getByText('Saved for revision.')).toBeVisible();
   expect(await fits()).toBe(true);
 
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: 'Next ayah' }).click();

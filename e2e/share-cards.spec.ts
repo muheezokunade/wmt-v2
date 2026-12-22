@@ -139,7 +139,7 @@ for (const from of ['weekly story', 'ayah'] as const) {
     });
     await page.route(/\/img\/(theme|sign-in)/, async (route) => { await new Promise((r) => setTimeout(r, 6000)); await route.continue(); });
     await page.goto(from === 'ayah' ? '/dev/quran/share?ayah=112:1' : '/dev/weekly-story');
-    await page.getByRole('button', { name: from === 'ayah' ? 'Share card' : 'Share', exact: true }).click();
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Share your card' });
     const send = sheet.getByRole('button', { name: 'Share', exact: true });
     await expect(send).toBeDisabled();
@@ -153,7 +153,7 @@ test('a 48-megapixel photo goes behind the card, and Escape closes the card befo
   test.skip(testInfo.project.name !== '390', 'the same at every width');
   test.slow();
   await page.goto('/dev/quran/share?ayah=112:1');
-  await page.getByRole('button', { name: 'Share card', exact: true }).click();
+  await page.getByRole('button', { name: 'Share', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Share your card' });
   const card = sheet.getByRole('img');
   await expect(card).toBeVisible();
@@ -163,7 +163,7 @@ test('a 48-megapixel photo goes behind the card, and Escape closes the card befo
   await expect.poll(async () => (await card.count()) ? card.getAttribute('src') : before, { timeout: 20_000 }).not.toBe(before);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('dialog', { name: 'Ayah 112:1' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Al-Ikhlas, ayah 1' })).toBeVisible();
 });
 
 /** A plain grey PNG of any size, made here: a few kilobytes as a file, 195 MB once it's opened. */

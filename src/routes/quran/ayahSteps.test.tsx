@@ -52,28 +52,28 @@ it('G-15c: the study sheet moves to the next and previous ayah by button or arro
   await user.click(await screen.findByRole('button', { name: 'Ayah 1:6: translation and tafsir' }));
   const sheet = screen.getByRole('dialog');
   const steps = within(sheet).getByRole('navigation', { name: 'Other ayat' });
-  expect(within(steps).getByRole('button', { name: 'Previous ayah, 1:5' }).getAttribute('aria-keyshortcuts')).toBe('ArrowRight');
+  expect(within(steps).getByRole('button', { name: 'Previous ayah, Al-Fatihah, ayah 5' }).getAttribute('aria-keyshortcuts')).toBe('ArrowRight');
 
-  await user.click(within(steps).getByRole('button', { name: 'Next ayah, 1:7' }));
-  expect(await within(sheet).findByRole('heading', { name: 'Ayah 1:7' })).toBeTruthy();
+  await user.click(within(steps).getByRole('button', { name: 'Next ayah, Al-Fatihah, ayah 7' }));
+  expect(await within(sheet).findByRole('heading', { name: 'Al-Fatihah, ayah 7' })).toBeTruthy();
   expect(within(sheet).getByText('Arabic of 1:7').getAttribute('lang')).toBe('ar');
-  expect(within(sheet).getByText('Ayah 1:7, Al-Fatihah').getAttribute('aria-live')).toBe('polite');
+  expect(within(sheet).getByText('Al-Fatihah, ayah 7', { selector: 'p' }).getAttribute('aria-live')).toBe('polite');
 
   // The next ayah starts surah 2 on page 2, which the sheet loads like any page.
   await user.keyboard('{ArrowLeft}');
-  expect(await within(sheet).findByRole('heading', { name: 'Ayah 2:1' })).toBeTruthy();
+  expect(await within(sheet).findByRole('heading', { name: 'Al-Baqarah, ayah 1' })).toBeTruthy();
   expect(within(sheet).getByText('Arabic of 2:1')).toBeTruthy();
   expect(paths).toContain('/v1/mushaf/2?lang=en');
   await user.keyboard('{ArrowRight}');
-  expect(await within(sheet).findByRole('heading', { name: 'Ayah 1:7' })).toBeTruthy();
+  expect(await within(sheet).findByRole('heading', { name: 'Al-Fatihah, ayah 7' })).toBeTruthy();
 
-  // Arrow keys in a field are the field's own.
-  within(sheet).getByLabelText('Card size').focus();
+  // Arrow keys on a tab are the tab's own.
+  within(sheet).getByRole('tab', { name: 'Ayah' }).focus();
   await user.keyboard('{ArrowLeft}');
-  expect(within(sheet).getByRole('heading', { name: 'Ayah 1:7' })).toBeTruthy();
+  expect(within(sheet).getByRole('heading', { name: 'Al-Fatihah, ayah 7' })).toBeTruthy();
 
   await within(sheet).findByText('Meaning of 1:7');
-  await user.click(within(sheet).getByRole('button', { name: 'Copy ayah 1:7' }));
-  expect(await within(sheet).findByText('Ayah 1:7 copied.')).toBeTruthy();
+  await user.click(within(sheet).getByRole('button', { name: 'Copy Al-Fatihah, ayah 7' }));
+  expect(await within(sheet).findByText('Al-Fatihah, ayah 7 copied.')).toBeTruthy();
   expect(await navigator.clipboard.readText()).toBe('Arabic of 1:7\n\nMeaning of 1:7\n(Saheeh International)\n\nQur’an 1:7 · Al-Fatihah');
 });

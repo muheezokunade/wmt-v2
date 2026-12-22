@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Sheet } from './ui';
 import { useSpace } from '../app/space';
 import { useAuth } from '../lib/auth';
@@ -60,8 +60,12 @@ export type CardPicture = {
  * because a phone opens its share sheet only straight after a tap. The photo is read on this device, kept only
  * while the sheet is open, and goes nowhere but the picture she shares.
  */
-export function CardSheet({ picture, failed = false, onSaved, onClose }: {
+export function CardSheet({ picture, failed = false, choices, instead, onSaved, onClose }: {
   picture: CardPicture | null; failed?: boolean; onSaved?: () => void; onClose: () => void;
+  /** What she can change about the card, above it. */
+  choices?: ReactNode;
+  /** Shown in place of the card when there can't be one. */
+  instead?: ReactNode;
 }) {
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [made, setMade] = useState<{ blob: Blob; url: string } | null>(null);
@@ -118,6 +122,8 @@ export function CardSheet({ picture, failed = false, onSaved, onClose }: {
 
   return (
     <Sheet title="Share your card" closeLabel="Close" onClose={onClose}>
+      {choices}
+      {instead || <>
       <div className={s.card} aria-busy={!made && !problem}>
         {made && picture ? <img src={made.url} alt={`Your card: ${picture.words}`} /> : !problem && <p role="status">Making your card…</p>}
       </div>
@@ -131,6 +137,7 @@ export function CardSheet({ picture, failed = false, onSaved, onClose }: {
         }} />
       </div>
       <p id={hint} className={s.hint}>Your photo stays on your phone. WMT never gets it: it’s only in the picture you share.</p>
+      </>}
       {note && <p role="status" className={s.hint}>{note}</p>}
       {problem && <p role="alert" className={s.error}>{problem}</p>}
     </Sheet>
