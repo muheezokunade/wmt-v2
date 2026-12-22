@@ -23,7 +23,6 @@ begin
    where m.old_table = 'users'
      and (u.last_sign_in_at is null or u.last_sign_in_at >= v_since)
      and not exists (select 1 from auth.sessions s where s.user_id = u.id and s.created_at < v_since)
-     and not exists (select 1 from public.task_days d where d.owner_id = u.id and d.synced_at < v_since)
      -- Someone taking a break is left as they are.
      and not exists (select 1 from public.pauses z where z.space_id = v_space and z.user_id = u.id and z.cancelled_at is null and z.end_day >= v_day + 1);
   if cardinality(v_who) <> 3 then raise exception 'expected 3 members, found %: nothing changed', cardinality(v_who); end if;
