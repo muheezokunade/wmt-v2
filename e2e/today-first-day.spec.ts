@@ -13,6 +13,15 @@ test('Today on a first day: welcome, tomorrow’s plan, city prompt and family p
   await expect(page.getByText('actions tomorrow')).toBeVisible();
   // The welcome comes before her buddy and the plan, and in the first screenful.
   await expect(page.getByRole('region', { name: 'Next step' })).toBeInViewport({ ratio: 0.9 });
+  // Its main button is the filled one, with its words on one line.
+  const plan = page.getByRole('button', { name: "See tomorrow's plan" });
+  expect(await plan.evaluate((el) => {
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    return new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size;
+  })).toBe(1);
+  const ink = (name: string) => page.getByRole('button', { name, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await ink("See tomorrow's plan")).not.toBe(await ink('Later'));
   await expect(page.getByRole('list', { name: "Tomorrow's actions" }).getByRole('listitem')).toHaveCount(8);
   // SALAH-LOC: the prompt offers "Use my location", or a city.
   await expect(page.getByText('See prayer times on your day')).toBeVisible();
