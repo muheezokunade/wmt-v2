@@ -60,10 +60,12 @@ export function lineFor({ offline, box, updatedAt, behind, day, now, timeZone }:
   if (refused.length) say.push(`${refused.length} ${refused.length === 1 ? 'wasn’t' : 'weren’t'} saved.`);
   // TICK-STORAGE: never "saved on this phone" when it isn't.
   if (loose) say.push(`${loose} ${loose === 1 ? 'isn’t' : 'aren’t'} saved on this phone. Keep WMT open until ${loose === 1 ? 'it’s' : 'they’re'} sent.`);
-  else if (waiting.length) say.push(`Saved on this phone. ${waiting.length} waiting to send.`);
+  // Before what waits: she must always know that it's yesterday on the screen.
+  const old = offline && day !== null && dayIsOver(day, now, timeZone);
+  if (old) say.push(`This is ${dayText(day)}. Today’s actions come when you’re back online.`);
+  if (!loose && waiting.length) say.push(`${refused.length ? '' : 'Saved on this phone. '}${waiting.length} waiting to send.`);
   if (unclaimed.length) say.push(`${unclaimed.length === 1 ? 'A journal entry' : 'Journal entries'} on this phone: ${unclaimed.length === 1 ? 'is it' : 'are they'} yours?`);
-  if (offline && day && dayIsOver(day, now, timeZone)) say.push(`This is ${dayText(day)}. Today’s actions come when you’re back online.`);
-  else if (offline) say.push(waiting.length || refused.length ? (updated ?? 'You’re offline.') : ['You’re offline.', updated].filter(Boolean).join(' '));
+  if (offline && !old) say.push(waiting.length || refused.length ? (updated ?? 'You’re offline.') : ['You’re offline.', updated].filter(Boolean).join(' '));
   else if (behind && updated) say.push(`${updated} Connecting…`);
   if (!say.length) return null;
   return { text: say.slice(0, 2).join(' '), details: waiting.length + refused.length + unclaimed.length > 0 };

@@ -104,7 +104,7 @@ export function WaitingSheet({ box, now, timeZone, onClose, onClaim }: {
 }) {
   const { refused, waiting, unclaimed } = box;
   return (
-    <Sheet title={refused.length ? 'What wasn’t saved' : waiting.length || !unclaimed.length ? 'Waiting to send' : 'Is this yours?'} onClose={() => onClose(refused.map((r) => r.id))}>
+    <Sheet title={refused.length ? 'What wasn’t saved' : waiting.length || !unclaimed.length ? 'Waiting to send' : 'Is this yours?'} closeLabel={unclaimed.length ? 'Later' : 'Got it'} onClose={() => onClose(refused.map((r) => r.id))}>
       {refused.length > 0 && (
         <ul className={s.items}>
           {refused.map((r) => (
@@ -139,7 +139,7 @@ export function WaitingSheet({ box, now, timeZone, onClose, onClaim }: {
                 <span className={s.name}>A journal entry for {dayText(u.day)}</span>
                 <span className={s.pair}>
                   <Button variant="secondary" onClick={() => onClaim(u.id, true)}>Yes, it’s mine</Button>
-                  <Button variant="soft" onClick={() => onClaim(u.id, false)}>Not mine</Button>
+                  <Button variant="secondary" onClick={() => onClaim(u.id, false)}>Not mine</Button>
                 </span>
               </li>
             ))}

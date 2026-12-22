@@ -17,7 +17,7 @@ describe('OFFLINE-3: the one quiet line', () => {
   it('offline, nothing waiting', () => expect(line({})).toBe('You’re offline. Last updated 9:40am.'));
   it('offline, three waiting', () => expect(line({ waiting: [item(), item(), item()] })).toBe('Saved on this phone. 3 waiting to send. Last updated 9:40am.'));
   it('something refused comes first, and never more than two things', () =>
-    expect(line({ refused: [no('day_locked')], waiting: [item()] })).toBe('1 wasn’t saved. Saved on this phone. 1 waiting to send.'));
+    expect(line({ refused: [no('day_locked')], waiting: [item()] })).toBe('1 wasn’t saved. 1 waiting to send.'));
   it('never says "saved on this phone" when one of them is not', () => {
     const text = line({ waiting: [item(), item({ onPhone: false })] })!;
     expect(text).toContain('1 isn’t saved on this phone. Keep WMT open until it’s sent.');
@@ -25,6 +25,8 @@ describe('OFFLINE-3: the one quiet line', () => {
   });
   it('the next morning, says whose day is on the screen', () =>
     expect(line({ now: at('2026-12-23T06:00:00Z') })).toBe('This is Tue 22 Dec. Today’s actions come when you’re back online.'));
+  it('and still says so with something refused and something waiting', () =>
+    expect(line({ now: at('2026-12-23T06:00:00Z'), refused: [no('day_locked')], waiting: [item()] })).toBe('1 wasn’t saved. This is Tue 22 Dec. Today’s actions come when you’re back online.'));
   it('late the same evening it is still today, on her own clock', () => {
     expect(line({ now: at('2026-12-22T22:30:00Z') })).toBe('You’re offline. Last updated 9:40am.');
     expect(line({ now: at('2026-12-22T23:30:00Z') })).toContain('This is Tue 22 Dec.');

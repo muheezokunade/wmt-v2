@@ -9,7 +9,7 @@ import { endPass, savedMember } from './pass';
 
 /** What the app keeps in the browser about a member, besides the store. */
 export const MEMBER_KEYS = [
-  'wmt.pending-journal.v1', 'wmt.journal-draft.v1', 'wmt.excused-days', 'wmt.salah-note-seen', 'wmt.card-later',
+  'wmt.excused-days', 'wmt.salah-note-seen', 'wmt.card-later',
   // Where she prays, and the times that follow from it.
   'wmt.prayer-times.v1', 'wmt.look.prayers',
   'wmt.space', 'wmt.onboarding-later', 'wmt-reader-hint',
@@ -19,6 +19,11 @@ export const MEMBER_KEYS = [
 export const NAMED_KEYS = ['wmt.place-actions.', 'wmt.weekly-story.', 'wmt.quran.focus.v1:'] as const;
 /** The ticks are in one list, with each member's id on them. */
 export const PENDING_TICKS = 'wmt.pending-ticks.v1';
+/** So are the journal entries (user_id, JOURNAL-OWNER #766), and the drafts are by member id. The old draft names nobody. */
+export const PENDING_JOURNAL = 'wmt.pending-journal.v1';
+export const DRAFTS = 'wmt.journal-drafts.v2';
+export const OLD_DRAFT = 'wmt.journal-draft.v1';
+export const SHARED_KEYS = [PENDING_TICKS, PENDING_JOURNAL, DRAFTS, OLD_DRAFT] as const;
 /** About this phone or this visit, not about a member: these stay. leave.test.ts fails when a new key is in neither list. */
 export const PHONE_KEYS = [
   'wmt.look', 'wmt-reader-theme', 'wmt-reader-bismillah', 'wmt.store.bag', 'wmt.friend', 'wmt.next', 'wmt.bootRetries',
@@ -66,13 +71,26 @@ export function clearMemberKeys(userId: string): void {
       // Storage is blocked: nothing is kept in it.
     }
   }
+  type Owned = { user_id?: string | null };
+  change<Array<{ userId?: string }>>(PENDING_TICKS, (all) => all.filter((t) => t.userId !== userId));
+  // With no owner noted (written before #766), journal.ts gives it to whoever is signed in if nothing else here names
+  // another member, and what named this one has just been removed. null says it was asked and nobody could be named: it
+  // stays, unshown and unsent, and never becomes the next member's.
+  change<Owned[]>(PENDING_JOURNAL, (all) => all.filter((e) => e.user_id !== userId).map((e) => ({ ...e, user_id: e.user_id ?? null })));
+  change<Owned>(OLD_DRAFT, (draft) => (draft.user_id === userId ? null : { ...draft, user_id: draft.user_id ?? null }));
+  change<Record<string, unknown>>(DRAFTS, (all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== userId)));
+}
+
+/** Rewrites one stored list or object; an empty one is removed. What can't be read is left alone: it may be someone else's. */
+function change<T extends object>(key: string, next: (now: T) => T | null): void {
   try {
-    const all = JSON.parse(window.localStorage.getItem(PENDING_TICKS) ?? '[]') as Array<{ userId?: string }>;
-    const others = Array.isArray(all) ? all.filter((t) => t.userId !== userId) : [];
-    if (others.length) window.localStorage.setItem(PENDING_TICKS, JSON.stringify(others));
-    else window.localStorage.removeItem(PENDING_TICKS);
+    const now = JSON.parse(window.localStorage.getItem(key) ?? 'null') as T | null;
+    if (!now) return;
+    const then = next(now);
+    if (then && Object.keys(then).length) window.localStorage.setItem(key, JSON.stringify(then));
+    else window.localStorage.removeItem(key);
   } catch {
-    // The same.
+    // Storage is blocked, or this isn't what it should be.
   }
 }
 
