@@ -88,7 +88,7 @@ If we disagree, we'll first try to settle it by talking. **[LAWYER: governing la
 | 5 | Plans and prices | 6 | Placeholders with no price (MT-04) |
 | 6 | Notice periods | 2, 5, 6, 10, 12 | – |
 | 7 | Who refunds members when a Space closes | 10 | Nothing does this yet |
-| 8 | Can owners set their own early-exit charge? | 3 | It's a WMT Space setting. **It needs the lawyer's view too,** since a large charge for leaving can be challenged |
+| 8 | Can owners set their own early-exit charge? | 3 | WMT removed its own on 22 Dec 2026, and the app no longer works one out. If owners ask for one, **it needs the lawyer's view,** since a large charge for leaving can be challenged |
 
 ## What the app doesn't do yet that this draft promises
 

@@ -61,9 +61,11 @@ describe('public pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy();
   });
 
-  it('terms state the early-exit charge and never say cancel anytime', async () => {
+  it('terms say leaving is free, and never say cancel anytime', async () => {
     open('/terms');
-    expect(await screen.findByText(/Early-exit charge\./)).toBeTruthy();
+    expect(await screen.findByText('Leaving is free.')).toBeTruthy();
+    expect(document.body.textContent).toMatch(/What you've already paid isn't refunded/);
+    expect(document.body.textContent).not.toMatch(/early-exit/i);
     expect(document.body.textContent).not.toMatch(/cancel any ?time/i);
     expect(document.body.textContent).toMatch(/18 or over/);
   });

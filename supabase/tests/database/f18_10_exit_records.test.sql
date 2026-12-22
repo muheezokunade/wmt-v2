@@ -43,7 +43,7 @@ select is((select count(*)::int from public.membership_exits where space_id = 'f
   'F18-10: her exit row is kept (with B''s)');
 select is((select coalesce(user_id::text, 'no member') || ', ' || amount_kobo || ', settled ' || (settled_at is not null)
              from public.membership_exits where space_id = 'f1810100-0000-4000-8000-000000000001' and user_id is null),
-  'no member, ' || (select q from f18_10_q) || ', settled true', 'F18-10: with its amount and settlement, and without her');
+  'no member, 6500000, settled true', 'F18-10: with its amount and settlement, and without her');
 select is((select count(*)::int from public.audit_log a where a.action = 'membership.exit_fee_settled' and a.space_id = 'f1810100-0000-4000-8000-000000000001'
             and a.actor_id = 'f1810100-0000-4000-8000-0000000000d1' and exists (select 1 from public.membership_exits e where e.id = a.target_id)), 1,
   'F18-10: the settlement''s audit row still points at a record');

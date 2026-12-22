@@ -41,8 +41,8 @@ import own from './Membership.module.css';
  * Membership (07 C19; PAY-02): what the member pays and until when, and Pay with Paystack Popup.
  * The membership starts only when Paystack's verified webhook reaches us (PAY-03): after Popup
  * says it's done we wait for the database, and closing Popup early changes nothing.
- * PAY-06: the next payment, and Cancel, which shows the early-exit charge (DEC-23) before the
- * member confirms; access runs to the end of the period. Change card is PAY-06 part 2.
+ * PAY-06: the next payment, and Cancel. Leaving is free (NO-EXIT-CHARGE, Muheez, 22 Dec): access runs to
+ * the end of the period, and what's been paid isn't refunded. Change card is PAY-06 part 2.
  */
 
 const MORE_TIME = 'Need a few more days? Ask, and the owner will decide.';
@@ -99,13 +99,11 @@ export function Component() {
   const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
-  // PAY-06: cancel, with the early-exit charge shown first.
+  // PAY-06: cancel, saying first when access ends.
   const [quote, setQuote] = useState<ExitQuote | null>(null);
   const [cancelPhase, setCancelPhase] = useState<'idle' | 'loading' | 'asking' | 'cancelling' | 'done'>('idle');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const cancellable = !exempt && Boolean(m?.subscription && ['active', 'trialing'].includes(m.subscription.status));
-  // PLANS-01: a 3, 6 or 12-month plan has no early-exit charge (Muheez, option B).
-  const longExit = Boolean(quote && !quote.in_trial && (quote.plan_months ?? 1) > 1);
 
   async function askToCancel() {
     setCancelError(null);
@@ -116,7 +114,7 @@ export function Component() {
       setQuote(q);
       setCancelPhase('asking');
     } catch {
-      setCancelError("We couldn't work out your early-exit charge just now. Check your connection and try again.");
+      setCancelError("We couldn't check when your access would end. Check your connection and try again.");
       setCancelPhase('idle');
     }
   }
@@ -126,7 +124,8 @@ export function Component() {
     setCancelError(null);
     setCancelPhase('cancelling');
     try {
-      const done = await cancelMembership(space.id, quote.amount_kobo);
+      // Always nothing: a database that would still charge refuses this, so nobody owes what they weren't shown.
+      const done = await cancelMembership(space.id, 0);
       setQuote(done);
       setCancelPhase('done');
       // Show it at once (no more payments), then read the database's copy.
@@ -136,12 +135,6 @@ export function Component() {
       void queryClient.invalidateQueries({ queryKey: membershipKey(space.id, userId) });
     } catch (e) {
       const reason = (e as { reason?: CancelFailure }).reason ?? 'other';
-      if (reason === 'quote_changed') {
-        // The day turned over while the screen was open: show the new charge.
-        void askToCancel();
-        setCancelError('Your early-exit charge has changed since this screen opened. Check the new amount before you confirm.');
-        return;
-      }
       setCancelError(
         reason === 'not_cancellable'
           ? 'Your last renewal is unpaid. Pay it, or speak to an admin, before you cancel.'
@@ -396,68 +389,35 @@ export function Component() {
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
                 Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged to your card.
-                {quote.amount_kobo > 0 &&
-                  ` An admin will contact you about the early-exit charge of ${naira(quote.amount_kobo)} and ${quote.voice_notes} buddy voice note${quote.voice_notes === 1 ? '' : 's'}.`}
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
                 <div className={`${s.exit} ${look.exit}`} role="group" aria-labelledby="exit-h">
-                  <h3 id="exit-h" className={s.exitTitle}>
-                    {quote.in_trial || longExit ? 'No early-exit charge' : `Early-exit charge: ${naira(quote.amount_kobo)}`}
-                  </h3>
+                  <h3 id="exit-h" className={s.exitTitle}>Cancel your membership?</h3>
                   {quote.in_trial ? (
                     <p className={s.help}>{sub?.under_notice ? 'It’s still free for you' : 'You’re in your free trial'}, so there&apos;s nothing to pay. Your access ends on {longDate(quote.access_until)}.
                       {quote.status === 'active' && ' What you’ve already paid isn’t refunded.'}</p>
-                  ) : longExit ? (
-                    // PLANS-01 (Muheez, option B): no early-exit charge on a 3, 6 or 12-month plan, and no refund.
-                    <p className={s.help}>
-                      You&apos;re on a {quote.plan_months}-month plan, so there&apos;s no early-exit charge. Your access runs to{' '}
-                      {longDate(quote.access_until)}, and nothing more is charged. What you&apos;ve already paid isn&apos;t refunded.
-                    </p>
                   ) : (
-                    <>
-                      <p className={s.help}>
-                        Leaving after your 10-day trial, before the end of your membership period, costs {naira(quote.fee_kobo)} for each day
-                        left in the period, plus a buddy voice note for each day.
-                      </p>
-                      <ul className={s.payments}>
-                        <li className={s.payment}>
-                          <span>Days left in your period</span>
-                          <span>{quote.days_remaining}</span>
-                        </li>
-                        <li className={s.payment}>
-                          <span>
-                            {naira(quote.fee_kobo)} × {quote.days_remaining}
-                          </span>
-                          <span>{naira(quote.amount_kobo)}</span>
-                        </li>
-                        <li className={s.payment}>
-                          <span>Buddy voice notes</span>
-                          <span>{quote.voice_notes}</span>
-                        </li>
-                      </ul>
-                      <p className={s.help}>
-                        Your access runs to {longDate(quote.access_until)}. No more membership payments are taken. An admin collects the
-                        early-exit charge.{plansOn ? ' What you have already paid is not refunded.' : ''}
-                      </p>
-                    </>
+                    <p className={s.help}>
+                      Your access runs to {longDate(quote.access_until)}, and nothing more will be charged. What you&apos;ve already paid isn&apos;t refunded.
+                    </p>
                   )}
                   <div className={s.exitActions}>
                     <Button variant="secondary" disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
                       Keep my membership
                     </Button>
                     <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
-                      {cancelPhase === 'cancelling' ? 'Cancelling…' : quote.amount_kobo > 0 ? `Cancel and owe ${naira(quote.amount_kobo)}` : 'Cancel membership'}
+                      {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
                     </HoldButton>
                   </div>
                 </div>
               )
             ) : (
               <>
-                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'Your early-exit charge is shown before you confirm. Nothing changes until you do.'}</p>
+                <p className={s.help}>{underNotice ? 'Leaving is free, and you keep your access until the date above.' : 'There’s no charge for leaving. Nothing changes until you confirm.'}</p>
                 {plansOn && <p className={s.help}>Leaving early isn&apos;t refunded: you keep access until the end of the period you&apos;ve paid for.</p>}
                 <Button variant="secondary" disabled={cancelPhase === 'loading'} onClick={() => void askToCancel()}>
-                  {cancelPhase === 'loading' ? 'Working it out…' : 'Cancel membership'}
+                  {cancelPhase === 'loading' ? 'Checking…' : 'Cancel membership'}
                 </Button>
               </>
             )}
