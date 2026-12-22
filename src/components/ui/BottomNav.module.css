@@ -2,7 +2,7 @@
   display: grid;
   /* UI audit finding 2: each tab at least 64px; at large text sizes a label steps down to
      the 11px size (scaled) and then wraps, rather than running into the next tab. */
-  grid-template-columns: repeat(5, minmax(64px, 1fr));
+  grid-template-columns: repeat(5, minmax(min(64px, calc((100vw - 16px) / 5)), 1fr));
   padding: 14px 8px calc(18px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line);
   background: var(--surface);

@@ -7,8 +7,10 @@ const AGREED = [
   { // COMMUNITY-MOCKUP (Muheez, 22 Dec): the feed's redesign is for Plain too.
     pr: 636,
     states: ['voice: voice rant, ready', 'voice: voice rant, playing', 'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post',
-      'photo: photo that can’t open', 'long text: a post and reply'], // run.mjs
-    pages: ['member-community'], // check.mjs
+      'photo: photo that can’t open', 'long text: a post and reply',
+      // New post: the types in a row, no third prompt (UX-COMMUNITY N-42, P-17).
+      'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo'], // run.mjs
+    pages: ['member-community', 'member-community-new'], // check.mjs
   },
 ];
 

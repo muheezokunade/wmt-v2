@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { TabHeader } from '../../components/ui';
 import type { CommunityWrite } from '../../lib/community';
+import { useNavigate } from 'react-router-dom';
 import { FeedView, type PhotoPost } from '../feed/Feed';
 import { ModerationView } from '../feed/Pages';
 
@@ -51,6 +52,7 @@ const samples = (): PhotoPost[] => [
 
 /** /dev/community/photos: ?state=loading, ?state=error (opens on "Try again") or ?state=moderation. */
 export function PhotoRantsPreview() {
+  const navigate = useNavigate();
   const state = useSearchParams()[0].get('state');
   const [posts, setPosts] = useState(samples);
   const [tried, setTried] = useState<string[]>([]);
@@ -75,7 +77,8 @@ export function PhotoRantsPreview() {
     <>
       <TabHeader title="Community" unread={0} />
       <FeedView kind="rant" feed={{ posts, more: false, can_moderate: false, prompt: '' }} write={write} page={1} onPage={() => {}}
-        base="/dev/community" loadMedia={loadMedia} />
+        base="/dev/community" loadMedia={loadMedia}
+        me={{ firstName: 'Aisha', initials: 'A' }} onCompose={(kind) => navigate('/dev/community/new' + (kind ? '?kind=' + kind : ''))} savedTo="/community/saved" />
     </>
   );
 }

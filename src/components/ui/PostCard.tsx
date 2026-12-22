@@ -28,7 +28,7 @@ type PostCardProps = {
   photo?: boolean;
 };
 
-/** RANT-LINKEDIN: a post's words show 6 lines (Muheez's mockup), then "…see more" opens the rest in place, paragraphs kept. */
+/** RANT-LINKEDIN: a post's words show 6 lines (Muheez's mockup), then "… see more" at the end of the last line opens the rest in place, paragraphs kept. */
 function PostText({ text, caption }: { text: string; caption?: string }) {
   const box = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);
@@ -51,7 +51,7 @@ function PostText({ text, caption }: { text: string; caption?: string }) {
       </p>
       {long && !open && (
         <button type="button" className={s.seeMore} aria-expanded={false} onClick={() => setOpen(true)}>
-          …see more
+          … see more
         </button>
       )}
     </div>
@@ -66,6 +66,8 @@ function ActionIcon({ d, filled = false }: { d: string; filled?: boolean }) {
     </svg>
   );
 }
+/** The line icon for a kind of post: the one members react with (N-14: one icon for a kind, everywhere). */
+export const KindIcon = ({ kind }: { kind: PostKind }) => <ActionIcon d={REACTION_PATHS[POST_KINDS[kind].icon]} />;
 const SAVE_PATH = 'M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1Z';
 
 /** The avatar, the name with its coloured tag beside it, the meta line and ⋯. */
@@ -81,9 +83,11 @@ function Head(p: PostCardProps & { ring?: boolean }) {
       <div className={s.who}>
         <div className={s.nameRow}>
           <span className={s.name}>{p.author ? p.author.name : 'Anonymous'}</span>
+          {/* P-14: an anonymous post has only its time to show, so it stays on the name's line. */}
+          {!p.author && p.meta && <span className={s.meta}>{p.meta}</span>}
           <span className={s.label}>{k.label}</span>
         </div>
-        {p.meta && <div className={s.meta}>{p.meta}</div>}
+        {p.author && p.meta && <div className={s.meta}>{p.meta}</div>}
       </div>
       {p.onMore && (
         <button type="button" className={s.iconBtn} aria-label="More options" onClick={p.onMore}>···</button>
@@ -121,15 +125,30 @@ function PhotoPostCard(p: PostCardProps) {
           </button>
         )}
       </div>
-      <div className={s.photoCount}>{reactionLine(p.kind, count, p.reacted)}</div>
+      {count > 0 && <div className={s.photoCount}>{reactionLine(p.kind, count, p.reacted)}</div>}
       {p.text && <PostText text={p.text} caption={name} />}
       {p.replyCount !== undefined && p.replyCount > 0 && (
         <button type="button" className={s.viewAll} onClick={p.onViewReplies}>
-          View all {p.replyCount} {p.replyCount === 1 ? 'comment' : 'comments'}
+          {p.replyCount === 1 ? 'View 1 comment' : `View all ${p.replyCount} comments`}
         </button>
       )}
       {p.topReply && <p className={s.replyLine}><b>{p.topReply.name}</b> {p.topReply.text}</p>}
     </article>
+  );
+}
+
+/** One comment: a small avatar and a grey bubble. The same on the feed and on the post's own page (M-39). */
+export function Comment({ name, text, nested, onReply }: { name: string; text: string; nested?: boolean; onReply?: () => void }) {
+  return (
+    <div className={nested ? `${s.reply} ${s.nestedReply}` : s.reply}>
+      <span className={`${s.avatar} ${s.replyAvatar}`} aria-hidden="true">
+        {name === 'Anonymous' ? <PersonIcon /> : name.slice(0, 1).toUpperCase()}
+      </span>
+      <div className={s.replyMain}>
+        <p className={s.replyBubble}><b>{name}</b> {text}</p>
+        {onReply && <button type="button" className={s.replyLink} aria-label={'Reply to ' + name} onClick={onReply}>Reply</button>}
+      </div>
+    </div>
   );
 }
 
@@ -142,18 +161,22 @@ export function PostCard(p: PostCardProps) {
     <article className={`${s.post} ${s[p.kind]}`}>
       <Head {...p} />
       <PostText text={p.text} />
-      {p.attachment && <div className={s.attachment}>{p.attachment}</div>}
-      <div className={s.counts}>
-        <span className={s.countLeft}>
-          <span className={s.kindDot} aria-hidden="true"><ActionIcon d={REACTION_PATHS[k.icon]} filled={k.icon !== 'check'} /></span>
-          <span className={s.count}>{reactionLine(p.kind, count, p.reacted)}</span>
-        </span>
-        {p.replyCount !== undefined && p.replyCount > 0 && (
-          <button type="button" className={s.commentsCount} onClick={p.onViewReplies}>
-            {p.replyCount} {p.replyCount === 1 ? 'comment' : 'comments'}
-          </button>
-        )}
-      </div>
+      {p.attachment && <div className={`${s.attachment} ${s.inset}`}>{p.attachment}</div>}
+      {(count > 0 || Boolean(p.replyCount)) && (
+        <div className={s.counts}>
+          {count > 0 && (
+            <span className={s.countLeft}>
+              <span className={s.kindDot} aria-hidden="true"><ActionIcon d={REACTION_PATHS[k.icon]} filled={k.icon !== 'check'} /></span>
+              <span className={s.count}>{reactionLine(p.kind, count, p.reacted)}</span>
+            </span>
+          )}
+          {Boolean(p.replyCount) && (
+            <button type="button" className={s.commentsCount} onClick={p.onViewReplies}>
+              {p.replyCount} {p.replyCount === 1 ? 'comment' : 'comments'}
+            </button>
+          )}
+        </div>
+      )}
       <div className={s.actions}>
         <button type="button" className={s.action} aria-pressed={p.reacted} onClick={p.onReact}>
           <ActionIcon d={REACTION_PATHS[k.icon]} filled={p.reacted && k.icon !== 'check'} />
@@ -178,14 +201,7 @@ export function PostCard(p: PostCardProps) {
           </button>
         )}
       </div>
-      {p.topReply && (
-        <div className={s.reply}>
-          <span className={`${s.avatar} ${s.replyAvatar}`} aria-hidden="true">
-            {p.topReply.name === 'Anonymous' ? <PersonIcon /> : p.topReply.name.slice(0, 1).toUpperCase()}
-          </span>
-          <p className={s.replyBubble}><b>{p.topReply.name}</b> {p.topReply.text}</p>
-        </div>
-      )}
+      {p.topReply && <Comment {...p.topReply} />}
     </article>
   );
 }

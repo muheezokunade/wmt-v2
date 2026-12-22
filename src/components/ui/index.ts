@@ -9,7 +9,7 @@ export { GoalRing } from './GoalRing';
 export { HelpButton } from './HelpButton';
 export { Sheet } from './Sheet';
 export { Hero, type HeroTint } from './Hero';
-export { PostCard } from './PostCard';
+export { Comment, KindIcon, PostCard } from './PostCard';
 export { Row, Tag, type TagKind } from './Row';
 export { StoryCircle } from './StoryCircle';
 export { storyStatus, type StoryStatus } from './storyStatus';

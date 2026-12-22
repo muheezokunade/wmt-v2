@@ -13,6 +13,8 @@
 .who { flex: 1; min-width: 0; display: grid; justify-items: start; gap: 2px; }
 /* COMMUNITY-MOCKUP: the tag sits beside the name, in its own colour for each kind. */
 .nameRow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.head > .who > .nameRow:only-child { min-height: 48px; }
+.photoCard .head > .who > .nameRow:only-child { min-height: 0; }
 .name { font-size: 1rem; line-height: 1.375rem; font-weight: 700; color: var(--ink); }
 .meta { font-size: var(--fs-small); line-height: 1rem; color: var(--ink-muted); }
 .label {
@@ -33,8 +35,20 @@
 .textWrap { padding: 12px var(--page-x) 0; }
 .text { margin: 0; font-size: 1rem; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .text[data-clamped] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; }
-.seeMore { display: block; min-height: var(--tap); margin: -6px 0 -10px auto; padding: 0; border: none; background: none; color: var(--ink-muted); font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+/* N-46: "… see more" ends the last line, over the words it hides, so there's one … and no extra line. */
+.textWrap:has(.seeMore) { position: relative; }
+.textWrap:has(.seeMore) .text { display: block; max-height: 9em; }
+.seeMore {
+  position: absolute; right: var(--page-x); bottom: 0; height: 1.5rem; padding: 0 0 0 2rem; border: none;
+  background: linear-gradient(to right, transparent, var(--look-post, var(--surface)) 1.5rem);
+  color: var(--look-accent-text, var(--accent)); font: inherit; font-size: 1rem; line-height: 1.5rem; font-weight: 600; cursor: pointer;
+}
+.textWrap:has(.caption) .seeMore { height: 1.3125rem; font-size: .875rem; line-height: 1.3125rem; }
+/* The tap area is 44px tall; the words stay on their line. */
+.seeMore::after { content: ''; position: absolute; inset: 50% 0 auto; height: var(--tap); transform: translateY(-50%); }
+.seeMore:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .attachment { margin-top: 10px; }
+.inset { padding: 0 var(--page-x); }
 .counts {
   display: flex;
   align-items: center;
@@ -52,6 +66,7 @@
 .kindDot svg { width: 12px; height: 12px; }
 .count { font-variant-numeric: lining-nums tabular-nums; }
 .commentsCount { min-height: var(--tap); margin: -12px 0; padding: 0; border: none; background: none; color: var(--ink-muted); font: inherit; cursor: pointer; white-space: nowrap; }
+.commentsCount:first-child { margin-inline-start: auto; }
 /* With 200% text the four actions don't fit one line at 390: they wrap instead of pushing the post off the side. */
 /* The first icon and the last word line up with the text: a button's own padding is 4px. */
 .actions { display: flex; flex-wrap: wrap; justify-content: space-between; padding: 0 calc(var(--page-x) - 4px); }
@@ -81,7 +96,11 @@
 .iconBtn { width: var(--tap); height: var(--tap); display: grid; place-items: center; padding: 0; border: none; background: transparent; color: var(--ink); cursor: pointer; margin: -8px -8px 0 0; }
 .reply { display: flex; align-items: flex-start; gap: 8px; padding: 6px var(--page-x) 8px; }
 .replyAvatar { width: 28px; height: 28px; font-size: .75rem; }
-.replyBubble { margin: 0; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--chip); color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.125rem; min-width: 0; }
+.nestedReply { padding-inline-start: calc(var(--page-x) + 36px); }
+.replyMain { min-width: 0; }
+.replyLink { display: block; min-width: var(--tap); min-height: var(--tap); margin-bottom: -10px; padding: 0 12px; border: none; background: none; color: var(--ink-muted); font: inherit; font-size: var(--fs-small); font-weight: 700; text-align: left; cursor: pointer; }
+.replyLink:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.replyBubble { width: fit-content; margin: 0; padding: 8px 12px; border-radius: 4px 14px 14px 14px; background: var(--chip); color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.125rem; min-width: 0; }
 .replyBubble b { color: var(--ink); }
 
 

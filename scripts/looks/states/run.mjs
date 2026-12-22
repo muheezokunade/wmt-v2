@@ -13,13 +13,16 @@ async function contrast(page) {
   let read = 0;
   const height = await page.evaluate(() => document.documentElement.scrollHeight);
   const step = await page.evaluate(() => innerHeight * 0.7);
+  let stops = 0;
   for (let y = 0; y < height; y += step) {
+    stops += 1;
     await page.evaluate((top) => window.scrollTo(0, top), y);
     const result = await painted(page);
     read += result.read;
     for (const low of result.low) if (!problems.includes('painted contrast ' + low)) problems.push('painted contrast ' + low);
   }
-  return { read, problems };
+  // Per stop: a longer page is read at more of them, and the header and tab bar count again at each.
+  return { read: read / stops, problems };
 }
 
 async function state(area, name, pathname, { steps, ...options }, width) {
@@ -66,12 +69,12 @@ async function state(area, name, pathname, { steps, ...options }, width) {
       // Read for contrast and width: Dawn and Dusk, and a Plain that's new.
       if (got.ink) {
         read = got.ink.read;
-        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(read, main.ink.read));
+        problems.push(...got.axe.map((a) => 'axe ' + a), ...got.ink.problems, ...blind(Math.round(read), Math.round(main.ink.read)));
         if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
       }
       for (const error of got.errors) if (!main.errors.includes(error)) problems.push('page error ' + error);
     } catch (error) { problems.push('could not reach this state: ' + error.message.split('\n')[0]); }
-    rows.push({ state: label, width, look, problems, read, main: { axe: main.axe.length, painted: main.ink.problems.length, over: main.over } });
+    rows.push({ state: label, width, look, problems, read: Math.round(read), main: { axe: main.axe.length, painted: main.ink.problems.length, over: main.over } });
   }
 }
 

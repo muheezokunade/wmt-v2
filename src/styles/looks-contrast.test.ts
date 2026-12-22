@@ -89,7 +89,9 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
   };
 
   it('A11Y-COMPOSE-1: Publish is drawn in --look-orange-ink, which meets 4.5:1 on the orange', () => {
-    expect(rule('.publish')).toMatch(/color: var\(--look-orange-ink, #fff\);/);
+    const [, plainOrange = ''] = /background: var\(--look-orange, #([0-9a-f]{6})\);/.exec(rule('.publish')) ?? [];
+    const [, plainInk = ''] = /color: var\(--look-orange-ink, #([0-9a-f]{6})\);/.exec(rule('.publish')) ?? [];
+    expect(ratio(brightness(plainInk), brightness(plainOrange)), 'plain: Publish').toBeGreaterThanOrEqual(4.5);
     expect(orange).toBe('ff742c');
     for (const look of ['dawn', 'dusk']) {
       const palette = css.split(`[data-look="${look}"] {`)[1]?.split('}')[0] ?? '';
@@ -99,8 +101,8 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
     }
   });
 
-  it('A11Y-COMPOSE-2: the subline under the writing box meets 4.5:1 on the rant tint in Dawn', () => {
-    const foot = /color: ([^;]+);/.exec(compose.split('.boxFoot {')[1] ?? '')?.[1] ?? '';
+  it('A11Y-COMPOSE-2: the line under the prompt meets 4.5:1 on the rant tint in Dawn', () => {
+    const foot = /color: ([^;]+);/.exec(compose.split('.hintSmall {')[1] ?? '')?.[1] ?? '';
     expect(foot).toBe('var(--ink-muted)');
     const dawn = css.split('[data-look="dawn"] {')[1]?.split('}')[0] ?? '';
     const muted = /--ink-muted: rgba\(28,36,51,([\d.]+)\);/.exec(dawn)?.[1];
@@ -120,9 +122,9 @@ describe('A11Y-COMPOSE New post text reaches AA in Dawn and Dusk', () => {
       expect(ratio(brightness(mix(fg, tint, Number(muted[4]))), brightness(tint)), look).toBeGreaterThanOrEqual(4.5);
     }
   });
-  it('A11Y-COMPOSE-6: in Plain, the prompt and the line under the writing box meet AA on the rant tint', () => {
+  it('A11Y-COMPOSE-6: in Plain, the prompt and the line under it meet AA on the rant tint', () => {
     // Plain is what most members see; the Reviewer chose to change Plain on this screen (#27, 20 Dec).
-    for (const name of ['hintBig', 'hintSmall', 'boxFoot']) {
+    for (const name of ['hintBig', 'hintSmall']) {
       const rule = compose.split(`.${name} {`)[1]?.split('}')[0] ?? '';
       expect(/color: ([^;]+);/.exec(rule)?.[1], name).toBe('var(--ink-muted)');
     }
