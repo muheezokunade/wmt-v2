@@ -40,7 +40,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: main
+          # What the pull request is built on, as e2e-local.yml does: not always main (#778 is built on another pull request).
+          ref: ${{ github.event.pull_request.base.sha }}
           path: looks-main
           persist-credentials: false
       - uses: actions/setup-node@v4

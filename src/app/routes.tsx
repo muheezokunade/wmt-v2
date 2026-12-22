@@ -1,7 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { NotFound } from '../routes/NotFound';
 import { RouteError } from '../routes/RouteError';
-import type { RouteTitle } from './RouteFocus';
+import type { RouteTitle } from './routeTitle';
 import { devRoutes } from './devRoutes';
 import { storeRoutes } from './storeRoutes';
 
@@ -87,7 +87,7 @@ export const routes: RouteObject[] = [
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
-          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          { handle: { title: "Slept-off days · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
           // CHANGE-REQUEST: one Requests list (pauses, action changes, deletes); the old address still opens it.
           { handle: { title: "Requests · Admin" }, path: '/admin/requests', lazy: () => import('../routes/admin/PauseRequests') },
@@ -105,9 +105,9 @@ export const routes: RouteObject[] = [
           // Dec-58: what members reported from Settings.
           { handle: { title: "Problems · Admin" }, path: '/admin/problems', lazy: () => import('../routes/admin/Problems') },
           // MT-02: the owner's settings for the Space (behind the owner_settings flag).
-          { handle: { title: "Space settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
+          { handle: { title: "Group settings · Admin" }, path: '/admin/space', lazy: () => import('../routes/admin/Space') },
           // MT-05: the platform console, for WMT's owner (behind the platform_console flag).
-          { handle: { title: "All Spaces · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
+          { handle: { title: "All groups · Admin" }, path: '/admin/platform', lazy: () => import('../routes/admin/Platform') },
           { handle: { title: "Payments · Admin" }, path: '/admin/payments', lazy: () => import('../routes/admin/Payments') },
           { handle: { title: "Members · Admin" }, path: '/admin/members', lazy: () => import('../routes/admin/Members') },
         ],

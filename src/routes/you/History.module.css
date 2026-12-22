@@ -3,34 +3,56 @@
 .empty { margin: 20px 0 0; font-size: var(--fs-body); line-height: 1.375rem; color: var(--ink-muted); }
 .h2 { margin: 28px 0 0; font-size: var(--fs-subtitle); font-weight: 700; }
 
-.facts { margin: 20px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius-button); overflow: hidden; }
-.facts > div { padding: 12px 14px; background: var(--surface); }
-.facts dt { font-size: var(--fs-small); color: var(--ink-muted); }
-.facts dd { margin: 2px 0 0; font-size: var(--fs-row); font-weight: 700; }
+.facts {
+  margin: 20px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  padding: 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-button);
+}
+.facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; text-align: center; }
+.facts dt { font-size: var(--fs-small); line-height: 1.2; color: var(--ink-muted); }
+.facts dd { margin: 0; font-size: 1.25rem; font-weight: 700; }
+@media (max-width: 559px) { .facts { grid-template-columns: 1fr 1fr; row-gap: 14px; } }
+.weekdays { margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--fs-meta); }
+.weekdays > div { display: flex; gap: 6px; }
+.weekdays dt { color: var(--ink-muted); }
+.weekdays dd { margin: 0; font-weight: 600; }
 
-.totals { margin: 10px 0 0; width: 100%; border-collapse: collapse; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
-.totals th, .totals td { padding: 10px 0; border-bottom: 1px solid var(--line); text-align: right; }
+.totals { margin: 10px 0 0; width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-button); overflow: hidden; font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+.totals th, .totals td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: right; }
+.totals tbody tr:last-child > * { border-bottom: 0; }
 .totals th:first-child { text-align: left; font-weight: 600; }
 .totals thead th { font-size: var(--fs-small); font-weight: 600; color: var(--ink-muted); }
 
 .legend { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-small); color: var(--ink-muted); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
-.dot { width: 12px; height: 12px; border-radius: 3px; }
+.dot { width: 14px; height: 14px; border-radius: 3px; }
+/* N-82: every swatch has an edge, so a light one still shows on a light page (and a dark one on Dusk). */
+.legend .dot { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); }
 
 .month { margin: 20px 0 0; }
 .monthName { margin: 0 0 8px; font-size: var(--fs-row); font-weight: 600; }
-.grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.grid { display: grid; grid-template-columns: repeat(7, minmax(0, 48px)); gap: 4px; justify-content: center; }
 .weekday { text-align: center; font-size: var(--fs-tag); font-weight: 700; color: var(--ink-muted); }
 .cell { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border-radius: var(--radius-button); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
 
 /* The day's mark: colour plus, for the two that matter most, a second cue that isn't colour. */
 .on_track { background: var(--accent); color: var(--look-box-ink, #fff); }
 .missed { background: var(--surface); color: var(--danger); box-shadow: inset 0 0 0 2px var(--danger); }
-.free { background: var(--chip); color: var(--ink-muted); }
-.leave { background: var(--tint-learn); color: var(--label-learn); }
+.free {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 22%, var(--surface)) 0 2px, var(--surface) 2px 6px);
+  color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.leave { background: color-mix(in srgb, #3b6fd8 30%, var(--surface)); color: var(--ink); }
 .slept_off { background: var(--tint-rewards); color: var(--label-rewards); box-shadow: inset 0 0 0 2px var(--label-rewards); }
 .none { color: var(--ink-muted); }
-.dot.missed, .dot.slept_off { box-shadow: inset 0 0 0 2px currentColor; }
+/* M-46: a past day with no closed day on record: a small dot under the number. */
+.uncounted { position: relative; color: var(--ink-muted); }
+.cell.uncounted::after { content: ''; position: absolute; bottom: 5px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.dot.uncounted { background: radial-gradient(circle, var(--ink-muted) 0 2px, transparent 2.5px); }
+.today { box-shadow: inset 0 0 0 2px var(--ink); font-weight: 700; }
+.dot.today { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
+/* P-39: room above "Show earlier months". */
+.more { margin-top: 24px; }
+.legend .dot.missed, .legend .dot.slept_off { box-shadow: inset 0 0 0 2px currentColor; }
 .dot.missed { color: var(--danger); }
 .dot.slept_off { color: var(--label-rewards); }
 
@@ -39,3 +61,4 @@
 }
 /* Dawn's accent is too light for white day numbers (3.96:1), so on-track days use the deeper teal there. */
 :global(html[data-look="dawn"]) .on_track { background: #0f6e62; color: #fff; }
+.totals tbody th { white-space: nowrap; }

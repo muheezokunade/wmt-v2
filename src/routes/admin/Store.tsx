@@ -3,18 +3,27 @@ import { useId, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
 import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { ChevronIcon } from '../../components/ui/icons';
 import { naira } from '../../lib/membership';
+import { formatDateTimeIn } from '../../lib/time';
 import {
-  adminStoreKey, catalogueKey, isDropped, isSoldOut, PRODUCT_TYPES, storeMessage, useStore, type AdminOrder, type AdminProduct, type Contribution, type OrderStatus, type ProductType, type Variant,
+  adminStoreKey, catalogueKey, isCollected, isDropped, isSoldOut, PRODUCT_TYPES, storeMessage, useStore, type AdminOrder, type AdminProduct, type Contribution, type OrderStatus, type ProductType, type Variant,
 } from '../../lib/store';
+import { useFormInView } from './useFormInView';
 import s from './Admin.module.css';
+import m from './Selling.module.css';
 
-const when = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Lagos' }).format(new Date(at));
+const when = (at: string) => formatDateTimeIn(new Date(at), 'Africa/Lagos', false);
 /** The one step forward from each state. Cancelling or refunding is separate: it moves money. */
 const NEXT: Partial<Record<OrderStatus, { to: OrderStatus; label: string }>> = {
   paid: { to: 'packed', label: 'Mark as packed' }, packed: { to: 'sent', label: 'Mark as sent' }, sent: { to: 'delivered', label: 'Mark as delivered' },
 };
 const WORD: Record<OrderStatus, string> = { pending: 'NOT PAID', paid: 'TO PACK', packed: 'TO SEND', sent: 'ON ITS WAY', delivered: 'DELIVERED', cancelled: 'CANCELLED', refunded: 'REFUNDED' };
+/** Nothing is sent when the buyer comes for it. */
+const NEXT_COLLECT: typeof NEXT = { ...NEXT, packed: { to: 'sent', label: 'Mark as ready to collect' }, sent: { to: 'delivered', label: 'Mark as collected' } };
+const WORD_COLLECT: typeof WORD = { ...WORD, packed: 'PACKED', sent: 'READY TO COLLECT', delivered: 'COLLECTED' };
+/** Five or fewer is worth restocking. */
+const LOW = 5;
 
 /** /admin/store (G-05b): orders, products and stock, and what the store has raised for Educate an Orphan. */
 export function Component() {
@@ -31,7 +40,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Merch store" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can manage the store.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can manage the store.</p>
       </>
     );
   }
@@ -50,37 +59,45 @@ export function Component() {
           <>
             <div className={s.sectionHead}><h2>Orders to do</h2><span className={s.badge}>{live.length}</span></div>
             {live.length === 0 && <p className={s.empty}>Nothing to pack or send.</p>}
-            {live.map((o) => <OrderCard key={o.id} order={o} onMove={async (to) => { await api.moveOrder(o.id, to, ''); await refresh(); }} />)}
+            {live.map((o) => <OrderCard key={o.id} order={o} collect={isCollected(o, data.delivery)} onMove={async (to) => { await api.moveOrder(o.id, to, ''); await refresh(); }} />)}
 
             <div className={s.sectionHead}><h2>For Educate an Orphan</h2></div>
-            <div className={s.tiles}>
-              <div className={s.tile}>
-                <div className={s.tileLabel}>SO FAR</div><div className={s.tileNum}>{naira(data.contributed.total_kobo)}</div><div className={s.tileLine}>from paid orders, less refunds</div>
+            <dl className={m.stats}>
+              <div className={m.stat}>
+                <dt>So far</dt><dd className={m.from}>from paid orders, less refunds</dd><dd className={m.amount}>{naira(data.contributed.total_kobo)}</dd>
               </div>
               {data.contributed.quarters.slice(0, 3).map((q) => (
-                <div key={q.quarter} className={s.tile}>
-                  <div className={s.tileLabel}>{q.quarter.toUpperCase()}</div><div className={s.tileNum}>{naira(q.contributed_kobo)}</div><div className={s.tileLine}>from {naira(q.sales_kobo)} of sales</div>
+                <div key={q.quarter} className={m.stat}>
+                  <dt>{q.quarter}</dt><dd className={m.from}>from {naira(q.sales_kobo)} of sales</dd><dd className={m.amount}>{naira(q.contributed_kobo)}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
             {data.contributed.undecided > 0 && <p className={s.summary}>{data.contributed.undecided} {data.contributed.undecided === 1 ? 'item was' : 'items were'} sold before a share was set, so {data.contributed.undecided === 1 ? 'it isn’t' : 'they aren’t'} counted here.</p>}
 
-            <div className={s.sectionHead}><h2>Products</h2><span className={s.badge}>{data.products.length}</span></div>
+            <div className={m.headRow}>
+              <h2>Products <span className={m.count}>{data.products.length}</span></h2>
+              <Button variant="secondary" onClick={() => setEditing('new')}>Add a product</Button>
+            </div>
             {data.products.length === 0 && editing === null && <p className={s.empty}>No products yet. Add one, and show it when it’s ready.</p>}
             <div className={s.lookGroup}>
-              {data.products.map((p) => (
-                <button key={p.id} type="button" className={`${s.item} ${editing !== 'new' && editing?.id === p.id ? s.itemOn : ''}`} onClick={() => setEditing(p)}>
-                  <span className={s.itemBody}>
-                    <span className={s.itemName} style={{ display: 'block' }}>{p.name}</span>
-                    <span className={s.itemLine} style={{ display: 'block' }}>
-                      {PRODUCT_TYPES[p.type]} · {naira(p.price_kobo)} · {p.type === 'bundle' ? (isSoldOut(p, data.products) ? 'sold out' : 'in stock') : `${p.variants.reduce((n, v) => n + v.stock, 0)} left`}
+              {data.products.map((p) => {
+                const gone = isSoldOut(p, data.products);
+                const left = p.variants.reduce((n, v) => n + v.stock, 0);
+                return (
+                  <button key={p.id} type="button" className={`${s.item} ${editing !== 'new' && editing?.id === p.id ? s.itemOn : ''}`} style={{ alignItems: 'center' }} onClick={() => setEditing(p)}>
+                    <span className={s.itemBody}>
+                      <span className={s.itemName} style={{ display: 'block' }}>{p.name}</span>
+                      <span className={s.itemLine} style={{ display: 'block' }}>
+                        {PRODUCT_TYPES[p.type]} · {naira(p.price_kobo)} · <span className={gone || (p.type !== 'bundle' && left <= LOW) ? m.warn : undefined}>{gone ? 'Sold out' : p.type === 'bundle' ? 'In stock' : `${left} left`}</span>
+                      </span>
                     </span>
-                  </span>
-                  <span className={`${s.badge} ${p.shown ? s.badgeOk : ''}`}>{!p.shown ? 'HIDDEN' : isDropped(p) ? 'SHOWN' : 'COMING SOON'}</span>
-                </button>
-              ))}
+                    <span className={`${s.badge} ${p.shown && !gone ? s.badgeOk : ''}`}>{!p.shown ? 'HIDDEN' : isDropped(p) ? 'SHOWN' : 'COMING SOON'}</span>
+                    <ChevronIcon />
+                  </button>
+                );
+              })}
             </div>
-            {editing === null ? <div className={s.stack} style={{ marginTop: 16 }}><Button variant="secondary" onClick={() => setEditing('new')}>Add a product</Button></div> : (
+            {editing !== null && (
               <ProductForm key={editing === 'new' ? 'new' : editing.id} product={editing === 'new' ? null : editing} all={data.products} onClose={() => setEditing(null)}
                 onSave={async (product, isNew) => { await api.saveProduct(space.id, product, isNew); setEditing(null); await refresh(); }} />
             )}
@@ -92,10 +109,10 @@ export function Component() {
                   {over.map((o) => (
                     <div key={o.id} className={s.item}>
                       <div className={s.itemBody}>
-                        <div className={s.itemName}>{o.items.map((i) => i.name).join(', ')}</div>
-                        <div className={s.itemLine}>{o.code} · {naira(o.total_kobo)} · {when(o.placed_at)}</div>
+                        <div className={s.itemName}>{o.buyer?.name ?? items(o)}</div>
+                        <div className={s.itemLine}>{o.buyer?.name ? `${items(o)} · ` : ''}{naira(o.total_kobo)} · {when(o.placed_at)} · {o.code}</div>
                       </div>
-                      <span className={`${s.badge} ${o.status === 'delivered' ? s.badgeOk : ''}`}>{WORD[o.status]}</span>
+                      <span className={`${s.badge} ${o.status === 'delivered' ? s.badgeOk : ''}`}>{(isCollected(o, data.delivery) ? WORD_COLLECT : WORD)[o.status]}</span>
                     </div>
                   ))}
                 </div>
@@ -108,16 +125,27 @@ export function Component() {
   );
 }
 
-function OrderCard({ order: o, onMove }: { order: AdminOrder; onMove: (to: OrderStatus) => Promise<void> }) {
+const items = (o: AdminOrder) => o.items.map((i) => i.name).join(', ');
+
+function OrderCard({ order: o, collect, onMove }: { order: AdminOrder; collect: boolean; onMove: (to: OrderStatus) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const next = NEXT[o.status]!;
+  const next = (collect ? NEXT_COLLECT : NEXT)[o.status]!;
   return (
     <section className={s.detail} style={{ marginTop: 12 }} aria-label={`Order ${o.code}`}>
-      <div className={s.detailLabel}>{WORD[o.status]}</div>
-      {o.items.map((i, n) => <p key={n} className={s.detailTitle} style={{ marginTop: 6 }}>{i.quantity} × {i.name}{i.detail ? `, ${i.detail}` : ''}</p>)}
-      <p className={s.detailLine}>{o.code} · {naira(o.total_kobo)} · {o.delivery_name} · {when(o.placed_at)}</p>
-      {o.buyer && <p className={s.detailLine} style={{ overflowWrap: 'anywhere' }}>{[o.buyer.name, o.buyer.phone, o.buyer.email, o.buyer.address].filter(Boolean).join(' · ')}</p>}
+      <div className={s.detailLabel}>{(collect ? WORD_COLLECT : WORD)[o.status]}</div>
+      {o.buyer && (
+        <>
+          <p className={s.detailTitle}>{o.buyer.name}</p>
+          {!collect && o.buyer.address && <p className={`${s.detailLine} ${m.address}`}>{o.buyer.address}</p>}
+          <div className={m.contact}>
+            {o.buyer.phone && <a href={`tel:${o.buyer.phone.replace(/[^\d+]/g, '')}`}>{o.buyer.phone}</a>}
+            {o.buyer.email && <a href={`mailto:${o.buyer.email}`}>{o.buyer.email}</a>}
+          </div>
+        </>
+      )}
+      {o.items.map((i, n) => <p key={n} className={o.buyer ? s.detailLine : s.detailTitle} style={o.buyer ? { fontWeight: 600 } : undefined}>{i.quantity} × {i.name}{i.detail ? `, ${i.detail}` : ''}</p>)}
+      <p className={s.detailLine}>{naira(o.total_kobo)} · {o.delivery_name} · {when(o.placed_at)}</p>
       <div style={{ marginTop: 14 }}>
         <Button disabled={busy} onClick={() => {
           setBusy(true); setError(null);
@@ -125,6 +153,7 @@ function OrderCard({ order: o, onMove }: { order: AdminOrder; onMove: (to: Order
         }}>{next.label}</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
+      <p className={m.reference}>Order {o.code}</p>
     </section>
   );
 }
@@ -140,6 +169,7 @@ function ProductForm({ product, all, onClose, onSave }: {
   product: AdminProduct | null; all: AdminProduct[]; onClose: () => void; onSave: (product: AdminProduct, isNew: boolean) => Promise<void>;
 }) {
   const id = useId();
+  const heading = useFormInView();
   const [name, setName] = useState(product?.name ?? '');
   const [type, setType] = useState<ProductType>(product?.type ?? 'tote');
   const [collection, setCollection] = useState(product?.collection ?? '');
@@ -185,7 +215,7 @@ function ProductForm({ product, all, onClose, onSave }: {
   }
   return (
     <form className={s.detail} style={{ marginTop: 16 }} aria-label={product ? `Change ${product.name}` : 'Add a product'} noValidate onSubmit={(e) => void save(e)}>
-      <p className={s.detailTitle} style={{ marginTop: 0 }}>{product ? 'Change this product' : 'Add a product'}</p>
+      <h3 ref={heading} tabIndex={-1} className={s.detailTitle} style={{ marginTop: 0, scrollMarginTop: 16, outline: 'none' }}>{product ? 'Change this product' : 'Add a product'}</h3>
       <label className={s.label} htmlFor={`${id}-name`}>Name</label>
       <input id={`${id}-name`} className={s.input} maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       <div className={s.row2}>
@@ -245,7 +275,7 @@ function ProductForm({ product, all, onClose, onSave }: {
           <input id={`${id}-share`} className={s.input} inputMode="decimal" placeholder="Not decided" value={share} onChange={(e) => setShare(e.target.value)} />
         </div>
       </div>
-      <p className={s.summary}>Left empty, buyers see “A defined portion of every purchase”, with no number.</p>
+      <p className={s.summary}>Left empty, buyers see “Part of every purchase”, with no number.</p>
       <label className={s.label} htmlFor={`${id}-drop`}>On sale from (optional)</label>
       <input id={`${id}-drop`} className={s.input} type="datetime-local" value={drop} onChange={(e) => setDrop(e.target.value)} />
       <Toggle title="Limited" subline="Says “Limited” next to the price" checked={limited} onChange={setLimited} />

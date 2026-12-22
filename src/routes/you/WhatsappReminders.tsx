@@ -19,7 +19,8 @@ export function WhatsappReminders({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const it = state.data;
-  if (!it || (!it.open && it.status === 'off')) return null;
+  // N-96 (UX audit): never the heading on its own.
+  if (!it || !['off', 'waiting', 'on'].includes(it.status) || (!it.open && it.status === 'off')) return null;
 
   async function run(step: () => Promise<unknown>) {
     setBusy(true);
@@ -37,10 +38,10 @@ export function WhatsappReminders({ userId }: { userId: string }) {
 
   return (
     <section className={s.section} aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`}>WhatsApp reminders</h2>
+      <h3 id={`${id}-h`}>WhatsApp reminders</h3>
       {it.status === 'off' && (
         <form onSubmit={(e) => { e.preventDefault(); void run(() => startWhatsapp(phone)); }}>
-          <p className={s.help}>Get your deadline reminders and the last call before the lock on WhatsApp too.</p>
+          <p className={s.help}>Get your deadline reminders and the last call before the day closes on WhatsApp too.</p>
           <label className={s.label} htmlFor={`${id}-phone`}>WhatsApp number</label>
           <input id={`${id}-phone`} className={s.input} type="tel" inputMode="tel" autoComplete="tel" maxLength={24} placeholder="0803 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <label className={s.whatsappAgree}>
@@ -64,7 +65,7 @@ export function WhatsappReminders({ userId }: { userId: string }) {
       )}
       {it.status === 'on' && (
         <>
-          <p className={s.help}>On, for {maskPhone(it.phone ?? '')}. Deadline reminders and the last call before the lock.</p>
+          <p className={s.help}>On, for {maskPhone(it.phone ?? '')}. Deadline reminders and the last call before the day closes.</p>
           <div className={s.actions}><Button variant="secondary" disabled={busy} onClick={() => void run(turnOffWhatsapp)}>{busy ? 'Turning off…' : 'Turn off'}</Button></div>
           <p className={s.help}>Turning it off also removes your number.</p>
         </>
