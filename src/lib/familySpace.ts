@@ -23,10 +23,10 @@ export const QUIET_DAYS = 2;
 export const familySpaceKey = (spaceId: string, userId: string | null) => ['family-space', spaceId, userId] as const;
 export const threadKey = (familyId: string | null) => ['family-thread', familyId] as const;
 
-export function useFamilySpace(spaceId: string, userId: string | null) {
+export function useFamilySpace(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: familySpaceKey(spaceId, userId),
-    enabled: Boolean(userId) && isSupabaseConfigured,
+    enabled: Boolean(userId) && isSupabaseConfigured && enabled,
     refetchInterval: 60_000,
     queryFn: async (): Promise<FamilySpaceData | null> => {
       const { data, error } = await supabase().rpc('family_space', { p_space: spaceId });
