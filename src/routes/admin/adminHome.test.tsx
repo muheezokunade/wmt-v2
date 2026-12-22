@@ -30,7 +30,7 @@ describe('UX-ADMIN: the admin pages', () => {
   it('puts only what can be counted under "Needs you"', () => {
     const counts = { missed: 3, extensions: 5, pauses: 1, changes: 2, problems: null, shop: 4 };
     expect(needsYou(counts, ADMIN).rows.map((r) => [r.label, r.count])).toEqual([
-      ['Voice notes and proofs to confirm', 3], ['Requests', 3],
+      ['Voice notes and proofs to confirm', 3], ['Pauses and action changes', 3],
     ]);
     expect(needsYou(counts, ADMIN).complete).toBe(false);
     expect(needsYou(counts, { ...ADMIN, shop: true }).rows.at(-1)).toEqual({ to: '/admin/shop', label: 'Shop requests', count: 4 });
@@ -49,7 +49,7 @@ describe('UX-ADMIN: the admin pages', () => {
     const all = { missed: 0, extensions: null, pauses: 0, changes: 0, problems: 0, shop: null };
     expect(needsYou(all, ADMIN)).toEqual({ rows: expect.any(Array), complete: true });
     expect(needsYou({ ...all, changes: null }, ADMIN).complete).toBe(false);
-    expect(needsYou({ ...all, pauses: null, changes: 2 }, ADMIN).rows).toContainEqual({ to: '/admin/requests', label: 'Requests', count: 2 });
+    expect(needsYou({ ...all, pauses: null, changes: 2 }, ADMIN).rows).toContainEqual({ to: '/admin/requests', label: 'Pauses and action changes', count: 2 });
   });
 });
 
@@ -64,8 +64,8 @@ describe('UX-ADMIN: the admin home', () => {
     open({ missed: 2, extensions: null, pauses: 1, changes: 1, problems: 3, shop: null });
     const needs = await screen.findByRole('region', { name: 'Needs you' });
     const links = within(needs).getAllByRole('link').map((a) => a.textContent);
-    expect(links).toEqual(['Voice notes and proofs to confirm2', 'Requests2', 'Problems reported3']);
-    expect(within(needs).getByRole('link', { name: /Requests/ }).getAttribute('href')).toBe('/admin/requests');
+    expect(links).toEqual(['Voice notes and proofs to confirm2', 'Pauses and action changes2', 'Problems reported3']);
+    expect(within(needs).getByRole('link', { name: /Pauses and action changes/ }).getAttribute('href')).toBe('/admin/requests');
     for (const group of ['People', 'Days', 'Money', 'Community', 'Setup']) expect(screen.getByRole('region', { name: group })).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Community' })).getByRole('link', { name: /Events/ }).getAttribute('href')).toBe('/admin/events');
   });
