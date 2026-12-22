@@ -16,6 +16,10 @@ describe('Plain, changed on purpose', () => {
   it('a named screen that is the same as main is wrong too, and so is any other that differs', () => {
     expect([plainOk(0, false), plainOk(1, false), plainOk(Infinity, true), plainOk(0, true)]).toEqual([true, false, true, false]);
   });
+  it('#749 names real states', () => {
+    const names = Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`));
+    expect(names.filter((name) => changedOnPurpose('states', name, 'refs/pull/749/merge'))).toHaveLength(7);
+  });
   it('#701 names real states', () => {
     const names = new Set(Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`)));
     const found = [...names].filter((name) => changedOnPurpose('states', name, 'refs/pull/701/merge'));

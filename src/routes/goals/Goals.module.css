@@ -342,9 +342,6 @@ textarea.input,
 }
 
 /* G-13: year Wrapped. */
-.wrapped { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.wrapped li { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-body); color: var(--ink-soft); }
-.wrappedValue { font-size: 1.375rem; font-weight: 700; color: var(--ink); margin-right: 4px; }
 /* G-13: Month review. */
 .hit { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--look-accent-text, var(--accent)); font-weight: 700; }
 .missed { margin-left: 6px; font-size: var(--fs-tag); letter-spacing: 0.06em; color: var(--danger); font-weight: 700; }
@@ -684,3 +681,6 @@ textarea.input,
 .amount .input { width: 6rem; flex: none; }
 /* M-36: the number is one phrase with what it counts, under it so it never breaks part-way on a phone. */
 .recapOf { display: block; margin-bottom: 4px; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; color: var(--ink); }
+
+/* M-11: Previous and Next under the month review's one question. */
+.reviewSteps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }

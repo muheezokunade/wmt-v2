@@ -1,5 +1,6 @@
 import { notLoaded } from '../../lib/loaded';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { LoadError, Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
@@ -36,6 +37,8 @@ export function Component() {
   const [worked, setWorked] = useState('');
   const [fellShort, setFellShort] = useState('');
   const [change, setChange] = useState('');
+  const [step, setStep] = useState(0);
+  const field = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { share, sheet } = useShareCard();
@@ -67,6 +70,17 @@ export function Component() {
     } finally {
       setBusy(false);
     }
+  }
+
+  const asking = [
+    { id: 'mr-worked', label: 'What worked this month?', example: 'e.g. Praying Fajr before I touched my phone', value: worked, set: setWorked },
+    { id: 'mr-short', label: 'Where did you fall short, and why?', example: 'e.g. I skipped evenings because I got home late', value: fellShort, set: setFellShort },
+    { id: 'mr-change', label: "One thing you'll change next month", example: 'e.g. Read after Asr, not before bed', value: change, set: setChange },
+  ][step]!;
+  function go(to: number) {
+    setNotice(null);
+    flushSync(() => setStep(to));
+    field.current?.focus();
   }
 
   const noDays = r?.days_counted === 0;
@@ -142,16 +156,18 @@ export function Component() {
               </section>
             )}
 
-            <label className={s.label} htmlFor="mr-worked">What worked this month?</label>
-            <textarea id="mr-worked" className={s.input} rows={3} maxLength={1000} placeholder="e.g. Praying Fajr before I touched my phone" value={worked} onChange={(e) => setWorked(e.target.value)} />
-            <label className={s.label} htmlFor="mr-short">Where did you fall short, and why?</label>
-            <textarea id="mr-short" className={s.input} rows={3} maxLength={1000} placeholder="e.g. I skipped evenings because I got home late" value={fellShort} onChange={(e) => setFellShort(e.target.value)} />
-            <label className={s.label} htmlFor="mr-change">One thing you'll change next month</label>
-            <textarea id="mr-change" className={s.input} rows={2} maxLength={1000} placeholder="e.g. Read after Asr, not before bed" value={change} onChange={(e) => setChange(e.target.value)} />
+            {/* M-11: one question at a time. What's typed stays while moving between them. */}
+            <p className={s.goalSub}>Question {step + 1} of 3</p>
+            <label className={s.label} htmlFor={asking.id}>{asking.label}</label>
+            <textarea key={asking.id} ref={field} id={asking.id} className={s.input} rows={3} maxLength={1000} placeholder={asking.example} value={asking.value} onChange={(e) => asking.set(e.target.value)} />
+            <div className={s.reviewSteps}>
+              <Button variant="secondary" disabled={step === 0 || busy} onClick={() => go(step - 1)}>Previous</Button>
+              {step < 2 ? <Button onClick={() => go(step + 1)}>Next</Button>
+                : <Button disabled={busy} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
+                  {busy ? 'Saving…' : 'Save review'}
+                </Button>}
+            </div>
             <div className={s.reviewActions}>
-              <Button block disabled={busy} onClick={() => void save()} progress={tick.done ? 'done' : busy ? 'busy' : undefined}>
-                {busy ? 'Saving…' : 'Save review'}
-              </Button>
               {/* CARD-02: the month as a card for WhatsApp status. */}
               {!noDays && <Button
                 block

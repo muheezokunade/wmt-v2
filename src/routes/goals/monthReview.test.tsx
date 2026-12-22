@@ -77,7 +77,15 @@ describe('Month review (G-13)', () => {
     expect(screen.getByText('Missed')).toBeTruthy();
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();
     await user.type(screen.getByLabelText('What worked this month?'), 'Mornings');
+    expect(screen.queryByLabelText('Where did you fall short, and why?'), 'one question at a time').toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save review' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Where did you fall short, and why?'));
     await user.type(screen.getByLabelText('Where did you fall short, and why?'), 'Evenings');
+    await user.click(screen.getByRole('button', { name: 'Previous' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('What worked this month?').value).toBe('Mornings');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.type(screen.getByLabelText("One thing you'll change next month"), 'Phone away at 10');
     await user.click(screen.getByRole('button', { name: 'Save review' }));
     await waitFor(() => expect(review.saveMonthReview).toHaveBeenCalledWith(TEST_SPACE.id, '2027-03-01', { worked: 'Mornings', fellShort: 'Evenings', change: 'Phone away at 10' }));
