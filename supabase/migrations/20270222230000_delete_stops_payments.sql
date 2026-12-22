@@ -34,6 +34,29 @@ end;
 $$;
 revoke execute on function private.stop_payments_for_deletion(uuid) from public, anon, authenticated;
 
+-- A payment already on its way saves its card again (apply_payment_success switches it on). Once they've asked for the
+-- account to be deleted, every card of theirs stays off, whatever writes it.
+create function private.keep_deleted_card_off()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.disabled_at is null and exists (
+    select 1 from public.billing_customers c join public.profiles p on p.id = c.user_id
+     where c.id = new.customer_id and p.deletion_requested_at is not null
+  ) then
+    new.disabled_at := private.rules_now();
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.keep_deleted_card_off() from public, anon, authenticated;
+create trigger payment_methods_keep_deleted_off
+  before insert or update of disabled_at on public.payment_methods
+  for each row execute function private.keep_deleted_card_off();
+
 create or replace function public.request_account_deletion()
 returns void
 language plpgsql
