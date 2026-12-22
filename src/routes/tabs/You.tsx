@@ -250,7 +250,8 @@ function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: 
     <section className={s.week} aria-label="This week">
       <div className={s.weekHead}>
         <h2>THIS WEEK</h2>
-        <span>{onTrack} of 7 days on track</span>
+        {/* B-01: no "0 of 7" when the week didn't load; the error below says so instead. */}
+        {!notLoaded(week) && <span>{onTrack} of 7 days on track</span>}
       </div>
       {notLoaded(week) && <LoadError what="your week" reads={[week]} />}
       {monday && !notLoaded(week) && (

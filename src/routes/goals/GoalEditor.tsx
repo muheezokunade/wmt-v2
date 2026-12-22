@@ -489,7 +489,8 @@ function GrowingText(props: ComponentProps<'textarea'>) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fit = () => {
     const el = ref.current;
-    if (!el) return;
+    // With no width for a moment every word is a line of its own, and the box stayed thousands of pixels tall.
+    if (!el?.clientWidth) return;
     el.style.height = 'auto';
     el.style.height = `${el.scrollHeight}px`;
   };

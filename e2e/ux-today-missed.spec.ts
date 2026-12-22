@@ -26,7 +26,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     const showing = (await page.locator('html').getAttribute('data-look')) ?? 'plain';
     if (process.env.LOOKS_ON === '1') expect(showing).toBe(look);
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
-    await expect(page.getByText(/voice note · due (today|tomorrow|\w{3} \d+ \w{3}), \d/)).toBeVisible();
+    await expect(page.getByText(/voice note · (?:was )?due (today|tomorrow|\w{3} \d+ \w{3}), \d/)).toBeVisible();
     const prompts = await page.getByRole('heading', { name: 'Five things to cover' }).boundingBox();
     const record = await page.getByRole('button', { name: 'Start recording' }).boundingBox();
     expect(prompts!.y).toBeLessThan(record!.y);
