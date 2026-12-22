@@ -4,6 +4,11 @@
  * by itself and every later one is compared with the new Plain. A screen named here must really have changed.
  */
 const AGREED = [
+  { // UX-YOU, pause and leave (UX Auditor, 22 Dec): who votes, what a miss costs, a booked pause first, a count in comeback mode.
+    pr: 732, states: [],
+    pages: ['grace', 'grace-pick', 'grace-sheet', 'grace-error', 'grace-empty', 'grace-loading', 'grace-long', 'grace-comeback', 'grace-comeback-full',
+      'grace-comeback-empty', 'grace-pause', 'grace-pause-some', 'grace-paused', 'member-grace', 'member-pause', 'member-comeback'],
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },

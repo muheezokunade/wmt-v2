@@ -8,10 +8,13 @@ import { graceKey } from '../../lib/grace';
 import { isoDate, monthStart, useGoals } from '../../lib/goals';
 import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, feeMoveLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, dayOptions, feeMoveLine, feePausedLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
   useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 import s from './Grace.module.css';
+
+/** How far ahead the list of start days goes. */
+const FURTHEST_START = 90;
 
 function RequestCard({ r, today, onCancel, busy }: { r: MyPauseRequest; today: string; onCancel: (id: string) => void; busy: boolean }) {
   const from = r.effective_from ?? r.start_day;
@@ -167,11 +170,15 @@ export function Component() {
         )}
 
         <h2 className={s.h2}>New request</h2>
-        <label className={s.h2} htmlFor="pause-start" style={{ display: 'block' }}>
+        <label className={s.label} htmlFor="pause-start">
           Starts
         </label>
-        <input id="pause-start" type="date" className={s.input} min={tomorrow} value={start} onChange={(e) => setStart(e.target.value)} />
-        <label className={s.h2} htmlFor="pause-days" style={{ display: 'block' }}>
+        <select id="pause-start" className={s.input} value={start} onChange={(e) => setStart(e.target.value)}>
+          {dayOptions(tomorrow, addDays(today, FURTHEST_START)).map((d) => (
+            <option key={d} value={d}>{d === tomorrow ? `Tomorrow, ${pauseDates(d, d)}` : pauseDates(d, d)}</option>
+          ))}
+        </select>
+        <label className={s.label} htmlFor="pause-days">
           For
         </label>
         <select id="pause-days" className={s.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -181,7 +188,10 @@ export function Component() {
             </option>
           ))}
         </select>
-        {start && <p className={s.help}>{pauseDates(start, end)}</p>}
+        <p className={s.help} role="status">
+          Your pause ends on {pauseDates(end, end)}. You start again on {pauseDates(addDays(end, 1), addDays(end, 1))}.
+          {' '}{scope === 'all' ? feePausedLine(membership.data?.subscription, days) : 'Pausing some actions doesn’t change when your fee is due.'}
+        </p>
 
         <h2 className={s.h2} id="pause-what">What to pause</h2>
         <SegmentedControl label="What to pause" value={scope} onChange={setScope}
@@ -196,7 +206,7 @@ export function Component() {
           ) : (
             groups.map((g) => (
               <fieldset key={g.id} style={{ border: 0, margin: '16px 0 0', padding: 0 }}>
-                <legend className={s.h2}>{g.title}</legend>
+                <legend className={s.label}>{g.title}</legend>
                 <div className={s.lookGroup}>
                   {g.actions.filter((a) => a.id).map((a) => {
                     const on = chosen.includes(a.id as string);
@@ -214,7 +224,7 @@ export function Component() {
           )
         )}
 
-        <label className={s.h2} htmlFor="pause-reason" style={{ display: 'block' }}>
+        <label className={s.label} htmlFor="pause-reason">
           Reason
         </label>
         <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}

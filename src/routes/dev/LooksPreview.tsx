@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { SpaceContext } from '../../app/space';
@@ -8,10 +8,10 @@ import { graceKey, type Grace } from '../../lib/grace';
 import { seedPauseRequests } from './pauseRequestsSample';
 import type { Course } from '../../lib/learn';
 import { missedDonationsKey, type DonationData } from '../../lib/missedDonations';
-import type { MissItem } from '../../lib/missed';
+import { missItemsKey, type MissItem } from '../../lib/missed';
 import { moveKey, moveOpenKey } from '../../lib/move';
 import type { Money } from '../../lib/money';
-import { familyConsentKey, onboardingKey, type Onboarding } from '../../lib/onboarding';
+import { familyConsentKey, onboardingKey, spaceRulesKey, type Onboarding, type SpaceRules } from '../../lib/onboarding';
 import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -86,15 +86,25 @@ function seed(qc: QueryClient, params: URLSearchParams) {
 
   qc.setQueryData(graceKey(SPACE_ID), {
     leave: { this_month: empty ? 0 : 2, next_month: 1 },
-    bookedLeave: empty ? [] : [{ day: date(4) }],
+    bookedLeave: empty || params.has('paused') ? [] : [{ day: date(4) }],
     pause: params.has('paused') ? { start_day: date(3), end_day: date(17) } : null,
     support: empty ? null : { mentor: name },
     recent: empty ? [] : [
       { day: date(-2), status: 'missed' }, { day: date(-6), status: 'pardoned' }, { day: date(-9), status: 'leave' },
     ],
     pardonable: empty ? [] : [{ member_id: 'h', first_name: name, day: date(-2) }],
-    toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: true }],
+    toReview: empty ? [] : [{ id: 'r1', member_name: 'Zainab', buddy_name: name, day: date(-3), yes: 1, no: 0, panel: 3, my_vote: params.has('vote') ? null : true }],
   } satisfies Grace);
+  qc.setQueryData(spaceRulesKey(SPACE_ID), {
+    standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2,
+    pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true,
+  } satisfies SpaceRules);
+
+  // ?owed: a donation still open, so coins can pay for it.
+  qc.setQueryData(missItemsKey(SPACE_ID, USER.id), params.has('owed') ? [{
+    id: 'open', space_id: SPACE_ID, owner_id: USER.id, member_id: USER.id, day: date(-1), kind: 'donation', due_at: iso(2), min_seconds: null,
+    amount_kobo: 500_000, status: 'open', note: null, submitted_at: null, member: { first_name: 'Amina', gender: 'sister' },
+  } satisfies MissItem] : []);
 
   // PAUSE-REQUEST: her requests and her actions for the request form (?state=empty: none).
   seedPauseRequests(qc, SPACE_ID, USER.id, empty ? new URLSearchParams('none') : params);
@@ -277,12 +287,15 @@ export function Component() {
   );
 }
 
+/** The app's own column (AppShell.module.css), so these screens show as wide as a member sees them. */
+const Column = ({ children }: { children: ReactNode }) => <div style={{ maxWidth: 600, margin: '0 auto' }}>{children}</div>;
+
 function Screens() {
   return (
     <Routes>
-      <Route path="grace" element={<GraceScreen />} />
-      <Route path="comeback" element={<Comeback />} />
-      <Route path="pause" element={<Pause />} />
+      <Route path="grace" element={<Column><GraceScreen /></Column>} />
+      <Route path="comeback" element={<Column><Comeback /></Column>} />
+      <Route path="pause" element={<Column><Pause /></Column>} />
       <Route path="certificates" element={<Certificates />} />
       <Route path="certificates/:id" element={<CertificateScreen />} />
       <Route path="problems" element={<Problems />} />
