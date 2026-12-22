@@ -60,11 +60,27 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
     vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
     renderApp('/today', { spaces: [] });
     await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/save your place on the Join page/);
+    // #750 review: it names the email she is signed in with, since many will have picked another Google account.
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'You’re signed in as amina@example.test. First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.');
     const save = screen.getByRole('link', { name: 'Save my place' });
     expect(save.getAttribute('href')).toBe('/join/2027');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
     fireEvent.click(save);
     expect(joinDirect.readJoinIntent()).toBe('2027');
+    // The email goes to the form through this tab's storage, never the address bar.
+    expect(window.sessionStorage.getItem('wmt.join-email')).toBe('amina@example.test');
+  });
+
+  it('saved it with another email: "Use a different account" signs out and keeps the wish to join', async () => {
+    const user = userEvent.setup();
+    vi.mocked(joinDirect.joinOpenSeason).mockRejectedValue(new joinDirect.JoinDirectError('place_needed'));
+    renderApp('/today', { spaces: [] });
+    await user.click(await screen.findByRole('button', { name: 'Join WMT 2027' }));
+    await user.click(await screen.findByRole('button', { name: 'Use a different account' }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
+    expect(joinDirect.readJoinIntent()).toBe('2027');
+    expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
   });
 
   it('while sign-ups are closed: says when they open, and no join button', async () => {
@@ -78,6 +94,16 @@ describe('JOIN-DIRECT: signed in, in no group', () => {
 });
 
 describe('JOIN-DIRECT: sign-in and the saved place', () => {
+  it('"Save my place" from the app: the form starts with her email, once', async () => {
+    joinDirect.keepJoinEmail('amina@example.test');
+    const view = render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    expect((await screen.findByLabelText('Email') as HTMLInputElement).value).toBe('amina@example.test');
+    expect(window.sessionStorage.getItem('wmt.join-email')).toBeNull();
+    view.unmount();
+    render(<MemoryRouter initialEntries={['/join/2027']}><Routes><Route path="/join/:season" element={<JoinSeason />} /></Routes></MemoryRouter>);
+    expect((await screen.findByLabelText('Email') as HTMLInputElement).value).toBe('');
+  });
+
   it('sign-in, when she came to join: says so, Google first', async () => {
     joinDirect.keepJoinIntent();
     renderApp('/signin', { auth: signedOut });

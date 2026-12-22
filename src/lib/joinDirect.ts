@@ -40,6 +40,28 @@ export function clearJoinIntent() {
   try { window.localStorage.removeItem(KEY); } catch { /* nothing kept */ }
 }
 
+/**
+ * #750 review: the email she is signed in with, kept for the Join form's Email box when she taps "Save my place". It stays
+ * in this tab only (sessionStorage), never in the address bar or a log, and is cleared once the form has it.
+ */
+const EMAIL_KEY = 'wmt.join-email';
+export function keepJoinEmail(email: string) {
+  try { window.sessionStorage.setItem(EMAIL_KEY, email); } catch { /* she types it instead */ }
+}
+export function readJoinEmail(): string {
+  try { return window.sessionStorage.getItem(EMAIL_KEY) ?? ''; } catch { return ''; }
+}
+export function clearJoinEmail() {
+  try { window.sessionStorage.removeItem(EMAIL_KEY); } catch { /* nothing kept */ }
+}
+
+/** "Save your place first", naming the email she is signed in with, since many will have picked another Google account. */
+export function placeNeededWords(email: string | null | undefined) {
+  return email
+    ? `You’re signed in as ${email}. First, save your place on the Join page with this email. It takes a minute, and your family needs your WhatsApp number.`
+    : JOIN_DIRECT_WHY.place_needed;
+}
+
 export type JoinDirectFailure = 'season_unavailable' | 'place_needed' | 'removed' | 'deactivated' | 'deletion_requested' | 'space_closed' | 'network' | 'unknown';
 const FAILURES: JoinDirectFailure[] = ['season_unavailable', 'place_needed', 'removed', 'deactivated', 'deletion_requested', 'space_closed'];
 

@@ -24,9 +24,6 @@ insert into f19_allow values ('public.invite_status(p_code text)');
 -- JOIN-SWITCH: whether a season takes sign-ups, for the public Join page. A yes or no, nothing else.
 insert into f19_allow values ('public.season_open(p_season text)');
 
--- JOIN-SWITCH: whether a season takes sign-ups, for the public Join page. A yes or no, nothing else.
-insert into f19_allow values ('public.season_open(p_season text)');
-
 create temp view f19_definer as
   select p.oid, n.nspname || '.' || p.proname || '(' || pg_get_function_arguments(p.oid) || ')' as name, n.nspname
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace

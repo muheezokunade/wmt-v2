@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { nextInvite, setNext } from '../../app/next';
-import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinIntent, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
+import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, placeNeededWords, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { mySpacesKey } from '../../lib/spaces';
 import { useCanCreateSpace } from '../../lib/createSpace';
@@ -31,14 +31,14 @@ export function Waiting() {
  * and someone who tapped "Open the app" after saving a place is joined without even that. While they're closed, it says
  * when they open. An invite link she opened wins: it is taken where it leads, not here.
  */
-export function NoSpace() {
+export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null } = {}) {
   const auth = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const canCreate = useCanCreateSpace(true).data === true;
   const join = useJoinOpen(true);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<JoinDirectFailure | null>(null);
+  const [failure, setFailure] = useState<JoinDirectFailure | null>(failed);
   const tried = useRef(false);
   const userId = auth.user?.id ?? null;
 
@@ -76,17 +76,32 @@ export function NoSpace() {
       }
       footer={<a href="/contact">Contact WMT</a>}
     >
-      {auth.user?.email && <p className={s.lead}>Signed in as {auth.user.email}</p>}
+      {auth.user?.email && failure !== 'place_needed' && <p className={s.lead}>Signed in as {auth.user.email}</p>}
       {failure && (
         <p className={s.lead} role="alert">
-          {JOIN_DIRECT_WHY[failure]}
+          {failure === 'place_needed' ? placeNeededWords(auth.user?.email) : JOIN_DIRECT_WHY[failure]}
         </p>
       )}
       <div className={s.actions}>
         {open && failure === 'place_needed' ? (
-          <a className={s.button} href="/join/2027" onClick={() => keepJoinIntent()}>
-            Save my place
-          </a>
+          <>
+            {/* #750 review: the Join form starts with this email filled in. */}
+            <a className={s.button} href="/join/2027" onClick={() => { keepJoinIntent(); if (auth.user?.email) keepJoinEmail(auth.user.email); }}>
+              Save my place
+            </a>
+            {/* Saved it with another email? Sign out and sign in with that one; the wish to join is kept. */}
+            <button
+              type="button"
+              className={`${s.button} ${s.glassButton}`}
+              onClick={async () => {
+                keepJoinIntent();
+                await signOut();
+                navigate('/signin', { replace: true });
+              }}
+            >
+              Use a different account
+            </button>
+          </>
         ) : open ? (
           <button type="button" className={s.button} disabled={busy} onClick={() => void joinNow()}>
             {busy ? 'Joining…' : 'Join WMT 2027'}
@@ -97,16 +112,18 @@ export function NoSpace() {
             Start your own group
           </button>
         )}
-        <button
-          type="button"
-          className={`${s.button} ${s.glassButton}`}
-          onClick={async () => {
-            await signOut();
-            navigate('/signin', { replace: true });
-          }}
-        >
-          Sign out
-        </button>
+        {!(open && failure === 'place_needed') && (
+          <button
+            type="button"
+            className={`${s.button} ${s.glassButton}`}
+            onClick={async () => {
+              await signOut();
+              navigate('/signin', { replace: true });
+            }}
+          >
+            Sign out
+          </button>
+        )}
       </div>
     </AuthScreen>
   );
