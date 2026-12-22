@@ -51,7 +51,8 @@ export function Component() {
       <SubHeader title="Delete my account" backTo="/you/settings" />
       <div className={s.body}>
         <p className={s.notice}>
-          This permanently deletes your goals, history, coins and posts. It can't be undone.
+          This permanently deletes your goals, history, coins and posts, and any sign-ups for 2027 or an event made with your
+          account&apos;s email address. It can&apos;t be undone.
         </p>
         <p className={s.notice}>
           If you have a membership, it ends as soon as you confirm. Your saved card is switched off and won&apos;t be charged

@@ -7,6 +7,9 @@ const AGREED = [
   { // DELETE-STOPS-PAYMENTS and M-49 (UX Auditor, 22 Dec): what happens to the membership and card, the download, and a way out.
     pr: 722, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete'], admin: [],
   },
+  { // DELETE-SIGN-UPS (Muheez, 22 Dec): built on #722, so its screens too; they and Privacy say sign-ups go with the account.
+    pr: 736, states: [], pages: ['delete', 'delete-filled', 'delete-error', 'member-delete', 'public-excluded'], admin: [],
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },

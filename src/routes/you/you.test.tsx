@@ -186,7 +186,7 @@ describe('Delete my account (G-10)', () => {
     const view = open('/you/delete');
     const visited: string[] = [];
     view.router.subscribe((state) => visited.push(state.location.pathname));
-    expect(await screen.findByText(/This permanently deletes your goals, history, coins and posts\. It can't be undone\./)).toBeTruthy();
+    expect(await screen.findByText(/This permanently deletes your goals, history, coins and posts, and any sign-ups for 2027 or an event made with your account's email address\. It can't be undone\./)).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Delete my account' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     await user.type(screen.getByLabelText('Type DELETE to confirm'), 'delete');
