@@ -54,7 +54,7 @@ export type AdminActionRequest = {
   created_at: string;
   decided_at: string | null;
   goal: string | null;
-  member: { id: string; first_name: string | null; time_zone: string | null };
+  member: { id: string; first_name: string | null; gender: 'brother' | 'sister' | null; time_zone: string | null };
   family: string | null;
   history: {
     pause_requests: number;

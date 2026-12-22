@@ -315,7 +315,7 @@ begin
              'reason', r.reason, 'note', r.note, 'photo_file_id', r.photo_file_id, 'effective_from', r.effective_from,
              'created_at', r.created_at, 'decided_at', r.decided_at,
              'goal', (select g.title from public.goals g where g.id = r.goal_id),
-             'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'time_zone', pr.time_zone),
+             'member', jsonb_build_object('id', r.user_id, 'first_name', pr.first_name, 'gender', pr.gender, 'time_zone', pr.time_zone),
              'family', (select bf.name from public.buddy_family_members fm
                           join public.buddy_families bf on bf.id = fm.family_id
                          where fm.space_id = r.space_id and fm.user_id = r.user_id and fm.left_on is null

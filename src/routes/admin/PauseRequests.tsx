@@ -14,6 +14,7 @@ import {
   adminActionRequestsKey, changeMessage, changes, dayWord, decideActionRequest, useAdminActionRequests, waitingActionRequestsKey,
   type AdminActionRequest,
 } from '../../lib/actionRequests';
+import { capital, pronouns } from '../../lib/pronouns';
 import { BeforeAfter } from '../goals/ChangeRequest';
 import s from './Admin.module.css';
 
@@ -101,6 +102,7 @@ function ChangeHistory({ h }: { h: AdminActionRequest['history'] }) {
 }
 
 function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
+  const their = pronouns(r.member.gender).possessive;
   const queryClient = useQueryClient();
   const space = useSpace();
   const name = r.member.first_name ?? 'A member';
@@ -133,12 +135,12 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
       {r.kind === 'edit' && r.after ? (
         <BeforeAfter caption="Before and after" rows={changes(r.before, r.after)} />
       ) : (
-        <p className={s.detailLine}>The action stops from the day after you approve. Her past days stay.</p>
+        <p className={s.detailLine}>The action stops from the day after you approve. {capital(their)} past days stay.</p>
       )}
       <p className={s.detailLine}>“{r.reason}”</p>
       {r.photo_file_id && <Photo id={r.photo_file_id} />}
       <ChangeHistory h={r.history} />
-      <p className={s.detailLine}>Approved, it starts her next day.</p>
+      {r.kind === 'edit' && <p className={s.detailLine}>If you approve, it starts on {their} next day.</p>}
       <label className={s.label} htmlFor={`note-${r.id}`}>Note to {name} (needed if you don&apos;t approve)</label>
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
@@ -172,8 +174,9 @@ function PauseAMember() {
     try {
       await adminCreatePause({ spaceId: space.id, memberId: member, start, end, reason });
       await queryClient.invalidateQueries({ queryKey: adminPauseRequestsKey(space.id) });
-      const who = members.data?.find((m) => m.user_id === member)?.first_name ?? 'They';
-      setNotice(`${who} is paused ${pauseDates(start, end)}, and they've been told.`);
+      const paused = members.data?.find((m) => m.user_id === member);
+      const { subject } = pronouns(paused?.gender);
+      setNotice(`${paused?.first_name ?? 'The member'} is paused ${pauseDates(start, end)}, and ${subject}${subject === 'they' ? "'ve" : "'s"} been told.`);
       setReason('');
       setMember('');
     } catch (err) {
@@ -231,7 +234,7 @@ function DecidedPause({ r }: { r: AdminPauseRequest }) {
 }
 
 function DecidedChange({ r }: { r: AdminActionRequest }) {
-  const line = [r.effective_from ? `From ${dayWord(r.effective_from)}` : r.status === 'cancelled' ? 'She cancelled it' : '', r.note ? `“${r.note}”` : '']
+  const line = [r.effective_from ? `From ${dayWord(r.effective_from)}` : r.status === 'cancelled' ? `${capital(pronouns(r.member.gender).subject)} cancelled it` : '', r.note ? `“${r.note}”` : '']
     .filter(Boolean).join(' · ');
   return <Decided name={r.member.first_name} title={`${r.kind === 'delete' ? 'Delete' : 'Change'} “${r.before.title}”`} line={line} status={r.status} />;
 }

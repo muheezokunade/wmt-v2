@@ -141,7 +141,7 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     view.queryClient.setQueryData(requests.adminActionRequestsKey(TEST_SPACE.id), [{
       id: 'c1', kind: 'edit', status: 'waiting', before, after: { ...before, must: false }, reason, note: null, photo_file_id: null,
       effective_from: null, created_at: '2027-03-14T09:00:00Z', decided_at: null, goal: 'Closer to the Quran',
-      member: { id: 'u4', first_name: 'Maryam', time_zone: 'Africa/Lagos' }, family: 'Sabr',
+      member: { id: 'u4', first_name: 'Maryam', gender: 'sister', time_zone: 'Africa/Lagos' }, family: 'Sabr',
       history: { pause_requests: 1, change_requests: 0, pauses: [], leave_days: 2, pardons: 0, missed_days: 1 },
     }] satisfies requests.AdminActionRequest[]);
     expect(await screen.findByRole('heading', { name: 'Requests' })).toBeTruthy();
@@ -151,5 +151,28 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     expect(within(card).getByRole('button', { name: 'Not approve' }).hasAttribute('disabled')).toBe(true);
     await user.click(within(card).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(requests.decideActionRequest).toHaveBeenCalledWith('c1', true, ''));
+  });
+
+  it('uses the member\'s own pronouns: he for a brother, she for a sister, they when it isn\'t set', async () => {
+    const view = renderApp('/admin/requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(adminPauseRequestsKey(TEST_SPACE.id), []);
+    const before = shape(GOAL.actions[0]!);
+    const row = (id: string, first_name: string, gender: 'brother' | 'sister' | null, more: Partial<requests.AdminActionRequest>): requests.AdminActionRequest => ({
+      id, kind: 'delete', status: 'waiting', before, after: null, reason, note: null, photo_file_id: null, effective_from: null,
+      created_at: '2027-03-14T09:00:00Z', decided_at: null, goal: null, member: { id, first_name, gender, time_zone: 'Africa/Lagos' }, family: null,
+      history: { pause_requests: 0, change_requests: 0, pauses: [], leave_days: 0, pardons: 0, missed_days: 0 }, ...more,
+    });
+    view.queryClient.setQueryData(requests.adminActionRequestsKey(TEST_SPACE.id), [
+      row('b', 'Tunde', 'brother', {}),
+      row('s', 'Maryam', 'sister', { kind: 'edit', after: { ...before, must: false } }),
+      row('n', 'Sam', null, {}),
+      row('bc', 'Yusuf', 'brother', { status: 'cancelled' }),
+      row('sc', 'Aminat', 'sister', { status: 'cancelled' }),
+    ]);
+    expect((await screen.findByRole('region', { name: 'Tunde: delete request' })).textContent).toContain('His past days stay.');
+    expect(screen.getByRole('region', { name: 'Maryam: change request' }).textContent).toContain('it starts on her next day.');
+    expect(screen.getByRole('region', { name: 'Sam: delete request' }).textContent).toContain('Their past days stay.');
+    expect(screen.getByText('He cancelled it')).toBeTruthy();
+    expect(screen.getByText('She cancelled it')).toBeTruthy();
   });
 });

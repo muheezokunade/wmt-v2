@@ -6,10 +6,11 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(46);
+select plan(47);
 
 insert into auth.users (id, email)
 select ('e4c00000-0000-4000-8000-0000000000e' || n)::uuid, 'cr-' || n || '@example.test' from generate_series(1, 4) n;
+update public.profiles set gender = 'sister' where id = 'e4c00000-0000-4000-8000-0000000000e1';
 insert into public.spaces (id, slug, name) values ('e4c00000-0000-4000-8000-0000000000a1', 'change-req', 'Change requests');
 insert into public.space_settings (space_id) values ('e4c00000-0000-4000-8000-0000000000a1');
 insert into public.memberships (space_id, user_id, created_at, role)
@@ -109,6 +110,8 @@ select is((select r -> 'before' ->> 'title' || ' -> ' || (r -> 'after' ->> 'titl
 select ok((select (r -> 'history') ?& array['pause_requests', 'change_requests', 'pauses', 'leave_days', 'pardons', 'missed_days']
              from jsonb_array_elements(public.action_requests_for_admin('e4c00000-0000-4000-8000-0000000000a1')) r),
   'CHANGE-REQUEST-19: with her 90-day history, requests of every kind included');
+select is((select r -> 'member' ->> 'gender' from jsonb_array_elements(public.action_requests_for_admin('e4c00000-0000-4000-8000-0000000000a1')) r),
+  'sister', 'CHANGE-REQUEST-42: the card knows the member''s gender, for the right pronouns');
 select throws_ok($$ select public.decide_action_request((select v from ids where k = 'e1'), false, ' ') $$, '22023', 'note_required',
   'CHANGE-REQUEST-20: "Not approve" needs a note');
 select lives_ok($$ select public.decide_action_request((select v from ids where k = 'e1'), true) $$, 'CHANGE-REQUEST-21: the admin approves');
