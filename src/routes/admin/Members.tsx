@@ -25,6 +25,8 @@ import {
   setBuddyPair,
   useFamiliesAdmin,
 } from "../../lib/families";
+import { ROLE_WORD } from "../../lib/memberRole";
+import { MemberRole } from "./MemberRole";
 import s from "./Admin.module.css";
 import { ScreenSkeleton } from '../../components/ui';
 
@@ -233,6 +235,7 @@ export function Component() {
                 member={current}
                 everyone={all}
                 spaceId={space.id}
+                canSetRole={space.role === "owner"}
                 families={families.data?.families ?? []}
                 onChanged={async () => {
                   await queryClient.invalidateQueries({
@@ -322,12 +325,14 @@ function MemberDetail({
   member: m,
   everyone,
   spaceId,
+  canSetRole,
   families,
   onChanged,
 }: {
   member: AdminMember;
   everyone: AdminMember[];
   spaceId: string;
+  canSetRole: boolean;
   families: Families;
   onChanged: () => Promise<void>;
 }) {
@@ -399,6 +404,8 @@ function MemberDetail({
       </p>
 
       <dl className={s.facts}>
+        <dt>Role</dt>
+        <dd>{ROLE_WORD[m.role]}</dd>
         <dt>Buddy</dt>
         <dd>{m.buddy_name ?? "None"}</dd>
         <dt>Belt and XP</dt>
@@ -489,6 +496,11 @@ function MemberDetail({
               Move
             </Button>
           </div>
+
+          {/* ADMIN-ROLE: the owner only, and never the owner's own role. */}
+          {canSetRole && m.role !== "owner" && (
+            <MemberRole member={m} spaceId={spaceId} onChanged={onChanged} />
+          )}
 
           {family && (
             <>

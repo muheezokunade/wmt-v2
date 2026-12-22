@@ -139,3 +139,6 @@
 
 /* Dawn's chips are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.detail, .lookCard) { --chip: var(--line); }
+
+/* ADMIN-ROLE: what a role change does, in its sheet. */
+.effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
