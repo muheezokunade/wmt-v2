@@ -66,12 +66,13 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     // Admins: pauses and changes in one list.
     await page.goto('/dev/you/requests');
+    await expect(page.getByRole('heading', { name: 'Waiting for an answer (4)' })).toBeVisible();
     const maryam = page.getByRole('region', { name: 'Maryam: change request' });
     await expect(maryam.getByRole('table', { name: 'Before and after' })).toContainText('Mon, Wed, Fri');
     await expect(maryam.getByText(/Last 90 days: 0 other change requests · 1 pause request/)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Tunde: delete request' })).toContainText('His past days stay.');
     await expect(page.getByRole('region', { name: 'Halimah: pause request' })).toBeVisible();
-    await expect(maryam.getByRole('button', { name: 'Not approve' })).toBeDisabled();
+    await expect(maryam.getByRole('button', { name: "Don't approve" })).toBeDisabled();
     await checkScreen(page, testInfo, seen, `requests-admin-${look}`, 'Requests');
     await noAxeFailures(page, 'requests for admins');
     expect(seen.pageErrors).toEqual([]);

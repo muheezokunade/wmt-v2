@@ -103,7 +103,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     expect(card.getByText('Actions: Read 2 pages')).toBeTruthy();
     expect(card.getByText(`“${reason}”`)).toBeTruthy();
     expect(card.getByText(/Last 90 days: paused Mon 4 Jan to Sun 10 Jan · 2 leave days · 1 pardon · 3 missed days/)).toBeTruthy();
-    expect((card.getByRole('button', { name: 'Not approve' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((card.getByRole('button', { name: "Don't approve" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(card.getByRole('button', { name: 'Approve' }));
     expect(pauses.decidePauseRequest).toHaveBeenCalledWith('r1', true, '');
   });

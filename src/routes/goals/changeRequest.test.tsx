@@ -148,7 +148,7 @@ describe('CHANGE-REQUEST: Admin › Requests', () => {
     const card = screen.getByRole('region', { name: 'Maryam: change request' });
     expect(within(card).getByRole('table', { name: 'Before and after' }).textContent).toContain('Yes (MUST)');
     expect(within(card).getByText(/1 pause request/)).toBeTruthy();
-    expect(within(card).getByRole('button', { name: 'Not approve' }).hasAttribute('disabled')).toBe(true);
+    expect(within(card).getByRole('button', { name: "Don't approve" }).hasAttribute('disabled')).toBe(true);
     await user.click(within(card).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(requests.decideActionRequest).toHaveBeenCalledWith('c1', true, ''));
   });

@@ -78,7 +78,7 @@ function Request({ r }: { r: AdminPauseRequest }) {
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
         <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
-        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Not approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -145,7 +145,7 @@ function ChangeRequestCard({ r }: { r: AdminActionRequest }) {
       <textarea id={`note-${r.id}`} className={s.textarea} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className={s.stack} style={{ gridTemplateColumns: '1fr 1fr' }}>
         <Button disabled={busy} onClick={() => void decide(true)}>Approve</Button>
-        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Not approve</Button>
+        <Button variant="secondary" disabled={busy || !note.trim()} onClick={() => void decide(false)}>Don&apos;t approve</Button>
       </div>
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -276,7 +276,7 @@ export function Component() {
       <SubHeader title="Requests" subline="Pauses and action changes, with their history" backTo="/you" />
       <div className={s.body}>
         {(requests.isError || changeRequests.isError) && <p className={s.empty} role="alert">Couldn’t load the requests. Check your connection.</p>}
-        <div className={s.sectionHead}><h2>Waiting for an answer</h2><span className={s.badge}>{waiting.length}</span></div>
+        <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
         {loading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
           : waiting.length ? waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))
           : <p className={s.empty}>No requests waiting.</p>}

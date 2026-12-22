@@ -197,7 +197,7 @@ const FAILURES: Record<string, string> = {
   bad_photo: 'That photo didn’t upload. Try adding it again.',
   already_decided: 'That request has already been decided.',
   note_required: 'Add a note to say why it isn’t approved.',
-  action_changed: 'The action has changed since this was asked, so it wasn’t applied. Mark it Not approved and ask for a new request.',
+  action_changed: 'The action has changed since this was asked, so it wasn’t applied. Choose “Don’t approve” and ask for a new request.',
   action_gone: 'That action has already ended, so there’s nothing to change.',
   not_allowed: 'Only the Space’s admins can do that.',
   not_found: 'That action or request is no longer there.',
