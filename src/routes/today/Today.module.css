@@ -219,9 +219,11 @@
 .taskWrap { display: flex; align-items: stretch; }
 .taskWrap > .task { flex: 1; min-width: 0; }
 .taskMore {
-  flex: none; width: 40px; min-height: 52px; display: grid; place-items: center; padding: 0;
+  position: relative; flex: none; width: 40px; min-height: 52px; display: grid; place-items: center; padding: 0;
   border: none; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink-muted); cursor: pointer;
 }
+/* A11Y-TARGET: 44px and a little more to tap, into the card's own margin, so every tick stays where it is. */
+.taskMore::before { content: ''; position: absolute; inset: 0 -8px 0 0; }
 .taskSpacer { flex: none; width: 40px; border-bottom: 1px solid var(--line); }
 .taskMore:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 

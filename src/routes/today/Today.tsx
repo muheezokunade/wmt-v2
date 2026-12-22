@@ -23,7 +23,7 @@ import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
 import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
-import { clockIn, hoursIn, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
+import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
 import { usePrayerPlace } from '../../lib/prayerLocation';
@@ -92,7 +92,7 @@ function writeFlag(key: string, on: boolean) {
     // Storage blocked: it lasts until the page reloads.
   }
 }
-const SISTER_LINE = 'Not praying these days? Remember Allah at this time and tick it.';
+const SISTER_LINE = 'Not praying these days? Remember Allaah at this time and tick it.';
 
 // D-16: where the prayers sit on the arc before the member has set a city (labels only, no times).
 const ROUGH_PRAYER_HOURS: Record<PrayerKey, number> = { fajr: 5.4, dhuhr: 13, asr: 16.25, maghrib: 18.5, isha: 20 };
@@ -349,7 +349,7 @@ export function Component() {
     subline =
       r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
       : r === 'met' ? 'The day counted · +10 XP · +1 coin'
-      : r === 'missed' ? `Under ${data.standard_pct}%: a missed day.`
+      : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
       : r === 'leave' ? 'A leave day. Your streak is safe.'
       : r === 'free' ? 'A free day for everyone.'
       : `Locked at ${lockLabel}. Your result comes in a few minutes.`;
@@ -491,7 +491,8 @@ export function Component() {
       });
     }
   // CARD-02: something worth sharing, as a card for WhatsApp status.
-  if (sc.perfect || data.result?.status === 'perfect') {
+  // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
+  if (data.result ? data.result.status === 'perfect' : sc.perfect) {
     cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
@@ -664,7 +665,7 @@ export function Component() {
                     <li key={t.id} className={s.task}>
                       <span className={s.taskWhen}>{taskWhen(t, tmrPrayers)}</span>
                       <span className={s.taskTitle}>
-                        {t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                        {t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                         {t.must && <span className={s.must}>MUST</span>}
                       </span>
                     </li>
@@ -728,7 +729,7 @@ export function Component() {
                   {g.tasks.map((t) => (
                     <TaskRow
                       key={t.id}
-                      title={t.builtin && sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                      title={t.builtin && sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                       target={t.builtin ? undefined : targets.data?.get(t.id)}
                       when={taskWhen(t, prayers)}
                       time={t.anchor === 'at_time' && !t.builtin ? taskWhen(t, prayers) : undefined}
@@ -749,7 +750,7 @@ export function Component() {
               {bonus.map((t) => (
                 <TaskRow
                   key={t.id}
-                  title={sister && excused ? `Remember Allah · ${t.title} time` : t.title}
+                  title={sister && excused ? `Remember Allaah · ${t.title} time` : t.title}
                   when={taskWhen(t, prayers)}
                   done={t.done}
                   tags={['BONUS']}
