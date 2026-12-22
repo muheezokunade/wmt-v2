@@ -19,6 +19,13 @@
   text-align: center;
 }
 .summary strong { display: block; font-size: 1.0625rem; }
+/* B-03: the minus stays with its number. A long one steps down: 64px to 9 characters, 48px to 11, 40px past that,
+   and never wider than the screen at a large text size. */
+.figure { --figure: 1em; white-space: nowrap; font-size: min(var(--figure), calc((100vw - 40px) / (var(--chars) * .6))); }
+.long { --figure: 3rem; }
+.longest { --figure: 2.5rem; }
+.summary .smaller { font-size: min(.875rem, 3.6vw); line-height: 1.5rem; white-space: nowrap; } /* ₦13,000,000 in a third of a phone */
+.overspent { color: var(--danger); } /* B-03 */
 .income { color: var(--ink); } /* finding 22: green is the Health pillar, not "good money" */
 
 .field, .form, .block {

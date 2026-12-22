@@ -4,6 +4,10 @@
  * by itself and every later one is compared with the new Plain. A screen named here must really have changed.
  */
 const AGREED = [
+  { // B-03 and B-04 (UX Auditor, 22 Dec): an overspent month says so on one line, and Members' columns no longer print on top of each other beside the details, on a laptop only.
+    pr: 692, states: [], pages: ['money-over', 'money-long'],
+    admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },
@@ -12,7 +16,7 @@ const AGREED = [
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
-  return agreed.some((entry) => entry.pr === pr && entry[kind].includes(name));
+  return agreed.some((entry) => entry.pr === pr && (entry[kind] ?? []).includes(name));
 }
 
 /** Whether Plain is right, given how many pixels differ from main: none, unless it's changed on purpose, and then some. */
