@@ -174,7 +174,7 @@ export function windowSentence(win: GoalWindow, canAdd = true): string {
  */
 export function lockedLine(now: Date, month: string): string {
   const win = goalWindow(now);
-  const from = `from noon ${shortDay(win.opens)}`;
+  const from = `from noon on ${shortDay(win.opens)}`;
   if (win.month === month) return `You can change this goal ${from}.`;
   if (win.open) return `This goal is set for ${monthName(month)}. Plan ${monthName(win.month)} to change it.`;
   return `This goal is set for ${monthName(month)}. You can change it for ${monthName(win.month)} ${from}.`;
