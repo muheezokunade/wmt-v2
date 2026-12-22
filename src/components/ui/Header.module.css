@@ -112,7 +112,6 @@
   cursor: pointer;
 }
 .tabs {
-  position: relative; /* always, so the sliding bar is measured against it from the first opening */
   display: flex;
   gap: 20px;
   padding: 0 calc(var(--page-x) + 16px) 0 var(--page-x);
@@ -214,6 +213,8 @@
 
 /* UI-MOTION: the sliding tab bar (250 ms). Only with the motion switch on and reduce-motion off. */
 .tabs[data-pill] .tab[aria-selected='true'] { border-bottom-color: transparent; }
+/* From the first opening, before there is a bar: it's measured against this. Not without motion, where it would repaint every tabbed page. */
+.tabs[data-motion] { position: relative; }
 .pill {
   position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--ink);
   transition: transform 250ms cubic-bezier(.2, .7, .3, 1), width 250ms cubic-bezier(.2, .7, .3, 1); pointer-events: none;
