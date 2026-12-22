@@ -104,18 +104,50 @@ describe('G-05: the admin’s side', () => {
     const user = userEvent.setup();
     page({ rewards: [], requests: [asked({}), asked({ id: 'q2', first_name: 'Tunde', status: 'approved' }), asked({ id: 'q3', user_id: TEST_USER.id, first_name: 'Me' })] });
     const halimah = within(await screen.findByRole('region', { name: 'Halimah: Sample tote' }));
-    expect(halimah.getByText('Getting it to them: 5 Sample Street')).toBeTruthy();
-    const decline = halimah.getByRole('button', { name: 'Decline' }) as HTMLButtonElement;
-    expect(decline.disabled).toBe(true);
+    expect(halimah.getByText('How to get it to them: 5 Sample Street')).toBeTruthy();
+    expect(halimah.queryByRole('textbox')).toBeNull();
     await user.click(halimah.getByRole('button', { name: 'Approve' }));
-    await user.type(halimah.getByLabelText(/Note to Halimah/), 'Out of stock');
-    await user.click(decline);
+    await user.click(halimah.getByRole('button', { name: 'Decline' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Decline Halimah’s request?' }));
+    expect(sheet.getByText('Halimah gets 1,000 coins back.')).toBeTruthy();
+    await user.click(sheet.getByRole('button', { name: 'Decline and give back 1,000 coins' }));
+    expect(sheet.getByRole('alert').textContent).toBe('Say why, so Halimah knows.');
+    expect(said('decide_redemption')).toHaveLength(1);
+    await user.type(sheet.getByLabelText('Why? Halimah sees this.'), 'Out of stock');
+    await user.click(sheet.getByRole('button', { name: 'Decline and give back 1,000 coins' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     await user.click(within(screen.getByRole('region', { name: 'Tunde: Sample tote' })).getByRole('button', { name: 'Handed over' }));
     expect(said('decide_redemption')).toEqual([
       { p_redemption: 'q1', p_action: 'approve', p_note: null }, { p_redemption: 'q1', p_action: 'decline', p_note: 'Out of stock' },
       { p_redemption: 'q2', p_action: 'handed_over', p_note: null }]);
     const mine = within(screen.getByRole('region', { name: 'Me: Sample tote' }));
     expect(mine.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('N-127: an approval can carry a note, and a note left in the decline sheet never goes with it', async () => {
+    const user = userEvent.setup();
+    page({ rewards: [], requests: [asked({})] });
+    const halimah = within(await screen.findByRole('region', { name: 'Halimah: Sample tote' }));
+    await user.click(halimah.getByRole('button', { name: 'Decline' }));
+    await user.type(screen.getByLabelText('Why? Halimah sees this.'), 'We ran out');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(halimah.getByRole('button', { name: 'Add a note' }));
+    const note = halimah.getByLabelText('Note to Halimah (optional)') as HTMLTextAreaElement;
+    expect(note.value).toBe('');
+    await user.type(note, 'See you Friday');
+    await user.click(halimah.getByRole('button', { name: 'Approve' }));
+    expect(said('decide_redemption')).toEqual([{ p_redemption: 'q1', p_action: 'approve', p_note: 'See you Friday' }]);
+  });
+
+  it('N-120, N-127: sold out comes first, low stock stands out, and a switch hides a reward', async () => {
+    const user = userEvent.setup();
+    page({ requests: [], rewards: [{ ...reward({}), id: 'a', name: 'Sample mat', stock: 6, shown: true }, { ...reward({}), id: 'b', name: 'Sample cap', stock: 5, shown: true }, { ...reward({}), id: 'c', name: 'Sample tee', stock: 0, shown: true }] });
+    const rows = (await screen.findAllByRole('button', { name: /^Sample/ })).map((b) => b.textContent);
+    expect(rows).toEqual(['Sample tee1,000 coins · Sold out', 'Sample mat1,000 coins · 6 left', 'Sample cap1,000 coins · 5 left']);
+    expect(screen.getByText('5 left').className).toMatch(/warn/);
+    expect(screen.getByText('6 left').className).not.toMatch(/warn/);
+    await user.click(screen.getByRole('switch', { name: 'Shown in the shop: Sample tee' }));
+    expect(said('save_shop_reward')).toEqual([expect.objectContaining({ p_id: 'c', p_name: 'Sample tee', p_stock: 0, p_stock_was: 0, p_shown: false })]);
   });
 
   it('a new reward starts hidden, and a change sends the stock the form opened with', async () => {
