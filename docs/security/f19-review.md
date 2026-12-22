@@ -39,6 +39,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `admin_settle_membership_exit` | p_space, and the update filters on it | admin; owner to waive | OK |
 | `book_pause`, `give_family_consent` | `is_member` | self (`book_pause` is revoked from members since PAUSE-REQUEST) | OK |
 | `request_pause`, `cancel_pause_request` (PAUSE-REQUEST) | `is_member`; cancel reads the Space from the row and the caller must own it | self; own actions only (checked against her tasks), own photo only, one pause at a time; cancel only while waiting or before it starts | OK |
+| `cancel_booked_pause`, `discard_pause_photo` (PAUSE-FOLLOWUPS) | from the row; the caller must own it | self; only a pause not started and not from a request, only her own unused pause photo; the cancel is audited | OK |
 | `decide_pause_request`, `admin_create_pause` (PAUSE-REQUEST) | from the row; p_space, and the member must be active there | owner or admin; a full pause moves the fee through `pauses` as before; audited | OK |
 | `undo_missed_day`, `missed_days_for_admin` (UNDO-MISS) | `p_space`; the member must belong to it | owner or admin (`require_admin`); never the admin's own day, chosen or followed; 31 days back; only a missed day with no open pardon; every day audited. The reason is only in the audit log, never in the member's rows or download. The list gives first names, day, score and reason to admins only | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
