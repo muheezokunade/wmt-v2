@@ -180,16 +180,16 @@ describe('Settings (G-10)', () => {
     const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
     view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: '2026-11-03T09:00:00Z' });
     expect(
-      await screen.findByText(/Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
+      await screen.findByText(/Your family sees your goals, daily actions and day results, as you agreed when you joined\. To leave your family, ask an admin\./),
     ).toBeTruthy();
     // No switch in the Buddy Family section (the notification topics have switches of their own, elsewhere).
-    expect(within(screen.getByRole('region', { name: 'Your Buddy Family' })).queryByRole('switch')).toBeNull();
+    expect(within(screen.getByRole('region', { name: 'Your family' })).queryByRole('switch')).toBeNull();
   });
 
   it('A-02: consent given in another Space is not shown as given in this one', async () => {
     const view = open('/you/settings', { ...PROFILE, family_visibility_at: '2026-11-03T09:00:00Z' });
     view.queryClient.setQueryData(onb.familyConsentKey(TEST_SPACE.id, TEST_USER.id), { perSpace: true, at: null });
-    expect(await screen.findByText(/Your Buddy Family sees your daily %, but not your goals, daily actions or day results\./)).toBeTruthy();
+    expect(await screen.findByText(/Your family sees your daily %, but not your goals, daily actions or day results\./)).toBeTruthy();
   });
 
   it('only shows the Space switcher to members of more than one Space', async () => {

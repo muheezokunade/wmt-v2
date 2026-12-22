@@ -15,14 +15,14 @@ import { overdueKey, type OverdueItem } from '../../lib/overdue';
 import { sleptOffDayKey, sleptOffKey, type SleptOffDay, type SleptOffState } from '../../lib/sleptOff';
 import { onboardingKey, type Onboarding } from '../../lib/onboarding';
 import { taskTargetsKey } from '../../lib/actionTarget';
-import { myDayKey, type MyDay } from '../../lib/today';
+import { myDayKey, type MissedReason, type MyDay } from '../../lib/today';
 import { profileKey } from '../../lib/you';
 import { previewClock } from './todayPreviewClock';
 import { prayerLocationKey } from '../../lib/prayerLocation';
 
 /**
  * /dev/today: the D-02 Today screen with sample data and no sign-in (canvas "Today (chosen)").
- * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allah, two actions set aside, End now).
+ * EXCUSED-2: ?sister&excused is a sister on excused days (Remember Allaah, two actions set aside, End now).
  * MY-BUDDY: Abdullah is the buddy; ?nobuddy has none, ?missed owes him a voice note, ?heard has one from him to hear.
  * ?lock=30 puts the lock 30 minutes away; ?locked shows the day after the lock; ?missed puts
  * a buddy note on the one card, ?overdue an overdue reflection (D-05). The item screens are at
@@ -42,6 +42,23 @@ import { prayerLocationKey } from '../../lib/prayerLocation';
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'me', email: 'member@example.test' };
 const MOVED_ACTIONS = ['Do Istighfar', 'Do Skincare', 'Follow my Diet', 'Gym workout', 'Read 10 pages', 'Drink 2 litres of water', 'Journal', 'Call my parents'];
+
+/** MISS-REASON: ?locked=must, =overdue or =under is a day of ten actions that closed as missed, and why. */
+const MISSED: Record<string, { undone: string[]; pct: number }> = {
+  must: { undone: ['t4', 't5'], pct: 80 },
+  overdue: { undone: [], pct: 100 },
+  under: { undone: ['salah-asr', 'salah-isha', 't3', 't5'], pct: 60 },
+};
+function closedAsMissed(data: MyDay): MyDay {
+  const reason = new URLSearchParams(window.location.search).get('locked') as MissedReason | null;
+  const missed = reason ? MISSED[reason] : undefined;
+  if (!missed) return data;
+  return {
+    ...data,
+    tasks: data.tasks.slice(0, 10).map((t) => ({ ...t, done: !missed.undone.includes(t.id) })),
+    result: { status: 'missed', pct: missed.pct, reason },
+  };
+}
 
 function sample(): MyDay {
   const params = new URLSearchParams(window.location.search);
@@ -122,7 +139,8 @@ function tomorrowSample() {
   const anchors = ['after_fajr', 'after_zuhr', 'after_asr', 'after_maghrib', 'after_isha'] as const;
   return {
     day,
-    first_day: true,
+    // FIRST-NIGHT: ?new=quiet is an existing member with no actions today (not her first day).
+    first_day: new URLSearchParams(window.location.search).get('new') !== 'quiet',
     tasks: [
       ...keys.map((k, i) => ({
         id: `salah-${k}`, title: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'][i]!, anchor: anchors[i]!, at_time: null, must: false,
@@ -150,7 +168,7 @@ function missItems(): MissItem[] {
 export function TodayPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, refetchInterval: false } } });
-    const first = sample();
+    const first = closedAsMissed(sample());
     const day = isNew() ? { ...first, tasks: [], family: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 } } : first;
     qc.setQueryData(myDayKey(SPACE.id, USER.id), day);
     // GOAL-REF: daily targets, seeded so the preview asks Supabase nothing: three under a moved member's actions
@@ -196,7 +214,7 @@ export function TodayPreview() {
       { id: 'j1', day: daysAgo(1), mood: 4,
         gratitude: long ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG&index=12' : 'Praying Fajr with my father.',
         reflection: long ? 'Alhamdulillahirabbilalameen'.repeat(4) : null, voice_file_id: 'dev-voice',
-        prompt: 'Where did I feel closest to Allah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
+        prompt: 'Where did I feel closest to Allaah today?', share_with: ['buddy'], voice: { duration_seconds: 48 } },
       { id: 'j2', day: daysAgo(2), mood: 2, gratitude: 'A quiet evening.', reflection: 'I delayed Asr again. Tomorrow: wudu at the adhan.',
         voice_file_id: null, prompt: 'What did I delay today, and why?', share_with: ['family', 'mentor'], voice: null },
       { id: 'j3', day: daysAgo(3), mood: 5, gratitude: 'Rain.', reflection: 'Good, focused day.', voice_file_id: null, prompt: null,

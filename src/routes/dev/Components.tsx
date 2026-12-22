@@ -3,6 +3,7 @@ import {
   Bell,
   BottomNav,
   Button,
+  EmptyState,
   Chip,
   ChipGroup,
   GoalRing,
@@ -48,7 +49,7 @@ const POSTS: {
   replies: number;
 }[] = [
   { id: 'r', kind: 'rant', author: null, meta: '1h · kind replies only', text: 'Third day in a row I slept through Fajr. Starting over again feels embarrassing.', others: 31, reply: { name: 'Abdullah', text: "You're not alone in this. Starting over is the whole point." }, replies: 11 },
-  { id: 'd', kind: 'dua', author: null, meta: '3h', text: "Job interview on Thursday. Please make du'a it goes well.", others: 23, reply: { name: 'Maryam', text: 'Ameen. May Allah make it easy for you.' }, replies: 9 },
+  { id: 'd', kind: 'dua', author: null, meta: '3h', text: "Job interview on Thursday. Please make du'a it goes well.", others: 23, reply: { name: 'Maryam', text: 'Ameen. May Allaah make it easy for you.' }, replies: 9 },
   { id: 'w', kind: 'wins', author: { name: 'Yusuf A.', initials: 'YA' }, meta: 'Ihsan family · 2h', text: 'Finished my first full juz since Ramadan. Two pages a day for three weeks.', others: 14, reply: { name: 'Zainab', text: 'MashaAllah! This is the push I needed.' }, replies: 5 },
   { id: 'g', kind: 'deeds', author: { name: 'Maryam O.', initials: 'MO' }, meta: 'Falah family · 6h', text: 'Call a grandparent today, just to ask how they are. No agenda.', others: 18, reply: { name: 'Ibrahim', text: 'Did this at lunch. She cried. Thank you.' }, replies: 3 },
 ];
@@ -208,6 +209,14 @@ export function Components() {
           <div style={{ paddingTop: 24 }}>
             <BottomNav />
           </div>
+        </Card>
+
+        <Card title="EmptyState" sub="Nothing here yet: a drawing, a sentence, and the next step when there is one">
+          <EmptyState art="posts" action={<Button onClick={noop}>Write the first post</Button>}>Nothing has been posted here yet.</EmptyState>
+          <EmptyState art="saved" action={<Button variant="secondary" onClick={noop}>Go to Community</Button>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>
+          <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>
+          <EmptyState art="family">We’ll match you with a buddy family within 24 hours.</EmptyState>
+          <EmptyState art="coins">No coins yet. Your first come when a day closes on track.</EmptyState>
         </Card>
 
         <Card title="PostCard" sub="Rant, Du'a, Wins and Good deeds" flush>

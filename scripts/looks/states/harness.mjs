@@ -278,6 +278,9 @@ export async function legible(page) {
       const parent = node.parentElement;
       const value = node.textContent.trim();
       if (!value || !parent || parent.closest('script, style, option, [aria-hidden="true"], :disabled') || !parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      // Words only a screen reader says, in a 1px box.
+      const box = parent.getBoundingClientRect();
+      if (box.width <= 1 && box.height <= 1 && getComputedStyle(parent).overflow === 'hidden') continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       const r = range.getBoundingClientRect();

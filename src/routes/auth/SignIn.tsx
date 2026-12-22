@@ -2,8 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
-import { peekNext } from '../../app/next';
+import { nextInvite, peekNext } from '../../app/next';
+import { inviteStatus } from '../../lib/spaces';
+import { useQuery } from '@tanstack/react-query';
+import { WHY } from './inviteWords';
+import { errorId, useFormErrors } from '../../components/ui';
 import { AuthScreen } from './AuthScreen';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
+import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -12,9 +18,27 @@ import { WatchHow } from '../../components/HowTo';
 export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
+  const join = useJoinOpen();
+  // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
+  const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
+  useEffect(() => clearJoinEmail(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // M-68: say it's an invite, and whether the link works, before she signs in.
+  const [inviteCode] = useState(nextInvite);
+  const [sentHere] = useState(() => peekNext('') !== '');
+  const invite = useQuery({
+    queryKey: ['invite-status', inviteCode],
+    enabled: Boolean(inviteCode),
+    retry: false,
+    queryFn: () => inviteStatus(inviteCode!),
+  }).data;
+  const badInvite = invite && invite.status !== 'ok' ? WHY[invite.status] : null;
+  const invited = Boolean(inviteCode) && !badInvite;
+  const { errors, form } = useFormErrors();
+  const wrongEmail = errors['signin-email'];
+  // JOIN-DIRECT: she tapped "Open the app" after saving her place. Signing in joins her (an invite link wins).
+  const joining = !invited && Boolean(readJoinIntent());
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -119,18 +143,27 @@ export function Component() {
   return (
     <AuthScreen
       documentTitle="Sign in"
-      title="As salaamu alaykum"
-      lead={`Welcome back. Continue with Google or get your ${CODE_LENGTH}-digit code by email.`}
+      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : 'As salaamu alaykum'}
+      // P-48: a hyphen that can't break, so "8-" never ends a line on its own.
+      lead={
+        invited
+          ? `Sign in to join ${invite?.status === 'ok' ? invite.name : 'your group'}. New here? Signing in makes your account.`
+          : joining
+          ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
+          : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
+      }
       footer={
         <>
-          {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. */}
-          New to WMT? <a href={JOIN_URL}>Join WMT 2027</a>
-          <br />
           {/* HOWTO-VIDEOS: how signing in works, for someone not signed in yet (white on the photo, as the footer's links). */}
           <WatchHow id="01-signing-in" label="Watch: signing in (52s)" />
         </>
       }
     >
+      {badInvite && (
+        <p className={s.error} role="alert">
+          {badInvite} Already a member? Sign in below.
+        </p>
+      )}
       {/* F-06 (#259): Google first. Every email code comes out of a small shared allowance (Resend Free),
           and Google sign-in needs none. */}
       <div className={s.actions}>
@@ -143,7 +176,7 @@ export function Component() {
         )}
       </div>
       <p className={s.or}>or use your email</p>
-      <form onSubmit={onSubmit} noValidate={false}>
+      <form onSubmit={onSubmit} {...form}>
         <label className={s.field} htmlFor="signin-email">
           <span className={s.label}>Email</span>
           <input
@@ -158,23 +191,35 @@ export function Component() {
             onChange={(event) => setEmail(event.target.value)}
           />
         </label>
+        {wrongEmail && <p id={errorId('signin-email')} className={s.error}>{wrongEmail}</p>}
         <div ref={anchor} className={s.captcha} data-turnstile-anchor="" />
         {verify && (
           <p className={s.verifyHint} role="status">
             Tick “Verify you are human” above, then we’ll send your code.
           </p>
         )}
-        {error && (
+        {error && !wrongEmail && (
           <p className={s.error} role="alert">
             {error}
           </p>
         )}
         <div className={s.actions}>
-          <button type="submit" className={`${s.button} ${s.glassButton}`} disabled={busy !== null}>
+          {/* M-67: filled like Google's. As clear glass it read as a second empty field in Dawn, and as switched off in Plain. */}
+          <button type="submit" className={s.button} disabled={busy !== null}>
             {busy === 'code' ? (verify ? 'Waiting for the tick above…' : 'Sending…') : 'Send me a code'}
           </button>
         </div>
       </form>
+      {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. Not for someone
+          with a working invite: signing in is how she joins. */}
+      {!invited && !joining && (
+        <div className={s.newHere}>
+          <p className={s.newHereText}>New to WMT?</p>
+          <a className={`${s.button} ${s.glassButton}`} href={JOIN_URL}>
+            {join.open ? 'Join WMT 2027' : `Sign-ups open ${joinWhen()}`}
+          </a>
+        </div>
+      )}
     </AuthScreen>
   );
 }

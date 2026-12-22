@@ -9,38 +9,17 @@
 // screen. A "New version ready" bar waits for a tap on Refresh, or the app takes the new version by itself
 // once it has been out of sight for a while, on a main screen with nothing under way.
 
+import { isBusy, isTextField } from '../lib/reload';
+
+export { holdUpdates, isBusy } from '../lib/reload';
+
 // D-16 (audit, 6 Dec): every 30s, so a new deploy is picked up within a minute even counting the install.
 const CHECK_EVERY_MS = 30_000;
 
 let ready = false;
 let putOff = false;
-let holds = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
-
-/** Something that mustn't be lost to a reload (a recording) is going on; call the result when it ends. */
-export function holdUpdates(): () => void {
-  holds += 1;
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    holds -= 1;
-  };
-}
-
-function isTextField(el: HTMLElement): boolean {
-  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
-  if (el.tagName !== 'INPUT') return false;
-  return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image'].includes((el as HTMLInputElement).type);
-}
-
-/** Typing into a field, or recording: a reload now would lose their work. */
-export function isBusy(doc: Document = document): boolean {
-  if (holds > 0) return true;
-  const el = doc.activeElement as HTMLElement | null;
-  return el ? isTextField(el) : false;
-}
 
 export function updateReady(): boolean {
   return ready;

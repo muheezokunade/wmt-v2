@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Row, SubHeader } from '../../components/ui';
+import { Button, Row, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { addFreeDay, freeDayMessage, freeDaysKey, removeFreeDay, useFreeDays } from '../../lib/freeDays';
 import s from './Admin.module.css';
@@ -27,7 +28,7 @@ export function Component() {
       <>
         <SubHeader title="Free days" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can change free days.
+          Only the group owner and admins can change free days.
         </p>
       </>
     );
@@ -93,9 +94,10 @@ export function Component() {
 
         <div className={s.sectionHead}>
           <h2>Coming up</h2>
-          <span className={s.muted}>{upcoming.length}</span>
+          {days.data && <span className={s.muted}>{upcoming.length}</span>}
         </div>
-        {upcoming.length === 0 && <p className={s.empty}>No free days ahead.</p>}
+        {notLoaded(days) && <LoadError what="the free days" reads={[days]} />}
+        {days.data && upcoming.length === 0 && <p className={s.empty}>No free days ahead.</p>}
         {upcoming.length > 0 && <div className={s.lookGroup}>{upcoming.map((d) => (
           <Row
             key={d.day}

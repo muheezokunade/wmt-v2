@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { LoadError, Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { quranLanguages, quranLanguageKey, useQuranLanguage, type QuranLanguage } from '../../lib/quranAyah';
 import { writeQuran } from '../../lib/quran';
 import { useSpace } from '../../app/space';
@@ -11,7 +12,7 @@ import { NOTIFICATION_TOPICS, useSetTopic, useTopicsOff } from '../../lib/notifi
 import { pushState, sendTestPush, testPushAvailable, turnOffPush, turnOnPush, type PushState, type TestPushResult } from '../../lib/push';
 import { rememberSpace, useMySpaces } from '../../lib/spaces';
 import { METHODS, PRAYERS, salahMustKey, setSalahMust, useSalahMust } from '../../lib/prayer';
-import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile } from '../../lib/you';
+import { buildMyDataZip, profileKey, savePrayerMethod, savePrayerPlace, setMyTimeZone, timeZones, updateProfile, useProfile, zoneCity } from '../../lib/you';
 import { setWorshipCardsHidden, shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { clearPrayerLocation, locationLabel, prayerLocationKey, todayIn, usePrayerLocation } from '../../lib/prayerLocation';
 import { UseMyLocation } from '../../components/UseMyLocation';
@@ -160,12 +161,18 @@ export function Component() {
     <p className={note.bad ? s.error : s.notice} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
   ); };
   /** Beside a field's label, so nothing moves when it appears. */
-  const tick = (at: string) => { const note = notes[at]; return note && (
-    <span className={note.bad ? s.notSaved : s.saved} role={note.bad ? 'alert' : 'status'}>
-      {!note.bad && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+  const tick = (at: string) => { const note = notes[at]; return note && !note.bad && (
+    <span className={s.saved} role="status">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      {note.text}
+    </span>
+  ); };
+  /** Under the box: beside the label it doesn't fit on a phone. */
+  const unsaved = (at: string) => { const note = notes[at]; return note?.bad && (
+    <p className={s.error} role="alert">
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
-    </span>
+    </p>
   ); };
 
   async function download() {
@@ -245,6 +252,9 @@ export function Component() {
         <section className={s.card} aria-labelledby="card-you">
           <h2 id="card-you" className={s.cardTitle}>You</h2>
           <section className={s.section} aria-label="Profile">
+            {/* Not an empty name and "Not set yet" when the profile couldn't be read. */}
+            {notLoaded(profile) ? <LoadError what="your profile" reads={[profile]} /> : (
+            <>
             <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
               <div className={s.labelRow}>
                 <label className={s.label} htmlFor="first-name">
@@ -253,10 +263,13 @@ export function Component() {
                 {tick('name')}
               </div>
               <input id="first-name" className={s.input} maxLength={40} autoComplete="given-name" enterKeyHint="done" value={firstName} onChange={(e) => setFirstName(e.target.value)} onBlur={leaveName} />
+              {unsaved('name')}
             </form>
             <span className={s.label}>Brother or sister</span>
             <p className={s.readOnly}>{gender === 'brother' ? 'Brother' : gender === 'sister' ? 'Sister' : 'Not set yet'}</p>
             <p className={s.help}>Ask an admin to change it.</p>
+            </>
+            )}
           </section>
           <LookPicker />
           <section className={s.section} aria-labelledby="zone-h">
@@ -267,13 +280,13 @@ export function Component() {
             <select id="time-zone" className={s.input} value={zoneShown} onChange={(e) => setZone(e.target.value)}>
               {timeZones().map((z) => (
                 <option key={z} value={z}>
-                  {z.replace(/_/g, ' ')}
+                  {zoneCity(z)}
                 </option>
               ))}
             </select>
             {zonePending && profile.data?.time_zone_from && (
               <p className={s.readOnly}>
-                Changes from {zoneNow.replace(/_/g, ' ')} to {zonePending.replace(/_/g, ' ')} on {shortDate(profile.data.time_zone_from)}.
+                Changes from {zoneCity(zoneNow)} to {zoneCity(zonePending)} on {shortDate(profile.data.time_zone_from)}.
               </p>
             )}
             <p className={s.help}>A change starts the next day, once every 30 days.</p>
@@ -286,7 +299,7 @@ export function Component() {
           </section>
           {(spaces.data?.length ?? 0) > 1 && (
             <section className={s.section} aria-labelledby="spaces-h">
-              <h3 id="spaces-h">Your Spaces</h3>
+              <h3 id="spaces-h">Your groups</h3>
               {spaces.data?.map((sp) => (
                 <div key={sp.id} className={s.spaceRow}>
                   <span>{sp.name}</span>
@@ -340,6 +353,7 @@ export function Component() {
                 Country
               </label>
               <input id="prayer-country" className={s.input} maxLength={80} placeholder="Nigeria" enterKeyHint="done" value={country} onChange={(e) => setCountry(e.target.value)} />
+              {unsaved('place')}
             </form>
             <div className={s.labelRow}>
               <label className={s.label} htmlFor="prayer-method">
@@ -354,6 +368,7 @@ export function Component() {
                 </option>
               ))}
             </select>
+            {unsaved('method')}
           </section>
           {salahMust.data && Object.keys(salahMust.data).length > 0 && (
             <section className={s.section} aria-labelledby="salah-h">
@@ -422,14 +437,15 @@ export function Component() {
                   : push === 'blocked'
                     ? 'Notifications are blocked for WMT. Allow them in your browser or phone settings, then come back.'
                     : push === 'not-configured'
-                      ? "Notifications aren't switched on for this version of WMT yet."
+                      ? 'Reminders are coming soon.'
                       : push === 'unsupported'
                         ? "This browser can't show notifications."
                         : 'Checking this device…'}
               </p>
             )}
             {/* NOTIF-1/2/3: each kind on its own, for push and the bell alike. */}
-            {NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
+            {/* N-10 (UX audit): none while this version sends nothing, as a switch that looks on says it does. */}
+            {push !== 'not-configured' && NOTIFICATION_TOPICS.filter((t) => !t.adminsOnly || runsSpace).map((t) => (
               <Toggle
                 key={t.topic}
                 title={t.title}
@@ -452,11 +468,11 @@ export function Component() {
           </section>
           {userId && <WhatsappReminders userId={userId} />}
           <section className={s.section} aria-labelledby="privacy-h">
-            <h3 id="privacy-h">Your Buddy Family</h3>
+            <h3 id="privacy-h">Your family</h3>
             <p className={s.help}>
               {sharing
-                ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
-                : "Your Buddy Family sees your daily %, but not your goals, daily actions or day results."}{' '}
+                ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
+                : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
               To leave your family, ask an admin.
             </p>
           </section>

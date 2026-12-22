@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, ButtonLink, ScreenSkeleton, Skeleton, StoryCircle, storyStatus, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
@@ -108,9 +109,9 @@ export function Component() {
             onPage={setPage}
           />
         ) : (
-          <p className={s.body} role={feed.isError ? 'alert' : 'status'}>
-            {feed.isError ? 'Couldn’t load posts.' : <ScreenSkeleton label="Loading posts" hero={false} rows={4} />}
-          </p>
+          <div className={s.body}>
+            {notLoaded(feed) ? <LoadError what="the posts" reads={[feed]} /> : <ScreenSkeleton label="Loading posts" hero={false} rows={4} />}
+          </div>
         )
       ) : (
         <div className={s.body}>

@@ -1,4 +1,6 @@
+import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
 
@@ -33,14 +35,10 @@ export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100
 const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, file_id';
 
 async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
-  const ids = [...new Set(rows.map((r) => r.member_id))];
-  const { data } = ids.length
-    ? await supabase().from('profiles').select('id, first_name, gender').in('id', ids)
-    : { data: [] as Array<{ id: string; first_name: string | null; gender: 'brother' | 'sister' | null }> };
-  const byId = new Map((data ?? []).map((p) => [p.id as string, p]));
+  const byId = await peopleOrNone(rows.map((r) => r.member_id));
   return rows.map((r) => {
     const p = byId.get(r.member_id);
-    return { ...r, member: p ? { first_name: p.first_name ?? null, gender: p.gender ?? null } : null };
+    return { ...r, member: p ? { first_name: p.first_name, gender: p.gender } : null };
   });
 }
 
@@ -152,7 +150,7 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${day}`;
 }
 
-const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother' ? 'him' : g === 'sister' ? 'her' : 'them');
+const pronoun = (g: Gender) => pronouns(g).object;
 
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day
@@ -208,4 +206,31 @@ export async function shrinkImage(file: File, max = 1600): Promise<Blob> {
   } catch {
     return file;
   }
+}
+
+/**
+ * M-27 (UX audit): when something is due, always with its day, and how long is left, so "2:06am" can't be read as
+ * tonight or in three days. "today, 9:00am" + "in 8h 40m"; "Thu 24 Dec, 11:00pm" + "2 days left"; past it, no left.
+ */
+export function dueWhen(dueAt: string, timeZone: string, now = Date.now()): { when: string; left: string | null } {
+  const at = new Date(dueAt);
+  const dayOf = (t: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(t);
+  const day = dayOf(at);
+  const today = dayOf(new Date(now));
+  const tomorrow = dayOf(new Date(now + 86_400_000));
+  const date = day === today ? 'today' : day === tomorrow ? 'tomorrow'
+    : new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' }).format(at);
+  const ms = at.getTime() - now;
+  let left: string | null = null;
+  if (ms > 0) {
+    if (ms < 86_400_000) {
+      const h = Math.floor(ms / 3_600_000);
+      const m = Math.floor((ms % 3_600_000) / 60_000);
+      left = `in ${h ? `${h}h ` : ''}${m}m`;
+    } else {
+      const days = Math.floor(ms / 86_400_000);
+      left = `${days} ${days === 1 ? 'day' : 'days'} left`;
+    }
+  }
+  return { when: `${date}, ${formatTimeIn(at, timeZone)}`, left };
 }

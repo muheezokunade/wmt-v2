@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pauses from '../../lib/pauseRequests';
 import { goalsKey, isoDate, monthStart, type Goal } from '../../lib/goals';
+import { membershipKey } from '../../lib/membership';
 import { adminMembersKey } from '../../lib/adminMembers';
 import { StoryCircle, storyStatus } from '../../components/ui';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -13,6 +14,7 @@ vi.mock('../../lib/pauseRequests', async (importOriginal) => {
     ...real,
     requestPause: vi.fn().mockResolvedValue('r-new'),
     cancelPauseRequest: vi.fn().mockResolvedValue(null),
+    cancelBookedPause: vi.fn().mockResolvedValue(null),
     decidePauseRequest: vi.fn().mockResolvedValue(null),
     adminCreatePause: vi.fn().mockResolvedValue('r-admin'),
   };
@@ -85,7 +87,98 @@ describe('Request a pause (PAUSE-REQUEST)', () => {
   });
 });
 
+describe('PAUSE-FOLLOWUPS: a pause booked before requests, and the photo box', () => {
+  const booked = (over = {}) => ({ id: 'b1', start_day: pauses.addDays(today, 9), end_day: pauses.addDays(today, 15), ...over });
+  const openBooked = (rows: ReturnType<typeof booked>[]) => {
+    const view = openPause();
+    view.queryClient.setQueryData(['pause-requests', 'booked', TEST_SPACE.id], rows);
+    return view;
+  };
+
+  it('PAUSE-FOLLOWUPS-UI-1: a pause she booked herself shows, and she can cancel it before it starts', async () => {
+    const user = userEvent.setup();
+    openBooked([booked()]);
+    expect(await screen.findByRole('heading', { name: 'Already booked' })).toBeTruthy();
+    expect(screen.getByText('BOOKED')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
+    // UX Auditor (22 Dec): it asks first, since a new pause needs an admin.
+    expect(pauses.cancelBookedPause).not.toHaveBeenCalled();
+    const ask = within(screen.getByRole('dialog', { name: 'Cancel this pause?' }));
+    expect(ask.getByText('To pause again, you’ll need to ask an admin.')).toBeTruthy();
+    await user.click(ask.getByRole('button', { name: 'Keep it' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pauses.cancelBookedPause).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel the pause' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel the pause' }));
+    await waitFor(() => expect(pauses.cancelBookedPause).toHaveBeenCalledWith('b1'));
+    expect(await screen.findByText('Pause cancelled.')).toBeTruthy();
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-5: an approved pause asks too, and says when the fee moves back to', async () => {
+    const user = userEvent.setup();
+    const start = pauses.addDays(today, 3);
+    const view = openPause([mine({ status: 'approved', effective_from: start })]); // 3 days, all her actions
+    view.queryClient.setQueryData(membershipKey(TEST_SPACE.id, TEST_USER.id), {
+      subscription: { id: 's1', status: 'active', trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z' },
+      plan: null, card: null, payments: [],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Cancel the pause' }));
+    const ask = within(screen.getByRole('dialog', { name: 'Cancel this pause?' }));
+    expect(ask.getByText('To pause again, you’ll need to ask an admin. Your next fee moves back from Sat 20 Mar to Wed 17 Mar.')).toBeTruthy();
+    await user.click(ask.getByRole('button', { name: 'Cancel the pause' }));
+    await waitFor(() => expect(pauses.cancelPauseRequest).toHaveBeenCalledWith('r1'));
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-6: the fee isn’t mentioned when it won’t move', () => {
+    const sub = (over: object) => ({ id: 's1', status: 'active' as const, trial_ends_at: null, current_period_end: '2027-03-20T12:00:00Z', next_charge_at: '2027-03-20T12:00:00Z', ...over });
+    expect(pauses.feeMoveLine(null, 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'past_due' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'cancelled' }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ next_charge_at: null }), 3)).toBe('');
+    expect(pauses.feeMoveLine(sub({ status: 'trialing', next_charge_at: null, trial_ends_at: '2027-03-20T12:00:00Z' }), 3)).toBe(' Your free trial ends on Wed 17 Mar instead of Sat 20 Mar.');
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-2: once it has started it only shows', async () => {
+    openBooked([booked({ start_day: today })]);
+    expect(await screen.findByText('BOOKED')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel the pause' })).toBeNull();
+  });
+
+  it('PAUSE-FOLLOWUPS-UI-3: after sending, the photo box is empty again', async () => {
+    const user = userEvent.setup();
+    openPause();
+    await user.type(await screen.findByLabelText('Reason'), reason);
+    const box = () => screen.getByLabelText(/^(Add a|Change the) photo/) as HTMLInputElement;
+    const ticket = new File(['x'], 'ticket.png', { type: 'image/png' });
+    await user.upload(box(), ticket);
+    expect(screen.getByText('ticket.png')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByText('ticket.png')).toBeNull();
+    expect(box().files).toHaveLength(0);
+    await user.upload(box(), ticket);
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+    await screen.findByText(/Sent. An admin will look at it/);
+    expect(vi.mocked(pauses.requestPause).mock.calls[0]![0].photo).toBe(ticket);
+    expect(box().files).toHaveLength(0);
+    expect(screen.queryByText('ticket.png')).toBeNull();
+  });
+});
+
 describe('Pause requests for admins (PAUSE-REQUEST)', () => {
+  it('PAUSE-FOLLOWUPS-UI-4: "Pause a member" tells two members with one first name apart', async () => {
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), []);
+    const row = (user_id: string, family_name: string | null, extra = {}) => ({ user_id, first_name: 'Aisha', family_name, email: `${user_id}@example.test`, ...extra });
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), [
+      row('a1', 'Noor'), row('a2', 'Sabr'), row('a3', 'Sabr'), row('a4', null), row('a5', 'Falah', { membership_status: 'left' }),
+    ]);
+    const list = await screen.findByLabelText('Member');
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Choose a member', 'Aisha · Noor', 'Aisha · Sabr · a2@example.test', 'Aisha · Sabr · a3@example.test', 'Aisha · no family',
+    ]);
+  });
+
+
   const waiting: pauses.AdminPauseRequest = {
     id: 'r1', status: 'waiting', start_day: '2027-03-11', end_day: '2027-03-12', effective_from: null, all_actions: false, reason,
     note: null, photo_file_id: null, created_at: '2027-03-10T09:00:00Z', decided_at: null, by_admin: false,
@@ -100,12 +193,30 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
     view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
     const card = within(await screen.findByRole('region', { name: 'Aisha: pause request' }));
     expect(card.getByText('Aisha asks to pause · Sabr')).toBeTruthy();
+    // CHANGE-REQUEST: the other list (action changes) can't be read here. The pause still shows, beside the error, and
+    // the page doesn't give a count or say there's nothing more.
+    expect((await screen.findByText(/We couldn't load the requests/)).closest('[role=alert]')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Waiting for an answer' })).toBeTruthy();
+    expect(screen.queryByText('No requests waiting.')).toBeNull();
     expect(card.getByText('Actions: Read 2 pages')).toBeTruthy();
     expect(card.getByText(`“${reason}”`)).toBeTruthy();
     expect(card.getByText(/Last 90 days: paused Mon 4 Jan to Sun 10 Jan · 2 leave days · 1 pardon · 3 missed days/)).toBeTruthy();
-    expect((card.getByRole('button', { name: 'Not approve' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((card.getByRole('button', { name: "Don't approve" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(card.getByRole('button', { name: 'Approve' }));
     expect(pauses.decidePauseRequest).toHaveBeenCalledWith('r1', true, '');
+  });
+
+  it.each([
+    [['missed_day'], 'Has something overdue: a missed-day item'],
+    [['fee'], 'Has something overdue: their membership fee'],
+    [['missed_day', 'fee'], 'Has something overdue: a missed-day item and their membership fee'],
+    [[], null], [undefined, null],
+  ] as const)('PAUSE-OVERDUE-UI-1: %j is shown on the request as %j', async (overdue, line) => {
+    const view = renderApp('/admin/pause-requests', { spaces: [{ ...TEST_SPACE, role: 'admin' }] });
+    view.queryClient.setQueryData(pauses.adminPauseRequestsKey(TEST_SPACE.id), [{ ...waiting, overdue }]);
+    view.queryClient.setQueryData(adminMembersKey(TEST_SPACE.id), []);
+    const card = within(await screen.findByRole('region', { name: 'Aisha: pause request' }));
+    expect(card.queryByText(/overdue/)?.textContent ?? null).toBe(line);
   });
 
   it('PAUSE-REQUEST-UI-5: an admin pauses a member directly, with a reason', async () => {
@@ -123,7 +234,7 @@ describe('Pause requests for admins (PAUSE-REQUEST)', () => {
 
   it('PAUSE-REQUEST-UI-6: members can\'t see them', async () => {
     renderApp('/admin/pause-requests');
-    expect(await screen.findByText('Only the Space owner and admins can see pause requests.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can see requests.')).toBeTruthy();
   });
 });
 

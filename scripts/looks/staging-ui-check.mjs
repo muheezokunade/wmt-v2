@@ -128,7 +128,7 @@ async function visit(who, look, name, pathname) {
     row.landed = new URL(page.url()).pathname;
     row.shown = await page.locator('html').getAttribute('data-look');
     row.heading = (await page.locator('h1').first().textContent({ timeout: 2_000 }).catch(() => null))?.trim() ?? null;
-    if (/^(Not connected|Sign in|Something went wrong)/i.test(row.heading ?? '')) row.problems.push(`shows "${row.heading}"`);
+    if (/^(Not connected|Sign in|(Sorry, )?something went wrong)/i.test(row.heading ?? '')) row.problems.push(`shows "${row.heading}"`);
     if (row.landed !== pathname.split('?')[0]) row.problems.push(`sent to ${row.landed}`);
     if (look !== 'auto' && row.shown !== look) row.problems.push(`shows ${row.shown ?? 'no look'}`);
     if (look === 'auto' && autoExpect !== 'any' && row.shown !== autoExpect) row.problems.push(`Auto shows ${row.shown ?? 'no look'}, not ${autoExpect}`);

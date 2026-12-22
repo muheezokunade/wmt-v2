@@ -2,16 +2,27 @@
 .body { padding: 0 var(--page-x) 24px; }
 .hero { margin: 8px calc(-1 * var(--page-x)) 0; padding: 28px 24px; background: var(--tint-today); }
 .heroLabel { font-size: 0.75rem; letter-spacing: 0.08em; font-weight: 700; color: var(--label-today); }
-.heroNum { margin-top: 8px; font-size: 4rem; line-height: 4.125rem; font-weight: 300; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.heroNum { margin-top: 8px; font-size: 4rem; line-height: 4.125rem; font-weight: 300; }
 .heroUnit { font-size: 1.75rem; font-weight: 400; letter-spacing: 0; }
+.heroDates { margin-top: 8px; font-size: 1.75rem; line-height: 2.125rem; font-weight: 500; letter-spacing: -0.01em; text-wrap: balance; }
 .heroLine { margin-top: 4px; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
 .pair { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.single { margin-top: 18px; display: grid; }
 .picker { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-.input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background: var(--surface); color: var(--ink); }
+.input { width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.9375rem; background-color: var(--surface); color: var(--ink); }
 /* PAUSE-REQUEST: fixed heights, so the request form is the same height in every browser engine. */
 .reasonBox { height: 120px; padding: 12px; resize: vertical; line-height: 1.375rem; }
-.file { display: block; width: 100%; height: 44px; font: inherit; font-size: 0.9375rem; color: var(--ink); }
-.h2 { margin: 24px 0 6px; font-size: 1rem; font-weight: 700; }
+.fileRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fileRow > span { min-width: 0; overflow-wrap: anywhere; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
+/* The file box sits inside its label, so the whole button is the target and the ring is drawn round it. */
+.fileButton { position: relative; display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1px solid var(--field-border); border-radius: var(--radius-button); background: var(--surface); color: var(--ink); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.fileButton:has(.file:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.h2 { margin: 28px 0 6px; font-size: var(--fs-subtitle); line-height: 1.625rem; font-weight: 700; }
+.label { display: block; margin: 20px 0 6px; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+.booked { margin-top: 16px; }
+.owed { margin: 0; padding-left: 1.125rem; }
+.owed li + li { margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .rowText { flex: 1; min-width: 0; }
 .rowTitle { display: block; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
@@ -21,13 +32,19 @@
 .tagBad { color: var(--danger); }
 .card { margin-top: 12px; padding: 14px 16px; background: var(--chip); border-radius: 4px; }
 .cardText { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.375rem; }
-.votes { font-size: 0.8125rem; color: var(--ink-muted); }
+.votes { margin: 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
+.voted { margin: 0 0 2px; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 700; }
+.count { margin: 16px 0 0; font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
+/* Until something is picked: an outline, not the heaviest thing on the screen. */
+.body .start:disabled { opacity: 1; background: transparent; border-color: var(--field-border); color: color-mix(in srgb, var(--ink) 55%, transparent); }
 .link { display: inline-flex; align-items: center; min-height: var(--tap); font-size: 0.875rem; font-weight: 600; color: var(--ink); background: none; border: none; padding: 0; cursor: pointer; text-decoration: none; font-family: inherit; }
 .notice { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; }
 .error { margin: 12px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--danger); }
 .choice { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border: none; border-bottom: 1px solid var(--line); background: transparent; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .box { width: 22px; height: 22px; flex: none; border-radius: 4px; border: 1.5px solid var(--ink-muted); }
 .boxOn { background: var(--ink); border-color: var(--ink); }
+/* The tick: two sides of a small box, turned. */
+.boxOn::after { content: ''; display: block; width: 6px; height: 11px; margin: 1px auto 0; box-sizing: border-box; border: solid var(--look-primary-ink, var(--surface)); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .help { margin: 8px 0 0; font-size: 0.9375rem; line-height: 1.375rem; color: var(--ink-soft); }
 .ruleRow { width: 100%; border-top: none; border-left: none; border-right: none; background: none; font: inherit; text-align: left; cursor: pointer; min-height: 52px; }
 
@@ -41,15 +58,10 @@
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .lookGroup > :last-child { border-bottom: 0; }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-  text-align: center;
-  background: linear-gradient(180deg, var(--look-base), transparent 20%), var(--look-sides, linear-gradient(transparent, transparent)), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: var(--look-band-at);
-  background-size: cover;
-  padding-bottom: var(--look-skyline);
-}
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .hero { text-align: center; background: none; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .heroLabel { color: var(--look-label); }
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .picker .input { background: linear-gradient(var(--surface), var(--surface)), var(--look-base); }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .picker .input { background-color: color-mix(in srgb, var(--look-base) 85%, var(--ink)); }
+:global(html[data-look="dawn"]) .picker .input { background-color: var(--surface); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .card {
   background: var(--surface);
   border-radius: var(--look-card-radius, var(--radius-button));
@@ -61,11 +73,4 @@
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .choice:disabled { color: var(--ink-muted); }
 
-/* On a wide screen the hero is a band in the middle of the page, so its sides fade too. */
-@media (min-width: 700px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .hero {
-    --look-sides: linear-gradient(90deg, var(--look-base), transparent 12%, transparent 88%, var(--look-base));
-  }
-}
-
-:global(html:is([data-look="dawn"], [data-look="dusk"])) .choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }

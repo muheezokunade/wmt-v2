@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '../test/renderApp';
 import { iosBrowser, isIosBrowser } from './installPrompt';
@@ -51,8 +51,8 @@ describe('install prompt', () => {
 
 describe('public pages', () => {
   it.each([
-    ['/privacy', 'Privacy at We Move Tomorrow'],
-    ['/privacy/', 'Privacy at We Move Tomorrow'],
+    ['/privacy', 'Privacy'],
+    ['/privacy/', 'Privacy'],
     ['/terms', 'Terms of Service'],
     ['/terms/', 'Terms of Service'],
     ['/contact', 'Contact WMT'],
@@ -70,16 +70,16 @@ describe('public pages', () => {
 
   it('privacy says the family of ten sees your day and that you must be 18', async () => {
     open('/privacy');
-    expect(await screen.findByText(/Your Buddy Family sees your day\./)).toBeTruthy();
+    expect(await screen.findByText(/Your family sees your day\./)).toBeTruthy();
     expect(document.body.textContent).toMatch(/18 or over/);
   });
 
-  it('the 404 page links to the app and contact', async () => {
+  it('the 404 page leads a visitor home or to joining (UX audit N-15)', async () => {
     open('/no-such-page');
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeTruthy();
-    const appLinks = screen.getAllByRole('link', { name: 'Open the app' });
-    expect(appLinks.every((a) => a.getAttribute('href') === '/today')).toBe(true);
-    expect(screen.getByRole('link', { name: 'Contact WMT' }).getAttribute('href')).toBe('/contact');
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
+    expect(main.getByRole('link', { name: 'Join WMT 2027' }).getAttribute('href')).toBe('/join/2027');
   });
 });
 

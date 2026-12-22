@@ -88,7 +88,8 @@ const problemsOf = (w, c, look) => {
  * picture comparison is set aside for these; everything else above is still checked, and each is printed.
  */
 const explained = (name) => /^(quran-reader|recitation)/.test(name) ? 'the Qur’an font is blocked here, so each browser draws the page in its own stand-in'
-  : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up' : '';
+  : name === 'welcome-5' ? 'a line breaks one word later, which moves the rest up'
+  : name === 'welcome-4-error' ? 'a sentence takes a third line here, which moves the rest down 24px (looked at on 22 Dec)' : '';
 const rows = [];
 async function check(item, look, width) {
   const problems = [];

@@ -1,27 +1,27 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Row, SubHeader } from '../../components/ui';
+import { Button, LoadError, Row, Sheet, SubHeader } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import {
   addFamilyMember,
+  adminName,
   createFamily,
   familyMessage,
   familyTitle,
   removeFamilyMember,
   setBuddyPair,
-  setMemberGender,
   useFamiliesAdmin,
   type Family,
   type FamilyMember,
 } from '../../lib/families';
+import { AddMemberSheet, PairSheet } from './FamilySheets';
+import { PlaceMembers } from './PlaceMembers';
 import s from './Admin.module.css';
-
-const label = (m: FamilyMember | undefined) =>
-  m ? `${m.firstName ?? 'No name yet'}${m.gender ? ` · ${m.gender}` : ' · brother or sister not set'}` : '';
 
 /**
  * /admin/families (D-07): owners and admins build Buddy Families of up to 10 and pair same-gender
- * buddies (DEC-25). A plain working page; the admin console design (canvas AdminMembers) is A-02.
+ * buddies (DEC-25). Each family is a card: who is in it, who is paired with whom, and two buttons (N-109).
  */
 export function Component() {
   const space = useSpace();
@@ -36,25 +36,28 @@ export function Component() {
       <>
         <SubHeader title="Families" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can build families.
+          Only the group owner and admins can build families.
         </p>
       </>
     );
   }
 
-  async function run(action: () => Promise<unknown>) {
+  /** Does it and reloads the page. Null when it worked, or what to tell the admin. */
+  async function attempt(action: () => Promise<unknown>): Promise<string | null> {
     setBusy(true);
     setError(null);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: ['families-admin'] });
       await queryClient.invalidateQueries({ queryKey: ['my-family'] });
+      return null;
     } catch (err) {
-      setError(familyMessage(err));
+      return familyMessage(err);
     } finally {
       setBusy(false);
     }
   }
+  const run = async (action: () => Promise<unknown>) => setError(await attempt(action));
 
   const unassigned = data.data?.unassigned ?? [];
 
@@ -66,6 +69,11 @@ export function Component() {
           <p className={s.errors} role="alert">
             {error}
           </p>
+        )}
+        {/* M-59: what needs the admin comes before the forms. */}
+        {data.data && (
+          <PlaceMembers members={unassigned} families={data.data.families} busy={busy} error={error}
+            onPlace={(familyId, userId) => run(() => addFamilyMember(familyId, userId))} />
         )}
         <label className={s.label} htmlFor="family-name">
           New family
@@ -85,18 +93,46 @@ export function Component() {
           </Button>
         </div>
 
+        {notLoaded(data) && <LoadError what="the families" reads={[data]} />}
         {data.isLoading && <div aria-busy="true" style={{ minHeight: 120 }} />}
         {(data.data?.families ?? []).map((family) => (
-          <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} />
+          <FamilyCard key={family.id} family={family} unassigned={unassigned} busy={busy} run={run} attempt={attempt} />
         ))}
-        {data.data && (
-          <p className={s.summary}>
-            {unassigned.length} {unassigned.length === 1 ? 'member is' : 'members are'} not in a family yet.
-          </p>
-        )}
       </div>
     </>
   );
+}
+
+/** M-21: Remove used to act on one tap. It says who it affects, and asks. */
+function RemoveSheet({ family, member, busy, onRemove, onKeep }: { family: Family; member: FamilyMember; busy: boolean; onRemove: () => void; onKeep: () => void }) {
+  const name = member.firstName ?? 'this member';
+  const Name = member.firstName ?? 'This member';
+  const buddies = family.pairs.filter((p) => p.a === member.userId || p.b === member.userId)
+    .map((p) => family.members.find((x) => x.userId === (p.a === member.userId ? p.b : p.a))?.firstName ?? 'another member');
+  return (
+    <Sheet title={`Remove ${name} from ${familyTitle(family.name)}?`} closeLabel="Keep" onClose={onKeep}>
+      <ul className={s.effects}>
+        <li>{Name} leaves from tomorrow, and has no family until you add them to one.</li>
+        {buddies.length === 1 && <li>The pair with {buddies[0]} ends tomorrow too, so both will need a new buddy.</li>}
+        {buddies.length > 1 && <li>The pairs with {buddies.join(' and ')} end tomorrow too, so each will need a new buddy.</li>}
+        <li>{Name} stays in WMT, and keeps the streak, coins and history.</li>
+      </ul>
+      <Button block className={s.dangerBtn} disabled={busy} onClick={onRemove}>{busy ? 'Removing…' : 'Remove'}</Button>
+    </Sheet>
+  );
+}
+
+/** "Sister", "Buddy: Zainab", "Support: Maryam": who someone is linked to, on their own row. */
+function linksOf(family: Family, m: FamilyMember): string[] {
+  const names = (kind: 'buddy' | 'support') => family.pairs.filter((p) => p.kind === kind && (p.a === m.userId || p.b === m.userId))
+    .map((p) => adminName(family.members.find((x) => x.userId === (p.a === m.userId ? p.b : p.a))));
+  const buddy = names('buddy');
+  const support = names('support');
+  return [
+    m.gender === 'brother' ? 'Brother' : m.gender === 'sister' ? 'Sister' : 'Brother or sister not set',
+    buddy.length ? `Buddy: ${buddy.join(', ')}` : 'No buddy',
+    ...(support.length ? [`Support: ${support.join(', ')}`] : []),
+  ];
 }
 
 function FamilyCard({
@@ -104,18 +140,18 @@ function FamilyCard({
   unassigned,
   busy,
   run,
+  attempt,
 }: {
   family: Family;
   unassigned: FamilyMember[];
   busy: boolean;
   run: (action: () => Promise<unknown>) => Promise<void>;
+  attempt: (action: () => Promise<unknown>) => Promise<string | null>;
 }) {
-  const [adding, setAdding] = useState('');
-  const [one, setOne] = useState('');
-  const [two, setTwo] = useState('');
-  const [kind, setKind] = useState<'buddy' | 'support'>('buddy');
-  const space = useSpace();
-  const byId = new Map(family.members.map((m) => [m.userId, m]));
+  /** N-109: the forms open in a sheet when they're wanted, not in every card. */
+  const [sheet, setSheet] = useState<'add' | 'pair' | null>(null);
+  /** M-21: whoever is about to be removed, while the sheet asks. */
+  const [removing, setRemoving] = useState<FamilyMember | null>(null);
   const full = family.members.length >= 10;
 
   return (
@@ -127,106 +163,32 @@ function FamilyCard({
       {family.members.map((m) => (
         <Row
           key={m.userId}
-          title={m.firstName ?? 'No name yet'}
-          subline={m.gender ?? 'brother or sister not set'}
+          title={adminName(m)}
+          subline={<span className={s.dotted}>{linksOf(family, m).map((t) => <Fragment key={t}><span>{t}</span>{' '}</Fragment>)}</span>}
           value={
-            <span className={s.inline}>
-              {m.gender && (
-                <button
-                  type="button"
-                  className={s.link}
-                  disabled={busy}
-                  onClick={() => {
-                    const to = m.gender === 'brother' ? 'sister' : 'brother';
-                    const name = m.firstName ?? 'this member';
-                    if (window.confirm(`Change ${name} to ${to}? A buddy pair that would be mixed ends today.`)) {
-                      void run(() => setMemberGender(space.id, m.userId, to));
-                    }
-                  }}
-                >
-                  Make {m.gender === 'brother' ? 'sister' : 'brother'}
-                </button>
-              )}
-              <button type="button" className={s.link} disabled={busy} onClick={() => void run(() => removeFamilyMember(family.id, m.userId))}>
-                Remove
-              </button>
-            </span>
+            <button type="button" className={s.rowAct} disabled={busy} aria-label={`Remove ${adminName(m)}`} onClick={() => setRemoving(m)}>
+              Remove
+            </button>
           }
         />
       ))}
+      {removing && <RemoveSheet family={family} member={removing} busy={busy} onKeep={() => setRemoving(null)}
+        onRemove={() => void run(() => removeFamilyMember(family.id, removing.userId)).then(() => setRemoving(null))} />}
 
-      {!full && (
-        <div className={s.inline} style={{ marginTop: 12 }}>
-          <select aria-label={`Add a member to ${family.name}`} className={s.select} value={adding} onChange={(e) => setAdding(e.target.value)}>
-            <option value="">Add a member…</option>
-            {unassigned.map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {label(m)}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="secondary"
-            disabled={busy || !adding}
-            onClick={() =>
-              void run(async () => {
-                await addFamilyMember(family.id, adding);
-                setAdding('');
-              })
-            }
-          >
-            Add
-          </Button>
-        </div>
-      )}
+      {family.members.length === 0 && <p className={s.muted}>Nobody yet.</p>}
 
-      <span className={s.label}>Buddies (same gender) and support links</span>
-      {family.pairs.length === 0 && <p className={s.muted}>No pairs yet.</p>}
-      {family.pairs.map((p) => (
-        <div key={p.id} className={s.line}>
-          <span>
-            {byId.get(p.a)?.firstName ?? 'Member'} & {byId.get(p.b)?.firstName ?? 'Member'}
-          </span>
-          <span className={s.muted}>{p.kind === 'buddy' ? 'Buddies' : 'Support'}</span>
-        </div>
-      ))}
-      <div className={s.stack}>
-        <select aria-label="First member" className={s.select} value={one} onChange={(e) => setOne(e.target.value)}>
-          <option value="">First member…</option>
-          {family.members.map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {label(m)}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Second member" className={s.select} value={two} onChange={(e) => setTwo(e.target.value)}>
-          <option value="">Second member…</option>
-          {family.members
-            .filter((m) => m.userId !== one)
-            .map((m) => (
-              <option key={m.userId} value={m.userId}>
-                {label(m)}
-              </option>
-            ))}
-        </select>
-        <select aria-label="Kind of pair" className={s.select} value={kind} onChange={(e) => setKind(e.target.value as 'buddy' | 'support')}>
-          <option value="buddy">Buddies</option>
-          <option value="support">Support link</option>
-        </select>
-        <Button
-          variant="secondary"
-          disabled={busy || !one || !two}
-          onClick={() =>
-            void run(async () => {
-              await setBuddyPair(family.id, one, two, kind);
-              setOne('');
-              setTwo('');
-            })
-          }
-        >
-          Pair them
-        </Button>
+      <div className={s.cardActs}>
+        {!full && <Button variant="secondary" disabled={busy} onClick={() => setSheet('add')}>Add member</Button>}
+        {family.members.length > 1 && <Button variant="secondary" disabled={busy} onClick={() => setSheet('pair')}>Pair two members</Button>}
       </div>
+      {sheet === 'add' && (
+        <AddMemberSheet family={family} unassigned={unassigned} busy={busy} onClose={() => setSheet(null)}
+          onAdd={(userId) => attempt(() => addFamilyMember(family.id, userId))} />
+      )}
+      {sheet === 'pair' && (
+        <PairSheet family={family} busy={busy} onClose={() => setSheet(null)}
+          onPair={(one, two, kind) => attempt(() => setBuddyPair(family.id, one, two, kind))} />
+      )}
     </section>
   );
 }
