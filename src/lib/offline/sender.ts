@@ -1,5 +1,5 @@
-import type { Item } from './oldQueues';
-import { newId, type QueueStore } from './store';
+import { newId, type Item } from './oldQueues';
+import type { QueueStore } from './store';
 import type { FlushReport, Outcome, Refused, Sender, Transport } from './types';
 
 /**

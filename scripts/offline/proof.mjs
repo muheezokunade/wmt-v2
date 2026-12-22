@@ -92,9 +92,12 @@ async function serve(req, res) {
   const last = before.at(-1);
   const lost = luck < 0.09;
   if (last) {
-    const why = last.lost ? 'the answer was lost' : last.excuse;
+    // The browser forgot that localStorage was emptied, and with the database blocked nothing here can know better.
+    const now = sessions.get(`${member.split('m')[0]}/${session}`) ?? '';
+    const forgot = last.killed && /blocked|nothing works/.test(now) ? 'killed, and the database is blocked now' : null;
+    const why = last.lost ? 'the answer was lost' : (last.excuse ?? forgot);
     if (why) repeats[why] = (repeats[why] ?? 0) + 1;
-    else problem(`${id} was sent again though its answer had arrived in session ${last.session} (${sessions.get(`${member.split('m')[0]}/${last.session}`)}), now ${session}; op ${last.op}: ${JSON.stringify(ops.get(last.op))}`);
+    else problem(`${id} was sent again though its answer had arrived in session ${last.session} (${sessions.get(`${member.split('m')[0]}/${last.session}`)}), now ${session} (${now}); op ${last.op}: ${JSON.stringify(ops.get(last.op))}`);
   }
   const op = opOfId.get(id) ?? (fn === 'set_task_done' ? body.p_task.split('|')[1] : id);
   const receipt = { lost, op, session, excuse: null };
@@ -199,6 +202,7 @@ async function phone(name) {
       // With the database blocked there was nowhere else to send it from, or to note the answer.
       const blocked = /blocked|nothing works/.test(sessions.get(`${name}/${x.session}`) ?? '');
       if (how === 'killed' && (blocked || ops.get(x.op)?.old || ops.get(x.op)?.on === 'memory')) x.excuse = 'the browser was killed before localStorage reached the disk';
+      if (how === 'killed') x.killed = true;
     }
     cuts[name] += 1;
   }

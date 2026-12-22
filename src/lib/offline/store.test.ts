@@ -3,6 +3,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JournalEntry } from '../journal';
 import { dbName } from './db';
+import { madeTick } from './oldQueues';
 import { createSender, RETRY_MS } from './sender';
 import { openQueueStore, type QueueStore } from './store';
 import type { Outcome, Send, Transport } from './types';
@@ -107,6 +108,98 @@ describe('OFFLINE-1: keeping', () => {
     const { send } = await store.addTick('s', { taskId: 'a', day, done: false }, { now: new Date(now - 3_600_000) });
     expect(send.madeAt).toBe(now + 1);
     expect((await store.ticksFor('s', day)).get('a')).toBe(false);
+  });
+
+  it('a tap is on the phone before anything is waited for, and moves into the database', async () => {
+    const store = await reopen();
+    const adding = store.addTick('s', { taskId: 'a', day, done: true });
+    // The page could go now.
+    const written = Object.keys(localStorage).filter((k) => k.startsWith('wmt.offline-item:amina:'));
+    expect(written).toHaveLength(1);
+    const { send, kept } = await adding;
+    expect(written[0]).toContain(send.id);
+    expect(kept).toEqual({ on: 'phone' });
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('wmt.offline-item'))).toEqual([]);
+    expect(words(await (await reopen()).waiting())).toEqual(['a:true']);
+  });
+
+  it('a tap made before the store is open goes once, also when it was sent before the store heard of it', async () => {
+    const { got, transport } = server();
+    const tick = { taskId: 'a', day, done: true };
+    const made = madeTick('amina', 's', tick);
+    const store = await reopen(); // Brings it over by itself.
+    expect(words(await store.waiting())).toEqual(['a:true']);
+    await createSender(store, transport).flush();
+    await store.addTick('s', tick, { made });
+    expect(await store.waiting()).toEqual([]);
+    await createSender(store, transport).flush();
+    expect(got.map((s) => s.id)).toEqual([made.send.id]);
+    expect((await store.ticksFor('s', day, 0)).get('a')).toBe(true);
+  });
+
+  it('two taps in the same moment: the last one counts', async () => {
+    const now = new Date();
+    const first = madeTick('amina', 's', { taskId: 'a', day, done: true }, now);
+    const last = madeTick('amina', 's', { taskId: 'a', day, done: false }, now);
+    expect(last.send.madeAt).toBeGreaterThan(first.send.madeAt);
+    const store = await reopen();
+    expect(words(await store.waiting())).toEqual(['a:true', 'a:false']);
+    expect((await store.ticksFor('s', day)).get('a')).toBe(false);
+  });
+
+  it('a killed browser brings back a tick that was sent, and the phone is full: it isn’t shown or sent again', async () => {
+    const store = await reopen();
+    const adding = store.addTick('s', { taskId: 'a', day, done: true });
+    const before = { ...localStorage };
+    await adding;
+    await createSender(store, server().transport).flush();
+    await store.addTick('s', { taskId: 'a', day, done: false });
+    await createSender(store, server().transport).flush();
+    for (const [key, value] of Object.entries(before)) localStorage.setItem(key, value);
+    // With another tick to move, for which there is no room: then nothing can be moved.
+    madeTick('amina', 's', { taskId: 'b', day, done: true });
+    fillDatabase();
+    const { got, transport } = server();
+    const after = await reopen();
+    expect((await after.ticksFor('s', day, 0)).get('a')).toBe(false);
+    expect(words(await after.waiting())).toEqual(['b:true']);
+    await createSender(after, transport).flush();
+    expect(words(got)).toEqual(['b:true']);
+  });
+
+  it('no database: a tap that fits in localStorage is still later than one that is only in memory', async () => {
+    blockDatabase();
+    const store = await reopen();
+    const now = Date.now();
+    fillLocalStorage();
+    const first = await store.addTick('s', { taskId: 'a', day, done: true }, { now: new Date(now) });
+    expect(first.kept.on).toBe('memory');
+    Storage.prototype.setItem = realSetItem;
+    const last = await store.addTick('s', { taskId: 'a', day, done: false }, { now: new Date(now - 1000) });
+    expect(last.kept.on).toBe('phone');
+    expect((await store.waiting()).map((s) => [s.kind === 'tick' && s.done, s.madeAt])).toContainEqual([false, now + 1]);
+    expect((await store.ticksFor('s', day)).get('a')).toBe(false);
+  });
+
+  it('taps in one moment on a full phone: the last one counts, though the first is in the database and the last isn’t', async () => {
+    const store = await reopen();
+    const now = new Date();
+    for (const done of [true, false, true]) await store.addTick('s', { taskId: 'a', day, done }, { now });
+    fillDatabase();
+    const { send } = await store.addTick('s', { taskId: 'a', day, done: false }, { now });
+    const sent = await store.waiting();
+    expect(sent.map((s) => s.madeAt)).toEqual([...sent.map((s) => s.madeAt)].sort((x, y) => x - y));
+    expect(new Set(sent.map((s) => s.madeAt)).size).toBe(4);
+    expect(sent.at(-1)?.id).toBe(send.id);
+  });
+
+  it('a tap as the data comes off the phone leaves nothing behind', async () => {
+    const store = await reopen();
+    const clearing = store.clear();
+    const made = madeTick('amina', 's', { taskId: 'a', day, done: true });
+    await clearing;
+    await store.addTick('s', { taskId: 'a', day, done: true }, { made });
+    expect(Object.keys(localStorage)).toEqual([]);
   });
 
   it('one entry a day: a later one takes the earlier one’s place, and keeps its id', async () => {
@@ -353,7 +446,7 @@ describe('OFFLINE-1: sending', () => {
 
   it('a tick over 14 days old isn’t sent, as today, but the member can see it', async () => {
     const store = await reopen();
-    await store.addTick('s', { taskId: 'a', day, done: true }, { now: new Date(Date.now() - 15 * 864e5) });
+    await store.addTick('s', { taskId: 'long ago', day, done: true }, { now: new Date(Date.now() - 15 * 864e5) });
     const { got, transport } = server();
     await createSender(store, transport).flush();
     expect(got).toEqual([]);

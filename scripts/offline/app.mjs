@@ -129,6 +129,32 @@ const checks = {
     await checked(two, 'Call Mum');
     return it;
   },
+  async 'the page goes in the very moment of the tap: the tick is still there, and goes once'() {
+    const it = await phone();
+    const page = await it.tab();
+    await it.signIn(page, AMINA);
+    await it.context.route('**/rpc/set_task_done', (route) => route.abort());
+    await today(page);
+    for (const title of ['Read a page', 'Call Mum', 'Walk']) {
+      await box(page, title).click();
+      const yes = page.getByRole('button', { name: /^Yes/ });
+      await yes.waitFor();
+      await Promise.all([page.waitForEvent('load'), yes.evaluate((button) => {
+        button.click();
+        // As if the page were gone already: nothing from after the tap itself reaches the phone.
+        Storage.prototype.setItem = () => {};
+        for (const write of ['put', 'add']) IDBObjectStore.prototype[write] = () => { throw new Error('gone'); };
+        location.reload();
+      })]);
+      await checked(page, title);
+    }
+    await it.context.unroute('**/rpc/set_task_done');
+    await it.back(page);
+    await until('all three arrive', () => it.ticks.length >= 3);
+    await page.waitForTimeout(1000);
+    assert.deepEqual(it.ticks.map((t) => [t.task, t.done]), [['t0', true], ['t1', true], ['t2', true]]);
+    return it;
+  },
   async 'quick taps on one action: the last one is what the server and the screen have'() {
     const it = await phone();
     const page = await it.tab();

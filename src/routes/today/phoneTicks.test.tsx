@@ -70,6 +70,17 @@ describe('OFFLINE-1: Today on the phone’s store', () => {
     expect(localStorage.getItem('wmt.pending-ticks.v1')).toBeNull();
   });
 
+  it('the tap is on the phone in the moment it’s made', async () => {
+    open();
+    await box(/Call Mum/);
+    act(() => { screen.getByRole('checkbox', { name: /Call Mum/ }).click(); });
+    const yes = await screen.findByRole('button', { name: /Yes/ });
+    act(() => { yes.click(); });
+    // Nothing was waited for since: the page could go now.
+    expect(JSON.stringify({ ...localStorage })).toContain('t1');
+    await waitFor(() => expect(got).toHaveLength(1));
+  });
+
   it('no connection: it stays through a restart, says nothing is wrong, and goes later', async () => {
     answers(() => ({ status: 'offline' }));
     const first = open();

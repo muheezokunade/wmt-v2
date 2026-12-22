@@ -1,12 +1,12 @@
 import { ask, dbName, isFull, openDb, OPEN_MS, removeDb, transact, type Tables } from './db';
-import { claimOld, discardOld, dropOld, noteSent, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, triedAside, unclaimedEntries, type Item } from './oldQueues';
+import { claimOld, discardOld, dropOld, knowTap, madeTick, newId, noteSent, oldItems, putAside, removeOld, sentWithout, tidyLists, TIDY_MS, triedAside, unclaimedEntries, type Item } from './oldQueues';
 import type { AddOptions, Added, EntrySend, Kept, MemberStore, OpenStore, Outcome, Refused, SavedCopy, Send, StoreEvent, TickSend } from './types';
 
 /**
  * OFFLINE-1: the member's own database on the phone (types.ts says what it promises).
  *
  * A change can be in three places. Normally it's in IndexedDB. Where that can't write, it's in localStorage, and where
- * that can't either, in this page's memory. Before anything new is written, what is in the last two is
+ * that can't either, in this page's memory. A tick is in localStorage first, because only that is done at once. Before anything new is written, what is in the last two is
  * brought into the first, in the same transaction, so the order always stays the order it was done in.
  */
 
@@ -32,11 +32,6 @@ export interface QueueStore extends MemberStore {
   /** For browsers without Web Locks: true if this page may send for the next `ms`. */
   lease(owner: string, ms: number): Promise<boolean>;
 }
-
-export const newId = () =>
-  typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
 const sameEntryDay = (a: Send, b: Send) => a.kind === 'entry' && b.kind === 'entry' && a.spaceId === b.spaceId && a.day === b.day;
 const copyKey = (spaceId: string | null, name: string) => [spaceId ?? '', name];
@@ -112,6 +107,8 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
   const unwritten = new Map<string, { item: Item; outcome: Parameters<QueueStore['settle']>[1]; at: number }>();
   /** Answered by the server, here or in another tab, whatever the storage we share says. Never sent again from here. */
   const answered = new Set<string>();
+  /** Ticks made in this page, on their way into the database: `put` makes sure they are later than what is there. */
+  const placing = new Set<string>();
   /** Safely in the database, so whatever the old queue still says about them is out of date. */
   const moved = new Set<string>();
 
@@ -238,7 +235,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
         if (same) await ask(t.sends.delete(same.seq!));
         if (same) await settleRow(t, item, same.seq!, { send: item.send, ...item.refused, refusedAt: item.refused.at }, item.refused.at);
       } else if (known) continue;
-      await put(t, item, true);
+      await put(t, item, !placing.has(item.rev));
       await ask(t.moved.put({ at: now }, item.rev));
     }
     for (const { why: _why, ...item } of here) {
@@ -269,16 +266,62 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     return [...(quiet(() => oldItems(memberId)) ?? []), ...memory].filter((i) => !moved.has(i.rev) && (i.refused || !answered.has(i.rev)) && !seen.has(i.rev) && seen.add(i.rev));
   };
 
+  /** A killed browser can forget that localStorage was emptied. What the database says it has had is out of date there. */
+  async function lookUpMoved(t: Tables): Promise<void> {
+    for (const { rev, refused } of outside()) {
+      if ((!refused || refused.reason === 'replaced') && (await ask(t.moved.getKey(rev))) !== undefined) moved.add(rev);
+    }
+  }
+
   // Writing -----------------------------------------------------------------------------------------------------------
   /** Adds happen one after the other, so two quick taps keep their order whatever each has to go through. */
   let adding: Promise<unknown> = Promise.resolve();
-  function add<S extends Send>(item: Item & { send: S }, options: AddOptions = {}): Promise<Added<S>> {
-    const next = adding.then(() => place(item, options.keep ?? 'phone'));
+  function add<S extends Send>(item: Item & { send: S }, options: AddOptions = {}, onPhone = false): Promise<Added<S>> {
+    const next = adding.then(() => (onPhone ? bringIn(item) : place(item, options.keep ?? 'phone')));
     adding = next.catch(() => undefined);
     return next.then(({ send, kept }) => {
+      if (send.kind === 'tick') knowTap(memberId, send);
       tell({ type: 'changed' });
       return { send: send as S, kept };
     });
+  }
+
+  /** As in `put`, for outside the database: always a later time than the last tap on the same action. */
+  function afterTheLast(item: Item): Item {
+    const { send: made } = item;
+    const others = [...outside().filter((i) => i.rev !== item.rev).map((i) => i.send), ...sentHere.map((x) => x.send)];
+    const last = others.filter((x) => made.kind === 'tick' && x.kind === 'tick' && x.taskId === made.taskId && x.day === made.day);
+    return { ...item, send: { ...made, madeAt: Math.max(made.madeAt, ...last.map((x) => x.madeAt + 1)) } };
+  }
+
+  /** What is only in memory, into localStorage if there is room by now. Throws when there isn't. */
+  function memoryAside(): void {
+    for (const { why, ...m } of memory.slice()) {
+      if (why === 'asked') continue;
+      putAside(memberId, m);
+      memory = memory.filter((x) => x.rev !== m.rev);
+    }
+  }
+
+  /** It's in localStorage: moves it into the database. If that doesn't work it is safe where it is, and goes from there. */
+  async function bringIn(item: Item): Promise<{ send: Send; kept: Kept }> {
+    if (isCleared()) {
+      quiet(() => dropOld(memberId, new Set([item.rev])));
+      return { send: item.send, kept: { on: 'memory', why: 'blocked' } };
+    }
+    placing.add(item.rev);
+    try {
+      const [finish, row] = await run('readwrite', async (t) => [await bringOver(t), (await ask(t.sends.index('rev').get(item.rev))) as SendRow | undefined] as const);
+      finish();
+      return { send: row?.send ?? item.send, kept: { on: 'phone' } };
+    } catch {
+      quiet(memoryAside);
+      const later = afterTheLast(item);
+      if (later.send.madeAt > item.send.madeAt && !quiet(() => (putAside(memberId, later), true))) return { send: item.send, kept: { on: 'phone' } };
+      return { send: later.send, kept: { on: 'phone' } };
+    } finally {
+      placing.delete(item.rev);
+    }
   }
 
   async function place(item: Item, keep: 'phone' | 'memory'): Promise<{ send: Send; kept: Kept }> {
@@ -305,18 +348,10 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     } catch (error) {
       full = isFull(error);
     }
-    // As in `put`: always a later time than the last tap on the same action.
-    const { send: made } = item;
-    const last = [...outside().map((i) => i.send), ...sentHere.map((x) => x.send)].filter((x) => made.kind === 'tick' && x.kind === 'tick' && x.taskId === made.taskId && x.day === made.day);
-    const late: Item = { ...item, send: { ...made, madeAt: Math.max(made.madeAt, ...last.map((x) => x.madeAt + 1)) } };
+    const late = afterTheLast(item);
     // localStorage has room of its own. What is in memory was first, so it goes first.
-    const waiting = memory.filter((m) => m.why !== 'asked');
     try {
-      for (const { why: _why, ...m } of waiting) {
-        void _why;
-        putAside(memberId, m);
-        memory = memory.filter((x) => x.rev !== m.rev);
-      }
+      memoryAside();
       putAside(memberId, late);
       earlier();
       return { send: late.send, kept: { on: 'phone' } };
@@ -342,11 +377,10 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     let refused: Refused[] = [];
     let days: DayRow[] = [];
     try {
-      [rows, refused, days] = await run('readonly', async (t) => [
-        (await ask(t.sends.getAll())) as SendRow[],
-        (await ask(t.refused.getAll())) as Refused[],
-        (await ask(t.days.getAll())) as DayRow[],
-      ]);
+      [rows, refused, days] = await run('readonly', async (t) => {
+        await lookUpMoved(t);
+        return [(await ask(t.sends.getAll())) as SendRow[], (await ask(t.refused.getAll())) as Refused[], (await ask(t.days.getAll())) as DayRow[]];
+      });
     } catch {
       // Only what is outside it, then.
     }
@@ -483,9 +517,10 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     memberId,
 
     addTick(spaceId, { taskId, day, done }, options) {
-      const id = newId();
-      const send: TickSend = { kind: 'tick', id, spaceId, day, taskId, done, madeAt: (options?.now ?? new Date()).getTime(), attempts: 0 };
-      return add({ rev: id, send }, options);
+      const now = options?.now ?? new Date();
+      const inMemory = (): TickSend => ({ kind: 'tick', id: newId(), spaceId, day, taskId, done, madeAt: now.getTime(), attempts: 0 });
+      const { send, onPhone } = options?.made ?? (ended || options?.keep === 'memory' ? { send: inMemory(), onPhone: false } : madeTick(memberId, spaceId, { taskId, day, done }, now));
+      return add({ rev: send.id, send }, options, onPhone);
     },
     addEntry(entry, options) {
       const id = entry.client_id ?? newId();
@@ -496,7 +531,10 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
     async ticksFor(spaceId, day, readAt) {
       const out = new Map<string, boolean>();
       const isNew = (at: number) => readAt !== undefined && at >= readAt;
-      const rows = await run('readonly', async (t) => (await ask(t.ticks.index('day').getAll(day))) as TickRow[]).catch(() => []);
+      const rows = await run('readonly', async (t) => {
+        await lookUpMoved(t);
+        return (await ask(t.ticks.index('day').getAll(day))) as TickRow[];
+      }).catch(() => []);
       for (const r of rows) {
         if (r.spaceId !== null && r.spaceId !== spaceId) continue;
         if (r.waiting && !unwritten.has(r.waiting.rev)) out.set(r.taskId, r.waiting.done);
@@ -508,7 +546,7 @@ async function create(memberId: string, forget: () => void): Promise<QueueStore>
       for (const { item, outcome, at } of unwritten.values()) if (outcome.status === 'sent' && isNew(at)) show(item.send);
       for (const { send, at } of sentHere) if (isNew(at)) show(send);
       const inside = new Set(rows.map((r) => r.waiting?.rev));
-      for (const i of outside()) if (!i.refused && !inside.has(i.rev)) show(i.send);
+      for (const i of outside().sort((x, y) => x.send.madeAt - y.send.madeAt)) if (!i.refused && !inside.has(i.rev)) show(i.send);
       return out;
     },
     async isClosed(spaceId, day) {

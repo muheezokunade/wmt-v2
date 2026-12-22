@@ -1,9 +1,10 @@
 import type { JournalEntry } from '../journal';
-import type { EntrySend, RefusedReason, Send, TickSend, Unclaimed } from './types';
+import type { EntrySend, MadeTick, RefusedReason, Send, TickSend, Unclaimed } from './types';
 
 /**
- * localStorage, for two things:
+ * localStorage, for three things:
  * - The two queues from before the store (ticks.ts, journal.ts), which are moved into it.
+ * - Every tap on an action, in the moment it is made: the store needs a little time, and the page may go before that.
  * - New work, where the store can't write (blocked or full). Each piece has a key of its own: with one list for all, as
  *   in the old queues, two tabs that write at the same moment lose one another's.
  */
@@ -23,6 +24,11 @@ export type Item = {
   /** An entry from the old queue, which didn't note when it was written: it never takes the place of another for that day. */
   undated?: boolean;
 };
+
+export const newId = () =>
+  typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
 
 function read(key: string): unknown[] {
   try {
@@ -134,6 +140,31 @@ export function putAside(memberId: string, item: Item): void {
   keep(memberId, { rev: item.rev, n, item });
   // One entry per Space and day: the new one takes the place of one still waiting.
   if (!item.refused) for (const x of there) if (x.item && !x.gone && !x.item.refused && x.rev !== item.rev && sameDay(x.item.send, item.send)) window.localStorage.removeItem(asideKey(memberId, x.rev));
+}
+
+/** The time of the last tap on each action, as far as this page knows: a later tap has to have a later time. */
+const lastTap = new Map<string, number>();
+const actionKey = (memberId: string, { day, taskId }: Pick<TickSend, 'day' | 'taskId'>) => `${memberId}|${day}|${taskId}`;
+export function knowTap(memberId: string, send: Pick<TickSend, 'day' | 'taskId' | 'madeAt'>): void {
+  const key = actionKey(memberId, send);
+  lastTap.set(key, Math.max(send.madeAt, lastTap.get(key) ?? 0));
+}
+
+/**
+ * A tap, written down before this returns, so that it outlives a page that closes straight after. The store moves it
+ * into the database. Always later than an earlier tap that this still knows of, whatever the phone's clock says.
+ */
+export function madeTick(memberId: string, spaceId: string, { taskId, day, done }: Pick<TickSend, 'taskId' | 'day' | 'done'>, now = new Date()): MadeTick {
+  const send: TickSend = { kind: 'tick', id: newId(), spaceId, day, taskId, done, madeAt: Math.max(now.getTime(), (lastTap.get(actionKey(memberId, { day, taskId })) ?? 0) + 1), attempts: 0 };
+  try {
+    for (const x of [...oldItems(memberId).map((i) => i.send), ...sentWithout(memberId).map((s) => s.sent)]) if (x.kind === 'tick' && x.taskId === taskId && x.day === day) send.madeAt = Math.max(send.madeAt, x.madeAt + 1);
+    knowTap(memberId, send);
+    putAside(memberId, { rev: send.id, send });
+    // Some browsers accept a write and keep nothing.
+    return { send, onPhone: window.localStorage.getItem(asideKey(memberId, send.id)) !== null };
+  } catch {
+    return { send, onPhone: false };
+  }
 }
 
 /** One more try without a clear answer, for what has a key of its own. Changes nothing else, and never brings one back. */

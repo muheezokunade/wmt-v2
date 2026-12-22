@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { keepSending, offlineOn, openOffline } from './index';
+import { madeTick } from './oldQueues';
 import type { RefusedReason } from './types';
 
 /** What Today shows of the member's own ticks, and does with a tap. In place of ticks.ts, which it follows. */
@@ -84,12 +85,14 @@ function useIt(spaceId: string, userId: string | null, day: string | null, updat
 
   const tick = useCallback((taskId: string, done: boolean) => {
     if (!userId || !day) return;
+    // On the phone before anything else, so it's still there if the app closes in this very moment.
+    const made = madeTick(userId, spaceId, { taskId, day, done });
     const tap = { of, taskId, done };
     setTaps((all) => [...all, tap]);
     void (async () => {
       try {
         const { store } = await openOffline(userId);
-        await store.addTick(spaceId, { taskId, day, done });
+        await store.addTick(spaceId, { taskId, day, done }, { made });
         await readNow.current();
       } finally {
         setTaps((all) => all.filter((t) => t !== tap));
