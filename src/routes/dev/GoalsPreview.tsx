@@ -8,12 +8,14 @@ import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { goalProgressKey, goalsKey, monthStart, nextMonthStart, type Goal } from '../../lib/goals';
 import { weeklyReviewKey, type WeeklyReview } from '../../lib/weeklyReview';
 import { profileKey } from '../../lib/you';
+import { myActionRequestsKey, type MyActionRequest } from '../../lib/actionRequests';
 
 /**
  * /dev/goals: the D-01 screens with sample data and no sign-in, to check them against the canvas
  * (Goals, GoalEditor, PlanMonth). Nothing here talks to Supabase. The real screens are child
  * routes: /dev/goals (?progress for part way through the month), /dev/goals/new, /dev/goals/g1/edit, /dev/goals/plan.
  * G-WR: ?weekly=open, done or closed shows the weekly review (card and /dev/goals/week) as if the Space had it on.
+ * CHANGE-REQUEST: /dev/goals/g1/change/a2 asks to change an action; ?requests adds a waiting and a not-approved one.
  */
 const SPACE = { id: 'dev-space', slug: 'wmt', name: 'We Move Tomorrow', role: 'member' as const };
 const USER = { id: 'dev-user', email: 'member@example.test' };
@@ -47,6 +49,21 @@ function sampleGoals(month: string): Goal[] {
   ];
 }
 
+/** CHANGE-REQUEST: a waiting change to "Read 2 pages", and a delete of the walk that wasn't approved. */
+function sampleRequests(): MyActionRequest[] {
+  const base = { has_photo: false, effective_from: null, created_at: new Date().toISOString() };
+  const read = { title: "Read 2 pages of Qur'an", schedule: 'daily' as const, days: null, anchor: 'after_fajr' as const, at_time: null, must: false, amount: 1, target: null };
+  const walk = { title: 'Walk after Asr', schedule: 'daily' as const, days: null, anchor: 'after_asr' as const, at_time: null, must: false, amount: 1, target: null };
+  return [
+    { ...base, id: 'r1', kind: 'edit', task_id: 'a2', series_id: 's2', goal_id: 'g1', before: read,
+      after: { ...read, schedule: 'days', days: [1, 3, 5], anchor: 'evening' }, status: 'waiting',
+      reason: 'My new shift starts at 6am on Mondays, Wednesdays and Fridays.', note: null, decided_at: null },
+    { ...base, id: 'r2', kind: 'delete', task_id: 'a4', series_id: 's4', goal_id: 'g2', before: walk, after: null, status: 'not_approved',
+      reason: 'It is too hot to walk outside in the afternoons now.', note: 'Try a walk after Isha instead; it is cooler.',
+      decided_at: new Date().toISOString() },
+  ];
+}
+
 /** G-WR: a sample week for the weekly review: open (Sunday), done (saved) or closed (mid-week). */
 function sampleWeek(today: Date, state: string): WeeklyReview {
   const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
@@ -75,6 +92,7 @@ export function GoalsPreview() {
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
+    qc.setQueryData(myActionRequestsKey(SPACE.id), new URLSearchParams(window.location.search).has('requests') ? sampleRequests() : []);
     // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
     const partWay = new URLSearchParams(window.location.search).has('progress');
     qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));

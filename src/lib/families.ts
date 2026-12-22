@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /** Buddy Families and buddy pairs (D-07, 07 C8). Building them is for owners and admins. */
@@ -45,12 +46,7 @@ async function loadFamilies(spaceId: string, onlyIds?: string[]): Promise<Family
   ]);
   if (mErr) throw mErr;
   if (pErr) throw pErr;
-  const userIds = [...new Set((members ?? []).map((m) => m.user_id as string))];
-  const { data: profiles, error: prErr } = userIds.length
-    ? await db.from('profiles').select('id, first_name, gender').in('id', userIds)
-    : { data: [], error: null };
-  if (prErr) throw prErr;
-  const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+  const byId = await loadPeople((members ?? []).map((m) => m.user_id as string));
   return fams.map((f) => ({
     id: f.id as string,
     name: f.name as string,
@@ -58,7 +54,7 @@ async function loadFamilies(spaceId: string, onlyIds?: string[]): Promise<Family
       .filter((m) => m.family_id === f.id)
       .map((m) => {
         const p = byId.get(m.user_id as string);
-        return { userId: m.user_id as string, firstName: (p?.first_name as string | null) ?? null, gender: (p?.gender as Gender) ?? null };
+        return { userId: m.user_id as string, firstName: p?.first_name ?? null, gender: p?.gender ?? null };
       }),
     pairs: (pairs ?? [])
       .filter((p) => p.family_id === f.id)
@@ -101,14 +97,11 @@ export function useFamiliesAdmin(spaceId: string) {
         .eq('status', 'active');
       if (error) throw error;
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
-      const { data: profiles, error: pErr } = free.length
-        ? await supabase().from('profiles').select('id, first_name, gender').in('id', free)
-        : { data: [], error: null };
-      if (pErr) throw pErr;
-      const unassigned: FamilyMember[] = (profiles ?? []).map((p) => ({
-        userId: p.id as string,
-        firstName: (p.first_name as string | null) ?? null,
-        gender: (p.gender as Gender) ?? null,
+      const people = await loadPeople(free);
+      const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
+        userId: p.id,
+        firstName: p.first_name,
+        gender: p.gender,
       }));
       return { families, unassigned };
     },

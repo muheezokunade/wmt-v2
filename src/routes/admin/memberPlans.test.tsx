@@ -31,7 +31,7 @@ describe('PLANS-01: the owner sets the prices', () => {
     expect(screen.getByLabelText('6 months, in naira')).toHaveProperty('value', '');
     expect(screen.getByText('₦4,500 a month · Save 10%')).toBeTruthy();
     expect(screen.getByText('Off: members can’t choose it.')).toBeTruthy();
-    expect(screen.getByText('₦4,167 a month · 2 months free')).toBeTruthy();
+    expect(screen.getByText('₦4,167 a month · Save 17%')).toBeTruthy();
     expect(screen.getByText(/Muheez · 12 months: off → ₦50,000/)).toBeTruthy();
   });
 
