@@ -175,6 +175,10 @@ insert into public.pauses (space_id, user_id, start_day, end_day) values
 insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.');
+-- DEACTIVATE: a member who was away and came back, in each Space.
+insert into public.member_deactivations (space_id, user_id, reason, deactivated_at, from_day, reactivated_at, until_day) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', 'Asked for a break.', now() - interval '90 days', current_date - 90, now() - interval '80 days', current_date - 80),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', 'Asked for a break.', now() - interval '90 days', current_date - 90, now() - interval '80 days', current_date - 80);
 insert into public.support_plans (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');

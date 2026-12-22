@@ -141,3 +141,10 @@
 
 /* Dawn's chips are white, like the cards they sit on here. */
 :global(html[data-look="dawn"]) :is(.detail, .lookCard) { --chip: var(--line); }
+
+/* DEACTIVATE: the end of a member's panel, and what its sheets say. */
+.lastAction { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.lastAction > .muted { margin: 8px 0 0; }
+.effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; color: var(--ink); }
+.check input { width: 22px; height: 22px; accent-color: var(--ink); }
