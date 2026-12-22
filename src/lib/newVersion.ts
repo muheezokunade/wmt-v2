@@ -25,7 +25,8 @@ export const BOOT_FAILED_EVENT = 'wmt:boot-failed';
  */
 export function watchPreloadErrors(target: Window = window, reload: () => boolean = () => reloadIfAllowed()): void {
   target.addEventListener('vite:preloadError', (event) => {
-    if (!document.getElementById('root')?.childElementCount) return;
+    // The "Skip to content" link comes before any screen and isn't one.
+    if (!document.querySelector('#root > :not(a[href="#root"])')) return;
     if (reload()) event.preventDefault();
   });
 }
