@@ -27,7 +27,6 @@
   line-height: 1.03;
   font-weight: var(--fw-hero);
   letter-spacing: var(--ls-hero);
-  font-variant-numeric: lining-nums tabular-nums;
 }
 .large { font-size: min(5rem, 21vw); }
 .unit {

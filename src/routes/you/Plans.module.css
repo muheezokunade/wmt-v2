@@ -44,7 +44,7 @@
 .card:has(.radio:checked) .check { border-color: var(--pick); background: var(--pick); color: var(--surface); }
 
 .name { font-weight: 700; font-size: var(--fs-meta); color: var(--ink-soft); padding-right: 24px; }
-.price { margin-top: 4px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.price { margin-top: 4px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
 .detail { font-size: var(--fs-meta); color: var(--ink-muted); }
 .saving, .savingNone { margin-top: auto; padding-top: 10px; }
 .saving {

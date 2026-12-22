@@ -71,7 +71,6 @@
 .field .amount {
   font-size: clamp(1.875rem, 9vw, var(--fs-hero));
   text-align: center;
-  font-variant-numeric: tabular-nums;
   font-weight: var(--fw-hero);
 }
 

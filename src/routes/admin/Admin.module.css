@@ -30,7 +30,7 @@
 @media (min-width: 820px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; }
 .tileLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
-.tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+.tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; }
 .tileLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .filter { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }

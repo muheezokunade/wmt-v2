@@ -15,7 +15,7 @@
 }
 .rewardHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .rewardHead h3 { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-row); line-height: 1.375rem; font-weight: 700; }
-.price { flex: none; font-size: 1.25rem; font-weight: 600; font-variant-numeric: lining-nums tabular-nums; }
+.price { flex: none; font-size: 1.25rem; font-weight: 600; }
 .price > span { font-size: var(--fs-meta); font-weight: 400; color: var(--ink-muted); }
 .about { margin: 6px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); overflow-wrap: anywhere; }
 .facts { margin: 8px 0 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-muted); }
