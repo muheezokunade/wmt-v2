@@ -7,7 +7,7 @@
 --       Keep it on the trusted machine; never commit, upload or paste it.
 --   psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql
 --       the move (steps 1-11) for those families, with the cutover date.
---   1 Jan, everyone else: -v families='' -v moved_before=2027-01-01 (leaves out the beta families).
+--   29 Dec, everyone else with a running membership: -v families='' -v moved_before=2026-12-29 -v running_on=2026-12-29.
 --
 -- Every step is safe to run again (migration.id_map).
 \set ON_ERROR_STOP on
@@ -19,7 +19,7 @@ set client_min_messages = warning;
 \endif
 \ir scope.sql
 select case when :'families' = '' then 'everyone' else :'families' end as moving,
-       nullif(:'moved_before', '') as leaving_out_moved_before, count(*) as members from scope_old;
+       nullif(:'moved_before', '') as leaving_out_moved_before, nullif(:'running_on', '') as membership_running_after, count(*) as members from scope_old;
 
 select :'step' = 'emails' as step_emails, :'step' = 'move' as step_move \gset
 \if :step_emails

@@ -68,9 +68,9 @@ Muheez runs it from GitHub; no terminal is needed.
 - `create-accounts.mjs users_to_move.csv --confirm` (step 4 below);
 - `psql "$PRODUCTION_DB_URL" -v step=move -v cutover=YYYY-MM-DD -v families='Falah, Himmah, Sabr' -f scripts/migration/move.sql`.
 
-### Night of 29 December: everyone else (Muheez, 22 Dec)
+### Night of 29 December: everyone else with a running membership (Muheez, 22 Dec)
 
-This replaces "On 1 Jan". Everyone still on the old app moves after its day locks at 11pm on 29 December, so they plan January in the new app at the Goal-Setting Night (30 Dec, 8:30pm). **The old app isn't frozen:** its sign-up stays open, so step 1 of "On the day" doesn't apply.
+This replaces "On 1 Jan". Everyone still on the old app **with a running membership** moves after its day locks at 11pm on 29 December, so they plan January in the new app at the Goal-Setting Night (30 Dec, 8:30pm). **The old app isn't frozen:** its sign-up stays open, so step 1 of "On the day" doesn't apply.
 
 **Before the night**
 - [ ] By 23 Dec: the rehearsal is green (Actions → Migration dry run, families `Falah, Himmah, Sabr`, **then_rest** ticked). It uses a throwaway database in the runner.
@@ -82,7 +82,8 @@ This replaces "On 1 Jan". Everyone still on the old app moves after its day lock
 1. **22:40** Back up production, and check that the backup finished.
 2. **23:00** The old app's day locks.
 3. **23:10** The nightly release. Wait for it to finish and pass its smoke check, or skip it that night.
-4. **After that** Go live → **`move`**: families empty, **cutover `2026-12-30`**, **moved_before `2026-12-29`**.
+4. **After that** Go live → **`move`**: families empty, **cutover `2026-12-30`**, **moved_before `2026-12-29`**, **running_on `2026-12-29`**.
+   - `running_on` keeps only members whose latest confirmed paid month runs past that date (Muheez, 22 Dec: "only those with a running membership"). The log counts who is left out, how many of them ticked in the last 14 days and how many have a payment nobody confirmed. **Look at those with him first.** Go live refuses a move of everyone without this date.
    - `moved_before` leaves out everyone moved on 20 Dec, whose days in v2 must not be run again. It isn't `2026-12-30` or later: a re-run that night has to finish anyone the first run left half done.
    - Because `moved_before` is given, it also brings over the beta members' old-app payments since their move (`migration.rerun_beta_payments`, Dec-58).
    - No email is sent. Accounts that already exist are kept and linked.
@@ -95,11 +96,13 @@ This replaces "On 1 Jan". Everyone still on the old app moves after its day lock
 - Pointing the old app's sign-up at the new one once the new sign-up is open.
 - Whether 30 Dec is a free day for the members who just moved.
 
-**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`** and **moved_before `2027-01-01`**, after a rehearsal and Muheez's yes. It moves anyone who signed up in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
+**The members who stopped** stay in the old app's records. Nothing of theirs is deleted. If one comes back, the same `move` with a confirmed payment, or "Move me", brings their history over.
+
+**On 1 January, before `payments` goes into `LIVE_WORKERS`:** the same `move` once more, with **cutover `2027-01-01`**, **moved_before `2027-01-01`** and **running_on `2026-12-31`**, after a rehearsal and Muheez's yes. It moves anyone who signed up and paid in the old app after the 29th and brings over payments made there since. Otherwise a renewal could be claimed from an out-of-date paid-until.
 
 From a terminal, `move.sql` takes the same values:
 ```bash
-psql "$PRODUCTION_DB_URL" -v step=move -v cutover=2026-12-30 -v families='' -v moved_before=2026-12-29 -f scripts/migration/move.sql
+psql "$PRODUCTION_DB_URL" -v step=move -v cutover=2026-12-30 -v families='' -v moved_before=2026-12-29 -v running_on=2026-12-29 -f scripts/migration/move.sql
 ```
 
 ## Step 4: creating the accounts

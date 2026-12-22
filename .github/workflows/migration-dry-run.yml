@@ -18,9 +18,13 @@ on:
         type: boolean
         default: false
       then_rest:
-        description: "With families: then move everyone else, as on 1 Jan (beta families left out), and compare everyone."
+        description: "With families: then move everyone else, as on 29 Dec (beta families left out), and compare everyone."
         type: boolean
         default: false
+      running_only:
+        description: "With then_rest: of everyone else, only those with a running membership (Muheez, 22 Dec)."
+        type: boolean
+        default: true
   schedule:
     - cron: '0 2 * * 1'   # Mondays 03:00 Lagos
 
@@ -63,6 +67,7 @@ jobs:
           OLD_APP_DB_URL: ${{ secrets.OLD_APP_DB_URL }}
           FAMILIES: ${{ inputs.families }}
           THEN_REST: ${{ inputs.then_rest && 'true' || 'false' }}
+          RUNNING_ONLY: ${{ inputs.then_rest && inputs.running_only && 'true' || 'false' }}
           AS_PRODUCTION: ${{ inputs.as_production && 'true' || 'false' }}
         run: |
           work=$(mktemp -d)
@@ -79,7 +84,8 @@ jobs:
             psql "$SCRATCH_DB_URL" -v step=move -v cutover="$today" -v families="$FAMILIES" -f move.sql
             psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v compare_only=true -f run-and-compare.sql
           else
-            psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v then_rest="$THEN_REST" -f run-and-compare.sql
+            running=(); [ "$RUNNING_ONLY" = "true" ] && running=(-v "rest_running_on=$(TZ=Africa/Lagos date +%F)")
+            psql "$SCRATCH_DB_URL" -v families="$FAMILIES" -v then_rest="$THEN_REST" "${running[@]}" -f run-and-compare.sql
           fi
       - name: Discard the scratch database
         if: always() && env.SKIP != '1'

@@ -114,7 +114,7 @@ If Go live → `quran` fails, the error names the step and status, for example `
 
 ## The launch (1 Jan)
 
-> **Changed by Muheez, 22 Dec.** Sign-up in the new app opens on **30 December**, during the Goal-Setting Night or a little before, with the sign-up switch. The old app and its sign-up stay open until then. Everyone still on the old app moves on the **night of 29 December** (`migration-switch.md`), with his final yes that day. The payment steps below keep their order, and still wait for the ₦5,000 test.
+> **Changed by Muheez, 22 Dec.** Sign-up in the new app opens on **30 December**, during the Goal-Setting Night or a little before, with the sign-up switch. The old app and its sign-up stay open until then. Everyone still on the old app with a running membership moves on the **night of 29 December** (`migration-switch.md`), with his final yes that day. The payment steps below keep their order, and still wait for the ₦5,000 test.
 
 - Payments: the live keys into the production environment → Go live `payments` → set the Paystack webhook → add `payments` to `LIVE_WORKERS` → Go live `watchdog` again, so the payments jobs are checked.
 - Everyone else: docs/runbooks/migration-switch.md, all families.
