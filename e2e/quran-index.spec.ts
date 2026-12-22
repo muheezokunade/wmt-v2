@@ -32,7 +32,7 @@ test('finds a surah, juz, page and ayah without moving tracked reading', async (
   await page.getByRole('tab', { name: 'Pages' }).click();
   await page.getByLabel('Ayah reference', { exact: true }).fill('1:2');
   await page.getByRole('button', { name: 'Go to ayah' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Ayah 1:2' });
+  const sheet = page.getByRole('dialog', { name: 'Al-Fatihah, ayah 2' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('link', { name: 'Resume at page 604' }).click();

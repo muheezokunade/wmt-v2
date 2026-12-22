@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SegmentedControl, Sheet, Skeleton, SubHeader, TextLink } from '../../components/ui';
 import { GearIcon } from '../../components/ui/icons';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -620,7 +621,11 @@ export function Component() {
   const user = useAuth().user?.id;
   const cache = useQueryClient();
   const [parameters] = useSearchParams();
-  const backTo = parameters.get('from') === 'today' ? '/today' : '/grow/quran';
+  // Following someone's recitation: Back is that check, and this reader's own place stays where it was.
+  const checking = parameters.get('from') === 'check';
+  const circle = parameters.get('circle');
+  const backTo = checking ? '/grow/quran/check' + (circle ? '?circle=' + encodeURIComponent(circle) : '')
+    : parameters.get('from') === 'today' ? '/today' : '/grow/quran';
   const cardName = useProfile(user ?? null).data?.first_name;
   const worshipHidden = useMyShareCards(space, user).worship_hidden;
   const [version, setVersion] = useState(0);
@@ -658,15 +663,15 @@ export function Component() {
 
   if (!reader.data || (!tracked && !browsePage && place.isPending)) return <>
     <SubHeader title="Mushaf" backTo={backTo} />
-    <div className={s.reader}>{reader.isError
-      ? <p role="status">Couldn’t load your reader. <TextLink to="/grow/quran">Back to Qur’an</TextLink></p>
+    <div className={s.reader}>{notLoaded(reader)
+      ? <LoadError what="your reader" reads={[reader]} />
       : <ReaderOpening label="Loading your reader" />}</div>
   </>;
 
-  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage ? '/grow/quran/index' + from : backTo}
+  return <MushafReader key={space + ':' + user + ':' + version + ':' + tracked + ':' + bookmark + ':' + browsePage + ':' + target} data={reader.data} backTo={browsePage && !checking ? '/grow/quran/index' + from : backTo}
     indexTo={'/grow/quran/index' + from}
     resume={{ ...requested, trackedTo: '/grow/quran/read?track=1' + (fromToday ? '&from=today' : '') }}
-    cardName={cardName} hideCard={worshipHidden} onPlace={onPlace} bookmarks={place.data?.reader_bookmarks}
+    cardName={cardName} hideCard={worshipHidden} onPlace={checking ? undefined : onPlace} bookmarks={place.data?.reader_bookmarks}
     onBookmark={async (ayah, page, value) => {
       await writeQuran('set_quran_reader_bookmark', { p_space: space, p_page: page, p_ayah: ayah, p_saved: value });
       await cache.invalidateQueries({ queryKey: placeKey });

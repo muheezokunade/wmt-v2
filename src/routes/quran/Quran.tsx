@@ -1,13 +1,15 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
 import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
-import { QuranPersonal, QuranRevision } from './Personal';
+import { QuranPersonal } from './Personal';
+import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
 const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle']);
@@ -25,6 +27,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   const details = useQuranCircle(circle?.id, quran.user);
   const savedAyahs = useRevisionAyahs(quran.space, quran.user, screen === 'revision');
 
+  const revisionReads = circle ? [details, savedAyahs] : [savedAyahs];
+
   const save: QuranWrite = async (action, args) => {
     const data = await writeQuran(action, SPACE_ACTIONS.has(action) ? { ...args, p_space: quran.space } : args);
     await Promise.all([
@@ -37,23 +41,29 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   };
   const select = (id: string) => { setParameters({ circle: id }, { replace: true }); setBrowse(false); };
   const quranPath = (suffix = '') => '/grow/quran' + suffix + (circle ? '?circle=' + circle.id : '');
-  if (quran.isError) return <p className={s.body} role="alert">Could not load your Qur’an progress.</p>;
+  if (notLoaded(quran)) return <div className={s.body}><LoadError what="your Qur’an progress" reads={[quran]} /></div>;
   if (quran.isPending) return <p className={s.body} role="status">Loading Qur’an progress…</p>;
   if (!quran.data) return <p className={s.body}>Qur’an isn’t available here yet.</p>;
 
   if (screen === 'revision') return <>
     <SubHeader title="Revision" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
-        checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />
+      {/* What's due can come from a circle check, so nothing is counted until both have answered. */}
+      {revisionReads.some(notLoaded) ? <LoadError what="your revision" reads={revisionReads} />
+        : revisionReads.some((read) => read.data === undefined) ? <p role="status">Loading your revision…</p>
+          : <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
+            checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />}
     </div>
   </>;
 
   if (screen === 'recitation') return <>
     <SubHeader title="Recitation check" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      {!circle || circle.role === 'member' ? <p>This screen is for assigned checkers.</p>
-        : details.isError ? <p role="alert">Could not load recitations.</p>
+      {!circle || circle.role === 'member' ? <div className={s.block}>
+          <p>Only circle checkers use this screen.</p>
+          <ButtonLink variant="secondary" to={quranPath()}>Back to Qur’an</ButtonLink>
+        </div>
+        : notLoaded(details) ? <LoadError what="the recitations" reads={[details]} />
           : details.data ? <CircleChecks circle={circle} details={details.data} user={quran.user} save={save} />
             : <p role="status">Loading recitations…</p>}
     </div>
@@ -65,7 +75,7 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
       <section className={`${s.block} ${s.lookCircle}`}>
         <h2>Qur’an Circle</h2>
         {circle && !browse ? <>
-          {details.isError && <p role="alert">Could not load this circle.</p>}
+          {notLoaded(details) && <LoadError what="this circle" reads={[details]} />}
           {details.isPending && <p role="status">Loading the circle…</p>}
           {details.data && <CircleWorkspace key={circle.id} circle={circle} details={details.data} user={quran.user} save={save} checkTo={quranPath('/check')} />}
           <div><Button variant="secondary" onClick={() => setBrowse(true)}>Browse circles</Button></div>

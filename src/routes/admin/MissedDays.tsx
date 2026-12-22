@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, LoadError, Row, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { groupQueue, isOwnItem, itemState, namesOnce, queueKey, reviewErrorMessage, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
@@ -93,6 +94,16 @@ export function Component() {
     );
   }
 
+  // Never "0 to confirm" and "Every missed day is dealt with" when the queue couldn't be read.
+  if (notLoaded(queue)) {
+    return (
+      <>
+        <SubHeader title="Missed days" backTo="/you" />
+        <div className={s.body}><LoadError what="the missed days" reads={[queue]} /></div>
+      </>
+    );
+  }
+
   const toConfirm = items.filter((i) => i.status === 'submitted');
   const overdue = items.filter((i) => itemState(i, now) === 'overdue');
   const bailed = items.filter((i) => i.status === 'bailed_out');
@@ -155,6 +166,9 @@ export function Component() {
             <div className={s.tileLine}>100 coins for a voice note, 50 for a donation</div>
           </div>
         </div>
+
+        {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
+        <div style={{ marginTop: 16 }}><div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div></div>
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (
@@ -241,7 +255,7 @@ export function Component() {
               ) : link ? (
                 current.file?.mime === 'application/pdf' ? (
                   <p className={s.detailLine}>
-                    <a href={link} target="_blank" rel="noreferrer">
+                    <a className={s.link} href={link} target="_blank" rel="noreferrer">
                       Open the proof (PDF)
                     </a>
                   </p>

@@ -32,6 +32,16 @@ export function filesFor(parts: string[], bundle: Record<string, { type: string 
 }
 
 /**
+ * Puts a small script before the page's own files. After the stylesheet it would wait for the styles, and the rest of
+ * the page with it: nothing could be shown while they were late, not even the recovery screen.
+ */
+export function placeFirst(html: string, script: string): string {
+  const at = html.search(/<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/);
+  if (at < 0) throw new Error("Today's preload: the built page names no files of its own.");
+  return `${html.slice(0, at)}<script>${script}</script>\n    ${html.slice(at)}`;
+}
+
+/**
  * TODAY-FAST (#27, 22 Dec): opened on Today, the page itself asks for the member app's files, instead of the first
  * script finding them once it has loaded and run. Every other address, the public website first of all, gets nothing extra.
  * The Content-Security-Policy plugin runs after this one and allows the script by its fingerprint.
@@ -42,14 +52,10 @@ export function todayPreload(): Plugin {
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
-      handler(_html, { bundle }) {
-        if (!bundle) return [];
+      handler(html, { bundle }) {
+        if (!bundle) return html;
         const files = JSON.stringify(filesFor(PARTS, bundle).map((name) => `/${name}`));
-        return [{
-          tag: 'script',
-          injectTo: 'head',
-          children: `if(location.pathname==='/today')for(const f of ${files}){const l=document.createElement('link');l.rel='modulepreload';l.href=f;l.crossOrigin='';document.head.append(l)}`,
-        }];
+        return placeFirst(html, `if(location.pathname==='/today')for(const f of ${files}){const l=document.createElement('link');l.rel='modulepreload';l.href=f;l.crossOrigin='';document.head.append(l)}`);
       },
     },
   };
