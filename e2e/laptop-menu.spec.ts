@@ -42,6 +42,7 @@ const fits = (page: Page) => page.evaluate(() => document.documentElement.scroll
 for (const look of ['plain', 'dawn', 'dusk'] as const) {
   test(`LEFT-MENU in ${look}`, async ({ page }, testInfo) => {
     const laptop = testInfo.project.name === '1440';
+    if (laptop) test.setTimeout(150_000); // five pages at three widths, the keyboard, a pop-up, offline and large text
     await signIn(page, look);
     await page.goto('/you');
     await expect(menu(page)).toBeVisible();
