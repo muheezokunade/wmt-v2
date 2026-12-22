@@ -12,15 +12,72 @@ const AGREED = [
       'photo: one photo, before posting', 'photo: four photos, before posting', 'photo: a file that isn’t a photo'], // run.mjs
     pages: ['member-community', 'member-community-new'], // check.mjs
   },
+  { // B-03 and B-04 (UX Auditor, 22 Dec): an overspent month says so on one line, and Members' columns no longer print on top of each other beside the details, on a laptop only.
+    pr: 692, states: [], pages: ['money-over', 'money-long'],
+    admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },
+  { // UX-YOU, Membership (UX Auditor, 22 Dec): the dates, amounts and terms said plainly, plan cards two across, receipts.
+    pr: 727, admin: [],
+    pages: ['membership', 'renewal', 'membership-unpaid', 'membership-more-time', 'membership-cancel-error', 'member-membership'],
+    states: ['early exit: charge shown', 'early exit: still in the trial', 'early exit: cancelling', 'early exit: couldn’t cancel', 'early exit: cancelled',
+      'offline and errors: early-exit charge didn’t load'],
+  },
 ];
+
+/* The same in each of these pull requests, so they merge one after another without a clash. */
+AGREED.push(
+  { // UX-GROW, Learn (UX Auditor, 22 Dec): Add a course in three steps, and a Learn tab that opens on it when there's no course.
+    pr: 708, states: [], admin: [],
+    pages: ['learn', 'learn-add', 'learn-empty', 'learn-missing', 'learn-course-forms', 'member-learn'],
+  },
+  { // UX-GROW, Qur'an 2 (UX Auditor, 22 Dec): Memorise as one list, Revision, the recitation check and Focus.
+    pr: 715, admin: [], states: [],
+    pages: ['quran-memorise', 'quran-memorise-words', 'revision', 'recitation', 'quran-revision-saved', 'quran-revision-real',
+      'quran-revision-empty', 'quran-check-real', 'quran-focus', 'quran-focus-journal', 'quran-focus-card', 'member-quran-revision', 'member-quran-check'],
+  },
+  { // UX-GROW, Qur'an 3 (UX Auditor, 22 Dec): the ayah sheet. It carries #715's changes until that merges.
+    pr: 716, admin: [], states: [],
+    pages: ['quran-ayah-sheet', 'quran-ayah-words', 'quran-memorise', 'quran-memorise-words', 'revision', 'recitation',
+      'quran-revision-saved', 'quran-revision-real', 'quran-revision-empty', 'quran-check-real', 'quran-focus', 'quran-focus-journal',
+      'quran-focus-card', 'member-quran-revision', 'member-quran-check'],
+  },
+);
+
+/* 22 Dec's release, several agreed changes in one pull request. #704's digits and naira sign are on most of these; the rest are #668, #677, #692,
+   #699, #708, #714, #715, #726 and #727. Compared with main + #704 as well, where every difference left belonged to one of them (#27, 22 Dec). */
+AGREED.push({
+  pr: 774,
+  pages: ['member-today', 'member-close', 'member-goals', 'member-goals-new', 'member-goals-plan',
+    'member-goals-review', 'member-goals-wrapped', 'member-goal-edit', 'member-missed-note', 'member-grow',
+    'member-quran-revision', 'member-quran-check', 'member-learn', 'member-money', 'member-donations',
+    'member-money-budget', 'member-money-plan', 'member-you', 'member-membership', 'member-grace',
+    'member-certificates', 'member-welcome-5'],
+  states: ['certificate: earned, in the list', 'early exit: cancelled', 'early exit: cancelling', 'early exit: charge shown', 'early exit: couldn’t cancel',
+    'early exit: still in the trial', 'long text: Today', 'long text: a goal open', 'long text: a post and reply', 'long text: editing a goal',
+    'long text: family and thread', 'long text: goals', 'long text: month recap', 'offline and errors: bail-out refused', 'offline and errors: early-exit charge didn’t load', 'offline and errors: goal not saved',
+    'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: donation proof chosen', 'photo: photo that can’t open',
+    'recap: month recap', 'recap: month recap, couldn’t save', 'recap: month recap, review filled', 'recap: month so far', 'recap: year Wrapped',
+    'recap: year Wrapped, big numbers', 'voice: voice rant, playing', 'voice: voice rant, ready'],
+  admin: [
+    // On every width.
+    ...['Members, long name open', 'Members, one open', 'Missed days, all', 'Missed days, donations', 'Missed days, note playing',
+      'Missed days, overdue', 'Missed days, to confirm', 'Payments, All payments', 'Payments, CSV downloaded', 'Payments, Disputes',
+      'Payments, Pending or failed', 'Payments, Possible duplicates', 'Payments, Refunds', 'Payments, a member open with refund and mark paid', 'Payments, as an admin',
+      'Payments, early-exit fee', 'Payments, no match', 'Payments, with the nightly check']
+      .flatMap((name) => [`390 ${name}`, `820 ${name}`, `1440 ${name}`]),
+    // On a laptop only: "Who signed up" is new in the menu.
+    ...['Extensions', 'Extensions, as an admin', 'Families', 'Free days', 'Free days, remove asked',
+      'Members', 'Members, no match', 'Problems', 'Problems, handled', 'Second step, code asked'].map((name) => `1440 ${name}`),
+  ],
+});
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
 export function changedOnPurpose(kind, name, ref = process.env.GITHUB_REF ?? '', agreed = AGREED) {
   const pr = Number(/^refs\/pull\/(\d+)\//.exec(ref)?.[1] ?? 0);
-  return agreed.some((entry) => entry.pr === pr && entry[kind].includes(name));
+  return agreed.some((entry) => entry.pr === pr && (entry[kind] ?? []).includes(name));
 }
 
 /** Whether Plain is right, given how many pixels differ from main: none, unless it's changed on purpose, and then some. */

@@ -19,6 +19,13 @@
   text-align: center;
 }
 .summary strong { display: block; font-size: 1.0625rem; }
+/* B-03: the minus stays with its number. A long one steps down: 64px to 9 characters, 48px to 11, 40px past that,
+   and never wider than the screen at a large text size. */
+.figure { --figure: 1em; white-space: nowrap; font-size: min(var(--figure), calc((100vw - 40px) / (var(--chars) * .6))); }
+.long { --figure: 3rem; }
+.longest { --figure: 2.5rem; }
+.summary .smaller { font-size: min(.875rem, 3.6vw); line-height: 1.5rem; white-space: nowrap; } /* ₦13,000,000 in a third of a phone */
+.overspent { color: var(--danger); } /* B-03 */
 .income { color: var(--ink); } /* finding 22: green is the Health pillar, not "good money" */
 
 .field, .form, .block {
@@ -28,7 +35,7 @@
 }
 
 .field input, .field select, .field textarea {
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   border: 1px solid var(--field-border);
   border-radius: var(--radius-button);
@@ -54,7 +61,10 @@
   gap: 6px;
 }
 
+/* M-07: the chip shows what's chosen; the browser's own dot is see-through and covers the chip, so all of it taps. */
 .choice {
+  position: relative;
+  cursor: pointer;
   border: none;
   border-radius: var(--radius-pill);
   display: inline-flex;
@@ -67,11 +77,12 @@
 }
 
 .choice:has(:checked) { background: var(--ink); color: var(--surface); }
-.choice input { accent-color: var(--accent); }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (forced-colors: active) { .choice:has(:checked) { outline: 3px solid Highlight; } }
 .field .amount {
   font-size: clamp(1.875rem, 9vw, var(--fs-hero));
   text-align: center;
-  font-variant-numeric: tabular-nums;
   font-weight: var(--fw-hero);
 }
 

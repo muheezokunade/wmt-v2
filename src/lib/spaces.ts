@@ -67,6 +67,19 @@ export function useMySpaces(userId: string | null) {
   });
 }
 
+/** What the sign-in screen can say about an invite link before anyone signs in (M-68). */
+export type InviteStatus = { status: 'ok'; name: string } | { status: JoinFailure };
+
+/** Whether an invite link works. Null when it can't be told (offline): then signing in goes on as usual. */
+export async function inviteStatus(code: string): Promise<InviteStatus | null> {
+  const { data, error } = await supabase().rpc('invite_status', { p_code: code });
+  const answer = data as { status?: string; name?: string } | null;
+  if (error || !answer) return null;
+  if (answer.status === 'ok' && answer.name) return { status: 'ok', name: answer.name };
+  const failure = JOIN_FAILURES.find((r) => r === answer.status);
+  return failure ? { status: failure } : null;
+}
+
 /** Joins the Space an invite link belongs to and returns its id. Safe to call twice. */
 export async function joinSpace(code: string): Promise<string> {
   // INVITE-1: the friend's code she arrived with, if any; the database records it only at a first join.

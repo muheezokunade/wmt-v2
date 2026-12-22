@@ -1,3 +1,5 @@
+import { notLoaded } from '../../lib/loaded';
+import { LoadError } from '../../components/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMoney, writeMoney, type MoneyWrite } from '../../lib/money';
@@ -23,8 +25,8 @@ export function MoneyWorkspace({ overview = false }: { overview?: boolean }) {
     await client.invalidateQueries({ queryKey: query.queryKey });
   };
 
+  if (notLoaded(query)) return <div className={s.body}><LoadError what="your money" reads={[query]} /></div>;
   if (query.isPending) return <p className={s.body} role="status">Loading Money…</p>;
-  if (query.isError) return <p className={s.body} role="alert">Could not load Money.</p>;
   if (!money) return <p className={s.body}>Money is unavailable in this Space.</p>;
   if (overview) return <MoneyOverview money={money} base={base} onMonth={(value) => setParameters({ month: value })} donations={<DonationSection />} />;
   if (screen === 'budget') return <MoneyBudget key={money.month} money={money} back={back} save={save} />;

@@ -1,7 +1,8 @@
+import { notLoaded } from '../../lib/loaded';
 import { useId, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, ScreenSkeleton, SubHeader, TextButton, Toggle } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader, TextButton, Toggle } from '../../components/ui';
 import { naira } from '../../lib/membership';
 import {
   adminStoreKey, catalogueKey, isDropped, isSoldOut, PRODUCT_TYPES, storeMessage, useStore, type AdminOrder, type AdminProduct, type Contribution, type OrderStatus, type ProductType, type Variant,
@@ -42,7 +43,7 @@ export function Component() {
       <SubHeader title="Merch store" subline="Orders, products and what it raises" backTo="/you" />
       <div className={`${s.body} ${s.wide}`}>
         {store.isPending && <ScreenSkeleton label="Loading the store" hero={false} rows={4} />}
-        {store.isError && <p className={s.empty} role="alert">Couldn’t load the store. Check your connection.</p>}
+        {notLoaded(store) && <LoadError what="the store" reads={[store]} />}
         {/* Reviewer (18 Dec): switched off (merch_store), the database refuses every change, so the page offers none. */}
         {data && !data.open && <p className={s.summary} role="status">The store is switched off. Muheez turns it on when it’s ready.</p>}
         {data && data.open && (
