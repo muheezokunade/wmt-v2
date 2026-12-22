@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SubHeader } from '../../components/ui';
+import { Button, SubHeader, LoadError } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceMessage, startComeback } from '../../lib/grace';
@@ -45,7 +46,8 @@ export function Component() {
           everything after a miss stay the same.
         </p>
         <h2 className={s.h2}>Focus on</h2>
-        {tasks.length === 0 && <p className={s.help}>You have no actions today. Add a goal first.</p>}
+        {notLoaded(day) && <LoadError what="today's actions" reads={[day]} />}
+        {day.data && tasks.length === 0 && <p className={s.help}>You have no actions today. Add a goal first.</p>}
         {tasks.length > 0 && <div className={s.lookGroup}>{tasks.map((t) => {
           const on = chosen.includes(t.id);
           return (

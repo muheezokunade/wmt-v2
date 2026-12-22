@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, skyEnd } from '../../components/ui';
+import { Button, LoadError, skyEnd } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
 import { yearGoalsCard } from '../../lib/shareCard';
@@ -29,7 +30,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
       {content}
     </>
   );
-  if (query.isError) return screen(<p className={s.empty} role="alert">We couldn&apos;t load your {year} goals. Check your connection.</p>);
+  if (notLoaded(query)) return screen(<LoadError what={`your ${year} goals`} reads={[query]} />);
   if (!saved) return screen(<div aria-busy="true" style={{ minHeight: 160 }} />);
 
   const change = (i: number, part: Partial<YearGoal>) => setDraft((d) => (d ?? []).map((g, n) => (n === i ? { ...g, ...part } : g)));
