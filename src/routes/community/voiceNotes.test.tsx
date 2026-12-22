@@ -8,7 +8,33 @@ import { VoiceNotes } from './VoiceNotes';
 
 const rpc = vi.fn();
 const fileLink = vi.fn();
-vi.mock('../../lib/supabase', () => ({ supabase: () => ({ rpc }) }));
+const TEST_USER_ID = vi.hoisted(() => 'me-1');
+vi.mock('../../lib/auth', async (original) => ({ ...await original<typeof import('../../lib/auth')>(), useAuth: () => ({ user: { id: TEST_USER_ID } }) }));
+// STAR-NOTE: her own starred notes are read, and starred, on the files table itself.
+const files = vi.hoisted(() => ({ starred: [] as string[], updates: [] as Array<{ id: string; starred: boolean; owner: string }>, fail: false }));
+vi.mock('../../lib/supabase', () => ({
+  supabase: () => ({
+    rpc,
+    from: () => ({
+      select: () => {
+        const q = { eq: () => q, then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: files.starred.map((id) => ({ id })), error: null }).then(ok) };
+        return q;
+      },
+      update: ({ starred }: { starred: boolean }) => {
+        const where: Record<string, string> = {};
+        const q = {
+          eq: (col: string, v: string) => { where[col] = v; return q; },
+          select: () => {
+            if (files.fail) return Promise.resolve({ data: null, error: { message: 'offline' } });
+            files.updates.push({ id: where.id!, starred, owner: where.owner_id! });
+            return Promise.resolve({ data: [{ id: where.id }], error: null });
+          },
+        };
+        return q;
+      },
+    }),
+  }),
+}));
 vi.mock('../../lib/files', async (original) => {
   const { useQuery } = await import('@tanstack/react-query');
   return {
@@ -22,7 +48,7 @@ const MINE: SpaceVoiceNote = { id: 'n2', kind: 'buddy_note', seconds: 125, recor
 const page = (notes: SpaceVoiceNote[], more = false, can_remove = false) => ({ data: { notes, more, can_remove }, error: null });
 const open = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><VoiceNotes spaceId="space" /></QueryClientProvider>);
 
-beforeEach(() => { rpc.mockReset(); fileLink.mockReset().mockResolvedValue('https://files.example.test/n'); });
+beforeEach(() => { files.starred = []; files.updates = []; files.fail = false; rpc.mockReset(); fileLink.mockReset().mockResolvedValue('https://files.example.test/n'); });
 afterEach(cleanup);
 
 describe('Community → Voice notes', () => {
@@ -113,5 +139,45 @@ describe('Community → Voice notes', () => {
     open();
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('heading', { name: 'Aisha' })).toBeTruthy();
+  });
+});
+
+describe('STAR-NOTE: star your own voice notes to keep them', () => {
+  it('offers the star on her own notes only, and says a starred one is kept', async () => {
+    files.starred = ['n2'];
+    rpc.mockResolvedValue(page([AISHA, MINE]));
+    open();
+    const [first, second] = await screen.findAllByRole('listitem') as [HTMLElement, HTMLElement];
+    expect(within(first).queryByRole('button', { name: /^Star/ })).toBeNull();
+    const starButton = await within(second).findByRole('button', { name: /^Star your voice note/ });
+    expect(starButton.getAttribute('aria-pressed')).toBe('true');
+    expect(second.textContent).toContain('Kept after 90 days, until you unstar or delete it.');
+    expect(screen.getByText(/Star your own to keep them\./)).toBeTruthy();
+  });
+
+  it('stars and unstars her own note, as herself', async () => {
+    const user = userEvent.setup();
+    rpc.mockResolvedValue(page([MINE]));
+    open();
+    const button = await screen.findByRole('button', { name: /^Star your voice note/ });
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    await user.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('true'));
+    expect(screen.getByText('Kept after 90 days, until you unstar or delete it.')).toBeTruthy();
+    await user.click(button);
+    await waitFor(() => expect(button.getAttribute('aria-pressed')).toBe('false'));
+    expect(files.updates.map((u) => [u.id, u.starred])).toEqual([['n2', true], ['n2', false]]);
+    expect(files.updates.every((u) => u.owner === TEST_USER_ID)).toBe(true);
+  });
+
+  it('says so when the star doesn’t save, and leaves it as it was', async () => {
+    const user = userEvent.setup();
+    files.fail = true;
+    rpc.mockResolvedValue(page([MINE]));
+    open();
+    const button = await screen.findByRole('button', { name: /^Star your voice note/ });
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(button.getAttribute('aria-pressed')).toBe('false');
   });
 });
