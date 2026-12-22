@@ -79,6 +79,20 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       }
     }
 
+    // A page that says data-laptop: 1,072px beside the menu from 82em, and the page's own box as wide as what's left.
+    await page.goto('/goals');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    await page.evaluate(() => document.querySelector('main > *')!.setAttribute('data-laptop', ''));
+    for (const [width, box, inside] of [[1280, 600, 600], [1311, 600, 600], [1312, 1072, 1072], [1440, 1200, 1072], [1920, 1680, 1072]] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        const pad = getComputedStyle(main);
+        return [main.clientWidth, main.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight)];
+      }), `data-laptop at ${width}`).toEqual([box, inside]);
+      expect(await fits(page), `data-laptop at ${width}`).toBe(true);
+    }
+
     // The keyboard: skip link, logo, then the five in order; the menu stays while the page scrolls.
     await page.setViewportSize({ width: 1280, height: 640 });
     await page.goto('/you');
