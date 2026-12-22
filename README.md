@@ -102,7 +102,7 @@ Made-up people, on a local copy. Three sizes (390, 820, 1440) and three looks (P
 
 ## Members: who hasn't accepted the rules yet (`c9-rules-filter`)
 
-The filter "Rules not accepted", with its number, and the same words on each person's line.
+The filter "Rules not accepted", with its number, and the same words on each person's line. The sentence above the list counts the people shown.
 
 **390**
 
