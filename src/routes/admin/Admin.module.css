@@ -54,6 +54,7 @@
 .badgeBad { color: var(--danger); }
 .badgeOk { color: var(--look-accent-text, var(--accent)); }
 .detail { padding: 18px; border: 1px solid var(--line); border-radius: 4px; }
+.overdue { margin: 8px 0 0; color: var(--danger); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
 .detailLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
 .detailTitle { margin: 6px 0 0; font-size: 1.125rem; font-weight: 700; }
 .detailLine { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
