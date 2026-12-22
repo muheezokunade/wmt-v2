@@ -7,6 +7,8 @@ const SPACE = { id: 'a4000000-0000-4000-8000-0000000000a1', slug: 'wmt', name: '
 const AMINA = { id: 'a4000000-0000-4000-8000-0000000000e1', name: 'Amina', words: 'Something only Amina should read' };
 const MARYAM = { id: 'a4000000-0000-4000-8000-0000000000e2', name: 'Maryam', words: 'What Maryam wrote herself' };
 type Person = typeof AMINA;
+/** OFFLINE-1: a build with VITE_OFFLINE on. */
+const OFFLINE = process.env.OFFLINE_ON === '1';
 type Saved = { by: string; reflection: string; body: Record<string, unknown> };
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
@@ -70,8 +72,24 @@ class Phone {
     await expect(this.page).toHaveURL(/\/signin/);
   }
 
+  /** Another screen, without loading the app again. */
+  async goInside(path: string) {
+    await this.page.evaluate((to) => { window.history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
+  }
+
   /** Everything saved on the phone, as text. */
-  onPhone() { return this.page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })); }
+  onPhone() {
+    return this.page.evaluate(async () => {
+      const rows: unknown[] = [];
+      for (const { name } of await indexedDB.databases()) {
+        if (!name?.startsWith('wmt-offline')) continue;
+        const db = await new Promise<IDBDatabase>((done) => { const ask = indexedDB.open(name); ask.onsuccess = () => done(ask.result); });
+        for (const table of db.objectStoreNames) rows.push(await new Promise((done) => { const ask = db.transaction(table).objectStore(table).getAll(); ask.onsuccess = () => done(ask.result); }));
+        db.close();
+      }
+      return JSON.stringify([{ ...localStorage }, { ...sessionStorage }, rows]);
+    });
+  }
 }
 
 test('a draft: the next member doesn’t see it, and it’s there when its writer comes back', async ({ page }) => {
@@ -123,6 +141,24 @@ test('an entry still waiting is sent as its writer’s, never as the next member
   await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
 });
 
+test('signing out sends an entry that waits, once', async ({ page }) => {
+  const phone = new Phone(page);
+  await phone.start();
+  await phone.signIn(AMINA);
+  phone.dropSaves = true;
+  await phone.openClose();
+  await phone.reflection().fill(AMINA.words);
+  await page.getByRole('button', { name: 'Close my day' }).click();
+  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
+  phone.dropSaves = false;
+  await phone.goInside('/you');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(/\/signin/);
+  await page.waitForTimeout(1000);
+  expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[AMINA.id, AMINA.words]]);
+  expect(await phone.onPhone()).not.toContain(AMINA.words);
+});
+
 test('“Stay signed in” off: signing out sends what’s waiting and leaves no draft behind', async ({ page }) => {
   const phone = new Phone(page);
   await phone.start();
@@ -131,12 +167,23 @@ test('“Stay signed in” off: signing out sends what’s waiting and leaves no
   await phone.openClose();
   await phone.reflection().fill(AMINA.words);
   await page.getByRole('button', { name: 'Close my day' }).click();
-  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
-  await phone.openClose();
+  // Offline, a phone that isn't theirs never gets what they wrote. Only the open app has it, so it isn't loaded again here.
+  await expect(page.getByText(OFFLINE ? /not saved on this phone/ : /Saved on this phone/)).toBeVisible();
+  if (OFFLINE) {
+    expect(await phone.onPhone()).not.toContain(AMINA.words);
+    await phone.goInside('/today');
+    await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
+    await phone.goInside('/today/close');
+    await expect(page.getByRole('button', { name: 'Close my day' })).toBeVisible();
+  } else await phone.openClose();
   await phone.reflection().fill('A second thought, not sent');
   expect(await phone.onPhone()).toContain('A second thought');
   phone.dropSaves = false;
-  await phone.signOut();
+  if (OFFLINE) {
+    await phone.goInside('/you');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page).toHaveURL(/\/signin/);
+  } else await phone.signOut();
   expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[AMINA.id, AMINA.words]]);
   const left = await phone.onPhone();
   expect(left).not.toContain('A second thought');
