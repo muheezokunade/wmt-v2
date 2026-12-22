@@ -99,9 +99,8 @@ export function seasonCard(st: SeasonStandings, family?: string | null): ShareCa
     label: `${st.season.title.toUpperCase()} · COMPLETE`,
     value: (st.me?.points ?? 0).toLocaleString('en-GB'),
     unit: 'pts',
-    line: place ? `points. ${ordinal(place)} in all of WMT.` : 'points. On track to the end.',
+    line: place ? `${ordinal(place)} in all of WMT.` : 'On track to the end.',
     stats: [
-      ...(place ? [{ value: ordinal(place), label: 'place' }] : []),
       { value: String(days), label: 'days' },
       ...(family ? [{ value: family, label: 'family' }] : []),
     ],
