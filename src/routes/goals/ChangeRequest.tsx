@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, SubHeader } from '../../components/ui';
+import { Button, LoadError, SegmentedControl, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { notLoaded } from '../../lib/loaded';
 import { monthStart, useGoals, type Action } from '../../lib/goals';
 import {
   CHANGE_PENDING_LINE, MIN_REASON, STATUS_WORD, cancelActionRequest, changeMessage, changes, dayWord, describe, myActionRequestsKey,
@@ -85,7 +86,8 @@ export function Component() {
       <>
         <SubHeader title="Request a change" backTo={goalId ? `/goals/${goalId}/edit` : '/goals'} />
         <div className={s.body}>
-          {goals.isLoading ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={s.help}>This action is no longer there.</p>}
+          {/* Not "no longer there" when her goals couldn't be read. */}
+          {notLoaded(goals) ? <LoadError what="this action" reads={[goals]} /> : goals.isLoading ? <div aria-busy="true" style={{ minHeight: 200 }} /> : <p className={s.help}>This action is no longer there.</p>}
         </div>
       </>
     );
@@ -148,6 +150,8 @@ export function Component() {
           ))}
         </dl>
 
+        {/* She may have asked already: say it couldn't be read, not nothing. */}
+        {notLoaded(requests) && <LoadError what="your requests" reads={[requests]} />}
         {mine.length > 0 && (
           <>
             <h2 className={s.h2}>Your requests</h2>

@@ -71,6 +71,27 @@ describe('CHANGE-REQUEST: the goal page', () => {
   });
 });
 
+describe('UX-TRUTH: what couldn’t be read isn’t called gone or missing', () => {
+  // Without a database every read fails, so only what a test puts in the cache is known.
+  it('says her requests couldn’t be loaded, with a way to try again, and still lets her ask', async () => {
+    const view = renderApp('/goals/g1/change/t1?month=2027-03-01');
+    view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, MARCH), [GOAL]);
+    expect((await screen.findByRole('alert')).textContent).toContain('We couldn\'t load your requests.');
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'New request' })).toBeTruthy();
+  });
+  it('doesn’t say the action is gone when her goals couldn’t be loaded', async () => {
+    renderApp('/goals/g1/change/t1?month=2027-03-01');
+    expect((await screen.findByRole('alert')).textContent).toContain('We couldn\'t load this action.');
+    expect(screen.queryByText('This action is no longer there.')).toBeNull();
+  });
+  it('still says so when it really is gone', async () => {
+    open('/goals/g1/change/t9?month=2027-03-01');
+    expect(await screen.findByText('This action is no longer there.')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('CHANGE-REQUEST: asking', () => {
   it('an edit: old and new side by side, the line, then sent with the action as she wants it', async () => {
     const user = userEvent.setup({ advanceTimers: () => undefined });
