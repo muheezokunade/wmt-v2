@@ -1,6 +1,6 @@
 # Pull request #636
 
-Commit `66e0f0d2356701e276e69d6c19d93dc26afd784c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50938451996
+Commit `77f9c53a9d15d5bf7dea8699e56f3ee712a41475`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50945621192
 
 ## 390 px
 
@@ -58,6 +58,12 @@ Commit `66e0f0d2356701e276e69d6c19d93dc26afd784c`, run https://github.com/muheez
 - [coins-history-dawn](390/coins-history-dawn.png)
 - [coins-history-dusk](390/coins-history-dusk.png)
 - [coins-history-plain](390/coins-history-plain.png)
+- [community-new-dawn](390/community-new-dawn.png)
+- [community-new-dusk](390/community-new-dusk.png)
+- [community-new-plain](390/community-new-plain.png)
+- [community-post-dawn](390/community-post-dawn.png)
+- [community-post-dusk](390/community-post-dusk.png)
+- [community-post-plain](390/community-post-plain.png)
 - [events-dawn](390/events-dawn.png)
 - [events-done-dawn](390/events-done-dawn.png)
 - [events-done-dusk](390/events-done-dusk.png)
@@ -398,6 +404,12 @@ Commit `66e0f0d2356701e276e69d6c19d93dc26afd784c`, run https://github.com/muheez
 - [coins-history-dawn](820/coins-history-dawn.png)
 - [coins-history-dusk](820/coins-history-dusk.png)
 - [coins-history-plain](820/coins-history-plain.png)
+- [community-new-dawn](820/community-new-dawn.png)
+- [community-new-dusk](820/community-new-dusk.png)
+- [community-new-plain](820/community-new-plain.png)
+- [community-post-dawn](820/community-post-dawn.png)
+- [community-post-dusk](820/community-post-dusk.png)
+- [community-post-plain](820/community-post-plain.png)
 - [events-dawn](820/events-dawn.png)
 - [events-done-dawn](820/events-done-dawn.png)
 - [events-done-dusk](820/events-done-dusk.png)
@@ -684,6 +696,12 @@ Commit `66e0f0d2356701e276e69d6c19d93dc26afd784c`, run https://github.com/muheez
 - [coins-history-dawn](1440/coins-history-dawn.png)
 - [coins-history-dusk](1440/coins-history-dusk.png)
 - [coins-history-plain](1440/coins-history-plain.png)
+- [community-new-dawn](1440/community-new-dawn.png)
+- [community-new-dusk](1440/community-new-dusk.png)
+- [community-new-plain](1440/community-new-plain.png)
+- [community-post-dawn](1440/community-post-dawn.png)
+- [community-post-dusk](1440/community-post-dusk.png)
+- [community-post-plain](1440/community-post-plain.png)
 - [events-dawn](1440/events-dawn.png)
 - [events-done-dawn](1440/events-done-dawn.png)
 - [events-done-dusk](1440/events-done-dusk.png)
