@@ -10,6 +10,8 @@ update public.space_settings set open_seasons = '{2098}' where space_id = (selec
 insert into auth.users (id, email) select ('0c000000-0000-4000-8000-0000000000e' || n)::uuid, 'join-switch-' || n || '@example.test' from generate_series(1, 3) n;
 insert into public.spaces (id, slug, name) values ('0c000000-0000-4000-8000-0000000000a2', 'join-switch-two', 'Join Switch Two');
 insert into public.space_settings (space_id) values ('0c000000-0000-4000-8000-0000000000a2');
+-- A Space has one owner, and the copy of staging these also run on has its own already.
+update public.memberships set role = 'admin' where role = 'owner' and space_id = (select id from public.spaces where slug = 'wmt');
 insert into public.memberships (space_id, user_id, role) values
   ((select id from public.spaces where slug = 'wmt'), '0c000000-0000-4000-8000-0000000000e1', 'owner'),
   ((select id from public.spaces where slug = 'wmt'), '0c000000-0000-4000-8000-0000000000e2', 'admin'),
@@ -40,7 +42,7 @@ select is(public.set_season_open('2099', true), true, 'JOIN-SWITCH: the owner op
 select is(public.set_season_open('2099', true), true, 'JOIN-SWITCH: twice is the same as once');
 select is(public.season_open('2099'), true, 'JOIN-SWITCH: the page is told at once');
 select lives_ok($$ select pg_temp.register('b@example.test') $$, 'JOIN-SWITCH: and sign-ups are taken');
-select is(public.set_season_open('2099', false), false, 'JOIN-SWITCH: she closes it again');
+select is(public.set_season_open('2099', false), false, 'JOIN-SWITCH: the owner closes it again');
 select throws_ok($$ select pg_temp.register('c@example.test') $$, '22023', 'season_unavailable', 'JOIN-SWITCH: and they''re refused again');
 select is((select count(*)::int from public.website_registrations where season = '2099'), 1, 'JOIN-SWITCH: the saved sign-up is still there');
 select is((select open_seasons from public.space_settings where space_id = (select id from public.spaces where slug = 'wmt')), '{2098}', 'JOIN-SWITCH: other seasons are left alone');
