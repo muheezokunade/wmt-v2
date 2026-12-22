@@ -27,12 +27,19 @@ others=$(grep -l -E 'npx playwright test|e2e/setup-member\.(mjs|sql)' .github/wo
 ok "AP-04: no workflow but e2e-local.yml runs the browser tests or makes the e2e member (found: ${others:-none})" '[ -z "$others" ]'
 ok "AP-04: the local e2e job holds no secret and no environment" \
   '! job "$local_wf" e2e | grep -q -E "secrets\.|^    environment:"'
+# URGENT-CI (#27, 22 Dec): the comment and the screenshots are their own workflow, started when a browser run ends, so
+# an upload never keeps a finished run "pending" or holds up the next push.
+report_wf=.github/workflows/e2e-report.yml
 ok "AP-04: the local e2e run comments its result on the pull request (<!-- wmt-e2e -->)" \
-  'job "$local_wf" report | grep -q "<!-- wmt-e2e -->"'
+  'job "$report_wf" report | grep -q "<!-- wmt-e2e -->"'
 ok "AP-04: the local e2e run publishes its screenshots to the e2e-screens branch" \
-  'job "$local_wf" report | grep -q "git push -q origin e2e-screens"'
+  'job "$report_wf" report | grep -q "git push -q origin e2e-screens"'
 ok "AP-04: the job holding the write token checks out and runs none of the pull request's code" \
-  'job "$local_wf" report | grep -q "contents: write" && ! job "$local_wf" report | grep -q -E "actions/checkout|npm |npx "'
+  'job "$report_wf" report | grep -q "contents: write" && ! job "$report_wf" report | grep -q -E "actions/checkout|npm |npx "'
+ok "URGENT-CI: the report starts when a browser run ends, not as a job inside it" \
+  'grep -q "workflows: \[\"End-to-end (local Supabase)\"\]" "$report_wf" && [ -z "$(job "$local_wf" report)" ]'
+ok "URGENT-CI: a newer result for the same pull request replaces one still waiting, and nothing queues across pull requests" \
+  'grep -q "^  cancel-in-progress: true$" "$report_wf" && ! grep -q "e2e-screens-branch" "$report_wf" "$local_wf"'
 ok "AP-04: the local e2e job can only read the repository" \
   '! job "$local_wf" e2e | grep -q -E "contents: write|pull-requests: write"'
 ok "AP-04: the reader speed check runs no test suite, and one run at a time on staging" \

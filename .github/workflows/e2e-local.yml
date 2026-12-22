@@ -6,8 +6,9 @@ name: End-to-end (local Supabase)
 #     account: it serves dist/ with its _headers and _redirects, like the Pages preview).
 #   - The test members: the same e2e/setup-*.mjs and .sql as the staging run, against the local stack.
 # No secret, no staging key, no environment. Since AP-04's last step (15 Dec) this is the only browser
-# run on a pull request: deploy.yml no longer runs one against staging. The `report` job below posts
-# the <!-- wmt-e2e --> result comment and publishes the screenshots to the e2e-screens branch.
+# run on a pull request: deploy.yml no longer runs one against staging. The result comment and the
+# screenshots are e2e-report.yml's (URGENT-CI, 22 Dec): it starts when this run ends, so a run here is
+# finished as soon as its tests are, and a newer push is never held up behind an upload.
 on:
   pull_request:
   workflow_dispatch:
@@ -281,102 +282,3 @@ jobs:
             test-results
             playwright-report
           retention-days: 14
-
-  # QA-01 and AP-04: the result comment and the screenshots, for the Reviewer, who can't download
-  # artifacts. A separate job that runs none of the pull request's code holds the write token; it only
-  # reads results.json and copies the PNGs. Moved here from deploy.yml's staging e2e (15 Dec).
-  report:
-    name: Result comment and screenshots to the e2e-screens branch
-    needs: e2e
-    if: always() && github.event_name == 'pull_request' && needs.e2e.outputs.prose != 'true' && needs.e2e.result != 'skipped' && needs.e2e.result != 'cancelled' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: e2e-screens-branch
-      queue: max
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      PR: ${{ github.event.pull_request.number }}
-      SHA: ${{ github.event.pull_request.head.sha }}
-    steps:
-      - name: This run's report
-        id: report
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: e2e-local-${{ github.event.pull_request.head.sha }}
-          path: artifact
-      - name: Comment the result on the pull request
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            let stats = null;
-            try { stats = JSON.parse(fs.readFileSync('artifact/test-results/results.json', 'utf8')).stats; } catch {}
-            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const marker = '<!-- wmt-e2e -->';
-            const n = (v) => (Number.isInteger(v) ? v : '?');
-            const line = stats
-              ? `${stats.unexpected ? '❌' : '✅'} ${n(stats.expected)} passed, ${n(stats.unexpected)} failed, ${n(stats.flaky)} flaky, ${n(stats.skipped)} skipped`
-              : '❌ The end-to-end run stopped before Playwright finished';
-            const body = `${marker}\n**End-to-end on a local Supabase (390, 820, 1440):** ${line}\n\nScreenshots of every main screen at each width: the \`e2e-local-…\` artifact on [this run](${run}).`;
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const existing = comments.find((c) => c.body && c.body.includes(marker));
-            if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
-            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
-      - name: Push the screenshots to the e2e-screens branch
-        id: push
-        if: steps.report.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if ! compgen -G "artifact/test-results/screens/*/*.png" >/dev/null; then echo "No screenshots in this run."; exit 0; fi
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          url="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
-          for attempt in 1 2 3 4; do
-            rm -rf branch && mkdir branch && cd branch && git init -q && git remote add origin "$url"
-            # Fetch trees first, then check out only this PR's folder. No
-            # other PR's screenshots are needed to publish the replacement.
-            if git fetch -q --depth 1 --filter=blob:none origin e2e-screens 2>/dev/null; then
-              git sparse-checkout set --no-cone "/pr-$PR/"
-              git checkout -q -b e2e-screens FETCH_HEAD
-            else git checkout -q --orphan e2e-screens
-              printf '# e2e screenshots\n\nOne folder per pull request: the latest end-to-end run'"'"'s screenshot of every main screen at 390, 820 and 1440 px. Written by the local e2e workflow; nothing here is app code.\n' > README.md
-            fi
-            rm -rf "pr-$PR" && mkdir -p "pr-$PR" && cp -R ../artifact/test-results/screens/. "pr-$PR/"
-            {
-              echo "# Pull request #$PR"; echo
-              echo "Commit \`$SHA\`, run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo
-              for width in 390 820 1440; do
-                [ -d "pr-$PR/$width" ] || continue
-                echo "## $width px"; echo
-                for f in $(cd "pr-$PR/$width" && ls *.png 2>/dev/null); do echo "- [${f%.png}]($width/$f)"; done
-                echo
-              done
-            } > "pr-$PR/README.md"
-            git add -A
-            git commit -q -m "Screenshots for #$PR at ${SHA:0:7}" || { echo "Nothing changed."; exit 0; }
-            if git push -q origin e2e-screens; then echo "published=true" >> "$GITHUB_OUTPUT"; echo "Pushed to e2e-screens/pr-$PR."; exit 0; fi
-            cd .. && echo "Another run pushed first; trying again." && sleep $((attempt * 5))
-          done
-          echo "::error::Couldn't push the screenshots to the e2e-screens branch."; exit 1
-      - name: Link them in the e2e comment
-        if: steps.push.outputs.published == 'true'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const link = `${context.serverUrl}/${owner}/${repo}/tree/e2e-screens/pr-${issue_number}`;
-            const line = `Open them on GitHub: [e2e-screens/pr-${issue_number}](${link}).`;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const existing = comments.find((c) => c.body && c.body.includes('<!-- wmt-e2e -->'));
-            if (existing && !existing.body.includes(line)) {
-              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: existing.body + '\n\n' + line });
-            }
