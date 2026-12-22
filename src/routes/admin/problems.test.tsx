@@ -20,7 +20,7 @@ describe('Report a problem (Dec-58)', () => {
     renderApp('/you/settings');
     await user.click(await screen.findByRole('button', { name: 'Report a problem' }));
     const sheet = screen.getByRole('dialog', { name: 'Report a problem' });
-    expect(within(sheet).getByText(/the screen you were on \(\/today\), the app version and the time/)).toBeTruthy();
+    expect(within(sheet).getByText(/the screen you were on \(Today\), the app version and the time/)).toBeTruthy();
     const send = within(sheet).getByRole('button', { name: 'Send report' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     await user.type(within(sheet).getByLabelText('What happened?'), 'Fajr did not stay ticked.');
@@ -62,7 +62,12 @@ describe('Admin → Problems (Dec-58)', () => {
       report({ id: 'p2', message: 'Old one', handled_at: '2027-03-02T08:00:00Z' }),
     ]);
     expect(await screen.findByText('Fajr did not stay ticked.')).toBeTruthy();
-    expect(screen.getByText('Screen /today · Version abc1234')).toBeTruthy();
+    // N-118: the screen by its name; the path and build are for whoever fixes it.
+    expect(screen.getByText('On: Today')).toBeTruthy();
+    const details = screen.getByText('For whoever fixes it: page /today, app version abc1234').closest('details')!;
+    expect(details.open).toBe(false);
+    await user.click(within(details).getByText('Details'));
+    expect(details.open).toBe(true);
     expect(screen.queryByText('Old one')).toBeNull();
     expect(screen.getByRole('button', { name: 'To look at 1' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Mark handled' }));
