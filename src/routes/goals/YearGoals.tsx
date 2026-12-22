@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, LoadError, skyEnd } from '../../components/ui';
+import { Button, ButtonLink, FieldHelp, LoadError, skyEnd } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import type { CardSource } from '../../components/useShareCard';
 import { PILLARS } from '../../lib/goals';
@@ -39,11 +39,14 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
   const saved = query.data;
 
   // Only the title sits over the sky: the photo grows with what's on it, and a long form would stretch the skyline.
-  const screen = (content: ReactNode) => (
+  const screen = (content: ReactNode, help = false) => (
     <>
       <div data-sky-end="" ref={skyEnd}>
         <h2 className={s.yearTitle}>My {year} goals</h2>
-        <p className={s.yearNote}>Up to five. Only you see them.</p>
+        {help ? (
+          <FieldHelp label={<p className={s.yearNote}>Up to five. Only you see them.</p>} about={`Your ${year} goals`}
+            help={`Write up to five goals for ${year}, and pick the part of your life each one is for: Faith, Health, Learning or Work. They aren't scored and don't change Today. Only you see them, unless you share their card. Clear a goal to remove it.`} />
+        ) : <p className={s.yearNote}>Up to five. Only you see them.</p>}
       </div>
       {content}
     </>
@@ -93,6 +96,7 @@ export function YearGoals({ spaceId, userId, year, share }: { spaceId: string; u
           <Button variant="secondary" block disabled={busy} onClick={() => { setDraft(null); setError(''); }}>Cancel</Button>
         </div>
       </form>,
+      true,
     );
   }
 

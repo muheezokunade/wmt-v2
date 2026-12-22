@@ -75,6 +75,8 @@ describe('Month review (G-13)', () => {
     const invalidate = vi.spyOn(view.queryClient, 'invalidateQueries');
     expect(screen.getByText('Hit')).toBeTruthy();
     expect(screen.getByText('Missed')).toBeTruthy();
+    // WHATS-THIS (Dec-35): the questions have their short explainer.
+    expect(screen.getByRole('button', { name: "About The month's questions" })).toBeTruthy();
     // N-31: each ring takes its result's colour, not its pillar's.
     expect(screen.getAllByRole('img').filter((r) => r.hasAttribute('data-tone')).map((r) => r.getAttribute('data-tone')).sort()).toEqual(['hit', 'missed']);
     expect(screen.getByText('8 of 10 sessions')).toBeTruthy();

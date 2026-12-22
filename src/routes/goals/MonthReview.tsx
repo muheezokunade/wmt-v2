@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, FieldHelp, GoalRing, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -158,7 +158,10 @@ export function Component() {
 
             {/* M-11: one question at a time. What's typed stays while moving between them. */}
             <p className={s.goalSub}>Question {step + 1} of 3</p>
-            <label className={s.label} htmlFor={asking.id}>{asking.label}</label>
+            <div className={s.helpRow}>
+              <FieldHelp label={<label className={`${s.label} ${s.inHelp}`} htmlFor={asking.id}>{asking.label}</label>} about="The month's questions"
+                help="Three questions, one at a time. What you type stays while you move between them. Only you see your answers. Save your review by the end of the 3rd of next month for its XP." />
+            </div>
             <textarea key={asking.id} ref={field} id={asking.id} className={s.input} rows={3} maxLength={1000} placeholder={asking.example} value={asking.value} onChange={(e) => asking.set(e.target.value)} />
             <div className={s.reviewSteps}>
               <Button variant="secondary" disabled={step === 0 || busy} onClick={() => go(step - 1)}>Previous</Button>
