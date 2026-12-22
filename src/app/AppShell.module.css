@@ -37,6 +37,13 @@
   min-height: 50vh;
 }
 
+/* TABLET (the boards Muheez approved; tablet widths, 22 Dec): a page that says data-tablet has the whole width of a
+   tablet, tab bar included, and lays itself out in it. Every other page keeps the 600px column, and so does a laptop.
+   em, so someone who has set larger text in the browser keeps one column for longer. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  .shell:has([data-tablet]) { max-width: none; border-inline: 0; }
+}
+
 /* UI audit finding 7: the admin console on a laptop. Below 1024px admin stays in the phone column. */
 .adminNav { display: none; }
 @media (min-width: 1024px) {
