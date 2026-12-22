@@ -15,6 +15,8 @@ export const SEND_MS = 20_000;
 const TOO_OLD_MS = 14 * 24 * 60 * 60 * 1000;
 /** This many unclear answers in a row and it's the server, not the change. */
 const UNSURE_IN_A_ROW = 3;
+/** How long a tab may take to see what another wrote to localStorage. */
+const OTHER_TAB_MS = 150;
 /** While the app is open and something waits. */
 export const RETRY_MS = [15_000, 30_000, 60_000, 5 * 60_000];
 
@@ -64,7 +66,12 @@ export function createSender(store: QueueStore, transport: Transport, { locks = 
     let unsure = 0;
     // Read again after each round: the member may have ticked more meanwhile.
     for (;;) {
-      const round = (await store.queue()).filter((i) => !tried.has(i.rev));
+      let round = (await store.queue()).filter((i) => !tried.has(i.rev));
+      // What waits in localStorage, another tab may just have sent. We see that a moment late, so look twice.
+      if (round.some((i) => store.isOutside(i.rev))) {
+        await pause(OTHER_TAB_MS);
+        round = (await store.queue()).filter((i) => !tried.has(i.rev));
+      }
       if (!round.length) return finish(report);
       for (const item of round) {
         tried.add(item.rev);
