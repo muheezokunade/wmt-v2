@@ -22,7 +22,7 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
-import { flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
+import { anyWaiting, flushTicks, onTicksElsewhere, pendingFor, queueTick, unsavedFor, type PendingTick } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
@@ -213,12 +213,14 @@ export function Component() {
     );
   }, [queryClient, space.id, userId]);
 
+  const flushing = useRef(0);
   const flush = useCallback(async () => {
     if (!userId) return;
+    flushing.current += 1;
     // TWO-TABS: ticks shown here that another copy of the app has taken off the list since. If the phone had this copy
     // asleep, it may not have been told.
     const goneElsewhere = [...shownPending.current].some(([id, day]) => !pendingFor(userId, day).has(id));
-    const result = await flushTicks(userId, Date.now(), keepShown);
+    const result = await flushTicks(userId, Date.now(), keepShown).finally(() => { flushing.current -= 1; });
     if (result.refused.length) {
       // MT-05: the Space was paused while this was open. Reading it again brings the paused page up.
       const paused = result.refused.some((r) => r.reason === 'space_paused');
@@ -272,6 +274,13 @@ export function Component() {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [flush]);
+
+  // TICK-RETRY: a tick whose sending failed while the app stayed open is tried again each time the day has been read
+  // (every minute): that read got through, so this may too. Nothing is sent when nothing waits.
+  const dayReadAt = query.dataUpdatedAt;
+  useEffect(() => {
+    if (dayReadAt && userId && !flushing.current && anyWaiting(userId)) void flush();
+  }, [dayReadAt, flush, userId]);
 
   useEffect(() => {
     if (data) setHidden(laterIds(data.day));

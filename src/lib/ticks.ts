@@ -84,6 +84,9 @@ export function pendingFor(userId: string, day: string): Map<string, boolean> {
   return out;
 }
 
+/** Whether this member has any tick, of any day, that the server doesn't have yet. */
+export const anyWaiting = (userId: string): boolean => read().some((t) => t.userId === userId);
+
 /** The actions with a tap for this day that is only in memory: not on the phone, and not yet taken by the server. */
 export function unsavedFor(userId: string, day: string): Set<string> {
   return new Set(memory.filter((t) => t.userId === userId && t.day === day).map((t) => t.taskId));
