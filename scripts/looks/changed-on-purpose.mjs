@@ -8,6 +8,9 @@ const AGREED = [
     pr: 692, states: [], pages: ['money-over', 'money-long'],
     admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
   },
+  { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
+    pr: 669, states: [], pages: ['member-pause'], // check.mjs
+  },
 ];
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */

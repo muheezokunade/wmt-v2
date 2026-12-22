@@ -51,13 +51,13 @@ export function draftShare(draft: Partial<JournalEntry>): ShareTarget[] {
 /** The 30 muhasabah prompts, from the 03 Copy Deck ("rotate; 30 to start"). */
 export const PROMPTS = [
   'What did today reveal about the state of my heart?',
-  'Where did I feel closest to Allah today?',
+  'Where did I feel closest to Allaah today?',
   'What did I delay today, and why?',
   'Who did I make easier for today?',
   'What would I do differently if I lived today again?',
   "What did I say today that I wish I hadn't?",
   'Which prayer did I pray best today? What helped?',
-  'What am I worried about that I can hand over to Allah tonight?',
+  'What am I worried about that I can hand over to Allaah tonight?',
   'What small win today deserves a quiet alhamdulillah?',
   'Where did my time go today?',
   'Did my actions today match the goals I set this month?',
@@ -70,7 +70,7 @@ export const PROMPTS = [
   'How did I treat the people at home today?',
   'What is one sin I want to leave this week?',
   'What sunnah could I revive tomorrow?',
-  'What did I do today only for Allah?',
+  'What did I do today only for Allaah?',
   'What drained me today, and what refilled me?',
   'Who helped me today, and have I thanked them?',
   'What am I proud of today, honestly?',
@@ -175,10 +175,10 @@ export function useTomorrowActions(spaceId: string, enabled: boolean) {
 }
 
 /** Has the member closed this day already (from the server or the queue)? */
-export function useClosedToday(spaceId: string, userId: string | null, day: string | null) {
+export function useClosedToday(spaceId: string, userId: string | null, day: string | null, enabled = true) {
   return useQuery({
     queryKey: ['journal-closed', spaceId, userId, day],
-    enabled: Boolean(userId && day),
+    enabled: Boolean(userId && day) && enabled,
     queryFn: async () => {
       if (pendingEntries().some((e) => e.space_id === spaceId && e.day === day)) return true;
       const { count, error } = await supabase()

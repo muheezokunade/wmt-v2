@@ -21,6 +21,8 @@ export type DayTask = {
 };
 export type BuiltIn = PrayerKey | 'taraweeh';
 export type DayStatus = 'perfect' | 'met' | 'missed' | 'leave' | 'free' | 'no_tasks';
+/** MISS-REASON: why the close made a day missed, in the order it decides: overdue at the lock, a MUST, the %. */
+export type MissedReason = 'overdue' | 'must' | 'under';
 export type FamilyMember = { user_id: string; first_name: string | null; me: boolean; buddy: boolean; pct: number | null };
 
 export type MyDay = {
@@ -30,7 +32,7 @@ export type MyDay = {
   time_zone: string;
   standard_pct: number;
   tasks: DayTask[];
-  result: { status: DayStatus; pct: number } | null;
+  result: { status: DayStatus; pct: number; reason?: MissedReason | null } | null;
   yesterday: { status: DayStatus; pct: number } | null;
   stats: { coins: number; xp: number; streak: number; best_streak: number };
   week: { on_track: number; closed: number };
@@ -173,15 +175,24 @@ export function score(done: number, total: number, standard: number, mustLeft = 
   return { pct, perfect, met, need, mustOpen };
 }
 
+/** MISS-REASON: a closed missed day, with the close's own reason. Without one (an older read), only what the % shows. */
+export function missedLine(result: { pct: number; reason?: MissedReason | null }, standard: number): string {
+  if (result.reason === 'overdue') return 'Something overdue: a missed day.';
+  if (result.reason === 'must') return 'A MUST not done: a missed day.';
+  return result.reason === 'under' || result.pct < standard ? `Under ${standard}%: a missed day.` : 'A missed day.';
+}
+
 /** A real Space id (uuid). The /dev previews use made-up ids like 'dev-space', which the API refuses (400). */
 export function isSpaceId(spaceId: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(spaceId);
 }
 
+export const mustRuleKey = (spaceId: string) => ['must-rule', spaceId] as const;
+
 /** Whether an open MUST action fails the day in this Space (space_settings; on unless an owner turned it off). */
 export function useMustRule(spaceId: string) {
   return useQuery({
-    queryKey: ['must-rule', spaceId],
+    queryKey: mustRuleKey(spaceId),
     staleTime: 10 * 60_000,
     // Reviewer 15 Dec: /dev/today has no real Space, so ask nothing; Today then uses the default (on).
     enabled: isSpaceId(spaceId),
