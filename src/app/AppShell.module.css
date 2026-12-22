@@ -23,6 +23,7 @@
 .main:has([aria-modal="true"]) {
   z-index: 11;
 }
+.wayBack { padding: 20px var(--page-x) 0; }
 .nav {
   position: sticky;
   bottom: 0;
