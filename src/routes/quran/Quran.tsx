@@ -27,6 +27,8 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   const details = useQuranCircle(circle?.id, quran.user);
   const savedAyahs = useRevisionAyahs(quran.space, quran.user, screen === 'revision');
 
+  const revisionReads = circle ? [details, savedAyahs] : [savedAyahs];
+
   const save: QuranWrite = async (action, args) => {
     const data = await writeQuran(action, SPACE_ACTIONS.has(action) ? { ...args, p_space: quran.space } : args);
     await Promise.all([
@@ -46,8 +48,11 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   if (screen === 'revision') return <>
     <SubHeader title="Revision" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
-        checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />
+      {/* What's due can come from a circle check, so nothing is counted until both have answered. */}
+      {revisionReads.some(notLoaded) ? <LoadError what="your revision" reads={revisionReads} />
+        : revisionReads.some((read) => read.data === undefined) ? <p role="status">Loading your revision…</p>
+          : <QuranRevision progress={quran.data.progress} logs={quran.data.logs}
+            checks={details.data?.checks} user={quran.user} save={save} savedAyahs={savedAyahs.data} />}
     </div>
   </>;
 

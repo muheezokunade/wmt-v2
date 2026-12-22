@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { readerContent } from '../../lib/quranReader';
+import type { QuranWrite } from '../../lib/quran';
 import { Memorise } from './Memorise';
+import { LogRevision } from './Revision';
 
 afterEach(cleanup);
 
@@ -57,4 +59,33 @@ it('N-70, N-71: turns pages the way the Mushaf does, and says plainly when a pag
   expect(screen.queryByText(/revealed/)).toBeNull();
   const [next, previous] = within(screen.getByRole('navigation', { name: 'Practice pages' })).getAllByRole('button');
   expect([next, previous].map((button) => button!.getAttribute('aria-label'))).toEqual(['Next page', 'Previous page']);
+});
+
+const twoPages = { surah: 2, first: 5, last: 6, firstPage: 2, lastPage: 3 };
+const practise = (load: typeof readerContent, save: QuranWrite) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+  <Memorise initialPage={2} range={twoPages} backTo="/grow/quran/revision" load={load}
+    after={<LogRevision log={{ id: 'a', portion: 'Al-Baqarah 5–6', unit: 'ayat' }} today="2026-12-22" save={save} />} />
+</MemoryRouter></QueryClientProvider>);
+
+it('a revision can be logged even when its page didn’t load', async () => {
+  practise(async () => { throw new Error('offline'); }, vi.fn());
+  expect(await screen.findByText(/We couldn't load this page/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Log revision' })).toBeTruthy();
+});
+
+it('logs a revision once, from any page of the portion', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn(async () => undefined);
+  practise(async <T,>(path: string) => ({ page: path.endsWith('/2') ? 2 : 3, juz: 1,
+    verses: [{ key: path.endsWith('/2') ? '2:5' : '2:6', text: 'نص', audio: null }] }) as T, save);
+  await screen.findByText('0 of 1 revealed');
+  await user.click(screen.getByRole('radio', { name: /Firm$/ }));
+  await user.click(screen.getByRole('button', { name: 'Log revision' }));
+  expect(await screen.findByText(/^Revision logged/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(await screen.findByText(/Page 3$/)).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Previous page' }));
+  expect(screen.getByText(/^Revision logged/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Log revision' })).toBeNull();
+  expect(save).toHaveBeenCalledOnce();
 });
