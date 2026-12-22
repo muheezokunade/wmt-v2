@@ -308,7 +308,7 @@ export function Component() {
     return (
       <Frame step={3} onBack={back}>
         <h1 className={s.title}>What usually happens between “I’m going to do this” and… not doing it?</h1>
-        <p className={s.lead}>Pick any that fit. Be honest: nobody else sees this. It helps us remind you at the right moments.</p>
+        <p className={s.lead}>Pick any that fit, and be honest. Only you and your group’s admins can see this.</p>
         <div className={s.choices}>
           {BLOCKERS.map((b) => (
             <button key={b.id} type="button" aria-pressed={blockers.includes(b.id)} className={`${s.choice} ${blockers.includes(b.id) ? s.on : ''}`} onClick={() => setBlockers(toggle(blockers, b.id))}>
@@ -334,9 +334,9 @@ export function Component() {
     return (
       <Frame step={4} onBack={back}>
         <h1 className={s.title}>Start with a plan you can actually keep.</h1>
-        <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more after day 10.</p>
+        <p className={s.lead}>Most people start with 3 to 5. Small and daily beats big and weekly. You can add more any day.</p>
         {/* D-14 (Dec-36): the five prayers are built in, so they're not in the starter plan. */}
-        <p className={s.note}>Your five prayers are already on Today. These are extra.</p>
+        <p className={s.note}>Your five prayers start tomorrow too. These are extra.</p>
         <div className={s.plan}>
           {STARTER_PLAN.map((a) => {
             const on = chosen.includes(a.key);
