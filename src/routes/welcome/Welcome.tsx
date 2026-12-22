@@ -13,7 +13,7 @@ import {
   familyConsentKey, hasFamilyConsent, useFamilyConsent,
   clockLabel, onboardingMessage, rulesMessage, saveAboutMe, useSpaceRules, saveOnboarding, suggestPlan, useOnboarding, welcomePath, type Onboarding,
 } from '../../lib/onboarding';
-import { profileKey, setMyTimeZone, timeZones, useProfile } from '../../lib/you';
+import { profileKey, setMyTimeZone, timeZones, useProfile, zoneCity } from '../../lib/you';
 import { deviceTimeZone } from '../../lib/deviceZone';
 import { WHATSAPP } from '../../lib/support';
 import { naira } from '../../lib/missed';
@@ -238,7 +238,7 @@ export function Component() {
         <select id="onb-zone" className={s.zone} value={zoneShown} aria-describedby="onb-zone-help" onChange={(e) => setZone(e.target.value)}>
           {(zones.includes(zoneShown) ? zones : [zoneShown, ...zones]).map((z) => (
             <option key={z} value={z}>
-              {z.replace(/_/g, ' ')}
+              {zoneCity(z)}
             </option>
           ))}
         </select>
