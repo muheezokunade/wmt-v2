@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ButtonLink, Hero, Row, TextLink, skyEnd, useThemed } from '../../components/ui';
 import { juzAt, quranDay, readForm, type QuranProgress, type QuranWrite } from '../../lib/quran';
-import { ayahName } from '../../lib/surahNames';
 import { bookmarkedAyahs, readerPlaceLabel, type ReaderPlace } from '../../lib/quranReaderPlace';
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard } from '../../components/useShareCard';
@@ -59,7 +58,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
         {/* UI audit finding 38: the number alone (no "Page 1 1"), with the words in the label. */}
         <Hero tint="quran" headingDecoration={<p className={s.bismillah} lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>} label={'PAGE · JUZ ' + juzAt(progress.page) + ' OF 30'} value={progress.page}
           line="of 604 in your khatm"
-          progress={progress.page / 604 * 100} progressLabel="Khatm progress" tone="good">
+          progress={progress.page / 604 * 100} progressLabel="Khatm progress">
           <p>{progress.month_pages} pages this month · goal {progress.monthly_goal}</p>
           <div className={s.line}>
             {/* Dawn and Dusk lead with reading, as in the pictures. */}
@@ -84,7 +83,7 @@ export function QuranPersonal({ progress, save, revisionTo, readerTo = '/grow/qu
       {bookmarks.length > 0 && <section className={s.lookPanel} aria-label="Bookmarks">
         <h2>Bookmarks</h2>
         <ul>{bookmarks.map(([ayah, page]) => <li key={ayah}>
-          <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>{ayahName(ayah)} · Page {page}</TextLink>
+          <TextLink to={readerTo + '?bookmark=' + encodeURIComponent(ayah)}>Ayah {ayah} · Page {page}</TextLink>
         </li>)}</ul>
       </section>}
       <section className={`${s.lookPanel} ${s.lookRows}`} aria-label="Memorisation">

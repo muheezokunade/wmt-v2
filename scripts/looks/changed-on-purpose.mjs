@@ -8,19 +8,10 @@ const AGREED = [
     pr: 692, states: [], pages: [],
     admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
   },
-  { // UX-GROW, Qur'an reading (UX Auditor, 22 Dec): room in the Mushaf's frame, square page buttons, Memorise as one list.
-    pr: 712, admin: [],
-    states: ['recitation: ready', 'recitation: playing, word marked', 'recitation: couldn’t play', 'recitation: none for this page',
-      'recitation: listening settings'], // states/run.mjs
-    pages: ['reader', 'quran-reader-settings', 'quran-reader-verses', 'quran-reader-tracked', 'quran-memorise', 'quran-memorise-words'],
-  },
-  { // UX-GROW, Qur'an 2 (UX Auditor, 22 Dec): Revision, the recitation check and Focus. It also carries #712's changes until that merges.
-    pr: 715, admin: [],
-    states: ['recitation: ready', 'recitation: playing, word marked', 'recitation: couldn’t play', 'recitation: none for this page',
-      'recitation: listening settings'],
-    pages: ['reader', 'quran-reader-settings', 'quran-reader-verses', 'quran-reader-tracked', 'quran-memorise', 'quran-memorise-words',
-      'revision', 'recitation', 'quran-revision-saved', 'quran-revision-real', 'quran-revision-empty', 'quran-check-real',
-      'quran-focus', 'quran-focus-journal', 'quran-focus-card', 'member-quran-revision', 'member-quran-check'],
+  { // UX-GROW, Qur'an 2 (UX Auditor, 22 Dec): Memorise as one list, Revision, the recitation check and Focus.
+    pr: 715, admin: [], states: [],
+    pages: ['quran-memorise', 'quran-memorise-words', 'revision', 'recitation', 'quran-revision-saved', 'quran-revision-real',
+      'quran-revision-empty', 'quran-check-real', 'quran-focus', 'quran-focus-journal', 'quran-focus-card', 'member-quran-revision', 'member-quran-check'],
   },
 ];
 
