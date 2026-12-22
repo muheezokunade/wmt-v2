@@ -206,6 +206,14 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-sky-panel])
     :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
 }
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-laptop='from-1024'] [data-sky-panel] {
+    --look-sky-in-panel: 1; --look-panel-sky: block;
+    --look-skyline: calc(.1956 * (50vw - 152px) + 58px); /* the same, for half the page beside the menu */
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-laptop='from-1024'] [data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+}
 @media (min-width: 82em) {
   html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] :is([data-laptop] [data-sky-panel], [data-laptop][data-sky-panel]) {
     --look-sky-in-panel: 1; --look-panel-sky: block;

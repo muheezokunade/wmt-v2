@@ -61,14 +61,19 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       // The laptop board: 408 and 600 wide, 32 apart, with the sky in the first one's panel only.
       const [who, open] = [(await page.getByRole('region', { name: 'Profile' }).boundingBox())!, (await page.getByRole('region', { name: 'Your buddy' }).boundingBox())!];
       expect([who.width, open.width, open.x - who.x - who.width, open.y - who.y].map(Math.round)).toEqual([408, 600, 32, 0]);
-      // Beside the menu there's no room for two until about 1,300: one column, as on a phone.
-      await page.setViewportSize({ width: 1280, height: 800 });
-      expect(await beside()).toBe(false);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      // A small laptop, or a tablet on its side: the tablet's two equal columns, in the space beside the menu.
+      for (const width of [1024, 1180, 1280, 1311]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await beside(), `at ${width}`).toBe(true);
+        const [a, b] = [(await page.getByRole('region', { name: 'Profile' }).boundingBox())!, (await page.getByRole('region', { name: 'Your buddy' }).boundingBox())!];
+        expect(Math.abs(a.width - b.width), `equal at ${width}`).toBeLessThanOrEqual(1);
+        expect(Math.round(b.x + b.width - a.x), `no wider than beside the menu at ${width}`).toBeLessThanOrEqual(width - 240 - 32);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `at ${width}`).toBe(true);
+      }
       await page.setViewportSize({ width: 1440, height: 900 });
     }
     if (testInfo.project.name === '820') {
-      for (const [width, two] of [[767, false], [768, true], [1023, true], [1024, false]] as const) {
+      for (const [width, two] of [[767, false], [768, true], [1023, true], [1024, true]] as const) {
         await page.setViewportSize({ width, height: 1000 });
         expect(await beside(), `at ${width}`).toBe(two);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `at ${width}`).toBe(true);
@@ -78,7 +83,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     // At twice the text size nothing runs off the side, and there is only room for one column. (On a laptop the width
     // rule reads the browser's own text setting, which a page can't change: there, a narrower window stands in for it.)
-    if (testInfo.project.name === '1440') await page.setViewportSize({ width: 1280, height: 900 });
+    if (testInfo.project.name === '1440') await page.setViewportSize({ width: 1180, height: 900 });
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await beside()).toBe(false);

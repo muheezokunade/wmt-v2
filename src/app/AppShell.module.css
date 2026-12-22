@@ -97,6 +97,10 @@
 @media (min-width: 82em) {
   .laptopShell .main:has([data-laptop]) { max-width: none; box-sizing: border-box; padding-inline: max(0px, calc((100% - 1072px) / 2)); }
 }
+/* data-laptop="from-1024": its two tablet columns also fit beside the menu on a small laptop. */
+@media (min-width: 1024px) and (max-width: 81.98em) {
+  .laptopShell .main:has([data-laptop='from-1024']) { max-width: none; }
+}
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .shell { background: transparent; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .adminLink[aria-current='page'] {

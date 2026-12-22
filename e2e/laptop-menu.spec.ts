@@ -93,6 +93,15 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
       expect(await fits(page), `data-laptop at ${width}`).toBe(true);
     }
 
+    // You uses that space from 1024 already ("from-1024"), in two equal columns; the others wait for 82em.
+    await page.goto('/you');
+    await expect(menu(page)).toBeVisible();
+    for (const width of [1024, 1180, 1280, 1311]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.querySelector('main')!.clientWidth), `You at ${width}`).toBe(width - 240);
+      expect(await fits(page), `You at ${width}`).toBe(true);
+    }
+
     // The keyboard: skip link, logo, then the five in order; the menu stays while the page scrolls.
     await page.setViewportSize({ width: 1280, height: 640 });
     await page.goto('/you');
