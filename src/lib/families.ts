@@ -100,11 +100,11 @@ export function useFamiliesAdmin(spaceId: string) {
       const inFamily = new Set(families.flatMap((f) => f.members.map((m) => m.userId)));
       const { data: memberships, error } = await supabase()
         .from('memberships')
-        .select('user_id, joined_at')
+        .select('user_id, created_at')
         .eq('space_id', spaceId)
         .eq('status', 'active');
       if (error) throw error;
-      const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.joined_at as string | null]));
+      const joined = new Map((memberships ?? []).map((m) => [m.user_id as string, m.created_at as string | null]));
       const free = (memberships ?? []).map((m) => m.user_id as string).filter((id) => !inFamily.has(id));
       const people = await loadPeople(free);
       const unassigned: FamilyMember[] = [...people.values()].map((p) => ({
