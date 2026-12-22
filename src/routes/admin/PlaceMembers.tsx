@@ -28,8 +28,8 @@ export function PlaceMembers({ members, families, busy, error, onPlace }: {
           {withRoom.length === 0 && n > 0 && <p>Every family is full. Close this and create a new one first.</p>}
           {error && <p className={s.errors} role="alert">{error}</p>}
           <ul className={s.place}>
-            {members.map((m, i) => {
-              const name = m.firstName ?? `No name yet (${i + 1})`;
+            {members.map((m) => {
+              const name = adminName(m);
               return (
                 <li key={m.userId}>
                   <label htmlFor={`place-${m.userId}`}><strong>{name}</strong><span className={s.muted}>{m.gender === 'brother' ? 'Brother' : m.gender === 'sister' ? 'Sister' : 'Brother or sister not set'}</span></label>
