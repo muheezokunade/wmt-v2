@@ -31,8 +31,9 @@ for (const u of [url, dbUrl]) {
 }
 
 // The merch store (G-05b) sells to people without an account: what's on sale, and one receipt by its 128-bit code.
+// M-68: whether an invite link works, by its 96-bit code, and the group's name.
 // EVENTS: published events for the public pages, never with the Meet or WhatsApp links (as f19_anon_execute's allow-list).
-const ANON_ALLOWED = new Set(['verify_certificate', 'store_catalogue', 'store_order', 'public_events', 'next_event', 'event_page', 'event_going', 'season_open']);
+const ANON_ALLOWED = new Set(['verify_certificate', 'store_catalogue', 'store_order', 'public_events', 'next_event', 'event_page', 'event_going', 'season_open', 'invite_status']);
 const results = [];
 let failures = 0;
 function check(ok, name, detail = '') {
