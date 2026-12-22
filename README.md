@@ -125,3 +125,45 @@ The filter "Rules not accepted", with its number, and the same words on each per
 **When the list can't be loaded**
 
 ![](rules-filter/couldnt-load-390-plain.png)
+
+## Goal editor and Plan: two clearer sentences (`c9-editor-words`, M-33)
+
+### What excused days are (sisters only)
+
+**390**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/skip-390-plain.png) | ![](editor-words/skip-390-dawn.png) | ![](editor-words/skip-390-dusk.png) |
+
+**820**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/skip-820-plain.png) | ![](editor-words/skip-820-dawn.png) | ![](editor-words/skip-820-dusk.png) |
+
+**1440**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/skip-1440-plain.png) | ![](editor-words/skip-1440-dawn.png) | ![](editor-words/skip-1440-dusk.png) |
+
+### When goals can change, in the same words as on Edit
+
+**390**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/plan-390-plain.png) | ![](editor-words/plan-390-dawn.png) | ![](editor-words/plan-390-dusk.png) |
+
+**820**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/plan-820-plain.png) | ![](editor-words/plan-820-dawn.png) | ![](editor-words/plan-820-dusk.png) |
+
+**1440**
+
+| Plain | Dawn | Dusk |
+|---|---|---|
+| ![](editor-words/plan-1440-plain.png) | ![](editor-words/plan-1440-dawn.png) | ![](editor-words/plan-1440-dusk.png) |
