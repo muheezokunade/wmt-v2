@@ -445,7 +445,7 @@ try {
 /** Why a page fails, so the log alone says it. */
 const wrong = (row) => {
   if (row.error) return [row.error];
-  const onPurpose = changedOnPurpose('pages', row.slug);
+  const onPurpose = changedOnPurpose('pages', row.slug, undefined, undefined, row.width);
   const says = (changed) => (onPurpose ? 'listed as changed on purpose, but identical to main' : `not identical to main (${changed ?? 'another size'}) and not listed`);
   const out = [];
   if (!plainOk(row.plain?.changedPixels, onPurpose)) out.push('plain (off): ' + says(row.plain?.changedPixels));

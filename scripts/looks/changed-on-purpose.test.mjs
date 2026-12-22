@@ -16,6 +16,11 @@ describe('Plain, changed on purpose', () => {
   it('a named screen that is the same as main is wrong too, and so is any other that differs', () => {
     expect([plainOk(0, false), plainOk(1, false), plainOk(Infinity, true), plainOk(0, true)]).toEqual([true, false, true, false]);
   });
+  it('a name can count at one width only, for a screen where the change is hidden at the others', () => {
+    const wide = [{ pr: 7, states: ['820 a goal', '1440 a goal', 'a post'], pages: [] }];
+    const at = (name, width) => changedOnPurpose('states', name, 'refs/pull/7/merge', wide, width);
+    expect([at('a goal', 390), at('a goal', 820), at('a goal', 1440), at('a post', 390)]).toEqual([false, true, true, true]);
+  });
   it('#636 names real states', () => {
     const names = new Set(Object.entries(areas).flatMap(([area, list]) => list.map(([name]) => `${area}: ${name}`)));
     const found = [...names].filter((name) => changedOnPurpose('states', name, 'refs/pull/636/merge'));
