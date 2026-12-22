@@ -40,7 +40,7 @@ for (const look of LOOKS) {
 
     await page.getByRole('button', { name: 'I slept off' }).click();
     const sheet = page.getByRole('dialog', { name: 'Did you genuinely sleep off?' });
-    await expect(sheet).toContainText('Allah is witness to what you say.');
+    await expect(sheet).toContainText('Allaah is witness to what you say.');
     await expect(sheet.getByRole('button', { name: 'Yes, I genuinely slept off' })).toBeVisible();
     await checkScreen(page, testInfo, seen, `slept-off-sheet-${look}`, 'Today');
     await noContrastFailures(page);

@@ -23,10 +23,10 @@ const DESCENT = 0.3;
 export const baseline = (px: number, lineHeight: number) => (lineHeight - (ASCENT + DESCENT) * px) / 2 + ASCENT * px;
 
 let naira: Promise<unknown> | undefined;
-/** Manrope in every weight the cards use, with its own naira sign (one weight, thickened by the browser for bold). */
+/** Manrope in every weight the cards use, with its own naira sign. */
 export async function loadCardFonts(): Promise<void> {
   if (typeof FontFace !== 'undefined' && document.fonts) {
-    naira ??= new FontFace('Manrope Naira', `url(${nairaUrl}) format('woff2')`, { unicodeRange: 'U+20A6' }).load()
+    naira ??= new FontFace('Manrope Naira', `url(${nairaUrl}) format('woff2')`, { unicodeRange: 'U+20A6', weight: '200 800' }).load()
       .then((font) => { document.fonts.add(font); }, () => { naira = undefined; });
   }
   await Promise.all([naira, ...['300', '500', '600', '700', '800'].map((w) => document.fonts?.load(`${w} 64px Manrope`).catch(() => undefined))]);

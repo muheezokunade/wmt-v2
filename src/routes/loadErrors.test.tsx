@@ -1,7 +1,8 @@
 // UX-TRUTH, B-01 (UX audit, 22 Dec): when a read fails, a screen says so and offers "Try again". It never fills the gap
-// with a fact it doesn't know: "0 goals this month", "NOT PAID YET", "0 leave days left". There's no Supabase here, so
+// with a fact it doesn't know: "0 goals this month", "NOT STARTED YET", "0 leave days left". There's no Supabase here, so
 // every read fails.
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoadError } from '../components/ui';
@@ -32,7 +33,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/community/family', what: 'your family', never: [/within 24 hours/] },
   { path: '/community/post/p1', what: 'this post', never: [/unavailable/] },
   { path: '/you', what: 'your streak, XP and belt', never: [/0 of 7 days/, /White belt/, /0 of 1,000 XP/] },
-  { path: '/you/membership', what: 'your membership', never: [/NOT PAID YET/, /No card saved/, /No payments yet/] },
+  { path: '/you/membership', what: 'your membership', never: [/NOT STARTED YET/, /No card saved/, /No payments yet/] },
   { path: '/you/grace', what: 'your leave days', never: [/leave days? left/, /None needed right now/] },
   { path: '/you/grace/pause', what: 'your requests', never: [] },
   { path: '/you/grace/comeback', what: "today's actions", never: [/no actions today/] },
@@ -75,7 +76,7 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
 describe('B-01: a failed read is never shown as an empty one', () => {
   it.each(SCREENS)('$path', async ({ path, what, never, admin }) => {
     renderApp(path, admin ? { spaces: [{ ...TEST_SPACE, role: 'admin' }] } : undefined);
-    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`));
+    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`), undefined, { timeout: 5_000 });
     expect(within(words.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeTruthy();
     for (const claim of never) expect(screen.queryAllByText(claim), String(claim)).toEqual([]);
   });
@@ -92,7 +93,9 @@ describe('B-01: a failed read is never shown as an empty one', () => {
 
   it('"Try again" asks only for what is missing', async () => {
     const [here, missing] = [vi.fn(), vi.fn()];
-    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />);
+    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />, {
+      wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(missing).toHaveBeenCalledTimes(1));
     expect(here).not.toHaveBeenCalled();

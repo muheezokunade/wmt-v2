@@ -4,7 +4,7 @@
 .input, .select {
   width: 100%; box-sizing: border-box; height: 48px; padding: 0 14px;
   border: 1px solid var(--field-border); border-radius: var(--radius-button);
-  background: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
+  background-color: var(--surface); color: var(--ink); font: inherit; font-size: 0.9375rem;
 }
 .input:focus-visible, .select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
@@ -15,6 +15,7 @@
 .line { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 0.9375rem; }
 .line > span:first-child { flex: 1; }
 .link {
+  display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap);
   padding: 0; border: none; background: none; font: inherit; font-size: var(--fs-meta);
   font-weight: 600; color: var(--danger); cursor: pointer;
 }
@@ -30,7 +31,7 @@
 @media (min-width: 820px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tile { padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; }
 .tileLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
-.tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; font-variant-numeric: tabular-nums; }
+.tileNum { margin-top: 4px; font-size: 2rem; line-height: 2.375rem; font-weight: 300; }
 .tileLine { font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
 .filters { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
 .filter { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface); font: inherit; font-size: 0.875rem; cursor: pointer; color: var(--ink); }
@@ -54,6 +55,7 @@
 .badgeBad { color: var(--danger); }
 .badgeOk { color: var(--look-accent-text, var(--accent)); }
 .detail { padding: 18px; border: 1px solid var(--line); border-radius: 4px; }
+.overdue { margin: 8px 0 0; color: var(--danger); font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; }
 .detailLabel { font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
 .detailTitle { margin: 6px 0 0; font-size: 1.125rem; font-weight: 700; }
 .detailLine { margin: 6px 0 0; font-size: 0.875rem; line-height: 1.25rem; color: var(--ink-soft); }
@@ -62,8 +64,19 @@
 .textarea { width: 100%; box-sizing: border-box; min-height: 72px; margin-top: 8px; padding: 10px 12px; border: 1px solid var(--field-border); border-radius: 4px; font: inherit; font-size: 0.875rem; }
 .row2 { margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-/* Members (A-02): a list in the app's 600px column, a table when the console is wide enough */
-.members { container-type: inline-size; }
+/* Members (A-02): a list in a narrow column, a table when the list itself is wide enough (B-04: it went by the whole
+   page, so beside the details the columns printed on top of each other). */
+.members { container: members / inline-size; }
+.membersList { container: members-list / inline-size; }
+@container members (min-width: 1060px) { .membersSplit { grid-template-columns: minmax(0, 1fr) 360px; } }
+/* Family, time zone and email: all of it, on as many lines as it needs. */
+@media (min-width: 1024px) {
+  .membersSplit .detail .memberWho > * { min-width: 0; }
+  /* The list beside the details is narrow: a long name ends in … before the badge. */
+  .memberRow > .memberWho > .itemBody { min-width: 0; }
+  .memberRow .itemName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .membersSplit .detail .memberWho .itemLine { white-space: normal; overflow-wrap: anywhere; }
+}
 .memberRow { align-items: center; }
 .memberHead { display: none; }
 .memberWho { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -71,10 +84,13 @@
 .memberRow > .itemLine, .memberRow > .memberPct { display: none; }
 .memberPct { font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 .memberRow > .badge + .badge { display: none; }
-@container (min-width: 760px) {
+@container members-list (min-width: 640px) {
   .memberRow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 64px minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
-  .memberHead { display: grid; padding: 0 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
+  .memberHead { display: grid; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); font-size: 0.6875rem; letter-spacing: 0.08em; font-weight: 700; color: var(--ink-muted); }
   .memberRow > .itemLine, .memberRow > .memberPct, .memberRow > .badge + .badge { display: block; }
+  /* A long name ends in … inside its own column; its title has all of it. On a phone it wraps. */
+  .memberRow > .memberWho > .itemBody { min-width: 0; }
+  .memberRow .itemName { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .facts { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 0.875rem; }
 .facts dt { color: var(--ink-muted); }
@@ -142,3 +158,9 @@
 
 /* N-118: what's only for whoever fixes the problem, quieter than the member's own words. */
 .quiet > summary { min-height: 44px; font-size: 0.8125rem; line-height: 1.125rem; font-weight: 400; color: var(--ink-muted); justify-content: flex-start; gap: 6px; }
+/* M-21: a row's one action, big enough to tap, and what its sheet says. */
+.rowAct { min-width: 44px; min-height: 44px; padding: 0; text-align: right; border: none; background: none; font: inherit; font-size: var(--fs-meta); font-weight: 600; color: var(--danger); cursor: pointer; }
+.effects { margin: 0 0 16px; padding-left: 1.25rem; display: grid; gap: 8px; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink); }
+.sheetAct { margin-top: 14px; }
+.dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .dangerBtn { background: var(--look-danger-badge) !important; }

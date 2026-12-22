@@ -9,5 +9,5 @@ vi.mock('./signInMessages', async (original) => ({
 it('describes the configured email code length before the member requests one', async () => {
   renderApp('/signin', { auth: { status: 'signed-out', user: null } });
   await screen.findByRole('heading', { name: 'As salaamu alaykum' });
-  expect(screen.getByRole('main').textContent).toMatch(/8-digit code/);
+  expect(screen.getByRole('main').textContent).toMatch(/8‑digit code/);
 });
