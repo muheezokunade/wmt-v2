@@ -154,12 +154,15 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
-/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win. */
-html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: calc(.1956 * min(100vw, 600px) - 8px); --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
-/* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
-html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
-  height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
-  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+/* NEW-TODAY: a lower skyline, so the first card starts higher. sky.ts writes the drop on the element itself, so this has to win.
+   A tablet has it in a panel, below. */
+@media not all and (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] { --look-skyline: calc(.1956 * min(100vw, 600px) - 8px); --look-sky-drop: calc(.2667 * min(100vw, 600px) - 14px) !important; }
+  /* Its rooftops run on behind the first card, so the sky ends 24px lower and fades over a shorter stretch. */
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before {
+    height: calc(min(100%, var(--look-sky-height) + 24px) + var(--look-sky-drop)) !important;
+    --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 2px), #000 calc(var(--look-sky-drop) + 30px)) !important;
+  }
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
 /* M-10: the photo grows with the page up to 600px, and so does the room its minaret needs under the words. Today, You,
@@ -200,6 +203,50 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
   -webkit-mask-image: var(--look-melt);
   mask-image: var(--look-melt);
+}
+
+/* TABLET: beside a second column the sky stays phone-wide, inside a rounded panel (data-sky-panel), and leaves the page.
+   The photo is drawn for a phone, so it isn't stretched across the screen. sky.ts measures it from the panel then. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]:has([data-sky-panel])
+    :is([data-wmt-app-main], #root:not(:has([data-wmt-app-main])))::before { content: none; }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel] {
+    --look-sky-in-panel: 1;
+    --look-skyline: calc(.1956 * 50vw + 58px); /* M-10's room for the minaret, for a panel half the page wide */
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: var(--look-card-radius);
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-panel]::before {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: calc(100% + var(--look-sky-drop));
+    clip-path: inset(0 0 var(--look-sky-drop) 0);
+    content: '';
+    pointer-events: none;
+    background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+    background-position: top center, top center, bottom center;
+    background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+    background-repeat: no-repeat;
+    --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+    -webkit-mask-image: var(--look-melt);
+    mask-image: var(--look-melt);
+  }
+}
+
+/* NEW-TODAY: the same lower skyline in the panel, down to its bottom edge. */
+@media (min-width: 48em) and (max-width: 1023.98px) {
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] [data-sky-panel] {
+    --look-skyline: calc(.1956 * 50vw + 24px);
+    --look-sky-drop: calc(.2667 * 50vw - 16px);
+    padding-top: 18px;
+    padding-inline: 14px;
+  }
+  html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="today"] [data-sky-panel]::before {
+    --look-melt: linear-gradient(0deg, transparent var(--look-sky-drop), #000 calc(var(--look-sky-drop) + 24px));
+  }
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
