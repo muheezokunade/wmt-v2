@@ -120,6 +120,7 @@ async function state(name, pathname, steps, who, width) {
   let main;
   try { main = await capture(origins.main, 'plain', true); } catch (error) { rows.push({ state: name, width, look: 'main', problems: ['could not reach: ' + error.message.split('\n')[0]] }); return; }
   await save(file + '-main', main.image);
+  let before = main.texts; // how much text there is to read; a Plain changed on purpose is the new measure
   for (const [look, origin, choice] of [['plain (off)', origins.off, 'dusk'], ['plain', origins.on, 'plain'], ['dawn', origins.on, 'dawn'], ['dusk', origins.on, 'dusk']]) {
     const problems = [];
     try {
@@ -130,9 +131,10 @@ async function state(name, pathname, steps, who, width) {
         const changed = await diff(main.image, got.image);
         if (changedOnPurpose('admin', `${width} ${name}`)) {
           if (!plainOk(changed.changed, true)) problems.push('listed as changed on purpose, but identical to main');
-          problems.push(...got.low.map((l) => 'painted contrast ' + l));
+          before = got.texts;
+          problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts));
         } else if (changed.changed) problems.push(`not identical to main: ${changed.changed} pixels, ${changed.note}; main against itself ${(await diff(main.image, (await capture(origins.main, 'plain', false)).image)).changed}`);
-      } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, main.texts));
+      } else problems.push(...got.low.map((l) => 'painted contrast ' + l), ...blind(got.texts, before));
       problems.push(...got.axe.map((a) => 'axe ' + a), ...got.errors.filter((e) => !main.errors.includes(e)).map((e) => 'page error ' + e));
       if (got.over > main.over) problems.push(`${got.over}px wider than the screen (main ${main.over})`);
     } catch (error) { problems.push('could not reach: ' + error.message.split('\n')[0]); }
