@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { WHY } from './inviteWords';
 import { AuthScreen } from './AuthScreen';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
-import { readJoinIntent } from '../../lib/joinDirect';
+import { clearJoinEmail, readJoinEmail, readJoinIntent } from '../../lib/joinDirect';
 import { CODE_LENGTH, JOIN_URL, holdResendUntil, pendingEmail, savePendingEmail, sendCodeMessage, signInMessage } from './signInMessages';
 import s from './AuthScreen.module.css';
 import { WatchHow } from '../../components/HowTo';
@@ -18,7 +18,9 @@ export function Component() {
   const auth = useAuth();
   const navigate = useNavigate();
   const join = useJoinOpen();
-  const [email, setEmail] = useState(() => pendingEmail()?.email ?? '');
+  // #750 UX pass: straight from "Open the app" on the Join page, the email she just saved her place with is filled in.
+  const [email, setEmail] = useState(() => pendingEmail()?.email ?? (readJoinIntent() ? readJoinEmail() : ''));
+  useEffect(() => clearJoinEmail(), []);
   const [busy, setBusy] = useState<'code' | 'google' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // M-68: say it's an invite, and whether the link works, before she signs in.

@@ -66,6 +66,14 @@
   line-height: 1.5rem;
   color: var(--on-photo-muted);
 }
+/* #750: an email address on its own line; a very long one wraps rather than running off a 390 screen. */
+.address {
+  display: inline-block;
+  max-width: 100%;
+  font-weight: 600;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
 .spacer {
   flex: 1;
   min-height: 24px;

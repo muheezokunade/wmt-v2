@@ -11,7 +11,7 @@ import {
 } from '../../lib/seasonJoin';
 import { eventWhen } from '../../lib/eventWhen';
 import { readFriendCode } from '../../lib/friendCode';
-import { clearJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
+import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '../../lib/joinDirect';
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { Footer, SiteNav } from './Website';
@@ -142,7 +142,7 @@ export function JoinSeason({ preview = false }: { preview?: boolean }) {
             {beforeLaunch() && <p>Goal-Setting Night is Wednesday 30 December at 8:30pm WAT.</p>}
             {/* JOIN-DIRECT (#27, 22 Dec): straight into the app. Signing in (Google first) puts her in WMT, at Welcome. */}
             <p>Next, open the app and sign in with Google or this email. You’ll go straight to your first steps.</p>
-            <a className={s.button} href="/today" onClick={() => keepJoinIntent(season)}>
+            <a className={s.button} href="/today" onClick={() => { keepJoinIntent(season); if (details.email.trim()) keepJoinEmail(details.email.trim().toLowerCase()); }}>
               Open the app
             </a>
             {group && (

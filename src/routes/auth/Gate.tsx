@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { nextInvite, setNext } from '../../app/next';
-import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, placeNeededWords, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
+import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { mySpacesKey } from '../../lib/spaces';
 import { useCanCreateSpace } from '../../lib/createSpace';
@@ -65,23 +65,36 @@ export function NoSpace({ failed = null }: { failed?: JoinDirectFailure | null }
   }, [join.known, join.open, joinNow]);
 
   const open = join.open;
+  // #750 UX pass: when her email has no saved place, that is the whole point of the screen, so it opens with it.
+  const placeNeeded = failure === 'place_needed';
   return (
     <AuthScreen
       documentTitle="You're signed in"
       title="You're signed in"
       lead={
-        open
+        placeNeeded
+          ? undefined
+          : open
           ? 'Join WMT 2027 to set your goals and start. If you were sent an invite link, you can open that instead.'
           : `Sign-ups for WMT 2027 open ${joinWhen()}. If you were sent an invite link, open it to join now.`
       }
       footer={<a href="/contact">Contact WMT</a>}
     >
-      {auth.user?.email && failure !== 'place_needed' && <p className={s.lead}>Signed in as {auth.user.email}</p>}
-      {failure && (
-        <p className={s.lead} role="alert">
-          {failure === 'place_needed' ? placeNeededWords(auth.user?.email) : JOIN_DIRECT_WHY[failure]}
-        </p>
-      )}
+      {auth.user?.email && !placeNeeded && <p className={s.lead}>Signed in as {auth.user.email}</p>}
+      {placeNeeded ? (
+        <div role="alert">
+          {auth.user?.email ? (
+            <p className={s.lead}>
+              {PLACE_NEEDED_FOR}
+              <br />
+              <strong className={s.address}>{auth.user.email}</strong>
+            </p>
+          ) : null}
+          <p className={s.lead}>{auth.user?.email ? PLACE_NEEDED_NEXT : JOIN_DIRECT_WHY.place_needed}</p>
+        </div>
+      ) : failure ? (
+        <p className={s.lead} role="alert">{JOIN_DIRECT_WHY[failure]}</p>
+      ) : null}
       <div className={s.actions}>
         {open && failure === 'place_needed' ? (
           <>
