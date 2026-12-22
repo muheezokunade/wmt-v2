@@ -69,10 +69,10 @@ async function withHolds(items: MissItem[]): Promise<MissItem[]> {
 export const missItemsKey = (spaceId: string, userId: string) => ['miss-items', spaceId, userId] as const;
 
 /** What I owe that isn't done yet: open, or sent and waiting for an admin. Soonest first. */
-export function useMyMissItems(spaceId: string, userId: string | null) {
+export function useMyMissItems(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: missItemsKey(spaceId, userId ?? 'none'),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && enabled,
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase()
