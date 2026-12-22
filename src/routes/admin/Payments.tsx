@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import {
   adminPaymentsCsv, adminPaymentsKey, amountLabel, filterPayments, openDuplicate, paymentLabel, type PaymentFilter, startRefund, useAdminPayments, writeAdminPayment,
   type AdminPayment, type AdminPayments, type MembershipExit, type Reconciliation, useLatestReconciliation,
+  usesTestPayments,
 } from '../../lib/adminPayments';
 import s from './Payments.module.css';
 import a from './Admin.module.css';
@@ -89,8 +90,31 @@ function MarkPaid({ member, actions }: { member: string; actions: Actions }) {
   </details>;
 }
 
-function PaymentHistory({ payment, duplicate, actions, longPlans = false }: { payment: AdminPayment; duplicate: boolean; actions: Actions; longPlans?: boolean }) {
-  const canRefund = payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
+/** REFUND-UI: live payments are refunded in Paystack, and it tells this app when the money has gone back. */
+function PaystackRefundSteps({ payment, longPlans }: { payment: AdminPayment; longPlans: boolean }) {
+  return <details>
+    <summary>How to refund this in Paystack</summary>
+    {longPlans && <NoEarlyRefunds />}
+    <ol className={s.steps} aria-label="Refund steps">
+      <li>Sign in to <a href="https://dashboard.paystack.com/#/transactions" target="_blank" rel="noreferrer">Paystack</a> and open Transactions.</li>
+      <li>Search for the reference <strong className={s.reference}>{payment.reference}</strong> and open the payment.</li>
+      <li>Open the Refunds tab, choose New Refund, and refund the full amount, {amountLabel(payment.amount, payment.currency)}. A part refund isn&apos;t picked up here.</li>
+      <li>There&apos;s nothing to record here. When Paystack has sent the money back, this payment changes to Reversed, any time it paid for is taken off, and the saved card is no longer charged.</li>
+    </ol>
+    <p>Paystack says the money takes 3 to 10 working days, and it keeps its own fee.</p>
+  </details>;
+}
+
+/** PLANS-01 (Muheez, 18 Dec): no refunds for leaving early, on any plan. */
+function NoEarlyRefunds() {
+  return <p>Leaving early isn&apos;t refunded, on any plan: a member who cancels keeps access to the end of the time already paid for.
+    Refund only a mistake, such as a payment made twice.</p>;
+}
+
+function PaymentHistory({ payment, duplicate, actions, longPlans = false, testMode }: {
+  payment: AdminPayment; duplicate: boolean; actions: Actions; longPlans?: boolean; testMode: boolean;
+}) {
+  const canRefund = testMode && payment.refundable && (!payment.refund || ['reserved', 'failed'].includes(payment.refund));
   return <article className={s.record}>
     <h4>{amountLabel(payment.amount, payment.currency)} · {paymentLabel(payment.status)}</h4>
     <p>{formatDate(payment.recorded_at)} · {payment.manual ? 'Recorded by owner' : 'Paystack'} · {payment.reference}</p>
@@ -102,9 +126,7 @@ function PaymentHistory({ payment, duplicate, actions, longPlans = false }: { pa
     {canRefund && <details>
       <summary>{payment.refund === 'reserved' ? 'Retry refund request' : 'Refund payment'}</summary>
       <p>Send a full refund to the original payment method.</p>
-      {/* PLANS-01 (Muheez, 18 Dec): no refunds for leaving early, on any plan. */}
-      {longPlans && <p>Leaving early isn&apos;t refunded, on any plan: a member who cancels keeps access to the end of what she paid for.
-        Refund only a mistake, such as a payment made twice.</p>}
+      {longPlans && <NoEarlyRefunds />}
       <PaymentForm label="Refund reason" help="Write a short reason for the audit log." button="Request full refund"
         submit={async (value) => {
           const result = await actions.refund(payment.id, value);
@@ -112,6 +134,7 @@ function PaymentHistory({ payment, duplicate, actions, longPlans = false }: { pa
             : 'Refund requested. The status will update when Paystack responds.';
         }} />
     </details>}
+    {!testMode && payment.refundable && <PaystackRefundSteps payment={payment} longPlans={longPlans} />}
   </article>;
 }
 
@@ -182,8 +205,10 @@ const LISTS: Array<['members' | PaymentFilter, string]> = [
 ];
 const PAGE = 20;
 
-export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false }: {
+export function PaymentsScreen({ data, owner, actions, onExport, longPlans = false, testMode = false }: {
   data: AdminPayments; owner: boolean; actions: Actions; onExport: () => void; longPlans?: boolean;
+  /** REFUND-UI: Paystack test keys, where the app can refund. Off (live) unless told otherwise. */
+  testMode?: boolean;
 }) {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string>();
@@ -253,7 +278,7 @@ export function PaymentsScreen({ data, owner, actions, onExport, longPlans = fal
         {member.next_payment && <p>Next payment {formatDate(member.next_payment)}</p>}
         {owner && member.membership === 'active' && <MarkPaid member={member.id} actions={actions} />}
         <h3>Payments</h3>
-        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans}
+        {payments.map((payment) => <PaymentHistory key={payment.id} payment={payment} actions={actions} longPlans={longPlans} testMode={testMode}
           duplicate={openDuplicate(payment, data.payments)} />)}
         {payments.length === 0 && <p>No payments yet.</p>}
         <h3>Early-exit charges</h3>
@@ -322,7 +347,8 @@ export function Component() {
               </section>
             : <ReconciliationReport report={reconciliation.data} />}
           {longPlans && <MemberPlans spaceId={space.id} owner={space.role === 'owner'} />}
-          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans} />
+          <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans}
+            testMode={usesTestPayments(import.meta.env.VITE_PAYSTACK_PUBLIC_KEY)} />
         </>
           : <div className={s.body}><ScreenSkeleton label="Loading payments" hero={false} rows={6} /></div>}
   </>;

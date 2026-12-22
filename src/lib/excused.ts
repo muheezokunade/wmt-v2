@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 /**
  * EXCUSED-2 (Muheez's decisions, #27, 20 Dec): a sister's excused days, kept on her account with the
  * day she expects to be back. Her "Excused-days actions" are set aside on those days (the server's
- * day engine skips them); the five built-in prayers show as "Remember Allah".
+ * day engine skips them); the five built-in prayers show as "Remember Allaah".
  */
 export type ExcusedState = { ends_on: string } | null;
 
