@@ -3,8 +3,9 @@
 
 .toolbar { display: grid; gap: .5rem; margin: 1.25rem 0 1rem; }
 .toolbar > label { font-size: var(--fs-meta); font-weight: 600; }
-.views { display: flex; align-items: center; gap: 1rem; }
-.views > [role='radiogroup'] { flex: 1; max-width: 22rem; }
+/* With large text the export goes under the switch, instead of squeezing it. */
+.views { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.views > [role='radiogroup'] { flex: 1 0 auto; max-width: min(22rem, 100%); }
 .views > button { margin-left: auto; white-space: nowrap; }
 /* N-130: one row that scrolls sideways on a phone. */
 .chips { display: flex; gap: 8px; margin-inline: calc(-1 * var(--page-x)); padding: 2px var(--page-x); overflow-x: auto; scrollbar-width: none; }
