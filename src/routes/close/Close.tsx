@@ -23,7 +23,7 @@ import {
   type Mood,
   type ShareTarget,
 } from '../../lib/journal';
-import type { FlushedEntries } from '../../lib/journalQueue';
+import { draftsStayOffPhone, type FlushedEntries } from '../../lib/journalQueue';
 import { loadCloseDay, offlineOn } from '../../lib/offline';
 import { clockIn, score, useMyDay } from '../../lib/today';
 import { PastEntries } from './PastEntries';
@@ -203,6 +203,12 @@ function CloseDay({ userId }: { userId: string | null }) {
             {done} of {d.tasks.length} done · locks at {lock}
           </div>
         </section>
+
+        {offlineOn && draftsStayOffPhone() && (
+          <p className={s.muted}>
+            “Stay signed in” is off, so this phone doesn’t keep what you type. If WMT refreshes or closes before you tap Close my day, it’s lost.
+          </p>
+        )}
 
         <div className={s.lookCard}>
           <h2 className={s.h2} id="mood-h">

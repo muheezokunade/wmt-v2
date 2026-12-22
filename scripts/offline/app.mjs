@@ -187,7 +187,9 @@ const checks = {
     const page = await it.tab();
     await it.signIn(page, AMINA, false);
     await page.goto(`${base}/today/close`);
+    await page.getByText(/this phone doesn’t keep what you type/).waitFor();
     await page.getByRole('textbox').first().fill('Words for nobody else');
+    assert.ok(!(await kept(page)).includes('Words for nobody else'), 'not while typing either');
     it.connected = false;
     await page.getByRole('button', { name: 'Close my day' }).click();
     await page.getByText(/not saved on this phone/).waitFor();

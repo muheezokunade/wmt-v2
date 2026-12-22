@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearDraft, loadDraft } from '../../lib/journalQueue';
 import { openOffline } from '../../lib/offline';
 import type { EntrySend, Outcome, Send } from '../../lib/offline/types';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -47,6 +48,7 @@ async function onThePhone(): Promise<string> {
 }
 
 beforeEach(() => {
+  clearDraft(TEST_USER.id);
   localStorage.clear();
   sessionStorage.clear();
   got.length = 0;
@@ -81,6 +83,38 @@ describe('OFFLINE-1: Close your day on the phone’s store', () => {
     expect(screen.queryByText(/Saved on this phone/)).toBeNull();
     expect(await waiting()).toMatchObject([{ inMemory: true, entry: { gratitude: 'A private thing' } }]);
     expect(await onThePhone()).not.toContain('A private thing');
+  });
+
+  it('a shared phone: what’s typed is never on it, is still there after another screen, and the member is told', async () => {
+    sessionStorage.setItem('wmt.session_only', '1');
+    // Typed before the switch was on: it comes off the phone, and isn't lost.
+    localStorage.setItem('wmt.journal-drafts.v2', JSON.stringify({ [TEST_USER.id]: { day, gratitude: 'Half', reflection: '' }, other: { day, gratitude: 'Theirs' } }));
+    const user = userEvent.setup();
+    const open = async () => {
+      const view = renderApp('/today/close');
+      view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), DAY);
+      return { view, field: await screen.findByLabelText<HTMLInputElement>(/grateful/i) };
+    };
+    const first = await open();
+    await waitFor(() => expect(first.field.value).toBe('Half'));
+    expect(screen.getByText(/this phone doesn’t keep what you type/)).toBeTruthy();
+    await user.type(first.field, ' a thought');
+    expect(await onThePhone()).not.toContain('Half');
+    expect(await onThePhone()).toContain('Theirs');
+    first.view.unmount();
+    const again = await open();
+    await waitFor(() => expect(again.field.value).toBe('Half a thought'));
+    clearDraft(TEST_USER.id); // What signing out does.
+    expect(loadDraft(TEST_USER.id, day)).toBeNull();
+  });
+
+  it('their own phone: the draft is kept on it as before, and nothing is said', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/today/close');
+    view.queryClient.setQueryData(myDayKey(TEST_SPACE.id, TEST_USER.id), DAY);
+    await user.type(await screen.findByLabelText(/grateful/i), 'My mother');
+    expect(await onThePhone()).toContain('My mother');
+    expect(screen.queryByText(/doesn’t keep what you type/)).toBeNull();
   });
 
   it('refused: says so, and the day isn’t shown as closed', async () => {

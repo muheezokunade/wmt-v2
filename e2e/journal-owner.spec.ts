@@ -177,7 +177,8 @@ test('“Stay signed in” off: signing out sends what’s waiting and leaves no
     await expect(page.getByRole('button', { name: 'Close my day' })).toBeVisible();
   } else await phone.openClose();
   await phone.reflection().fill('A second thought, not sent');
-  expect(await phone.onPhone()).toContain('A second thought');
+  if (OFFLINE) expect(await phone.onPhone()).not.toContain('A second thought');
+  else expect(await phone.onPhone()).toContain('A second thought');
   phone.dropSaves = false;
   if (OFFLINE) {
     await phone.goInside('/you');
