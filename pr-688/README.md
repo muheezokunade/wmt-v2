@@ -1,6 +1,6 @@
 # Pull request #688
 
-Commit `71c4bc2a1c228ebe8041cee44dc616295c974e8e`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50944905109
+Commit `5a72fae3d567fb97abe71b17d32cbeb2cef0dc7c`, run https://github.com/muheezokunade/wmt-v2/actions/runs/50975757004
 
 ## 390 px
 
@@ -154,6 +154,9 @@ Commit `71c4bc2a1c228ebe8041cee44dc616295c974e8e`, run https://github.com/muheez
 - [more-time-owner-dawn](390/more-time-owner-dawn.png)
 - [more-time-owner-dusk](390/more-time-owner-dusk.png)
 - [more-time-owner-plain](390/more-time-owner-plain.png)
+- [motion-dawn](390/motion-dawn.png)
+- [motion-dusk](390/motion-dusk.png)
+- [motion-plain](390/motion-plain.png)
 - [my-buddy-today-dawn](390/my-buddy-today-dawn.png)
 - [my-buddy-today-dusk](390/my-buddy-today-dusk.png)
 - [my-buddy-today-none-dawn](390/my-buddy-today-none-dawn.png)
@@ -501,6 +504,9 @@ Commit `71c4bc2a1c228ebe8041cee44dc616295c974e8e`, run https://github.com/muheez
 - [more-time-owner-dawn](820/more-time-owner-dawn.png)
 - [more-time-owner-dusk](820/more-time-owner-dusk.png)
 - [more-time-owner-plain](820/more-time-owner-plain.png)
+- [motion-dawn](820/motion-dawn.png)
+- [motion-dusk](820/motion-dusk.png)
+- [motion-plain](820/motion-plain.png)
 - [my-buddy-today-dawn](820/my-buddy-today-dawn.png)
 - [my-buddy-today-dusk](820/my-buddy-today-dusk.png)
 - [my-buddy-today-none-dawn](820/my-buddy-today-none-dawn.png)
@@ -796,6 +802,9 @@ Commit `71c4bc2a1c228ebe8041cee44dc616295c974e8e`, run https://github.com/muheez
 - [more-time-owner-dawn](1440/more-time-owner-dawn.png)
 - [more-time-owner-dusk](1440/more-time-owner-dusk.png)
 - [more-time-owner-plain](1440/more-time-owner-plain.png)
+- [motion-dawn](1440/motion-dawn.png)
+- [motion-dusk](1440/motion-dusk.png)
+- [motion-plain](1440/motion-plain.png)
 - [my-buddy-today-dawn](1440/my-buddy-today-dawn.png)
 - [my-buddy-today-dusk](1440/my-buddy-today-dusk.png)
 - [my-buddy-today-none-dawn](1440/my-buddy-today-none-dawn.png)
