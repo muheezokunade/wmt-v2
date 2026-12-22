@@ -173,7 +173,7 @@ export function FamilyPanel() {
         {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
         {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
-        {buddy && live.data && notLoaded(owed) && <LoadError what="whether your buddy missed a day" reads={[owed]} />}
+        {buddy && live.data && notLoaded(owed) && <LoadError what="your buddy's missed days" reads={[owed]} />}
         <ul className={s.people} aria-label="Family members">
           {ordered.map((m) => {
             const isMe = m.userId === me;
