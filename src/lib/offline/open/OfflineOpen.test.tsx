@@ -74,6 +74,21 @@ describe('OFFLINE-2: opening with no connection', () => {
     expect(shown()).toBe('signed-in u1 from the phone Walk');
   });
 
+  it('opened from the phone, the app’s one sending loop runs, and stops when she leaves', async () => {
+    const kit = await usedPhone();
+    const stop = vi.fn();
+    const keepSending = vi.fn(() => stop);
+    const client = newClient();
+    const tree = (state: AuthState) => <QueryClientProvider client={client}><AuthContext.Provider value={state}><OfflineOpen open={kit.open} keepSending={keepSending}><Screen client={client} /></OfflineOpen></AuthContext.Provider></QueryClientProvider>;
+    const view = render(tree(RECONNECTING));
+    await wait();
+    expect(keepSending.mock.calls).toEqual([['u1', client]]);
+    expect(stop).not.toHaveBeenCalled();
+    view.rerender(tree(SIGNED_OUT));
+    await wait();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
   it('at once when the phone says it has no connection, without waiting for the sign-in to give up', async () => {
     const kit = await usedPhone();
     online = false;

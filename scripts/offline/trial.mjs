@@ -45,14 +45,14 @@ jobs.push(async () => { const { ctx, p, srv, cut, expire, errs } = await phone()
   if (on) {
     ok('2 the line', (await text(p)).includes('You’re offline. Last updated') || (await p.getByText(/You’re offline\. Last updated/).count()) === 1, await text(p));
     await p.getByRole('checkbox', { name: /Read a page/ }).click(); await p.getByRole('button', { name: /^Yes, Alhamdulillah$/ }).click();
-    await p.reload(); await today(p);
+    // The store has it 15 ms after the tap (about 100 on a slow phone), and Today shows it a moment after it opens.
+    await p.waitForTimeout(300); await p.reload(); await today(p); await p.waitForTimeout(500);
     ok('3 a tick made offline is still there after a reload', (await p.getByRole('checkbox', { name: /Read a page/ }).getAttribute('aria-checked')) === 'true');
     let loads = 0; p.on('load', () => loads++);
     await cut('up'); await p.waitForTimeout(3000);
     let sent = srv.ticks.length; for (let i = 0; i < 40 && !srv.ticks.length; i++) await p.waitForTimeout(500);
-    // Until ticks.ts is connected, its old queue sends too. The server ignores a repeat with the same id.
     const ids = new Set(srv.ticks.map((t) => t.p_mutation));
-    ok(`4 back online: one change, no reload (${srv.ticks.length} sends, ${ids.size} id, ${loads} loads)`, ids.size === 1 && loads === 0, JSON.stringify(srv.ticks));
+    ok(`4 back online: one change, no reload (${srv.ticks.length} sends, ${ids.size} id, ${loads} loads)`, srv.ticks.length === 1 && loads === 0, JSON.stringify(srv.ticks));
     await p.waitForTimeout(1500);
     ok('5 the line has gone', (await p.getByText(/offline|Last updated/).count()) === 0, await text(p));
     // Refused while away.

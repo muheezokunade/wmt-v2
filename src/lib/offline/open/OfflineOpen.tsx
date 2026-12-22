@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { AuthContext, useAuth, type AuthState } from '../../auth/context';
 import { freshAccessToken, type AuthUser } from '../../auth/session';
 import type { MemberStore, Sender } from '../types';
@@ -15,6 +15,8 @@ const TRY_AGAIN_MS = 15_000;
 /** Some phones' storage never answers. After this it's "Reconnecting", as it always was. */
 export const STORE_WAIT_MS = 3000;
 
+type KeepSending = (memberId: string, client: QueryClient) => () => void;
+
 /** Knows Today's data, so it isn't in the app's first download. */
 const copies = () => import('./copy');
 const mayOpen = (userId: string) => () => openPass()?.id === userId;
@@ -24,8 +26,11 @@ const mayOpen = (userId: string) => () => openPass()?.id === userId;
  * offline (pass.ts) and whose copy is on the phone gets Today instead. For the rest of the app she is signed in; every
  * read waits for the connection, and every tap is stored on the phone first. It also keeps the copy up to date, and
  * takes it away when the sign-in ends.
+ *
+ * `keepSending`: the app's one loop that sends what waits (OFFLINE-1), which AuthProvider starts only for a sign-in the
+ * server has accepted. Without it (previews and tests) the sender's own is used.
  */
-export function OfflineOpen({ open, children }: { open: OpenOffline; children: ReactNode }) {
+export function OfflineOpen({ open, keepSending, children }: { open: OpenOffline; keepSending?: KeepSending; children: ReactNode }) {
   const auth = useAuth();
   const client = useQueryClient();
   const offline = useNoConnection();
@@ -38,7 +43,7 @@ export function OfflineOpen({ open, children }: { open: OpenOffline; children: R
   const signedIn = auth.status === 'signed-in' ? auth.user.id : null;
   const candidate = useMemo(() => (stuck ? (opened ?? openPass()) : null), [stuck, opened]);
   const memberId = signedIn ?? candidate?.id ?? null;
-  const held = useMemberStore(open, memberId);
+  const held = useMemberStore(open, memberId, keepSending);
   const store = held?.store ?? null;
 
   useEffect(() => {
@@ -111,21 +116,22 @@ export function OfflineOpen({ open, children }: { open: OpenOffline; children: R
 }
 
 /** The member's store and its sender, open for as long as she is the member here. */
-function useMemberStore(open: OpenOffline, memberId: string | null): { store: MemberStore; sender: Sender } | null {
+function useMemberStore(open: OpenOffline, memberId: string | null, keepSending?: KeepSending): { store: MemberStore; sender: Sender } | null {
   const [held, setHeld] = useState<{ store: MemberStore; sender: Sender } | null>(null);
+  const client = useQueryClient();
   useEffect(() => {
     if (!memberId) return undefined;
     let here = true;
     let stop = () => {};
     void open(memberId).then(({ store, sender }) => {
       if (!here) return;
-      const stopSending = sender.start();
+      const stopSending = keepSending ? keepSending(memberId, client) : sender.start();
       const stopHearing = store.subscribe((event) => { if (event.type === 'cleared') setHeld(null); });
       stop = () => { stopSending(); stopHearing(); };
       setHeld({ store, sender });
     }).catch(() => undefined);
     return () => { here = false; stop(); setHeld(null); };
-  }, [open, memberId]);
+  }, [open, memberId, keepSending, client]);
   return held?.store.memberId === memberId ? held : null;
 }
 

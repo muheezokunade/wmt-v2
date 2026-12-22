@@ -3,10 +3,11 @@
 For OFFLINE-2, 3 and 5 until they are connected. A made-up Supabase (`server.mjs`) and sample data; nothing leaves the computer.
 
 **`connect.patch` is the real connection,** ready for after the release of 22 December: opening (`App.tsx`, `supabase.ts`), the
-line (`AppShell.tsx`), every way to sign out, and Today's sentence the next morning. Written on this branch with `main` at
-`3ffbeb5` merged in. Not in it: `ticks.ts` and Close your day.
+line (`AppShell.tsx`), every way to sign out, Today's sentence the next morning, and `e2e/journal-owner.spec.ts` for the
+switch. Written on this branch with `tonight-22dec` (`776fe518`) and Claude 6's half, `offline-store` (`edf36fcd`), merged in.
 
-1. Merge `main`, then `git apply --3way scripts/offline/connect.patch`.
+1. Merge `main`, then `offline-store`, then `git apply --3way scripts/offline/connect.patch`. If `offline-store` doesn't have
+   the release yet, six files clash, only because #766 is in both: `git merge-file` with `7a8cbe8f` as the base settles all six.
 2. `VITE_OFFLINE=true VITE_LOOKS=true VITE_SUPABASE_URL=https://trial.invalid VITE_SUPABASE_ANON_KEY=trial npx vite build --outDir /tmp/on && npx vite preview --outDir /tmp/on --port 4181`
 3. `node scripts/offline/trial.mjs` runs the checks, about a minute. For the app with the switch off, build without
    `VITE_OFFLINE` and run `OFF=1 node scripts/offline/trial.mjs`.
@@ -14,6 +15,4 @@ line (`AppShell.tsx`), every way to sign out, and Today's sentence the next morn
 The pictures put work in the stand-in store. On this branch without `main`: `git apply scripts/offline/trial.patch`, build with
 `VITE_STAND_IN=true` as well, then `OUT=/tmp/pictures node scripts/offline/pictures.mjs`.
 
-**`e2e/journal-owner.spec.ts` with the switch on:** its first two tests stop at the sign-out warning, as OFFLINE-5 asks (signing
-out no longer keeps a draft or an entry on the phone). The third sees the entry sent twice, with one id, until the journal
-queue is connected to the store. All of it passes with the switch off, which is how the checks build it.
+**The app's own browser tests on a build with the switch on:** set `OFFLINE_ON=1` for `journal-owner` and `tick-storage`.

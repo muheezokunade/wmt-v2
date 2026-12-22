@@ -1,12 +1,125 @@
+diff --git a/e2e/journal-owner.spec.ts b/e2e/journal-owner.spec.ts
+index e3e07a0..365c827 100644
+--- a/e2e/journal-owner.spec.ts
++++ b/e2e/journal-owner.spec.ts
+@@ -72,6 +72,19 @@ class Phone {
+     await expect(this.page).toHaveURL(/\/signin/);
+   }
+ 
++  /**
++   * This member's sign-in is over and the next one's turn has come, with nothing asked. With the switch on, signing out
++   * warns and then removes what they wrote (the test after these), so there it's the server that ended the sign-in.
++   */
++  async nextPerson() {
++    if (!OFFLINE) return this.signOut();
++    await this.page.goto('/privacy');
++    await this.page.evaluate(() => localStorage.removeItem('wmt-auth'));
++    await this.page.goto('/signin');
++    // Long enough for the app to tidy up after her.
++    await this.page.waitForTimeout(1000);
++  }
++
+   /** Another screen, without loading the app again. */
+   async goInside(path: string) {
+     await this.page.evaluate((to) => { window.history.pushState({}, '', to); window.dispatchEvent(new PopStateEvent('popstate')); }, path);
+@@ -98,13 +111,13 @@ test('a draft: the next member doesn’t see it, and it’s there when its write
+   await phone.signIn(AMINA);
+   await phone.openClose();
+   await phone.reflection().fill(AMINA.words);
+-  await phone.signOut();
++  await phone.nextPerson();
+ 
+   await phone.signIn(MARYAM);
+   await phone.openClose();
+   await expect(phone.reflection()).toHaveValue('');
+   await phone.reflection().fill(MARYAM.words);
+-  await phone.signOut();
++  await phone.nextPerson();
+ 
+   await phone.signIn(AMINA);
+   await phone.openClose();
+@@ -121,7 +134,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
+   await phone.reflection().fill(AMINA.words);
+   await page.getByRole('button', { name: 'Close my day' }).click();
+   await expect(page.getByText(/Saved on this phone/)).toBeVisible();
+-  await phone.signOut();
++  await phone.nextPerson();
+   phone.dropSaves = false;
+ 
+   await phone.signIn(MARYAM);
+@@ -131,7 +144,7 @@ test('an entry still waiting is sent as its writer’s, never as the next member
+   await page.getByRole('button', { name: 'Close my day' }).click();
+   await expect(page.getByRole('link', { name: 'Back to Today' })).toBeVisible();
+   expect(phone.saves.map((s) => [s.by, s.reflection])).toEqual([[MARYAM.id, MARYAM.words]]);
+-  await phone.signOut();
++  await phone.nextPerson();
+ 
+   // Back as Amina: hers goes by itself, once, as hers.
+   await phone.signIn(AMINA);
+@@ -141,6 +154,54 @@ test('an entry still waiting is sent as its writer’s, never as the next member
+   await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
+ });
+ 
++test('OFFLINE-5: signing out names what isn’t sent; staying keeps it, and leaving takes it off the phone', async ({ page }) => {
++  test.skip(!OFFLINE, 'with the switch off it stays on the phone (the two tests above)');
++  const phone = new Phone(page);
++  await phone.start();
++  const signOut = async () => {
++    await page.goto('/you');
++    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
++    return page.getByRole('dialog');
++  };
++  const lose = async () => {
++    await page.getByRole('button', { name: 'Sign out and lose it' }).press('Enter');
++    await expect(page).toHaveURL(/\/signin/);
++    await expect.poll(() => phone.onPhone()).not.toContain(AMINA.words);
++  };
++
++  // A draft.
++  await phone.signIn(AMINA);
++  await phone.openClose();
++  await phone.reflection().fill(AMINA.words);
++  let sheet = await signOut();
++  await expect(sheet).toContainText('Your journal entry, not finished');
++  await expect(sheet).not.toContainText(AMINA.words);
++  await sheet.getByRole('button', { name: 'Stay signed in' }).click();
++  await phone.openClose();
++  await expect(phone.reflection()).toHaveValue(AMINA.words);
++  await signOut();
++  await lose();
++
++  // An entry that can't be sent.
++  await phone.signIn(AMINA);
++  phone.dropSaves = true;
++  await phone.openClose();
++  await expect(phone.reflection()).toHaveValue('');
++  await phone.reflection().fill(AMINA.words);
++  await page.getByRole('button', { name: 'Close my day' }).click();
++  await expect(page.getByText(/Saved on this phone/)).toBeVisible();
++  sheet = await signOut();
++  await expect(sheet).toContainText('1 thing hasn’t been sent');
++  await expect(sheet).not.toContainText(AMINA.words);
++  await lose();
++  phone.dropSaves = false;
++
++  await phone.signIn(AMINA);
++  await page.goto('/today');
++  await page.waitForTimeout(1500);
++  expect(phone.saves).toEqual([]);
++});
++
+ test('signing out sends an entry that waits, once', async ({ page }) => {
+   const phone = new Phone(page);
+   await phone.start();
 diff --git a/src/App.tsx b/src/App.tsx
-index b36abc3..b07c9c8 100644
+index b36abc3..37a05ef 100644
 --- a/src/App.tsx
 +++ b/src/App.tsx
 @@ -6,6 +6,8 @@ import { routes } from './app/routes';
  import { SkipLink } from './app/SkipLink';
  import { UpdateBar } from './app/UpdateBar';
  import { AuthProvider } from './lib/auth';
-+import { openOffline } from './lib/offline';
++import { keepSending, openOffline } from './lib/offline';
 +import { OfflineOpen } from './lib/offline/open/OfflineOpen';
  import { queryClient } from './lib/queryClient';
  import { LOOK_CHANGED_EVENT, looksEnabled, updateDocumentLook } from './lib/looks';
@@ -18,7 +131,7 @@ index b36abc3..b07c9c8 100644
 -        <SkipLink />
 -        <RouterProvider router={router} />
 -        <UpdateBar />
-+        {import.meta.env.VITE_OFFLINE === 'true' ? <OfflineOpen open={openOffline}><SkipLink /><RouterProvider router={router} /><UpdateBar /></OfflineOpen> : <><SkipLink /><RouterProvider router={router} /><UpdateBar /></>}
++        {import.meta.env.VITE_OFFLINE === 'true' ? <OfflineOpen open={openOffline} keepSending={keepSending}><SkipLink /><RouterProvider router={router} /><UpdateBar /></OfflineOpen> : <><SkipLink /><RouterProvider router={router} /><UpdateBar /></>}
        </AuthProvider>
      </QueryClientProvider>
    );
@@ -224,7 +337,7 @@ index 7bc2b4f..44e63b0 100644
    );
  }
 diff --git a/src/routes/tabs/You.tsx b/src/routes/tabs/You.tsx
-index e4a9f6e..aef93b4 100644
+index 00a4b85..52469aa 100644
 --- a/src/routes/tabs/You.tsx
 +++ b/src/routes/tabs/You.tsx
 @@ -4,7 +4,8 @@ import { WatchHow } from '../../components/HowTo';
@@ -237,7 +350,7 @@ index e4a9f6e..aef93b4 100644
  import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
  import { NO_BUDDY, buddyLine } from '../../lib/buddy';
  import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
-@@ -32,6 +33,7 @@ export function Component() {
+@@ -34,6 +35,7 @@ export function Component() {
    const myInitials = useMyInitials();
    const auth = useAuth();
    const navigate = useNavigate();
@@ -245,7 +358,7 @@ index e4a9f6e..aef93b4 100644
    const space = useSpace();
    const profile = useProfile(auth.user?.id ?? null);
    const family = useMyFamily(space.id, auth.user?.id ?? null);
-@@ -226,11 +228,12 @@ export function Component() {
+@@ -230,11 +232,12 @@ export function Component() {
            bare
            className={s.signOut}
            onConfirm={() => {
@@ -260,18 +373,10 @@ index e4a9f6e..aef93b4 100644
      </>
    );
 diff --git a/src/routes/today/Today.tsx b/src/routes/today/Today.tsx
-index c68a3cb..06b69c1 100644
+index c81cb08..3ee698d 100644
 --- a/src/routes/today/Today.tsx
 +++ b/src/routes/today/Today.tsx
-@@ -22,6 +22,7 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
- import { useShareCard } from '../../components/useShareCard';
- import { addDays, myDays } from '../../lib/cardData';
- import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
-+import { offlineOn } from '../../lib/offline';
- import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
- import { holdUpdates } from '../../app/appUpdate';
- import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
-@@ -357,6 +358,8 @@ export function Component() {
+@@ -370,6 +370,8 @@ export function Component() {
        : r === 'missed' && data.result ? missedLine(data.result, data.standard_pct)
        : r === 'leave' ? 'A leave day. Your streak is safe.'
        : r === 'free' ? 'A free day for everyone.'
