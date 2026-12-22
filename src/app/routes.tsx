@@ -87,7 +87,7 @@ export const routes: RouteObject[] = [
           // D-20: requests for more time (only the owner decides).
           { handle: { title: "Extensions · Admin" }, path: '/admin/extensions', lazy: () => import('../routes/admin/Extensions') },
           // D-21: every "I slept off" in the Space.
-          { handle: { title: "I slept off · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
+          { handle: { title: "Slept-off days · Admin" }, path: '/admin/slept-off', lazy: () => import('../routes/admin/SleptOff') },
           // PAUSE-REQUEST: members' requests to pause, for an admin to approve or not.
           // CHANGE-REQUEST: one Requests list (pauses, action changes, deletes); the old address still opens it.
           { handle: { title: "Requests · Admin" }, path: '/admin/requests', lazy: () => import('../routes/admin/PauseRequests') },
