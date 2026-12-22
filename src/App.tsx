@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router-dom';
 import { startAppUpdates } from './app/appUpdate';
 import { routes } from './app/routes';
+import { SkipLink } from './app/SkipLink';
 import { UpdateBar } from './app/UpdateBar';
 import { AuthProvider } from './lib/auth';
 import { queryClient } from './lib/queryClient';
@@ -42,6 +43,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <SkipLink />
         <RouterProvider router={router} />
         <UpdateBar />
       </AuthProvider>

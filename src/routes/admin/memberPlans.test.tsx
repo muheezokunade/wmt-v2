@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -30,7 +31,7 @@ describe('PLANS-01: the owner sets the prices', () => {
     expect(screen.getByLabelText('6 months, in naira')).toHaveProperty('value', '');
     expect(screen.getByText('₦4,500 a month · Save 10%')).toBeTruthy();
     expect(screen.getByText('Off: members can’t choose it.')).toBeTruthy();
-    expect(screen.getByText('₦4,167 a month · 2 months free')).toBeTruthy();
+    expect(screen.getByText('₦4,167 a month · Save 17%')).toBeTruthy();
     expect(screen.getByText(/Muheez · 12 months: off → ₦50,000/)).toBeTruthy();
   });
 
@@ -70,7 +71,7 @@ describe('PLANS-01: Mark membership paid says what it records', () => {
     const user = userEvent.setup();
     const mark = vi.fn(async () => undefined);
     const due = vi.fn(async () => ({ amount_kobo: 5000000, currency: 'NGN', months: 12 }));
-    render(<PaymentsScreen data={samplePayments} owner longPlans actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    render(<MemoryRouter><PaymentsScreen data={samplePayments} owner longPlans actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /Mariam/ }));
     await user.click(screen.getByText('Mark membership paid'));
     expect(await screen.findByText(/This records .*50,000\.00 for 12 months/)).toBeTruthy();
@@ -86,7 +87,7 @@ describe('PLANS-01: Mark membership paid says what it records', () => {
     const user = userEvent.setup();
     const mark = vi.fn(async () => undefined);
     const due = vi.fn(async () => ({ amount_kobo: 5000000, currency: 'NGN', months: 12 }));
-    render(<PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    render(<MemoryRouter><PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /Mariam/ }));
     await user.click(screen.getByText('Mark membership paid'));
     expect(await screen.findByText(/for 12 months/)).toBeTruthy();
@@ -101,7 +102,7 @@ describe('PLANS-01: Mark membership paid says what it records', () => {
     const user = userEvent.setup();
     const mark = vi.fn();
     const due = vi.fn(async () => { throw new Error('offline'); });
-    render(<PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} />);
+    render(<MemoryRouter><PaymentsScreen data={samplePayments} owner actions={{ mark, due, refund: vi.fn(), settle: vi.fn() }} onExport={vi.fn()} /></MemoryRouter>);
     await user.click(screen.getByRole('button', { name: /Mariam/ }));
     await user.click(screen.getByText('Mark membership paid'));
     expect((await screen.findByRole('alert')).textContent).toContain('Couldn’t check what this records');

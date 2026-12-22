@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as families from '../../lib/families';
@@ -145,6 +145,8 @@ describe('Family space (D-07)', () => {
         .toBe("You're not in a family. Admins can see every family in Admin › Families.");
       expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
+      // The sky ends under the words, so the skyline is never behind them.
+      expect(screen.getByText(/You're not in a family/).closest('[data-sky-end]')).toBeTruthy();
       view.unmount();
     }
   });
@@ -170,24 +172,130 @@ describe('Building families (D-07, owners and admins)', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(families.createFamily).toHaveBeenCalledWith(TEST_SPACE.id, 'Noor'));
 
-    expect(screen.queryByLabelText('Add a member to Ihsan')).toBeNull(); // ten already: full
+    const card = within(screen.getByRole('region', { name: 'Ihsan family' }));
+    expect(card.queryByRole('button', { name: 'Add member' })).toBeNull(); // ten already: full
+    expect(screen.queryByRole('combobox')).toBeNull(); // N-109: no forms until one is asked for
+    await user.click(card.getByRole('button', { name: 'Pair two members' }));
     await user.selectOptions(screen.getByLabelText('First member'), 'u0');
-    await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
+    // Buddies are the same gender (DEC-25), so only brothers are offered to Abdullah.
+    const second = screen.getByLabelText('Second member');
+    expect([...second.querySelectorAll('option')].slice(1).every((o) => o.textContent?.includes('(brother)'))).toBe(true);
+    await user.selectOptions(second, 'u2');
     await user.click(screen.getByRole('button', { name: 'Pair them' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u0', 'u2', 'buddy');
+    expect((await within(screen.getByRole('dialog')).findByRole('alert')).textContent).toBe('Buddies must both be brothers or both be sisters.');
   });
 
-  it('lets an admin change Brother/Sister after confirming (DEC-33)', async () => {
+  it('M-21: Remove says who it affects and asks, and brother or sister is not beside it', async () => {
     const user = userEvent.setup();
-    vi.mocked(families.setMemberGender).mockResolvedValue(1);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const admin = { ...TEST_SPACE, role: 'admin' as const };
-    const view = renderApp('/admin/families', { spaces: [admin] });
+    vi.mocked(families.removeFamilyMember).mockResolvedValue(undefined as never);
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    const family = { id: 'fam-9', name: 'Sabr', members: [{ userId: 'h', firstName: 'Hafsa', gender: 'sister' as const }, { userId: 'z', firstName: 'Zainab', gender: 'sister' as const }],
+      pairs: [{ id: 'p', a: 'h', b: 'z', kind: 'buddy' as const }] };
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [family], unassigned: [] });
+    await user.click(await screen.findByRole('button', { name: 'Remove Hafsa' }));
+    const sheet = screen.getByRole('dialog', { name: 'Remove Hafsa from Sabr family?' });
+    expect(sheet.textContent).toContain('The pair with Zainab ends tomorrow too, so both will need a new buddy.');
+    expect(families.removeFamilyMember).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Keep' }));
+    expect(families.removeFamilyMember).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Remove Hafsa' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(families.removeFamilyMember).toHaveBeenCalledWith('fam-9', 'h'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Make (brother|sister)/ })).toBeNull();
+  });
+
+  it('N-109: each row says who their buddy is, and a new pair says which one it ends', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.setBuddyPair).mockResolvedValue('p9');
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], {
+      families: [{ ...FAMILY, pairs: [...FAMILY.pairs, { id: 'p2', a: 'u0', b: 'u1', kind: 'support' }] }], unassigned: [],
+    });
+    expect((await screen.findAllByText('Buddy: Amina'))).toHaveLength(1);
+    expect(screen.getByText('Buddy: Zainab')).toBeTruthy();
+    expect(screen.getByText('Support: Yusuf')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pair two members' }));
+    await user.selectOptions(screen.getByLabelText('First member'), 'u3'); // Zainab, Amina's buddy
+    expect(screen.getByLabelText('Second member').textContent).not.toContain('Amina'); // paired already
+    await user.selectOptions(screen.getByLabelText('Second member'), 'u1');
+    expect(screen.getByText('Zainab and Amina stop being buddies today.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Pair them' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(families.setBuddyPair).toHaveBeenCalledWith('fam-1', 'u3', 'u1', 'buddy');
+  });
+
+  it('N-109: a support link joins any two; Add member lists only people with no family', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const small = { ...FAMILY, members: FAMILY.members.slice(0, 3), pairs: [] };
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [small], unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }] });
+    await user.click(await screen.findByRole('button', { name: 'Pair two members' }));
+    await user.selectOptions(screen.getByLabelText('Kind of pair'), 'support');
+    expect(screen.getByText(/Nobody owes a voice note/)).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('First member'), TEST_USER.id);
+    expect(screen.getByLabelText('Second member').textContent).toContain('Abdullah (brother)');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    const who = screen.getByLabelText('Member with no family yet');
+    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member', 'Bilal (brother)']);
+    await user.selectOptions(who, 'n1');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-1', 'n1'));
+    expect((await screen.findByRole('status')).textContent).toBe('Bilal added.');
+  });
+
+  it('N-109: someone with no name yet is told apart by the day they joined', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const noName = (userId: string, joinedAt: string) => ({ userId, firstName: null, gender: null, joinedAt });
+    const small = { ...FAMILY, members: [...FAMILY.members.slice(0, 2), noName('x1', '2026-12-18T09:00:00Z')], pairs: [] };
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [small], unassigned: [noName('n1', '2026-12-19T09:00:00Z'), noName('n2', '2026-12-20T23:30:00Z')] });
+    expect(await screen.findByRole('button', { name: 'Remove No name yet, joined 18 Dec' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+    const who = screen.getByLabelText('Member with no family yet');
+    expect([...who.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a member',
+      'No name yet, joined 19 Dec (brother or sister not set)', 'No name yet, joined 21 Dec (brother or sister not set)']); // the day in Lagos
+    await user.selectOptions(who, 'n2');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    expect((await screen.findByRole('status')).textContent).toBe('This member added.');
+  });
+
+  it('M-59: members with no family come first, each with a family to pick', async () => {
+    const user = userEvent.setup();
+    vi.mocked(families.addFamilyMember).mockResolvedValue(undefined as never);
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], {
+      families: [FAMILY, { id: 'fam-2', name: 'Noor', members: [], pairs: [] }],
+      unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }, { userId: 'n2', firstName: 'Hafsa', gender: 'sister' }],
+    });
+    expect(await screen.findByText('2 members have no family yet')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Place them' }));
+    const pick = screen.getByLabelText(/^Bilal/);
+    expect([...pick.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['Choose a family', 'Noor (0 of 10)']); // Ihsan is full
+    expect(screen.getByRole('button', { name: 'Place Bilal' }).hasAttribute('disabled')).toBe(true);
+    await user.selectOptions(pick, 'fam-2');
+    await user.click(screen.getByRole('button', { name: 'Place Bilal' }));
+    await waitFor(() => expect(families.addFamilyMember).toHaveBeenCalledWith('fam-2', 'n1'));
+  });
+
+  it('M-59: after the last one is placed, the notice goes and the sheet says so', async () => {
+    const user = userEvent.setup();
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
+    view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [{ userId: 'n1', firstName: 'Bilal', gender: 'brother' }] });
+    await user.click(await screen.findByRole('button', { name: 'Place this member' }));
+    act(() => { view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] }); });
+    expect(await screen.findByRole('dialog', { name: 'Everyone has a family' })).toBeTruthy();
+    expect(screen.queryByText(/0 members/)).toBeNull();
+  });
+
+  it('M-59: says nothing when everyone has a family', async () => {
+    const view = renderApp('/admin/families', { spaces: [{ ...TEST_SPACE, role: 'admin' as const }] });
     view.queryClient.setQueryData(['families-admin', TEST_SPACE.id], { families: [FAMILY], unassigned: [] });
-    const buttons = await screen.findAllByRole('button', { name: 'Make sister' });
-    await user.click(buttons[0]!);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('A buddy pair that would be mixed ends today.'));
-    await waitFor(() => expect(families.setMemberGender).toHaveBeenCalledWith(TEST_SPACE.id, 'u0', 'sister'));
-    confirm.mockRestore();
+    expect(await screen.findByLabelText('New family')).toBeTruthy();
+    expect(screen.queryByText(/no family yet/)).toBeNull();
   });
 });

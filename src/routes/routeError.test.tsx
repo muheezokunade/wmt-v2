@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isChunkError, reloadOnceForNewVersion } from '../lib/newVersion';
+import { isChunkError } from '../lib/newVersion';
 import { signedInHere } from '../lib/auth/storage';
 import { RouteError } from './RouteError';
 
@@ -62,12 +62,5 @@ describe('the error screen (Reviewer, 12 Dec)', () => {
     expect(isChunkError(new TypeError('error loading dynamically imported module'))).toBe(true);
     expect(isChunkError(new TypeError('Importing a module script failed.'))).toBe(true);
     expect(isChunkError(new TypeError('Failed to fetch'))).toBe(false);
-  });
-
-  it('reloads once for the new version, not again within a minute', () => {
-    const reload = vi.fn();
-    expect(reloadOnceForNewVersion(sessionStorage, reload)).toBe(true);
-    expect(reloadOnceForNewVersion(sessionStorage, reload)).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

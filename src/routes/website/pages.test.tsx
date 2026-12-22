@@ -20,14 +20,15 @@ describe('the website', () => {
     renderApp('/how-it-works', signedOut);
     const steps = await screen.findByText('Pick your daily actions.');
     expect(within(steps.closest('ol')!).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByText('10 days free from your first check-in, then ₦5,000 a month.')).toBeTruthy();
+    expect(screen.getByText('10 days free from the first day you tick, then ₦5,000 a month.')).toBeTruthy();
     const day = screen.getByRole('region', { name: 'Your day' });
     expect(day.firstElementChild?.tagName).toBe('H2');
   });
-  it('About says who runs WMT, and nothing we have not confirmed', async () => {
+  it('About says what WMT is, and nothing we have not confirmed', async () => {
     renderApp('/about', signedOut);
-    expect(await screen.findByRole('heading', { name: 'Who runs it' })).toBeTruthy();
-    expect(screen.getByText('We Move Tomorrow is run by Muheez, with about 80 members today.')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'What we believe' })).toBeTruthy();
+    // Muheez, 22 Dec: About doesn't name who runs WMT.
+    expect(screen.queryByText(/run by|Who runs it/)).toBeNull();
   });
   it('Join: the event line is a link, and gone when there is none', async () => {
     upcoming.list = [event];

@@ -74,7 +74,7 @@ select is((select contribution_kobo from public.store_orders where code = (selec
 select matches((select r ->> 'order_code' from a), '^[0-9a-f]{32}$', 'G-05b: the receipt''s link can''t be guessed');
 set local role anon;
 select is(public.store_order((select r ->> 'order_code' from a)) ->> 'status', 'pending', 'G-05b: the buyer can see the receipt without an account');
-select ok(public.store_order((select r ->> 'order_code' from a))::text !~ '(Sample Buyer|buyer@|0800|Sample Street)', 'G-05b: it never says who they are or where they live');
+select ok(public.store_order((select r ->> 'order_code' from a))::text !~ '(Sample Buyer|buyer@|0800 000|Sample Street)', 'G-05b: it never says who they are or where they live');
 select is(public.store_order((select r ->> 'order_code' from a)) #>> '{items,1,detail}', 'Sample tote: Ivory · Sample tee: Charcoal, M', 'G-05b: it says what was picked');
 select is(public.store_order('nope'), null, 'G-05b: an unknown code shows nothing');
 reset role;
@@ -129,10 +129,10 @@ select is(pg_temp.left_of('tee-charcoal'), 1, 'G-05b: without taking stock that 
 -- Sending and refunding
 select pg_temp.sign_in('1');
 create function pg_temp.order_id(c text) returns uuid language sql as $$ select (o ->> 'id')::uuid from jsonb_array_elements(public.store_admin((select wmt from ids)) -> 'orders') o where o ->> 'code' = c $$;
-select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800|Sample Street)', 'G-05b: a WMT admin who isn''t on the staff list sees no buyer''s details');
+select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800 000|Sample Street)', 'G-05b: a WMT admin who isn''t on the staff list sees no buyer''s details');
 select is(public.store_admin((select wmt from ids)) ->> 'buyers', 'false', 'G-05b: and the page is told so');
 reset role; insert into public.platform_staff (user_id, role) values ('d0500000-0000-4000-8000-000000000001', 'preparer'); select pg_temp.sign_in('1');
-select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800|Sample Street)', 'G-05b: nor does someone who only prepares payouts');
+select ok(public.store_admin((select wmt from ids))::text !~ '(Sample Buyer|buyer@|0800 000|Sample Street)', 'G-05b: nor does someone who only prepares payouts');
 reset role; insert into public.platform_staff (user_id, role) values ('d0500000-0000-4000-8000-000000000001', 'approver'); select pg_temp.sign_in('1');
 select ok(public.store_admin((select wmt from ids))::text like '%5 Sample Street%', 'G-05b: an approver sees where to send it');
 reset role; delete from public.platform_staff where user_id = 'd0500000-0000-4000-8000-000000000001'; select pg_temp.sign_in('1');

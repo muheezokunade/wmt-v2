@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
-import { Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, Button, ButtonLink, HelpButton, ScreenSkeleton, StoryCircle, storyStatus, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { markBeltSeen, myBeltKey, shownBelt, useMyBelt } from '../../lib/belts';
@@ -22,7 +23,8 @@ import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStor
 import { useShareCard } from '../../components/useShareCard';
 import { addDays, myDays } from '../../lib/cardData';
 import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
-import { flushTicks, pendingFor, queueTick } from '../../lib/ticks';
+import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
+import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
 import { formatHours } from '../../lib/time';
 import { inZone, prayersFor, toHours, usePrayerTimes, type PrayerKey, type PrayerTimes } from '../../lib/prayer';
@@ -235,10 +237,9 @@ export function Component() {
             : "A tick wasn't saved: that action isn't on that day any more.",
       );
     }
-    if (result.sent || result.refused.length) {
-      refresh();
-      setVersion((v) => v + 1);
-    }
+    if (result.sent || result.refused.length) refresh();
+    // TICK-STORAGE: also when nothing was sent, so "Not saved" goes once the phone has room to store it.
+    setVersion((v) => v + 1);
   }, [queryClient, refresh, space.id, userId]);
 
   // Send waiting ticks now, when the connection comes back and when the app is opened again.
@@ -270,6 +271,11 @@ export function Component() {
   }, [data, locked, lockAt, now, refresh]);
 
   const pending = data && userId ? pendingFor(userId, data.day) : new Map<string, boolean>();
+  // TICK-STORAGE: taps the phone couldn't store, until the server has them. Meanwhile the app doesn't reload itself
+  // for an update: that would lose them.
+  const unsaved = data && userId ? unsavedFor(userId, data.day) : new Set<string>();
+  const holdReload = unsaved.size > 0;
+  useEffect(() => (holdReload ? holdUpdates() : undefined), [holdReload]);
   // Unsent ticks win over the server's copy; read fresh on every render (a tick bumps the version).
   const tasks = (data?.tasks ?? [])
     .map((t) => ({ ...t, done: pending.get(t.id) ?? t.done }))
@@ -299,15 +305,14 @@ export function Component() {
   const afterIsha = Boolean(data) && hoursIn(data!.time_zone, new Date(now), data!.day) >= (prayers ? prayers.isha : 20);
   const bonus = afterIsha ? (data?.bonus ?? []).map((t) => ({ ...t, done: pending.get(t.id) ?? t.done })) : [];
 
-  if (!data) {
+  // An empty day waits for tomorrow's plan too, so the welcome doesn't push the page down when it arrives.
+  if (!data || (tomorrow.isLoading && tomorrow.failureCount === 0)) {
     return (
       <>
         <TabHeader logo title="Today" unread={unread} initials={initials(profile.data?.first_name ?? null)} />
         <div className={s.body}>
-          {query.isError ? (
-            <p className={s.empty} role="alert">
-              We couldn&apos;t load your day. Check your connection and pull to refresh.
-            </p>
+          {notLoaded(query) ? (
+            <LoadError what="your day" reads={[query]} />
           ) : (
             <ScreenSkeleton label="Loading your day" />
           )}
@@ -346,7 +351,10 @@ export function Component() {
   }
 
   let subline: string;
-  if (locked) {
+  // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
+  // so someone who joins at 11:20pm sees tomorrow's plan, not "Your result comes in a few minutes".
+  const nothingToCount = total === 0 && !data.result;
+  if (locked && !nothingToCount) {
     const r = data.result?.status;
     subline =
       r === 'perfect' ? 'Perfect day · +20 XP · +3 coins'
@@ -437,12 +445,12 @@ export function Component() {
       id: `${lastDays ? 'trial-pay' : 'price-notice'}:${sub.trial_ends_at.slice(0, 10)}`,
       text: sub.under_notice
         ? `${space.name} is free for you until ${shortDate(sub.trial_ends_at)}.${fee ? ` After that it’s ${fee} a month.` : ''} Pay or leave: you’re never charged unless you pay.`
-        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going; your membership then renews on the day you pay.`,
+        : `Your free trial ends ${shortDate(sub.trial_ends_at)}. Pay${fee ? ` ${fee}` : ''} to keep going. You keep your free days: your paid month starts when they end.`,
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
-  if (preview && tmr?.first_day && !locked) {
+  if (preview && tmr?.first_day && (!locked || nothingToCount)) {
     const first = profile.data?.first_name;
     cards.push({
       id: 'first-day',
@@ -522,8 +530,35 @@ export function Component() {
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
   const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
+  // On her first day the welcome comes right under the dial: it says what the screen is, so she reads it first.
+  const welcoming = card?.id === 'first-day';
+  const nextStep = card && !urgent && (
+    <section className={s.card} aria-label="Next step">
+      <p className={s.cardText}>{card.text}</p>
+      <div className={s.cardActions}>
+        {card.action?.to ? (
+          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+        ) : card.action ? (
+          <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
+        ) : null}
+        {sleptOffDay && card.id.startsWith('miss:') && userId && (
+          <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
+        )}
+        <Button
+          variant="soft"
+          onClick={() => {
+            hideForToday(data.day, card.id);
+            setHidden((h) => [...h, card.id]);
+          }}
+        >
+          Later
+        </Button>
+      </div>
+      {card.howto && <WatchHow id={card.howto} />}
+    </section>
+  );
 
-  const status = locked
+  const status = locked && !nothingToCount
     ? 'Locked'
     : data.day_off
       ? { leave: 'Leave day', free: 'Free day', paused: 'Paused' }[data.day_off]
@@ -623,6 +658,8 @@ export function Component() {
             </div>
           </div>
         </section>
+
+        {welcoming && nextStep}
 
         {/* MY-BUDDY: right under the day, so a member always sees who their buddy is and what's due. */}
         <BuddyCard buddy={buddy} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
@@ -741,6 +778,7 @@ export function Component() {
                       paused={blocked && !locked}
                       locked={locked}
                       onTick={() => setConfirm({ id: t.id, done: t.done })}
+                      onRetry={unsaved.has(t.id) ? flush : undefined}
                       onMore={t.builtin ? undefined : () => setTimeFor(t.id)}
                     />
                   ))}
@@ -761,6 +799,7 @@ export function Component() {
                   paused={blocked && !locked}
                   locked={locked}
                   onTick={() => setConfirm({ id: t.id, done: t.done })}
+                  onRetry={unsaved.has(t.id) ? flush : undefined}
                 />
               ))}
             </section>
@@ -859,31 +898,7 @@ export function Component() {
         </div>
 
         {/* Everything else waits under the list: the next step (no ink button), the week, quick actions. */}
-        {card && !urgent && (
-          <section className={s.card} aria-label="Next step">
-            <p className={s.cardText}>{card.text}</p>
-            <div className={s.cardActions}>
-              {card.action?.to ? (
-                <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
-              ) : card.action ? (
-                <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
-              ) : null}
-              {sleptOffDay && card.id.startsWith('miss:') && userId && (
-                <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
-              )}
-              <Button
-                variant="soft"
-                onClick={() => {
-                  hideForToday(data.day, card.id);
-                  setHidden((h) => [...h, card.id]);
-                }}
-              >
-                Later
-              </Button>
-            </div>
-            {card.howto && <WatchHow id={card.howto} />}
-          </section>
-        )}
+        {!welcoming && nextStep}
 
         {/* QA-1e: not before she's had a full week. */}
         {week.data && hadFullWeek(week.data, firstDay.data) && (
@@ -990,7 +1005,7 @@ export function Component() {
 
 /** One action on Today: a checkbox to screen readers ("Read 2 pages of Qur'an, after Fajr"). While
  *  ticking is paused it stays readable (aria-disabled, not disabled) but shows a lock and does nothing. */
-function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onMore }: {
+function TaskRow({ title, target, when, time, done, tags, describedBy, paused, locked, onTick, onRetry, onMore }: {
   title: string;
   /** GOAL-REF: the action's daily target ("15-20 mins"), under its name as the old app showed it. */
   target?: string;
@@ -1003,6 +1018,8 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
   paused: boolean;
   locked: boolean;
   onTick: () => void;
+  /** TICK-STORAGE: set while this tap is neither on the phone nor on the server. */
+  onRetry?: () => Promise<void>;
   /** PLACE-ACTIONS: "When do you usually do this?" (··· or a long press); not for the built-in prayers. */
   onMore?: () => void;
 }) {
@@ -1057,8 +1074,12 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
     </button>
   );
   // Muheez, 19 Dec: rows with no menu (the built-in prayers) keep the menu's space, so every tick lines up.
-  if (!onMore) return <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>;
-  return (
+  const notSaved = onRetry && <NotSaved title={title} onRetry={onRetry} />;
+  if (!onMore) return <>
+    <div className={s.taskWrap}>{row}<span className={s.taskSpacer} aria-hidden="true" /></div>
+    {notSaved}
+  </>;
+  return <>
     <div className={s.taskWrap}>
       {row}
       <button type="button" className={s.taskMore} aria-label={`When do you usually do ${title}?`} onClick={onMore}>
@@ -1067,6 +1088,22 @@ function TaskRow({ title, target, when, time, done, tags, describedBy, paused, l
         </svg>
       </button>
     </div>
+    {notSaved}
+  </>;
+}
+
+/** TICK-STORAGE: the phone couldn't store this tap and the server doesn't have it yet. Closing the app now loses it. */
+function NotSaved({ title, onRetry }: { title: string; onRetry: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <p className={s.unsaved} role="status">
+      <span>Not saved</span>
+      <span aria-hidden="true">·</span>
+      <button type="button" disabled={busy} aria-label={`Retry saving ${title}`}
+        onClick={() => { setBusy(true); void onRetry().finally(() => setBusy(false)); }}>
+        {busy ? 'Trying…' : 'Retry'}
+      </button>
+    </p>
   );
 }
 

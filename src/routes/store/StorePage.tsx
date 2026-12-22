@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { JoinLink } from '../website/JoinLink';
 import { useQuery } from '@tanstack/react-query';
 import { Logo } from '../../components/Logo';
 import { Button } from '../../components/ui';
@@ -9,7 +10,7 @@ import { catalogueKey, SEPARATE, useBag, useStore, type Catalogue, type ProductT
 import s from './Store.module.css';
 
 /** The store's own top and bottom (G-05b). It's a public page, so there are no tabs and no sign-in. */
-export function StorePage({ title, children, bag = true }: { title: string; children: ReactNode; bag?: boolean }) {
+export function StorePage({ title, children, bag = true, loading = false }: { title: string; children: ReactNode; bag?: boolean; loading?: boolean }) {
   const { base } = useStore();
   const count = useBag().reduce((n, l) => n + l.quantity, 0);
   useEffect(() => { document.title = `${title} · WMT Store`; }, [title]);
@@ -23,7 +24,7 @@ export function StorePage({ title, children, bag = true }: { title: string; chil
         </Link>
         {bag && <Link to={`${base}/bag`} className={s.bagLink}>Bag{count > 0 && <span className={s.bagCount}>{count}</span>}</Link>}
       </header>
-      <main id="main" className={s.main}>{children}</main>
+      <main id="main" className={s.main} data-loading={loading || undefined}>{children}</main>
       <footer className={s.foot}>
         {bag && <p>{SEPARATE}</p>}
         {bag && <p>Coins can’t be spent here, and buying doesn’t earn any.</p>}
@@ -60,7 +61,7 @@ function Shut({ loading }: { loading: boolean }) {
         <>
           <h1>The store isn’t open yet</h1>
           <div className={site.stack}>
-            <Link className={site.button} to="/join/2027">Join WMT 2027</Link>
+            <JoinLink className={site.button} />
             <Link className={site.ghost} to="/">Back to home</Link>
           </div>
         </>

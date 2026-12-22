@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { JoinLink } from '../website/JoinLink';
 import { signOut } from '../../lib/auth';
 import { reopenGroup, reopenMessage, useClosedByOwner } from '../../lib/closeGroup';
 import { useWhyPaused } from '../../lib/platform';
@@ -52,7 +53,7 @@ export function PausedSpace({ space, others, onRefresh }: { space: MySpace; othe
         {open.map((x) => (
           <button key={x.id} type="button" className={`${s.button} ${first ? s.glassButton : ''}`} onClick={() => { rememberSpace(x.id); window.location.assign(otherSpaceUrl(x)); }}>{x.slug === 'wmt' ? 'Go to the main WMT group' : `Open ${x.name}`}</button>
         ))}
-        {closed && !open.some((x) => x.slug === 'wmt') && <Link className={`${s.button} ${open.length ? s.glassButton : ''}`} to="/join/2027">Join WMT 2027</Link>}
+        {closed && !open.some((x) => x.slug === 'wmt') && <JoinLink className={`${s.button} ${open.length ? s.glassButton : ''}`} />}
         {closed && <Link className={`${s.button} ${s.glassButton}`} to="/contact">Contact WMT</Link>}
         {!closed && !mine && <button type="button" className={`${s.button} ${open.length || asks ? s.glassButton : ''}`} onClick={onRefresh}>See if it’s open</button>}
       </div>

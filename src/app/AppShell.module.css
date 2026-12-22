@@ -23,10 +23,15 @@
 .main:has([aria-modal="true"]) {
   z-index: 11;
 }
+.wayBack { padding: 20px var(--page-x) 0; }
 .nav {
   position: sticky;
   bottom: 0;
   z-index: 10;
+}
+/* A11Y-TARGET: whatever she tabs to scrolls clear of the tab bar, not under it. (The bar is about 66px; rem, as it grows with her text.) */
+:global(html):has(.nav) {
+  scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
 .loading {
   min-height: 50vh;

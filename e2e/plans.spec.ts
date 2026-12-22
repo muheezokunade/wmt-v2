@@ -75,7 +75,7 @@ for (const look of LOOKS) {
     const group = page.getByRole('group', { name: 'Choose your plan' });
     await expect(group).toBeVisible();
     await expect(page.getByRole('radio', { name: /Monthly/ })).toBeChecked();
-    await expect(group).toContainText('2 months free');
+    await expect(group).toContainText('Save 17%');
     // PLANS-UI: cards with 12 months marked Best value and 6 months Popular; a tap anywhere on a card picks it.
     await expect(group.locator('label', { hasText: '12 months' })).toContainText('Best value');
     await expect(group.locator('label', { hasText: '6 months' })).toContainText('Popular');
@@ -84,7 +84,7 @@ for (const look of LOOKS) {
     await expect(page.getByRole('button', { name: 'Pay ₦26,000' })).toBeVisible();
     await page.getByRole('radio', { name: /12 months/ }).check();
     await expect(page.getByRole('button', { name: 'Pay ₦50,000' })).toBeVisible();
-    await expect(page.getByText("Free trial first. Leaving early isn't refunded.")).toBeVisible();
+    await expect(page.getByText(/^Pay ₦50,000 today and your 12 months start on .* and run to .* can’t be refunded if you leave early\.$/)).toBeVisible();
     // Each choice is a full-width row a thumb can hit.
     const box = await page.getByText('12 months', { exact: true }).locator('xpath=ancestor::label').boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(56);
@@ -122,7 +122,7 @@ for (const look of LOOKS) {
     await expect(plans.getByLabel('3 months, in naira')).toHaveValue('13500');
     await expect(plans).toContainText('Muheez · 12 months: off → ₦50,000');
     await plans.getByLabel('6 months, in naira').fill('25000');
-    await expect(plans).toContainText('₦4,167 a month · 1 month free');
+    await expect(plans).toContainText('₦4,167 a month · Save 17%');
     await plans.getByRole('button', { name: 'Save plans' }).click();
     await expect.poll(() => state.saved).toEqual([
       { months: 3, amount_kobo: 1350000 }, { months: 6, amount_kobo: 2500000 }, { months: 12, amount_kobo: 5000000 }]);

@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '../../components/ui';
+import { LoadError, Button } from '../../components/ui';
 import {
   fetchPlanChoices, fetchPlanHistory, naira, perMonthKobo, planName, planSaving, saveMemberPlans, type PlanChange,
 } from '../../lib/membership';
@@ -31,7 +32,7 @@ export function MemberPlans({ spaceId, owner }: { spaceId: string; owner: boolea
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ text: string; error: boolean }>();
 
-  if (plans.isError) return <section className={s.body} aria-label="Plans"><h2>Plans</h2><p role="alert">Couldn’t load the plans. Please try again.</p></section>;
+  if (notLoaded(plans)) return <section className={s.body} aria-label="Plans"><h2>Plans</h2><LoadError what="the plans" reads={[plans]} /></section>;
   if (!plans.data) return null;
   const monthly = plans.data.choices.plans.find((plan) => plan.months === 1);
   const current = (months: number) => plans.data.choices.plans.find((plan) => plan.months === months);

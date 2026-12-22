@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import type { Membership, Subscription } from './membership';
+import { firstPaymentTerms, lastPaidDay, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from './membershipWords';
+
+const NOW = Date.parse('2026-12-22T10:00:00Z');
+const MONTHLY = { months: 1, amount_kobo: 500000 };
+const none: Membership = { subscription: null, plan: { amount_kobo: 500000, currency: 'NGN', interval_months: 1, trial_days: 10 }, card: null, payments: [] };
+const has = (over: Partial<Subscription>): Membership => ({ ...none, subscription: { id: 's', status: 'active', trial_ends_at: null, current_period_end: null, next_charge_at: null, ...over } });
+const said = (m: Membership, price: { months: number; amount_kobo: number } = MONTHLY) => { const { word, line } = membershipStatus(m, price, NOW); return `${word} | ${line}`; };
+
+describe('M-47, M-54, N-99, N-100: the status and what happens next', () => {
+  it('before the trial starts, after a membership has ended, and with no trial', () => {
+    expect(said(none)).toBe('NOT STARTED YET | New members get 10 free days, from their first check-in. After that it’s ₦5,000 a month.');
+    expect(said({ ...none, ended: true })).toBe('NOT ACTIVE | Pay to start your membership again.');
+    expect(said({ ...none, plan: { ...none.plan!, trial_days: 0 } })).toBe('NOT STARTED YET | Your membership starts the day you pay.');
+  });
+  it('in the trial: the days left, the date the first payment is due, and what follows', () => {
+    expect(said(has({ status: 'trialing', trial_ends_at: '2027-01-01T10:00:00Z' })))
+      .toBe('FREE TRIAL · 10 DAYS LEFT | Your first payment is due on 1 January 2027, when your free trial ends. After that it’s ₦5,000 a month.');
+    expect(said(has({ status: 'trialing', trial_ends_at: '2026-12-22T22:00:00Z' }), { months: 3, amount_kobo: 1350000 }))
+      .toContain('FREE TRIAL · LAST DAY | Your first payment is due on 22 December 2026, when your free trial ends. After that it’s ₦13,500 every 3 months');
+    expect(said(has({ status: 'trialing', under_notice: true, trial_ends_at: '2027-01-15T10:00:00Z' }), { months: 1, amount_kobo: 300000 }))
+      .toBe('FREE FOR NOW | Free for you until 15 January 2027. After that it is ₦3,000 a month to stay. You are never charged unless you choose to pay.');
+  });
+  it('when a payment is late: what was due, by when, and what stops', () => {
+    expect(said(has({ status: 'past_due', current_period_end: '2026-12-21T10:00:00Z', grace_ends_at: '2026-12-26T10:00:00Z' })))
+      .toBe('PAYMENT DUE | Your ₦5,000 was due on 21 December 2026. Pay by 26 December 2026 to keep ticking. Your history stays safe either way.');
+    expect(said(has({ status: 'past_due', trial_ends_at: '2026-12-20T10:00:00Z', grace_ends_at: '2026-12-25T10:00:00Z' })))
+      .toContain('Your free trial ended on 20 December 2026, and your first ₦5,000 is due. Pay by 25 December 2026');
+    expect(said(has({ status: 'blocked', current_period_end: '2026-12-10T10:00:00Z' })))
+      .toBe('OVERDUE | Your ₦5,000 was due on 10 December 2026. You can’t tick until you pay. Your history stays safe either way.');
+  });
+  it('paid up: the last paid day, the day before the next payment; more time says until when', () => {
+    expect(said(has({ current_period_end: '2027-01-21T10:00:00Z', next_charge_at: '2027-01-21T10:00:00Z' }))).toBe('ACTIVE | Paid up to 20 January 2027.');
+    expect(said(has({ current_period_end: '2026-12-20T10:00:00Z', next_charge_at: '2026-12-28T10:00:00Z' })))
+      .toBe('ACTIVE | Your ₦5,000 was due on 20 December 2026. You have until 28 December 2026 to pay.');
+    expect(paidUpTo('2027-03-01T10:00:00Z')).toBe('28 February 2027');
+  });
+});
+
+describe('M-52: the terms of a first payment', () => {
+  it('says the amount, the dates it covers and that it isn’t refunded; and in the trial, that there’s no rush', () => {
+    const trial = has({ status: 'trialing', trial_ends_at: '2026-12-25T10:00:00Z' }).subscription;
+    expect(firstPaymentTerms({ months: 3, amount_kobo: 1350000 }, trial, new Date(NOW))).toEqual([
+      'You don’t have to pay yet: it’s free until 25 December 2026. If you pay now, you keep those free days.',
+      'Pay ₦13,500 today and your 3 months start on 25 December 2026 and run to 24 March 2027. This payment can’t be refunded if you leave early.',
+    ]);
+    expect(firstPaymentTerms(MONTHLY, null, new Date(NOW))).toEqual([
+      'Pay ₦5,000 today and your month starts today and runs to 21 January 2027. This payment can’t be refunded if you leave early.']);
+  });
+  it('adds months as the database does: 31 January and a month is the end of February', () => {
+    expect(longDate(lastPaidDay(new Date(2027, 0, 31), 1))).toBe('27 February 2027');
+    expect(longDate(lastPaidDay(new Date(2026, 11, 22), 12))).toBe('21 December 2027');
+  });
+});
+
+it('N-99: a receipt says what it was for and how it was paid', () => {
+  const row = { id: 'p', currency: 'NGN', paid_at: null, channel: 'bank_transfer', amount_kobo: 500000 };
+  expect([paidFor({ ...row, kind: 'membership' }), paidFor({ ...row, kind: 'early_exit' }), paidFor({ ...row, kind: 'other', amount_kobo: 5000 }), paidFor({ ...row, kind: 'other' })])
+    .toEqual(['Membership', 'Early-exit charge', 'Card check', 'Other payment']);
+  expect([paidHow(row), paidHow({ ...row, channel: null })]).toEqual(['Bank transfer', null]);
+});

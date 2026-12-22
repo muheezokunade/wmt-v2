@@ -18,7 +18,7 @@
 .register { --danger: #ffb4a8; scroll-margin-block: 2rem; }
 .form { display: grid; gap: 0.6rem; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
-.field { display: grid; min-width: 0; text-align: left; }
+.field { display: grid; align-content: start; min-width: 0; text-align: left; }
 .label { margin-bottom: 0.3rem; font-size: 0.875rem; font-weight: 600; text-shadow: 0 1px 2px #0d1220; }
 .input {
   width: 100%;
@@ -34,6 +34,8 @@
   box-sizing: border-box;
 }
 .input[aria-invalid='true'] { border-color: var(--danger); }
+/* An error under a field, on the photo: the form's dark panel behind it (UX Auditor on #728, 1.95 to 1 on the sunset). */
+.field > p { padding: 0.35rem 0.6rem; border-radius: var(--radius-button); background: #0a132ae6; }
 .form button[type='submit'] { margin-top: 0.15rem; }
 .form button[disabled] { opacity: 0.75; cursor: progress; }
 .notice {

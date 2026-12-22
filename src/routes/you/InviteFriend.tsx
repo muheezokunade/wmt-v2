@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSpace } from '../../app/space';
-import { Button, Hero, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { Button, Hero, ScreenSkeleton, SubHeader, TextButton } from '../../components/ui';
+import { buttonClass } from '../../components/ui/buttonClass';
 import { useAuth } from '../../lib/auth';
 import { FRIEND_STATUS, friendLink, makeFriendCode, myFriendsKey, useMyFriends } from '../../lib/friends';
+import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import s from './InviteFriend.module.css';
 
 const dayOf = (at: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Lagos' }).format(new Date(at));
@@ -21,17 +23,19 @@ export function Component() {
   const data = friends.data;
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // JOIN-SWITCH: until sign-ups open her link would land on a closed page, so there's none to send yet.
+  const { open } = useJoinOpen();
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   // Her code, on first visit.
   useEffect(() => {
-    if (!data?.on || data.code || !userId) return;
+    if (!open || !data?.on || data.code || !userId) return;
     let live = true;
     makeFriendCode(space.id)
       .then((code) => { if (live) queryClient.setQueryData(myFriendsKey(space.id, userId), { ...data, code }); })
       .catch(() => { if (live) setError('We couldn’t make your link. Check your connection and try again.'); });
     return () => { live = false; };
-  }, [data, space.id, userId, queryClient]);
+  }, [open, data, space.id, userId, queryClient]);
 
   const link = data?.code ? friendLink(data.code) : null;
   async function copy() {
@@ -61,21 +65,25 @@ export function Component() {
       )}
       {data?.on && (
         <>
-          <Hero tint="rewards" label="FOR EACH FRIEND" value={data.reward} unit=" coins"
-            line="When a friend you invite finishes their trial and pays." />
+          <Hero sky tint="rewards" label="FOR EACH FRIEND" value={data.reward} unit=" coins"
+            line="When a friend you invite makes their first payment." />
           <div className={s.body}>
             <h2 className={s.h2}>Your link</h2>
-            {link ? <p className={s.link} data-testid="friend-link">{link}</p> : !error && <p className={s.muted}>Making your link…</p>}
-            <div className={s.actions}>
-              {canShare && <Button block disabled={!link} onClick={() => void share()}>Share your link</Button>}
-              <Button block variant={canShare ? 'secondary' : 'primary'} disabled={!link} onClick={() => void copy()}>Copy link</Button>
-            </div>
+            {!open && <p className={s.muted}>Sign-ups open {joinWhen()}. Your link will be here then.</p>}
+            {open && <div className={s.actions}>
+              {link
+                ? <a className={buttonClass('primary', true)} href={`https://wa.me/?text=${encodeURIComponent(`Join me on We Move Tomorrow: ${link}`)}`} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+                : <Button block disabled>Share on WhatsApp</Button>}
+              <Button block variant="secondary" disabled={!link} onClick={() => void copy()}>Copy link</Button>
+            </div>}
+            {open && canShare && link && <TextButton onClick={() => void share()}>Share another way</TextButton>}
+            {open && (link ? <p className={s.link} data-testid="friend-link">{link}</p> : !error && <p className={s.muted}>Making your link…</p>)}
             {said && <p className={s.notice} role="status">{said}</p>}
             {error && <p className={s.error} role="alert">{error}</p>}
             <ul className={s.rules}>
-              <li>Your friend opens your link, signs up and joins.</li>
-              <li>You get {data.reward} coins once, when their first membership payment goes through.</li>
-              <li>A payment refunded in full takes the coins back.</li>
+              <li>Your friend opens your link and joins.</li>
+              <li>You get {data.reward} coins once, after their first payment.</li>
+              <li>If that payment is refunded in full, the coins go back.</li>
             </ul>
             <h2 className={s.h2}>Invited friends</h2>
             {data.friends.length === 0 && <p className={s.muted}>No one yet. Friends who join with your link show here.</p>}

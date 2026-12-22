@@ -96,7 +96,7 @@ function Item({ x, took }: { x: PlatformSpace; took: (next: PlatformSpace[]) => 
           {x.charging === 'waiting' && <TextButton aria-label={`Say no: ${x.name}`} onClick={() => start('refuse')}>Say no</TextButton>}
           {x.charging === 'allowed' && x.paying === 0 && <TextButton aria-label={`Make it free: ${x.name}`} onClick={() => start('refuse')}>Make it free</TextButton>}
           {x.status === 'active'
-            ? <TextButton aria-label={`Pause: ${x.name}`} onClick={() => start('pause')}>Pause</TextButton>
+            ? <TextButton className={p.apart} aria-label={`Pause: ${x.name}`} onClick={() => start('pause')}>Pause</TextButton>
             : <Button variant="secondary" aria-label={`Open it again: ${x.name}`} onClick={() => start('open')}>Open it again</Button>}
         </div>
       )}

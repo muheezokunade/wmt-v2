@@ -14,7 +14,7 @@ export function Component() {
       eyebrow="Member agreement"
       title="Terms of Service"
       lead="WMT is a community built on honest commitments, mutual respect and responsible use of its accountability tools."
-      meta="Last updated 1 December 2026."
+      meta="Last updated 22 December 2026."
     >
       <h2>Joining WMT</h2>
       <p>
@@ -29,7 +29,7 @@ export function Component() {
         measurable commitments and recording them truthfully. The main rules for the WMT community are:
       </p>
       <ul>
-        <li>A day counts when you complete 80% or more of that day's tasks by 11pm in your own time zone. Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
+        <li>A day counts when you complete your group's daily standard (80% for WMT) of that day's tasks by its closing time (11pm for WMT, in your own time zone). Missing a non-negotiable task, one you marked as must-do, makes it a missed day.</li>
         <li>
           After a missed day, three things are due: a reflection voice note of at least 5 minutes by 9am the next morning, a
           2-minute voice note from your buddy by 9am, and a ₦5,000 donation to a charity of your choice, with proof, by 11pm on
@@ -59,7 +59,7 @@ export function Component() {
       <ul>
         <li>WMT membership is ₦5,000 a month. It is an administrative fee and is separate from donations.</li>
         <li>Your first 10 days are free from your first check-in. No card is needed to start; from day 8 you'll be asked to pay.</li>
-        <li>Your membership renews on the same date each month as your first payment. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
+        <li>Your first month starts the day you pay or, if you pay during your free days, when they end. It then renews on the same date each month. Card payments renew automatically through Paystack; if you pay by transfer or USSD, you'll get a link to renew.</li>
         <li>If a renewal fails, we try again on days 1 and 3. After 5 days you can't tick tasks until the fee is paid.</li>
         <li>Every day on which ticking is blocked, whether by an overdue item or an unpaid fee, counts as a missed day, with its own voice notes and donation.</li>
         <li>Donations for missed days go to charity, not to WMT.</li>

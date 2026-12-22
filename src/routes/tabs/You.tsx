@@ -2,17 +2,20 @@ import { useNavigate } from 'react-router-dom';
 import { GroupSwitch } from '../../app/GroupSwitch';
 import { InstallCard } from '../../app/InstallCard';
 import { WatchHow } from '../../components/HowTo';
-import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { LoadError, Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { signOut, useAuth } from '../../lib/auth';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import { NO_BUDDY, buddyLine } from '../../lib/buddy';
 import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
 import { useWaitingPauseRequests } from '../../lib/pauseRequests';
+import { useWaitingActionRequests } from '../../lib/actionRequests';
 import { BELTS, shownBelt, useMyBelt } from '../../lib/belts';
 import { useCanCreateSpace } from '../../lib/createSpace';
 import { useOwnerSettingsOpen } from '../../lib/ownerSettings';
-import { usePlatformConsoleOpen } from '../../lib/platform';
+import { runsWmt, usePlatformConsoleOpen } from '../../lib/platform';
+import { WMT_SLUG } from '../../lib/seasonSignups';
 import { useMyFriends } from '../../lib/friends';
 import { count, useShop } from '../../lib/shop';
 import { liveXp, mondayOf, score, useMustRule, useMyDay, useMyWeekDays } from '../../lib/today';
@@ -41,7 +44,8 @@ export function Component() {
   const adminMembers = useAdminMembers(space.id, isAdmin);
   const unpaired = adminMembers.data ? unpairedCount(adminMembers.data) : null;
   // PAUSE-REQUEST: how many pause requests wait for an admin.
-  const waitingPauses = useWaitingPauseRequests(space.id, isAdmin).data ?? 0;
+  // CHANGE-REQUEST: and change or delete requests, in the same Requests list.
+  const waitingPauses = (useWaitingPauseRequests(space.id, isAdmin).data ?? 0) + (useWaitingActionRequests(space.id, isAdmin).data ?? 0);
   const canModerate = isAdmin || space.role === 'moderator';
 
   const day = useMyDay(space.id, auth.user?.id ?? null);
@@ -58,6 +62,8 @@ export function Component() {
   const daySc = score(dayTasks.filter((t) => t.done).length, dayTasks.length, day.data?.standard_pct ?? 80,
     dayTasks.filter((t) => t.must && !t.done).length, mustRule);
   const xp = day.data ? liveXp(day.data.stats.xp, { closed: Boolean(day.data.result), dayOff: Boolean(day.data.day_off), perfect: daySc.perfect, met: daySc.met }) : 0;
+  // Not "0 day streak, White belt" when her day couldn't be read.
+  const noDay = notLoaded(day);
   const streak = day.data?.stats.streak ?? 0;
   // Dec-45: the belt reached, which can be below what XP says for a member held at their old belt.
   const reached = useMyBelt(space.id, auth.user?.id ?? null).data?.belt;
@@ -65,7 +71,7 @@ export function Component() {
   const beltIndex = BELTS.findIndex((b) => b.name === belt.name);
   const next = BELTS[beltIndex + 1];
   const themed = useThemed();
-  const name = profile.data?.first_name?.trim() || 'Your name';
+  const name = profile.data ? profile.data.first_name?.trim() || 'Your name' : '\u00a0';
   const since = profile.data ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(profile.data.created_at)) : '';
 
   const avatar = (
@@ -90,7 +96,7 @@ export function Component() {
     <div className={s.stats}>
       {figures.map((f) => (
         <div key={f.label}>
-          <div className={s.statValue}>{f.value}</div>
+          <div className={s.statValue}>{noDay ? '–' : f.value}</div>
           <div className={s.statLabel}>{f.label}</div>
         </div>
       ))}
@@ -117,7 +123,7 @@ export function Component() {
           </>
         )}
 
-        {themed ? (
+        {noDay ? <LoadError what="your streak, XP and belt" reads={[day]} /> : themed ? (
           <WeekCard spaceId={space.id} userId={auth.user?.id ?? null} day={day.data?.day} onTrack={day.data?.week.on_track ?? 0} />
         ) : (
           <div className={s.heroBleed}>
@@ -125,6 +131,7 @@ export function Component() {
           </div>
         )}
 
+        {!noDay && (
         <section className={s.belt} aria-label="Belt journey">
           <div className={s.beltHead}>
             <h2>{belt.name} belt</h2>
@@ -159,6 +166,7 @@ export function Component() {
             </p>
           )}
         </section>
+        )}
 
         <div className={s.rows}>
           {/* MY-BUDDY: who your buddy is, at the top; no buddy yet says what happens next. */}
@@ -171,7 +179,7 @@ export function Component() {
           {/* Finding 35: rows that don't open anything yet say so instead of looking tappable. */}
           {shop.data?.open
             ? <Row title="Coin shop" subline="Rewards for coins you've earned" value={count(shop.data.coins)} to="/you/shop" />
-            : <Row title="Coins" subline="Your balance, what you earned and spent" value={count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
+            : <Row title="Coins" subline="Your balance, what you earned and spent" value={noDay ? undefined : count(day.data?.stats.coins ?? 0)} to="/you/shop" />}
           {/* FINISH-YOU: History and insights. INVITE-1: Invite a friend, where the Space has it on. */}
           <Row title="History and insights" subline="Every day since you joined, streaks and months" to="/you/history" />
           {invites && <Row title="Invite a friend" subline="Coins when a friend you invite joins and pays" to="/you/invite" />}
@@ -203,12 +211,14 @@ export function Component() {
           {isAdmin && <Row title="Missed days" subline="Confirm voice notes and donation proofs" to="/admin/missed-days" />}
           {isAdmin && <Row title="Extensions" subline="Requests for more time" to="/admin/extensions" />}
           {isAdmin && (
-            <Row title="Pause requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Approve or not, with their history'}
-              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/pause-requests" />
+            <Row title="Requests" subline={waitingPauses ? `${waitingPauses} waiting for an answer` : 'Pauses and action changes, with their history'}
+              value={waitingPauses ? String(waitingPauses) : undefined} to="/admin/requests" />
           )}
-          {isAdmin && <Row title="I slept off" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
+          {isAdmin && <Row title="Slept-off days" subline="Who reopened a missed day this month" to="/admin/slept-off" />}
           {isAdmin && shop.data?.open && <Row title="Shop requests" subline="Requests, rewards and stock" to="/admin/shop" />}
           {isAdmin && <Row title="Events" subline="Set up events and see who registered" to="/admin/events" />}
+          {isAdmin && space.slug === WMT_SLUG && <Row title="Who signed up" subline="Everyone from the 2027 Join page" to="/admin/signed-up" />}
+          {runsWmt(space) && <Row title="Sign-ups" subline="Open or close WMT 2027 sign-ups" to="/admin/sign-ups" />}
           {isAdmin && <Row title="Invites" subline="Who brought whom, and their coins" to="/admin/invites" />}
           {isAdmin && <Row title="Problems" subline="What members reported from Settings" to="/admin/problems" />}
           {canModerate && <Row title="Moderation queue" subline="Reported Community posts to review" to="/community/moderation" />}
@@ -243,7 +253,8 @@ function WeekCard({ spaceId, userId, day, onTrack }: { spaceId: string; userId: 
         <h2>THIS WEEK</h2>
         <span>{onTrack} of 7 days on track</span>
       </div>
-      {monday && (
+      {notLoaded(week) && <LoadError what="your week" reads={[week]} />}
+      {monday && !notLoaded(week) && (
         <ol className={s.weekDays}>
           {WEEKDAYS.map((label, i) => {
             const date = new Date(monday.getTime() + i * 86_400_000).toISOString().slice(0, 10);

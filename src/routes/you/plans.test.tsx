@@ -40,7 +40,7 @@ describe('PLANS-01: choosing a plan at the first payment', () => {
     expect(screen.getByRole('radio', { name: /Monthly/ })).toHaveProperty('checked', true);
     expect(group.textContent).toContain('₦4,500 a month');
     expect(group.textContent).toContain('Save 10%');
-    expect(group.textContent).toContain('2 months free');
+    expect(group.textContent).toContain('Save 17%');
     expect(screen.getByRole('button', { name: 'Pay ₦5,000' })).toBeTruthy();
   });
 
@@ -50,7 +50,7 @@ describe('PLANS-01: choosing a plan at the first payment', () => {
     vi.mocked(membership.openPopup).mockResolvedValue('closed');
     open(TRIAL, { first_payment: true });
     await user.click(await screen.findByRole('radio', { name: /12 months/ }));
-    expect(screen.getByText('for 12 months', { exact: false })).toBeTruthy();
+    expect(screen.getByText(/^Pay ₦50,000 today and your 12 months start on .* and run to .* can’t be refunded if you leave early\.$/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pay ₦50,000' }));
     expect(membership.startCheckout).toHaveBeenCalledWith(TEST_SPACE.id, fetch, '/v1/checkout', 'plan-12');
   });
@@ -147,7 +147,7 @@ describe('PLANS-01: prices', () => {
     expect(real.perMonthKobo({ months: 6, amount_kobo: 2600000 })).toBe(433300);
     expect(real.planSaving({ months: 3, amount_kobo: 1350000 }, 500000)).toBe('Save 10%');
     expect(real.planSaving({ months: 6, amount_kobo: 2600000 }, 500000)).toBe('Save 13%');
-    expect(real.planSaving({ months: 12, amount_kobo: 5000000 }, 500000)).toBe('2 months free');
+    expect(real.planSaving({ months: 12, amount_kobo: 5000000 }, 500000)).toBe('Save 17%');
     expect(real.planSaving({ months: 3, amount_kobo: 1500000 }, 500000)).toBeNull();
     expect(real.planName(1)).toBe('Monthly');
   });

@@ -7,7 +7,7 @@
 --
 -- The work of both is moved, as it stands, out of platform_pause_space and platform_open_space into private.park_space and
 -- private.unpark_space, which the platform and the owner now share. It is moved rather than retyped so a change made
--- to them first (FREE-DAYS, 20270222112000) comes along. A later change belongs in the shared ones. If the text has
+-- to them first (FREE-DAYS, 20270222240000) comes along. A later change belongs in the shared ones. If the text has
 -- changed, this stops.
 
 alter table public.spaces add column closed_by_owner boolean not null default false;

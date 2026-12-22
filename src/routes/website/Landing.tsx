@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { SiteLink as Link } from './WebsiteNavigation';
 import { Logo } from '../../components/Logo';
 import { signedInHere } from '../../lib/auth/storage';
+import { joinSoon, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import s from './Website.module.css';
 
@@ -29,7 +30,7 @@ function NavLinks() {
  * UI audit 6 Dec, finding 11: on a phone the menu is a full-screen sheet (56px rows, a 44px close
  * button, and Join pinned at the bottom), not a small floating box of links.
  */
-function MenuSheet({ member }: { member: boolean }) {
+function MenuSheet({ member, join }: { member: boolean; join: boolean }) {
   const [open, setOpen] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -67,7 +68,7 @@ function MenuSheet({ member }: { member: boolean }) {
           </nav>
           {member
             ? <Link to="/today" className={s.menuJoin}>Open Today</Link>
-            : <Link to="/join/2027" className={s.menuJoin}>Join WMT 2027</Link>}
+            : <Link to="/join/2027" className={s.menuJoin}>{join ? 'Join WMT 2027' : joinSoon()}</Link>}
         </div>
       )}
     </div>
@@ -75,6 +76,7 @@ function MenuSheet({ member }: { member: boolean }) {
 }
 
 export function SiteNav() {
+  const { open: join } = useJoinOpen();
   const [member] = useState(signedInHere);
   return (
     <header className={s.nav}>
@@ -90,11 +92,11 @@ export function SiteNav() {
         <Link to="/today" className={s.joinNav}>Open Today</Link>
       ) : (
         <>
-          <Link to="/join/2027" className={s.joinNav}>Join WMT</Link>
+          <Link to="/join/2027" className={s.joinNav}>{join ? 'Join WMT' : joinSoon().replace('December', 'Dec')}</Link>
           <Link to="/signin" className={s.signIn}>Sign in</Link>
         </>
       )}
-      <MenuSheet member={member} />
+      <MenuSheet member={member} join={join} />
     </header>
   );
 }
@@ -215,6 +217,8 @@ function SceneArt({ name, opening }: { name: string; opening: boolean }) {
 
 export function Landing() {
   const [next] = useUpcoming(1);
+  // JOIN-SWITCH: while sign-ups are closed, each scene leads with what someone can do today.
+  const { open } = useJoinOpen();
   useEffect(() => {
     document.title = 'We Move Tomorrow · WMT 2027';
   }, []);
@@ -238,14 +242,17 @@ export function Landing() {
               {scene.art === 'day' && <SampleDay />}
               {scene.art === 'belt' && <BeltProgression />}
               <div className={s.actions}>
-                <div className={s.buttons + (i === 0 && !next ? ' ' + s.single : '')}>
-                  <Link
-                    className={s.button}
-                    to={i === 1 ? '/how-it-works' : '/join/2027'}
-                  >
-                    {scene.button}
-                  </Link>
-                  {i === 0 ? next && (
+                <div className={s.buttons + ((i === 0 && !next) || (!open && i > 1) ? ' ' + s.single : '')}>
+                  {!open && i === 0 && next && <Link className={s.button} to={'/events/' + next.key}>{next.title}</Link>}
+                  {(open || i < 2) && (
+                    <Link
+                      className={!open && i === 0 && next ? s.ghost : s.button}
+                      to={i === 1 ? '/how-it-works' : '/join/2027'}
+                    >
+                      {open || i === 1 ? scene.button : joinSoon()}
+                    </Link>
+                  )}
+                  {i === 0 ? open && next && (
                     <Link className={s.ghost} to={'/events/' + next.key}>
                       {next.title}
                     </Link>
@@ -257,7 +264,7 @@ export function Landing() {
                 </div>
                 {i === 0 && (
                   <small>
-                    10 days free from your first check-in, then ₦5,000 a month
+                    10 days free from the first day you tick, then ₦5,000 a month
                   </small>
                 )}
               </div>

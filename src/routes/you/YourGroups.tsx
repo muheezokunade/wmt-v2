@@ -29,7 +29,7 @@ export function YourGroups({ userId, groups }: { userId: string; groups: MySpace
   if (groups.length < 2) return left ? <p className={s.saved} role="status">{left}</p> : null;
   return (
     <section className={s.section} aria-labelledby="spaces-h">
-      <h2 id="spaces-h">Your groups</h2>
+      <h3 id="spaces-h">Your groups</h3>
       {groups.map((g) => (
         <div key={g.id} className={s.spaceRow}>
           <span>{g.name}{g.role === 'owner' && <span className={s.help} style={{ display: 'block', fontWeight: 400 }}>You run this group</span>}</span>

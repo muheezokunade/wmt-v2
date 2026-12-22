@@ -87,7 +87,18 @@ export const sleptOffDayName = (day: string) =>
   new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
 
 /** For owners and admins: every use in the Space, newest first (RLS shows members only their own). */
-export type SleptOffUse = { id: string; user_id: string; day: string; used_at: string; open_until: string; first_name: string | null };
+export type SleptOffUse = {
+  id: string; user_id: string; day: string; used_at: string; open_until: string; first_name: string | null;
+  time_zone: string;
+  /** How the reopened day stands now (day_results), or null when that isn't known. */
+  status: string | null;
+};
+/** P-45: what came of it. A reopened day that ends above the standard is no longer missed. */
+export function sleptOffOutcome(use: Pick<SleptOffUse, 'status' | 'open_until'>, now = Date.now()): 'on_track' | 'open' | 'missed' | null {
+  if (use.status && use.status !== 'missed') return 'on_track';
+  if (Date.parse(use.open_until) > now) return 'open';
+  return use.status ? 'missed' : null;
+}
 export const sleptOffUsesKey = (spaceId: string) => ['admin-slept-off', spaceId] as const;
 export function useSleptOffUses(spaceId: string, allowed: boolean) {
   return useQuery({
@@ -98,9 +109,20 @@ export function useSleptOffUses(spaceId: string, allowed: boolean) {
       const { data, error } = await db.from('slept_off_uses').select('id, user_id, day, used_at, open_until')
         .eq('space_id', spaceId).order('used_at', { ascending: false }).limit(200);
       if (error) throw error;
-      const rows = (data ?? []) as Array<Omit<SleptOffUse, 'first_name'>>;
-      const people = await peopleOrNone(rows.map((r) => r.user_id));
-      return rows.map((r) => ({ ...r, first_name: people.get(r.user_id)?.first_name ?? null }));
+      const rows = (data ?? []) as Array<Omit<SleptOffUse, 'first_name' | 'time_zone' | 'status'>>;
+      if (rows.length === 0) return [];
+      const ids = rows.map((r) => r.user_id);
+      const [people, results] = await Promise.all([
+        peopleOrNone(ids),
+        db.from('day_results').select('user_id, day, status').eq('space_id', spaceId)
+          .in('user_id', [...new Set(ids)]).in('day', [...new Set(rows.map((r) => r.day))]).order('day', { ascending: false }),
+      ]);
+      if (results.error) throw results.error;
+      const statusOf = new Map(((results.data ?? []) as Array<{ user_id: string; day: string; status: string }>).map((d) => [`${d.user_id}:${d.day}`, d.status]));
+      return rows.map((r) => ({
+        ...r, first_name: people.get(r.user_id)?.first_name ?? null, time_zone: people.get(r.user_id)?.time_zone ?? 'Africa/Lagos',
+        status: statusOf.get(`${r.user_id}:${r.day}`) ?? null,
+      }));
     },
   });
 }

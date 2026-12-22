@@ -5,20 +5,9 @@ import { useAuth } from '../../lib/auth';
 import { JoinError, joinSpace, rememberSpace, type JoinFailure } from '../../lib/spaces';
 import { clearNext } from '../../app/next';
 import { AuthScreen } from './AuthScreen';
+import { WHY } from './inviteWords';
 import { NotConfigured, Reconnecting, SendToSignIn, Waiting } from './Gate';
 import s from './AuthScreen.module.css';
-
-const WHY: Record<JoinFailure, string> = {
-  invite_not_found: "We couldn't find this invite. Check the link, or ask the person who sent it for a new one.",
-  invite_expired: 'This invite has expired. Ask the person who sent it for a new link.',
-  invite_used_up: 'This invite has been used as many times as it allows. Ask for a new link.',
-  space_closed: 'This group is not open right now.',
-  space_full: "This group is full right now. Tell the person who sent the link, so they can make room.",
-  space_plan_ended: "This group can't take new members right now. Speak to the person who sent the link.",
-  removed: "You were removed from this group, so this link can't add you back. Speak to the group's admins.",
-  network: 'No connection. Check your internet and try again.',
-  unknown: 'Something went wrong on our side. Please try again in a moment.',
-};
 
 /** /invite/:code: sign in if needed, join the Space, land on Today (F-06). */
 export function Component() {

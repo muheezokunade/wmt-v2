@@ -64,10 +64,15 @@ export async function setMyTimeZone(timeZone: string): Promise<string | null> {
   return (data as string | null) ?? null;
 }
 
-/** All IANA zones the browser knows, with Lagos first. */
+/** A time zone as members know it: its city. "Africa/Lagos" reads "Lagos". */
+export function zoneCity(zone: string): string {
+  return (zone.split('/').pop() ?? zone).replace(/_/g, ' ');
+}
+
+/** All IANA zones the browser knows: Lagos first, then by city, the way they're shown. */
 export function timeZones(): string[] {
   const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Africa/Lagos', 'Europe/London', 'UTC'];
-  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos')];
+  return ['Africa/Lagos', ...all.filter((z) => z !== 'Africa/Lagos').sort((a, b) => zoneCity(a).localeCompare(zoneCity(b)))];
 }
 
 /**
@@ -84,6 +89,12 @@ export async function savePrayerPlace(userId: string, city: string, country: str
     const { error: cleared } = await supabase().rpc('clear_prayer_location');
     if (cleared) throw new Error(cleared.message);
   }
+}
+
+/** Only how the times are worked out: where she prays, her location included, stays as it is. */
+export async function savePrayerMethod(userId: string, method: number): Promise<void> {
+  const { error } = await supabase().from('profiles').update({ prayer_method: method }).eq('id', userId);
+  if (error) throw new Error(error.message);
 }
 
 export async function requestAccountDeletion(): Promise<void> {

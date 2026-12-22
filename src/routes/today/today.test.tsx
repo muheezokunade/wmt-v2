@@ -342,6 +342,13 @@ describe('An empty day previews tomorrow (D-16)', () => {
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Or add your city/ }).getAttribute('href')).toBe('/you/settings');
     expect(screen.getByText("Your family is coming within 24 hours. You'll see them here.")).toBeTruthy();
+    // The welcome comes right under the dial, before her buddy and the plan: not a screen and a half down.
+    const welcome = screen.getByRole('region', { name: 'Next step' });
+    const follows = (el: Element) => Boolean(welcome.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByRole('heading', { name: 'Your buddy' }))).toBe(true);
+    expect(follows(screen.getByText("Tomorrow's plan"))).toBe(true);
+    expect(follows(screen.getByText('actions tomorrow'))).toBe(false);
+    expect(screen.getAllByRole('region', { name: 'Next step' })).toHaveLength(1);
   });
 
   it('after the first day: the plan, no welcome, no family promise', async () => {
@@ -555,7 +562,7 @@ describe('The free trial (PAY-07, DEC-20)', () => {
   it('from day 8, asked to pay, with the end date and the fee', async () => {
     const view = open(day());
     view.queryClient.setQueryData(membershipKey, { subscription: trial('2027-03-12T22:00:00Z'), plan, card: null, payments: [] });
-    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going; your membership then renews on the day you pay.')).toBeTruthy();
+    expect(await screen.findByText('Your free trial ends Fri 12 Mar. Pay ₦5,000 to keep going. You keep your free days: your paid month starts when they end.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Pay' }).getAttribute('href')).toBe('/you/membership');
     expect(screen.getByRole('button', { name: 'Later' })).toBeTruthy();
   });

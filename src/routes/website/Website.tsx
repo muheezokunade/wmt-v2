@@ -8,6 +8,7 @@ import { useUpcoming } from '../../lib/publicEvents';
 import { eventWhen } from '../../lib/eventWhen';
 import s from './Website.module.css';
 import e from './EventPage.module.css';
+import { JoinLink } from './JoinLink';
 
 function RouterLink(props: Props) {
   return <Link {...props} />;
@@ -45,7 +46,7 @@ function Upcoming() {
   );
 }
 
-const PRICE = '10 days free from your first check-in, then ₦5,000 a month.';
+const PRICE = '10 days free from the first day you tick, then ₦5,000 a month.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
@@ -65,10 +66,8 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         </p>
         <h2>Who you do it with</h2>
         <p>
-          You join a family of ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
+          You join a family of up to ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
         </p>
-        <h2>Who runs it</h2>
-        <p>We Move Tomorrow is run by Muheez, with about 80 members today.</p>
         <h2>What we believe</h2>
         <p>Reasons don’t change results. We name the reason, then we move anyway.</p>
         <p>
@@ -88,7 +87,7 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         <ol className={s.three}>
           <li>Pick your daily actions.</li>
           <li>Tick them off by 11pm.</li>
-          <li>Your family of ten keeps you going.</li>
+          <li>Your family of up to ten keeps you going.</li>
         </ol>
         <InfoSection photo="day" title="Your day" id="day">
           Choose small daily actions across faith, health, learning and work.
@@ -136,6 +135,11 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
           Until it’s approved, your actions count as normal.
         </p>
         <p>
+          Goals change in the month-end window. Outside it, ask an admin to
+          change or delete an action, with a reason; an approved change starts
+          the next day.
+        </p>
+        <p>
           <Link className={s.termsLink} to="/terms">Read the membership terms</Link>
         </p>
       </>
@@ -162,6 +166,7 @@ export function WebsitePage({ children, wide, tagline }: { children: ReactNode; 
   );
 }
 
+/** JOIN-SWITCH: says when sign-ups open while they're closed. */
 export function Info() {
   const { pathname, hash } = useLocation();
   const page = pathname.slice(1).replace(/\/$/, '');
@@ -175,9 +180,7 @@ export function Info() {
       <h1>{content.small && <small>{content.small} </small>}{content.title}</h1>
       {content.body}
       {content.price && <p className={s.price}>{PRICE}</p>}
-      <Link className={s.button} to="/join/2027">
-        Join WMT 2027
-      </Link>
+      <JoinLink className={s.button} />
     </WebsitePage>
   );
 }
@@ -191,9 +194,7 @@ export function ManifestoPage() {
     // Its own last line is the website's, so the footer doesn't say it again.
     <WebsitePage tagline={false}>
       <ManifestoText level={1}>
-        <Link className={s.button} to="/join/2027">
-          Join WMT 2027
-        </Link>
+        <JoinLink className={s.button} />
       </ManifestoText>
     </WebsitePage>
   );

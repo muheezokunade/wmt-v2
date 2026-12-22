@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, storyStatus, SubHeader, VoiceNote, skyEnd, useThemed } from '../../components/ui';
+import { EmptyState, Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
@@ -66,19 +67,31 @@ export function Component() {
     );
   }
 
+  if (notLoaded(family) || (family.data && notLoaded(live))) {
+    return (
+      <>
+        <SubHeader title="Family" backTo="/community?tab=family" />
+        <LoadError what="your family" reads={[family, live]} />
+      </>
+    );
+  }
+
   if (!family.data) {
     return (
       <>
         <SubHeader title="Family" backTo="/community?tab=family" />
         {/* QA-1g: owners and admins aren't matched into a family; they see every family in Admin. */}
-        {space.role === 'owner' || space.role === 'admin' ? (
-          <p className={s.empty}>
-            You&apos;re not in a family. Admins can see every family in{' '}
-            <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
-          </p>
-        ) : (
-          <p className={s.empty}>We'll match you with a family within 24 hours.</p>
-        )}
+        {/* The sky ends under this, so the skyline is never behind the words. */}
+        <section className={s.noFamily} data-sky-end="" ref={skyEnd}>
+          <EmptyState art="family">
+            {space.role === 'owner' || space.role === 'admin' ? (
+              <>
+                You&apos;re not in a family. Admins can see every family in{' '}
+                <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
+              </>
+            ) : "We'll match you with a family within 24 hours."}
+          </EmptyState>
+        </section>
       </>
     );
   }
@@ -200,7 +213,8 @@ export function Component() {
           <h2 id="thread-h" className={s.threadTitle}>
             Check-ins
           </h2>
-          {(thread.data ?? []).length === 0 && !thread.isPending && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
+          {notLoaded(thread) && <LoadError what="the check-ins" reads={[thread]} />}
+          {thread.data?.length === 0 && <p className={s.muted}>Say salaam to your family. Share a win or ask for a hand.</p>}
           <ol className={s.posts}>
             {(thread.data ?? []).map((p) => (
               <li key={p.id} className={p.kind === 'prompt' ? s.prompt : s.post}>
