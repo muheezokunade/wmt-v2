@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import { makeServer, session, space, user } from './server.mjs';
 const { chromium } = createRequire(import.meta.url)('@playwright/test');
-const BASE = 'http://localhost:4181';
+const BASE = process.env.BASE ?? 'http://localhost:4181';
 const out = process.env.OUT; fs.mkdirSync(out, { recursive: true });
 const only = process.env.ONLY?.split(',');
 const T1 = Date.parse('2026-12-22T08:40:00Z'), T2 = Date.parse('2026-12-22T15:00:00Z'), NEXT = Date.parse('2026-12-23T06:15:00Z');
@@ -21,6 +21,7 @@ const states = {
   '7-is-this-yours': { go: '/today', box: { unclaimed: [{ id: 'u1', spaceId: space.id, day: '2026-12-20' }] }, press: 'Answer' },
   '8-profile-offline': { go: '/you', box: { waiting: three } },
   '9-sign-out-warning': { go: '/you', box: { waiting: three }, press: 'Sign out' },
+  '10-sign-out-unfinished': { go: '/you', draft: true, press: 'Sign out' },
 };
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const seen = new Set();
@@ -37,8 +38,9 @@ for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]]) for (const look of 
   await p.goto(BASE + '/you'); await p.waitForTimeout(1500);
   srv.mode = 'down'; await ctx.setOffline(true);
   for (const [name, st] of Object.entries(states)) {
-    if (only && !only.some((o) => name.startsWith(o))) continue;
+    if (only && !only.some((o) => name.startsWith(`${o}-`))) continue;
     await p.evaluate(({ id, box }) => { const t = JSON.parse(localStorage.getItem('trial')); t[id] = { ...t[id], waiting: [], refused: [], unclaimed: [], ...box }; localStorage.setItem('trial', JSON.stringify(t)); const s = JSON.parse(localStorage.getItem('wmt-auth')); s.expires_at = 1000; localStorage.setItem('wmt-auth', JSON.stringify(s)); }, { id: user.id, box: st.box ?? {} });
+    await p.evaluate(({ id, day, on }) => (on ? localStorage.setItem('wmt.journal-drafts.v2', JSON.stringify({ [id]: { day, reflection: 'x' } })) : localStorage.removeItem('wmt.journal-drafts.v2')), { id: user.id, day: DAY, on: !!st.draft });
     await p.waitForTimeout(1200);
     await p.clock.setFixedTime(st.at ?? T2);
     await p.goto(BASE + st.go);

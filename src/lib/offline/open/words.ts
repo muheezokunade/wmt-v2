@@ -72,6 +72,15 @@ export function lineFor({ offline, box, updatedAt, behind, day, now, timeZone }:
   return { text: say.slice(0, 2).join(' '), details: waiting.length + refused.length + unclaimed.length > 0 };
 }
 
+/** What she has begun and not sent, in the sign-out warning. */
+export const unfinishedName = (kind: 'draft' | 'reading'): string => (kind === 'draft' ? 'Your journal entry, not finished' : 'Your Qur’an reading, not saved');
+export const unfinishedTitle = (count: number): string => (count === 1 ? '1 thing isn’t finished' : `${count} things aren’t finished`);
+export const unfinishedText = (count: number): string =>
+  (count === 1 ? 'It’s only on this phone. To keep it, finish it first. If you sign out now, it’s lost.' : 'They’re only on this phone. To keep them, finish them first. If you sign out now, they’re lost.');
+/** Some of it is waiting to go and some isn't finished. */
+export const bothText = (offline: boolean): string =>
+  `They’re only on this phone. ${offline ? 'Connect to the internet and WMT sends what’s ready.' : 'We couldn’t send everything just now.'} What isn’t finished, you finish yourself. If you sign out now, they’re lost.`;
+
 /** The sign-out warning: "3 things haven’t been sent". */
 export function unsentTitle(count: number): string {
   return count === 1 ? '1 thing hasn’t been sent' : `${count} things haven’t been sent`;

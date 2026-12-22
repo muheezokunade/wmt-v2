@@ -101,7 +101,7 @@ it('OFFLINE-5: every name the app stores something under is known to be a member
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));
   const known = new Set<string>([...MEMBER_KEYS, ...PHONE_KEYS, ...NAMED_KEYS, ...SHARED_KEYS]);
   // Not stored: a download's name, an element's id, a radio group, a push message, window events.
-  const notStored = /^wmt-(card\.png|payments-|push|splash|look|ayah-|my-data-)|^wmt:(look-changed|turnstile-interactive)/;
+  const notStored = /^wmt-(card\.png|payments-|push|splash|look|ayah-|my-data-|sign-ups-)|^wmt:(look-changed|turnstile-interactive|boot-failed)/;
   const strays = files('src').filter((f) => /\.tsx?$/.test(f) && !/\.test\.|[\\/]dev[\\/]|standIn/.test(f)).flatMap((file) =>
     [...readFileSync(file, 'utf8').matchAll(/['"`](wmt[.:-][\w.:-]+)/g)].map((m) => m[1]!).filter((name) => !known.has(name) && !notStored.test(name)).map((name) => `${file}: ${name}`));
   expect(strays, 'add it to MEMBER_KEYS (signing out removes it) or PHONE_KEYS (it stays) in leave.ts').toEqual([]);

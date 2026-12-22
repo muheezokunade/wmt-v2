@@ -15,8 +15,10 @@ export const MEMBER_KEYS = [
   'wmt.space', 'wmt.onboarding-later', 'wmt-reader-hint',
   'wmt.community-session', 'wmt.lastScreen',
 ] as const;
+/** A Qur'an reading session, by group and member. */
+export const FOCUS = 'wmt.quran.focus.v1:';
 /** The same, with the member's id in the name: how each starts. */
-export const NAMED_KEYS = ['wmt.place-actions.', 'wmt.weekly-story.', 'wmt.quran.focus.v1:'] as const;
+export const NAMED_KEYS = ['wmt.place-actions.', 'wmt.weekly-story.', FOCUS] as const;
 /** The ticks are in one list, with each member's id on them. */
 export const PENDING_TICKS = 'wmt.pending-ticks.v1';
 /** So are the journal entries (user_id, JOURNAL-OWNER #766), and the drafts are by member id. The old draft names nobody. */

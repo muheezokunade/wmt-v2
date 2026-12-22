@@ -3,6 +3,7 @@ import { signOut } from '../../lib/auth';
 import { useOfflineNow } from '../../lib/offline/open/context';
 import { leavePhone } from '../../lib/offline/open/leave';
 import { readBox, type WaitingItem } from '../../lib/offline/open/box';
+import { unfinished, type Unfinished } from '../../lib/offline/open/unfinished';
 
 /** Seldom needed, and signing out is in the app's first download. */
 const UnsentSheet = lazy(() => import('./UnsentSheet').then((m) => ({ default: m.UnsentSheet })));
@@ -11,8 +12,8 @@ const UnsentSheet = lazy(() => import('./UnsentSheet').then((m) => ({ default: m
 export const SEND_FIRST_MS = 8000;
 
 /**
- * OFFLINE-5: signing out, for every button that does it. What's waiting is sent first; if some of it can't be, she is
- * told before anything is lost. Then her data comes off the phone.
+ * OFFLINE-5: signing out, for every button that does it. What's waiting is sent first; if some of it can't be, or
+ * something was begun and not finished, she is told before anything is lost. Then her data comes off the phone.
  *
  * `leave(done)` starts it and `sheet` goes on the page. With the switch off it only signs out, as before.
  * `end` is another way to end the sign-in (Sign out everywhere); when that fails, `onFailed` hears of it and nothing is removed.
@@ -26,7 +27,7 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
 } {
   const { store, sender } = useOfflineNow();
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState<{ left: WaitingItem[] | null; done: () => void; onFailed?: (error: unknown) => void } | null>(null);
+  const [asking, setAsking] = useState<{ left: WaitingItem[] | null; open: Unfinished[]; done: () => void; onFailed?: (error: unknown) => void } | null>(null);
 
   const go = useCallback(async (done: () => void, onFailed?: (error: unknown) => void) => {
     setBusy(true);
@@ -59,13 +60,14 @@ export function useLeavePhone(end: () => Promise<void> = signOut): {
     setBusy(true);
     // null: the store can't be read. That isn't "nothing waiting": she is told, and can still sign out.
     const left = await trySending().catch(() => null);
-    if (left === null || left.length) { setAsking({ left, done, onFailed }); setBusy(false); return; }
+    const open = store ? unfinished(store.memberId) : [];
+    if (left === null || left.length || open.length) { setAsking({ left, open, done, onFailed }); setBusy(false); return; }
     await go(done, onFailed);
-  }, [go, trySending]);
+  }, [go, store, trySending]);
 
   const sheet = asking && (
     <Suspense>
-      <UnsentSheet left={asking.left} busy={busy}
+      <UnsentSheet left={asking.left} open={asking.open} busy={busy}
         onStay={() => { if (!busy) setAsking(null); }}
         onTryAgain={() => void leave(asking.done, asking.onFailed)}
         onLeave={() => void go(asking.done, asking.onFailed)} />

@@ -122,4 +122,49 @@ describe('OFFLINE-5: signing out', () => {
     await act(async () => { fireEvent.click(screen.getByText('Sign out anyway')); });
     await waitFor(() => expect(end).toHaveBeenCalledTimes(1));
   });
+
+  const begun = (draft: object, focus?: object) => {
+    window.localStorage.setItem('wmt-auth', '{"refresh_token":"r"}');
+    window.localStorage.setItem('wmt.journal-drafts.v2', JSON.stringify({ u1: { day: today, gratitude: '', reflection: '', ...draft }, u2: { day: today, reflection: 'u2’s words' } }));
+    if (focus) window.localStorage.setItem('wmt.quran.focus.v1:s1:u1', JSON.stringify(focus));
+  };
+  const reading = { goal: {}, session: { startedAt: Date.now(), verses: ['2:1'] } };
+
+  it('a half-written journal entry and an unsaved reading are named before they go, and never what she wrote', async () => {
+    online = true;
+    begun({ reflection: 'a private thing' }, reading);
+    const { end, out } = await show(kitWith({}));
+    await out();
+    const sheet = await screen.findByRole('dialog');
+    expect(sheet.textContent).toContain('2 things aren’t finished');
+    expect(sheet.textContent).toContain('Your journal entry, not finished');
+    expect(sheet.textContent).toContain('Your Qur’an reading, not saved');
+    expect(sheet.textContent).not.toContain('a private thing');
+    expect(screen.queryByText('Try sending again'), 'trying again can’t help').toBeNull();
+    await act(async () => { fireEvent.click(screen.getByText('Stay signed in')); });
+    expect(end).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('wmt.journal-drafts.v2')).toContain('a private thing');
+  });
+
+  it('some waiting and some unfinished: one warning for both', async () => {
+    begun({ mood: 3 });
+    const { out } = await show(kitWith({ waiting: [tick('w1')] }));
+    await out();
+    const text = (await screen.findByRole('dialog')).textContent;
+    expect(text).toContain('2 things haven’t been sent');
+    expect(text).toContain('What isn’t finished, you finish yourself.');
+  });
+
+  it('an empty draft, another member’s, a session not begun, or a shared phone: no warning', async () => {
+    begun({ reflection: '  ' }, { goal: {} });
+    const first = await show(kitWith({}));
+    await first.out();
+    expect(first.end).toHaveBeenCalledTimes(1);
+    cleanup();
+    begun({ reflection: 'a private thing' });
+    window.localStorage.removeItem('wmt-auth');
+    const second = await show(kitWith({}));
+    await second.out();
+    expect(second.end).toHaveBeenCalledTimes(1);
+  });
 });

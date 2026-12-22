@@ -13,3 +13,7 @@ line (`AppShell.tsx`), every way to sign out, and Today's sentence the next morn
 
 The pictures put work in the stand-in store. On this branch without `main`: `git apply scripts/offline/trial.patch`, build with
 `VITE_STAND_IN=true` as well, then `OUT=/tmp/pictures node scripts/offline/pictures.mjs`.
+
+**`e2e/journal-owner.spec.ts` with the switch on:** its first two tests stop at the sign-out warning, as OFFLINE-5 asks (signing
+out no longer keeps a draft or an entry on the phone). The third sees the entry sent twice, with one id, until the journal
+queue is connected to the store. All of it passes with the switch off, which is how the checks build it.
