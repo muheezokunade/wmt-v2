@@ -1,0 +1,102 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index b02e50e..5e9557f 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -6,6 +6,11 @@ import { routes } from './app/routes';
+ import { UpdateBar } from './app/UpdateBar';
+ import { AuthProvider } from './lib/auth';
+ import { queryClient } from './lib/queryClient';
++import { offlineOn } from './lib/offline/open/context';
++import { OfflineOpen } from './lib/offline/open/OfflineOpen';
++import { standIn } from './lib/offline/open/standIn';
++const kit = offlineOn ? standIn('trial') : null;
++if (kit) kit.answer = () => ({ status: 'offline' });
+ import { LOOK_CHANGED_EVENT, looksEnabled, updateDocumentLook } from './lib/looks';
+ 
+ const router = createBrowserRouter(routes);
+@@ -42,7 +47,7 @@ export function App() {
+   return (
+     <QueryClientProvider client={queryClient}>
+       <AuthProvider>
+-        <RouterProvider router={router} />
++        {kit ? <OfflineOpen kit={kit}><RouterProvider router={router} /></OfflineOpen> : <RouterProvider router={router} />}
+         <UpdateBar />
+       </AuthProvider>
+     </QueryClientProvider>
+diff --git a/src/app/AppShell.tsx b/src/app/AppShell.tsx
+index e8fd4ed..64639d1 100644
+--- a/src/app/AppShell.tsx
++++ b/src/app/AppShell.tsx
+@@ -2,6 +2,7 @@ import { Suspense, useEffect } from 'react';
+ import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
+ import { BottomNav } from '../components/ui';
+ import { AdminNav } from './AdminNav';
++import { PhoneLine } from '../routes/offline/PhoneLine';
+ import { rememberScreen } from '../lib/problems';
+ import s from './AppShell.module.css';
+ 
+@@ -27,6 +28,7 @@ export function AppShell() {
+       </main>
+       {!flow && (
+         <div className={s.nav}>
++          <PhoneLine />
+           <BottomNav />
+         </div>
+       )}
+diff --git a/src/lib/supabase.ts b/src/lib/supabase.ts
+index bdaef7c..148f3f9 100644
+--- a/src/lib/supabase.ts
++++ b/src/lib/supabase.ts
+@@ -1,5 +1,7 @@
+ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+ import { memberFetch } from './auth/fetch';
++import { offlineOn } from './offline/open/context';
++import { noteSignIn } from './offline/open/pass';
+ import { AUTH_STORAGE_KEY, authStorage, hasSavedSession, honourOldChoice } from './auth/storage';
+ 
+ /**
+@@ -30,7 +32,7 @@ export function supabase(): SupabaseClient {
+         detectSessionInUrl: true,
+         flowType: 'pkce',
+       },
+-      global: { fetch: memberFetch(STORAGE_KEY, key) },
++      global: { fetch: memberFetch(STORAGE_KEY, key, offlineOn ? noteSignIn((...args) => fetch(...args)) : undefined) },
+     });
+   }
+   return client;
+diff --git a/src/routes/tabs/You.tsx b/src/routes/tabs/You.tsx
+index d3a3d96..21e4745 100644
+--- a/src/routes/tabs/You.tsx
++++ b/src/routes/tabs/You.tsx
+@@ -3,7 +3,8 @@ import { InstallCard } from '../../app/InstallCard';
+ import { WatchHow } from '../../components/HowTo';
+ import { Hero, HoldButton, Row, TabHeader, skyEnd, useThemed } from '../../components/ui';
+ import { useSpace } from '../../app/space';
+-import { signOut, useAuth } from '../../lib/auth';
++import { useLeavePhone } from '../offline/useLeavePhone';
++import { useAuth } from '../../lib/auth';
+ import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
+ import { NO_BUDDY, buddyLine } from '../../lib/buddy';
+ import { unpairedCount, useAdminMembers } from '../../lib/adminMembers';
+@@ -31,6 +32,7 @@ export function Component() {
+   const myInitials = useMyInitials();
+   const auth = useAuth();
+   const navigate = useNavigate();
++  const { leave, sheet } = useLeavePhone();
+   const space = useSpace();
+   const profile = useProfile(auth.user?.id ?? null);
+   const family = useMyFamily(space.id, auth.user?.id ?? null);
+@@ -220,11 +222,12 @@ export function Component() {
+           bare
+           className={s.signOut}
+           onConfirm={() => {
+-            void signOut().then(() => navigate('/signin', { replace: true }));
++            void leave(() => navigate('/signin', { replace: true }));
+           }}
+         >
+           Sign out
+         </HoldButton>
++        {sheet}
+       </div>
+     </>
+   );

@@ -7,6 +7,7 @@ import { spaceNow } from '../../lib/offline/open/copy';
 import { notMine, type Box } from '../../lib/offline/open/box';
 import { useBox } from '../../lib/offline/open/useBox';
 import { dayText, itemName, lineFor, whenText, whyText } from '../../lib/offline/open/words';
+import type { MemberStore } from '../../lib/offline/types';
 import { mySpacesKey, type MySpace } from '../../lib/spaces';
 import { myDayKey, type MyDay } from '../../lib/today';
 import s from './Offline.module.css';
@@ -51,6 +52,11 @@ function useNow(): number {
  */
 export function PhoneLine() {
   const { store } = useOfflineNow();
+  // With the switch off nothing below runs: no timer, no listeners.
+  return store ? <Line store={store} /> : null;
+}
+
+function Line({ store }: { store: MemberStore }) {
   const userId = useAuth().user?.id ?? null;
   const offline = useNoConnection();
   const box = useBox(store);
@@ -71,10 +77,9 @@ export function PhoneLine() {
 
   const close = useCallback((seen: string[]) => {
     setOpen(false);
-    if (store) void Promise.all(seen.map((id) => store.dismissRefused(id))).catch(() => undefined);
+    void Promise.all(seen.map((id) => store.dismissRefused(id))).catch(() => undefined);
   }, [store]);
 
-  if (!store) return null;
   const line = lineFor({
     offline, now,
     box: offline || still ? box : { ...box, waiting: box.waiting.filter((i) => !i.onPhone) },
@@ -93,7 +98,7 @@ export function PhoneLine() {
         )}
       </div>
       {open && <WaitingSheet box={box} now={now} timeZone={shown?.day.time_zone} onClose={close}
-        onClaim={(id, mine) => { if (store) void (mine ? store.claim(id) : notMine(store, id)).catch(() => undefined); }} />}
+        onClaim={(id, mine) => { void (mine ? store.claim(id) : notMine(store, id)).catch(() => undefined); }} />}
     </>
   );
 }

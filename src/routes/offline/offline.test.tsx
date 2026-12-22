@@ -66,9 +66,19 @@ describe('OFFLINE-3: the line', () => {
     expect(kit.peek('u1').unclaimed).toHaveLength(1);
   });
 
-  it('is not there with the switch off', () => {
-    render(<QueryClientProvider client={new QueryClient()}><PhoneLine /></QueryClientProvider>);
-    expect(document.body.textContent).toBe('');
+  it('with the switch off it does nothing at all: no timer, no listener, no look at the connection', () => {
+    const spies = [vi.spyOn(window, 'setInterval'), vi.spyOn(window, 'addEventListener'), vi.spyOn(navigator, 'onLine', 'get')];
+    /** How often the page does each of those, with and without the line on it. */
+    const count = (line: boolean) => {
+      spies.forEach((spy) => spy.mockClear());
+      render(<QueryClientProvider client={new QueryClient()}>{line && <PhoneLine />}</QueryClientProvider>);
+      expect(document.body.textContent).toBe('');
+      const calls = spies.map((spy) => spy.mock.calls.length);
+      cleanup();
+      return calls;
+    };
+    count(false);
+    expect(count(true)).toEqual(count(false));
   });
 });
 
