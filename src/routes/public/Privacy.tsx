@@ -34,14 +34,14 @@ export function Component() {
       <h3>Payments</h3>
       <p>
         Your membership plan, payment dates, receipts and references. Card payments are handled by Paystack: WMT never sees or
-        stores your full card number. We keep the card type, its last four digits and the reusable reference Paystack gives us
-        so renewals can be charged.
+        stores your full card number. We keep the card type, its last four digits and a reference from Paystack, so your
+        renewals can be charged without asking for the card again.
       </p>
       <h3>Technical information</h3>
       <p>
-        Security events, device and browser details, error reports, push subscriptions and delivery records needed to keep
-        the service reliable. WMT should not place sign-in codes, tokens, phone numbers or private community content in
-        application logs.
+        Security events, device and browser details, error reports, and which devices get your notifications and
+        whether they arrived. We need these to keep the service reliable. We keep sign-in codes and
+        tokens, phone numbers and private posts out of our logs.
       </p>
 
       <h2>How we use information</h2>
@@ -58,7 +58,7 @@ export function Component() {
           <strong>Your family sees your day.</strong> The members of your family of ten can see your goals, your daily
           tasks and whether each is done, your non-negotiables, your day percentage, your streak and your status. You agree to
           this on its own screen in your first 10 days. When you leave a family, that family loses access from the next day.
-          Nobody outside your family sees these details.
+          Besides your family, only your group’s owner and admins can see your goals, actions and days. No other member can.
         </p>
       </div>
       <ul>
@@ -113,8 +113,8 @@ export function Component() {
 
       <h2>Security and changes</h2>
       <p>
-        We use access controls, row-level database security, audit records, encrypted backups and monitoring, but no online
-        service can promise absolute security. We will update this page when our practices change and will tell members when an
+        We limit who can see each record, keep a record of admin changes, encrypt our backups and watch for problems, but no
+        online service can promise absolute security. We will update this page when our practices change and will tell members when an
         update significantly affects their choices.
       </p>
       <p>
