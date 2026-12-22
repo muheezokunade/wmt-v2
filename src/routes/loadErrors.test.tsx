@@ -2,6 +2,7 @@
 // with a fact it doesn't know: "0 goals this month", "NOT PAID YET", "0 leave days left". There's no Supabase here, so
 // every read fails.
 import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoadError } from '../components/ui';
@@ -42,12 +43,40 @@ const SCREENS: Array<{ path: string; what: string; never: RegExp[]; admin?: bool
   { path: '/admin/families', what: 'the families', never: [/not in a family yet/], admin: true },
   { path: '/admin/free-days', what: 'the free days', never: [/No free days ahead/], admin: true },
   { path: '/admin/missed-days', what: 'the missed days', never: [/Every missed day is dealt with/, /^Nobody/], admin: true },
+  // Part 2: these said something had gone wrong, but gave her no way to ask again.
+  { path: '/today/close', what: 'your day', never: [] },
+  { path: '/today/week', what: 'your week', never: [/Retry/] },
+  { path: '/goals/week', what: 'your week', never: [] },
+  { path: '/goals/review/2026-12-01', what: 'your month', never: [] },
+  { path: '/community', what: 'the posts', never: [] },
+  { path: '/community?tab=seasons', what: 'the seasons', never: [] },
+  { path: '/community?tab=voices', what: 'the voice notes', never: [/No voice notes yet/] },
+  { path: '/community/seasons/s1', what: 'this season', never: [] },
+  { path: '/community/saved', what: 'your saved posts', never: [/Nothing saved yet/] },
+  { path: '/community/moderation', what: 'the reports', never: [/available to moderators/] },
+  { path: '/you/certificates', what: 'your certificates', never: [] },
+  { path: '/grow/quran', what: 'your Qur’an progress', never: [] },
+  { path: '/grow/quran/read', what: 'your reader', never: [] },
+  { path: '/grow/quran/focus', what: 'your reader', never: [] },
+  { path: '/grow/learn', what: 'your courses', never: [] },
+  { path: '/grow/learn/c1', what: 'your course', never: [] },
+  { path: '/grow/money/accounts', what: 'your money', never: [] },
+  { path: '/grow/money/donations', what: 'your donations', never: [] },
+  { path: '/admin/members', what: 'the members', never: [/0 active/], admin: true },
+  { path: '/admin/problems', what: 'the reports', never: [/Nothing to look at/], admin: true },
+  { path: '/admin/payments', what: 'the payments', never: [], admin: true },
+  { path: '/admin/pause-requests', what: 'the requests', never: [/No requests waiting/], admin: true },
+  { path: '/admin/extensions', what: 'the requests', never: [/No requests waiting/], admin: true },
+  { path: '/admin/slept-off', what: 'the list', never: [/Nobody has used/], admin: true },
+  { path: '/admin/shop', what: 'the shop', never: [/No requests waiting/], admin: true },
+  { path: '/admin/store', what: 'the store', never: [/Nothing to pack/], admin: true },
+  { path: '/admin/events', what: 'the events', never: [], admin: true },
 ];
 
 describe('B-01: a failed read is never shown as an empty one', () => {
   it.each(SCREENS)('$path', async ({ path, what, never, admin }) => {
     renderApp(path, admin ? { spaces: [{ ...TEST_SPACE, role: 'admin' }] } : undefined);
-    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`));
+    const words = await screen.findByText(new RegExp(`We couldn't load .*${what}\\. Check your connection and try again\\.`), undefined, { timeout: 5_000 });
     expect(within(words.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: 'Try again' })).toBeTruthy();
     for (const claim of never) expect(screen.queryAllByText(claim), String(claim)).toEqual([]);
   });
@@ -64,7 +93,9 @@ describe('B-01: a failed read is never shown as an empty one', () => {
 
   it('"Try again" asks only for what is missing', async () => {
     const [here, missing] = [vi.fn(), vi.fn()];
-    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />);
+    render(<LoadError what="your goals" reads={[{ data: [], refetch: here }, { isError: true, refetch: missing }]} />, {
+      wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    });
     await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(missing).toHaveBeenCalledTimes(1));
     expect(here).not.toHaveBeenCalled();

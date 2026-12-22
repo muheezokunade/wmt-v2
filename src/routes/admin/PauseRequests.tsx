@@ -1,6 +1,7 @@
+import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ScreenSkeleton, SubHeader } from '../../components/ui';
+import { LoadError, Button, ScreenSkeleton, SubHeader } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { memberOption, useAdminMembers } from '../../lib/adminMembers';
 import { useFileLink } from '../../lib/files';
@@ -278,15 +279,17 @@ export function Component() {
   const waiting = items.filter((i) => i.r.status === 'waiting').sort((a, b) => a.r.created_at.localeCompare(b.r.created_at));
   const decided = items.filter((i) => i.r.status !== 'waiting')
     .sort((a, b) => (b.r.decided_at ?? b.r.created_at).localeCompare(a.r.decided_at ?? a.r.created_at));
-  const loading = requests.isLoading || changeRequests.isLoading;
+  // If either list couldn't be read, there may be more waiting than the other one shows.
+  const unread = notLoaded(requests) || notLoaded(changeRequests);
+  const loading = !requests.data || !changeRequests.data;
 
   return (
     <>
       <SubHeader title="Requests" subline="Pauses and action changes, with their history" backTo="/you" />
       <div className={s.body}>
-        {(requests.isError || changeRequests.isError) && <p className={s.empty} role="alert">Couldn’t load the requests. Check your connection.</p>}
         <div className={s.sectionHead}><h2>Waiting for an answer{loading ? '' : ` (${waiting.length})`}</h2></div>
-        {loading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
+        {unread ? <LoadError what="the requests" reads={[requests, changeRequests]} />
+          : loading ? <ScreenSkeleton label="Loading requests" hero={false} rows={4} />
           : waiting.length ? waiting.map((i) => (i.kind === 'pause' ? <Request key={`p-${i.r.id}`} r={i.r} /> : <ChangeRequestCard key={`c-${i.r.id}`} r={i.r} />))
           : <p className={s.empty}>No requests waiting.</p>}
 
