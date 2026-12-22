@@ -1,12 +1,13 @@
 -- CLOSED-GROUP (#27, Claude 7's find, 22 Dec): claim_renewals charged members of a group that was closed (archived) or
 -- paused (suspended), because it only looked at the subscription. Now only an open group's members are renewed: no card
--- is charged and no "membership is due" is sent while it is closed, and renewals carry on when it opens again.
+-- is charged and no "membership is due" is sent while it is closed, nobody there is reminded the day before, the payments
+-- alert doesn't count them as waiting, and renewals carry on when it opens again.
 -- Synthetic rows only; rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(8);
+select plan(11);
 
 insert into auth.users (id, email) values
   ('c6000000-0000-4000-8000-0000000000e1', 'cg-open-card@example.test'),
@@ -55,6 +56,14 @@ create function pg_temp.claim() returns void language sql as $$
   insert into claimed select subscription_id from public.claim_renewals(50)
    where subscription_id::text like 'c6000000-%' $$;
 
+-- The day before: only the open group's member is told "from your card".
+select pg_temp.at('2027-03-09 10:00+00');
+select private.renewal_reminders();
+select is((select count(*)::int from public.notifications where user_id = 'c6000000-0000-4000-8000-0000000000e1' and dedupe_key like 'renewal-reminder:%'), 1,
+  'CLOSED-GROUP: the day before, an open group''s member is reminded, as before');
+select is((select count(*)::int from public.notifications where user_id in ('c6000000-0000-4000-8000-0000000000e2', 'c6000000-0000-4000-8000-0000000000e4')
+            and dedupe_key like 'renewal-reminder:%'), 0, 'CLOSED-GROUP: a closed or paused group''s member isn''t');
+
 -- The renewal day.
 select pg_temp.at('2027-03-10 10:30+00');
 select pg_temp.claim();
@@ -65,6 +74,15 @@ select is((select count(*)::int from public.notifications where user_id = 'c6000
   'CLOSED-GROUP: a closed group''s transfer payer isn''t told the membership is due');
 select is((select status::text from public.subscriptions where id = 'c6000000-0000-4000-8000-0000000000f3'), 'active', 'CLOSED-GROUP: nor made past due');
 select ok(not exists (select 1 from claimed where subscription_id = 'c6000000-0000-4000-8000-0000000000f4'), 'CLOSED-GROUP: a paused group''s card payer is not charged either');
+
+-- The payments alert: a closed or paused group's members, however long overdue, are not "waiting" (other rows in a copy
+-- of staging may be, so this only checks that ours are not the oldest).
+update public.subscriptions set next_charge_at = '2001-01-01 00:00+00'
+ where id in ('c6000000-0000-4000-8000-0000000000f2', 'c6000000-0000-4000-8000-0000000000f3', 'c6000000-0000-4000-8000-0000000000f4');
+select ok(coalesce(public.payment_queue_age('renewals'), 0) < extract(epoch from private.rules_now() - timestamptz '2001-01-01 00:00+00') - 86400,
+  'CLOSED-GROUP: the payments alert doesn''t count a closed group''s members as waiting');
+update public.subscriptions set next_charge_at = '2027-03-10 10:00+00'
+ where id in ('c6000000-0000-4000-8000-0000000000f2', 'c6000000-0000-4000-8000-0000000000f3', 'c6000000-0000-4000-8000-0000000000f4');
 
 -- Opened again: renewals carry on.
 update public.spaces set status = 'active' where id = 'c6000000-0000-4000-8000-0000000000a2';
