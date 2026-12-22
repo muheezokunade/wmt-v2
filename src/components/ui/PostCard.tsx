@@ -36,10 +36,14 @@ function PostText({ text }: { text: string }) {
     if (open || !el) return;
     const measure = () => setLong(el.scrollHeight > el.clientHeight + 2);
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    // On a slow connection the font arrives after the words. The lines then break elsewhere while the box keeps its size.
+    document.fonts?.addEventListener?.('loadingdone', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      document.fonts?.removeEventListener?.('loadingdone', measure);
+      observer?.disconnect();
+    };
   }, [open, text]);
   return (
     <div className={s.textWrap}>
