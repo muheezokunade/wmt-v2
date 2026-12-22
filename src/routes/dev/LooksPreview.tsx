@@ -18,7 +18,7 @@ import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace } from '../auth/Gate';
 import { AuthScreen } from '../auth/AuthScreen';
-import { ReconciliationReport } from '../admin/Payments';
+import { SortOut } from '../admin/Payments';
 import { MoveMe } from '../you/MoveMe';
 import { ReportProblem } from '../you/ReportProblem';
 import you from '../you/You.module.css';
@@ -243,10 +243,10 @@ const RECONCILIATION = {
   run_at: iso(0), ok: false, paystack_count: 12, wmt_count: 11, missing_in_wmt: [line('sample-reference-one')], missing_in_paystack: [],
   amount_mismatch: [{ reference: 'sample-reference-two', paystack_kobo: 500_000, wmt_kobo: 450_000 }],
   status_mismatch: [{ reference: 'sample-reference-three', paystack_status: 'success', wmt_status: 'pending' }],
-} as unknown as Parameters<typeof ReconciliationReport>[0]['report'];
+} as unknown as Parameters<typeof SortOut>[0]['report'];
 
 function PaymentsCheck() {
-  return <ReconciliationReport report={new URLSearchParams(window.location.search).get('state') === 'empty' ? null : RECONCILIATION} />;
+  return <div style={{ padding: '0 var(--page-x)' }}><SortOut report={new URLSearchParams(window.location.search).get('state') === 'empty' ? null : RECONCILIATION} /></div>;
 }
 
 export function Component() {
