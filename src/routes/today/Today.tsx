@@ -369,6 +369,8 @@ export function Component() {
         : data.day_off === 'free'
           ? 'A free day for everyone. Nothing counts today.'
           : "You're paused. Nothing counts until your pause ends.";
+  } else if (total === 0 && data.rules_first) {
+    subline = 'Nothing counts yet.';
   } else if (total === 0) {
     subline = preview
       ? `action${preview.length === 1 ? '' : 's'} tomorrow`
@@ -448,6 +450,14 @@ export function Component() {
       action: { label: sub.under_notice ? 'Choose' : 'Pay', to: '/you/membership' },
     });
   }
+  // RULES-FIRST: they put the welcome off before the rules, so no day counts until they accept them.
+  if (data.rules_first) {
+    cards.push({
+      id: 'rules-first',
+      text: 'Your first day starts the day after you accept the rules. Until then, nothing counts against you.',
+      action: { label: 'Finish setting up', to: `/welcome/${onboarding.data?.step ?? 1}` },
+    });
+  }
   // D-16: the welcome, on a new member's empty first day. The only place that says "starts tomorrow".
   if (preview && tmr?.first_day && (!locked || nothingToCount)) {
     const first = profile.data?.first_name;
@@ -477,7 +487,7 @@ export function Component() {
     const m = monthName(data.plan_month);
     cards.push({ id: 'plan', text: `Plan ${m}: keep, change or drop your goals by noon on the 1st.`, action: { label: `Plan ${m}`, to: '/goals/plan' } });
   }
-  if (!data.has_goals) {
+  if (!data.has_goals && !data.rules_first) {
     cards.push({ id: 'goal', text: `Set your first goal for ${monthName(data.day)}. Its actions start tomorrow.`, action: { label: 'Add a goal', to: '/goals/new' } });
   }
   // D-13: a family member needs you (quiet for 2 days, no leave).
@@ -516,7 +526,7 @@ export function Component() {
     });
   }
   // Last: the first-10-days checklist (D-11), until it's done.
-  if (onboarding.data !== undefined && !onboarding.data?.completed_at) {
+  if (onboarding.data !== undefined && !onboarding.data?.completed_at && !data.rules_first) {
     const step = onboarding.data?.step ?? 1;
     const progress = welcomeProgress(onboarding.data);
     cards.push({
@@ -530,7 +540,7 @@ export function Component() {
   const card = cards.find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
   // On her first day the welcome comes right under the dial: it says what the screen is, so she reads it first.
-  const welcoming = card?.id === 'first-day';
+  const welcoming = card?.id === 'first-day' || card?.id === 'rules-first';
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
@@ -758,7 +768,8 @@ export function Component() {
           {open &&
             (total === 0 ? (
               <p className={s.empty}>
-                {data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
+                {data.rules_first ? 'Your actions show here from your first day.'
+                  : data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}
               </p>
             ) : (
               groupTasks(tasks, { prayers, labels: prayersFor(data.day), focus: data.focus ?? [] }).map((g) => (
