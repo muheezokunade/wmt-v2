@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
+import { EmptyState, Button, Hero, StoryCircle, SubHeader, VoiceNote, LoadError, storyStatus, skyEnd, useThemed } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
@@ -87,7 +87,7 @@ export function Component() {
             <Link to="/admin/families" className={s.emptyLink}>Admin › Families</Link>.
           </p>
         ) : (
-          <p className={s.empty}>We'll match you with a family within 24 hours.</p>
+          <EmptyState art="family">We'll match you with a family within 24 hours.</EmptyState>
         )}
       </>
     );

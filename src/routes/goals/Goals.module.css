@@ -615,6 +615,9 @@ textarea.input,
   font-weight: 700;
   letter-spacing: .06em;
 }
+/* The labels carry their own space above; keep the help icon level with the words. */
+.capsLabel + button { translate: 0 9px; }
+.label + button { translate: 0 5px; }
 .addAction {
   display: flex;
   align-items: center;
@@ -623,7 +626,7 @@ textarea.input,
   min-height: var(--button-h, 48px);
   margin-top: 12px;
   border: 1px solid var(--look-secondary-border, var(--field-border));
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-button);
   background: var(--look-secondary, var(--surface));
   color: var(--look-secondary-ink, var(--ink));
   font: inherit;
@@ -657,11 +660,6 @@ textarea.input,
   background: var(--look-nav, var(--surface));
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-}
-.saveButton {
-  border-radius: var(--radius-pill, 999px);
-  background: var(--look-primary, var(--ink));
-  color: var(--look-primary-ink, var(--surface));
 }
 .deleteButton { color: var(--danger); }
 

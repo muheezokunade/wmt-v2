@@ -91,7 +91,7 @@ export function Component() {
       />
       <div className={s.body}>
         <div className={s.heroBleed}>
-          <Hero label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
+          <Hero sky label={`${monthName(thisMonth).toUpperCase()} SO FAR`} value={pct === null ? '…' : String(pct)} unit={pct === null ? undefined : '%'} line="Keep what worked. Change what didn't. Drop what no longer matters." />
         </div>
 
         {!win.open && <p className={s.planNote}>Planning opens at noon on {shortDay(win.opens)}. You can add a new goal now.</p>}

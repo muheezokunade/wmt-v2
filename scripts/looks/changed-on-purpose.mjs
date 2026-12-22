@@ -8,6 +8,16 @@ const AGREED = [
     pr: 692, states: [], pages: ['money-over', 'money-long'],
     admin: ['1440 Members', '1440 Members, one open', '1440 Members, long name open', '1440 Members, no match'], // states/admin.mjs
   },
+  { // UX-SYSTEM (UX Auditor N-01, N-05, N-07, 22 Dec): one shape for buttons, a drawing on empty screens, fewer help icons.
+    pr: 746,
+    states: ['long text: a post and reply', 'long text: editing a goal', 'offline and errors: Community, not in a family yet',
+      'offline and errors: bail-out refused', 'offline and errors: certificates didn’t load', 'offline and errors: goal not saved',
+      'photo: 1 in a post', 'photo: 2 in a post', 'photo: 4 in a post', 'photo: a file that isn’t a photo', 'photo: donation proof chosen',
+      'photo: four photos, before posting', 'photo: one photo, before posting', 'photo: photo that can’t open',
+      'recitation: listening settings', 'voice: voice rant, playing', 'voice: voice rant, ready'], // states/run.mjs
+    pages: ['member-today', 'member-week', 'member-goals-new', 'member-goal-edit', 'member-community', 'member-seasons-view', 'member-family',
+      'member-community-new', 'member-notifications', 'member-quran-index', 'member-money', 'member-money-budget', 'member-money-plan', 'member-settings'], // check.mjs
+  },
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },

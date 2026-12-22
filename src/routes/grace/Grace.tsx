@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ButtonLink, LoadError, Sheet, SubHeader } from '../../components/ui';
+import { Button, ButtonLink, LoadError, Sheet, SubHeader, skyEnd } from '../../components/ui';
 import { ChevronIcon } from '../../components/ui/icons';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
@@ -81,7 +81,7 @@ export function Component() {
       <SubHeader title="Leave and grace" subline="For the days that go wrong" backTo="/you" />
       <div className={s.body}>
         {notLoaded(grace) ? <LoadError what="your leave days" reads={[grace]} /> : (
-        <section className={s.hero} aria-label="Leave days">
+        <section className={s.hero} aria-label="Leave days" data-sky-end="" ref={skyEnd}>
           {pause ? (
             <>
               <div className={s.heroLabel}>{paused ? 'PAUSED NOW' : 'PAUSE BOOKED'}</div>
