@@ -40,6 +40,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.goto('/dev/today?missed=both');
     await expect(page.getByRole('region', { name: 'Next step' }).getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-reflection');
     await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    const [who, button] = [(await card.locator('[data-missed]').boundingBox())!, (await card.getByRole('link', { name: 'Record voice note' }).boundingBox())!];
+    expect(button.y, 'the button is under their name, not on it').toBeGreaterThanOrEqual(who.y + who.height);
     await page.goto('/dev/today?overdue=buddy');
     await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveCount(1);
     await expect(card.getByText(/^Missed \w{3} \d+ \w{3}$/)).toBeVisible();
