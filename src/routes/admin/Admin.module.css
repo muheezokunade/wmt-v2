@@ -223,3 +223,9 @@
 .form > :last-child { margin-top: 12px; }
 .form .hint { margin: 0; }
 .hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
+
+/* N-131 (UX Auditor): on a laptop every admin page has the same frame (AppShell), and a form inside it stops at 420px,
+   so a date or a one-line reason isn't a bar across the screen. Lists and tables keep the full width. */
+@media (min-width: 1024px) {
+  .input, .select, .textarea, .inline, .decide, .dateRow { max-width: 420px; }
+}

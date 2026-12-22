@@ -54,7 +54,8 @@
     grid-template-rows: 1fr;
     border: none;
   }
-  .adminShell .main { min-width: 0; max-width: 1200px; padding: 8px 24px 48px; }
+  /* N-131: one left edge and one width for every admin page: 1,080px of content. */
+  .adminShell .main { min-width: 0; max-width: calc(1080px + 48px); box-sizing: border-box; padding: 8px 24px 48px; }
   .adminShell .nav { display: none; }
   .adminNav {
     position: sticky; top: 0; align-self: start; height: 100dvh; overflow-y: auto;

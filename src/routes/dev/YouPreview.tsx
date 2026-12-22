@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { shareCardsKey } from '../../lib/shareCards';
 import { SAMPLE_CARDS, askedForCards } from './shareCardSamples';
 import { Outlet } from 'react-router-dom';
+import { AdminNav } from '../../app/AdminNav';
+import shell from '../../app/AppShell.module.css';
 import { SpaceContext } from '../../app/space';
 import { AuthContext } from '../../lib/auth';
 import { certificatesKey, type Certificate } from '../../lib/certificates';
@@ -212,9 +214,19 @@ export function YouPreview() {
     <QueryClientProvider client={client}>
       <AuthContext.Provider value={{ status: 'signed-in', user: USER }}>
         <SpaceContext.Provider value={space}>
-          <div data-wmt-app-main="" style={{ maxWidth: window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600, margin: '0 auto' }}>
-            <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
-          </div>
+          {/* N-131: ?console shows an admin page inside the admin console, as an admin sees it on a laptop. */}
+          {params.has('console') ? (
+            <div className={`${shell.shell} ${shell.adminShell}`}>
+              <AdminNav />
+              <main className={shell.main} data-wmt-app-main="">
+                <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
+              </main>
+            </div>
+          ) : (
+            <div data-wmt-app-main="" style={{ maxWidth: window.location.pathname.endsWith('/missed-days') && window.innerWidth >= 1024 ? 1100 : 600, margin: '0 auto' }}>
+              <StoreContext.Provider value={store}><Outlet /></StoreContext.Provider>
+            </div>
+          )}
         </SpaceContext.Provider>
       </AuthContext.Provider>
     </QueryClientProvider>
