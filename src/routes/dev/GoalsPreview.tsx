@@ -75,8 +75,9 @@ export function GoalsPreview() {
       time_zone: 'Africa/Lagos', family_visibility_at: null, deletion_requested_at: null, created_at: '2026-03-02T09:00:00Z',
     });
     qc.setQueryData(goalsKey(SPACE.id, USER.id, nextMonthStart(today)), []);
-    // ?progress: part way through the month, so the rings and the bar have something to show.
-    if (new URLSearchParams(window.location.search).has('progress')) qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map([['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]]));
+    // ?progress: part way through the month, so the rings and the bar have something to show. Without it, nothing ticked yet.
+    const partWay = new URLSearchParams(window.location.search).has('progress');
+    qc.setQueryData(goalProgressKey(SPACE.id, USER.id, monthStart(today)), new Map<string, number>(partWay ? [['g1', 117], ['g2', 16], ['g3', 5], ['g4', 0]] : []));
     qc.setQueryData(['goal-months', SPACE.id, USER.id, monthStart(today)], []);
     // CARD-02, ?cards: the new share cards on, with this year's goals written, or none yet (?cards=new).
     if (askedForCards()) {
@@ -85,6 +86,8 @@ export function GoalsPreview() {
       qc.setQueryData(yearGoalsKey(SPACE.id, USER.id, planningYear(today)), new URLSearchParams(window.location.search).get('cards') === 'new' ? [] : [
         { title: 'Finish the Qur’an twice', pillar: 'faith' }, { title: 'Walk 6,000 steps every day', pillar: 'health' }, { title: 'Learn data analysis', pillar: 'learning' },
       ]);
+    } else {
+      qc.setQueryData(shareCardsKey(SPACE.id, USER.id), { on: false, worship_hidden: false });
     }
     const weekly = new URLSearchParams(window.location.search).get('weekly');
     qc.setQueryData(weeklyReviewKey(SPACE.id, USER.id), weekly ? sampleWeek(today, weekly) : { enabled: false });

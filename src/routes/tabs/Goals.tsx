@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, skyEnd, useThemed } from '../../components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { ButtonLink, GoalRing, Hero, Row, Skeleton, TabHeader, Tabs, LoadError, skyEnd, useThemed } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
 import { useMotion } from '../../lib/motion';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
@@ -22,7 +24,7 @@ import {
 import { CardOffer } from '../../components/CardOffer';
 import { useShareCard, type CardSource } from '../../components/useShareCard';
 import { goalAchievedCard } from '../../lib/shareCard';
-import { aboutPrayer, planningYear, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
+import { aboutPrayer, planningYear, shareCardsKey, useMyShareCards, type MyShareCards } from '../../lib/shareCards';
 import { YearGoals } from '../goals/YearGoals';
 import s from '../goals/Goals.module.css';
 import { useUnreadCount } from '../../lib/inbox';
@@ -41,6 +43,7 @@ export function Component() {
   const myInitials = useMyInitials();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const here = pathname.replace(/^\/dev/, '');
   const view = VIEWS.some((v) => v.id === here) ? here : '/goals';
   const space = useSpace();
@@ -49,7 +52,7 @@ export function Component() {
   const month = monthStart(today);
   const goals = useGoals(space.id, auth.user?.id ?? null, month);
   const progress = useGoalProgress(space.id, auth.user?.id ?? null, month);
-  const count = goals.data?.length ?? 0;
+  const count = goals.data?.length;
   const cards = useMyShareCards(space.id, auth.user?.id);
   const { share, sheet } = useShareCard();
   const themed = useThemed();
@@ -72,15 +75,18 @@ export function Component() {
     <>
       <TabHeader
         title="Goals"
-        subline={count === 1 ? '1 goal this month' : `${count} goals this month`}
+        subline={count === undefined ? '\u00a0' : count === 1 ? '1 goal this month' : `${count} goals this month`}
         unread={unread}
         initials={myInitials}
         add={{ label: 'Add a goal', onClick: () => navigate('/goals/new') }}
       />
       <Tabs label="Goal views" tabs={VIEWS} value={view} onChange={(id) => navigate(id)} />
       <div className={s.body}>
-        {view === '/goals' && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
-        {view === '/goals/year' && (cards.on ? (
+        {view === '/goals' && (notLoaded(goals) || notLoaded(progress)) && <LoadError what="your goals" reads={[goals, progress]} />}
+        {view === '/goals' && !notLoaded(goals) && !notLoaded(progress) && <ThisMonth goals={goals.data} ticks={progress.data} loading={goals.isLoading} today={today} month={month} cards={cards} share={share} />}
+        {view === '/goals/year' && (cards.failed ? (
+          <LoadError what="your year goals" reads={[{ refetch: () => queryClient.invalidateQueries({ queryKey: shareCardsKey(space.id, auth.user?.id ?? null) }) }]} />
+        ) : cards.on ? (
           <>
             <YearGoals spaceId={space.id} userId={auth.user?.id ?? null} year={planningYear(today)} share={share} />
             {wrapped}
@@ -303,6 +309,7 @@ function Archive({ spaceId, userId, before }: { spaceId: string; userId: string 
   const months = usePastMonths(spaceId, userId, before);
   const motion = useMotion();
   if (months.isLoading) return motion ? <GoalsSkeleton /> : <div aria-busy="true" style={{ minHeight: 200 }} />;
+  if (notLoaded(months)) return <LoadError what="your past months" reads={[months]} />;
   if (!months.data?.length) return <div data-sky-end="" ref={skyEnd} ><p className={s.empty}>Past months show here once a month has ended.</p></div>;
   return (
     <div>
