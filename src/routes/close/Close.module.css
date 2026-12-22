@@ -20,7 +20,7 @@
 .tomorrow { border-top: 1px solid var(--line); }
 .tRow { display: flex; align-items: center; gap: 14px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 0.9375rem; }
 .tWhen { width: 64px; flex: none; font-size: 0.8125rem; color: var(--ink-muted); }
-.must { margin-left: 8px; font-size: 0.6875rem; letter-spacing: 0.06em; color: var(--ink-muted); }
+.must { margin-left: 8px; }
 .muted { font-size: 0.875rem; color: var(--ink-muted); }
 .done { padding-top: 48px; text-align: center; }
 .doneTitle { margin: 0; font-size: 1.5rem; line-height: 1.875rem; font-weight: 700; }

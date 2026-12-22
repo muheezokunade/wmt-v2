@@ -104,7 +104,7 @@ describe('Goals tab (D-01)', () => {
     expect(screen.queryByRole('link', { name: /^Plan / })).toBeNull();
     expect(screen.getByText(/You can add an action any day, and change or drop goals from noon on Sun 31 Jan to noon on Mon 1 Feb\./)).toBeTruthy(); // finding 37
     await user.click(screen.getByRole('button', { name: /Pray all five on time/ }));
-    expect(screen.getByText('MUST')).toBeTruthy();
+    expect(screen.getByText('Must do')).toBeTruthy();
   });
 
   it('offers Plan February from noon on the last day', async () => {

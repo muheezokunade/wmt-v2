@@ -113,7 +113,7 @@ describe('GOAL-LOOK: Add/Edit goal', () => {
     expect(await screen.findByText('Commitment window')).toBeTruthy();
     expect(screen.getByText('Changes start today, Mon 1 Feb.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
-    expect(screen.getAllByText('MUST', { selector: 'span' })).toHaveLength(1);
+    expect(screen.getAllByText('Must do', { selector: 'span' })).toHaveLength(1);
   });
 
   it('GOAL-LOOK: the screen has no tab bar, because Save is pinned to the bottom', async () => {

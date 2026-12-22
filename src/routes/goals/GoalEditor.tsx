@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError } from '../../components/ui';
+import { Button, Chip, ChipGroup, FieldHelp, HoldButton, Sheet, SubHeader, Toggle, LoadError, Tag } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { BackIcon } from '../../components/ui/icons';
 import { useMotion, useTick } from '../../lib/motion';
@@ -357,7 +357,7 @@ export function Component() {
                     <span className={s.actionName}>{action.title || 'New action'}</span>
                     <span className={s.when}>{cleanTarget(action.target) ? `${cleanTarget(action.target)} · ` : ''}{actionWhen(action)}{startsLine(action, today)}</span>
                   </span>
-                  {action.must && <span className={s.mustPill}>MUST</span>}
+                  {action.must && <Tag kind="must" />}
                 </button>
                 {draft.id && action.id && (
                   <button type="button" className={s.actionMore} aria-label={`When do you usually do ${action.title}?`} onClick={() => setTimeFor(index)}>

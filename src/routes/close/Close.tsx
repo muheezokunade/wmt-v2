@@ -1,7 +1,7 @@
 import { notLoaded } from '../../lib/loaded';
 import { Fragment, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd } from '../../components/ui';
+import { LoadError, Button, ButtonLink, ScreenSkeleton, SegmentedControl, SubHeader, Toggle, skyEnd, Tag } from '../../components/ui';
 import { useTick } from '../../lib/motion';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { useSpace } from '../../app/space';
@@ -247,7 +247,7 @@ function CloseDay({ userId }: { userId: string | null }) {
                     <Fragment key={a.title}>
                       {i > 0 && ' · '}
                       {a.title}
-                      {a.must && <span className={s.must}>MUST</span>}
+                      {a.must && <Tag kind="must" className={s.must} />}
                     </Fragment>
                   ))}
                 </span>

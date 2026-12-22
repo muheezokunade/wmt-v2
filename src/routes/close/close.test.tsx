@@ -184,6 +184,6 @@ describe('QA-1c: Tomorrow starts with', () => {
     view.queryClient.setQueryData(journal.pastEntriesKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), PAST);
     const heading = await screen.findByRole('heading', { name: 'Tomorrow starts with' });
     const rows = [...heading.nextElementSibling!.children].map((r) => r.textContent);
-    expect(rows).toEqual(["FajrSalahMUST · Read 2 pages of Qur'an", 'DhuhrSalahMUST']);
+    expect(rows).toEqual(["FajrSalahMust do · Read 2 pages of Qur'an", 'DhuhrSalahMust do']);
   });
 });
