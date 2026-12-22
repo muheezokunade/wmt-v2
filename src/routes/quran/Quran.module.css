@@ -281,3 +281,16 @@
 .lead .mainButton { min-height: 50px; }
 .lead .elsewhere { min-height: 48px; box-shadow: inset 0 0 0 1.5px var(--ink); border-color: transparent; }
 :global(html[data-look="dusk"]) .lead .elsewhere { box-shadow: inset 0 0 0 1.5px var(--look-secondary-ink, #fff); }
+
+/* Plain (Reviewer, board c107): the same top as Dawn and Dusk, on the plain page: the Bismillah, then everything
+   centred, with no tinted band. */
+:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero > section { background: transparent; text-align: center; }
+:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .bismillah {
+  display: block;
+  margin: 0 0 .625rem;
+  font-family: var(--font-arabic);
+  font-size: clamp(1.375rem, 5.25vw, 1.875rem);
+  color: var(--label-money);
+}
+:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero [role="progressbar"] { max-width: 240px; margin-inline: auto; }
+:global(html:not([data-look="dawn"]):not([data-look="dusk"])) .hero .lead { text-align: initial; }
