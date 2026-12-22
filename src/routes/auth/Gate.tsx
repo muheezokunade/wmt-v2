@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { signOut, useAuth } from '../../lib/auth';
 import { nextInvite, setNext } from '../../app/next';
+import { useOffline } from '../../app/useOffline';
 import { JOIN_DIRECT_WHY, JoinDirectError, joinOpenSeason, keepJoinEmail, keepJoinIntent, PLACE_NEEDED_FOR, PLACE_NEEDED_NEXT, readJoinIntent, type JoinDirectFailure } from '../../lib/joinDirect';
 import { joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { mySpacesKey } from '../../lib/spaces';
@@ -21,9 +22,21 @@ export function SendToSignIn({ from }: { from: string }) {
   return null;
 }
 
-/** Shown while the session or the member's Spaces load: the launch splash stays in view. */
+/** M-01: a word after this long, the same as the start page's (index.html). */
+const WORD_MS = 5000;
+
+/** Shown while the session or the member's Spaces load. Usually too short to see; a slow connection gets a word. */
 export function Waiting() {
-  return <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), WORD_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return slow ? <StillOpening /> : <div aria-busy="true" style={{ minHeight: '100vh', background: 'var(--surface)' }} />;
+}
+
+export function StillOpening() {
+  return <AuthScreen documentTitle="Still opening" title="Still opening…" lead={<span role="status">This is taking longer than usual. It opens by itself when it&apos;s ready.</span>} />;
 }
 
 /**
@@ -226,6 +239,7 @@ const STEADY_MS = 1500;
  */
 export function Reconnecting() {
   const navigate = useNavigate();
+  const offline = useOffline();
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     // A connection that comes and goes shouldn't reload the page each time: wait until it has held for a moment.
@@ -237,7 +251,11 @@ export function Reconnecting() {
     return () => { gone(); window.removeEventListener('online', back); window.removeEventListener('offline', gone); };
   }, []);
   return (
-    <AuthScreen documentTitle="Reconnecting" title="Reconnecting…" lead="You're still signed in. WMT will open as soon as we can reach it.">
+    <AuthScreen
+      documentTitle={offline ? "You're offline" : 'Reconnecting'}
+      title={offline ? "You're offline" : 'Reconnecting…'}
+      lead={<span role="status">{offline ? "You're still signed in. WMT will open when your connection is back." : "You're still signed in. WMT will open as soon as we can reach it."}</span>}
+    >
       <div className={s.actions}>
         <button type="button" className={s.button} onClick={() => window.location.reload()}>
           Try again

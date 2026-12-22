@@ -11,7 +11,7 @@ export const secondHalf = [
   ['signin-error', '/signin', [['fill', 'Email', 'member@example.test'], ['click', 'button', 'Send me a code']]],
   ['signin-code-filled', '/signin/code', [['fill', '8-digit code', '1234']]],
   ['auth-callback', '/auth/callback?error=access_denied'],
-  ...['no-space', 'not-this-space', 'deleting', 'load-failed', 'not-configured', 'joining'].map((s) => ['auth-' + s, L + 'auth/' + s]),
+  ...['no-space', 'not-this-space', 'deleting', 'load-failed', 'not-configured', 'joining', 'still-opening', 'reconnecting'].map((s) => ['auth-' + s, L + 'auth/' + s]),
   ...[1, 2, 3, 4, 5, 6].map((n) => ['welcome-' + n, L + 'welcome/' + n]),
   ['welcome-1-empty', L + 'welcome/1?state=empty'],
   ['welcome-1-moved', L + 'welcome/1?old'],

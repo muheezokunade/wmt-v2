@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as auth from '../../lib/auth';
@@ -355,6 +355,60 @@ describe('SESS-01: signed in until they sign out', () => {
       vi.advanceTimersByTime(2000);
       expect(reload).toHaveBeenCalledTimes(1);
     } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+  });
+});
+
+describe('M-01: opening the app without a connection', () => {
+  const online = (now: boolean) => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(now);
+    act(() => void window.dispatchEvent(new Event(now ? 'online' : 'offline')));
+  };
+  const keepSignIn = () => window.localStorage.setItem('wmt-auth', JSON.stringify({ refresh_token: 'r1' }));
+  const loading: auth.AuthState = { status: 'loading', user: null };
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  it('says so at once, with a way out, and opens by itself when the connection is back', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    keepSignIn();
+    online(false);
+    renderApp('/today', { auth: loading });
+    expect(await screen.findByRole('heading', { level: 1, name: "You're offline" })).toBeTruthy();
+    expect(screen.getByText(/You're still signed in/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    online(true);
+    expect(screen.getByRole('heading', { level: 1, name: 'Reconnecting…' })).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows sign in, not that, to someone who is not signed in', async () => {
+    online(false);
+    renderApp('/today', { auth: signedOut });
+    expect(await screen.findByLabelText('Email')).toBeTruthy();
+    expect(screen.queryByText("You're offline")).toBeNull();
+  });
+
+  it('leaves an open app as it is when the connection drops', async () => {
+    keepSignIn();
+    renderApp('/goals');
+    const heading = await screen.findByRole('heading', { level: 1 });
+    online(false);
+    online(true);
+    expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+  });
+
+  it('gives a slow connection a word after 5 seconds, and not before', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    keepSignIn();
+    const { container } = renderApp('/today', { auth: loading });
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeTruthy());
+    act(() => void vi.advanceTimersByTime(4500));
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    act(() => void vi.advanceTimersByTime(600));
+    expect(screen.getByRole('heading', { level: 1, name: 'Still opening…' })).toBeTruthy();
   });
 });
 

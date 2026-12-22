@@ -306,6 +306,8 @@
   --glass-border: var(--field-border);
 }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .photo {
+  /* Without a connection the picture isn't there: the words are made for the look's own colour, not for a dark photo. */
+  background-color: var(--look-base);
   background-image: var(--look-sky);
   background-position: center 78%;
 }

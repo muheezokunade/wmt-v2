@@ -16,7 +16,7 @@ import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
 import { profileKey, type Profile } from '../../lib/you';
-import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace } from '../auth/Gate';
+import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, StillOpening } from '../auth/Gate';
 import { AuthScreen } from '../auth/AuthScreen';
 import { SortOut } from '../admin/Payments';
 import { MoveMe } from '../you/MoveMe';
@@ -26,7 +26,7 @@ import you from '../you/You.module.css';
 /**
  * /dev/looks/...: TH-01 previews of the screens that had no /dev route, with made-up data only and
  * no sign-in. Nothing talks to Supabase.
- *   auth/no-space, auth/not-this-space, auth/deleting, auth/load-failed, auth/not-configured, auth/joining
+ *   auth/no-space, auth/not-this-space, auth/deleting, auth/load-failed, auth/not-configured, auth/joining, auth/still-opening, auth/reconnecting
  *   welcome/1 to welcome/6 (?old: moved from the old app; ?family: the family reveal on step 6)
  *   grace, comeback, pause, certificates, certificates/:id, problems, missed/:id (open, again, buddy, submitted, confirmed, note, whatsapp, whatsapp-overdue, gone), donations/history
  *   grow/quran, grow/quran/revision, grow/quran/check, grow/learn, grow/learn/:course, grow/money, grow/money/:screen/:entry
@@ -240,6 +240,9 @@ function AuthStates() {
   if (state === 'deleting') return <AccountDeleting />;
   if (state === 'not-configured') return <NotConfigured />;
   if (state === 'load-failed') return <LoadFailed onRetry={() => undefined} />;
+  if (state === 'still-opening') return <StillOpening />;
+  // With the connection off it says "You're offline".
+  if (state === 'reconnecting') return <Reconnecting />;
   if (state === 'joining') return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your group." />;
   return <NotConfigured />;
 }

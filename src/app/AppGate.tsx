@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
+import { signedInHere } from '../lib/auth/storage';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
 import { retrySlowReads } from '../lib/slowReads';
@@ -14,6 +15,7 @@ import { RouteFocus } from './RouteFocus';
 import { clearNext } from './next';
 import { SpaceContext } from './space';
 import { useLookPrayers } from './useLookPrayers';
+import { useCutOff } from './useOffline';
 
 /**
  * The five tabs are for signed-in members of a Space. Signed out: sign in, then come back here.
@@ -34,11 +36,15 @@ export function AppGate() {
   const space = spaces.data ? spaceForAddress(spaces.data, addressSlug(), lastSpaceId()) : null;
   const onboarding = useOnboarding(space?.id ?? 'none', space ? userId : null);
 
+  // Nothing to show yet. Without a connection nothing will come either, so that is said at once.
+  const cutOff = useCutOff(auth.status === 'loading' || auth.status === 'reconnecting' || (auth.status === 'signed-in' && !spaces.data));
+
   useEffect(() => {
     if (space) clearNext();
   }, [space]);
 
   if (auth.status === 'unconfigured') return <NotConfigured />;
+  if (cutOff && signedInHere()) return <Reconnecting />;
   if (auth.status === 'loading') return <Waiting />;
   if (auth.status === 'reconnecting') return <Reconnecting />;
   if (auth.status === 'signed-out') return <SendToSignIn from={`${location.pathname}${location.search}`} />;

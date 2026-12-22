@@ -61,3 +61,63 @@ test('M-01: a connection that hangs: the screen says so after 8 seconds, and "Tr
     await expect(error).toHaveCount(0);
   }
 });
+
+// The real app with a made-up member and every answer given here, so it needs no test member.
+for (const look of ['plain', 'dawn', 'dusk'] as const) {
+  test(`M-01: opened with no connection, the app says so at once and opens by itself when it is back, in ${look}`, async ({ page, context }) => {
+    const id = 'a4000000-0000-4000-8000-0000000000e1';
+    const expires = Math.floor(Date.now() / 1000) + 3600;
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+    let connected = true;
+    await context.route(/\/(rest|auth)\/v1\//, (route) => {
+      const request = route.request();
+      if (!connected) return route.abort();
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const name = new URL(request.url()).pathname.split('/').pop();
+      let json: unknown = request.headers().accept?.includes('object+json') ? null : [];
+      if (name === 'memberships') json = [{ role: 'member', space: { id: 'a4000000-0000-4000-8000-0000000000a1', slug: 'wmt', name: 'We Move Tomorrow', status: 'active' } }];
+      if (name === 'onboarding') json = { step: 6, focus: [], blockers: [], completed_at: '2026-01-04T08:00:00Z' };
+      if (name === 'my_day') json = {
+        day, now: new Date().toISOString(), lock_at: `${day}T22:00:00Z`, time_zone: 'Africa/Lagos', standard_pct: 80,
+        tasks: [{ id: 't1', title: 'Read a page', anchor: 'evening', at_time: null, must: false, goal_id: 'g1', pillar: 'learning', done: false }],
+        result: null, yesterday: null, stats: { coins: 0, xp: 0, streak: 0, best_streak: 0 }, week: { on_track: 0, closed: 0 }, family: null, has_goals: true, plan_month: null,
+      };
+      return route.fulfill({ status: 200, json, headers });
+    });
+    await page.goto('/signin');
+    test.skip(!(await page.evaluate(() => Promise.race([navigator.serviceWorker?.ready.then(() => true), new Promise((r) => setTimeout(r, 8000, false))]))), 'needs a build: a dev server has no copy of the app on the phone');
+    await page.evaluate((choice) => localStorage.setItem('wmt.look', choice), look);
+    await page.evaluate((session) => localStorage.setItem('wmt-auth', session), JSON.stringify({
+      access_token: [part({ alg: 'HS256', typ: 'JWT' }), part({ sub: id, exp: expires, role: 'authenticated' }), 'test'].join('.'),
+      refresh_token: 'synthetic', expires_at: expires, token_type: 'bearer',
+      user: { id, email: 'amina@example.test', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} },
+    }));
+
+    connected = false;
+    await context.setOffline(true);
+    await page.goto('/today');
+    await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible({ timeout: 3000 });
+    for (const name of ['Try again', 'Sign out']) expect((await page.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // It stays: the reads that fail behind it don't turn it into "Something went wrong".
+    await page.waitForTimeout(10_000);
+    await expect(page.getByRole('heading', { level: 1, name: "You're offline" })).toBeVisible();
+    await page.evaluate(axe);
+    expect(await page.evaluate(async () =>
+      (await (window as unknown as { axe: { run: () => Promise<{ violations: Array<{ id: string }> }> } }).axe.run()).violations.map((v) => v.id))).toEqual([]);
+
+    // Its picture isn't on the phone, so axe can't judge the words on it: they are light in Plain and Dusk, dark in Dawn.
+    const light = await page.evaluate(() => {
+      const sum = (colour: string) => (colour.match(/[\d.]+/g) ?? []).slice(0, 3).reduce((all, x) => all + Number(x), 0);
+      const words = document.querySelector('h1')!;
+      return { words: sum(getComputedStyle(words).color), behind: sum(getComputedStyle(document.querySelector('#root [class*="photo"]')!).backgroundColor) };
+    });
+    expect(Math.abs(light.words - light.behind), `words ${light.words}, behind them ${light.behind}`).toBeGreaterThan(400);
+
+    connected = true;
+    await context.setOffline(false);
+    await expect(page.getByText('Read a page').first()).toBeVisible({ timeout: 15_000 });
+  });
+}
