@@ -81,65 +81,72 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
     setBusy(false);
   }
 
+  // M-65 (UX Auditor): on a laptop the rules sit on the left, and the price, Save, invite links and changes on the right.
   return (
-    <>
-      <label className={s.label} htmlFor={`${id}-name`}>Name</label>
-      <input id={`${id}-name`} className={s.input} value={now.name} maxLength={60} autoComplete="off" onChange={(e) => set({ name: e.target.value })} />
+    <div className={p.wrap}>
+      <div className={p.grid}>
+        <div className={p.rules}>
+          <label className={s.label} htmlFor={`${id}-name`}>Name</label>
+          <input id={`${id}-name`} className={s.input} value={now.name} maxLength={60} autoComplete="off" onChange={(e) => set({ name: e.target.value })} />
 
-      <section className={p.section} aria-labelledby={`${id}-day`}>
-        <h2 id={`${id}-day`}>The day</h2>
-        <p className={s.muted}>Changes count from today, for everyone.</p>
-        <Pills label="A day counts when this much is done" value={now.daily_standard_pct} options={withNow(STANDARDS, was.daily_standard_pct).map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })} />
-        <Pills label="The day closes at" value={now.lock_time} options={[...LOCK_TIMES, ...(LOCK_TIMES.some(([t]) => t === was.lock_time) ? [] : [[was.lock_time, was.lock_time] as const])]} onPick={(v) => set({ lock_time: v })} />
-        <Pills label="Leave days each month" value={now.leave_credits_per_month} options={withNow([0, 1, 2], was.leave_credits_per_month).map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
-      </section>
+          <section className={p.section} aria-labelledby={`${id}-day`}>
+            <h2 id={`${id}-day`}>The day</h2>
+            <p className={s.muted}>Changes count from today, for everyone.</p>
+            <Pills label="A day counts when this much is done" value={now.daily_standard_pct} options={withNow(STANDARDS, was.daily_standard_pct).map((n) => [n, `${n}%`])} onPick={(v) => set({ daily_standard_pct: v })} />
+            <Pills label="The day closes at" value={now.lock_time} options={[...LOCK_TIMES, ...(LOCK_TIMES.some(([t]) => t === was.lock_time) ? [] : [[was.lock_time, was.lock_time] as const])]} onPick={(v) => set({ lock_time: v })} />
+            <Pills label="Leave days each month" value={now.leave_credits_per_month} options={withNow([0, 1, 2], was.leave_credits_per_month).map((n) => [n, String(n)])} onPick={(v) => set({ leave_credits_per_month: v })} />
+          </section>
 
-      <section className={p.section} aria-labelledby={`${id}-miss`}>
-        <h2 id={`${id}-miss`}>After a missed day</h2>
-        <p className={s.muted}>What’s already owed stays as it is.{!data.takes_donations && ' A free group can’t ask for donations.'}</p>
-        <Toggle title="A voice note" checked={now.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
-        <Toggle title="A note from their buddy" checked={now.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
-        {data.takes_donations && <Toggle title="A donation" subline="To a charity they choose" checked={now.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? (was.miss_pledge_kobo ?? 200_000) : null })} />}
-        {data.takes_donations && now.miss_pledge_kobo !== null && <Pills label="How much" value={now.miss_pledge_kobo} options={withNow(PLEDGES, was.miss_pledge_kobo).map((n) => [n, naira(n)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
-        <Toggle title="I slept off" subline="Once a month, reopen a missed day to tick" checked={now.slept_off} onChange={(v) => set({ slept_off: v })} />
-        <Toggle title="Voice notes on WhatsApp" subline="They send it in your WhatsApp group, and an admin confirms" checked={now.miss_notes_whatsapp} onChange={(v) => set({ miss_notes_whatsapp: v })} />
-      </section>
+          <section className={p.section} aria-labelledby={`${id}-miss`}>
+            <h2 id={`${id}-miss`}>After a missed day</h2>
+            <p className={s.muted}>What’s already owed stays as it is.{!data.takes_donations && ' A free group can’t ask for donations.'}</p>
+            <Toggle title="A voice note" checked={now.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
+            <Toggle title="A note from their buddy" checked={now.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
+            {data.takes_donations && <Toggle title="A donation" subline="To a charity they choose" checked={now.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? (was.miss_pledge_kobo ?? 200_000) : null })} />}
+            {data.takes_donations && now.miss_pledge_kobo !== null && <Pills label="How much" value={now.miss_pledge_kobo} options={withNow(PLEDGES, was.miss_pledge_kobo).map((n) => [n, naira(n)])} onPick={(v) => set({ miss_pledge_kobo: v })} />}
+            <Toggle title="I slept off" subline="Once a month, reopen a missed day to tick" checked={now.slept_off} onChange={(v) => set({ slept_off: v })} />
+            <Toggle title="Voice notes on WhatsApp" subline="They send it in your WhatsApp group, and an admin confirms" checked={now.miss_notes_whatsapp} onChange={(v) => set({ miss_notes_whatsapp: v })} />
+          </section>
 
-      <section className={p.section} aria-labelledby={`${id}-grow`}>
-        <h2 id={`${id}-grow`}>What’s in Grow</h2>
-        <Toggle title="Qur’an" checked={now.module_quran} onChange={(v) => set({ module_quran: v })} />
-        <Toggle title="Learn" checked={now.module_courses} onChange={(v) => set({ module_courses: v })} />
-        <Toggle title="Money" checked={now.module_money} onChange={(v) => set({ module_money: v })} />
-      </section>
+          <section className={p.section} aria-labelledby={`${id}-grow`}>
+            <h2 id={`${id}-grow`}>What’s in Grow</h2>
+            <Toggle title="Qur’an" checked={now.module_quran} onChange={(v) => set({ module_quran: v })} />
+            <Toggle title="Learn" checked={now.module_courses} onChange={(v) => set({ module_courses: v })} />
+            <Toggle title="Money" checked={now.module_money} onChange={(v) => set({ module_money: v })} />
+          </section>
+        </div>
 
-      <section className={p.section} aria-labelledby={`${id}-cost`}>
-        <h2 id={`${id}-cost`}>Price</h2>
-        <p className={s.muted}>
-          {data.charging === 'allowed' ? (data.settings.membership_fee_kobo ? 'For new members. Anyone already paying keeps the price they started on.' : 'If you set a price, new members pay it. The people already here get notice and time to choose, and nobody is charged unless they pay.')
-            : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your group is free until WMT approves it. The people already here then get notice and time to choose.`
-            : 'Your group is free. If you ask for a price, it stays free until WMT approves it.'}
-        </p>
-        <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setSaved(false); setProblem(null); }} />
-        {paid && (
-          <>
-            <label className={s.label} htmlFor={`${id}-price`}>Price a month (₦)</label>
-            <input id={`${id}-price`} className={s.input} inputMode="decimal" autoComplete="off" value={price} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-price-e` : undefined}
-              onChange={(e) => { setPrice(e.target.value.replace(/[^\d.]/g, '')); setSaved(false); }} />
-            <FieldError id={`${id}-price-e`}>{problem}</FieldError>
-            <Pills label="Free trial" value={now.trial_days} options={withNow(TRIALS, was.trial_days).map((n) => [n, n ? `${n} days` : 'None'])} onPick={(v) => set({ trial_days: v })} />
-          </>
-        )}
-      </section>
+        <div className={p.side}>
+          <section className={`${p.section} ${p.first}`} aria-labelledby={`${id}-cost`}>
+            <h2 id={`${id}-cost`}>Price</h2>
+            <p className={s.muted}>
+              {data.charging === 'allowed' ? (data.settings.membership_fee_kobo ? 'For new members. Anyone already paying keeps the price they started on.' : 'If you set a price, new members pay it. The people already here get notice and time to choose, and nobody is charged unless they pay.')
+                : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your group is free until WMT approves it. The people already here then get notice and time to choose.`
+                : 'Your group is free. If you ask for a price, it stays free until WMT approves it.'}
+            </p>
+            <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setSaved(false); setProblem(null); }} />
+            {paid && (
+              <>
+                <label className={s.label} htmlFor={`${id}-price`}>Price a month (₦)</label>
+                <input id={`${id}-price`} className={s.input} inputMode="decimal" autoComplete="off" value={price} aria-invalid={Boolean(problem)} aria-describedby={problem ? `${id}-price-e` : undefined}
+                  onChange={(e) => { setPrice(e.target.value.replace(/[^\d.]/g, '')); setSaved(false); }} />
+                <FieldError id={`${id}-price-e`}>{problem}</FieldError>
+                <Pills label="Free trial" value={now.trial_days} options={withNow(TRIALS, was.trial_days).map((n) => [n, n ? `${n} days` : 'None'])} onPick={(v) => set({ trial_days: v })} />
+              </>
+            )}
+          </section>
 
-      <div className={p.save}>
-        {error && <p className={s.errors} role="alert">{error}</p>}
-        <p role="status" className={s.muted}>{saved && !count ? 'Saved.' : count ? `${count} unsaved ${count === 1 ? 'change' : 'changes'}` : ''}</p>
-        <Button block disabled={busy || !count} onClick={() => void save()}>{busy ? 'Saving…' : 'Save changes'}</Button>
+          <div className={p.save}>
+            {error && <p className={s.errors} role="alert">{error}</p>}
+            <p role="status" className={s.muted}>{saved && !count ? 'Saved.' : count ? `${count} unsaved ${count === 1 ? 'change' : 'changes'}` : ''}</p>
+            <Button block disabled={busy || !count} onClick={() => void save()}>{busy ? 'Saving…' : 'Save changes'}</Button>
+          </div>
+
+          <Invites space={space} invites={data.invites} took={took} />
+          <Changes changes={data.changes} />
+        </div>
       </div>
-
-      <Invites space={space} invites={data.invites} took={took} />
-      <Changes changes={data.changes} />
-    </>
+    </div>
   );
 }
 

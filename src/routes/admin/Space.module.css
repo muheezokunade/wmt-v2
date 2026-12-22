@@ -14,3 +14,11 @@
 
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list { padding: .125rem .875rem; border-top: 0; background: var(--surface); border-radius: var(--look-card-radius, var(--radius-button)); box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow); }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .list li:last-child { border-bottom: 0; }
+
+/* M-65 (UX Auditor): two columns once the page's own column has room (a laptop): the rules on the left; the price,
+   Save, invite links and changes on the right. One column below that, as on a phone. */
+.wrap { container-type: inline-size; }
+@container (min-width: 900px) {
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 48px; align-items: start; }
+  .side .first { margin-top: 18px; }
+}
