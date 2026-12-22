@@ -6,13 +6,15 @@ import { NO_BUDDY, type Buddy, type BuddyAction } from '../../lib/buddy';
 import s from './BuddyCard.module.css';
 
 /** MY-BUDDY: "Your buddy" on Today. The name opens the family; the button is what's due now. */
-export function BuddyCard({ buddy, action, standard, today, asked }: {
+export function BuddyCard({ buddy, action, standard, today, asked, mustOpen = false }: {
   buddy: Buddy | null; action: BuddyAction | null; standard: number; today: string;
   /** The card at the top already asks for this note (it's overdue), so here only the red words stay. */
   asked: boolean;
+  /** FAMILY-MUST: a non-negotiable still open isn't on track, whatever the %. */
+  mustOpen?: boolean;
 }) {
   const missed = action?.missed;
-  const good = !missed && buddy?.pct != null && buddy.pct >= standard;
+  const good = !missed && !mustOpen && buddy?.pct != null && buddy.pct >= standard;
   return (
     <section className={s.card} aria-labelledby="buddy-card-title">
       <h2 id="buddy-card-title" className={s.label}>Your buddy</h2>

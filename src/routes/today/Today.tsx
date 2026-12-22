@@ -858,7 +858,7 @@ export function Component() {
           </section>
         ) : (
           // MY-BUDDY: who their buddy is and what's due.
-          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue} mustOpen={mustOpen.some((m) => m.user_id === buddy?.userId)}
             asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
 

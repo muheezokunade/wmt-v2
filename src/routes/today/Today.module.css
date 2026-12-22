@@ -128,8 +128,8 @@ p.foot { padding: 11px 16px; }
 .family { display: block; padding: 6px 0 4px; color: var(--ink); text-decoration: none; }
 .familyHead { min-height: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; }
 .familyOpen { font-size: var(--fs-meta); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-/* FAMILY-MUST: in the missed-day colour, as an open non-negotiable would miss the day. */
-.familyMust { display: block; margin-top: 4px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--danger); }
+/* FAMILY-MUST: amber like the MUST DO pill, because the day can still be saved. */
+.familyMust { display: block; margin-top: 4px; font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--must); }
 .circles { margin-top: 6px; display: flex; justify-content: space-around; overflow: hidden; }
 .weekRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; color: var(--ink); text-decoration: none; }
 

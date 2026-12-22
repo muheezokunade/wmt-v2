@@ -53,6 +53,14 @@ describe('MY-BUDDY: Today', () => {
     expect(within(await screen.findByRole('region', { name: 'Your buddy' })).getByText('On track · 90% today')).toBeTruthy();
   });
 
+  it('FAMILY-MUST: at the standard with a non-negotiable open, the card doesn’t say on track', async () => {
+    const at = family(true)!;
+    today({ ...at, members: at.members.map((m) => (m.buddy ? { ...m, pct: 90, must_left: 1 } : m)) });
+    const card = within(await screen.findByRole('region', { name: 'Your buddy' }));
+    expect(card.getByText('90% today')).toBeTruthy();
+    expect(card.queryByText(/On track/)).toBeNull();
+  });
+
   it('MY-BUDDY-1: a "Your buddy" card names the buddy, and their progress, and opens the family', async () => {
     today(family(true));
     const card = await screen.findByRole('region', { name: 'Your buddy' });
