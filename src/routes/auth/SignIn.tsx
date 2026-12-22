@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth } from '../../lib/auth';
+import { SignInError, googleClientId, loadGoogleScript, makeNonce, sendCode, signInWithGoogle, signInWithGoogleIdToken, useAuth, wasEnded } from '../../lib/auth';
 import { INTERACTIVE_EVENT, prepareCaptcha } from '../../lib/auth/turnstile';
 import { nextInvite, peekNext } from '../../app/next';
 import { inviteStatus } from '../../lib/spaces';
@@ -39,6 +39,8 @@ export function Component() {
   const wrongEmail = errors['signin-email'];
   // JOIN-DIRECT: she tapped "Open the app" after saving her place. Signing in joins her (an invite link wins).
   const joining = !invited && Boolean(readJoinIntent());
+  // Her sign-in was ended from another phone, or by an admin: say so, instead of a page that looks like any other day.
+  const [ended] = useState(wasEnded);
   // P1 (15 Dec): start the Turnstile check now, so the token is ready before the tap.
   useEffect(() => prepareCaptcha(), []);
   // 21 Dec: when Cloudflare wants "Verify you are human" ticked, say so beside the button and bring it into view.
@@ -143,13 +145,15 @@ export function Component() {
   return (
     <AuthScreen
       documentTitle="Sign in"
-      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : 'As salaamu alaykum'}
+      title={invited ? 'You’ve been invited' : joining ? 'Join WMT 2027' : ended ? 'You’ve been signed out' : 'As salaamu alaykum'}
       // P-48: a hyphen that can't break, so "8-" never ends a line on its own.
       lead={
         invited
           ? `Sign in to join ${invite?.status === 'ok' ? invite.name : 'your group'}. New here? Signing in makes your account.`
           : joining
           ? `Sign in to join, with Google or the email you saved your place with. New here? Signing in makes your account.`
+          : ended
+          ? `Your sign-in on this device was ended. To carry on, use Google or get your ${CODE_LENGTH}‑digit code by email.`
           : `${sentHere ? 'Sign in to continue.' : 'Welcome back.'} Use Google, or get your ${CODE_LENGTH}‑digit code by email.`
       }
       footer={
@@ -212,7 +216,7 @@ export function Component() {
       </form>
       {/* EVENTS (onboarding, Reviewer 20 Dec): straight under the sign-in options, how a new person signs up. Not for someone
           with a working invite: signing in is how she joins. */}
-      {!invited && !joining && (
+      {!invited && !joining && !ended && (
         <div className={s.newHere}>
           <p className={s.newHereText}>New to WMT?</p>
           <a className={`${s.button} ${s.glassButton}`} href={JOIN_URL}>

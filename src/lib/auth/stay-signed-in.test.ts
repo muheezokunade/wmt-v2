@@ -3,13 +3,15 @@ import { BUSY_MS, letSignInGo, memberFetch } from './fetch';
 
 const onAuthStateChange = vi.fn();
 const signOutOfSupabase = vi.fn();
+const refreshSession = vi.fn();
 let saved = false;
-vi.mock('../supabase', () => ({ supabase: () => ({ auth: { onAuthStateChange, signOut: signOutOfSupabase } }), isSignInSaved: () => saved }));
+vi.mock('../supabase', () => ({ supabase: () => ({ auth: { onAuthStateChange, signOut: signOutOfSupabase, refreshSession } }), isSignInSaved: () => saved }));
 const putBack = vi.fn();
 const stopPushEverywhere = vi.fn(async () => putBack);
 const stopPushHere = vi.fn(async () => undefined);
 const doneLeaving = vi.fn();
 vi.mock('../pushOff', () => ({ stopPushEverywhere, stopPushHere, dropPushHere: vi.fn(), keepPushHere: vi.fn(), doneLeaving }));
+const { wasEnded } = await import('./storage');
 const { LEAVE_MS, SLOW_MS, signOut, signOutEverywhere, watchUser } = await import('./session');
 
 const REFRESH = 'https://x.supabase.co/auth/v1/token?grant_type=refresh_token';
@@ -18,6 +20,51 @@ const answer = (status: number) => vi.fn(async () => new Response('{}', { status
 
 beforeEach(() => { vi.useFakeTimers(); window.localStorage.clear(); window.sessionStorage.clear(); saved = false; signOutOfSupabase.mockReset(); });
 afterEach(() => vi.useRealTimers());
+
+describe('A sign-in ended from another phone', () => {
+  const ended = { code: 'PT401', details: 'This sign-in has ended. Sign in again.', hint: null, message: 'session_ended' };
+  const says = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
+  const as = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+  const read = async (body: unknown, token = 'mine', status = 401) => {
+    const response = await memberFetch('wmt-auth', 'public', says(status, body))(READ, as(token));
+    await vi.advanceTimersByTimeAsync(0);
+    return response;
+  };
+  beforeEach(() => {
+    window.localStorage.setItem('wmt-auth', JSON.stringify({ access_token: 'mine', refresh_token: 'r', user: { id: 'u1' } }));
+    onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+    refreshSession.mockReset().mockResolvedValue({ data: { session: null }, error: { name: 'AuthApiError', status: 400 } });
+    signOutOfSupabase.mockResolvedValue({ error: null });
+    watchUser(vi.fn())();
+  });
+
+  it('asks Supabase Auth, and when that refuses too, ends it here at once and the sign-in page can say why', async () => {
+    expect(await (await read(ended)).json(), 'the answer itself is untouched').toEqual(ended);
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(signOutOfSupabase.mock.calls).toEqual([[{ scope: 'local' }]]);
+    expect(wasEnded()).toBe(true);
+    await signOut();
+    expect(wasEnded(), 'signing out herself says nothing of the kind').toBe(false);
+  });
+
+  it('does nothing for an access token that ran out, a refusal, or a late answer about the sign-in before', async () => {
+    await read({ code: 'PGRST303', message: 'JWT expired' });
+    await read({ code: '42501', message: 'not_allowed' }, 'mine', 403);
+    await read(ended, 'the-one-before');
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(wasEnded()).toBe(false);
+  });
+
+  it.each([
+    ['says the sign-in is fine', { data: { session: { access_token: 'new' } }, error: null }],
+    ['is busy or can’t be reached', { data: { session: null }, error: { name: 'AuthRetryableFetchError', status: 503 } }],
+  ])('keeps her signed in when Supabase Auth %s', async (_when, reply) => {
+    refreshSession.mockResolvedValueOnce(reply);
+    await read(ended);
+    expect(signOutOfSupabase).not.toHaveBeenCalled();
+    expect(wasEnded()).toBe(false);
+  });
+});
 
 describe('SESS-01: what the Supabase client is told', () => {
   it('turns "too many requests" on a refresh into "try later", and waits before asking again', async () => {

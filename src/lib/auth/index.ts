@@ -20,4 +20,5 @@ export {
   type AuthUser,
 } from './session';
 export { MfaError, assuranceLevel, startTotpSetup, verifiedTotpFactor, verifyTotp, type Assurance, type TotpSetup } from './mfa';
+export { wasEnded } from './storage';
 export { GOOGLE_SCRIPT, googleClientId, loadGoogleScript, makeNonce, type GoogleId } from './googleButton';

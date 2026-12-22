@@ -75,6 +75,13 @@ export function honourOldChoice(key: string): void {
   }, undefined);
 }
 
+/** In sessionStorage: this tab's sign-in was ended from somewhere else, so the sign-in page says so. */
+const ENDED = 'wmt.signed-out-elsewhere';
+export function noteEnded(ended: boolean): void {
+  attempt(() => (ended ? store('session')?.setItem(ENDED, '1') : store('session')?.removeItem(ENDED)), undefined);
+}
+export const wasEnded = (): boolean => attempt(() => store('session')?.getItem(ENDED) === '1', false);
+
 /** Is a sign-in saved on this device? The Supabase client removes it only when it has really ended. */
 /** Where the member's session is saved (supabase.ts uses it). */
 export const AUTH_STORAGE_KEY = 'wmt-auth';
@@ -92,6 +99,12 @@ export function savedAccess(now = Date.now()): { token: string; userId: string }
     if (!saved?.access_token || !saved.user?.id || !saved.expires_at || saved.expires_at * 1000 < now + 60_000) return null;
     return { token: saved.access_token, userId: saved.user.id };
   }, null);
+}
+
+/** The saved sign-in's access token, good or not. */
+export function savedToken(key: string): string | null {
+  const raw = authStorage.getItem(key);
+  return attempt(() => (JSON.parse(raw ?? 'null') as { access_token?: string } | null)?.access_token ?? null, null);
 }
 
 /** Whose sign-in is saved on this device, whether or not its token is still good. */

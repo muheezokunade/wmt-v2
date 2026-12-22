@@ -2,8 +2,8 @@ import type { AuthError as SupabaseAuthError, Session } from '@supabase/supabase
 import { clearDraft, sendBeforeLeaving } from '../journalQueue';
 import { doneLeaving, stopPushEverywhere, stopPushHere } from '../pushOff';
 import { isSignInSaved, supabase } from '../supabase';
-import { letSignInGo } from './fetch';
-import { endsWithTheApp, savedUserId, setStaySignedIn } from './storage';
+import { letSignInGo, onSignInEnded } from './fetch';
+import { AUTH_STORAGE_KEY, endsWithTheApp, noteEnded, savedToken, savedUserId, setStaySignedIn } from './storage';
 import { captchaToken } from './turnstile';
 
 /**
@@ -158,6 +158,7 @@ export async function signOut(): Promise<void> {
     letSignInGo(false);
   }
   if (leaving && shared) clearDraft(leaving);
+  noteEnded(false);
   setStaySignedIn(true);
 }
 
@@ -183,6 +184,7 @@ export async function signOutEverywhere(): Promise<void> {
     doneLeaving();
   }
   if (leaving && shared) clearDraft(leaving);
+  noteEnded(false);
   setStaySignedIn(true);
 }
 
@@ -209,11 +211,35 @@ export type SessionNow = AuthUser | 'reconnecting' | null;
 /** A refresh this slow gets a screen that says so, instead of a blank one. */
 export const SLOW_MS = 4000;
 
+let asking = false;
+/**
+ * The database says this sign-in was ended somewhere else. Supabase Auth is asked to renew it, and only if that is refused
+ * too does the sign-in go. The client alone would keep it until its access token runs out, up to an hour later. If Auth
+ * can't be reached, is busy, or says the sign-in is fine, nothing here is lost.
+ */
+async function endedElsewhere(): Promise<void> {
+  if (asking) return;
+  asking = true;
+  const which = savedToken(AUTH_STORAGE_KEY);
+  try {
+    const { error } = await supabase().auth.refreshSession();
+    // 'AuthApiError' is Auth's own no. And she may have signed in again meanwhile.
+    if (error?.name !== 'AuthApiError' || savedToken(AUTH_STORAGE_KEY) !== which) return;
+    noteEnded(true);
+    await supabase().auth.signOut({ scope: 'local' });
+  } catch {
+    // Not reached. The next answer from the database asks again.
+  } finally {
+    asking = false;
+  }
+}
+
 /**
  * Calls back with the signed-in user (or null) at once (Supabase's INITIAL_SESSION event)
  * and on every change. Returns an unsubscribe.
  */
 export function watchUser(callback: (now: SessionNow) => void): () => void {
+  onSignInEnded(() => void endedElsewhere());
   // With no connection the client keeps trying for up to 30 seconds before it says anything, then says "nobody".
   // Either way the sign-in is still saved; it is removed only when it has really ended.
   const slow = window.setTimeout(() => {
