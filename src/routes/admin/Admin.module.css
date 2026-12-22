@@ -171,3 +171,11 @@
 .sheetAct { margin-top: 14px; }
 .dangerBtn { background: var(--danger) !important; color: #ffffff !important; }
 :global(html:is([data-look="dawn"], [data-look="dusk"])) .dangerBtn { background: var(--look-danger-badge) !important; }
+
+/* N-109: a family's two buttons, and the forms they open. */
+.cardActs { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.form { display: grid; gap: 6px; }
+.form > label { margin-top: 8px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.form > :last-child { margin-top: 12px; }
+.form .hint { margin: 0; }
+.hint { margin: 6px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--ink-muted); }
