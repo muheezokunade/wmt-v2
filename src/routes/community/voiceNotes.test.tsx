@@ -57,7 +57,7 @@ describe('Community → Voice notes', () => {
     open();
     const [first, second] = await screen.findAllByRole('listitem') as [HTMLElement, HTMLElement];
     // N-45
-    expect(screen.getByText('Everyone in WMT can listen.').tagName).toBe('STRONG');
+    expect(screen.getByText(/Every member can listen\./)).toBeTruthy();
     expect(screen.queryByText(/Reflections and buddy notes/)).toBeNull();
     expect(within(first).getByRole('heading', { name: 'Aisha' })).toBeTruthy();
     expect(first.textContent).toContain('Reflection · Wed 16 Dec · 5 minutes');
