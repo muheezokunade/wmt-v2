@@ -131,6 +131,6 @@ describe('A season (G-02 slice 2)', () => {
     expect(await screen.findByText('You finished the season on track.')).toBeTruthy();
     expect(screen.getByText('YOUR FINAL POINTS')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Share my season' }));
-    await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'AUTUMN SEASON · COMPLETE', value: '910', unit: 'pts', line: 'points. 2nd in all of WMT.' }), expect.anything()));
+    await waitFor(() => expect(drawShareCard).toHaveBeenCalledWith(expect.objectContaining({ label: 'AUTUMN SEASON · COMPLETE', value: '910', unit: 'pts', line: '2nd in all of WMT.' }), expect.anything()));
   });
 });
