@@ -12,6 +12,8 @@ export type MyShareCards = {
   giving?: { month: string; total_kobo: string; givers: number } | null;
   /** It couldn't be read, so "off" is not known to be true. */
   failed?: boolean;
+  /** Not known yet. */
+  loading?: boolean;
 };
 const OFF: MyShareCards = { on: false, worship_hidden: false };
 
@@ -28,7 +30,7 @@ export function useMyShareCards(spaceId: string, userId: string | null | undefin
       return error || !data ? { ...OFF, failed: Boolean(error) } : (data as MyShareCards);
     },
   });
-  return query.data ?? (notLoaded(query) ? { ...OFF, failed: true } : OFF);
+  return query.data ?? (notLoaded(query) ? { ...OFF, failed: true } : query.isLoading ? { ...OFF, loading: true } : OFF);
 }
 
 export async function setWorshipCardsHidden(userId: string, hidden: boolean): Promise<void> {

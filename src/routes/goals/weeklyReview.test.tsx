@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as weekly from '../../lib/weeklyReview';
@@ -55,6 +55,37 @@ describe('weekly review helpers (G-WR)', () => {
 });
 
 describe('Weekly review on Goals (G-WR)', () => {
+  it('N-09: comes in together with the goals, not after them', async () => {
+    let answer!: (review: weekly.WeeklyReview) => void;
+    const view = renderApp('/goals');
+    void view.queryClient.fetchQuery({ queryKey: KEY, queryFn: () => new Promise<weekly.WeeklyReview>((resolve) => { answer = resolve; }) });
+    view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), [GOAL]);
+    view.queryClient.setQueryData(goalProgressKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), new Map([['g1', 12]]));
+    await waitFor(() => expect(view.container.querySelector('[aria-busy="true"]')).toBeTruthy());
+    expect(screen.queryByText("Read Qur'an")).toBeNull();
+    act(() => answer(OPEN));
+    expect(await screen.findByText("Read Qur'an")).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Start my review' })).toBeTruthy();
+  });
+
+  it('N-09: a review that doesn’t answer holds the goals up for a second, no longer', async () => {
+    const view = renderApp('/goals');
+    void view.queryClient.fetchQuery({ queryKey: KEY, queryFn: () => new Promise<weekly.WeeklyReview>(() => {}) });
+    view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), [GOAL]);
+    view.queryClient.setQueryData(goalProgressKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), new Map([['g1', 12]]));
+    expect(await screen.findByText("Read Qur'an")).toBeTruthy();
+  });
+
+  it('N-09: a review that can’t be read leaves the goals on the screen', async () => {
+    const view = renderApp('/goals');
+    void view.queryClient.fetchQuery({ queryKey: KEY, queryFn: () => Promise.reject(new Error('no')) }).catch(() => undefined);
+    view.queryClient.setQueryData(goalsKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), [GOAL]);
+    view.queryClient.setQueryData(goalProgressKey(TEST_SPACE.id, TEST_USER.id, '2027-03-01'), new Map([['g1', 12]]));
+    const goal = await screen.findByText("Read Qur'an");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(goal.isConnected).toBe(true);
+  });
+
   it('shows nothing while the Space has it switched off, and says when the month review opens (N-38)', async () => {
     goalsTab({ enabled: false });
     expect(await screen.findByText('Your March review opens Mon 29 Mar.')).toBeTruthy();
