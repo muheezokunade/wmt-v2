@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet, VoiceNotePlayer } from '../../components/ui';
+import { EmptyState, LoadError, Button, HoldButton, ScreenSkeleton, Sheet } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { notLoaded } from '../../lib/loaded';
 import { formatDuration } from '../../components/ui/constants';
 import { PlayIcon } from '../../components/ui/icons';

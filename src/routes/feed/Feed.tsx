@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, ButtonLink, EmptyState, POST_KINDS, PostCard, REACTION_PATHS, Sheet } from '../../components/ui';
+import { Button, ButtonLink, EmptyState, POST_KINDS, REACTION_PATHS, Sheet } from '../../components/ui';
+import { PostCard } from '../../components/ui/PostCard';
 import { initials } from '../../lib/families';
 import { postMeta, type FeedPost } from '../../lib/postMeta';
 import {

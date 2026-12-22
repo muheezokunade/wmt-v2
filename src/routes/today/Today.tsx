@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { InstallCard } from '../../app/InstallCard';
@@ -20,8 +20,7 @@ import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } fr
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
 import { useShareCard } from '../../components/useShareCard';
-import { addDays, myDays } from '../../lib/cardData';
-import { STREAK_MILESTONES, perfectDayCard, streakCard } from '../../lib/shareCard';
+import { addDays, myDays, STREAK_MILESTONES } from '../../lib/cardData';
 import { flushTicks, pendingFor, queueTick, unsavedFor } from '../../lib/ticks';
 import { holdUpdates } from '../../app/appUpdate';
 import { clockIn, hoursIn, missedLine, myDayKey, score, taskHour, taskWhen, useMustRule, useMyDay, useMyTomorrow, type DayTask, type MyDay, type PrayerHours, liveXp } from '../../lib/today';
@@ -32,7 +31,6 @@ import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
 import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
-import { BeltSheet } from './BeltSheet';
 import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
 import { PlaceActionsCard } from './PlaceActionsCard';
@@ -46,6 +44,11 @@ import { useTaskTargets } from '../../lib/actionTarget';
 import type { Anchor } from '../../lib/goals';
 import s from './Today.module.css';
 import { useUnreadCount } from '../../lib/inbox';
+
+/** The share cards' own code comes when one is asked for, not with every opening of Today. */
+const shareCards = () => import('../../lib/shareCard');
+/** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
+const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
 
 /**
  * Today (07 C1, C2; canvas "Today (chosen)"): the day as an arc with the percentage, streak, XP
@@ -502,7 +505,7 @@ export function Component() {
   // CARD-02: something worth sharing, as a card for WhatsApp status.
   // Once the day has closed, only the close says it was perfect: something overdue can make a fully ticked day a missed one.
   if (data.result ? data.result.status === 'perfect' : sc.perfect) {
-    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
+    cards.push({ id: 'share-perfect', text: 'Perfect day, alhamdulillah. Share it?', action: { label: 'Share', onClick: () => share(async () => (await shareCards()).perfectDayCard(data.day, done || total, { streak: data.stats.streak, xp: data.stats.xp })) } });
   }
   if (STREAK_MILESTONES.includes(data.stats.streak)) {
     cards.push({
@@ -511,7 +514,7 @@ export function Component() {
       action: { label: 'Share', onClick: () => share(async () => {
         const { streak, xp, best_streak: best } = data.stats;
         // Twice the streak reaches its first day, with the days off in between.
-        return streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
+        return (await shareCards()).streakCard(streak, await myDays(space.id, userId, addDays(data.day, -2 * streak - 14), data.day), { xp, best });
       }) },
     });
   }
@@ -985,15 +988,17 @@ export function Component() {
 
         {/* One sheet at a time: a promotion waits while a tick is being confirmed. */}
         {myBelt.data?.unseen && !confirm && !timeFor && (
-          <BeltSheet
-            belt={myBelt.data.unseen.belt}
-            me={{ spaceId: space.id, userId, day: data.day, xp: data.stats.xp }}
-            onDone={() => {
-              const seen = myBelt.data?.unseen?.belt;
-              if (userId) queryClient.setQueryData(myBeltKey(space.id, userId), { ...myBelt.data, unseen: null });
-              if (seen) void markBeltSeen(space.id, seen).catch(() => undefined);
-            }}
-          />
+          <Suspense fallback={null}>
+            <BeltSheet
+              belt={myBelt.data.unseen.belt}
+              me={{ spaceId: space.id, userId, day: data.day, xp: data.stats.xp }}
+              onDone={() => {
+                const seen = myBelt.data?.unseen?.belt;
+                if (userId) queryClient.setQueryData(myBeltKey(space.id, userId), { ...myBelt.data, unseen: null });
+                if (seen) void markBeltSeen(space.id, seen).catch(() => undefined);
+              }}
+            />
+          </Suspense>
         )}
         {cardSheet}
       </div>
