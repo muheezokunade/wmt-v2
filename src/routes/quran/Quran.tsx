@@ -2,13 +2,14 @@ import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { LoadError, Button, SubHeader } from '../../components/ui';
+import { LoadError, Button, ButtonLink, SubHeader } from '../../components/ui';
 import { useQuran, useQuranCircle, writeQuran, type QuranWrite } from '../../lib/quran';
 import { useReaderPlace } from '../../lib/quranReaderPlace';
 import { useRevisionAyahs } from '../../lib/quranAyah';
 import { shareCardsKey, useMyShareCards } from '../../lib/shareCards';
 import { CircleChecks, CircleList, CircleWorkspace } from './Circle';
-import { QuranPersonal, QuranRevision } from './Personal';
+import { QuranPersonal } from './Personal';
+import { QuranRevision } from './Revision';
 import s from './Quran.module.css';
 
 const SPACE_ACTIONS = new Set(['save_quran_profile', 'log_quran_pages', 'log_quran_hifdh', 'create_quran_circle']);
@@ -53,7 +54,10 @@ export function Quran({ screen = 'overview' }: { screen?: 'overview' | 'revision
   if (screen === 'recitation') return <>
     <SubHeader title="Recitation check" subline={circle?.name} backTo={quranPath()} />
     <div className={s.body}>
-      {!circle || circle.role === 'member' ? <p>This screen is for assigned checkers.</p>
+      {!circle || circle.role === 'member' ? <div className={s.block}>
+          <p>Only circle checkers use this screen.</p>
+          <ButtonLink variant="secondary" to={quranPath()}>Back to Qur’an</ButtonLink>
+        </div>
         : notLoaded(details) ? <LoadError what="the recitations" reads={[details]} />
           : details.data ? <CircleChecks circle={circle} details={details.data} user={quran.user} save={save} />
             : <p role="status">Loading recitations…</p>}

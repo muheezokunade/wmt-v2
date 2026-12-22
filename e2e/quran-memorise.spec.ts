@@ -6,7 +6,7 @@ test('practises one ayah or word at a time from the revision bank and circle', a
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
 
   await page.goto('/dev/quran/revision', { waitUntil: 'domcontentloaded' });
-  await page.getByRole('link', { name: /Ayah 1:2/ }).click();
+  await page.getByRole('link', { name: /Al-Fatihah, ayah 2/ }).click();
   const ayah = page.getByRole('listitem', { name: 'Al-Fatihah, ayah 2' });
   await expect(ayah.locator('[lang="ar"]')).toHaveCount(0);
   await ayah.getByRole('button', { name: 'Reveal Al-Fatihah, ayah 2' }).click();
@@ -26,4 +26,19 @@ test('practises one ayah or word at a time from the revision bank and circle', a
   await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('N-64: revise a portion on its ayat, then say how firm it felt', async ({ page }) => {
+  await page.goto('/dev/quran/revision');
+  await page.getByRole('link', { name: /^Start with Al-Mulk/ }).click();
+  await expect(page).toHaveURL(/memorise\?portion=67.*log=/);
+  await page.goto('/dev/quran/memorise?portion=1:2-3&from=revision&log=p1'); // the ayat this preview has
+  const finished = page.getByRole('region', { name: 'When you’ve finished' });
+  await finished.getByRole('radio', { name: 'Very firm' }).check();
+  const sizes = await finished.locator('label:has([type="radio"])').evaluateAll((all) => all.map((el) => { const box = el.getBoundingClientRect(); return Math.min(box.width, box.height); }));
+  expect(sizes).toHaveLength(5);
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+  await finished.getByRole('button', { name: 'Log revision' }).click();
+  await expect(finished.getByRole('status')).toContainText('Revision logged.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

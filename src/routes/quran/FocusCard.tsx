@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { Button } from '../../components/ui';
+import { ayahName } from '../../lib/surahNames';
 import type { MushafPage, MushafVerse, ReaderSettings } from '../../lib/quranReader';
 import { ReaderText } from './ReaderText';
 import { Field, QuranForm } from './QuranForms';
@@ -78,7 +79,7 @@ export function FocusCard({ page, verse, settings, actions, onSwipe, preview }: 
     }
   }
 
-  return <section className={s.card} aria-label={'Ayah ' + verse.key}>
+  return <section className={s.card} aria-label={ayahName(verse.key)}>
     <div className={s.swipe} onPointerDown={(event) => {
       if (event.isPrimary) {
         pointer.current = { x: event.clientX, y: event.clientY };

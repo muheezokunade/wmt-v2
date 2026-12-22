@@ -1,9 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { juzAt, revisionBank } from '../../lib/quran';
+import { CircleChecks } from './Circle';
 import { QuranPersonal } from './Personal';
+import { QuranRevision } from './Revision';
 
 afterEach(cleanup);
 
@@ -46,6 +48,50 @@ it('shows the exact place and lists bookmarked ayat on Grow', () => {
     focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0,
   }} place={{ reader_page: 11, reader_ayah: '2:71', reader_bookmarks: { '2:255': 42, '2:71': 11 } }} /></MemoryRouter>);
   expect(screen.getByRole('link', { name: 'Continue from 2:71' }).getAttribute('href')).toBe('/grow/quran/read');
-  expect(screen.getByRole('link', { name: 'Ayah 2:255 · Page 42' }).getAttribute('href'))
+  expect(screen.getByRole('link', { name: 'Al-Baqarah, ayah 255 · Page 42' }).getAttribute('href'))
     .toBe('/grow/quran/read?bookmark=2%3A255');
+});
+
+const progress = { today: '2026-12-22', start_page: 1, page: 11, month_pages: 10, monthly_goal: 60, today_pages: 0,
+  focus: '', unit: 'ayat', target: 30, memorised: 0, streak: 0 };
+const memorised = { day: '2026-12-01', units: 3, unit: 'ayat', firmness: 3, revises: null };
+
+it('N-64: Revision starts with the longest overdue portion, and logs one the Mushaf can’t open where it stands', async () => {
+  const user = userEvent.setup();
+  const save = vi.fn(async () => undefined);
+  render(<MemoryRouter><QuranRevision progress={progress} user="me" save={save} logs={[
+    { ...memorised, id: 'a', portion: 'Al-Mulk 10–12' }, { ...memorised, id: 'b', portion: 'The first half', day: '2026-11-20' },
+    { ...memorised, id: 'c', portion: 'Al-Mulk 1–9', day: '2026-12-22' },
+  ]} /></MemoryRouter>);
+  expect(screen.getByRole('link', { name: /Al-Mulk 10–12.*Strength 3 of 5.*Due today/ }).getAttribute('href'))
+    .toBe('/grow/quran/memorise?portion=67%3A10-12&from=revision&log=a');
+  expect(screen.getByRole('link', { name: /Al-Mulk 1–9.*Next 23 Dec/ })).toBeTruthy();
+  expect(screen.queryByLabelText('Portion revised')).toBeNull(); // no standing form
+  await user.click(screen.getByRole('button', { name: 'Start with The first half' }));
+  const sheet = within(screen.getByRole('dialog', { name: 'The first half' }));
+  expect(sheet.getByRole('button', { name: 'Log revision' })).toHaveProperty('disabled', true);
+  await user.click(sheet.getByRole('radio', { name: 'Firm' }));
+  await user.click(sheet.getByRole('button', { name: 'Log revision' }));
+  expect(save).toHaveBeenCalledWith('log_quran_hifdh', { p_id: expect.any(String) as string, p_revises: 'b', p_day: '2026-12-22', p_firmness: 4, p_portion: '', p_units: 1, p_unit: 'ayat' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('Revision logged: The first half.');
+});
+
+it('N-71: an empty Revision says so once, and lets them log what they’ve memorised there', async () => {
+  const user = userEvent.setup();
+  render(<MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[]} /></MemoryRouter>);
+  expect(screen.getByText('Nothing to revise yet')).toBeTruthy();
+  expect(screen.queryByText(/caught up|No portions/)).toBeNull();
+  expect(screen.queryByText('Recent revision')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Log memorisation' }));
+  expect(within(screen.getByRole('dialog', { name: 'Log memorisation' })).getByLabelText('Portion memorised')).toBeTruthy();
+});
+
+it('N-73: a waiting recitation says what to do and opens the portion', () => {
+  render(<MemoryRouter><CircleChecks user="me" save={vi.fn()} circle={{ id: 'c', name: 'Circle', goal: '', role: 'checker' }} details={{
+    members: [{ user_id: 'y', first_name: 'Yusuf', member_status: 'active', member_role: 'member', pages: 0, goal_done: false }],
+    checks: [{ id: 'k', member_id: 'y', checker_id: 'me', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }], meetings: [], notes: [],
+  }} /></MemoryRouter>);
+  expect(screen.getByText('Listen to Yusuf recite this portion, then rate it.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Open Al-Mulk 10–12' }).getAttribute('href')).toMatch(/^\/grow\/quran\/read\?page=56\d&ayah=67:10$/);
 });

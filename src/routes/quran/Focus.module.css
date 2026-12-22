@@ -17,6 +17,7 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
+.goal h1 { font-size: 1.25rem; line-height: 1.625rem; } /* P-30: a card's heading, under the page's title */
 .goal h1,
 .summary h1,
 .focus p { margin: 0; }

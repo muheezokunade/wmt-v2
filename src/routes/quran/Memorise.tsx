@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { SubHeader, Tabs, TextButton } from '../../components/ui';
+import { LoadError, SubHeader, Tabs, TextButton } from '../../components/ui';
+import { notLoaded } from '../../lib/loaded';
+import { useQuran, writeQuran } from '../../lib/quran';
 import { readerPage } from '../../lib/quranIndex';
 import { practicePortion, type PracticeRange } from '../../lib/quranMemorise';
 import { readerContent, type MushafPage, type MushafVerse } from '../../lib/quranReader';
 import { ayahName, mushafNumber, surahName } from '../../lib/surahNames';
 import { PageProblem } from './PageProblem';
 import { PageTurn } from './PageTurn';
+import { LogRevision } from './Revision';
 import './Reader.module.css';
 import './quranFont.css';
 import s from './Memorise.module.css';
@@ -44,10 +47,12 @@ function PracticeAyah({ verse, byWord, shown, onToggle }: {
   </li>;
 }
 
-export function Memorise({ initialPage, range, backTo, load = readerContent }: {
+export function Memorise({ initialPage, range, backTo, after, load = readerContent }: {
   initialPage: number;
   range?: PracticeRange | null;
   backTo: string;
+  /** N-64: what to do once the last page of the portion is up: log the revision. */
+  after?: ReactNode;
   load?: typeof readerContent;
 }) {
   const [page, setPage] = useState(initialPage);
@@ -100,15 +105,30 @@ export function Memorise({ initialPage, range, backTo, load = readerContent }: {
       </section>)}
       <PageTurn page={page} label="Practice pages" onNext={page < (range?.lastPage ?? 604) ? turn(page + 1) : null}
         onPrevious={page > (range?.firstPage ?? 1) ? turn(page - 1) : null} />
+      {after && page === (range?.lastPage ?? page) && all.length > 0 && <section className={s.card + ' ' + s.after} aria-label="When you’ve finished">{after}</section>}
     </div>
   </>;
 }
 
+/** The portion being revised, from the member's own bank, with the question to answer once it's done. */
+function AfterRevision({ id }: { id: string }) {
+  const quran = useQuran();
+  const cache = useQueryClient();
+  if (notLoaded(quran)) return <LoadError what="your revision bank" reads={[quran]} />;
+  const log = quran.data?.logs.find((item) => item.id === id && !item.revises);
+  if (!quran.data || !log) return null;
+  return <LogRevision log={log} today={quran.data.progress.today} save={async (action, args) => {
+    await writeQuran(action, { ...args, p_space: quran.space });
+    await cache.invalidateQueries({ queryKey: ['quran', quran.space, quran.user] });
+  }} />;
+}
+
 export function Component() {
   const [search] = useSearchParams();
+  const log = search.get('log');
   const range = practicePortion(search.get('portion') ?? '');
   const page = range?.firstPage ?? readerPage(search.get('page')) ?? 1;
   const back = search.get('from') === 'revision' ? '/grow/quran/revision' : search.get('from') === 'reader'
     ? '/grow/quran/read' : '/grow/quran';
-  return <Memorise key={search.toString()} initialPage={page} range={range} backTo={back} />;
+  return <Memorise key={search.toString()} initialPage={page} range={range} backTo={back} after={log && <AfterRevision id={log} />} />;
 }

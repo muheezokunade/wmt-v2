@@ -155,18 +155,25 @@ export function CircleList({ circles, onSelect, save }: { circles: QuranCircle[]
 
 const recitationRating = ['Waiting', 'Poor', 'Manageable', 'Strong · passed'];
 
-export function CircleChecks({ circle, details, user, save }: {
-  circle: QuranCircle; details: CircleDetails; user: string; save: QuranWrite;
+export function CircleChecks({ circle, details, user, save, readerTo = '/grow/quran/read' }: {
+  circle: QuranCircle; details: CircleDetails; user: string; save: QuranWrite; readerTo?: string;
 }) {
   const members = details.members.filter((m) => m.member_status === 'active');
   const checkers = members.filter((m) => m.member_role !== 'member');
   const waiting = details.checks.filter((check) => check.checker_id === user && check.rating === null);
   const admin = circle.role === 'facilitator' || circle.role === 'deputy';
   const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
+  /** The portion in the reader, to follow along. */
+  const openIn = (portion: string) => {
+    const range = practicePortion(portion);
+    return range && <TextLink to={readerTo + '?page=' + range.firstPage + '&ayah=' + range.surah + ':' + range.first}>Open {portion}</TextLink>;
+  };
   return <>
-    <h2>{waiting.length} {waiting.length === 1 ? 'recitation' : 'recitations'} waiting for you</h2>
+    <h2 className={s.waiting}>{waiting.length} {waiting.length === 1 ? 'recitation' : 'recitations'} waiting for you</h2>
     {details.checks.filter((check) => check.checker_id === user).map((check) => <div key={check.id} className={s.block}>
-      <Row title={check.portion} subline={'Reciting · ' + name(check.member_id)} value={recitationRating[check.rating ?? 0]} />
+      <Row title={check.portion} subline={'Reciting · ' + name(check.member_id)} value={check.rating === null ? <span className={s.chip}>Waiting</span> : recitationRating[check.rating]} />
+      {check.rating === null && <p>Listen to {name(check.member_id)} recite this portion, then rate it.</p>}
+      {check.rating === null && openIn(check.portion)}
       {check.feedback && <p>{check.feedback}</p>}
       {check.rating === null && <QuranForm button="Save recitation rating" save={(data) => save('complete_quran_check', {
         p_check: check.id, p_rating: Number(readForm(data, 'rating')), p_feedback: readForm(data, 'feedback'),

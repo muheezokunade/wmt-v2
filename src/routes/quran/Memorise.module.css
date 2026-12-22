@@ -14,6 +14,8 @@
 .surah { margin: 0; padding-top: 14px; font-size: var(--fs-row); font-weight: 600; }
 .list { list-style: none; margin: 0; padding: 0; }
 
+.after { padding-block: 16px; }
+
 /* The number is on the right, where the line of Arabic starts. */
 .ayah { display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 10px; padding-block: 8px; }
 .ayah + .ayah { border-top: 1px solid var(--line); }
@@ -53,3 +55,4 @@
   border-radius: var(--look-card-radius, var(--radius-button));
   box-shadow: inset 0 0 0 1px var(--look-card-border), var(--look-card-shadow);
 }
+:global(html:is([data-look="dawn"], [data-look="dusk"])) .after { padding: 1rem .875rem; }
