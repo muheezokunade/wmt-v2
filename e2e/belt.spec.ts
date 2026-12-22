@@ -24,7 +24,7 @@ test.describe('Belts, signed in', () => {
     await page.getByRole('radio').first().click();
     await page.getByLabel('One thing you are grateful for').fill('Showing up today.');
     await page.getByRole('button', { name: 'Close my day' }).click();
-    await expect(page.getByText('JazakAllahu khayran for showing up today.')).toBeVisible();
+    await expect(page.getByText('Jazaakumullahu khayran for showing up today.')).toBeVisible();
 
     // At once: the next screen the member sees is the Green belt celebration.
     await page.getByRole('link', { name: 'Back to Today' }).click();

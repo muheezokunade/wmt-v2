@@ -36,7 +36,7 @@ export function SeasonsPreview() {
   const [client] = useState(() => {
     const qc = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
     qc.setQueryData(profileKey(USER.id), { id: USER.id, first_name: 'Amina', gender: 'sister', time_zone: 'Africa/Lagos', deletion_requested_at: null, created_at: '' });
-    qc.setQueryData(seasonsKey(SPACE.id), [NOW, OLD]);
+    qc.setQueryData(seasonsKey(SPACE.id), new URLSearchParams(window.location.search).has('empty') ? [] : [NOW, OLD]);
     qc.setQueryData(standingsKey(NOW.id), standings(NOW, false));
     qc.setQueryData(standingsKey(OLD.id), standings(OLD, true));
     qc.setQueryData(leaderboardKey(USER.id), false);

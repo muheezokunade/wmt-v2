@@ -36,10 +36,14 @@ function PostText({ text }: { text: string }) {
     if (open || !el) return;
     const measure = () => setLong(el.scrollHeight > el.clientHeight + 2);
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    // On a slow connection the font arrives after the words. The lines then break elsewhere while the box keeps its size.
+    document.fonts?.addEventListener?.('loadingdone', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    return () => {
+      document.fonts?.removeEventListener?.('loadingdone', measure);
+      observer?.disconnect();
+    };
   }, [open, text]);
   return (
     <div className={s.textWrap}>
@@ -89,7 +93,7 @@ export function PostCard(p: PostCardProps) {
       <div className={s.counts}>
         <span className={s.countLeft}>
           <span className={s.kindDot} aria-hidden="true"><ActionIcon d={REACTION_PATHS[k.icon]} filled={k.icon !== 'check'} /></span>
-          <span className={s.count}>{reactionLine(p.kind, count, p.reacted)}</span>
+          <span>{reactionLine(p.kind, count, p.reacted)}</span>
         </span>
         {p.replyCount !== undefined && p.replyCount > 0 && (
           <button type="button" className={s.commentsCount} onClick={p.onViewReplies}>

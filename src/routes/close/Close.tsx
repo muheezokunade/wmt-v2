@@ -104,6 +104,10 @@ function CloseDay({ userId }: { userId: string | null }) {
   const prompt = promptFor(d.day, offset);
   const now = new Date();
   const lock = clockIn(d.time_zone, new Date(d.lock_at));
+  // M-12: an empty form closes nothing. One answer is enough, and a recording counts.
+  const answered = Boolean(mood !== null || gratitude.trim() || reflection.trim() || voiceId || (mode === 'record' && (voiceState.recording || voiceState.unsent)));
+  // M-12: closing saves the entry; the day itself stays open until its lock.
+  const saved = done < d.tasks.length && now < new Date(d.lock_at) ? `Saved. You can still tick until ${lock}.` : 'Saved.';
   const dateLine = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${d.day}T12:00:00Z`));
   const timeLine = clockIn(d.time_zone, now).toUpperCase();
 
@@ -169,15 +173,15 @@ function CloseDay({ userId }: { userId: string | null }) {
         <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
         <div className={`${s.body} ${s.done}`}>
           <div data-sky-end="" ref={skyEnd}>
-            <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
+            <h2 className={s.doneTitle}>Jazaakumullahu khayran for showing up today.</h2>
             <p className={s.doneLine} role="status">
               {offlineOn && closed.offline && closed.inMemory
                 ? "Not sent yet, and not saved on this phone. Keep WMT open until you're back online."
                 : closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."
                 : closed.streak
-                  ? `${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude`
-                  : 'Your day is closed.'}
+                  ? `${saved} ${closed.streak} day${closed.streak === 1 ? '' : 's'} of gratitude.`
+                  : saved}
             </p>
             <ButtonLink to="/today" block>
               Back to Today
@@ -301,7 +305,8 @@ function CloseDay({ userId }: { userId: string | null }) {
         {/* UI audit finding 30: past entries sit behind a row, and Close my day stays in reach.
             TH-01: the button comes before Past entries, as in the designs. */}
         <div className={s.actions}>
-          <Button className={s.closeButton} block disabled={closing} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
+          {!answered && <p className={s.hint} id="close-hint">Answer at least one question to close your day.</p>}
+          <Button className={s.closeButton} block disabled={closing || !answered} aria-describedby={answered ? undefined : 'close-hint'} progress={tick.done ? 'done' : closing ? 'busy' : undefined} onClick={() => {
             setClosing(true);
             void close().then(() => tick.flash()).catch(() => setError('Something went wrong. Your entry is saved on this phone.')).finally(() => setClosing(false));
           }}>

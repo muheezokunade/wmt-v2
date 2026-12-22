@@ -1,6 +1,7 @@
 .body {
   padding: 0 var(--page-x) 24px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* A long line inside can't push the page wider than a phone when the text is large. */
   gap: 16px;
   overflow-wrap: anywhere;
 }
@@ -268,7 +269,7 @@
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
-.startTop { display: flex; align-items: center; gap: 10px; }
+.startTop { display: flex; align-items: center; gap: 10px; container-type: inline-size; }
 .startAvatar {
   width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
   background: var(--look-primary, var(--ink)); color: var(--look-primary-ink, var(--surface)); font-size: .875rem; font-weight: 700;
@@ -279,9 +280,12 @@
   background: var(--look-secondary, var(--surface)); color: var(--ink-muted); font: inherit; font-size: .9375rem; cursor: pointer;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* Large text (16rem is under 512 px at 200%): the prompt goes on to a second line instead of being cut. */
+@container (max-width: 16rem) { .startBox { padding-block: 8px; border-radius: 1.5rem; line-height: 1.25; white-space: normal; } }
 .startMore { width: var(--tap); height: var(--tap); flex: none; padding: 0; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 6px; }
+.quick { display: flex; flex-wrap: wrap; margin-top: 6px; }
 .quickButton {
+  flex: 1 1 0; min-width: max-content;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding: 0 4px;
   border: 0; border-radius: var(--radius-button); background: transparent; color: var(--ink-soft); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer;
 }
