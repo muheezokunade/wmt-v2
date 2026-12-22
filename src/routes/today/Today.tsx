@@ -29,7 +29,6 @@ import { inZone, isFriday, prayersFor, toHours, usePrayerTimes, type PrayerTimes
 import { usePrayerPlace } from '../../lib/prayerLocation';
 import { WatchHow } from '../../components/HowTo';
 import type { HowToId } from '../../lib/howto';
-import { UseMyLocation } from '../../components/UseMyLocation';
 import { useProfile } from '../../lib/you';
 import { DayArc } from './DayArc';
 import { TickSheet } from './TickSheet';
@@ -48,6 +47,8 @@ import { useUnreadCount } from '../../lib/inbox';
 const shareCards = () => import('../../lib/shareCard');
 /** So does the sheet for an action's time, when its time is tapped (openTime). */
 const timeSheet = () => import('../../components/ActionTimeSheet');
+/** Only for someone with no city yet: the link under it works without it. */
+const UseMyLocation = lazy(() => import('../../components/UseMyLocation').then((m) => ({ default: m.UseMyLocation }), () => ({ default: (() => null) as unknown as typeof import('../../components/UseMyLocation').UseMyLocation })));
 const ActionTimeSheet = lazy(() => timeSheet().then((m) => ({ default: m.ActionTimeSheet })));
 /** A new belt opens this by itself. If its file can't be loaded, Today carries on without it and it opens next time. */
 const BeltSheet = lazy(() => import('./BeltSheet').then((m) => ({ default: m.BeltSheet }), () => ({ default: (() => null) as unknown as typeof import('./BeltSheet').BeltSheet })));
@@ -761,7 +762,7 @@ export function Component() {
               {previewSalah && !place && (
                 <div className={s.locationPrompt}>
                   <p className={s.locationPromptText}>See prayer times on your day</p>
-                  {userId && <UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} />}
+                  {userId && <Suspense fallback={<div className={s.locationWait} />}><UseMyLocation userId={userId} method={profile.data?.prayer_method ?? 3} day={data.day} /></Suspense>}
                   <Link to="/you/settings" className={s.cityPrompt}>Or add your city<Chevron /></Link>
                 </div>
               )}
