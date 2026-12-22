@@ -137,7 +137,7 @@ export function Component() {
     try {
       await new Audio(await fileLink(fileId)).play();
     } catch {
-      setNotice("That voice note won't play right now. Check your connection.");
+      setNotice("That voice note won't play right now. Check your connection and try again.");
     }
   }
 

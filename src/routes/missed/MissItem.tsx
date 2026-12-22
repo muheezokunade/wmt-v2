@@ -55,7 +55,7 @@ function SentNote({ fileId }: { fileId: string }) {
   if (link.error instanceof FileError && link.error.reason === 'not_allowed') return <p className={s.sent}>This voice note is private.</p>;
   return (
     <div role="alert">
-      <p className={s.error}>Couldn&apos;t load the voice note. Check your connection and try again.</p>
+      <p className={s.error}>We couldn&apos;t load the voice note. Check your connection and try again.</p>
       <Button variant="secondary" disabled={link.isFetching} onClick={() => void link.refetch()}>Try again</Button>
     </div>
   );
@@ -97,7 +97,7 @@ export function Component() {
           : item.isSuccess ? <p className={s.body}>This item wasn&apos;t found. It may have been dealt with already.</p>
             : <div className={s.body}>
                 {/* Failed, or waiting for a connection. Not "dealt with": it may still be due. */}
-                <p role="alert">Couldn&apos;t load this item. It may still be due. Check your connection and try again.</p>
+                <p role="alert">We couldn&apos;t load this item. It may still be due. Check your connection and try again.</p>
                 <Button variant="secondary" disabled={item.isFetching} onClick={() => void item.refetch()}>Try again</Button>
               </div>}
       </>

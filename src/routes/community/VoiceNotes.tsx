@@ -24,7 +24,7 @@ function Player({ note, label }: { note: SpaceVoiceNote; label: string }) {
       <button type="button" className={s.play} aria-label={`${link.isFetching ? 'Loading' : 'Play'} ${label}`} disabled={link.isFetching} onClick={() => (link.isError ? void link.refetch() : setAsked(true))}>
         <PlayIcon /> {link.isFetching ? 'Loading…' : 'Play'}
       </button>
-      {link.isError && !link.isFetching && <p className={s.error} role="alert">Couldn&apos;t load this voice note. Try again.</p>}
+      {link.isError && !link.isFetching && <p className={s.error} role="alert">We couldn&apos;t load this voice note. Check your connection and try again.</p>}
     </>
   );
 }
@@ -92,7 +92,7 @@ export function VoiceNotes({ spaceId }: { spaceId: string }) {
           ))}
         </ul>
       )}
-      {list.isFetchNextPageError && <p className={s.error} role="alert">Couldn&apos;t load more. Try again.</p>}
+      {list.isFetchNextPageError && <p className={s.error} role="alert">We couldn&apos;t load more. Check your connection and try again.</p>}
       {list.hasNextPage && (
         <Button variant="secondary" block disabled={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>
           {list.isFetchingNextPage ? 'Loading…' : 'Show more'}

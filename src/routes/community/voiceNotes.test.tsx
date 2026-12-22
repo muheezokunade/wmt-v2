@@ -70,7 +70,7 @@ describe('Community → Voice notes', () => {
     expect(fileLink).not.toHaveBeenCalled();
     fileLink.mockRejectedValueOnce(new FileError('network'));
     await user.click(play);
-    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't load this voice note. Try again.");
+    expect((await screen.findByRole('alert')).textContent).toBe("We couldn't load this voice note. Check your connection and try again.");
     await user.click(screen.getByRole('button', { name: /^Play Aisha/ }));
     await waitFor(() => expect(document.querySelector('audio')?.getAttribute('src')).toBe('https://files.example.test/n'));
     expect(screen.queryByRole('alert')).toBeNull();

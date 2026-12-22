@@ -26,7 +26,7 @@ export function Component() {
       <div className={`${s.body} ${s.wide}`}>
         {note && <p className={s.empty}>{note}</p>}
         {!note && !spaces.data && (open.isError || spaces.isError) && (
-          <div role="alert"><p className={s.empty}>Couldn’t load the groups. Check your connection.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
+          <div role="alert"><p className={s.empty}>We couldn’t load the groups. Check your connection and try again.</p><Button onClick={() => { void open.refetch(); void spaces.refetch(); }}>Try again</Button></div>
         )}
         {!note && !spaces.data && !open.isError && !spaces.isError && <ScreenSkeleton label="Loading the groups" hero={false} rows={5} />}
         {spaces.data && !note && (
