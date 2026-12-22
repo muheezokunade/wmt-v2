@@ -170,7 +170,7 @@ export function describe(a: ActionShape): Array<{ key: string; label: string; va
     },
     { key: 'when', label: 'When', value: a.anchor === 'at_time' && a.at_time ? `At ${a.at_time}` : ANCHOR_WORD[a.anchor] },
     { key: 'amount', label: 'Each tick adds', value: String(a.amount) },
-    { key: 'must', label: 'Non-negotiable', value: a.must ? 'Yes (MUST)' : 'No' },
+    { key: 'must', label: 'MUST', value: a.must ? 'Yes' : 'No' },
   ];
 }
 
