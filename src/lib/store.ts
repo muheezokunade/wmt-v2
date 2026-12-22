@@ -41,7 +41,7 @@ export type Order = {
 export type AdminOrder = Order & { id: string; buyer: Buyer | null; note: string | null };
 export type AdminProduct = Product & { shown: boolean };
 export type AdminStore = {
-  open: boolean; products: AdminProduct[]; orders: AdminOrder[];
+  open: boolean; products: AdminProduct[]; orders: AdminOrder[]; delivery: DeliveryOption[];
   /** Paid orders less refunds, newest quarter first. */
   contributed: { total_kobo: number; undecided: number; quarters: Array<{ quarter: string; sales_kobo: number; contributed_kobo: number }> };
 };
@@ -103,6 +103,9 @@ export const orderKey = (code: string) => ['store-order', code] as const;
 export const adminStoreKey = (spaceId: string) => ['admin-store', spaceId] as const;
 
 // Working things out from the catalogue ---------------------------------------------------------------------------
+
+/** The buyer comes for it: an order keeps only its way's name, so its address-or-not is looked up. */
+export const isCollected = (order: { delivery_name: string }, delivery: DeliveryOption[]) => delivery.some((d) => d.name === order.delivery_name && !d.needs_address);
 
 export const isDropped = (product: Product, now = Date.now()) => !product.drop_at || Date.parse(product.drop_at) <= now;
 
