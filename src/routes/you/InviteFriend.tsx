@@ -60,7 +60,7 @@ export function Component() {
         </div>
       )}
       {data && !data.on && (
-        <div className={s.body}><p className={s.muted}>Invites aren’t open in this Space yet.</p></div>
+        <div className={s.body}><p className={s.muted}>Invites aren’t open in this group yet.</p></div>
       )}
       {data?.on && (
         <>

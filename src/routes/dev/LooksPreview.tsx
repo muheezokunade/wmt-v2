@@ -238,7 +238,7 @@ function AuthStates() {
   if (state === 'deleting') return <AccountDeleting />;
   if (state === 'not-configured') return <NotConfigured />;
   if (state === 'load-failed') return <LoadFailed onRetry={() => undefined} />;
-  if (state === 'joining') return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your Space." />;
+  if (state === 'joining') return <AuthScreen documentTitle="Joining" title="Joining…" lead="One moment while we add you to your group." />;
   return <NotConfigured />;
 }
 

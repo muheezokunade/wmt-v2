@@ -405,7 +405,7 @@ export function Component() {
 
   return <>
     <SubHeader title="Payments" subline="Membership fees and refunds" backTo="/you" />
-    {!allowed ? <p className={s.body}>Only the Space owner and admins can see payments.</p>
+    {!allowed ? <p className={s.body}>Only the group owner and admins can see payments.</p>
       : notLoaded(overview) ? <div className={s.body}><LoadError what="the payments" reads={[overview]} /></div>
         : overview.data ? <>
           <PaymentsScreen data={overview.data} owner={space.role === 'owner'} actions={actions} onExport={download} longPlans={longPlans}

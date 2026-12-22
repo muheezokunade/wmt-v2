@@ -21,7 +21,7 @@ export function Component() {
       <>
         <SubHeader title="I slept off" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can see who used I slept off.
+          Only the group owner and admins can see who used I slept off.
         </p>
       </>
     );

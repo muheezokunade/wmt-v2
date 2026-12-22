@@ -23,10 +23,10 @@ export function Component() {
   const owner = space.role === 'owner';
   const open = useOwnerSettingsOpen(space.id, owner);
   const settings = useOwnerSettings(space.id, owner && open.data === true);
-  const note = !owner ? 'Only the Space’s owner can change its settings.' : open.data === false ? 'Space settings aren’t open yet.' : null;
+  const note = !owner ? 'Only the group’s owner can change its settings.' : open.data === false ? 'Group settings aren’t open yet.' : null;
   return (
     <>
-      <SubHeader title="Space settings" subline={note ? undefined : 'Your name, rules, price and links'} backTo="/you" />
+      <SubHeader title="Group settings" subline={note ? undefined : 'Your name, rules, price and links'} backTo="/you" />
       <div className={s.body}>
         {note && <p className={s.empty}>{note}</p>}
         {!note && (open.isError || settings.isError) && !settings.data && (
@@ -96,7 +96,7 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
 
       <section className={p.section} aria-labelledby={`${id}-miss`}>
         <h2 id={`${id}-miss`}>After a missed day</h2>
-        <p className={s.muted}>What’s already owed stays as it is.{!data.takes_donations && ' A free Space can’t ask for donations.'}</p>
+        <p className={s.muted}>What’s already owed stays as it is.{!data.takes_donations && ' A free group can’t ask for donations.'}</p>
         <Toggle title="A voice note" checked={now.miss_reflection_note} onChange={(v) => set({ miss_reflection_note: v })} />
         <Toggle title="A note from their buddy" checked={now.miss_buddy_note} onChange={(v) => set({ miss_buddy_note: v })} />
         {data.takes_donations && <Toggle title="A donation" subline="To a charity they choose" checked={now.miss_pledge_kobo !== null} onChange={(v) => set({ miss_pledge_kobo: v ? (was.miss_pledge_kobo ?? 200_000) : null })} />}
@@ -116,8 +116,8 @@ function Page({ space, data }: { space: string; data: OwnerSettings }) {
         <h2 id={`${id}-cost`}>Price</h2>
         <p className={s.muted}>
           {data.charging === 'allowed' ? (data.settings.membership_fee_kobo ? 'For new members. Anyone already paying keeps the price they started on.' : 'If you set a price, new members pay it. The people already here get notice and time to choose, and nobody is charged unless they pay.')
-            : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your Space is free until WMT approves it. The people already here then get notice and time to choose.`
-            : 'Your Space is free. If you ask for a price, it stays free until WMT approves it.'}
+            : data.charging === 'waiting' ? `You’ve asked for ${naira(data.asked_fee_kobo ?? 0)} a month. Your group is free until WMT approves it. The people already here then get notice and time to choose.`
+            : 'Your group is free. If you ask for a price, it stays free until WMT approves it.'}
         </p>
         <Pills label="Membership" value={paid} options={[[false, 'Free'], [true, 'Paid']]} onPick={(v) => { setPaid(v); setSaved(false); setProblem(null); }} />
         {paid && (

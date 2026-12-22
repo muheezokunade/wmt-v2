@@ -36,7 +36,7 @@ function open(role: 'admin' | 'member' = 'admin') {
 describe('Admin missed-day queue (A-01)', () => {
   it('is for owners and admins', async () => {
     open('member');
-    expect(await screen.findByText('Only the Space owner and admins can confirm missed-day items.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can confirm missed-day items.')).toBeTruthy();
   });
 
   it('opens on To confirm, grouped by member and missed day', async () => {

@@ -20,7 +20,7 @@ const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOSt
 describe('Free days (D-12)', () => {
   it('is for owners and admins only', async () => {
     renderApp('/admin/free-days');
-    expect(await screen.findByText('Only the Space owner and admins can change free days.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can change free days.')).toBeTruthy();
   });
 
   it('lets an admin add a free day and says why one can’t be removed', async () => {

@@ -240,7 +240,7 @@ export function Component() {
             <VoiceRecorder targetSeconds={it.min_seconds ?? 120} minSeconds={it.min_seconds ?? 120} onSend={onVoice} audience="Everyone in WMT can hear this." sendError={asking ? null : error} />
             {whatsapp.data && it.status === 'open' && (
               <div className={s.other}>
-                <p className={s.help}>Or send it in the WMT WhatsApp group, as before. An admin checks it there.</p>
+                <p className={s.help}>Or send it in the WMT WhatsApp group. An admin checks it there.</p>
                 <Button variant="secondary" block disabled={busy} onClick={() => { setError(null); setAsking(true); }}>I sent it on WhatsApp</Button>
               </div>
             )}

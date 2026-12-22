@@ -54,8 +54,8 @@ describe('G-05b: the bag against today’s catalogue', () => {
 
 describe('G-05b: what it says about Educate an Orphan', () => {
   it.each([
-    [{ basis: 'revenue', value: null }, 'A defined portion of every purchase supports Educate an Orphan.'],
-    [{ basis: 'profit', value: 0 }, 'A defined portion of every purchase supports Educate an Orphan.'],
+    [{ basis: 'revenue', value: null }, 'Part of every purchase supports Educate an Orphan.'],
+    [{ basis: 'profit', value: 0 }, 'Part of every purchase supports Educate an Orphan.'],
     [{ basis: 'revenue', value: 10 }, '10% of the price supports Educate an Orphan.'],
     [{ basis: 'profit', value: 25 }, '25% of WMT’s profit on this supports Educate an Orphan.'],
     [{ basis: 'fixed', value: 50000 }, '₦500 from each one supports Educate an Orphan.'],

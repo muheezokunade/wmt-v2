@@ -209,7 +209,7 @@ export function Component() {
 
         {(spaces.data?.length ?? 0) > 1 && (
           <section className={s.section} aria-labelledby="spaces-h">
-            <h2 id="spaces-h">Your Spaces</h2>
+            <h2 id="spaces-h">Your groups</h2>
             {spaces.data?.map((sp) => (
               <div key={sp.id} className={s.spaceRow}>
                 <span>{sp.name}</span>
@@ -401,11 +401,11 @@ export function Component() {
         </section>
 
         <section className={s.section} aria-labelledby="privacy-h">
-          <h2 id="privacy-h">Your Buddy Family</h2>
+          <h2 id="privacy-h">Your family</h2>
           <p className={s.help}>
             {sharing
-              ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
-              : "Your Buddy Family sees your daily %, but not your goals, daily actions or day results."}{' '}
+              ? 'Your family sees your goals, daily actions and day results, as you agreed when you joined.'
+              : "Your family sees your daily %, but not your goals, daily actions or day results."}{' '}
             To leave your family, ask an admin.
           </p>
         </section>

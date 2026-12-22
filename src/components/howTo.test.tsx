@@ -47,7 +47,7 @@ describe('HOWTO-VIDEOS', () => {
 
   it('opens straight from a link with ?video=, as the back gesture leaves it', async () => {
     renderApp('/you/how-to?video=06-buddy-family');
-    expect(await screen.findByRole('dialog', { name: 'Buddy Family and Community' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Family and Community' })).toBeTruthy();
   });
 
   it('hides the admin videos from a member, and shows them to an admin', async () => {

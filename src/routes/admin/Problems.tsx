@@ -28,7 +28,7 @@ export function Component() {
       <>
         <SubHeader title="Problems" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can read problem reports.
+          Only the group owner and admins can read problem reports.
         </p>
       </>
     );

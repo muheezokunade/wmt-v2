@@ -65,7 +65,7 @@ function Request({ r, owner }: { r: SpaceExtension; owner: boolean }) {
           </div>
         </>
       ) : (
-        <p className={s.detailLine}>Only the Space owner can decide.</p>
+        <p className={s.detailLine}>Only the group owner can decide.</p>
       )}
       {error && <p className={s.detailLine} role="alert" style={{ color: 'var(--danger)' }}>{error}</p>}
     </section>
@@ -80,7 +80,7 @@ export function Component() {
     return (
       <>
         <SubHeader title="Extensions" backTo="/you" />
-        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the Space owner and admins can see extension requests.</p>
+        <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>Only the group owner and admins can see extension requests.</p>
       </>
     );
   }

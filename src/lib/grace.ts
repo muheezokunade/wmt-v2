@@ -80,7 +80,7 @@ const FAILURES: Record<string, string> = {
   day_started: 'That day has started, so it can’t be cancelled.',
   own_pardon: 'Only your buddy can ask for a pardon for you.',
   not_the_buddy: 'Only their buddy can stand in.',
-  pardons_off: 'Pardons are off in this Space.',
+  pardons_off: 'Pardons are off in this group.',
   not_missed: 'That day isn’t a missed day.',
   too_late: 'A pardon can be asked within 7 days of the missed day.',
   panel_too_small: 'There’s no pardon panel yet. Ask an admin.',

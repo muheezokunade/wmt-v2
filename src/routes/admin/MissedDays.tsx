@@ -88,7 +88,7 @@ export function Component() {
       <>
         <SubHeader title="Missed days" backTo="/you" />
         <p className={s.empty} style={{ padding: '0 var(--page-x)' }}>
-          Only the Space owner and admins can confirm missed-day items.
+          Only the group owner and admins can confirm missed-day items.
         </p>
       </>
     );
