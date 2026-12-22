@@ -145,6 +145,8 @@ describe('Family space (D-07)', () => {
         .toBe("You're not in a family. Admins can see every family in Admin › Families.");
       expect(screen.getByRole('link', { name: 'Admin › Families' }).getAttribute('href')).toBe('/admin/families');
       expect(screen.queryByText(/within 24 hours/)).toBeNull();
+      // The sky ends under the words, so the skyline is never behind them.
+      expect(screen.getByText(/You're not in a family/).closest('[data-sky-end]')).toBeTruthy();
       view.unmount();
     }
   });
