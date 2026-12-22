@@ -103,6 +103,10 @@ export function Component() {
           Sign-ups for WMT 2027 or an event are kept until you delete your account, which also deletes the ones made with its
           email address. If you don&apos;t have an account, or used another address, contact us and we&apos;ll delete them.
         </li>
+        <li>
+          If you cancel your membership or leave a group, we keep what you did there, so it&apos;s here if you come back. The
+          voice note and donation proof limits above still apply. Deleting your account deletes it.
+        </li>
         <li>Certificates are kept for as long as WMT exists.</li>
         <li>Encrypted backups are kept for 30 days.</li>
         <li>Other information is kept while your account is active, and for limited operational, safety, dispute, backup or legal periods afterwards.</li>
