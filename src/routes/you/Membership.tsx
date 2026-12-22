@@ -390,7 +390,7 @@ export function Component() {
             <h2 id="cancel-h">{cancelPhase === 'asking' || cancelPhase === 'cancelling' ? 'Cancel your membership?' : 'Cancel membership'}</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged{m?.card ? ' to your card' : ''}.
+                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
