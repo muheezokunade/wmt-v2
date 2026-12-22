@@ -7,7 +7,7 @@ import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
 
 vi.mock('../../lib/adminMissed', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/adminMissed')>();
-  return { ...real, reviewItem: vi.fn().mockResolvedValue(undefined) };
+  return { ...real, reviewItem: vi.fn().mockResolvedValue(undefined), clearMissedDay: vi.fn().mockResolvedValue({ cleared: 2, kept_own: 0 }) };
 });
 vi.mock('../../lib/files', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../lib/files')>();
@@ -96,6 +96,42 @@ describe('Admin missed-day queue (A-01)', () => {
     expect(screen.queryByRole('button', { name: 'Play the voice note' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(admin.reviewItem).toHaveBeenCalledWith('w1', true, undefined));
+  });
+
+  it('CLEAR-OWED: clears a whole missed day, sent or not, without the member doing anything', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Clear Tue 9 Mar for Halimah?' });
+    // The buddy's note nobody has sent is in it although the list shows only what waits for Confirm; paid with coins isn't.
+    expect(sheet.textContent).toContain("Halimah's voice note (sent, so it’s confirmed)");
+    expect(sheet.textContent).toContain('The buddy voice note from Zainab');
+    expect(sheet.textContent).not.toContain('donation');
+    expect(admin.clearMissedDay).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Clear it' }));
+    await waitFor(() => expect(admin.clearMissedDay).toHaveBeenCalledWith(TEST_SPACE.id, 'm1', '2027-03-09'));
+    expect(await screen.findByText("Cleared. Nothing more is owed for Halimah's missed day on Tue 9 Mar.")).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('CLEAR-OWED: says why when it is refused, and changes nothing on Not now', async () => {
+    const user = userEvent.setup();
+    vi.mocked(admin.clearMissedDay).mockRejectedValueOnce(new Error('nothing_owed'));
+    open();
+    await user.click(await screen.findByRole('button', { name: 'Clear Tue 9 Mar for Halimah' }));
+    await user.click(screen.getByRole('button', { name: 'Clear it' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Nothing is owed for that day any more. Close this and look again.');
+    await user.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('CLEAR-OWED: no Clear on what an admin owes themself, or on a day with nothing left', async () => {
+    const view = renderApp('/admin/missed-days', { spaces: [{ ...TEST_SPACE, role: 'owner' }] });
+    view.queryClient.setQueryData(admin.queueKey(TEST_SPACE.id), {
+      items: [{ ...ITEMS[0], owner_id: TEST_USER.id, member_id: TEST_USER.id }, { ...ITEMS[2], member_id: 'm4' }], blocked3: [],
+    });
+    expect(await screen.findByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Clear / })).toBeNull();
   });
 
   it('QA-1i: an admin\'s own item shows a clear line and no Confirm or Ask again', async () => {
