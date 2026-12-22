@@ -7,9 +7,10 @@ import { storeRoutes } from './storeRoutes';
  * The /dev pages: every screen with made-up members and numbers, no sign-in, for pull request previews, staging and
  * local work (Muheez's phone tests use /dev/share-cards and /dev/weekly-story). DEV-PROD (#27, 18 Dec): the production
  * build leaves them out, routes and code, because /dev/store showed a pretend store with made-up prices to anyone on
- * the live site. src/app/routes.tsx adds them only when VITE_WMT_BUILD isn't 'production'.
+ * the live site. src/app/routes.tsx checks too, but that alone leaves it to the build tool to notice the list is unused,
+ * and Vite 8 doesn't: so the list itself is empty in production.
  */
-export const devRoutes: RouteObject[] = [
+export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'production' ? [] : [
   { path: '/dev/website', Component: Home },
   // EVENTS: an event page with made-up data; registering saves nothing (?ended shows a closed event).
   { path: '/dev/events/:key?', lazy: () => import('../routes/dev/EventPreview') },
@@ -43,6 +44,7 @@ export const devRoutes: RouteObject[] = [
       { path: 'new', lazy: () => import('../routes/goals/GoalEditor') },
       { path: 'plan', lazy: () => import('../routes/goals/PlanMonth') },
       { path: ':id/edit', lazy: () => import('../routes/goals/GoalEditor') },
+      { path: ':goalId/change/:taskId', lazy: () => import('../routes/goals/ChangeRequest') }, // CHANGE-REQUEST
       { path: 'week', lazy: () => import('../routes/goals/WeeklyReview') },
     ],
   },
@@ -87,6 +89,7 @@ export const devRoutes: RouteObject[] = [
       // PAUSE-REQUEST: asking for a pause, and the admins' list.
       { path: 'pause', lazy: () => import('../routes/grace/Pause') },
       { path: 'pause-requests', lazy: () => import('../routes/admin/PauseRequests') },
+      { path: 'requests', lazy: () => import('../routes/admin/PauseRequests') },
       { path: 'shop', lazy: () => import('../routes/shop/Shop') },
       { path: 'invite', lazy: () => import('../routes/you/InviteFriend') }, // INVITE-1
       { path: 'invites-admin', lazy: () => import('../routes/admin/Invites') }, // INVITE-1

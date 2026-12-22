@@ -39,7 +39,11 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `admin_settle_membership_exit` | p_space, and the update filters on it | admin; owner to waive | OK |
 | `book_pause`, `give_family_consent` | `is_member` | self (`book_pause` is revoked from members since PAUSE-REQUEST) | OK |
 | `request_pause`, `cancel_pause_request` (PAUSE-REQUEST) | `is_member`; cancel reads the Space from the row and the caller must own it | self; own actions only (checked against her tasks), own photo only, one pause at a time; cancel only while waiting or before it starts | OK |
+| `cancel_booked_pause`, `discard_pause_photo` (PAUSE-FOLLOWUPS) | from the row; the caller must own it | self; only a pause not started and not from a request, only her own unused pause photo; the cancel is audited | OK |
 | `decide_pause_request`, `admin_create_pause` (PAUSE-REQUEST) | from the row; p_space, and the member must be active there | owner or admin; a full pause moves the fee through `pauses` as before; audited | OK |
+| `request_action_change`, `cancel_action_request` (CHANGE-REQUEST) | the task's Space; `is_member`; cancel reads the Space from the row and the caller must own it | self; own goal actions only (not built-in prayers, not ended), own photo only, one waiting request per action, refused in the month-end window; changes nothing until approved | OK |
+| `decide_action_request` (CHANGE-REQUEST) | from the row | owner or admin; applies from the member's next day on the existing versioning; refuses if the action changed since; audited | OK |
+| `discard_pause_photo` (CHANGE-REQUEST's version, replacing PAUSE-FOLLOWUPS') | from the row; the caller must own it | self; only the caller's own pause photo that neither a pause request nor a change request uses | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
 | `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |

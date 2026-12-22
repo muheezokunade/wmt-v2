@@ -1,4 +1,6 @@
+import { pronouns, type Gender } from './pronouns';
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 import { formatTimeIn } from './time';
 
@@ -33,14 +35,10 @@ export const BAIL_COST: Record<MissKind, number | null> = { reflection_note: 100
 const COLUMNS = 'id, space_id, owner_id, member_id, day, kind, due_at, min_seconds, amount_kobo, status, note, submitted_at, submitted_via, file_id';
 
 async function withMembers(rows: Array<Omit<MissItem, 'member'>>): Promise<MissItem[]> {
-  const ids = [...new Set(rows.map((r) => r.member_id))];
-  const { data } = ids.length
-    ? await supabase().from('profiles').select('id, first_name, gender').in('id', ids)
-    : { data: [] as Array<{ id: string; first_name: string | null; gender: 'brother' | 'sister' | null }> };
-  const byId = new Map((data ?? []).map((p) => [p.id as string, p]));
+  const byId = await peopleOrNone(rows.map((r) => r.member_id));
   return rows.map((r) => {
     const p = byId.get(r.member_id);
-    return { ...r, member: p ? { first_name: p.first_name ?? null, gender: p.gender ?? null } : null };
+    return { ...r, member: p ? { first_name: p.first_name, gender: p.gender } : null };
   });
 }
 
@@ -69,10 +67,10 @@ async function withHolds(items: MissItem[]): Promise<MissItem[]> {
 export const missItemsKey = (spaceId: string, userId: string) => ['miss-items', spaceId, userId] as const;
 
 /** What I owe that isn't done yet: open, or sent and waiting for an admin. Soonest first. */
-export function useMyMissItems(spaceId: string, userId: string | null) {
+export function useMyMissItems(spaceId: string, userId: string | null, enabled = true) {
   return useQuery({
     queryKey: missItemsKey(spaceId, userId ?? 'none'),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && enabled,
     refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase()
@@ -152,7 +150,7 @@ export function dueText(dueAt: string, timeZone: string, now = Date.now()): stri
   return `${clock} ${day}`;
 }
 
-const pronoun = (g: 'brother' | 'sister' | null | undefined) => (g === 'brother' ? 'him' : g === 'sister' ? 'her' : 'them');
+const pronoun = (g: Gender) => pronouns(g).object;
 
 /**
  * The one-card line for the most pressing item (07 C2: blocked ticking first, then a missed-day

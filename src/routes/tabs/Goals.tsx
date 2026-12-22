@@ -275,6 +275,8 @@ function GoalItem({ goal, ticks, onShare }: { goal: Goal; ticks: number; onShare
       )}
       {open && (
         <div className={s.actions}>
+          {/* CHANGE-REQUEST: a deleted last action leaves the goal with none; it asks her to add one. */}
+          {goal.actions.length === 0 && <p className={s.when}>This goal has no actions. Add one to keep working on it.</p>}
           {goal.actions.map((action) => (
             <div key={action.id} className={s.actionLine}>
               <span>{action.title}</span>

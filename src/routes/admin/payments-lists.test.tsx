@@ -28,7 +28,7 @@ describe('A-03: payments across every member', () => {
   it('finds a payment by its reference, and opens the member it belongs to with the refund form', async () => {
     const user = userEvent.setup();
     const act = actions();
-    show({ actions: act });
+    show({ actions: act, testMode: true });
     await user.click(screen.getByRole('button', { name: 'All payments 6' }));
     await user.type(screen.getByLabelText('Find a member'), 'fixture-SECOND');
     expect(rows()).toHaveLength(1);
@@ -40,6 +40,24 @@ describe('A-03: payments across every member', () => {
     await user.click(within(member).getAllByRole('button', { name: 'Request full refund' })[0]!);
     expect(act.refund).toHaveBeenCalledWith('twice-2', 'Paid twice');
     expect(await within(member).findByText('Refund requested. The status will update when Paystack responds.')).toBeTruthy();
+  });
+
+  // REFUND-UI (second audit): the payments Worker refunds test payments only, so with live money the button always failed.
+  it('REFUND-UI: with live payments there is no refund button, only the steps in Paystack', async () => {
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole('button', { name: 'All payments 6' }));
+    await user.type(screen.getByLabelText('Find a member'), 'fixture-SECOND');
+    await user.click(screen.getByRole('button', { name: /Halimah.*Possible duplicate/ }));
+    const member = screen.getByRole('region', { name: 'Halimah payments' });
+    expect(within(member).queryByText('Refund payment')).toBeNull();
+    expect(within(member).queryByRole('button', { name: 'Request full refund' })).toBeNull();
+    await user.click(within(member).getAllByText('How to refund this in Paystack')[0]!);
+    const steps = within(member).getAllByRole('list', { name: 'Refund steps' })[0]!;
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(4);
+    expect(steps.textContent).toContain('fixture-second');
+    expect(steps.textContent).toContain('full amount');
+    expect(within(steps).getByRole('link', { name: 'Paystack' }).getAttribute('href')).toBe('https://dashboard.paystack.com/#/transactions');
   });
 
   it('says so when nothing matches', async () => {

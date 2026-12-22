@@ -694,3 +694,10 @@
   color: var(--look-primary-ink, var(--surface));
 }
 .deleteButton { color: var(--danger); }
+
+/* CHANGE-REQUEST: under a saved action outside the window, its latest request and "Request a change". */
+.requestRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.requestLink { color: var(--ink); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; }
+/* One line under each action and its request, none under the card's last. */
+.actionRowWrap:has(+ .requestRow) > .actionRow, .actionRowWrap:has(+ .requestRow) > .actionMore { border-bottom: 0; }
+.actionsCard > .requestRow:last-child { border-bottom: 0; }
