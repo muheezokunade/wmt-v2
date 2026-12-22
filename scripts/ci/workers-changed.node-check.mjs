@@ -62,4 +62,6 @@ test('deploy.yml: the Workers follow a finished release, never a pull request or
   assert.match(job, /if: github\.event_name != 'pull_request' && needs\.deploy\.outputs\.released == 'true'/);
   assert.match(text, /released: \$\{\{ steps\.deploy\.outcome == 'success' \}\}/);
   assert.match(job, /actions: write/);
+  // If it fails, no later run repeats it: the error says how to start it by hand, with the commit.
+  assert.match(job, /if: failure\(\)\n\s+run: echo "::error::.*target production, commit \$\{GITHUB_SHA\}/);
 });

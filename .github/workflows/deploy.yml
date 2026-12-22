@@ -389,6 +389,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run workers.yml --ref main --repo "$GITHUB_REPOSITORY" -f target=production -f commit="$GITHUB_SHA"
+      # A later scheduled run finds the app already released and skips this job, so say how to finish it by hand.
+      - name: If this failed, how to finish it
+        if: failure()
+        run: echo "::error::The app is live, but the files Worker may still run older code. Start it by hand with Actions, Workers, target production, commit ${GITHUB_SHA}."
 
   # G-14: audit this PR's staging preview, not production or the shared staging-test branch.
   lighthouse-preview:
