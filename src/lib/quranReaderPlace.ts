@@ -26,7 +26,7 @@ export function useReaderPlace(space: string, user?: string, enabled = true) {
   });
 }
 
-/** A saved ayah opens on the page that prints it: 56 ayat were saved with the page beside theirs before 22 Dec. */
+/** A saved ayah opens on the page that prints it: 56 ayat could be saved with the page beside theirs before 22 Dec. */
 export function placedAyahs(place: ReaderPlace): ReaderPlace {
   const on = (ayah: string | null, page: number) => pageForAyah(ayah ?? '')?.page ?? page;
   return {
