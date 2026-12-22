@@ -389,7 +389,7 @@ export function Component() {
             <h2 id="cancel-h">Cancel membership</h2>
             {cancelPhase === 'done' && quote ? (
               <p className={s.notice} role="status">
-                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged to your card.
+                Cancelled. Your access runs to {longDate(quote.access_until)}, and nothing more will be charged.
               </p>
             ) : cancelPhase === 'asking' || cancelPhase === 'cancelling' ? (
               quote && (
@@ -407,9 +407,12 @@ export function Component() {
                     <Button variant="secondary" disabled={cancelPhase === 'cancelling'} onClick={() => { setCancelPhase('idle'); setQuote(null); setCancelError(null); }}>
                       Keep my membership
                     </Button>
-                    <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
-                      {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
-                    </HoldButton>
+                    {/* Its own box, so "Press and hold" sits under it. */}
+                    <div>
+                      <HoldButton className={s.danger} disabled={cancelPhase === 'cancelling'} onConfirm={() => void confirmCancel()}>
+                        {cancelPhase === 'cancelling' ? 'Cancelling…' : 'Cancel membership'}
+                      </HoldButton>
+                    </div>
                   </div>
                 </div>
               )
