@@ -11,7 +11,7 @@ const AGREED = [
       'offline and errors: early-exit charge didn’t load'],
   },
   { // FREE-DAYS (Muheez, 22 Dec): built on #727, so its screens too; the trial's words and the Terms say the free days are kept.
-    pr: 734, admin: [],
+    pr: 735, admin: [],
     pages: ['membership', 'renewal', 'membership-unpaid', 'membership-more-time', 'membership-cancel-error', 'member-membership', 'terms-excluded'],
     states: ['early exit: charge shown', 'early exit: still in the trial', 'early exit: cancelling', 'early exit: couldn’t cancel', 'early exit: cancelled',
       'offline and errors: early-exit charge didn’t load'],
