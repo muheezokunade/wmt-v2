@@ -121,6 +121,21 @@ describe('Settings (G-10)', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['You', 'Prayer and Qur’an', 'Reminders and sharing', 'Account and data']);
   });
 
+  it('a name that didn’t save keeps saying so while something else saves', async () => {
+    const user = userEvent.setup();
+    open('/you/settings');
+    const name = (await screen.findByLabelText('First name')) as HTMLInputElement;
+    await waitFor(() => expect(name.value).toBe('Amina'));
+    vi.mocked(you.updateProfile).mockRejectedValueOnce(new Error('offline'));
+    await user.type(name, 'h{Enter}');
+    await screen.findByRole('alert');
+    await user.selectOptions(screen.getByLabelText(/calculation method/i), '5');
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain('Not saved. Check your connection.');
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('M-19: an emptied name isn’t saved, and a failed save says so and can be tried again', async () => {
     const user = userEvent.setup();
     open('/you/settings');

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, FieldHelp, SubHeader, TextButton, Toggle } from '../../components/ui';
@@ -23,7 +23,7 @@ import { WhatsappReminders } from './WhatsappReminders';
 import s from './You.module.css';
 
 /** What a setting has to say, shown beside it: saved, or why not and a way to try again. */
-type Note = { at: string; text: string; bad?: boolean; retry?: () => void };
+type Note = { text: string; bad?: boolean; retry?: () => void };
 
 /**
  * Settings and covenant (/you/settings; 07 C18): four cards (UX audit M-19), each setting saved as it changes, with a
@@ -49,7 +49,9 @@ export function Component() {
   const runsSpace = space.role === 'owner' || space.role === 'admin';
 
   const [firstName, setFirstName] = useState('');
-  const [note, setNote] = useState<Note | null>(null);
+  // One for each setting, so saving the calculation method doesn't wipe "Not saved" off her name.
+  const [notes, setNotes] = useState<Record<string, Note | undefined>>({});
+  const setNote = (at: string, note?: Note) => setNotes((all) => ({ ...all, [at]: note }));
   const [busy, setBusy] = useState<string | null>(null);
   const [dataDone, setDataDone] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -69,11 +71,11 @@ export function Component() {
 
   async function togglePush(on: boolean) {
     setBusy('push');
-    setNote(null);
+    setNote('push');
     try {
       setPush(on ? await turnOnPush() : await turnOffPush());
     } catch {
-      setNote({ at: 'push', text: "We couldn't change notifications on this device. Please try again.", bad: true });
+      setNote('push', { text: "We couldn't change notifications on this device. Please try again.", bad: true });
     } finally {
       setBusy(null);
     }
@@ -82,6 +84,8 @@ export function Component() {
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [method, setMethod] = useState(3);
+  /** For a save tried again later: the method she has now, not the one she had then. */
+  const methodNow = useRef(3);
   const prayerLocation = usePrayerLocation(userId);
 
   // Each field follows its own saved value, so a refresh after one is saved never wipes what she's typing in another.
@@ -94,18 +98,18 @@ export function Component() {
   useEffect(() => { if (loaded) setFirstName(savedName); }, [loaded, savedName]);
   useEffect(() => { if (loaded) setCity(savedCity); }, [loaded, savedCity]);
   useEffect(() => { if (loaded) setCountry(savedCountry); }, [loaded, savedCountry]);
-  useEffect(() => { if (loaded) setMethod(savedMethod); }, [loaded, savedMethod]);
+  useEffect(() => { if (loaded) { setMethod(savedMethod); methodNow.current = savedMethod; } }, [loaded, savedMethod]);
 
   async function run(name: string, action: () => Promise<void>, done?: string) {
     if (!userId) return;
     setBusy(name);
-    setNote(null);
+    setNote(name);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
-      if (done) setNote({ at: name, text: done });
+      if (done) setNote(name, { text: done });
     } catch {
-      setNote({ at: name, text: 'Something went wrong on our side. Please try again.', bad: true });
+      setNote(name, { text: 'Something went wrong on our side. Please try again.', bad: true });
     } finally {
       setBusy(null);
     }
@@ -114,13 +118,13 @@ export function Component() {
   /** Saves a field she has just left. Nothing is switched off meanwhile: that would swallow the tap that left it. */
   async function autosave(at: string, action: () => Promise<void>) {
     if (!userId) return;
-    setNote(null);
+    setNote(at);
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
-      setNote({ at, text: 'Saved' });
+      setNote(at, { text: 'Saved' });
     } catch {
-      setNote({ at, text: 'Not saved. Check your connection.', bad: true, retry: () => void autosave(at, action) });
+      setNote(at, { text: 'Not saved. Check your connection.', bad: true, retry: () => void autosave(at, action) });
     }
   }
   function leaveName() {
@@ -135,38 +139,39 @@ export function Component() {
     const [c, k] = [city.trim(), country.trim()];
     if (!loaded || (c === savedCity && k === savedCountry)) return;
     if (Boolean(c) !== Boolean(k)) {
-      setNote({ at: 'place', text: c ? 'Add the country too.' : 'Add the city too.', bad: true });
+      setNote('place', { text: c ? 'Add the country too.' : 'Add the city too.', bad: true });
       return;
     }
     void autosave('place', async () => {
-      await savePrayerPlace(userId as string, c, k, method);
+      await savePrayerPlace(userId as string, c, k, methodNow.current);
       await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
     });
   }
   function pickMethod(next: number) {
     setMethod(next);
+    methodNow.current = next;
     void autosave('method', async () => {
       await savePrayerMethod(userId as string, next);
       await queryClient.invalidateQueries({ queryKey: prayerLocationKey(userId) });
     });
   }
 
-  const say = (at: string) => note?.at === at && (
+  const say = (at: string) => { const note = notes[at]; return note && (
     <p className={note.bad ? s.error : s.notice} role={note.bad ? 'alert' : 'status'}>{note.text}</p>
-  );
+  ); };
   /** Beside a field's label, so nothing moves when it appears. */
-  const tick = (at: string) => note?.at === at && (
+  const tick = (at: string) => { const note = notes[at]; return note && (
     <span className={note.bad ? s.notSaved : s.saved} role={note.bad ? 'alert' : 'status'}>
       {!note.bad && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
       {note.text}
       {note.retry && <button type="button" className={s.retry} onClick={note.retry}>Try again</button>}
     </span>
-  );
+  ); };
 
   async function download() {
     setBusy('download');
     setDataDone(null);
-    setNote(null);
+    setNote('download');
     // D-15 follow-up: say what's happening next to the button, then that it's done.
     setProgress('Preparing your data…');
     try {
@@ -185,8 +190,7 @@ export function Component() {
     } catch (err) {
       // F-11: 5 downloads an hour per member; the database answers the 6th with PT429.
       const limited = typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'PT429';
-      setNote({
-        at: 'download', bad: true,
+      setNote('download', { bad: true,
         text: limited
           ? 'You’ve downloaded your data several times this hour. Please try again in an hour.'
           : "We couldn't build your download. Check your connection and try again.",
@@ -214,17 +218,16 @@ export function Component() {
   async function changeZone() {
     if (!userId) return;
     setBusy('zone');
-    setNote(null);
+    setNote('zone');
     try {
       const from = await setMyTimeZone(zoneShown);
       await queryClient.invalidateQueries({ queryKey: profileKey(userId) });
       await queryClient.invalidateQueries({ queryKey: ['my-day'] });
       setZone('');
-      setNote({ at: 'zone', text: from ? `Your time zone changes on ${shortDate(from)}.` : 'Saved.' });
+      setNote('zone', { text: from ? `Your time zone changes on ${shortDate(from)}.` : 'Saved.' });
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
-      setNote({
-        at: 'zone', bad: true,
+      setNote('zone', { bad: true,
         text: message.includes('too_soon') && nextChange
           ? `You changed your time zone less than 30 days ago. You can change it again from ${shortDate(nextChange)}.`
           : 'Something went wrong on our side. Please try again.',
@@ -322,7 +325,7 @@ export function Component() {
                 </TextButton>
               </div>
             ) : userId && (
-              <UseMyLocation userId={userId} method={method} day={todayIn(profile.data?.time_zone)} onDone={() => setNote(null)} />
+              <UseMyLocation userId={userId} method={method} day={todayIn(profile.data?.time_zone)} onDone={() => setNote('place')} />
             )}
             {say('prayer-location')}
             <form onBlur={leavePlace} onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
@@ -433,7 +436,7 @@ export function Component() {
                 subline={t.subline}
                 checked={!topicsOff.data?.has(t.topic)}
                 disabled={!topicsOff.data || setTopic.isPending}
-                onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setNote({ at: 'push', text: "We couldn't save that. Please try again.", bad: true }) })}
+                onChange={(on) => setTopic.mutate({ topic: t.topic, on }, { onError: () => setNote('push', { text: "We couldn't save that. Please try again.", bad: true }) })}
               />
             ))}
             {say('push')}
