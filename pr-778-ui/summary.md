@@ -1,4 +1,4 @@
-### UI check at 390 px on ecb493e8.wmt-v2.pages.dev
+### UI check at 390 px on ddba50ee.wmt-v2.pages.dev
 
 208 pages checked, 27 with something to look at. Auto showed: dawn.
 
@@ -27,7 +27,7 @@
 | member | auto | /community?tab=seasons | the row "Community sections…" scrolls sideways, its end hidden past the edge |
 | member | auto | /grow | sent to /grow/quran |
 | member | auto | /grow/quran/index | sent to /grow/quran/ |
-| admin | dawn | /today | contrast (pixels): "Watch how (48s)" 3.45 of 4.5<br>contrast (pixels): "Watch how (48s)" 3.43 of 4.5 |
+| admin | dawn | /today | contrast (pixels): "Watch how (48s)" 3.46 of 4.5 |
 | admin | dawn | /you | contrast (pixels): "Watch: the daily round (47s)" 3.89 of 4.5<br>contrast (pixels): "Watch: managing members (37s)" 3.89 of 4.5 |
-| admin | auto | /today | contrast (pixels): "Watch how (48s)" 3.45 of 4.5<br>contrast (pixels): "Watch how (48s)" 3.43 of 4.5 |
+| admin | auto | /today | contrast (pixels): "Watch how (48s)" 3.46 of 4.5 |
 | admin | auto | /you | contrast (pixels): "Watch: the daily round (47s)" 3.89 of 4.5<br>contrast (pixels): "Watch: managing members (37s)" 3.89 of 4.5 |

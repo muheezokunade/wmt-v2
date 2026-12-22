@@ -1,6 +1,6 @@
 {
-  "base": "https://ecb493e8.wmt-v2.pages.dev",
-  "at": "2026-12-22T14:33:04.187Z",
+  "base": "https://ddba50ee.wmt-v2.pages.dev",
+  "at": "2026-12-22T15:01:21.329Z",
   "rows": [
     {
       "who": "member",
@@ -1866,8 +1866,7 @@
       "name": "today",
       "pathname": "/today",
       "problems": [
-        "contrast (pixels): \"Watch how (48s)\" 3.45 of 4.5",
-        "contrast (pixels): \"Watch how (48s)\" 3.43 of 4.5"
+        "contrast (pixels): \"Watch how (48s)\" 3.46 of 4.5"
       ],
       "landed": "/today",
       "shown": "dawn",
@@ -1962,7 +1961,7 @@
       "problems": [],
       "landed": "/admin/slept-off",
       "shown": "dawn",
-      "heading": "I slept off",
+      "heading": "Slept-off days",
       "file": "admin-dawn-admin-slept-off.png"
     },
     {
@@ -2083,7 +2082,7 @@
       "problems": [],
       "landed": "/admin/slept-off",
       "shown": "dusk",
-      "heading": "I slept off",
+      "heading": "Slept-off days",
       "file": "admin-dusk-admin-slept-off.png"
     },
     {
@@ -2204,7 +2203,7 @@
       "problems": [],
       "landed": "/admin/slept-off",
       "shown": "plain",
-      "heading": "I slept off",
+      "heading": "Slept-off days",
       "file": "admin-plain-admin-slept-off.png"
     },
     {
@@ -2235,8 +2234,7 @@
       "name": "today",
       "pathname": "/today",
       "problems": [
-        "contrast (pixels): \"Watch how (48s)\" 3.45 of 4.5",
-        "contrast (pixels): \"Watch how (48s)\" 3.43 of 4.5"
+        "contrast (pixels): \"Watch how (48s)\" 3.46 of 4.5"
       ],
       "landed": "/today",
       "shown": "dawn",
@@ -2331,7 +2329,7 @@
       "problems": [],
       "landed": "/admin/slept-off",
       "shown": "dawn",
-      "heading": "I slept off",
+      "heading": "Slept-off days",
       "file": "admin-auto-admin-slept-off.png"
     },
     {
