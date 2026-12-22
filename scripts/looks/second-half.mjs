@@ -54,7 +54,7 @@ export const secondHalf = [
   ['learn-course-forms', L + 'grow/learn/course', [['open', 'Study plan'], ['open', 'Log study'], ['open', 'Change study days'], ['open', 'Milestones']]],
   ['learn-course-error', L + 'grow/learn/course', [['click', 'checkbox', 'Lesson 3']]],
   ['learn-course-long', L + 'grow/learn/course?long'],
-  ['learn-add', L + 'grow/learn', [['open', 'Add a course']]],
+  ['learn-add', L + 'grow/learn/add'],
   ['learn-empty', L + 'grow/learn?state=empty'],
   ['learn-loading', L + 'grow/learn?state=loading'],
   ['learn-failed', L + 'grow/learn?state=error'],

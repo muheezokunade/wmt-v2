@@ -71,3 +71,7 @@
 }
 /* In the designs the line under the big number is short and centred, not the width of the page. */
 :global(html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]) .track { width: min(100%, 15rem); margin-inline: auto; }
+/* P-31: after the looks' own fill, which it replaces. */
+.fill.fill.good { background: var(--look-accent-text, var(--accent)); }
+.fill.fill.near { background: var(--must); }
+.fill.fill.over { background: var(--danger); }
