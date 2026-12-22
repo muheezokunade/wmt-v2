@@ -8,14 +8,14 @@
 -- Not from here:
 --   * the owner, who runs it;
 --   * their only open group;
---   * a paid or trial membership of WMT itself. Membership › Cancel ends that one, with DEC-23's charge as the Terms
---     say. Otherwise anyone could start a free group, then leave WMT from here to get round it.
+--   * a paid or trial membership of WMT itself. Membership › Cancel ends that one, which is free too (NO-EXIT-CHARGE)
+--     and says when their access ends. One way out of WMT, not two.
 --
 -- Whoever leaves this way is taken out of their family and buddy pair there, and that family is told. Cancelling a
 -- membership (Membership › Cancel) works exactly as before.
 
 alter table public.membership_exits add column left_group boolean not null default false;
-comment on column public.membership_exits.left_group is 'SPACES-EXIT: they left the group, so no early-exit charge, and their family there is told when their access ends.';
+comment on column public.membership_exits.left_group is 'SPACES-EXIT: they left the group, so their family there is told when their access ends.';
 
 -- What leaving would do now, for the confirm screen and for leave_space itself. why is set when they can't.
 create function private.leaving(p_space uuid, p_user uuid)

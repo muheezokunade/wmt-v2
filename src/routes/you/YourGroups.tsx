@@ -66,7 +66,7 @@ function Leave({ group, here, onClose, onLeft }: { group: MySpace; here: boolean
     : l?.why === 'only_group' ? 'This is your only open group, so you can’t leave it.'
     : l?.why === 'payment_in_progress' ? 'A payment for this group is still going through. Wait for it to finish, then leave.'
     : l?.why === 'already' ? `You’re already leaving${l.until ? ` on ${day(l.until)}` : ''}. Nothing more is charged.`
-    : l?.why === 'cancel_first' ? `To leave ${group.name}, cancel your membership. ${here ? '' : `Open ${group.name} first, then go to You › Membership. `}You’ll see any charge before you confirm.` : null;
+    : l?.why === 'cancel_first' ? `To leave ${group.name}, cancel your membership. ${here ? '' : `Open ${group.name} first, then go to You › Membership. `}It’s free, and you stay in until the end of what you’ve paid for.` : null;
   return (
     <Sheet title={l?.why === 'already' ? `Leaving ${group.name}` : `Leave ${group.name}?`} closeLabel={cant ? 'Close' : 'Stay'} onClose={() => { if (!busy) onClose(); }}>
       {error && <p className={s.error} role="alert">{error}</p>}
