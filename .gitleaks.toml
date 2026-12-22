@@ -22,3 +22,10 @@ id = "supabase-db-url-with-password"
 description = "Postgres connection string with a password for a hosted Supabase database"
 regex = '''postgres(?:ql)?://[^:\s/@]+:[^@\s'"]{8,}@[^\s'"]*supabase\.(?:co|com)'''
 keywords = ["supabase.co", "supabase.com"]
+
+# The name of a localStorage key (ticks waiting to be sent), not a credential. By exact value, so a squash
+# merge or a rebase, which give the line a new commit, can't fail every pull request again.
+[allowlist]
+description = "The pending-ticks storage key's name"
+regexTarget = "secret"
+regexes = ['''^wmt\.pending-ticks\.v1$''']
