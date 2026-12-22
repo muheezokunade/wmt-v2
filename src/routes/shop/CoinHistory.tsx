@@ -1,18 +1,20 @@
 import { notLoaded } from '../../lib/loaded';
 import { useState } from 'react';
-import { LoadError, TextButton } from '../../components/ui';
+import { Button, LoadError } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { coinEntries, coinLine, dayName, useMyCoinHistory } from '../../lib/history';
 import { count } from '../../lib/shop';
 import s from './Shop.module.css';
 
+// N-101: the five newest, then twenty more a tap.
+const FIRST = 5;
 const PAGE = 20;
 
 /** FINISH-YOU: every coin she earned and spent, newest first, from her own coin ledger. */
 export function CoinHistory({ spaceId }: { spaceId: string }) {
   const userId = useAuth().user?.id ?? null;
   const ledger = useMyCoinHistory(spaceId, userId);
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(FIRST);
   if (!ledger.data && !notLoaded(ledger)) return null;
   const entries = ledger.data ? coinEntries(ledger.data) : [];
   return (
@@ -31,7 +33,7 @@ export function CoinHistory({ spaceId }: { spaceId: string }) {
         </ul>
       )}
       {entries.length > shown && (
-        <div className={s.more}><TextButton onClick={() => setShown((n) => n + PAGE)}>Show more</TextButton></div>
+        <div className={s.more}><Button variant="secondary" block onClick={() => setShown((n) => n + PAGE)}>Show more</Button></div>
       )}
     </section>
   );

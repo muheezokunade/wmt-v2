@@ -10,7 +10,8 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     test.skip(testInfo.project.name !== '390', 'phone width; the picture is the same at every width');
     await page.addInitScript((choice) => window.localStorage.setItem('wmt.look', choice), look);
     await page.goto('/dev/you/certificates/c1?member');
-    await expect(page.getByRole('article', { name: 'Certificate: Yellow belt' })).toBeVisible();
+    // N-102: the screen shows the picture she'll share.
+    await expect(page.getByRole('img', { name: /^Certificate: Yellow belt, for / })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Print' })).toBeVisible(); // a browser tab, not the home-screen app
 
     const download = page.waitForEvent('download');

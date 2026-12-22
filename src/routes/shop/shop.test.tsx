@@ -145,6 +145,25 @@ describe('G-05: the admin’s side', () => {
   });
 });
 
+describe('N-84, N-101: how coins are earned, and what she asked for', () => {
+  it('lists the invite reward where the group has invites on, and calls a handed-over reward Delivered', async () => {
+    answers(() => open({ mine: [{ id: 'r1', reward_name: 'Prayer mat', coins: 1200, option: null, delivery: null, status: 'handed_over', note: null, requested_at: '2026-11-12T10:00:00Z' }] }),
+      { my_friend_invites: () => ({ on: true, code: null, friends: [] }) });
+    renderApp('/you/shop');
+    const earn = await screen.findByRole('region', { name: 'How you earn coins' });
+    expect(await within(earn).findByText('A friend you invite joins and pays')).toBeTruthy();
+    expect(within(earn).getByText('+50 coins')).toBeTruthy();
+    expect(screen.getByText(/^Delivered · 1,200 coins/)).toBeTruthy();
+  });
+
+  it('leaves the invite reward out where invites are off', async () => {
+    answers(() => open(), { my_friend_invites: () => ({ on: false }) });
+    renderApp('/you/shop');
+    const earn = await screen.findByRole('region', { name: 'How you earn coins' });
+    expect(within(earn).getAllByRole('listitem')).toHaveLength(3);
+  });
+});
+
 describe('SHOW-REWARDS: how coins are earned', () => {
   const stats = (coins: number) => ({ stats: { coins, xp: 0, streak: 0, best_streak: 0 } });
   const rules = () => screen.getByRole('region', { name: 'How you earn coins' });

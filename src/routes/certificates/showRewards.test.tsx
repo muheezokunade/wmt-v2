@@ -38,9 +38,10 @@ describe('SHOW-REWARDS: Medals and certificates', () => {
     expect(await screen.findByRole('heading', { name: 'Still to earn' })).toBeTruthy();
     expect(ahead()).toEqual([
       'Yellow beltReach 1,000 XP', 'Green beltReach 4,000 XP', 'Blue beltReach 9,000 XP', 'Brown beltReach 18,000 XP', 'Black beltReach 36,000 XP',
-      '30 days in a rowKeep every day on track', '100 days in a rowKeep every day on track', '365 days in a rowKeep every day on track',
+      '30 days in a row0 of 30 days in a row', '100 days in a row0 of 100 days in a row', '365 days in a row0 of 365 days in a row',
     ]);
-    expect(screen.getByRole('region', { name: 'Still to earn' }).querySelectorAll('svg')).toHaveLength(8);
+    // Every row has its medal: the art where there is one, the drawing for the rest.
+    for (const li of within(screen.getByRole('region', { name: 'Still to earn' })).getAllByRole('listitem')) expect(li.querySelector('[data-testid="medal-art"], svg')).not.toBeNull();
     // VITE_MEDALS isn't set in tests, so the case itself stays off.
     expect(screen.queryByRole('link', { name: /See every medal/ })).toBeNull();
     // The first certificate, locked, is still there (finding 34).
@@ -53,8 +54,8 @@ describe('SHOW-REWARDS: Medals and certificates', () => {
     view.queryClient.setQueryData(certificatesKey(TEST_USER.id), [yellow]);
     expect(await screen.findByRole('link', { name: /Yellow belt/ })).toBeTruthy();
     await screen.findByText(/2,500 XP to go/);
-    expect(ahead()[0]).toBe('Green beltReach 4,000 XP · 2,500 XP to go');
+    expect(ahead()[0]).toBe('Green belt2,500 XP to go');
     expect(ahead()).toHaveLength(7);
-    expect(ahead()).toContain('30 days in a rowKeep every day on track · 18 days to go');
+    expect(ahead()).toContain('30 days in a row12 of 30 days in a row');
   });
 });
