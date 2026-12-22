@@ -67,7 +67,7 @@ describe('Close your day (D-04)', () => {
     expect(screen.getByText('Walk 6,000 steps')).toBeTruthy();
     await user.click(screen.getByRole('switch', { name: /My buddy \(Halimah\)/ }));
     await user.click(screen.getByRole('button', { name: 'Close my day' }));
-    expect(await screen.findByText('JazakAllahu khayran for showing up today.')).toBeTruthy();
+    expect(await screen.findByText('Jazaakumullahu khayran for showing up today.')).toBeTruthy();
     expect(screen.getByText('4 days of gratitude')).toBeTruthy();
     expect(journal.pendingEntries()[0]?.share_with).toEqual(['buddy']);
     // D-18: the past entries are on the thanks screen too.

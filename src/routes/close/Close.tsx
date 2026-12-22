@@ -151,7 +151,7 @@ export function Component() {
         <SubHeader title="Close your day" subline={dateLine} backTo="/today" />
         <div className={`${s.body} ${s.done}`}>
           <div data-sky-end="" ref={skyEnd}>
-            <h2 className={s.doneTitle}>JazakAllahu khayran for showing up today.</h2>
+            <h2 className={s.doneTitle}>Jazaakumullahu khayran for showing up today.</h2>
             <p className={s.doneLine} role="status">
               {closed.offline
                 ? "Saved on this phone. It'll sync when you're back online."

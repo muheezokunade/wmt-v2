@@ -7,6 +7,9 @@ const AGREED = [
   { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
     pr: 669, states: [], pages: ['member-pause'], // check.mjs
   },
+  { // SPELLING (Muheez, 22 Dec): "Maa shaa Allaah" on wins, "Jazaakumullahu khayran" after closing the day.
+    pr: 763, states: ['offline and errors: Close your day, saved on this phone'], pages: ['community'], // run.mjs, check.mjs
+  },
 ];
 
 /** On a pull request GitHub sets GITHUB_REF to refs/pull/<number>/merge. */
