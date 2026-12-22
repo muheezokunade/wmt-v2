@@ -11,7 +11,7 @@ import { missedDonationsKey, type DonationData } from '../../lib/missedDonations
 import type { MissItem } from '../../lib/missed';
 import { moveKey, moveOpenKey } from '../../lib/move';
 import type { Money } from '../../lib/money';
-import { familyConsentKey, onboardingKey, type Onboarding } from '../../lib/onboarding';
+import { familyConsentKey, onboardingKey, spaceRulesKey, type Onboarding, type SpaceRules } from '../../lib/onboarding';
 import { problemsKey, type ProblemReport } from '../../lib/problems';
 import type { CircleDetails, HifdhLog, QuranCircle, QuranProgress } from '../../lib/quran';
 import { myDayKey, type MyDay } from '../../lib/today';
@@ -72,6 +72,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
   qc.setQueryData(['inbox-unread', USER.id], 0);
   if (state === 'loading' || state === 'error') return;
 
+  qc.setQueryData(spaceRulesKey(SPACE_ID), { standard: 80, lockTime: '23:00:00', mustFails: true, reflectionMinutes: 5, notesDue: '09:00:00', buddyMinutes: 2, pledgeKobo: 500_000, pledgeHours: 72, leave: 1, pardon: true } satisfies SpaceRules);
   qc.setQueryData(onboardingKey(SPACE_ID, USER.id), {
     step: 1, focus: empty ? [] : ['deen', 'health'], blockers: [], completed_at: null, from_old_app: params.has('old'),
   } satisfies Onboarding);
