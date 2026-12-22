@@ -97,7 +97,9 @@ test('G-01: photo Rants load in view, swipe, and open the caption in place', asy
   const photos = post.getByRole('group', { name: /^2 photos/ });
   await expect(photos.getByRole('img', { name: 'Photo 1 of 2' })).toBeVisible();
   const box = (await photos.boundingBox())!;
-  expect(Math.abs(box.height / box.width - 1.25)).toBeLessThan(0.01); // 4:5
+  const { width } = page.viewportSize()!;
+  if (width >= 768 && width < 1024) expect(box.height).toBeCloseTo(420, 0); // tablet: cropped, so the words stay on screen
+  else expect(Math.abs(box.height / box.width - 1.25)).toBeLessThan(0.01); // 4:5
   // The second photo, and the posts further down, wait for their turn.
   await expect(photos.getByRole('img', { name: 'Photo 2 of 2' })).toHaveCount(0);
   await expect(page.getByRole('article').last().getByRole('img', { name: 'Photo 1 of 4' })).toHaveCount(0);

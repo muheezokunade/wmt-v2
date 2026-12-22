@@ -167,7 +167,7 @@ export function FamilyPanel() {
   return (
     <div className={s.body}>
       <section aria-labelledby="family-h">
-        <h2 id="family-h" className={s.label}>{familyTitle(family.data.name)} · today</h2>
+        <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
         <p className={s.hero}><strong>{live.data ? onTrackCount(family.data, live.data, me) : '–'} of {count}</strong> on track</p>
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
         <ul className={s.people} aria-label="Family members">
