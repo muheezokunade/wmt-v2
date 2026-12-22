@@ -253,13 +253,13 @@ async function assertTodayPreviewState(page, url) {
   const { pathname, searchParams } = new URL(url, candidate);
   if (pathname !== '/dev/today') return;
   if (searchParams.has('new')) {
-    await expect(page.getByRole('button', { name: /^tomorrow's plan/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Tomorrow' })).toBeVisible();
   }
   if (searchParams.has('overdue')) {
-    await expect(page.getByRole('button', { name: /paused until your overdue item is done/i })).toBeVisible();
+    await expect(page.getByText('Ticking is paused until your overdue item is done')).toBeVisible();
   }
   if (searchParams.has('locked')) {
-    await expect(page.getByRole('button', { name: /locked at/i })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'How today closed' })).toBeVisible();
   }
   if (searchParams.has('long')) {
     await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true })).toBeVisible();

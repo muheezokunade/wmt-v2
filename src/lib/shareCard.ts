@@ -209,7 +209,6 @@ export function manifestoCard(): ShareCard {
   return { sky: 'dusk', community: true, label: 'THE WMT MANIFESTO', title: 'We move tomorrow, but we act today.', titleSize: 112, visual: { kind: 'lines', lines: MANIFESTO_LINES } };
 }
 
-export const STREAK_MILESTONES = [7, 30, 100, 365];
 
 /** Whether this device's share sheet takes pictures. Where it doesn't, as on most computers, the card is saved. */
 export function canShareImages(): boolean {

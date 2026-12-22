@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it } from 'vitest';
-import { storyWeek, weeklyStoryCard, type WeeklyStory } from '../../lib/weeklyStory';
+import { storyWeek, type WeeklyStory } from '../../lib/weeklyStory';
+import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
 import { Story } from './Story';
 
 const story: WeeklyStory = {
