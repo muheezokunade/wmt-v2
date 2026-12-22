@@ -102,7 +102,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/today');
     await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
-    await expect(page.locator('header img:visible')).toHaveCount(0);
+    await expect(page.locator('main header img:visible')).toHaveCount(0);
     await page.getByRole('button', { name: /^When do you usually do/ }).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await page.evaluate(() => Boolean(document.elementFromPoint(80, 160)?.closest('nav')))).toBe(false);
@@ -121,7 +121,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
 
     await page.evaluate(axe);
     const violations = await page.evaluate(async () =>
-      (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: string[] }> }> }> } }).axe.run({ runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })).violations.map((v) => `${v.id} ${v.nodes[0]!.target}`));
+      (await (window as unknown as { axe: { run: (o: object) => Promise<{ violations: Array<{ id: string; nodes: Array<{ target: string[] }> }> }> } }).axe.run({})).violations.map((v) => `${v.id} ${v.nodes[0]!.target}`));
     expect(violations).toEqual([]);
 
     // Twice the text size on a short screen: every name whole, and the last one can still be reached.

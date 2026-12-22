@@ -32,14 +32,14 @@ export function AppShell() {
     <div className={`${s.shell} ${admin ? s.adminShell : ''} ${rail ? s.laptopShell : ''}`}>
       {admin && <AdminNav />}
       {rail && (
-        <div className={s.rail}>
+        <header className={s.rail}>
           <Link to="/today" className={s.railLogo} aria-label="We Move Tomorrow, Today">
             <span className={s.logoLight}><Logo variant="coloured-on-light" height={48} alt="" /></span>
             <span className={s.logoDark}><Logo variant="coloured" height={48} alt="" /></span>
           </Link>
           <BottomNav rail />
           <div className={s.railOffline}><OfflineBar on="device" /></div>
-        </div>
+        </header>
       )}
       <main className={s.main} id="main" data-wmt-app-main="">
         <Suspense fallback={<div className={s.loading} aria-busy="true" />}>
