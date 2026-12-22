@@ -55,6 +55,7 @@ const Problems = screen(() => import('../admin/Problems'));
 const Missed = screen(() => import('../missed/MissItem'));
 const DonationHistory = screen(() => import('../donations/History'));
 const Grow = screen(() => import('../tabs/Grow'));
+const AddCourseScreen = screen(() => import('../learn/AddCourse'));
 const CourseScreen = screen(() => import('../learn/Course'));
 const MoneyScreen = screen(() => import('../money/Money'));
 const Quran = lazy(() => import('../quran/Quran').then((m) => ({ default: m.Quran })));
@@ -303,6 +304,7 @@ function Screens() {
       <Route path="donations/history" element={<DonationHistory />} />
       <Route path="grow/quran/revision" element={<Quran screen="revision" />} />
       <Route path="grow/quran/check" element={<Quran screen="recitation" />} />
+      <Route path="grow/learn/add" element={<AddCourseScreen />} />
       <Route path="grow/learn/:course" element={<CourseScreen />} />
       <Route path="grow/money/:screen/:entry?" element={<MoneyScreen />} />
       <Route path="grow/:section" element={<Grow />} />

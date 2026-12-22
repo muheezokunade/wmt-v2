@@ -154,7 +154,7 @@ export function Component() {
             ))}
           </>
         )}
-
+        {notLoaded(booked) && <LoadError what="your booked pauses" reads={[booked]} />}
         {notLoaded(requests) && <LoadError what="your requests" reads={[requests]} />}
         {list.length > 0 && (
           <>

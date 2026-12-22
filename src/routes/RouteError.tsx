@@ -3,7 +3,8 @@ import { isRouteErrorResponse, useRouteError } from 'react-router-dom';
 import { Button, ButtonLink } from '../components/ui';
 import { reportError } from '../lib/monitoring';
 import { NotFound } from './NotFound';
-import { isChunkError, reloadOnceForNewVersion } from '../lib/newVersion';
+import { isChunkError } from '../lib/newVersion';
+import { reloadIfAllowed } from '../lib/reload';
 import { PublicPage } from './public/PublicPage';
 import s from './public/PublicPage.module.css';
 import look from './RouteError.module.css';
@@ -20,7 +21,7 @@ export function RouteError() {
   const chunk = isChunkError(error);
   useEffect(() => {
     if (notFound) return;
-    if (chunk && reloadOnceForNewVersion()) return;
+    if (chunk && reloadIfAllowed()) return;
     console.error('WMT: this screen crashed', error);
     reportError(error, { screen: window.location.pathname });
   }, [error, notFound, chunk]);

@@ -12,6 +12,8 @@ grep -qF "$line" "$routes" || sed -i "\|path: '/dev/looks/\*'|a\\$line" "$routes
 if [ -z "${VITE_SUPABASE_URL:-}" ]; then
   export VITE_SUPABASE_URL=http://127.0.0.1:5199 VITE_SUPABASE_ANON_KEY=local-stub VITE_FILES_URL=http://127.0.0.1:5198 VITE_QURAN_READER_URL=http://127.0.0.1:5197
 fi
+# Refund buttons show only with a Paystack test key (#695). A made-up one, the same for all three; nothing is ever sent.
+export VITE_PAYSTACK_PUBLIC_KEY=pk_test_looks_made_up
 trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 (cd "$main" && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5174 --strictPort) &
 # Both run in this checkout, and since Vite 8 a second server in one folder stops itself unless it's told to carry on.

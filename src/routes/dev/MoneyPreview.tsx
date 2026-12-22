@@ -25,7 +25,7 @@ export function Component() {
   const navigate = useNavigate();
   const [section, setSection] = useState('money');
   const [month, setMonth] = useState(sample.month);
-  const money = month === sample.month ? sample : { ...sample, month, recent: [], income: '0', spent: '0', saved: '0', plan: null, budget_items: [] };
+  const money = month === sample.month ? sample : month === '2026-10-01' ? { ...sample, month, spent: new URLSearchParams(window.location.search).get('spent') ?? '62500000' } /* B-03: overspent */ : { ...sample, month, recent: [], income: '0', spent: '0', saved: '0', plan: null, budget_items: [] };
   const save: MoneyWrite = async () => {};
   return <div style={{ maxWidth: 850, margin: '0 auto' }}>
     {screen === 'new' || screen === 'entry' ? <Transaction entry={money.recent.find((item) => item.id === entry)} today={money.today}

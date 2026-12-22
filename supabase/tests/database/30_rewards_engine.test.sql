@@ -6,7 +6,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(13);
+select plan(17);
 
 select set_config('wmt.test_now', '2027-03-10 19:00+00', true);   -- 8pm in Lagos
 insert into auth.users (id, email) values
@@ -37,6 +37,19 @@ insert into public.journal_entries (space_id, user_id, day, gratitude, client_id
 select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e1', 'close_day'), 5, 'closing the day earns 5 XP');
 select is(private.award_xp('a3000000-0000-4000-8000-0000000000a1', 'a3000000-0000-4000-8000-0000000000e1', 'close_day', 'close:2027-03-10'), 0,
   'and the same award never fires twice');
+
+-- M-12: an entry with nothing in it earns nothing, until something is added; then once.
+insert into public.journal_entries (space_id, user_id, day, gratitude, reflection, client_id) values
+  ('a3000000-0000-4000-8000-0000000000a1', 'a3000000-0000-4000-8000-0000000000e2', '2027-03-10', '  ', null, gen_random_uuid());
+select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e2', 'close_day'), 0, 'M-12: closing the day with nothing filled in earns nothing');
+update public.journal_entries set share_with = '{family}'
+ where user_id = 'a3000000-0000-4000-8000-0000000000e2' and day = '2027-03-10';
+select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e2', 'close_day'), 0, 'M-12: nor does choosing who to share it with');
+update public.journal_entries set mood = 4 where user_id = 'a3000000-0000-4000-8000-0000000000e2' and day = '2027-03-10';
+select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e2', 'close_day'), 5, 'M-12: one answer earns the 5 XP');
+update public.journal_entries set mood = null where user_id = 'a3000000-0000-4000-8000-0000000000e2' and day = '2027-03-10';
+update public.journal_entries set mood = 5 where user_id = 'a3000000-0000-4000-8000-0000000000e2' and day = '2027-03-10';
+select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e2', 'close_day'), 5, 'M-12: emptying it and filling it in again earns nothing more');
 
 -- Rapid tapping: ten buddy check-ins at once. "Other" XP stops at 30 for the day (5 already from closing).
 create temp table taps as
@@ -76,7 +89,7 @@ select is(pg_temp.xp('a3000000-0000-4000-8000-0000000000e2', 'streak_7'), 50, 'a
 
 -- Admins change a rule; the next award uses it.
 update public.reward_rules set xp = 7 where space_id = 'a3000000-0000-4000-8000-0000000000a1' and rule = 'close_day';
-select is(private.award_xp('a3000000-0000-4000-8000-0000000000a1', 'a3000000-0000-4000-8000-0000000000e2', 'close_day', 'close:2027-03-10'), 7,
+select is(private.award_xp('a3000000-0000-4000-8000-0000000000a1', 'a3000000-0000-4000-8000-0000000000e2', 'close_day', 'close:2027-03-11'), 7,
   'rules come from the Space''s reward_rules');
 
 select is((select count(*)::int from private.stats_drift() where space_id = 'a3000000-0000-4000-8000-0000000000a1'), 0,

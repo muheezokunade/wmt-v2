@@ -1,4 +1,4 @@
-/* PLANS-01, redesigned (PLANS-UI, Muheez 18 Dec): the plans as cards. Two across on a phone, four when there's room.
+/* PLANS-01, redesigned (PLANS-UI, Muheez 18 Dec): the plans as cards. Two across.
    Each card is a label around a real radio (visually hidden), so a tap anywhere picks it and screen readers still
    hear a radio group. The chosen card has a teal border, a check and a small lift. */
 .options { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; text-align: left; }
@@ -6,7 +6,14 @@
 /* When the section's own heading names it, the legend stays for screen readers only. */
 .quiet legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+/* N-97, N-98: two across at every width, so no plan sits alone, and room above a card for its tag. An odd last one
+   takes the row. One column only when the words are too large for two. */
+.options { container-type: inline-size; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
+.card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (max-width: 17em) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}
 
 .card {
   --pick: var(--look-accent-text, var(--accent));
@@ -39,12 +46,12 @@
 
 .check {
   position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  box-sizing: border-box; border: 1.5px solid var(--field-border); color: transparent; background: var(--surface);
+  box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--ink) 55%, transparent); color: transparent; background: var(--surface);
 }
 .card:has(.radio:checked) .check { border-color: var(--pick); background: var(--pick); color: var(--surface); }
 
 .name { font-weight: 700; font-size: var(--fs-meta); color: var(--ink-soft); padding-right: 24px; }
-.price { margin-top: 4px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.price { margin-top: 4px; font-size: 1.5rem; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
 .detail { font-size: var(--fs-meta); color: var(--ink-muted); }
 .saving, .savingNone { margin-top: auto; padding-top: 10px; }
 .saving {

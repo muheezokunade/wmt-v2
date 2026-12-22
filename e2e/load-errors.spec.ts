@@ -11,7 +11,7 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.mi
 const SCREENS = [
   { path: '/goals', title: 'Goals', what: 'your goals', never: /0 goals|starts with one goal/ },
   { path: '/you', title: 'You', what: 'your streak, XP and belt', never: /0 of 7 days|White belt/ },
-  { path: '/you/membership', title: 'Membership', what: 'your membership', never: /NOT PAID YET|No payments yet/ },
+  { path: '/you/membership', title: 'Membership', what: 'your membership', never: /NOT STARTED YET|No payments yet/ },
   { path: '/you/grace', title: 'Leave and grace', what: 'your leave days', never: /leave days? left|None needed right now/ },
   { path: '/notifications', title: 'Notifications', what: 'your notifications', never: /Nothing yet/ },
   { path: '/community', title: 'Community', what: 'the posts', never: /No posts yet/ },
