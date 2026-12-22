@@ -19,23 +19,23 @@ describe('the journal (D-04)', () => {
 
   it('saves offline, then syncs with the same client id', async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } }).mockResolvedValueOnce({ data: 3, error: null });
-    queueEntry(entry);
-    expect(await flushEntries()).toMatchObject({ sent: 0, offline: true });
-    expect(pendingEntries()).toHaveLength(1);
-    queueEntry({ ...entry, reflection: 'Better' }); // edited again before syncing: same entry
-    expect(pendingEntries()).toHaveLength(1);
-    expect(await flushEntries()).toMatchObject({ sent: 1, streak: 3 });
+    queueEntry('me', entry);
+    expect(await flushEntries('me')).toMatchObject({ sent: 0, offline: true });
+    expect(pendingEntries('me')).toHaveLength(1);
+    queueEntry('me', { ...entry, reflection: 'Better' }); // edited again before syncing: same entry
+    expect(pendingEntries('me')).toHaveLength(1);
+    expect(await flushEntries('me')).toMatchObject({ sent: 1, streak: 3 });
     expect(rpc.mock.calls[0]?.[1].p.client_id).toBe(rpc.mock.calls[1]?.[1].p.client_id);
     expect(rpc.mock.calls[1]?.[1].p.reflection).toBe('Better');
-    expect(pendingEntries()).toHaveLength(0);
+    expect(pendingEntries('me')).toHaveLength(0);
   });
 
   it('keeps a draft per day until it is queued', () => {
-    saveDraft({ day: '2027-03-10', gratitude: 'Typing…' });
-    expect(loadDraft('2027-03-10')?.gratitude).toBe('Typing…');
-    expect(loadDraft('2027-03-11')).toBeNull();
-    queueEntry(entry);
-    expect(loadDraft('2027-03-10')).toBeNull();
+    saveDraft('me', { day: '2027-03-10', gratitude: 'Typing…' });
+    expect(loadDraft('me', '2027-03-10')?.gratitude).toBe('Typing…');
+    expect(loadDraft('me', '2027-03-11')).toBeNull();
+    queueEntry('me', entry);
+    expect(loadDraft('me', '2027-03-10')).toBeNull();
   });
 });
 

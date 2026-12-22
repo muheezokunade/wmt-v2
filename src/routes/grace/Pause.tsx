@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, SegmentedControl, SubHeader, LoadError } from '../../components/ui';
+import { Button, SegmentedControl, Sheet, SubHeader, LoadError } from '../../components/ui';
 import { notLoaded } from '../../lib/loaded';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { graceKey } from '../../lib/grace';
 import { isoDate, monthStart, useGoals } from '../../lib/goals';
+import { useMembership } from '../../lib/membership';
 import {
-  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, cancelPauseRequest, myPauseRequestsKey, pauseDates, pauseMessage, requestPause,
-  useMyPauseRequests, type MyPauseRequest,
+  MAX_PAUSE_DAYS, MIN_REASON, PAUSE_PENDING_LINE, STATUS_WORD, addDays, bookedPausesKey, cancelBookedPause, cancelPauseRequest, feeMoveLine, myPauseRequestsKey, pauseDates, pauseLength, pauseMessage, requestPause,
+  useBookedPauses, useMyPauseRequests, type BookedPause, type MyPauseRequest,
 } from '../../lib/pauseRequests';
 import s from './Grace.module.css';
 
@@ -38,6 +39,25 @@ function RequestCard({ r, today, onCancel, busy }: { r: MyPauseRequest; today: s
   );
 }
 
+/** A pause she booked herself before pauses needed an admin: hers to cancel until it starts. */
+function BookedCard({ p, today, onCancel, busy }: { p: BookedPause; today: string; onCancel: (id: string) => void; busy: boolean }) {
+  return (
+    <section className={s.card} aria-label={`Pause ${pauseDates(p.start_day, p.end_day)}`}>
+      <p className={`${s.tag} ${s.tagOk}`}>BOOKED</p>
+      <p className={s.cardText}>
+        <strong>{pauseDates(p.start_day, p.end_day)}</strong>
+        {' · All my actions'}
+      </p>
+      <p className={s.cardText}>You booked this one yourself, so it doesn&apos;t need an admin.</p>
+      {p.start_day > today && (
+        <Button variant="secondary" block disabled={busy} onClick={() => onCancel(p.id)}>
+          Cancel the pause
+        </Button>
+      )}
+    </section>
+  );
+}
+
 /**
  * /you/grace/pause (PAUSE-REQUEST): ask for a pause, 1 to 30 days from tomorrow, for all your actions
  * or the ones you tick, with a reason and an optional photo. An admin approves or doesn't; until then
@@ -50,6 +70,7 @@ export function Component() {
   const userId = auth.user?.id ?? null;
   const requests = useMyPauseRequests(space.id, Boolean(userId));
   const today = isoDate(new Date());
+  const booked = useBookedPauses(space.id, userId, today);
   const tomorrow = addDays(today, 1);
   const [start, setStart] = useState(tomorrow);
   const [days, setDays] = useState(7);
@@ -57,9 +78,14 @@ export function Component() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
+  // A new key empties the file box: the browser keeps its own file name otherwise.
+  const [photoBox, setPhotoBox] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // UX Auditor (22 Dec): a pause can't be put back without an admin, so cancelling one asks first.
+  const [asking, setAsking] = useState<{ cancel: () => Promise<unknown>; feeDays: number } | null>(null);
+  const membership = useMembership(space.id, userId);
   const end = addDays(start || tomorrow, days - 1);
   // Her actions in the month the pause starts, grouped by goal.
   const goals = useGoals(space.id, userId, monthStart(new Date(`${start || tomorrow}T12:00:00`)));
@@ -76,6 +102,7 @@ export function Component() {
       await action();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: myPauseRequestsKey(space.id) }),
+        queryClient.invalidateQueries({ queryKey: bookedPausesKey(space.id) }),
         queryClient.invalidateQueries({ queryKey: graceKey(space.id) }),
       ]);
       setNotice(done);
@@ -96,6 +123,7 @@ export function Component() {
     if (sent) {
       setReason('');
       setPhoto(null);
+      setPhotoBox((n) => n + 1);
       setChosen([]);
     }
   }
@@ -103,19 +131,37 @@ export function Component() {
   return (
     <>
       <SubHeader title="Request a pause" subline="An admin approves it" backTo="/you/grace" />
+      {asking && (
+        <Sheet title="Cancel this pause?" closeLabel="Keep it" onClose={() => setAsking(null)}>
+          <p>To pause again, you’ll need to ask an admin.{asking.feeDays > 0 && feeMoveLine(membership.data?.subscription, asking.feeDays)}</p>
+          <Button block onClick={() => { setAsking(null); void run(asking.cancel, 'Pause cancelled.'); }}>Cancel the pause</Button>
+        </Sheet>
+      )}
       <div className={s.body}>
         <p className={s.help}>
           For a hard stretch: illness, travel, a family emergency. Ask for 1 to 30 days from tomorrow, for all your actions or just some. An admin looks
           at your request. On an approved pause the paused actions don&apos;t count and your streak is safe.
         </p>
 
+        {(booked.data ?? []).length > 0 && (
+          <>
+            <h2 className={s.h2}>Already booked</h2>
+            {(booked.data ?? []).map((p) => (
+              <BookedCard key={p.id} p={p} today={today} busy={busy} onCancel={(id) => setAsking({ cancel: () => cancelBookedPause(id), feeDays: pauseLength(p.start_day, p.end_day) })} />
+            ))}
+          </>
+        )}
+        {notLoaded(booked) && <LoadError what="your booked pauses" reads={[booked]} />}
         {notLoaded(requests) && <LoadError what="your requests" reads={[requests]} />}
         {list.length > 0 && (
           <>
             <h2 className={s.h2}>Your requests</h2>
             {list.map((r) => (
               <RequestCard key={r.id} r={r} today={today} busy={busy}
-                onCancel={(id) => void run(() => cancelPauseRequest(id), r.status === 'waiting' ? 'Request cancelled.' : 'Pause cancelled.')} />
+                onCancel={(id) => {
+                  if (r.status === 'waiting') void run(() => cancelPauseRequest(id), 'Request cancelled.');
+                  else setAsking({ cancel: () => cancelPauseRequest(id), feeDays: r.all_actions ? pauseLength(r.effective_from ?? r.start_day, r.end_day) : 0 });
+                }} />
             ))}
           </>
         )}
@@ -149,7 +195,7 @@ export function Component() {
             <p className={s.help}>You have no goal actions for those days yet.</p>
           ) : (
             groups.map((g) => (
-              <fieldset key={g.id} style={{ border: 0, margin: 0, padding: 0 }}>
+              <fieldset key={g.id} style={{ border: 0, margin: '16px 0 0', padding: 0 }}>
                 <legend className={s.h2}>{g.title}</legend>
                 <div className={s.lookGroup}>
                   {g.actions.filter((a) => a.id).map((a) => {
@@ -174,15 +220,21 @@ export function Component() {
         <textarea id="pause-reason" className={`${s.input} ${s.reasonBox}`} maxLength={1000} value={reason}
           aria-describedby="pause-reason-help" onChange={(e) => setReason(e.target.value)} />
         <p id="pause-reason-help" className={s.help}>
-          At least {MIN_REASON} characters. Only the Space&apos;s admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
+          At least {MIN_REASON} characters. Only admins see it{reason.trim().length > 0 && !reasonOk ? ` (${MIN_REASON - reason.trim().length} more)` : ''}.
         </p>
 
-        <label className={s.h2} htmlFor="pause-photo" style={{ display: 'block' }}>
-          Photo (optional)
-        </label>
-        <input id="pause-photo" className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-          aria-describedby="pause-photo-help" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-        <p id="pause-photo-help" className={s.help}>A letter or a ticket, if you have one. Only admins see it.</p>
+        <h2 className={s.h2}>Photo (optional)</h2>
+        <div className={s.fileRow}>
+          <label className={s.fileButton}>
+            {photo ? 'Change the photo' : 'Add a photo'}
+            <input key={photoBox} className={s.file} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
+              aria-label={photo ? 'Change the photo' : 'Add a photo (optional)'} aria-describedby="pause-photo-help" disabled={busy}
+              onChange={(e) => { const file = e.target.files?.[0]; if (file) setPhoto(file); }} />
+          </label>
+          {photo && <span role="status">{photo.name}</span>}
+          {photo && <button type="button" className={s.link} disabled={busy} onClick={() => { setPhoto(null); setPhotoBox((n) => n + 1); }}>Remove</button>}
+        </div>
+        <p id="pause-photo-help" className={s.help}>A letter or a ticket. Only admins see it.</p>
 
         <p className={s.notice}>{PAUSE_PENDING_LINE}</p>
         <div style={{ marginTop: 16 }}>

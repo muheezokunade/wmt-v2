@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { finishingLater, useOnboarding } from '../lib/onboarding';
 import { addressSlug, lastSpaceId, spaceForAddress, useMySpaces } from '../lib/spaces';
+import { retrySlowReads } from '../lib/slowReads';
 import { useTodayStart } from '../lib/todayStart';
 import { useProfile } from '../lib/you';
 import { AccountDeleting, LoadFailed, NoSpace, NotConfigured, NotThisSpace, Reconnecting, SendToSignIn, Waiting } from '../routes/auth/Gate';
@@ -22,6 +24,7 @@ import { useLookPrayers } from './useLookPrayers';
 export function AppGate() {
   const auth = useAuth();
   const location = useLocation();
+  const queryClient = useQueryClient();
   // TODAY-FAST: opened on Today, one read brings all of this. Ask for it separately only once that has answered.
   const started = useTodayStart(auth.user?.id ?? null);
   const userId = started ? (auth.user?.id ?? null) : null;
@@ -41,7 +44,7 @@ export function AppGate() {
   if (auth.status === 'signed-out') return <SendToSignIn from={`${location.pathname}${location.search}`} />;
   // Data already loaded wins over a failed refresh: a dropped connection should not lock the app.
   if (!spaces.data) {
-    return spaces.isError ? <LoadFailed onRetry={() => void spaces.refetch()} /> : <Waiting />;
+    return spaces.isError ? <LoadFailed onRetry={() => void retrySlowReads(queryClient).then(() => spaces.refetch())} /> : <Waiting />;
   }
   if (profile.data?.deletion_requested_at) return <AccountDeleting />;
   if (!space) return addressSlug() ? <NotThisSpace elsewhere={spaces.data.length > 0} /> : <NoSpace />;

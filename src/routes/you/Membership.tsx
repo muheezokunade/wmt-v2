@@ -29,11 +29,13 @@ import {
   type NextPlanFailure,
   type PlanOption,
 } from '../../lib/membership';
+import { cardName, firstPaymentTerms, longDate, membershipStatus, paidFor, paidHow, paidUpTo } from '../../lib/membershipWords';
 import { PlanPicker } from './PlanPicker';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useProfile } from '../../lib/you';
 import s from './You.module.css';
 import look from './Account.module.css';
+import own from './Membership.module.css';
 
 /**
  * Membership (07 C19; PAY-02): what the member pays and until when, and Pay with Paystack Popup.
@@ -43,9 +45,7 @@ import look from './Account.module.css';
  * member confirms; access runs to the end of the period. Change card is PAY-06 part 2.
  */
 
-const date = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso));
-const longDate = (iso: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso));
+const MORE_TIME = 'Need a few more days? Ask, and the owner will decide.';
 
 type Phase = 'idle' | 'starting' | 'paying' | 'confirming' | 'done' | 'closed' | 'slow';
 
@@ -66,34 +66,6 @@ const FAILURE: Record<string, string> = {
 
 /** PLANS-01: "a month", or "for 12 months". */
 const per = (plan: { months: number }) => (plan.months === 1 ? ' a month' : ` for ${plan.months} months`);
-
-/** The hero's CAPS status and the line under the price. */
-function statusOf(m: Membership | undefined): { word: string; line: string } {
-  const sub = m?.subscription;
-  if (!sub) return { word: 'NOT PAID YET', line: m?.plan ? `${m.plan.trial_days} days free from your first check-in, then monthly.` : '' };
-  switch (sub.status) {
-    case 'active':
-      // D-20: a renewal given more time is active with its period already over, until the new date.
-      return { word: 'ACTIVE', line: sub.current_period_end && Date.parse(sub.current_period_end) < Date.now() && sub.next_charge_at
-        ? `Next payment due ${date(sub.next_charge_at)}.` : `Paid until ${sub.current_period_end ? date(sub.current_period_end) : '—'}.` };
-    case 'trialing':
-      // MT-05: they were here before the Space had a price. Nothing is charged unless they pay.
-      if (sub.under_notice && sub.trial_ends_at) return { word: 'FREE FOR NOW', line: `Free for you until ${date(sub.trial_ends_at)}. Then pay to stay, or leave below. You’re never charged unless you pay.` };
-      return { word: 'FREE TRIAL', line: sub.trial_ends_at ? `Your trial ends on ${date(sub.trial_ends_at)}.` : 'Your free trial.' };
-    case 'past_due':
-      return { word: 'PAYMENT DUE', line: 'Pay to keep ticking.' };
-    case 'blocked':
-      return { word: 'OVERDUE', line: 'Ticking is paused until you pay.' };
-    case 'paused':
-      return { word: 'PAUSED', line: 'Your membership is paused.' };
-    case 'cancelled': {
-      const until = sub.current_period_end ?? sub.trial_ends_at;
-      return { word: 'CANCELLED', line: until ? `Your access runs to ${date(until)}. No more payments.` : 'No more payments.' };
-    }
-    default:
-      return { word: 'NOT ACTIVE', line: '' };
-  }
-}
 
 export function Component() {
   const space = useSpace();
@@ -116,7 +88,6 @@ export function Component() {
   const plansOn = !exempt && Boolean(choices?.on) && (choices?.plans.length ?? 0) > 1;
   const monthly = choices?.plans.find((plan) => plan.months === 1) ?? null;
   const [picked, setPicked] = useState<string | null>(null);
-  const { word, line } = exempt ? { word: 'EXEMPT', line: '' } : statusOf(m);
   const canPay = !exempt && Boolean(m?.plan) && !paidUp(m?.subscription ?? null) && m?.subscription?.status !== 'cancelled';
   // Her first payment (after the trial, or on joining) is where she chooses; after that it's her plan, or the longer
   // one she moves to from her next payment.
@@ -124,6 +95,8 @@ export function Component() {
   const chosen: PlanOption | null = choosing ? choices!.plans.find((plan) => plan.id === (picked ?? choices!.mine?.id ?? monthly?.id)) ?? null : null;
   const owed: { months: number; amount_kobo: number } | null =
     chosen ?? (plansOn ? choices?.next ?? choices?.mine ?? null : null) ?? (m?.plan ? { months: 1, amount_kobo: m.plan.amount_kobo } : null);
+  // What the words name is what's paid next: the plan being chosen, else theirs.
+  const { word, line } = exempt ? { word: '', line: '' } : membershipStatus(m, owed);
   const busy = phase === 'starting' || phase === 'paying' || phase === 'confirming';
 
   // PAY-06: cancel, with the early-exit charge shown first.
@@ -271,7 +244,7 @@ export function Component() {
         : phase === 'confirming'
           ? 'Confirming your payment with Paystack…'
           : phase === 'done'
-            ? `Payment received. You're a member until ${sub?.current_period_end ? longDate(sub.current_period_end) : 'next month'}.`
+            ? `Payment received. ${sub?.current_period_end ? `You're paid up to ${paidUpTo(sub.current_period_end)}.` : ''}`
             : phase === 'closed'
               ? "Payment not finished, so nothing has changed. Pay whenever you're ready."
               : phase === 'slow'
@@ -291,8 +264,8 @@ export function Component() {
   return (
     <>
       <SubHeader title="Membership" subline="Plan, payments and receipts" backTo="/you" />
-      <div className={s.body}>
-        <div className={`${s.heroBleed} ${look.hero}`}>
+      <div className={`${s.body} ${own.page}`}>
+        <div className={`${s.heroBleed} ${look.hero} ${own.hero}`}>
           {/* UI audit finding 31: plain words for owners and admins, and no price for someone who doesn't pay. */}
           <Hero
             label={exempt ? 'NO FEE FOR YOU' : `MEMBERSHIP · ${membership.isLoading ? '…' : word}`}
@@ -318,16 +291,20 @@ export function Component() {
             <h2 id="choose-h">Choose your plan</h2>
             <PlanPicker legend="Choose your plan" plans={choices!.plans} monthlyKobo={monthly.amount_kobo}
               value={chosen?.id ?? null} onChange={setPicked} disabled={busy} quietLegend />
-            {/* PLANS-UI: one strong Pay button for the chosen amount, its reason beside it when it can't be used,
-                and the fine print in one calm line under it. */}
+            {/* M-52: what they pay, what it covers and that it isn't refunded, at reading size above the button. */}
+            <div className={own.terms} aria-live="polite">
+              {firstPaymentTerms(owed, sub ?? null).map((words) => <p key={words}>{words}</p>)}
+            </div>
             <div className={`${s.actions} ${s.payChoice}`}>
               <Button block disabled={busy || !isPaymentsConfigured} onClick={() => void pay()}>
                 {busy ? 'Paying…' : `Pay ${naira(owed.amount_kobo)}`}
               </Button>
               {!isPaymentsConfigured && <p className={s.payOff}>{FAILURE.unavailable}</p>}
-              <p className={s.finePrint}>Free trial first. Leaving early isn&apos;t refunded.</p>
             </div>
           </section>
+        )}
+        {!choosing && canPay && sub?.status === 'trialing' && owed && (
+          <div className={own.terms}>{firstPaymentTerms(owed, sub).map((words) => <p key={words}>{words}</p>)}</div>
         )}
         {!isPaymentsConfigured && canPay && !choosing && <p className={s.help}>{FAILURE.unavailable}</p>}
         {notice && (
@@ -346,11 +323,11 @@ export function Component() {
             <h2 id="next-h">Next payment</h2>
             <p className={s.help}>
               {naira(owed.amount_kobo)}{plansOn && choices?.next ? ` for ${planName(choices.next.months).toLowerCase()}` : ''} on {longDate(sub.next_charge_at)}
-              {m.card?.last4 ? `, from your card ending ${m.card.last4}.` : ". You'll get a link to pay the day before."}
+              {m.card?.last4 ? `, from your ${cardName(m.card)}.` : ". You'll get a link to pay the day before."}
             </p>
             {/* D-20: a renewal due within a week can be given more time by the owner. */}
             {Date.parse(sub.next_charge_at) - Date.now() <= 7 * 86_400_000 && (
-              <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.next_charge_at} timeZone={timeZone}
+              <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.next_charge_at} timeZone={timeZone} intro={MORE_TIME}
                 onDecided={() => void membership.refetch()} />
             )}
           </section>
@@ -360,7 +337,7 @@ export function Component() {
             from={sub.next_charge_at} onChanged={() => void queryClient.invalidateQueries({ queryKey: planChoicesKey(space.id, userId ?? 'none') })} />
         )}
         {!exempt && sub?.status === 'past_due' && sub.grace_ends_at && (
-          <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.grace_ends_at} timeZone={timeZone}
+          <AskForMoreTime kind="renewal" target={sub.id} deadline={sub.grace_ends_at} timeZone={timeZone} intro={MORE_TIME} className={look.card}
             onDecided={() => void membership.refetch()} />
         )}
 
@@ -370,14 +347,17 @@ export function Component() {
               again (Muheez's live test, 12 Dec), and Change card is hidden. */}
           <p className={s.help}>
             {m?.card?.last4
-              ? `${m.card.card_brand ? m.card.card_brand[0]!.toUpperCase() + m.card.card_brand.slice(1) : 'Card'} ending ${m.card.last4}. ${
-                  renews ? (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
+              ? `${cardName(m.card)}. ${
+                  renews ? sub?.status === 'trialing' ? 'Your membership renews on it after your first payment.' : (plansOn && choices?.mine && choices.mine.months > 1 ? `Your membership renews on it every ${choices.mine.months} months.`
                     : 'Your membership renews on it each month.') : "It won't be charged again."}`
               : m ? 'No card saved yet.' : '…'}
           </p>
           {/* PAY-06 part 2 (Dec-54): Change card with a ₦50 card payment, which saves the new card for renewals. */}
           {renews && <>
-            <p className={s.help}>Changing card takes a ₦50 card payment, which saves the new card.</p>
+            <p className={s.help}>
+              {m?.card?.last4 ? 'To save a new card we charge ₦50 once to check it.' : 'Add a card: we charge ₦50 once to check it.'} It isn&apos;t
+              refunded or taken off your next payment.
+            </p>
             <Button variant="secondary" disabled={cardBusy || !isPaymentsConfigured} onClick={() => void changeCard()}>
               {cardBusy ? 'Opening Paystack…' : m?.card?.last4 ? 'Change card' : 'Add a card'}
             </Button>
@@ -390,9 +370,18 @@ export function Component() {
           {m?.payments.length ? (
             <ul className={s.payments}>
               {m.payments.map((p) => (
-                <li key={p.id} className={s.payment}>
-                  <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
-                  <span>{naira(p.amount_kobo)}</span>
+                <li key={p.id}>
+                  <details className={own.receipt}>
+                    <summary>
+                      <span>{p.paid_at ? longDate(p.paid_at) : '—'}</span>
+                      <span className={own.amount}>{naira(p.amount_kobo)}</span>
+                      <span className={own.open}>Receipt</span>
+                    </summary>
+                    <dl>
+                      {([['Paid for', paidFor(p)], ['Paid with', paidHow(p)], ['Reference', p.reference]] as const).map(([name, value]) =>
+                        value && <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+                    </dl>
+                  </details>
                 </li>
               ))}
             </ul>
