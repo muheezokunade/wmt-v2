@@ -238,7 +238,8 @@ export function TodayPreview() {
     }
     qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
-    qc.setQueryData(
+    // B-01: ?cantload leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
+    if (!params.has('cantload')) qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
       params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
     );
