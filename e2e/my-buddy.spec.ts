@@ -29,13 +29,15 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     else test.skip(look !== 'plain' && showing !== look, 'this build has Looks off (VITE_LOOKS), so only Plain shows');
     const card = page.getByRole('region', { name: 'Your buddy' });
     await expect(card.getByRole('link', { name: /Abdullah/ })).toHaveAttribute('href', '/community/family');
-    // 21 Dec: the buddy's % sits big on the right (screen readers still hear "90% done today").
-    await expect(card.getByText('On track · 90% today')).toBeVisible();
-    await expect(card.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
+    // M-14: they missed yesterday, so it says that, not today's %, and asks once.
+    await expect(card.getByText('Missed yesterday')).toBeVisible();
+    await expect(card.getByText(/% today/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Record voice note' })).toHaveAttribute('href', '/today/item/dev-buddy');
     await checkScreen(page, testInfo, seen, `my-buddy-today-${look}`, 'Today');
     await noAxeFailures(page, 'today with a buddy');
 
     await page.goto('/dev/today?heard');
+    await expect(card.getByText('On track · 90% today')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Your buddy' }).getByRole('link', { name: 'Listen' })).toHaveAttribute('href', '/today/item/dev-heard');
 
     await page.goto('/dev/today?nobuddy');

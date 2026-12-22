@@ -9,6 +9,8 @@
 .status { font-size: var(--fs-meta); line-height: 1.25rem; font-weight: 600; color: var(--ink-muted); }
 .who[data-good] .face { border-color: var(--accent); }
 .who[data-good] .status { color: var(--look-accent-text, var(--accent)); }
+.who[data-missed] .face { border-color: var(--danger); }
+.who[data-missed] .status { color: var(--danger); }
 .card > a:last-child { border-color: var(--ink); grid-column: 2; grid-row: 1 / span 2; }
 /* Something is due: what it is, then its button, across the card. */
 .actionText { grid-column: 1 / -1; margin: 10px 0; font-size: var(--fs-meta); line-height: 1.25rem; color: var(--ink-soft); }
