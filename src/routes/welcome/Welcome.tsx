@@ -568,7 +568,7 @@ export function Component() {
         <h2 id="welcome-next" className={s.familyLabel}>WHAT HAPPENS NEXT</h2>
         {(!family.data || !fromOldApp) && (
           <ul className={s.nextList}>
-            {!family.data && <li><b>Within 24 hours:</b> we match you with a Buddy Family.</li>}
+            {!family.data && <li><b>Within 24 hours:</b> we match you with a family.</li>}
             {!fromOldApp && <li><b>Tomorrow at Fajr:</b> your first day starts. Nothing is counted against you today.</li>}
           </ul>
         )}
