@@ -299,3 +299,6 @@
 .send:disabled { background: var(--chip); color: var(--ink-muted); cursor: not-allowed; }
 .replyingTo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); font-size: var(--fs-meta); color: var(--ink-muted); }
 .replyingTo button { flex: none; min-height: var(--tap); padding: 0 4px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+/* Under the tabs' line: the same space the family strip would give. */
+.noFamily { height: 14px; }
+.voices { padding-top: 14px; }

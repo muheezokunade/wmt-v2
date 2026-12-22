@@ -39,7 +39,7 @@ export function Component() {
       {tab === 'feed' ? <Feed key={asked} wall={WALLS.includes(asked) ? asked : 'all'} onWall={show} /> : (
         <Suspense fallback={<div className={s.body}><ScreenSkeleton label="Loading" hero={false} rows={4} /></div>}>
           {tab === 'family' ? <FamilyPanel />
-            : tab === 'voices' ? <div className={s.body}><VoiceNotes spaceId={space} /></div>
+            : tab === 'voices' ? <div className={`${s.body} ${s.voices}`}><VoiceNotes spaceId={space} /></div>
               : <SeasonsTab spaceId={space} userId={user} />}
         </Suspense>
       )}
@@ -62,9 +62,9 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const write = useCommunityWrite();
   return (
     <>
-      {(family.isLoading || family.data) && (
-        <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} />
-      )}
+      {family.isLoading || family.data
+        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} />
+        : <div className={s.noFamily} />}
       <FeedView
         kind={wall}
         me={{ firstName, initials: myInitials }}
