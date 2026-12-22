@@ -48,6 +48,17 @@ export function lessonDates(start: string, weekdays: number[], count: number): s
 }
 export const courseDate = (date: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(atUtc(date));
 
+/** The next day the member studies this course, from today on, past any provider break. */
+export function nextStudyDay(course: Course, today: string): string | null {
+  const days = courseSchedule(course)?.weekdays ?? [];
+  return lessonDates(today, days, days.length ? 60 : 0).find((day) => !course.learn_breaks.some((b) => day >= b.starts_on && day <= b.ends_on)) ?? null;
+}
+/** The course's own page, when the member gave a link for the provider. Web addresses only. */
+export function courseLink(provider: string): URL | null {
+  if (!/^(https?:\/\/|www\.)\S+$/i.test(provider)) return null;
+  try { return new URL(/^www\./i.test(provider) ? 'https://' + provider : provider); } catch { return null; }
+}
+
 export function useLearn() {
   const { id: space } = useSpace();
   const user = useAuth().user?.id;

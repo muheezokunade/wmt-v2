@@ -2,9 +2,9 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
-import { courseProgress, courseWeek, lessonDates, type Course } from '../../lib/learn';
-import { AddCourseForm } from './Forms';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { courseLink, courseProgress, courseWeek, lessonDates, nextStudyDay, type Course } from '../../lib/learn';
+import { AddCourse } from './AddCourse';
 import { CourseView } from './Course';
 import { LearnView } from './Learn';
 
@@ -29,11 +29,11 @@ describe('Learn', () => {
     expect(courseWeek(course.starts_on, '2026-12-14')).toBe(2);
   });
 
-  it('shows a ring for the course and links to the next unfinished lesson', () => {
+  it('shows how far the course is and links to the next unfinished lesson', () => {
     render(<MemoryRouter>
       <LearnView base="/grow/learn" courses={[course]} today="2026-12-08" />
     </MemoryRouter>);
-    expect(screen.getByRole('img', { name: 'Data skills progress: 33%' })).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Course progress' }).getAttribute('aria-valuenow')).toBe('33');
     expect(screen.getByRole('link', { name: 'Continue lesson' }).getAttribute('href')).toBe('/grow/learn/c1#lesson-next');
   });
 
@@ -62,20 +62,91 @@ describe('Learn', () => {
     expect(lessonDates('', [2], 1)).toEqual(['']);
   });
 
-  it('moves the first lesson to the first study day, and keeps a date the member picked', async () => {
+  const steps = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(screen.getByRole('textbox', { name: 'Course name' }), 'Data skills');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Sat' }));
+    await user.click(screen.getByRole('button', { name: 'Tue' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+  };
+
+  it('M-17: adds a course in three steps, and works out how many days a week from the days', async () => {
     const user = userEvent.setup();
-    render(<AddCourseForm today="2026-12-04" save={async () => undefined} />);
-    const first = () => screen.getAllByLabelText('Planned lesson date')[0] as HTMLInputElement;
-    expect(first().value).toBe('2026-12-04');
-    await user.click(screen.getByRole('checkbox', { name: 'Tue' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Sat' }));
-    expect(first().value).toBe('2026-12-05');
-    await user.click(screen.getByRole('button', { name: 'Add a lesson' }));
-    expect((screen.getAllByLabelText('Planned lesson date')[1] as HTMLInputElement).value).toBe('2026-12-08');
-    // A date the member typed stays put when the plan changes.
-    await user.clear(first());
-    await user.type(first(), '2026-12-06');
-    await user.click(screen.getByRole('checkbox', { name: 'Sat' }));
-    expect(first().value).toBe('2026-12-06');
+    const save = vi.fn(async () => undefined);
+    render(<MemoryRouter><AddCourse today="2026-12-04" back="/grow/learn" save={save} /></MemoryRouter>);
+    expect(screen.getByText('Step 1 of 3')).toBeTruthy();
+    await steps(user);
+    expect(screen.getByText('Step 3 of 3')).toBeTruthy();
+    await user.type(screen.getByRole('textbox', { name: 'First lesson' }), 'Collect data');
+    await user.click(screen.getByRole('button', { name: 'Save course' }));
+    expect(save).toHaveBeenCalledExactlyOnceWith('create_learn_course', {
+      p_title: 'Data skills', p_provider: '', p_starts_on: '2026-12-04', p_frequency: 2, p_weekdays: [2, 6], p_target_minutes: 30, p_due_time: '21:00',
+      p_lessons: [{ title: 'Collect data', study_on: '2026-12-05' }],
+    });
+  });
+
+  it('M-17: says what is missing under its own field, goes there, and saves nothing', async () => {
+    const user = userEvent.setup();
+    const save = vi.fn(async () => undefined);
+    render(<MemoryRouter><AddCourse today="2026-12-04" back="/grow/learn" save={save} /></MemoryRouter>);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const name = screen.getByRole('textbox', { name: 'Course name' });
+    expect(document.activeElement).toBe(name);
+    expect(document.getElementById(name.getAttribute('aria-describedby')!)?.textContent).toBe('Give the course a name.');
+    await user.type(name, 'Data skills');
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Choose at least one day.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mon' }));
+    // Back keeps what was typed.
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect((screen.getByRole('textbox', { name: 'Course name' }) as HTMLInputElement).value).toBe('Data skills');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('dates each lesson on a study day, keeps a date the member picked, and says when a save fails', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><AddCourse today="2026-12-04" back="/grow/learn" save={async () => { throw new Error('offline'); }} /></MemoryRouter>);
+    await steps(user);
+    const date = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+    expect(date('First lesson date').value).toBe('2026-12-05');
+    await user.click(screen.getByRole('button', { name: 'Add another lesson' }));
+    expect(date('Lesson 2 date').value).toBe('2026-12-08');
+    await user.clear(date('First lesson date'));
+    await user.type(date('First lesson date'), '2026-12-06');
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Sat' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(date('First lesson date').value).toBe('2026-12-06');
+    expect(date('Lesson 2 date').value).toBe('2026-12-15');
+    await user.type(screen.getByRole('textbox', { name: 'First lesson' }), 'Collect data');
+    await user.type(screen.getByRole('textbox', { name: 'Lesson 2' }), 'Clean the data');
+    await user.click(screen.getByRole('button', { name: 'Save course' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('We couldn’t save that. Check your connection and try again.');
+    expect((screen.getByRole('button', { name: 'Save course' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('N-76: with no course, the screen opens on Add a course', () => {
+    render(<MemoryRouter><LearnView base="/grow/learn" courses={[]} today="2026-12-08" /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'Bring a course you’re already taking' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Add a course' }).map((a) => a.getAttribute('href'))).toEqual(['/grow/learn/add']);
+  });
+
+  it('N-77: one short line under the bar, the course in the hero isn’t listed again, and there is a way to add another', () => {
+    const other = { ...course, id: 'c2', title: 'Public speaking', learn_lessons: [course.learn_lessons[2]!] };
+    render(<MemoryRouter><LearnView base="/grow/learn" courses={[course, other]} today="2026-12-08" /></MemoryRouter>);
+    expect(screen.getByText('33% done · next study day Mon')).toBeTruthy();
+    expect(screen.getAllByText('Data skills')).toHaveLength(1);
+    expect(screen.getByText(/0 of 1 lesson · Next up/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add a course' }).getAttribute('href')).toBe('/grow/learn/add');
+  });
+
+  it('skips a provider break for the next study day, and only opens a real web address', () => {
+    expect(nextStudyDay(course, '2026-12-07')).toBe('2026-12-07');
+    expect(nextStudyDay({ ...course, learn_breaks: [{ starts_on: '2026-12-10', ends_on: '2026-12-16' }] }, '2026-12-08')).toBe('2026-12-21');
+    expect(nextStudyDay({ ...course, learn_schedules: [] }, '2026-12-08')).toBeNull();
+    expect(courseLink('https://example.com/data')?.hostname).toBe('example.com');
+    expect(courseLink('www.example.com')?.href).toBe('https://www.example.com/');
+    for (const text of ['Example school', '', 'javascript:alert(1)', 'http://']) expect(courseLink(text)).toBeNull();
   });
 });
