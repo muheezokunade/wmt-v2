@@ -24,7 +24,8 @@ export function myBuddy(family: MyDay['family'] | null | undefined): Buddy | nul
 /** "Aisha · Falah family": the You row's line. */
 export const buddyLine = (firstName: string, familyName: string) => `${firstName} · ${familyTitle(familyName)}`;
 
-export type BuddyAction = { text: string; label: string; to: string };
+/** `missed`: they missed yesterday and I owe them a voice note, so their card says so in red, not today's % (M-14). */
+export type BuddyAction = { text: string; label: string; to: string; missed?: boolean };
 
 /**
  * The buddy action due now: a voice note I owe them first (overdue, then due), then a note they
@@ -45,9 +46,10 @@ export function buddyAction(
     return {
       text: overdue
         ? `Your voice note to ${buddy.firstName} is overdue.`
-        : `${buddy.firstName} missed yesterday. Send a voice note by ${dueText(note.due_at, timeZone, now)}.`,
+        : `Send ${buddy.firstName} a voice note by ${dueText(note.due_at, timeZone, now)}.`,
       label: 'Record voice note',
       to: `/today/item/${note.id}`,
+      missed: true,
     };
   }
   if (forMe) {

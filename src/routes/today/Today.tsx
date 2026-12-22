@@ -409,7 +409,10 @@ export function Component() {
   if (owedCard) {
     cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
   }
-  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
+  // M-14: a voice note my buddy is waiting for is asked for once, on their card.
+  const onBuddyCard = Boolean(buddy && miss && !miss.blocked && (missItems.data ?? []).some((i) =>
+    miss.to === `/today/item/${i.id}` && i.kind === 'buddy_note' && i.member_id === buddy.userId && !i.note && !i.held));
+  if (miss && !onBuddyCard) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
   const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
