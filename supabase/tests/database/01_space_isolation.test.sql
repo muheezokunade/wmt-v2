@@ -175,6 +175,10 @@ insert into public.pauses (space_id, user_id, start_day, end_day) values
 insert into public.pause_requests (space_id, user_id, start_day, end_day, all_actions, reason) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date + 60, current_date + 62, true, 'A family wedding out of town this week.');
+-- UNDO-MISS: a missed day an admin undid, in each Space.
+insert into public.missed_day_undos (space_id, user_id, day, reason) values
+  ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1', current_date - 3, 'Ticks did not save.'),
+  ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1', current_date - 3, 'Ticks did not save.');
 insert into public.support_plans (space_id, user_id) values
   ('0000000a-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000a1'),
   ('0000000b-0000-0000-0000-000000000000', '00000000-0000-0000-0000-0000000000b1');

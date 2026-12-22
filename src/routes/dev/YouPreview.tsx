@@ -19,6 +19,7 @@ import { seedInvites } from './invitesSample';
 import { seedHistory } from './historySample';
 import { makeStore } from './storeSample';
 import { seedPauseRequests } from './pauseRequestsSample';
+import { seedUndoMissed } from './undoMissedSample';
 
 /**
  * /dev/you: the G-10 screens with sample data and no sign-in (canvas You).
@@ -190,6 +191,7 @@ export function YouPreview() {
     if (params.has('shop') || window.location.pathname.includes('/shop')) seedShop(qc, SPACE.id, USER.id, params);
     seedInvites(qc, SPACE.id, USER.id, params); // INVITE-1: /dev/you/invite and /dev/you/invites-admin
     seedHistory(qc, SPACE.id, USER.id, params); // FINISH-YOU: /dev/you/history and the coins on /dev/you/shop
+    seedUndoMissed(qc, SPACE.id, params); // UNDO-MISS: /dev/you/missed-days/undo
     seedPauseRequests(qc, SPACE.id, USER.id, params); // PAUSE-REQUEST: /dev/you/pause and /dev/you/pause-requests
     qc.setQueryData(mySpacesKey(USER.id), [SPACE, { id: 'dev-2', slug: 'ramadan', name: 'Ramadan Circle', role: 'member' }]);
     return qc;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, Row, ScreenSkeleton, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
 import { groupQueue, isOwnItem, itemState, namesOnce, queueKey, reviewErrorMessage, reviewItem, useMissedQueue, type QueueItem } from '../../lib/adminMissed';
@@ -155,6 +155,9 @@ export function Component() {
             <div className={s.tileLine}>100 coins for a voice note, 50 for a donation</div>
           </div>
         </div>
+
+        {/* UNDO-MISS: a day that wrongly counted, whatever its items say. */}
+        <div className={s.lookGroup}><Row title="Undo a missed day" subline="For a day that wrongly counted, such as ticks that didn't save" to="/admin/missed-days/undo" /></div>
 
         <div className={s.filters} role="group" aria-label="Show">
           {FILTERS.map(([id, label]) => (
