@@ -53,6 +53,29 @@ describe('Family space (D-07)', () => {
     expect(screen.getByText('Family target 80%')).toBeTruthy();
   });
 
+  it('FAMILY-MUST: at 80% or more with a non-negotiable open, the % says so, with a Nudge', async () => {
+    const user = userEvent.setup();
+    vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');
+    const view = renderApp('/community/family');
+    view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+    const others = FAMILY.members.filter((m) => m.userId !== TEST_USER.id);
+    view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+      id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+      members: [
+        { user_id: TEST_USER.id, first_name: 'Me', me: true, buddy: false, pct: 100, quiet_days: null },
+        { user_id: others[0]!.userId, first_name: 'Abdullah', me: false, buddy: false, pct: 85, quiet_days: 0, must_left: 1 },
+        { user_id: others[1]!.userId, first_name: 'Yusuf', me: false, buddy: false, pct: 90, quiet_days: 0, must_left: null },
+      ],
+    });
+    view.queryClient.setQueryData(familySpace.threadKey(FAMILY.id), []);
+    expect(await screen.findByLabelText('Abdullah: 85% today, 1 non-negotiable left')).toBeTruthy();
+    expect(screen.getByLabelText('Yusuf: 90% today')).toBeTruthy();
+    const row = screen.getByRole('region', { name: 'A non-negotiable left' });
+    expect(row.textContent).toContain('Abdullah is at 85% with 1 non-negotiable left.');
+    await user.click(screen.getByRole('button', { name: 'Nudge' }));
+    expect(familySpace.nudgeFamilyMember).toHaveBeenCalledWith(TEST_SPACE.id, others[0]!.userId);
+  });
+
   it('shows today, the quiet alert with Nudge, and the check-in thread (D-13)', async () => {
     const user = userEvent.setup();
     vi.mocked(familySpace.nudgeFamilyMember).mockResolvedValue('sent');

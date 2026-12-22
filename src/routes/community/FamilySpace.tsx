@@ -26,6 +26,7 @@ import { useMyShareCards } from '../../lib/shareCards';
 import s from './FamilySpace.module.css';
 import { formatRecentIn } from '../../lib/time';
 import { useProfile } from '../../lib/you';
+import { mustLeftWords } from '../../lib/today';
 
 /** The family target: 80% of the week, as a family (07 C8). */
 const FAMILY_TARGET = 80;
@@ -100,6 +101,8 @@ export function Component() {
   const count = family.data.members.length;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
   const quiet = (live.data?.members ?? []).filter((m) => !m.me && (m.quiet_days ?? 0) >= QUIET_DAYS);
+  // FAMILY-MUST: at 80% or more with a non-negotiable still open, and not already listed as quiet.
+  const mustOpen = (live.data?.members ?? []).filter((m) => !m.me && mustLeftWords(m.must_left) && !quiet.includes(m));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? 0;
 
@@ -172,13 +175,15 @@ export function Component() {
             const st = stats.get(m.userId);
             const pct = st?.pct ?? null;
             const paused = Boolean(st?.paused);
+            const left = paused ? null : mustLeftWords(st?.must_left);
             const status = storyStatus({ pct, target: FAMILY_TARGET, quietDays: isMe ? 0 : st?.quiet_days, quietAfter: QUIET_DAYS, paused });
             return (
               <li key={m.userId} className={s.person}>
                 <StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" me={isMe} />
-                <span className={s.pct} aria-label={paused ? `${name}: on pause` : pct === null ? `${name}: no ticks yet today` : `${name}: ${pct}% today`}>
+                <span className={s.pct} aria-label={paused ? `${name}: on pause` : pct === null ? `${name}: no ticks yet today` : `${name}: ${pct}% today${left ? `, ${left}` : ''}`}>
                   {paused ? 'On pause' : pct === null ? '—' : `${pct}%`}
                 </span>
+                {left && <span className={s.mustLeft} aria-hidden="true">{left}</span>}
                 {buddy?.userId === m.userId && <span className={s.tag}>Your buddy</span>}
               </li>
             );
@@ -189,6 +194,22 @@ export function Component() {
         {lastWeek && (
           <CardOffer text={`Your family averaged ${lastWeek.pct}% last week, alhamdulillah.`} label="Share your family’s week"
             onShare={() => share(familyWeekCard({ ...lastWeek, title: familyTitle(lastWeek.name), names: lastWeek.names ?? [] }))} />
+        )}
+
+        {/* FAMILY-MUST: one open non-negotiable makes the whole day missed, so the family can reach out in time. */}
+        {mustOpen.length > 0 && (
+          <section className={s.quiet} aria-label="A non-negotiable left">
+            {mustOpen.map((m) => (
+              <div key={m.user_id} className={s.quietRow}>
+                <span>
+                  <strong>{m.first_name ?? 'A member'}</strong> is at {m.pct}% with {mustLeftWords(m.must_left)}.
+                </span>
+                <Button variant={themed ? 'primary' : 'secondary'} disabled={busy} onClick={() => void nudge(m.user_id)}>
+                  Nudge
+                </Button>
+              </div>
+            ))}
+          </section>
         )}
 
         {quiet.length > 0 && (

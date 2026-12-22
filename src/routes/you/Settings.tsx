@@ -405,6 +405,8 @@ export function Component() {
             {sharing
               ? 'Your Buddy Family sees your goals, daily actions and day results, as you agreed when you joined.'
               : "Your Buddy Family sees your daily %, but not your goals, daily actions or day results."}{' '}
+            {/* FAMILY-MUST */}
+            When you’re at 80% or more with a non-negotiable still open, they also see how many are left, never which.{' '}
             To leave your family, ask an admin.
           </p>
         </section>

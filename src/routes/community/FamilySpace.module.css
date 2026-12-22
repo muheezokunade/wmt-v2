@@ -27,6 +27,13 @@
   font-weight: 700;
   font-variant-numeric: lining-nums tabular-nums;
 }
+/* FAMILY-MUST: under the %, in the missed-day colour, as the open non-negotiable would miss the day. */
+.mustLeft {
+  font-size: 0.625rem;
+  line-height: 0.8125rem;
+  font-weight: 700;
+  color: var(--danger);
+}
 .tag {
   font-size: 0.625rem;
   letter-spacing: 0.04em;

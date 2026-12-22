@@ -94,6 +94,13 @@ describe('Today (D-02)', () => {
     expect(screen.getByText('of today · tick your MUST action for the day to count')).toBeTruthy();
   });
 
+  it('FAMILY-MUST: a family member at 80% or more with a non-negotiable open is not on track, and the strip says so', async () => {
+    const base = day().family!;
+    open(day({ family: { ...base, members: [base.members[0]!, { ...base.members[1]!, pct: 85, must_left: 1 }, base.members[2]!] } }));
+    expect(await screen.findByText('Halimah: 1 non-negotiable left')).toBeTruthy();
+    expect(screen.getByText('0 of 3 on track')).toBeTruthy();
+  });
+
   it('shows the day: ring, stats, actions and family', async () => {
     open(day());
     expect(await screen.findByText('33')).toBeTruthy();
