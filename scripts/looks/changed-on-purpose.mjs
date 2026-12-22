@@ -4,6 +4,9 @@
  * by itself and every later one is compared with the new Plain. A screen named here must really have changed.
  */
 const AGREED = [
+  { // PAUSE-FOLLOWUPS (UX Auditor): it asks before a pause is cancelled, and says when the fee moves.
+    pr: 669, states: [], pages: ['member-pause'], // check.mjs
+  },
   { // UX-YOU, Membership (UX Auditor, 22 Dec): the dates, amounts and terms said plainly, plan cards two across, receipts.
     pr: 727, admin: [],
     pages: ['membership', 'renewal', 'membership-unpaid', 'membership-more-time', 'membership-cancel-error', 'member-membership'],
