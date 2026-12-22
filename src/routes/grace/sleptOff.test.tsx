@@ -49,7 +49,7 @@ describe('D-21 I slept off', () => {
     openGrace(AVAILABLE);
     await user.click(await screen.findByRole('button', { name: 'I slept off' }));
     const sheet = screen.getByRole('dialog', { name: 'Did you genuinely sleep off?' });
-    expect(within(sheet).getByText('Allah is witness to what you say.')).toBeTruthy();
+    expect(within(sheet).getByText('Allaah is witness to what you say.')).toBeTruthy();
     expect(within(sheet).getByText(/It reopens Mon 8 Mar/)).toBeTruthy();
     await user.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { peopleOrNone } from './people';
 import { supabase } from './supabase';
 
 /** Leave and grace (D-06, 07 C6): leave days, pardons, comeback mode, pause, support plan. */
@@ -46,8 +47,7 @@ export function useGrace(spaceId: string, userId: string | null) {
       let mentor: string | null = null;
       const plan = support.data?.[0] as { mentor_id: string | null } | undefined;
       if (plan?.mentor_id) {
-        const { data } = await db.from('profiles').select('first_name').eq('id', plan.mentor_id).maybeSingle();
-        mentor = (data?.first_name as string | null) ?? null;
+        mentor = (await peopleOrNone([plan.mentor_id])).get(plan.mentor_id)?.first_name ?? null;
       }
       return {
         leave: leave ?? { this_month: 0, next_month: 0 },

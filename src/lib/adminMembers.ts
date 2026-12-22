@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { loadPeople } from './people';
 import { supabase } from './supabase';
 
 /** The admin Members screen (A-02; 07 C21; canvas AdminMembers): admin_members() in one read. */
@@ -117,11 +118,13 @@ export function useSupportPlan(spaceId: string, userId: string) {
     queryKey: supportPlanKey(spaceId, userId),
     queryFn: async (): Promise<SupportPlan | null> => {
       const { data, error } = await supabase().from('support_plans')
-        .select('id, started_on, mentor_id, mentor:profiles!support_plans_mentor_id_fkey(first_name)')
+        .select('id, started_on, mentor_id')
         .eq('space_id', spaceId).eq('user_id', userId).is('ended_on', null)
         .order('started_on', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
-      return (data as unknown as SupportPlan | null) ?? null;
+      const plan = data as Omit<SupportPlan, 'mentor'> | null;
+      if (!plan) return null;
+      return { ...plan, mentor: (await loadPeople([plan.mentor_id])).get(plan.mentor_id ?? '') ?? null };
     },
   });
 }
