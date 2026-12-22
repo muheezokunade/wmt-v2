@@ -30,7 +30,9 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     // Whoever is quiet comes first, with the one button that helps.
     const people = page.getByRole('list', { name: 'Family members' }).getByRole('listitem');
     await expect(people).toHaveCount(10);
-    await expect(people.first()).toContainText('Quiet for 2 days');
+    await expect(people.first()).toContainText('Missed yesterday');
+    await expect(people.first().getByRole('link', { name: 'Voice note for Yusuf' })).toBeVisible();
+    await expect(people.nth(1)).toContainText('Quiet for 2 days');
     await expect(page.getByRole('button', { name: /^Check in with / })).toHaveCount(1);
     // The box to write in stays above the tab bar, wherever the page is scrolled to.
     const box = page.getByRole('textbox', { name: 'Message to your family' });

@@ -131,6 +131,39 @@ describe('Family space (D-07)', () => {
     expect(screen.getByRole('button', { name: 'Record a voice note' })).toBeTruthy();
   });
 
+  it('puts my buddy first when they missed a day, with the voice note I owe; the count and the words are the feed’s own', async () => {
+    const zainab = 'u3';
+    const seed = (view: ReturnType<typeof renderApp>, items: object[]) => {
+      view.queryClient.setQueryData(['my-family', TEST_SPACE.id, TEST_USER.id], FAMILY);
+      view.queryClient.setQueryData(['miss-items', TEST_SPACE.id, TEST_USER.id], items);
+      view.queryClient.setQueryData(familySpace.familySpaceKey(TEST_SPACE.id, TEST_USER.id), {
+        id: FAMILY.id, name: FAMILY.name, target: 80, week_pct: 74,
+        members: FAMILY.members.map((m, i) => ({ user_id: m.userId, first_name: m.firstName, me: i === 0, buddy: false, pct: m.userId === zainab ? 100 : 40, quiet_days: i === 1 ? 3 : 0 })),
+      });
+    };
+    const note = { id: 'note-1', kind: 'buddy_note', status: 'open', member_id: zainab, owner_id: TEST_USER.id, day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), due_at: new Date().toISOString() };
+    const view = renderApp('/community?tab=family');
+    seed(view, [note]);
+    const button = await screen.findByRole('link', { name: 'Voice note for Zainab' });
+    expect(button.getAttribute('href')).toBe('/today/item/note-1');
+    const people = within(screen.getByRole('list', { name: 'Family members' })).getAllByRole('listitem');
+    expect(people[0]?.textContent).toContain('Missed yesterday');
+    expect(people[1]?.textContent).toContain('Quiet for 3 days');
+    expect(people[2]?.textContent).toContain('Not yet');
+    // Zainab is on track today, whatever happened yesterday.
+    expect(screen.getByText('1 of 10')).toBeTruthy();
+    view.unmount();
+    const feed = renderApp('/community');
+    seed(feed, [note]);
+    expect((await screen.findByText('Zainab')).closest('a')?.textContent).toBe('ZAZainab, missed');
+    feed.unmount();
+    // Someone who isn't my buddy never shows as missed, and a note already sent is done.
+    const others = renderApp('/community?tab=family');
+    seed(others, [{ ...note, member_id: 'u5' }, { ...note, status: 'submitted' }]);
+    expect(await screen.findByText('1 of 10')).toBeTruthy();
+    expect(screen.queryByText(/Missed/)).toBeNull();
+  });
+
   it('says so when the family’s day can’t load, on the feed and in the tab, and never "no ticks yet"', async () => {
     for (const path of ['/community', '/community?tab=family']) {
       const view = renderApp(path);

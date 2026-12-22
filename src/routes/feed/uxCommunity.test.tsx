@@ -26,6 +26,8 @@ describe('UX-COMMUNITY: New post', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New post');
     expect(screen.getAllByRole('radio', { name: /^(Rant|Du’a|Win|Deed)$/ }).map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false, false]);
     expect(screen.queryByRole('switch')).toBeNull();
+    // A voice note is a rant's own, so it waits until Rant is picked.
+    expect(screen.queryByRole('button', { name: 'Record a voice rant' })).toBeNull();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'I read all of it');
     const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement;
     expect(publish.disabled).toBe(true);

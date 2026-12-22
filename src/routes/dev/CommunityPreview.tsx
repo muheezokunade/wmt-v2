@@ -40,7 +40,7 @@ const named: CommunityPost & { belt: string; family_name: string; saved: boolean
   id: 'sample-win', kind: 'wins', author: 'Yusuf', anonymous: false, family: false, created_at: '2026-12-03T09:00:00Z',
   body: 'Alhamdulillah, I finished reading the Seerah this morning. Thirty days, a few pages after Fajr every day. Small actions add up.',
   me: false, followed: false, reaction_count: 12, reacted: true, reply_count: 6,
-  belt: 'green', family_name: 'Al-Noor', saved: true, newest_reply: { author: 'Bilal', body: 'MashaAllah, that’s the push I needed.' },
+  belt: 'green', family_name: 'Al-Noor', saved: true, newest_reply: { author: 'Bilal', body: 'Maa shaa Allaah, that’s the push I needed.' },
 };
 const VOICE_USER = { id: 'me', email: 'member@example.test' };
 /** /dev/community/voices: Community → Voice notes. `?as=admin`, `?empty`. STAR-NOTE: `?starred` has her note starred. */
@@ -158,7 +158,7 @@ export function Component() {
         <>
           <CommunityHead tab="feed" onTab={(id) => navigate(DEV_TABS[id])} unread={3} initials="A">
           {/* ?dayfailed: the family's day couldn't be loaded. */}
-          {new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" />}
+          {new URLSearchParams(window.location.search).has('dayfailed') ? <div className={s.familyFailed}><LoadError what="your family" reads={[]} /></div> : <FamilyStrip family={FAMILY} live={LIVE} loading={false} user="me" to="/dev/family" missed="u2" />}
           <FeedView
             kind={wall}
             above={<><PinnedPost body="Goal-Setting Night, Wed 30 Dec" to={base} /><WallFilter wall={wall} onWall={setWall} /></>}

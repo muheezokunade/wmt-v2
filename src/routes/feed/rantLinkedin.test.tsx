@@ -28,7 +28,7 @@ const post: PhotoPost = {
   id: 'p1', kind: 'wins', author: 'Yusuf', anonymous: false, family: false, body: 'Finished the Seerah today',
   created_at: new Date(Date.now() - 2 * 3_600_000).toISOString(), me: false, followed: false,
   reaction_count: 12, reacted: true, reply_count: 6, belt: 'green', family_name: 'Al-Noor', saved: false,
-  newest_reply: { author: 'Bilal', body: 'MashaAllah!' },
+  newest_reply: { author: 'Bilal', body: 'Maa shaa Allaah!' },
 };
 
 describe('RANT-LINKEDIN: the counts line', () => {
@@ -54,7 +54,7 @@ describe('RANT-LINKEDIN: the post card', () => {
     expect(card.getByText('You and 11 others said Maa shaa Allaah')).toBeTruthy();
     expect(card.getByRole('button', { name: '6 comments' })).toBeTruthy();
     for (const name of ['Maa shaa Allaah', 'Comment', 'Share', 'Save']) expect(card.getByRole('button', { name })).toBeTruthy();
-    expect(card.getByText('MashaAllah!')).toBeTruthy();
+    expect(card.getByText('Maa shaa Allaah!')).toBeTruthy();
   });
 
   it('RANT-LINKEDIN: Save toggles through toggle_post_save', async () => {

@@ -160,7 +160,7 @@ export function NewPostView({
   const bar = useRef<HTMLDivElement>(null);
   useAboveTabBar(bar);
   const words = kind ? prompts[kind] : unpicked;
-  // Only a rant holds photos or a voice note, so adding one before picking a type picks Rant.
+  // Only a rant holds photos or a voice note, so adding a photo before picking a type picks Rant.
   const mayAttach = kind === 'rant' || kind === null;
   const ready = kind !== null && (text.trim().length >= 2 || (kind === 'rant' && attached));
   const photoLabel = photos.length ? 'Add another photo' : 'Add photos';
@@ -228,9 +228,9 @@ export function NewPostView({
                 <PhotoIcon size={20} /><span aria-hidden="true">{photos.length ? 'Add another' : 'Add photos'}</span>
               </label>
             )}
-            {mayAttach && !voice && !record && photos.length === 0 && (
+            {kind === 'rant' && !voice && !record && photos.length === 0 && (
               <button type="button" className={c.tool} aria-label="Record a voice rant"
-                disabled={preparingPhoto || busy} onClick={() => { setKind('rant'); setRecord(true); }}>
+                disabled={preparingPhoto || busy} onClick={() => setRecord(true)}>
                 <MicIcon size={20} /><span aria-hidden="true">Voice rant</span>
               </button>
             )}

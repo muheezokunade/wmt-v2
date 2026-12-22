@@ -42,6 +42,12 @@ export function FamilyPreview() {
         pct: i === 3 ? null : [100, 80, 67, 0, 50, 100, 33, 90, 75, 60][i] ?? null, quiet_days: i === 4 ? 2 : 0,
       })),
     });
+    // My buddy missed yesterday, and I owe them a voice note.
+    qc.setQueryData(['miss-items', SPACE.id, USER.id], [{
+      id: 'note-1', space_id: SPACE.id, owner_id: USER.id, member_id: 'u1', day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+      kind: 'buddy_note', due_at: new Date(Date.now() + 5 * 3_600_000).toISOString(), min_seconds: 120, amount_kobo: null, status: 'open', note: null, submitted_at: null,
+      member: { first_name: 'Yusuf', gender: 'brother' },
+    }]);
     const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
     qc.setQueryData(['family-thread', FAMILY.id], [
       { id: 'p1', author_id: null, kind: 'prompt', body: "Monday check-in: what's the one thing you're focusing on this week?", created_at: hoursAgo(30) },

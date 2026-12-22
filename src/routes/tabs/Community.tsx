@@ -7,7 +7,9 @@ import { useAuth } from '../../lib/auth';
 import { communitySession, useCommunityWrite, useFeed } from '../../lib/community';
 import { useUnreadCount } from '../../lib/inbox';
 import { useMyInitials, useProfile } from '../../lib/you';
-import { useMyFamily } from '../../lib/families';
+import { buddyOf, useMyFamily } from '../../lib/families';
+import { owedNote } from '../../lib/buddy';
+import { useMyMissItems } from '../../lib/missed';
 import { useFamilySpace } from '../../lib/familySpace';
 import { FeedView } from '../feed/Feed';
 import { WallFilter } from '../feed/WallFilter';
@@ -54,6 +56,8 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   const myInitials = useMyInitials();
   const family = useMyFamily(space, user);
   const live = useFamilySpace(space, user);
+  const owed = useMyMissItems(space, user, Boolean(family.data));
+  const missed = family.data && user ? owedNote(owed.data ?? [], buddyOf(family.data, user)?.userId)?.member_id : null;
   // No answer about the day isn't "no ticks yet": say it couldn't be loaded.
   const familyFailed = notLoaded(family) || Boolean(family.data && !live.data && !live.isLoading);
   const navigate = useNavigate();
@@ -65,7 +69,7 @@ function Feed({ wall, onWall }: { wall: string; onWall: (wall: string) => void }
   return (
     <>
       {familyFailed ? <div className={s.familyFailed}><LoadError what="your family" reads={[family, live]} /></div> : family.isLoading || family.data
-        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} />
+        ? <FamilyStrip family={family.data} live={live.data} loading={family.isLoading || live.isLoading} user={user} to={FAMILY} missed={missed} />
         : <div className={s.noFamily} />}
       <FeedView
         kind={wall}
