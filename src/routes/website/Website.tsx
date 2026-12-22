@@ -67,6 +67,8 @@ const info: Record<string, { title: string; small?: string; price?: boolean; wid
         <p>
           You join a family of ten, and one of them is your buddy. If you miss a day, your buddy checks on you.
         </p>
+        <h2>Who runs it</h2>
+        <p>We Move Tomorrow is run by Muheez, with about 80 members today.</p>
         <h2>What we believe</h2>
         <p>Reasons don’t change results. We name the reason, then we move anyway.</p>
         <p>

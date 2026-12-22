@@ -24,6 +24,11 @@ describe('the website', () => {
     const day = screen.getByRole('region', { name: 'Your day' });
     expect(day.firstElementChild?.tagName).toBe('H2');
   });
+  it('About says who runs WMT, and nothing we have not confirmed', async () => {
+    renderApp('/about', signedOut);
+    expect(await screen.findByRole('heading', { name: 'Who runs it' })).toBeTruthy();
+    expect(screen.getByText('We Move Tomorrow is run by Muheez, with about 80 members today.')).toBeTruthy();
+  });
   it('Join: the event line is a link, and gone when there is none', async () => {
     upcoming.list = [event];
     const { unmount } = renderApp('/join/2027', signedOut);
