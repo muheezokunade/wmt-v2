@@ -6,7 +6,7 @@ import {
 } from '../../lib/shareCard';
 import type { MyShareCards } from '../../lib/shareCards';
 import { seasonCard, type SeasonStandings } from '../../lib/seasons';
-import { weeklyStoryCard } from '../../lib/weeklyStory';
+import { weeklyStoryCard } from '../../lib/weeklyStoryCard';
 
 /** Made-up members and numbers for /dev/share-cards. No real data, and no real photos. */
 export const SAMPLE_PERSON = { name: 'Muheez', meta: 'Falah family · Green belt', initials: 'MU' };

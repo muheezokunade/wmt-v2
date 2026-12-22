@@ -11,7 +11,7 @@ const main = [
   ['today', '/dev/today'], ['today-overdue', '/dev/today?overdue'], ['today-locked', '/dev/today?locked'], ['today-first-day', '/dev/today?new'],
   ['goals', '/dev/goals'], ['goal-new', '/dev/goals/new'], ['goals-plan', '/dev/goals/plan'], ['community', '/dev/community'], ['quran', '/dev/quran'],
   ['you', '/dev/you'], ['family', '/dev/family'], ['close', '/dev/today/close'], ['settings', '/dev/you/settings'], ['notifications', '/dev/today/notifications'],
-  ['sheet', '/dev/today', [['click', 'button', 'About the built-in prayers']]],
+  ['sheet', '/dev/today', [['click', 'button', /^About the (built-in|five) prayers$/]]],
 ];
 const list = [
   ...[...main, ...listedElsewhere, ...secondHalf].map(([name, pathname, steps, width]) => ({ name, pathname, options: { signedOut: pathname.startsWith('/signin') }, steps: (page) => runSteps(page, steps), width })),
