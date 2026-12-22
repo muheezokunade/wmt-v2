@@ -14,7 +14,7 @@ export const REACTION_PATHS = {
 export const POST_KINDS: Record<PostKind, { label: string; icon: keyof typeof REACTION_PATHS; verb: string; done: string; noun: string; one: string }> = {
   rant: { label: 'Rant', icon: 'heart', verb: 'Felt this', done: 'You felt this', noun: 'people felt this', one: 'person felt this' },
   dua: { label: "Du'a request", icon: 'hands', verb: 'I prayed', done: 'You prayed', noun: 'people prayed', one: 'person prayed' },
-  wins: { label: 'Win', icon: 'star', verb: 'MashaAllah', done: 'MashaAllah', noun: 'said MashaAllah', one: 'said MashaAllah' },
+  wins: { label: 'Win', icon: 'star', verb: 'Maa shaa Allaah', done: 'Maa shaa Allaah', noun: 'said Maa shaa Allaah', one: 'said Maa shaa Allaah' },
   deeds: { label: 'Good deed', icon: 'check', verb: 'Do it today', done: 'Added to Today', noun: 'people tried this', one: 'person tried this' },
 };
 
@@ -25,7 +25,7 @@ export function reactionCountText(kind: PostKind, count: number) {
 }
 
 /** What follows "You" or "You and 3 others" on the counts line (RANT-LINKEDIN). */
-const AFTER_YOU: Record<PostKind, string> = { rant: 'felt this', dua: 'prayed', wins: 'said MashaAllah', deeds: 'tried this' };
+const AFTER_YOU: Record<PostKind, string> = { rant: 'felt this', dua: 'prayed', wins: 'said Maa shaa Allaah', deeds: 'tried this' };
 
 /** RANT-LINKEDIN: "You and 11 others felt this" once she has reacted; otherwise the count as before. */
 export function reactionLine(kind: PostKind, count: number, reacted: boolean) {
