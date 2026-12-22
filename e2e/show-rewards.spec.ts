@@ -37,7 +37,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(ahead.getByRole('listitem')).toHaveCount(8);
     await expect(ahead.getByText('Reach 1,000 XP')).toBeVisible();
     await expect(ahead.getByText('Reach 36,000 XP')).toBeVisible();
-    await expect(ahead.locator('svg')).toHaveCount(8);
+    await expect(ahead.getByRole('listitem').filter({ has: page.locator('[data-testid="medal-art"], svg') })).toHaveCount(8); // each with its medal (N-87)
     if (process.env.VITE_MEDALS === 'true') await expect(page.getByRole('link', { name: /See every medal/ })).toBeVisible();
     await checkScreen(page, testInfo, seen, `show-rewards-certificates-zero-${look}`, 'Medals and certificates');
     await noAxeFailures(page, 'certificates');
@@ -51,7 +51,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     // Coins: 0, closed and open, with how they're earned.
     await page.goto('/dev/you/shop?zero&closed&member');
     await expect(page.getByRole('region', { name: 'Your coins' })).toContainText('0');
-    await expect(page.getByRole('region', { name: 'How you earn coins' }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('region', { name: 'How you earn coins' }).getByRole('listitem')).toHaveCount(4); // the preview has invites on (N-84)
     await checkScreen(page, testInfo, seen, `show-rewards-coins-closed-${look}`, 'Coin shop');
     await noAxeFailures(page, 'coins-closed');
     await page.goto('/dev/you/shop?zero&empty&member');
@@ -67,7 +67,7 @@ test('SHOW-REWARDS: the medal case with nothing earned yet', async ({ page }, te
   test.skip(testInfo.project.name !== '390', 'phone width');
   const seen = watch(page);
   await page.goto('/dev/medals?none');
-  await expect(page.getByRole('heading', { name: 'Still ahead' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Still to earn' })).toBeVisible();
   await checkScreen(page, testInfo, seen, 'show-rewards-medals-none', 'Medals');
   await noAxeFailures(page, 'medals-none');
 });

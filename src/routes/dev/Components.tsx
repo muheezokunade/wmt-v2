@@ -3,6 +3,7 @@ import {
   Bell,
   BottomNav,
   Button,
+  EmptyState,
   Chip,
   ChipGroup,
   GoalRing,
@@ -208,6 +209,14 @@ export function Components() {
           <div style={{ paddingTop: 24 }}>
             <BottomNav />
           </div>
+        </Card>
+
+        <Card title="EmptyState" sub="Nothing here yet: a drawing, a sentence, and the next step when there is one">
+          <EmptyState art="posts" action={<Button onClick={noop}>Write the first post</Button>}>Nothing has been posted here yet.</EmptyState>
+          <EmptyState art="saved" action={<Button variant="secondary" onClick={noop}>Go to Community</Button>}>Nothing saved yet. Tap Save on a post to keep it here.</EmptyState>
+          <EmptyState art="bell">Nothing yet. Your reminders and family news will show here.</EmptyState>
+          <EmptyState art="family">We’ll match you with a buddy family within 24 hours.</EmptyState>
+          <EmptyState art="coins">No coins yet. Your first come when a day closes on track.</EmptyState>
         </Card>
 
         <Card title="PostCard" sub="Rant, Du'a, Wins and Good deeds" flush>

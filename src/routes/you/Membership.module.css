@@ -22,8 +22,3 @@
 .receipt dt { color: var(--ink-muted); }
 .receipt dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 li:last-child > .receipt { border-bottom: 0; }
-
-/* Wider than a phone the skyline is taller, and two lines under the price would reach it. */
-@media (min-width: 700px) {
-  :global(html:is([data-look="dawn"], [data-look="dusk"])) .page .hero { padding-bottom: calc(var(--look-skyline) + 1.75rem); }
-}

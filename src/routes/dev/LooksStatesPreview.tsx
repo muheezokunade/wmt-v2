@@ -78,7 +78,7 @@ function seed(qc: QueryClient, params: URLSearchParams) {
     goal('g1', 'faith', LONG_TITLE, 0, 'Revise the last ten pages aloud, then listen to the same pages once'),
     goal('g2', 'health', LONG_WORD, 1, LONG_WORD),
   ]);
-  qc.setQueryData(goalProgressKey(SPACE.id, USER.id, month), new Map());
+  qc.setQueryData(goalProgressKey(SPACE.id, USER.id, month), new Map([['g1', 63]]));
   // Next month's goal is the one that can be changed on the month's last afternoon.
   const next = nextMonthStart(now);
   qc.setQueryData(goalsKey(SPACE.id, USER.id, next), [{ ...goal('n1', 'faith', LONG_TITLE, 0, LONG_WORD), month: next }]);

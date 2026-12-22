@@ -20,7 +20,7 @@ const ahead = (days: number) => new Date(Date.now() + days * 86_400_000).toISOSt
 describe('Free days (D-12)', () => {
   it('is for owners and admins only', async () => {
     renderApp('/admin/free-days');
-    expect(await screen.findByText('Only the Space owner and admins can change free days.')).toBeTruthy();
+    expect(await screen.findByText('Only the group owner and admins can change free days.')).toBeTruthy();
   });
 
   it('lets an admin add a free day and says why one can’t be removed', async () => {
@@ -65,7 +65,7 @@ describe('Time zone in Settings (D-12, DEC-19)', () => {
     view.queryClient.setQueryData(you.profileKey(TEST_USER.id), {
       ...profile, time_zone_next: 'Europe/London', time_zone_from: '2027-03-12', time_zone_changed_at: '2027-03-11T10:00:00Z',
     });
-    expect(await screen.findByText('Changes from Africa/Lagos to Europe/London on Fri 12 Mar.')).toBeTruthy();
+    expect(await screen.findByText('Changes from Lagos to London on Fri 12 Mar.')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Your time zone'), 'Asia/Dubai');
     await user.click(screen.getByRole('button', { name: 'Change time zone' }));
     expect(await screen.findByText(/You can change it again from Sat 10 Apr/)).toBeTruthy();
