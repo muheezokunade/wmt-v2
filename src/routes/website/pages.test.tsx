@@ -20,7 +20,7 @@ describe('the website', () => {
     renderApp('/how-it-works', signedOut);
     const steps = await screen.findByText('Pick your daily actions.');
     expect(within(steps.closest('ol')!).getAllByRole('listitem')).toHaveLength(3);
-    expect(screen.getByText('10 days free from your first check-in, then ₦5,000 a month.')).toBeTruthy();
+    expect(screen.getByText('10 days free from the first day you tick, then ₦5,000 a month.')).toBeTruthy();
     const day = screen.getByRole('region', { name: 'Your day' });
     expect(day.firstElementChild?.tagName).toBe('H2');
   });

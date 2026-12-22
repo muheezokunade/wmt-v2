@@ -264,7 +264,7 @@ export function Landing() {
                 </div>
                 {i === 0 && (
                   <small>
-                    10 days free from your first check-in, then ₦5,000 a month
+                    10 days free from the first day you tick, then ₦5,000 a month
                   </small>
                 )}
               </div>

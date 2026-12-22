@@ -46,7 +46,7 @@ function Upcoming() {
   );
 }
 
-const PRICE = '10 days free from your first check-in, then ₦5,000 a month.';
+const PRICE = '10 days free from the first day you tick, then ₦5,000 a month.';
 
 const info: Record<string, { title: string; small?: string; price?: boolean; wide?: boolean; body: ReactNode }> = {
   about: {
