@@ -154,7 +154,6 @@ html:is([data-look="dawn"], [data-look="dusk"]) {
   --look-band-at: center, center, center, center, bottom calc(-1 * var(--look-sky-drop)) center;
   --look-skyline: 7.5rem;
   --look-sky-drop: calc(.2667 * min(100vw, 600px) - 50px);
-  --look-ground: linear-gradient(0deg, var(--look-base) 4px, transparent 64px);
 }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky="community"] { --look-skyline: 6.75rem; }
 html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky] [data-sky-end] { padding-bottom: var(--look-skyline); }
@@ -178,10 +177,14 @@ html:is([data-look="dawn"], [data-look="dusk"])[data-look-sky]
   clip-path: inset(0 0 var(--look-sky-drop) 0);
   content: '';
   pointer-events: none;
-  background-image: var(--look-ground), var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
-  background-position: top center, top center, top center, bottom center;
-  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
+  background-image: var(--look-sky-contrast), var(--look-sky-fade), var(--look-sky);
+  background-position: top center, top center, bottom center;
+  background-size: 100% calc(100% - var(--look-sky-drop)), 100% calc(100% - var(--look-sky-drop)), cover;
   background-repeat: no-repeat;
+  /* P-01: the sky melts into the page itself. Ending it in --look-base left a line across Dusk, whose page is lighter there. */
+  --look-melt: linear-gradient(0deg, transparent calc(var(--look-sky-drop) + 4px), #000 calc(var(--look-sky-drop) + 64px));
+  -webkit-mask-image: var(--look-melt);
+  mask-image: var(--look-melt);
 }
 
 /* Shared secondary surfaces used by the rest of the member routes. Keep pillar/belt values intact. */
