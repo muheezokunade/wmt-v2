@@ -448,6 +448,9 @@ function GrowingText(props: ComponentProps<'textarea'>) {
     window.addEventListener('resize', fit);
     fonts?.addEventListener?.('loadingdone', fit);
     void fonts?.ready?.then(fit);
+    // Safari can call the fonts ready before it has asked for this one, so ask for it by name.
+    const own = ref.current && getComputedStyle(ref.current).font;
+    if (own) void fonts?.load?.(own).then(fit, () => undefined);
     return () => { window.removeEventListener('resize', fit); fonts?.removeEventListener?.('loadingdone', fit); };
   }, []);
   return <textarea ref={ref} {...props} />;
