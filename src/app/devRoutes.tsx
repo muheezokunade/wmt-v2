@@ -15,6 +15,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
   // EVENTS: an event page with made-up data; registering saves nothing (?ended shows a closed event).
   { path: '/dev/events/:key?', lazy: () => import('../routes/dev/EventPreview') },
   { path: '/dev/admin-events', lazy: () => import('../routes/dev/AdminEventsPreview') },
+  { path: '/dev/admin-sign-ups', lazy: () => import('../routes/dev/SignUpsPreview') },
   { path: '/dev/join/:season', lazy: () => import('../routes/website/JoinSeason').then(({ JoinSeason }) => ({ Component: () => <JoinSeason preview /> })) },
   { path: '/dev/paused-space', lazy: () => import('../routes/dev/PausedSpacePreview') },
   { path: '/dev/signed-up', lazy: () => import('../routes/dev/SignedUpPreview') }, // ADMIN-SIGNUPS (?none for an empty list)
@@ -84,6 +85,7 @@ export const devRoutes: RouteObject[] = import.meta.env.VITE_WMT_BUILD === 'prod
       { path: 'delete', lazy: () => import('../routes/you/DeleteAccount') },
       { path: 'free-days', lazy: () => import('../routes/admin/FreeDays') },
       { path: 'missed-days', lazy: () => import('../routes/admin/MissedDays') },
+      { path: 'missed-days/undo', lazy: () => import('../routes/admin/UndoMissed') }, // UNDO-MISS
       { path: 'extensions', lazy: () => import('../routes/admin/Extensions') },
       { path: 'slept-off', lazy: () => import('../routes/admin/SleptOff') },
       // PAUSE-REQUEST: asking for a pause, and the admins' list.

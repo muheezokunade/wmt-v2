@@ -41,6 +41,7 @@ When a function takes a row id, it reads the Space from the row. When it takes b
 | `request_pause`, `cancel_pause_request` (PAUSE-REQUEST) | `is_member`; cancel reads the Space from the row and the caller must own it | self; own actions only (checked against her tasks), own photo only, one pause at a time; cancel only while waiting or before it starts | OK |
 | `cancel_booked_pause`, `discard_pause_photo` (PAUSE-FOLLOWUPS) | from the row; the caller must own it | self; only a pause not started and not from a request, only her own unused pause photo; the cancel is audited | OK |
 | `decide_pause_request`, `admin_create_pause` (PAUSE-REQUEST) | from the row; p_space, and the member must be active there | owner or admin; a full pause moves the fee through `pauses` as before; audited | OK |
+| `undo_missed_day`, `missed_days_for_admin` (UNDO-MISS) | `p_space`; the member must belong to it | owner or admin (`require_admin`); never the admin's own day, chosen or followed; 31 days back; only a missed day with no open pardon; every day audited. The reason is only in the audit log, never in the member's rows or download. The list gives first names, day, score and reason to admins only | OK |
 | `end_support_plan` | from the row | owner or admin | OK |
 | `handle_problem_report`, `moderate_community_post`, `revoke_certificate`, `review_miss_item` | from the row | owner or admin (moderator for posts) | OK |
 | `join_space` | the invite's Space; refuses `removed` | none on the granted role | R1 |
@@ -109,3 +110,5 @@ Small points, none urgent:
 ## How to re-run
 
 The test scripts for R1 to R6 go into each fix PR. Each script shows the issue on main's schema and the fix with the migration. Regenerate the inventory with `python3 scripts/security/definer-inventory.py`.
+
+**Part 2** (functions added or changed from 17 to 22 December, open PRs included): [f19-review-dec22.md](f19-review-dec22.md).

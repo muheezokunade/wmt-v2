@@ -44,7 +44,9 @@ describe('Notifications in Settings (D-08)', () => {
   it('says when this version has no notifications yet', async () => {
     vi.mocked(push.pushState).mockResolvedValue('not-configured');
     open();
-    expect(await screen.findByText("Notifications aren't switched on for this version of WMT yet.")).toBeTruthy();
+    expect(await screen.findByText('Reminders are coming soon.')).toBeTruthy();
+    // N-10: no switch that looks on under it.
+    expect(screen.queryByRole('switch', { name: /Your buddy and family/ })).toBeNull();
   });
 
   it('sends a test notification to this member\'s devices and says how many took it', async () => {
