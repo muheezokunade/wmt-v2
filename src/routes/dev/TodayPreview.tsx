@@ -184,7 +184,8 @@ export function TodayPreview() {
     // week card, no evening reminder). Unseeded, they query with "dev-space" (not a uuid: 400) or as
     // anon (401), and those console errors fail e2e/weekly-story.spec.ts against a fast database.
     qc.setQueryData(myBeltKey(SPACE.id, USER.id), { belt: beltFor(day.stats.xp).belt.name.toLowerCase() as BeltKey, unseen: null } satisfies MyBelt);
-    qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
+    // B-01: ?cantload=membership leaves the membership unread instead, for Today's "We couldn't load your membership".
+    if (new URLSearchParams(window.location.search).get('cantload') !== 'membership') qc.setQueryData(membershipKey(SPACE.id, USER.id), { subscription: null, plan: null, card: null, payments: [] } satisfies Membership);
     qc.setQueryData(onboardingKey(SPACE.id, USER.id), { step: 6, focus: [], blockers: [], completed_at: '2026-03-02T09:00:00Z' } satisfies Onboarding);
     qc.setQueryData(familySpaceKey(SPACE.id, USER.id), null);
     qc.setQueryData(['weekly-story', SPACE.id, USER.id], null);
@@ -228,7 +229,11 @@ export function TodayPreview() {
       { title: 'Fajr', anchor: 'after_fajr', at_time: null, must: false },
       { title: long ? 'Read Surah Al-Kahf (Juz 15–16) with tafsir before Jumu’ah, then call my parents' : '90-minute deep work', anchor: 'at_time', at_time: '09:00:00', must: true },
     ]);
-    const items = missItems();
+    // ?missed=both: my own day too, both notes due tomorrow. ?overdue=buddy: theirs is the overdue one, for two days ago.
+    const how = new URLSearchParams(window.location.search);
+    const both = how.get('missed') === 'both', theirs = how.get('overdue') === 'buddy';
+    const items = missItems().map((i) => i.id === 'dev-reflection' && both ? { ...i, due_at: new Date(Date.parse(i.due_at) + 86_400_000).toISOString() }
+      : i.id === 'dev-buddy' && theirs ? { ...i, day: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10), due_at: new Date(Date.parse(i.due_at) - 2 * 86_400_000).toISOString() } : i);
     // MY-BUDDY: ?heard is a voice note from my buddy, waiting to be heard.
     qc.setQueryData(buddyNoteForMeKey(SPACE.id, USER.id), new URLSearchParams(window.location.search).has('heard') ? items.find((i) => i.id === 'dev-heard') ?? null : null);
     for (const item of items) {
@@ -239,15 +244,16 @@ export function TodayPreview() {
     }
     qc.setQueryData(['file-link', 'dev-note'], 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     const params = new URLSearchParams(window.location.search);
-    qc.setQueryData(
+    // B-01: ?cantload (no value) leaves the missed-day items unread, so the sample shows Today's "We couldn't load your missed days".
+    if (params.get('cantload') !== '') qc.setQueryData(
       missItemsKey(SPACE.id, USER.id),
-      params.has('overdue') ? items.filter((i) => i.kind === 'reflection_note') : params.has('missed') ? items.filter((i) => i.kind === 'buddy_note' && i.status === 'open') : [],
+      params.has('overdue') ? items.filter((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection')) : params.has('missed') ? items.filter((i) => i.id === 'dev-buddy' || (both && i.id === 'dev-reflection')) : [],
     );
     // OVERDUE-UX: what the server says blocks ticking. ?overdue is the voice note above; ?fee is the
     // membership fee past its grace (a build with no payments address says so, with no button).
-    const reflection = items.find((i) => i.kind === 'reflection_note');
+    const reflection = items.find((i) => i.id === (theirs ? 'dev-buddy' : 'dev-reflection'));
     const owed: OverdueItem[] = params.has('overdue') && reflection
-        ? [{ id: reflection.id, kind: 'reflection_note', day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: null, after_trial: null }]
+        ? [{ id: reflection.id, kind: reflection.kind, day: reflection.day, due_at: reflection.due_at, status: 'open', submitted_via: null, note: null, amount_kobo: null, member_first_name: theirs ? 'Abdullah' : null, after_trial: null }]
         : params.has('fee')
           ? [{ id: 'dev-fee', kind: 'membership_fee', day: reflection?.day ?? '', due_at: new Date(Date.now() - 2 * 86_400_000).toISOString(), status: 'open', submitted_via: null, note: null, amount_kobo: 500000, member_first_name: null, after_trial: false }]
           : [];

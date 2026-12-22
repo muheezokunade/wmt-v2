@@ -72,6 +72,27 @@ describe('MY-BUDDY: Today', () => {
     expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
   });
 
+  const mine: MissItem = { ...owed, id: 'own', member_id: TEST_USER.id, kind: 'reflection_note', member: { first_name: 'Amina', gender: 'sister' } };
+  it.each([['theirs first', [owed, mine]], ['mine first', [mine, owed]]])('when we both missed, my own day has its card and theirs is on their card (%s)', async (_, items) => {
+    today(family(true), items);
+    const card = await screen.findByRole('region', { name: 'Your buddy' });
+    expect(within(card).getByRole('link', { name: 'Record voice note' }).getAttribute('href')).toBe('/today/item/n1');
+    const next = screen.getByRole('region', { name: 'Next step' });
+    expect(within(next).getByText(/^You missed yesterday\. Record your voice note by/)).toBeTruthy();
+    const record = within(next).getByRole('link', { name: 'Record voice note' });
+    expect(record.getAttribute('href')).toBe('/today/item/own');
+    expect(record.className).toMatch(/primary/);
+  });
+
+  it('an overdue note says which day they missed, and is asked for once, at the top', async () => {
+    today(family(true), [{ ...owed, day: '2027-03-01', due_at: '2020-01-01T08:00:00Z' }]);
+    const card = await screen.findByRole('region', { name: 'Your buddy' });
+    expect(within(card).getByText('Missed Mon 1 Mar')).toBeTruthy();
+    expect(within(card).queryByRole('link', { name: 'Record voice note' })).toBeNull();
+    expect(screen.getAllByRole('link', { name: 'Record voice note' })).toHaveLength(1);
+    expect(within(screen.getByRole('region', { name: 'Ticking is paused' })).getByText(/overdue/)).toBeTruthy();
+  });
+
   it('MY-BUDDY-3: a voice note from the buddy is there to listen to', async () => {
     today(family(true), [], heard);
     const card = await screen.findByRole('region', { name: 'Your buddy' });
@@ -97,7 +118,7 @@ describe('MY-BUDDY: the rules', () => {
     expect(buddy).toEqual({ userId: 'b1', firstName: 'Aisha', familyName: 'Falah family', pct: 75 });
     const late = { ...owed, due_at: '2027-03-10T08:00:00Z' };
     expect(buddyAction(buddy, [late], heard, 'Africa/Lagos', Date.parse('2027-03-10T09:00:00Z')))
-      .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Record voice note', to: '/today/item/n1', missed: true });
+      .toEqual({ text: 'Your voice note to Aisha is overdue.', label: 'Record voice note', to: '/today/item/n1', missed: '2027-03-09' });
     // A note owed to someone else in the family isn't the buddy's.
     expect(buddyAction(buddy, [{ ...owed, member_id: 'm2' }], null, 'Africa/Lagos').label).toBe('Check in');
   });

@@ -15,7 +15,7 @@ import { useSleptOff } from '../../lib/sleptOff';
 import { SleptOffButton } from '../grace/SleptOffButton';
 import { QUIET_DAYS, useFamilySpace } from '../../lib/familySpace';
 import { monthLabel, reviewMonthFor, useMonthRecap } from '../../lib/monthReview';
-import { isPaymentsConfigured, naira, useMembershipNow } from '../../lib/membership';
+import { isPaymentsConfigured, naira, useMembershipNowRead } from '../../lib/membership';
 import { blockedNotice, fetchOverdue, overdueCard, overdueKey, useMyOverdue } from '../../lib/overdue';
 import { useOnboarding, welcomeProgress } from '../../lib/onboarding';
 import { hadFullWeek, useMyFirstDay, useWeeklyStory } from '../../lib/weeklyStory';
@@ -37,7 +37,7 @@ import { PlaceActionsCard } from './PlaceActionsCard';
 import { BuddyCard } from './BuddyCard';
 import { ExcusedDays } from './ExcusedDays';
 import { addDays as addDay, clearLegacyExcused, readLegacyExcused, startExcused } from '../../lib/excused';
-import { buddyAction, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
+import { buddyAction, buddyNoteDue, myBuddy, useBuddyNoteForMe } from '../../lib/buddy';
 import { ActionTimeSheet } from '../../components/ActionTimeSheet';
 import { dismissPlaceCard, readPlaceState, savePlaceCard, setActionTime, showPlaceCard } from '../../lib/actionTime';
 import { useTaskTargets } from '../../lib/actionTarget';
@@ -145,7 +145,7 @@ export function Component() {
   const reviewMonth = query.data ? reviewMonthFor(query.data.day) : null;
   const monthRecap = useMonthRecap(space.id, userId, later ? reviewMonth : null);
   // PAY-04: a renewal that didn't go through (grace, then ticking blocked; DEC-20, DEC-21).
-  const membership = useMembershipNow(space.id, userId, later);
+  const { data: membership, read: membershipRead } = useMembershipNowRead(space.id, userId, later);
   const familyLive = useFamilySpace(space.id, userId, later);
   // MY-BUDDY: the primary buddy (kind 'buddy' only) and a voice note they sent me to listen to.
   const buddy = myBuddy(query.data?.family);
@@ -347,6 +347,7 @@ export function Component() {
   const showPlan = () => {
     setWholePlan(true);
     listRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    listRef.current?.focus({ preventScroll: true });
   };
 
   function tick(taskId: string, isDone: boolean) {
@@ -357,6 +358,7 @@ export function Component() {
     void flush();
   }
 
+  const missedUnread = notLoaded(missItems); // the server's overdue list has this to fall back on
   const isWas = `${done} of ${total} done`;
   let subline: string;
   // FIRST-NIGHT (#27, 22 Dec): a day with no actions has no result to wait for. After the lock it reads as before it,
@@ -382,7 +384,11 @@ export function Component() {
   // first, then the lock, the month plan, a first goal. Family and the first-10-days checklist join
   // with D-13 and D-11.
   const cards: Card[] = [];
-  const miss = missCard(missItems.data ?? [], data.time_zone, now);
+  // M-14: a voice note my buddy is waiting for is asked for once, on their card, so it's out before the most urgent is
+  // picked: my own missed day is never hidden behind it. Overdue, held or to be sent again, it stays a card here.
+  const due = missItems.data ?? [];
+  const buddyNote = buddy ? buddyNoteDue(buddy, due) : undefined;
+  const miss = missCard(due.filter((i) => i !== buddyNote || i.note || i.held || Date.parse(i.due_at) <= now), data.time_zone, now);
   // PAY-04: past the grace, the unpaid fee blocks ticking too (DEC-21).
   const sub = membership?.subscription;
   const feeDue = Boolean(sub && (sub.status === 'past_due' || sub.status === 'blocked'));
@@ -394,12 +400,9 @@ export function Component() {
   if (owedCard) {
     cards.push({ id: 'overdue', text: owedCard.text, action: owedCard.action ?? undefined, howto: owed?.[0]?.kind === 'membership_fee' ? undefined : '04-missed-a-day' });
   }
-  // M-14: a voice note my buddy is waiting for is asked for once, on their card.
-  const onBuddyCard = Boolean(buddy && miss && !miss.blocked && (missItems.data ?? []).some((i) =>
-    miss.to === `/today/item/${i.id}` && i.kind === 'buddy_note' && i.member_id === buddy.userId && !i.note && !i.held));
-  if (miss && !onBuddyCard) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
+  if (miss) cards.push({ id: `miss:${miss.to}`, text: miss.text, action: { label: miss.label, to: miss.to }, howto: '04-missed-a-day' });
   // D-21: while this month's voucher is there, the card for my own missed day offers "I slept off".
-  const ownMiss = (missItems.data ?? []).find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
+  const ownMiss = due.find((i) => i.status === 'open' && i.member_id === userId && miss?.to === `/today/item/${i.id}`);
   // OVERDUE-UX: or, when the server names my own overdue day first, that day.
   const ownOwed = owed?.[0] && owed[0].status === 'open' && (owed[0].kind === 'reflection_note' || owed[0].kind === 'donation') ? owed[0] : null;
   const ownDay = ownOwed?.day ?? ownMiss?.day ?? null;
@@ -513,16 +516,18 @@ export function Component() {
   const wayBack = (c: Card) => c.id === 'overdue' || c.id.startsWith('miss:') || c.id === 'fee';
   const card = cards.slice(0, withWelcome).find((c) => (blocked && wayBack(c)) || !hidden.includes(c.id));
   const urgent = Boolean(card && blocked && wayBack(card));
+  const buddyDue = buddy && buddyAction(buddy, due, noteForMe.data ?? null, data.time_zone, now);
+  const isMiss = card?.id.startsWith('miss:');
   const nextStep = card && !urgent && (
     <section className={s.card} aria-label="Next step">
       <p className={s.cardText}>{card.text}</p>
       <div className={s.cardActions}>
         {card.action?.to ? (
-          <ButtonLink variant="secondary" to={card.action.to}>{card.action.label}</ButtonLink>
+          <ButtonLink variant={isMiss ? 'primary' : 'secondary'} to={card.action.to}>{card.action.label}</ButtonLink>
         ) : card.action ? (
           <Button variant="secondary" onClick={card.action.onClick}>{card.action.label}</Button>
         ) : null}
-        {sleptOffDay && card.id.startsWith('miss:') && userId && (
+        {sleptOffDay && isMiss && userId && (
           <SleptOffButton spaceId={space.id} userId={userId} day={sleptOffDay} to={`slept-off/${sleptOffDay}`} />
         )}
         <Button
@@ -652,8 +657,12 @@ export function Component() {
         <div className={s.side}>
         {notice && <p className={s.notice} role="alert">{notice}</p>}
 
-        {/* B-01: what's due couldn't be read. Said out loud, or a deadline would pass unseen. */}
-        {(missItems.isError || overdue.isError) && <LoadError what="your missed days" reads={[missItems, overdue]} />}
+        {/* B-01: a deadline or the fee can't go unsaid because its read failed. Not "nothing owed": we don't know. */}
+        {(missedUnread || notLoaded(membershipRead)) && (
+          <LoadError
+            what={[missedUnread && 'your missed days', notLoaded(membershipRead) && 'your membership'].filter(Boolean).join(' or ')}
+            reads={[missItems, membershipRead]} />
+        )}
 
         {/* UI audit finding 1: the way back to ticking, as one slim alert right above the list. */}
         {card && urgent && (
@@ -734,7 +743,7 @@ export function Component() {
               )}
               {next && (
                 <section className={`${s.box} ${s.next}`} aria-label="Next">
-                  <h2 className={s.label}>Next{nextHour !== null && nextHour > nowHour && ` · in ${countdown(nextHour - nowHour)}`}</h2>
+                  <h2 className={s.label}>{nextHour === null ? 'Next' : nextHour < nowHour ? 'Earlier today' : `Next · in ${countdown(nextHour - nowHour)}`}</h2>
                   {row(next, true)}
                 </section>
               )}
@@ -749,6 +758,9 @@ export function Component() {
                 />
               )}
               <section className={s.box} aria-label="Today's actions">
+                {!locked && profile.data && !place && tasks.some((t) => t.builtin) && (
+                  <Link to="/you/settings" className={`${s.row} ${s.closeRow}`}><span className={s.planTitle}>Set your city to see prayer times</span><Chevron /></Link>
+                )}
                 {total === 0 && (
                   <p className={s.empty}>{data.has_goals ? 'Nothing counts against you today.' : 'Add a goal and its daily actions show here.'}</p>
                 )}
@@ -822,7 +834,8 @@ export function Component() {
           </section>
         ) : (
           // MY-BUDDY: who their buddy is and what's due.
-          <BuddyCard buddy={buddy} standard={data.standard_pct} action={buddy ? buddyAction(buddy, missItems.data ?? [], noteForMe.data ?? null, data.time_zone, now) : null} />
+          <BuddyCard buddy={buddy} standard={data.standard_pct} today={data.day} action={buddyDue}
+            asked={Boolean(urgent && card?.action?.to && card.action.to === buddyDue?.to)} />
         )}
 
         {family && (
@@ -974,7 +987,7 @@ function TaskRow({ big, title, note, target, when, done, tags, describedBy, paus
     : <span className={s.when} aria-hidden="true">{big ? (or ? [when, note] : [note, when]).filter(Boolean).join(' · ') : when}</span>;
   return <>
     <div className={`${s.row} ${big ? s.big : ''}`}>
-      {!big && time}
+      {!big && when && time}
       <button
         type="button"
         role="checkbox"

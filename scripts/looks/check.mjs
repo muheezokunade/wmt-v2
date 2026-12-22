@@ -441,6 +441,23 @@ try {
   await browser.close();
   await writeFile(path.join(output, 'results.json'), JSON.stringify({ picker, sharedSurfaces, routes: statuses }, null, 2));
 }
-if (!picker?.passed || !sharedSurfaces?.passed || statuses.some((row) => row.error || !plainOk(row.plain?.changedPixels, changedOnPurpose('pages', row.slug))
-  || (!['settings', 'member-settings'].includes(row.slug) && !plainOk(row.enabledPlain?.changedPixels, changedOnPurpose('pages', row.slug)))
-  || Object.values(row.looks).some((value) => value.horizontalScroll || value.violations.length || value.pageErrors.length))) process.exitCode = 1;
+/** Why a page fails, so the log alone says it. */
+const wrong = (row) => {
+  if (row.error) return [row.error];
+  const onPurpose = changedOnPurpose('pages', row.slug);
+  const says = (changed) => (onPurpose ? 'listed as changed on purpose, but identical to main' : `not identical to main (${changed ?? 'another size'}) and not listed`);
+  const out = [];
+  if (!plainOk(row.plain?.changedPixels, onPurpose)) out.push('plain (off): ' + says(row.plain?.changedPixels));
+  if (!['settings', 'member-settings'].includes(row.slug) && !plainOk(row.enabledPlain?.changedPixels, onPurpose)) out.push('plain: ' + says(row.enabledPlain?.changedPixels));
+  for (const [label, look] of Object.entries(row.looks)) {
+    if (look.horizontalScroll) out.push(label + ': wider than the screen');
+    if (look.violations.length) out.push(`${label}: ${look.violations.length} contrast failures`);
+    if (look.pageErrors.length) out.push(`${label}: page error ${look.pageErrors[0]}`);
+  }
+  return out;
+};
+if (!picker?.passed) console.log('NOT OK the look picker');
+if (!sharedSurfaces?.passed) console.log('NOT OK the shared surfaces');
+const failing = statuses.map((row) => [row, wrong(row)]).filter(([, why]) => why.length);
+for (const [row, why] of failing) console.log(`NOT OK ${row.width} ${row.slug}: ${why.join('; ')}`);
+if (!picker?.passed || !sharedSurfaces?.passed || failing.length) process.exitCode = 1;
