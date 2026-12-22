@@ -163,10 +163,10 @@ export function CircleChecks({ circle, details, user, save, readerTo = '/grow/qu
   const waiting = details.checks.filter((check) => check.checker_id === user && check.rating === null);
   const admin = circle.role === 'facilitator' || circle.role === 'deputy';
   const name = (id: string) => members.find((m) => m.user_id === id)?.first_name || 'Circle member';
-  /** The portion in the reader, to follow along. */
+  /** The portion in the reader, to follow along: `from=check` keeps their own place, and Back comes back here. */
   const openIn = (portion: string) => {
     const range = practicePortion(portion);
-    return range && <TextLink to={readerTo + '?page=' + range.firstPage + '&ayah=' + range.surah + ':' + range.first}>Open {portion}</TextLink>;
+    return range && <TextLink to={readerTo + '?page=' + range.firstPage + '&from=check&circle=' + encodeURIComponent(circle.id)}>Open {portion}</TextLink>;
   };
   return <>
     <h2 className={s.waiting}>{waiting.length} {waiting.length === 1 ? 'recitation' : 'recitations'} waiting for you</h2>

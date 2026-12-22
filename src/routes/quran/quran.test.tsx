@@ -93,5 +93,19 @@ it('N-73: a waiting recitation says what to do and opens the portion', () => {
     checks: [{ id: 'k', member_id: 'y', checker_id: 'me', portion: 'Al-Mulk 10–12', rating: null, feedback: null, revision_due_on: null }], meetings: [], notes: [],
   }} /></MemoryRouter>);
   expect(screen.getByText('Listen to Yusuf recite this portion, then rate it.')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Open Al-Mulk 10–12' }).getAttribute('href')).toMatch(/^\/grow\/quran\/read\?page=56\d&ayah=67:10$/);
+  expect(screen.getByRole('link', { name: 'Open Al-Mulk 10–12' }).getAttribute('href')).toMatch(/^\/grow\/quran\/read\?page=56\d&from=check&circle=c$/);
+});
+
+it('a portion a checker asked for counts as due, even when it was never logged as memorised', () => {
+  const check = { member_id: 'me', checker_id: 'y', portion: 'Al-Mulk 1–5', rating: 1, feedback: null };
+  const view = (revision_due_on: string) => <MemoryRouter><QuranRevision progress={progress} user="me" save={vi.fn()} logs={[]}
+    checks={[{ ...check, id: 'k', revision_due_on }]} /></MemoryRouter>;
+  const { rerender } = render(view('2026-12-21'));
+  const hero = () => screen.getByText('Today’s revision').closest('[data-tint], section, div')!.parentElement!.textContent;
+  expect(screen.queryByText('Nothing due today')).toBeNull();
+  expect(hero()).toContain('1 portion');
+  expect(screen.getByRole('link', { name: 'Start with Al-Mulk 1–5' }).getAttribute('href')).toContain('/grow/quran/memorise?portion=67%3A1-5');
+  rerender(view('2026-12-25'));
+  expect(screen.getByText('Nothing due today')).toBeTruthy();
+  expect(screen.getByText('Next on 25 Dec.')).toBeTruthy();
 });

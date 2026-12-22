@@ -51,7 +51,7 @@ export function Memorise({ initialPage, range, backTo, after, load = readerConte
   initialPage: number;
   range?: PracticeRange | null;
   backTo: string;
-  /** N-64: what to do once the last page of the portion is up: log the revision. */
+  /** N-64: log the revision. On every page, loaded or not: they may know it by heart. Always in this one place, so turning a page can't log it twice. */
   after?: ReactNode;
   load?: typeof readerContent;
 }) {
@@ -105,7 +105,7 @@ export function Memorise({ initialPage, range, backTo, after, load = readerConte
       </section>)}
       <PageTurn page={page} label="Practice pages" onNext={page < (range?.lastPage ?? 604) ? turn(page + 1) : null}
         onPrevious={page > (range?.firstPage ?? 1) ? turn(page - 1) : null} />
-      {after && page === (range?.lastPage ?? page) && all.length > 0 && <section className={s.card + ' ' + s.after} aria-label="When you’ve finished">{after}</section>}
+      {after && <section className={s.card + ' ' + s.after} aria-label="When you’ve finished">{after}</section>}
     </div>
   </>;
 }

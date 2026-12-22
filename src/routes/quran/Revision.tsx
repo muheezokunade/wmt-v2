@@ -68,6 +68,11 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   };
   const portions = [...bank.recent, ...bank.older];
   const due = portions.filter((log) => dueOn(log) <= today).sort((a, b) => dueOn(a).localeCompare(dueOn(b)));
+  // A checker can ask for a portion that was never logged as memorised. It counts from the day they set.
+  const inBank = new Set(portions.map((log) => log.portion.toLowerCase()));
+  const asked = [...latestChecks.values()].filter((check) => (check.rating === 1 || check.rating === 2) && !inBank.has(check.portion.toLowerCase()));
+  const askedDue = asked.filter((check) => (check.revision_due_on ?? today) <= today);
+  const count = due.length + askedDue.length;
   /** A portion opens on its ayat, with Log revision under them. One we can't find in the Mushaf goes straight to Log revision. */
   function practiceLink(portion: string, log?: string) {
     const range = practicePortion(portion);
@@ -82,17 +87,20 @@ export function QuranRevision({ progress, logs, checks = [], user, save, savedAy
   };
   const first = due[0];
   const firstTo = first && practiceLink(first.portion, first.id);
+  const askedTo = askedDue.map((check) => [check.portion, practiceLink(check.portion)] as const).find(([, to]) => to);
   const empty = portions.length === 0;
+  const nothing = empty && count === 0;
   const none = empty && latestChecks.size === 0 && savedAyahs.length === 0;
-  const next = portions.map((log) => dueOn(log)).sort()[0];
+  const next = [...portions.map((log) => dueOn(log)), ...asked.map((check) => check.revision_due_on ?? today)].sort()[0];
 
   return <>
     <div className={s.hero}>
-      <Hero tint="quran" label="Today’s revision" value={empty ? <span className={s.nothing}>{none ? 'Nothing to revise yet' : 'Nothing due today'}</span> : due.length}
-        unit={empty ? undefined : due.length === 1 ? ' portion' : ' portions'}
-        line={due.length ? due.map((log) => log.portion).join(' · ') : next ? 'You’re caught up. Next on ' + shortDay(next) + '.' : undefined}>
+      <Hero tint="quran" label="Today’s revision" value={nothing ? <span className={s.nothing}>{none ? 'Nothing to revise yet' : 'Nothing due today'}</span> : count}
+        unit={nothing ? undefined : count === 1 ? ' portion' : ' portions'}
+        line={count ? [...due, ...askedDue].map((item) => item.portion).join(' · ') : next ? (empty ? '' : 'You’re caught up. ') + 'Next on ' + shortDay(next) + '.' : undefined}>
         {first && (firstTo ? <ButtonLink block className={s.start} to={firstTo}>Start with {first.portion}</ButtonLink>
           : <Button block className={s.start} onClick={() => setLogging(first)}>Start with {first.portion}</Button>)}
+        {!first && askedTo && <ButtonLink block className={s.start} to={askedTo[1]!}>Start with {askedTo[0]}</ButtonLink>}
       </Hero>
     </div>
     {logged && <p role="status">{logged}</p>}
