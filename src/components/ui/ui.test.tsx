@@ -5,7 +5,8 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import { Bell, BottomNav, GoalRing, PostCard, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+import { Bell, BottomNav, GoalRing, Row, StoryCircle, Tabs, Toggle, formatDuration } from '.';
+import { PostCard } from './PostCard';
 
 const wrap = (ui: React.ReactNode, path = '/') => render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
 

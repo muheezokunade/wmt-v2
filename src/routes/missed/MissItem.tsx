@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader, VoiceNotePlayer } from '../../components/ui';
+import { Button, FieldHelp, ScreenSkeleton, Sheet, Skeleton, SubHeader } from '../../components/ui';
+import { VoiceNotePlayer } from '../../components/ui/VoiceNotePlayer';
 import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { AskForMoreTime } from '../../components/extensions/AskForMoreTime';
 import { useAuth } from '../../lib/auth';

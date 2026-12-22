@@ -15,7 +15,7 @@ import { clearJoinEmail, keepJoinEmail, keepJoinIntent, readJoinEmail } from '..
 import { JOIN_NOW_URL, beforeLaunch, joinSoon, joinWhen, useJoinOpen } from '../../lib/joinOpen';
 import { useUpcoming } from '../../lib/publicEvents';
 import { imageSet } from './imageSet';
-import { Footer, SiteNav } from './Website';
+import { Footer, SiteNav } from './WebsitePage';
 import s from './Website.module.css';
 
 /** JOIN-SWITCH (Muheez, 22 Dec): what /join/2027 says until sign-ups open at launch. */

@@ -8,7 +8,6 @@ import {
   ChipGroup,
   GoalRing,
   Hero,
-  PostCard,
   Row,
   StoryCircle,
   SubHeader,
@@ -20,6 +19,7 @@ import {
   VoiceNote,
   type PostKind,
 } from '../../components/ui';
+import { PostCard } from '../../components/ui/PostCard';
 import s from './Components.module.css';
 
 const noop = () => {};

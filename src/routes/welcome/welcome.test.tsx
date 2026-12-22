@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as goals from '../../lib/goals';
 import * as onb from '../../lib/onboarding';
+import * as starter from '../../lib/starterPlan';
 import { myDayKey, type MyDay } from '../../lib/today';
 import * as you from '../../lib/you';
 import { TEST_SPACE, TEST_USER, renderApp } from '../../test/renderApp';
@@ -195,7 +196,7 @@ describe('First 10 days (D-11)', () => {
     open('/welcome/4', { step: 4, focus: ['career'], blockers: [], completed_at: null });
     const row = await screen.findByRole('button', { name: /One focused work session/ });
     expect(row.textContent).toMatch(/Weekday mornings/);
-    expect(onb.STARTER_PLAN.find((p) => p.key === 'focus')?.goal.actions[0]?.schedule).toBe('weekdays');
+    expect(starter.STARTER_PLAN.find((p) => p.key === 'focus')?.goal.actions[0]?.schedule).toBe('weekdays');
   });
 
   it('step 4 pressed again (after going back) saves no goal twice (audit, 6 Dec)', async () => {
@@ -296,8 +297,8 @@ describe('First 10 days (D-11)', () => {
   });
 
   it('suggests 3 to 5 starter actions; salah is built in, so not among them (D-14)', () => {
-    expect(onb.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
-    expect(onb.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
-    expect(onb.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
+    expect(starter.suggestPlan([])).toEqual(['quran', 'walk', 'sleep']);
+    expect(starter.suggestPlan(['career', 'sleep', 'fitness', 'quran'])).toEqual(['quran', 'walk', 'sleep', 'focus']);
+    expect(starter.STARTER_PLAN.map((a) => a.key)).not.toContain('salah');
   });
 });
