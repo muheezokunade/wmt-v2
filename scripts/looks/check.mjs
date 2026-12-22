@@ -196,9 +196,9 @@ async function checkSharedSurfaces() {
         await page.goto(new URL('/dev/today', candidate).href);
         const html = page.locator('html');
         await expect(html).toHaveAttribute('data-look', look);
-        const help = page.getByRole('button', { name: 'About the built-in prayers' });
+        const help = page.getByRole('button', { name: /^About the (built-in|five) prayers$/ });
         await help.click();
-        const sheet = page.getByRole('dialog', { name: 'the built-in prayers' });
+        const sheet = page.getByRole('dialog', { name: /^the (built-in|five) prayers$/i });
         await expect(sheet).toBeVisible();
         const appearance = await sheet.evaluate((el) => {
           const css = getComputedStyle(el);
@@ -249,20 +249,21 @@ async function assertSignedInScreen(page, pathname) {
   }
 }
 
+/** Main and this branch both come here, so each check fits the Today before 22 Dec's new look and the one after. */
 async function assertTodayPreviewState(page, url) {
   const { pathname, searchParams } = new URL(url, candidate);
   if (pathname !== '/dev/today') return;
   if (searchParams.has('new')) {
-    await expect(page.getByRole('region', { name: 'Tomorrow' })).toBeVisible();
+    await expect(page.getByText(/^Tomorrow('s plan$| · )/).first()).toBeVisible();
   }
   if (searchParams.has('overdue')) {
-    await expect(page.getByText('Ticking is paused until your overdue item is done')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ticking is paused' })).toBeVisible();
   }
   if (searchParams.has('locked')) {
-    await expect(page.getByRole('region', { name: 'How today closed' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^How today closed$|to the .* lock$/ })).toBeVisible();
   }
   if (searchParams.has('long')) {
-    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true })).toBeVisible();
+    await expect(page.getByText('Abdulrahmaniyyah-Oluwaseunfunmi', { exact: true }).first()).toBeVisible();
   }
 }
 
