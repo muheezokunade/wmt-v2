@@ -33,6 +33,11 @@ export function buddyTone(pct: number | null): 'low' | 'mid' | 'good' | 'none' {
   return pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'low';
 }
 
+/** The voice note I owe my buddy for a day they missed. Only their buddy is told: the database shows it to nobody else in the family. */
+export const owedNote = (items: MissItem[], buddyId: string | null | undefined): MissItem | null =>
+  items.filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddyId)
+    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0] ?? null;
+
 export type BuddyAction = { text: string; label: string; to: string };
 
 /**
@@ -46,9 +51,7 @@ export function buddyAction(
   timeZone: string,
   now = Date.now(),
 ): BuddyAction {
-  const note = owed
-    .filter((i) => i.kind === 'buddy_note' && i.status === 'open' && i.member_id === buddy.userId)
-    .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at))[0];
+  const note = owedNote(owed, buddy.userId);
   if (note) {
     const overdue = Date.parse(note.due_at) <= now && !note.held;
     return {

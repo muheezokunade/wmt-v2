@@ -31,7 +31,7 @@ for (const look of ['plain', 'dawn', 'dusk'] as const) {
     await expect(win.getByText('You and 11 others said Maa shaa Allaah')).toBeVisible();
     await expect(win.getByRole('button', { name: '6 comments' })).toBeVisible();
     await expect(win.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(win.getByText('MashaAllah, that’s the push I needed.')).toBeVisible();
+    await expect(win.getByText('Maa shaa Allaah, that’s the push I needed.')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // RANT-LINKEDIN-R1 (Reviewer on #616): the start card and every post are opaque, so no photo shows behind their text.
     const posts = page.getByRole('article').filter({ has: page.getByRole('button', { name: /^(Save|Saved)$/ }) });

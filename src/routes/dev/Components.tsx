@@ -50,7 +50,7 @@ const POSTS: {
 }[] = [
   { id: 'r', kind: 'rant', author: null, meta: '1h · kind replies only', text: 'Third day in a row I slept through Fajr. Starting over again feels embarrassing.', others: 31, reply: { name: 'Abdullah', text: "You're not alone in this. Starting over is the whole point." }, replies: 11 },
   { id: 'd', kind: 'dua', author: null, meta: '3h', text: "Job interview on Thursday. Please make du'a it goes well.", others: 23, reply: { name: 'Maryam', text: 'Ameen. May Allaah make it easy for you.' }, replies: 9 },
-  { id: 'w', kind: 'wins', author: { name: 'Yusuf A.', initials: 'YA' }, meta: 'Ihsan family · 2h', text: 'Finished my first full juz since Ramadan. Two pages a day for three weeks.', others: 14, reply: { name: 'Zainab', text: 'MashaAllah! This is the push I needed.' }, replies: 5 },
+  { id: 'w', kind: 'wins', author: { name: 'Yusuf A.', initials: 'YA' }, meta: 'Ihsan family · 2h', text: 'Finished my first full juz since Ramadan. Two pages a day for three weeks.', others: 14, reply: { name: 'Zainab', text: 'Maa shaa Allaah! This is the push I needed.' }, replies: 5 },
   { id: 'g', kind: 'deeds', author: { name: 'Maryam O.', initials: 'MO' }, meta: 'Falah family · 6h', text: 'Call a grandparent today, just to ask how they are. No agenda.', others: 18, reply: { name: 'Ibrahim', text: 'Did this at lunch. She cried. Thank you.' }, replies: 3 },
 ];
 

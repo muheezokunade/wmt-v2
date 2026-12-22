@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { EmptyState, Button, ButtonLink, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
+import { EmptyState, Button, ButtonLink, STORY_WORD, ScreenSkeleton, StoryCircle, VoiceNote, LoadError, type StoryStatus } from '../../components/ui';
 import { MicIcon, ShareIcon } from '../../components/ui/icons';
 import { useAboveTabBar } from '../../components/ui/useAboveTabBar';
 import { notLoaded } from '../../lib/loaded';
@@ -9,6 +9,8 @@ import { VoiceRecorder, type Recording } from '../../components/VoiceRecorder';
 import { fileLink, uploadFile } from '../../lib/files';
 import { useSpace } from '../../app/space';
 import { useAuth } from '../../lib/auth';
+import { owedNote } from '../../lib/buddy';
+import { useMyMissItems } from '../../lib/missed';
 import { buddyOf, familyTitle, initials, useMyFamily } from '../../lib/families';
 import {
   familySpaceKey,
@@ -39,9 +41,9 @@ const NUDGE_WORDS: Record<NudgeResult, string> = {
   too_soon: 'You checked in less than 2 hours ago.',
   limit: "That's 3 check-ins with them today.",
 };
-const WORDS: Record<StoryStatus, string> = {
-  onTrack: 'On track', behind: 'Not on track yet', missed: 'Missed', quiet: 'Quiet', none: 'No ticks yet today', paused: 'On pause', family: '',
-};
+const wordFor = (status: StoryStatus) => STORY_WORD[status][0]!.toUpperCase() + STORY_WORD[status].slice(1);
+/** "yesterday", or "Mon 14 Dec" when the note is late. */
+const missedDay = (day: string, zone?: string) => dayIn(new Date(`${day}T12:00:00Z`), zone).replace('Yesterday', 'yesterday');
 /** "Today", "Yesterday" or "Mon 14 Dec", on the member's own clock. */
 function dayIn(at: Date, timeZone?: string) {
   const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -60,6 +62,7 @@ export function FamilyPanel() {
   const auth = useAuth();
   const family = useMyFamily(space.id, auth.user?.id ?? null);
   const live = useFamilySpace(space.id, auth.user?.id ?? null);
+  const owed = useMyMissItems(space.id, auth.user?.id ?? null, Boolean(family.data));
   const thread = useFamilyThread(family.data?.id ?? null);
   // Post times on the member's own clock, not the browser's.
   const zone = useProfile(auth.user?.id ?? null).data?.time_zone;
@@ -83,10 +86,8 @@ export function FamilyPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
 
-  if (notLoaded(family) || (family.data && notLoaded(live))) {
-    return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
-  }
-  if (family.data === undefined) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
+  if (notLoaded(family)) return <div className={s.body}><LoadError what="your family" reads={[family, live]} /></div>;
+  if (family.data === undefined || (family.data && live.isLoading)) return <div className={s.body}><ScreenSkeleton label="Loading your family" rows={5} /></div>;
   if (!family.data) {
     return (
       <section className={s.noFamily}>
@@ -102,8 +103,9 @@ export function FamilyPanel() {
   const buddy = buddyOf(family.data, me);
   const count = family.data.members.length;
   const stats = new Map((live.data?.members ?? []).map((m) => [m.user_id, m]));
-  // Whoever has gone quiet comes first, longest first; then me; then everyone else.
-  const rank = (id: string) => (statusOf(stats.get(id), id === me) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
+  // A missed day comes first (only its buddy sees it); then whoever has gone quiet, longest first; then me; then everyone else.
+  const note = owedNote(owed.data ?? [], buddy?.userId);
+  const rank = (id: string) => (id === note?.member_id ? -Infinity : statusOf(stats.get(id), id === me) === 'quiet' ? -(stats.get(id)?.quiet_days ?? 0) : id === me ? 1 : 2);
   const ordered = [...family.data.members].sort((a, b) => rank(a.userId) - rank(b.userId));
   const names = new Map(family.data.members.map((m) => [m.userId, m.userId === me ? 'You' : (m.firstName ?? 'Member')]));
   const week = live.data?.week_pct ?? null;
@@ -163,14 +165,17 @@ export function FamilyPanel() {
     <div className={s.body}>
       <section aria-labelledby="family-h">
         <h2 id="family-h" className={`${s.label} ${s.onSky}`}>{familyTitle(family.data.name)} · today</h2>
-        <p className={s.hero}><strong>{live.data ? onTrackCount(family.data, live.data, me) : '–'} of {count}</strong> on track</p>
+        {/* Only the day is missing: the names and the chat are still here, with nothing said about anyone. */}
+        {live.data ? <p className={s.hero}><strong>{onTrackCount(family.data, live.data, me)} of {count}</strong> on track</p> : <LoadError what="your family" reads={[live]} />}
         {week !== null && <p className={s.week}>{week}% this week. The family target is {FAMILY_TARGET}%.</p>}
+        {buddy && live.data && notLoaded(owed) && <LoadError what="whether your buddy missed a day" reads={[owed]} />}
         <ul className={s.people} aria-label="Family members">
           {ordered.map((m) => {
             const isMe = m.userId === me;
             const name = m.firstName ?? (isMe ? 'You' : 'Member');
             const st = stats.get(m.userId);
-            const status = statusOf(st, isMe);
+            const missed = note?.member_id === m.userId ? note : null;
+            const status = missed ? 'missed' : statusOf(st, isMe);
             return (
               <li key={m.userId} className={s.person}>
                 <span aria-hidden="true"><StoryCircle name={name} face={initials(m.firstName)} status={status} size="sm" showName={false} /></span>
@@ -180,9 +185,12 @@ export function FamilyPanel() {
                     {isMe && <span className={s.tag}>You</span>}
                     {buddy?.userId === m.userId && <span className={`${s.tag} ${s.buddy}`}>Your buddy</span>}
                   </span>
-                  {live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : WORDS[status]}</span>}
+                  {missed ? <span className={`${s.status} ${s.bad}`}>Missed {missedDay(missed.day, zone)}</span>
+                    : live.data && <span className={status === 'onTrack' ? `${s.status} ${s.good}` : s.status}>{status === 'quiet' ? `Quiet for ${st?.quiet_days} days` : wordFor(status)}</span>}
                 </div>
-                {status === 'quiet' ? (
+                {missed ? (
+                  <ButtonLink to={`/today/item/${missed.id}`} aria-label={`Voice note for ${name}`}>Voice note</ButtonLink>
+                ) : status === 'quiet' ? (
                   <Button disabled={busy} aria-label={`Check in with ${name}`} onClick={() => void nudge(m.userId)}>Check in</Button>
                 ) : typeof st?.pct === 'number' && status !== 'paused' && (
                   <span className={status === 'onTrack' ? `${s.pct} ${s.good}` : s.pct}>{st.pct}%</span>

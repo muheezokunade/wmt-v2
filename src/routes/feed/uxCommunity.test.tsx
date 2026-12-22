@@ -26,6 +26,8 @@ describe('UX-COMMUNITY: New post', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New post');
     expect(screen.getAllByRole('radio', { name: /^(Rant|Du’a|Win|Deed)$/ }).map((r) => (r as HTMLInputElement).checked)).toEqual([false, false, false, false]);
     expect(screen.queryByRole('switch')).toBeNull();
+    // A voice note is a rant's own, so it waits until Rant is picked.
+    expect(screen.queryByRole('button', { name: 'Record a voice rant' })).toBeNull();
     await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'I read all of it');
     const publish = screen.getByRole('button', { name: 'Publish' }) as HTMLButtonElement;
     expect(publish.disabled).toBe(true);
@@ -63,6 +65,34 @@ describe('UX-COMMUNITY: New post', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Your post' }), 'Fed a neighbour');
     await userEvent.click(screen.getByRole('button', { name: 'Publish deed' }));
     expect(save).toHaveBeenCalledWith('create_community_post', expect.objectContaining({ p_family: true, p_anonymous: false }));
+  });
+});
+
+describe('COMMUNITY-LOOK: changing the kind with something attached', () => {
+  const record = async () => {
+    compose('?kind=rant');
+    await userEvent.click(screen.getByRole('button', { name: 'Record a voice rant' }));
+  };
+  it('asks before a recording is thrown away, and keeps it when she says keep', async () => {
+    await record();
+    await userEvent.click(type('Win'));
+    const sheet = screen.getByRole('dialog', { name: 'Remove what you attached?' });
+    expect(within(sheet).getByText('Only a rant can have photos or a voice note. Remove them?')).toBeTruthy();
+    expect(type('Rant').checked).toBe(true);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Keep my rant' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(type('Rant').checked).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel recording' })).toBeTruthy();
+  });
+  it('removes it and changes the kind when she says so, and never asks with nothing attached', async () => {
+    await record();
+    await userEvent.click(type('Win'));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove and change' }));
+    expect(type('Win').checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Cancel recording' })).toBeNull();
+    await userEvent.click(type('Deed'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(type('Deed').checked).toBe(true);
   });
 });
 
